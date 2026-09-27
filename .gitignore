@@ -1,0 +1,27 @@
+# dependencies
+node_modules/
+
+# frontend build
+frontend/dist/
+frontend/dist-ssr/
+
+# backend build
+backend/target/
+
+# env
+.env
+.env.*
+!.env.example
+
+# logs
+*.log
+logs/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db

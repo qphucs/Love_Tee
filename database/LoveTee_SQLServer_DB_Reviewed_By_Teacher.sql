@@ -1,0 +1,692 @@
+-- =====================================================================
+-- LoveTee SQL Server Database - Reviewed Version
+-- Purpose:
+--   Fix teacher feedback about:
+--   1. User/account ambiguity: customer vs staff.
+--   2. Rename orders/order_items to invoices/invoice_details.
+--   3. Store receiver snapshot on invoice.
+--   4. Support one invoice paid by multiple payment methods.
+--
+-- Note:
+--   This script creates a review database to avoid overwriting old work.
+--   After final approval, you can rename CouplesClothingDB_Reviewed
+--   to CouplesClothingDB in this script.
+-- =====================================================================
+
+IF DB_ID(N'CouplesClothingDB_Reviewed') IS NULL
+BEGIN
+    CREATE DATABASE CouplesClothingDB_Reviewed;
+END
+GO
+
+USE CouplesClothingDB_Reviewed;
+GO
+
+-- =====================================================================
+-- 1. ACCOUNTS, CUSTOMERS, STAFF, STORES, COUPLES
+-- =====================================================================
+
+CREATE TABLE accounts (
+    account_id INT IDENTITY(1,1) PRIMARY KEY,
+    email VARCHAR(255) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    role VARCHAR(20) NOT NULL DEFAULT 'customer',
+    status VARCHAR(20) NOT NULL DEFAULT 'active',
+    created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+    updated_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+    deleted_at DATETIME2 NULL,
+
+    CONSTRAINT CK_accounts_role CHECK (role IN ('customer', 'admin', 'manager', 'pos_staff')),
+    CONSTRAINT CK_accounts_status CHECK (status IN ('active', 'blocked', 'unverified', 'deleted'))
+);
+
+CREATE TABLE customer_profiles (
+    customer_id INT IDENTITY(1,1) PRIMARY KEY,
+    account_id INT NULL,
+    customer_code VARCHAR(50) NOT NULL UNIQUE,
+    full_name NVARCHAR(100) NOT NULL,
+    phone VARCHAR(20) NULL,
+    email VARCHAR(255) NULL,
+    gender VARCHAR(10) NULL,
+    dob DATE NULL,
+    total_points INT NOT NULL DEFAULT 0,
+    status VARCHAR(20) NOT NULL DEFAULT 'active',
+    created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+    updated_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+    deleted_at DATETIME2 NULL,
+
+    CONSTRAINT FK_customer_profiles_accounts
+        FOREIGN KEY (account_id) REFERENCES accounts(account_id),
+    CONSTRAINT CK_customer_profiles_gender CHECK (gender IS NULL OR gender IN ('male', 'female', 'other')),
+    CONSTRAINT CK_customer_profiles_status CHECK (status IN ('active', 'blocked', 'deleted')),
+    CONSTRAINT CK_customer_profiles_points CHECK (total_points >= 0)
+);
+
+CREATE UNIQUE INDEX UX_customer_profiles_account_not_null
+ON customer_profiles(account_id)
+WHERE account_id IS NOT NULL;
+
+CREATE UNIQUE INDEX UX_customer_profiles_phone_not_null
+ON customer_profiles(phone)
+WHERE phone IS NOT NULL;
+
+CREATE UNIQUE INDEX UX_customer_profiles_email_not_null
+ON customer_profiles(email)
+WHERE email IS NOT NULL;
+
+CREATE TABLE customer_addresses (
+    address_id INT IDENTITY(1,1) PRIMARY KEY,
+    customer_id INT NOT NULL,
+    recipient_name NVARCHAR(100) NOT NULL,
+    phone VARCHAR(20) NOT NULL,
+    province_id INT NOT NULL,
+    district_id INT NOT NULL,
+    ward_code VARCHAR(20) NOT NULL,
+    street_address NVARCHAR(MAX) NOT NULL,
+    is_default BIT NOT NULL DEFAULT 0,
+    created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+
+    CONSTRAINT FK_customer_addresses_customers
+        FOREIGN KEY (customer_id) REFERENCES customer_profiles(customer_id) ON DELETE CASCADE
+);
+
+CREATE TABLE stores (
+    store_id INT IDENTITY(1,1) PRIMARY KEY,
+    store_name NVARCHAR(100) NOT NULL,
+    store_code VARCHAR(20) NOT NULL UNIQUE,
+    phone VARCHAR(20) NULL,
+    address NVARCHAR(MAX) NOT NULL,
+    is_warehouse BIT NOT NULL DEFAULT 0,
+    is_active BIT NOT NULL DEFAULT 1
+);
+
+CREATE TABLE staff_profiles (
+    staff_id INT IDENTITY(1,1) PRIMARY KEY,
+    account_id INT NOT NULL UNIQUE,
+    store_id INT NULL,
+    staff_code VARCHAR(50) NOT NULL UNIQUE,
+    full_name NVARCHAR(100) NOT NULL,
+    phone VARCHAR(20) NULL,
+    position_name NVARCHAR(100) NULL,
+    is_active BIT NOT NULL DEFAULT 1,
+    created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+
+    CONSTRAINT FK_staff_profiles_accounts
+        FOREIGN KEY (account_id) REFERENCES accounts(account_id),
+    CONSTRAINT FK_staff_profiles_stores
+        FOREIGN KEY (store_id) REFERENCES stores(store_id)
+);
+
+CREATE UNIQUE INDEX UX_staff_profiles_phone_not_null
+ON staff_profiles(phone)
+WHERE phone IS NOT NULL;
+
+CREATE TABLE pos_shifts (
+    shift_id INT IDENTITY(1,1) PRIMARY KEY,
+    store_id INT NOT NULL,
+    staff_id INT NOT NULL,
+    opened_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+    closed_at DATETIME2 NULL,
+    initial_cash DECIMAL(15,2) NOT NULL DEFAULT 0,
+    expected_cash DECIMAL(15,2) NULL,
+    actual_cash DECIMAL(15,2) NULL,
+    note NVARCHAR(MAX) NULL,
+
+    CONSTRAINT FK_pos_shifts_stores
+        FOREIGN KEY (store_id) REFERENCES stores(store_id),
+    CONSTRAINT FK_pos_shifts_staff
+        FOREIGN KEY (staff_id) REFERENCES staff_profiles(staff_id),
+    CONSTRAINT CK_pos_shifts_cash CHECK (
+        initial_cash >= 0
+        AND (expected_cash IS NULL OR expected_cash >= 0)
+        AND (actual_cash IS NULL OR actual_cash >= 0)
+    )
+);
+
+CREATE TABLE couples (
+    couple_id INT IDENTITY(1,1) PRIMARY KEY,
+    owner_customer_id INT NOT NULL,
+    partner_customer_id INT NULL,
+    couple_name NVARCHAR(100) NULL,
+    anniversary_date DATE NOT NULL,
+    shared_points INT NOT NULL DEFAULT 0,
+    status VARCHAR(20) NOT NULL DEFAULT 'active',
+    created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+    updated_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+
+    CONSTRAINT FK_couples_owner_customer
+        FOREIGN KEY (owner_customer_id) REFERENCES customer_profiles(customer_id),
+    CONSTRAINT FK_couples_partner_customer
+        FOREIGN KEY (partner_customer_id) REFERENCES customer_profiles(customer_id),
+    CONSTRAINT CK_couples_status CHECK (status IN ('active', 'pending', 'archived')),
+    CONSTRAINT CK_couples_points CHECK (shared_points >= 0),
+    CONSTRAINT CK_couples_two_people CHECK (
+        partner_customer_id IS NULL OR partner_customer_id <> owner_customer_id
+    )
+);
+
+-- =====================================================================
+-- 2. PRODUCTS, CATEGORIES, VARIANTS, INVENTORY, BUNDLES
+-- =====================================================================
+
+CREATE TABLE categories (
+    category_id INT IDENTITY(1,1) PRIMARY KEY,
+    category_name NVARCHAR(100) NOT NULL,
+    slug VARCHAR(100) NOT NULL UNIQUE,
+    parent_id INT NULL,
+    is_active BIT NOT NULL DEFAULT 1,
+
+    CONSTRAINT FK_categories_parent
+        FOREIGN KEY (parent_id) REFERENCES categories(category_id)
+);
+
+CREATE TABLE products (
+    product_id INT IDENTITY(1,1) PRIMARY KEY,
+    category_id INT NOT NULL,
+    product_name NVARCHAR(200) NOT NULL,
+    slug VARCHAR(200) NOT NULL UNIQUE,
+    description NVARCHAR(MAX) NULL,
+    price_base DECIMAL(15,2) NOT NULL,
+    allow_customization BIT NOT NULL DEFAULT 0,
+    is_active BIT NOT NULL DEFAULT 1,
+    created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+    updated_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+    deleted_at DATETIME2 NULL,
+
+    CONSTRAINT FK_products_categories
+        FOREIGN KEY (category_id) REFERENCES categories(category_id),
+    CONSTRAINT CK_products_price_base CHECK (price_base >= 0)
+);
+
+CREATE TABLE product_images (
+    image_id INT IDENTITY(1,1) PRIMARY KEY,
+    product_id INT NOT NULL,
+    image_url VARCHAR(MAX) NOT NULL,
+    is_thumbnail BIT NOT NULL DEFAULT 0,
+    display_order INT NOT NULL DEFAULT 0,
+
+    CONSTRAINT FK_product_images_products
+        FOREIGN KEY (product_id) REFERENCES products(product_id) ON DELETE CASCADE
+);
+
+CREATE TABLE product_variants (
+    variant_id INT IDENTITY(1,1) PRIMARY KEY,
+    product_id INT NOT NULL,
+    sku VARCHAR(50) NOT NULL UNIQUE,
+    barcode VARCHAR(50) NULL,
+    gender VARCHAR(10) NOT NULL,
+    size VARCHAR(10) NOT NULL,
+    color NVARCHAR(50) NOT NULL,
+    price_override DECIMAL(15,2) NULL,
+    weight_g INT NOT NULL DEFAULT 300,
+    is_active BIT NOT NULL DEFAULT 1,
+
+    CONSTRAINT FK_product_variants_products
+        FOREIGN KEY (product_id) REFERENCES products(product_id),
+    CONSTRAINT CK_product_variants_gender CHECK (gender IN ('male', 'female', 'unisex')),
+    CONSTRAINT CK_product_variants_price CHECK (price_override IS NULL OR price_override >= 0),
+    CONSTRAINT CK_product_variants_weight CHECK (weight_g > 0)
+);
+
+CREATE UNIQUE INDEX UX_product_variants_barcode_not_null
+ON product_variants(barcode)
+WHERE barcode IS NOT NULL;
+
+CREATE TABLE store_inventories (
+    inventory_id INT IDENTITY(1,1) PRIMARY KEY,
+    store_id INT NOT NULL,
+    variant_id INT NOT NULL,
+    stock_quantity INT NOT NULL DEFAULT 0,
+    shelf_location NVARCHAR(50) NULL,
+
+    CONSTRAINT UQ_store_inventories_store_variant UNIQUE (store_id, variant_id),
+    CONSTRAINT FK_store_inventories_stores
+        FOREIGN KEY (store_id) REFERENCES stores(store_id),
+    CONSTRAINT FK_store_inventories_variants
+        FOREIGN KEY (variant_id) REFERENCES product_variants(variant_id),
+    CONSTRAINT CK_store_inventories_stock CHECK (stock_quantity >= 0)
+);
+
+CREATE TABLE product_bundles (
+    bundle_id INT IDENTITY(1,1) PRIMARY KEY,
+    bundle_name NVARCHAR(200) NOT NULL,
+    bundle_price DECIMAL(15,2) NOT NULL,
+    is_active BIT NOT NULL DEFAULT 1,
+
+    CONSTRAINT CK_product_bundles_price CHECK (bundle_price >= 0)
+);
+
+CREATE TABLE bundle_items (
+    bundle_item_id INT IDENTITY(1,1) PRIMARY KEY,
+    bundle_id INT NOT NULL,
+    product_id INT NOT NULL,
+    required_gender VARCHAR(10) NOT NULL,
+    quantity INT NOT NULL DEFAULT 1,
+
+    CONSTRAINT FK_bundle_items_bundles
+        FOREIGN KEY (bundle_id) REFERENCES product_bundles(bundle_id) ON DELETE CASCADE,
+    CONSTRAINT FK_bundle_items_products
+        FOREIGN KEY (product_id) REFERENCES products(product_id),
+    CONSTRAINT CK_bundle_items_gender CHECK (required_gender IN ('male', 'female', 'unisex')),
+    CONSTRAINT CK_bundle_items_quantity CHECK (quantity > 0)
+);
+
+-- =====================================================================
+-- 3. CART, CUSTOM REQUESTS, COUPLE WISHLIST
+-- =====================================================================
+
+CREATE TABLE cart_items (
+    cart_item_id INT IDENTITY(1,1) PRIMARY KEY,
+    customer_id INT NOT NULL,
+    variant_id INT NULL,
+    bundle_id INT NULL,
+    quantity INT NOT NULL DEFAULT 1,
+    updated_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+
+    CONSTRAINT FK_cart_items_customers
+        FOREIGN KEY (customer_id) REFERENCES customer_profiles(customer_id) ON DELETE CASCADE,
+    CONSTRAINT FK_cart_items_variants
+        FOREIGN KEY (variant_id) REFERENCES product_variants(variant_id),
+    CONSTRAINT FK_cart_items_bundles
+        FOREIGN KEY (bundle_id) REFERENCES product_bundles(bundle_id),
+    CONSTRAINT CK_cart_items_target CHECK (
+        (variant_id IS NOT NULL AND bundle_id IS NULL)
+        OR (variant_id IS NULL AND bundle_id IS NOT NULL)
+    ),
+    CONSTRAINT CK_cart_items_quantity CHECK (quantity > 0)
+);
+
+CREATE TABLE custom_requests (
+    custom_request_id INT IDENTITY(1,1) PRIMARY KEY,
+    customer_id INT NOT NULL,
+    couple_id INT NULL,
+    product_id INT NULL,
+    variant_id INT NULL,
+    request_code VARCHAR(50) NOT NULL UNIQUE,
+    custom_type VARCHAR(30) NOT NULL DEFAULT 'print',
+    placement NVARCHAR(50) NULL,
+    text_content NVARCHAR(MAX) NULL,
+    font_style NVARCHAR(50) NULL,
+    image_url VARCHAR(MAX) NULL,
+    customer_note NVARCHAR(MAX) NULL,
+    staff_note NVARCHAR(MAX) NULL,
+    extra_fee DECIMAL(15,2) NOT NULL DEFAULT 0,
+    status VARCHAR(30) NOT NULL DEFAULT 'submitted',
+    created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+    updated_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+
+    CONSTRAINT FK_custom_requests_customers
+        FOREIGN KEY (customer_id) REFERENCES customer_profiles(customer_id),
+    CONSTRAINT FK_custom_requests_couples
+        FOREIGN KEY (couple_id) REFERENCES couples(couple_id),
+    CONSTRAINT FK_custom_requests_products
+        FOREIGN KEY (product_id) REFERENCES products(product_id),
+    CONSTRAINT FK_custom_requests_variants
+        FOREIGN KEY (variant_id) REFERENCES product_variants(variant_id),
+    CONSTRAINT CK_custom_requests_type CHECK (custom_type IN ('print', 'embroidery', 'image', 'text')),
+    CONSTRAINT CK_custom_requests_status CHECK (
+        status IN ('submitted', 'reviewing', 'revision_required', 'approved', 'rejected', 'printing', 'completed')
+    ),
+    CONSTRAINT CK_custom_requests_fee CHECK (extra_fee >= 0)
+);
+
+CREATE TABLE couple_wishlists (
+    wishlist_id INT IDENTITY(1,1) PRIMARY KEY,
+    couple_id INT NOT NULL,
+    product_id INT NOT NULL,
+    added_by_customer_id INT NOT NULL,
+    note NVARCHAR(255) NULL,
+    created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+
+    CONSTRAINT FK_couple_wishlists_couples
+        FOREIGN KEY (couple_id) REFERENCES couples(couple_id),
+    CONSTRAINT FK_couple_wishlists_products
+        FOREIGN KEY (product_id) REFERENCES products(product_id),
+    CONSTRAINT FK_couple_wishlists_added_by
+        FOREIGN KEY (added_by_customer_id) REFERENCES customer_profiles(customer_id),
+    CONSTRAINT UQ_couple_wishlists UNIQUE (couple_id, product_id)
+);
+
+-- =====================================================================
+-- 4. VOUCHERS, LOVE DAY MILESTONES, CUSTOMER VOUCHERS
+-- =====================================================================
+
+CREATE TABLE vouchers (
+    voucher_id INT IDENTITY(1,1) PRIMARY KEY,
+    code VARCHAR(50) NOT NULL UNIQUE,
+    title NVARCHAR(200) NOT NULL,
+    discount_type VARCHAR(20) NOT NULL,
+    discount_value DECIMAL(15,2) NOT NULL,
+    min_invoice_value DECIMAL(15,2) NOT NULL DEFAULT 0,
+    max_discount_amount DECIMAL(15,2) NULL,
+    usage_limit INT NOT NULL DEFAULT 0,
+    used_count INT NOT NULL DEFAULT 0,
+    is_couple_only BIT NOT NULL DEFAULT 0,
+    start_date DATETIME2 NOT NULL,
+    end_date DATETIME2 NOT NULL,
+    is_active BIT NOT NULL DEFAULT 1,
+
+    CONSTRAINT CK_vouchers_discount_type CHECK (discount_type IN ('percent', 'fixed', 'gift', 'free_shipping')),
+    CONSTRAINT CK_vouchers_discount_value CHECK (discount_value >= 0),
+    CONSTRAINT CK_vouchers_min_invoice CHECK (min_invoice_value >= 0),
+    CONSTRAINT CK_vouchers_usage CHECK (usage_limit >= 0 AND used_count >= 0),
+    CONSTRAINT CK_vouchers_date CHECK (end_date > start_date)
+);
+
+CREATE TABLE milestones (
+    milestone_id INT IDENTITY(1,1) PRIMARY KEY,
+    milestone_name NVARCHAR(100) NOT NULL,
+    required_days INT NOT NULL,
+    reward_type VARCHAR(20) NOT NULL DEFAULT 'voucher',
+    voucher_id INT NULL,
+    description NVARCHAR(255) NULL,
+    is_active BIT NOT NULL DEFAULT 1,
+
+    CONSTRAINT FK_milestones_vouchers
+        FOREIGN KEY (voucher_id) REFERENCES vouchers(voucher_id),
+    CONSTRAINT CK_milestones_days CHECK (required_days > 0),
+    CONSTRAINT CK_milestones_reward_type CHECK (reward_type IN ('voucher', 'gift', 'points'))
+);
+
+CREATE TABLE customer_vouchers (
+    customer_voucher_id INT IDENTITY(1,1) PRIMARY KEY,
+    customer_id INT NOT NULL,
+    couple_id INT NULL,
+    voucher_id INT NOT NULL,
+    milestone_id INT NULL,
+    assigned_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+    expires_at DATETIME2 NULL,
+    used_at DATETIME2 NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'available',
+
+    CONSTRAINT FK_customer_vouchers_customers
+        FOREIGN KEY (customer_id) REFERENCES customer_profiles(customer_id),
+    CONSTRAINT FK_customer_vouchers_couples
+        FOREIGN KEY (couple_id) REFERENCES couples(couple_id),
+    CONSTRAINT FK_customer_vouchers_vouchers
+        FOREIGN KEY (voucher_id) REFERENCES vouchers(voucher_id),
+    CONSTRAINT FK_customer_vouchers_milestones
+        FOREIGN KEY (milestone_id) REFERENCES milestones(milestone_id),
+    CONSTRAINT CK_customer_vouchers_status CHECK (status IN ('available', 'used', 'expired', 'cancelled')),
+    CONSTRAINT CK_customer_vouchers_expiry CHECK (expires_at IS NULL OR expires_at > assigned_at)
+);
+
+CREATE TABLE couple_milestone_rewards (
+    reward_id INT IDENTITY(1,1) PRIMARY KEY,
+    couple_id INT NOT NULL,
+    milestone_id INT NOT NULL,
+    customer_voucher_id INT NULL,
+    achieved_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+    claimed_at DATETIME2 NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'achieved',
+
+    CONSTRAINT FK_couple_milestone_rewards_couples
+        FOREIGN KEY (couple_id) REFERENCES couples(couple_id),
+    CONSTRAINT FK_couple_milestone_rewards_milestones
+        FOREIGN KEY (milestone_id) REFERENCES milestones(milestone_id),
+    CONSTRAINT FK_couple_milestone_rewards_customer_vouchers
+        FOREIGN KEY (customer_voucher_id) REFERENCES customer_vouchers(customer_voucher_id),
+    CONSTRAINT UQ_couple_milestone_rewards UNIQUE (couple_id, milestone_id),
+    CONSTRAINT CK_couple_milestone_rewards_status CHECK (status IN ('achieved', 'claimed', 'expired'))
+);
+
+-- =====================================================================
+-- 5. INVOICES, INVOICE DETAILS, PAYMENT TRANSACTIONS
+-- =====================================================================
+
+CREATE TABLE invoices (
+    invoice_id INT IDENTITY(1,1) PRIMARY KEY,
+    invoice_code VARCHAR(50) NOT NULL UNIQUE,
+    invoice_channel VARCHAR(20) NOT NULL DEFAULT 'online',
+
+    store_id INT NULL,
+    seller_staff_id INT NULL,
+    shift_id INT NULL,
+
+    customer_id INT NULL,
+    couple_id INT NULL,
+
+    buyer_name NVARCHAR(100) NULL,
+    buyer_phone VARCHAR(20) NULL,
+
+    receiver_name NVARCHAR(100) NULL,
+    receiver_phone VARCHAR(20) NULL,
+    receiver_full_address NVARCHAR(MAX) NULL,
+
+    subtotal_amount DECIMAL(15,2) NOT NULL,
+    customization_fee DECIMAL(15,2) NOT NULL DEFAULT 0,
+    discount_amount DECIMAL(15,2) NOT NULL DEFAULT 0,
+    shipping_fee DECIMAL(15,2) NOT NULL DEFAULT 0,
+    grand_total DECIMAL(15,2) NOT NULL,
+
+    invoice_status VARCHAR(30) NOT NULL DEFAULT 'pending',
+    payment_status VARCHAR(20) NOT NULL DEFAULT 'unpaid',
+    shipping_status VARCHAR(30) NOT NULL DEFAULT 'not_required',
+    carrier_name NVARCHAR(100) NULL,
+    tracking_code VARCHAR(100) NULL,
+
+    note NVARCHAR(MAX) NULL,
+    created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+    updated_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+
+    CONSTRAINT FK_invoices_stores
+        FOREIGN KEY (store_id) REFERENCES stores(store_id),
+    CONSTRAINT FK_invoices_staff
+        FOREIGN KEY (seller_staff_id) REFERENCES staff_profiles(staff_id),
+    CONSTRAINT FK_invoices_shifts
+        FOREIGN KEY (shift_id) REFERENCES pos_shifts(shift_id),
+    CONSTRAINT FK_invoices_customers
+        FOREIGN KEY (customer_id) REFERENCES customer_profiles(customer_id),
+    CONSTRAINT FK_invoices_couples
+        FOREIGN KEY (couple_id) REFERENCES couples(couple_id),
+    CONSTRAINT CK_invoices_channel CHECK (invoice_channel IN ('online', 'pos')),
+    CONSTRAINT CK_invoices_status CHECK (
+        invoice_status IN ('pending', 'confirmed', 'processing', 'shipping', 'completed', 'cancelled', 'refunded')
+    ),
+    CONSTRAINT CK_invoices_payment_status CHECK (payment_status IN ('unpaid', 'partial', 'paid', 'refunded')),
+    CONSTRAINT CK_invoices_shipping_status CHECK (
+        shipping_status IN ('not_required', 'pending', 'shipping', 'delivered', 'failed', 'returned')
+    ),
+    CONSTRAINT CK_invoices_amounts CHECK (
+        subtotal_amount >= 0
+        AND customization_fee >= 0
+        AND discount_amount >= 0
+        AND shipping_fee >= 0
+        AND grand_total >= 0
+    )
+);
+
+CREATE INDEX IX_invoices_customer_created
+ON invoices(customer_id, created_at);
+
+CREATE INDEX IX_invoices_store_created
+ON invoices(store_id, created_at);
+
+CREATE TABLE invoice_details (
+    invoice_detail_id INT IDENTITY(1,1) PRIMARY KEY,
+    invoice_id INT NOT NULL,
+    variant_id INT NULL,
+    bundle_id INT NULL,
+    custom_request_id INT NULL,
+
+    product_name_snapshot NVARCHAR(200) NOT NULL,
+    sku_snapshot VARCHAR(50) NULL,
+    option_snapshot NVARCHAR(255) NULL,
+
+    quantity INT NOT NULL,
+    unit_price DECIMAL(15,2) NOT NULL,
+    line_total DECIMAL(15,2) NOT NULL,
+
+    CONSTRAINT FK_invoice_details_invoices
+        FOREIGN KEY (invoice_id) REFERENCES invoices(invoice_id) ON DELETE CASCADE,
+    CONSTRAINT FK_invoice_details_variants
+        FOREIGN KEY (variant_id) REFERENCES product_variants(variant_id),
+    CONSTRAINT FK_invoice_details_bundles
+        FOREIGN KEY (bundle_id) REFERENCES product_bundles(bundle_id),
+    CONSTRAINT FK_invoice_details_custom_requests
+        FOREIGN KEY (custom_request_id) REFERENCES custom_requests(custom_request_id),
+    CONSTRAINT CK_invoice_details_target CHECK (
+        (variant_id IS NOT NULL AND bundle_id IS NULL)
+        OR (variant_id IS NULL AND bundle_id IS NOT NULL)
+    ),
+    CONSTRAINT CK_invoice_details_quantity CHECK (quantity > 0),
+    CONSTRAINT CK_invoice_details_price CHECK (unit_price >= 0 AND line_total >= 0)
+);
+
+CREATE TABLE invoice_vouchers (
+    invoice_voucher_id INT IDENTITY(1,1) PRIMARY KEY,
+    invoice_id INT NOT NULL,
+    voucher_id INT NOT NULL,
+    customer_voucher_id INT NULL,
+    discount_amount DECIMAL(15,2) NOT NULL DEFAULT 0,
+
+    CONSTRAINT FK_invoice_vouchers_invoices
+        FOREIGN KEY (invoice_id) REFERENCES invoices(invoice_id) ON DELETE CASCADE,
+    CONSTRAINT FK_invoice_vouchers_vouchers
+        FOREIGN KEY (voucher_id) REFERENCES vouchers(voucher_id),
+    CONSTRAINT FK_invoice_vouchers_customer_vouchers
+        FOREIGN KEY (customer_voucher_id) REFERENCES customer_vouchers(customer_voucher_id),
+    CONSTRAINT CK_invoice_vouchers_discount CHECK (discount_amount >= 0)
+);
+
+CREATE TABLE payment_transactions (
+    payment_transaction_id INT IDENTITY(1,1) PRIMARY KEY,
+    invoice_id INT NOT NULL,
+    payment_method VARCHAR(30) NOT NULL,
+    amount DECIMAL(15,2) NOT NULL,
+    cash_given DECIMAL(15,2) NULL,
+    change_amount DECIMAL(15,2) NULL,
+    provider_transaction_id VARCHAR(100) NULL,
+    transaction_note NVARCHAR(255) NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'pending',
+    paid_at DATETIME2 NULL,
+    created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+
+    CONSTRAINT FK_payment_transactions_invoices
+        FOREIGN KEY (invoice_id) REFERENCES invoices(invoice_id) ON DELETE CASCADE,
+    CONSTRAINT CK_payment_transactions_method CHECK (
+        payment_method IN ('cod', 'cash', 'bank_transfer', 'vnpay', 'momo', 'card_pos')
+    ),
+    CONSTRAINT CK_payment_transactions_status CHECK (status IN ('pending', 'success', 'failed', 'refunded')),
+    CONSTRAINT CK_payment_transactions_amount CHECK (
+        amount > 0
+        AND (cash_given IS NULL OR cash_given >= 0)
+        AND (change_amount IS NULL OR change_amount >= 0)
+    )
+);
+
+CREATE INDEX IX_payment_transactions_invoice
+ON payment_transactions(invoice_id);
+
+CREATE UNIQUE INDEX UX_payment_transactions_provider_not_null
+ON payment_transactions(provider_transaction_id)
+WHERE provider_transaction_id IS NOT NULL;
+
+CREATE TABLE invoice_histories (
+    history_id INT IDENTITY(1,1) PRIMARY KEY,
+    invoice_id INT NOT NULL,
+    status_from VARCHAR(30) NULL,
+    status_to VARCHAR(30) NOT NULL,
+    updated_by_account_id INT NULL,
+    note NVARCHAR(MAX) NULL,
+    created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+
+    CONSTRAINT FK_invoice_histories_invoices
+        FOREIGN KEY (invoice_id) REFERENCES invoices(invoice_id) ON DELETE CASCADE,
+    CONSTRAINT FK_invoice_histories_accounts
+        FOREIGN KEY (updated_by_account_id) REFERENCES accounts(account_id)
+);
+
+CREATE TABLE couple_point_logs (
+    log_id INT IDENTITY(1,1) PRIMARY KEY,
+    couple_id INT NOT NULL,
+    invoice_id INT NULL,
+    points_change INT NOT NULL,
+    reason NVARCHAR(255) NULL,
+    created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+
+    CONSTRAINT FK_couple_point_logs_couples
+        FOREIGN KEY (couple_id) REFERENCES couples(couple_id),
+    CONSTRAINT FK_couple_point_logs_invoices
+        FOREIGN KEY (invoice_id) REFERENCES invoices(invoice_id)
+);
+
+-- =====================================================================
+-- 6. RETURNS AND REVIEWS - PHASE 2
+-- =====================================================================
+
+CREATE TABLE invoice_returns (
+    return_id INT IDENTITY(1,1) PRIMARY KEY,
+    invoice_id INT NOT NULL,
+    customer_id INT NOT NULL,
+    reason NVARCHAR(100) NULL,
+    status VARCHAR(30) NOT NULL DEFAULT 'requested',
+    refund_amount DECIMAL(15,2) NOT NULL DEFAULT 0,
+    note NVARCHAR(MAX) NULL,
+    created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+
+    CONSTRAINT FK_invoice_returns_invoices
+        FOREIGN KEY (invoice_id) REFERENCES invoices(invoice_id),
+    CONSTRAINT FK_invoice_returns_customers
+        FOREIGN KEY (customer_id) REFERENCES customer_profiles(customer_id),
+    CONSTRAINT CK_invoice_returns_status CHECK (status IN ('requested', 'approved', 'rejected', 'completed')),
+    CONSTRAINT CK_invoice_returns_refund CHECK (refund_amount >= 0)
+);
+
+CREATE TABLE invoice_return_items (
+    return_item_id INT IDENTITY(1,1) PRIMARY KEY,
+    return_id INT NOT NULL,
+    invoice_detail_id INT NOT NULL,
+    quantity INT NOT NULL,
+    new_variant_id INT NULL,
+
+    CONSTRAINT FK_invoice_return_items_returns
+        FOREIGN KEY (return_id) REFERENCES invoice_returns(return_id),
+    CONSTRAINT FK_invoice_return_items_invoice_details
+        FOREIGN KEY (invoice_detail_id) REFERENCES invoice_details(invoice_detail_id),
+    CONSTRAINT FK_invoice_return_items_variants
+        FOREIGN KEY (new_variant_id) REFERENCES product_variants(variant_id),
+    CONSTRAINT CK_invoice_return_items_quantity CHECK (quantity > 0)
+);
+
+CREATE TABLE reviews (
+    review_id INT IDENTITY(1,1) PRIMARY KEY,
+    product_id INT NOT NULL,
+    customer_id INT NOT NULL,
+    invoice_id INT NOT NULL,
+    rating INT NOT NULL,
+    comment NVARCHAR(MAX) NULL,
+    is_approved BIT NOT NULL DEFAULT 1,
+    created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+
+    CONSTRAINT FK_reviews_products
+        FOREIGN KEY (product_id) REFERENCES products(product_id),
+    CONSTRAINT FK_reviews_customers
+        FOREIGN KEY (customer_id) REFERENCES customer_profiles(customer_id),
+    CONSTRAINT FK_reviews_invoices
+        FOREIGN KEY (invoice_id) REFERENCES invoices(invoice_id),
+    CONSTRAINT CK_reviews_rating CHECK (rating BETWEEN 1 AND 5),
+    CONSTRAINT UQ_reviews_customer_invoice_product UNIQUE (customer_id, invoice_id, product_id)
+);
+
+-- =====================================================================
+-- IMPORTANT BUSINESS RULES FOR APPLICATION LAYER
+-- =====================================================================
+-- 1. One invoice can have many payment_transactions.
+--    Example POS split payment:
+--      invoice grand_total = 500000
+--      payment_transactions row 1: cash, amount = 200000
+--      payment_transactions row 2: bank_transfer, amount = 300000
+--
+-- 2. payment_status should be updated by service logic:
+--      success payment sum = 0            -> unpaid
+--      success payment sum < grand_total  -> partial
+--      success payment sum >= grand_total -> paid
+--
+-- 3. receiver_name, receiver_phone, receiver_full_address are invoice snapshots.
+--    If customer updates address later, old invoice data must not change.
+--
+-- 4. product_name_snapshot, sku_snapshot, option_snapshot are invoice detail
+--    snapshots. If product name, SKU, size, or color changes later, old invoice
+--    details still keep the original sold information.
+-- =====================================================================

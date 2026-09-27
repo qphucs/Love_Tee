@@ -1,0 +1,56 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --color-primary-50: #fff1f2;
+  --color-primary-100: #ffe4e6;
+  --color-primary-200: #fecdd3;
+  --color-primary-300: #fda4af;
+  --color-primary-400: #fb7185;
+  --color-primary-500: #f43f5e;
+  --color-primary-600: #e11d48;
+  --color-primary-700: #be123c;
+  --color-primary-800: #9f1239;
+  --color-primary-900: #881337;
+
+  --color-lavender-50: #F7F6FF;
+  --color-lavender-100: #ebe9fe;
+  --color-lavender-200: #ddd6fe;
+  --color-lavender-300: #c4b5fd;
+  --color-lavender-400: #a78bfa;
+  --color-lavender-500: #8b5cf6;
+
+  --color-pinky-50: #fdf2f8;
+  --color-pinky-100: #fce7f3;
+  --color-pinky-200: #fbcfe8;
+  --color-pinky-300: #f9a8d4;
+
+  --font-sans: 'Inter', sans-serif;
+
+  --radius-xl: 14px;
+  --radius-2xl: 18px;
+
+  --shadow-soft: 0 4px 20px -2px rgba(0, 0, 0, 0.05);
+  --shadow-glow: 0 0 20px rgba(225, 29, 72, 0.15);
+}
+
+@layer base {
+  body {
+    @apply bg-lavender-50 text-gray-800 font-sans antialiased;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply bg-primary-600 text-white font-medium py-3 px-6 rounded-xl shadow-soft hover:bg-primary-700 hover:shadow-glow transition-all duration-300;
+  }
+  .btn-secondary {
+    @apply bg-pinky-100 text-primary-600 font-medium py-3 px-6 rounded-xl hover:bg-pinky-200 transition-all duration-300;
+  }
+  .card {
+    @apply bg-white rounded-2xl border border-gray-100 shadow-soft overflow-hidden;
+  }
+  .input-field {
+    @apply w-full border border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-400 focus:border-transparent transition-all;
+  }
+}
