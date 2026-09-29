@@ -9,6 +9,7 @@ import Checkout from '../pages/Checkout';
 import LoveDay from '../pages/LoveDay';
 import Dashboard from '../pages/admin/Dashboard';
 import ProductManagement from '../pages/admin/ProductManagement';
+import AddProduct from '../pages/admin/AddProduct';
 import Invoices from '../pages/admin/Invoices';
 import CustomRequests from '../pages/admin/CustomRequests';
 import Customers from '../pages/admin/Customers';
@@ -31,7 +32,10 @@ function App() {
         
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<Dashboard />} />
-          <Route path="products" element={<ProductManagement />} />
+          <Route path="products">
+            <Route index element={<ProductManagement />} />
+            <Route path="add" element={<AddProduct />} />
+          </Route>
           <Route path="invoices" element={<Invoices />} />
           <Route path="custom" element={<CustomRequests />} />
           <Route path="customers" element={<Customers />} />
