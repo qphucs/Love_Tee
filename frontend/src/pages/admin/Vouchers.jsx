@@ -1,13 +1,46 @@
+import React, { useState } from 'react';
 import { Ticket, Plus, Tag, Gift, Truck, Pause, Edit, Trash2 } from 'lucide-react';
-import { vouchers } from '../../utils/mockData';
+import { vouchers as mockVouchers } from '../../utils/mockData';
+import CreateVoucherModal from './CreateVoucherModal';
 
 const Vouchers = () => {
+  const [localVouchers, setLocalVouchers] = useState(mockVouchers);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
   const kpis = [
-    { title: 'Voucher đang chạy', value: 12, bg: 'bg-primary-50', color: 'text-primary-600' },
+    { title: 'Voucher đang chạy', value: localVouchers.filter(v => v.status === 'Đang chạy').length, bg: 'bg-primary-50', color: 'text-primary-600' },
     { title: 'Lượt sử dụng', value: 3450, bg: 'bg-blue-50', color: 'text-blue-600' },
     { title: 'Tổng giảm giá', value: '45.2M', bg: 'bg-green-50', color: 'text-green-600' },
-    { title: 'Voucher hết hạn', value: 8, bg: 'bg-gray-100', color: 'text-gray-500' },
+    { title: 'Voucher hết hạn', value: localVouchers.filter(v => v.status === 'Hết hạn').length, bg: 'bg-gray-100', color: 'text-gray-500' },
   ];
+
+  const handleCreateVoucher = (newVoucher) => {
+    // Format the incoming form data to match the mock data structure
+    let type = 'Giảm %';
+    if (newVoucher.discountType === 'fixed') type = 'Giảm tiền';
+    if (newVoucher.discountType === 'free_shipping') type = 'Freeship';
+    if (newVoucher.discountType === 'gift') type = 'Quà tặng';
+
+    let valueStr = '';
+    if (newVoucher.discountType === 'percent') valueStr = `${newVoucher.discountValue}%`;
+    if (newVoucher.discountType === 'fixed') valueStr = `${newVoucher.discountValue}đ`;
+    if (newVoucher.discountType === 'free_shipping') valueStr = newVoucher.maxDiscountAmount ? `Tối đa ${newVoucher.maxDiscountAmount}đ` : 'Miễn phí';
+    if (newVoucher.discountType === 'gift') valueStr = newVoucher.title;
+
+    const formattedVoucher = {
+      id: `VOU-NEW-${Date.now()}`,
+      code: newVoucher.code,
+      type: type,
+      value: valueStr,
+      condition: newVoucher.minInvoiceValue ? `Đơn từ ${newVoucher.minInvoiceValue}đ` : 'Không giới hạn',
+      expire: newVoucher.endDate ? new Date(newVoucher.endDate).toLocaleDateString('vi-VN') : 'Không hạn',
+      used: 0,
+      status: newVoucher.isActive ? 'Đang chạy' : 'Tạm dừng',
+    };
+
+    setLocalVouchers([formattedVoucher, ...localVouchers]);
+    setIsModalOpen(false);
+  };
 
   return (
     <div className="space-y-6">
@@ -17,7 +50,10 @@ const Vouchers = () => {
           <h2 className="text-xl font-bold text-gray-900">Voucher & Ưu đãi</h2>
           <p className="text-sm text-gray-500 mt-1">Tạo và quản lý các chương trình khuyến mãi, mã giảm giá.</p>
         </div>
-        <button className="px-4 py-2 bg-primary-600 text-white rounded-xl text-sm font-medium flex items-center gap-2 hover:bg-primary-700 transition-colors shadow-sm">
+        <button 
+          onClick={() => setIsModalOpen(true)}
+          className="px-4 py-2 bg-primary-600 text-white rounded-xl text-sm font-medium flex items-center gap-2 hover:bg-primary-700 transition-colors shadow-sm"
+        >
           <Plus className="w-4 h-4" /> Tạo voucher mới
         </button>
       </div>
@@ -38,9 +74,9 @@ const Vouchers = () => {
       </div>
 
       {/* Filter Tabs */}
-      <div className="flex gap-2 mb-6">
+      <div className="flex gap-2 mb-6 overflow-x-auto pb-2">
         {['Tất cả', 'Đang chạy', 'Sắp diễn ra', 'Hết hạn'].map(tab => (
-          <button key={tab} className={`px-4 py-2 rounded-xl text-sm font-medium transition-colors ${tab === 'Tất cả' ? 'bg-white border-primary-500 text-primary-600 border-2 shadow-sm' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'}`}>
+          <button key={tab} className={`shrink-0 px-4 py-2 rounded-xl text-sm font-medium transition-colors ${tab === 'Tất cả' ? 'bg-white border-primary-500 text-primary-600 border-2 shadow-sm' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'}`}>
             {tab}
           </button>
         ))}
@@ -48,7 +84,7 @@ const Vouchers = () => {
 
       {/* Voucher Cards Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {vouchers.map((voucher, i) => (
+        {localVouchers.map((voucher, i) => (
           <div key={i} className={`bg-white rounded-3xl p-6 border ${voucher.status === 'Đang chạy' ? 'border-primary-100 shadow-soft' : 'border-gray-200 opacity-75'}`}>
             <div className="flex justify-between items-start mb-4">
               <div className="flex gap-3">
@@ -62,7 +98,8 @@ const Vouchers = () => {
                 <div>
                   <h4 className="font-black text-lg text-gray-900 tracking-wide">{voucher.code}</h4>
                   <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
-                    voucher.status === 'Đang chạy' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'
+                    voucher.status === 'Đang chạy' ? 'bg-green-100 text-green-700' : 
+                    voucher.status === 'Tạm dừng' ? 'bg-orange-100 text-orange-700' : 'bg-gray-100 text-gray-500'
                   }`}>
                     {voucher.status}
                   </span>
@@ -106,7 +143,10 @@ const Vouchers = () => {
         ))}
         
         {/* Empty Add New Card */}
-        <div className="bg-white rounded-3xl border-2 border-dashed border-gray-200 hover:border-primary-300 hover:bg-primary-50/50 transition-colors flex flex-col items-center justify-center cursor-pointer min-h-[300px]">
+        <div 
+          onClick={() => setIsModalOpen(true)}
+          className="bg-white rounded-3xl border-2 border-dashed border-gray-200 hover:border-primary-300 hover:bg-primary-50/50 transition-colors flex flex-col items-center justify-center cursor-pointer min-h-[300px]"
+        >
           <div className="w-16 h-16 bg-primary-100 text-primary-500 rounded-full flex items-center justify-center mb-4">
             <Plus className="w-8 h-8" />
           </div>
@@ -114,6 +154,12 @@ const Vouchers = () => {
           <p className="text-sm text-gray-400 mt-1">Tùy chỉnh nhiều loại giảm giá</p>
         </div>
       </div>
+
+      <CreateVoucherModal 
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onCreate={handleCreateVoucher}
+      />
     </div>
   );
 };
