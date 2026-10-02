@@ -17,7 +17,6 @@ public class AdminController {
     @GetMapping("/invoices/{invoiceId}") public ApiResponse<Object> getInvoice(@PathVariable String invoiceId) { return ApiResponse.success(null); }
     @PutMapping("/invoices/{invoiceId}/status") public ApiResponse<Object> updateInvoiceStatus(@PathVariable String invoiceId) { return ApiResponse.success(null); }
     @GetMapping("/customers") public ApiResponse<Object> getCustomers() { return ApiResponse.success(null); }
-    @GetMapping("/vouchers") public ApiResponse<Object> getVouchers() { return ApiResponse.success(null); }
     @GetMapping("/milestones") public ApiResponse<Object> getMilestones() { return ApiResponse.success(null); }
 }
 
