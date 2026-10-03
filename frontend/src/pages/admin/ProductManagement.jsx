@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { Plus, Search, Filter, Download, Upload, MoreHorizontal, Edit, Trash } from 'lucide-react';
 import { products } from '../../utils/mockData';
 
@@ -14,9 +15,9 @@ const ProductManagement = () => {
           <button className="px-4 py-2 bg-white border border-gray-200 text-gray-600 rounded-xl text-sm font-medium flex items-center gap-2 hover:bg-gray-50 transition-colors">
             <Download className="w-4 h-4" /> Xuất Excel
           </button>
-          <button className="px-4 py-2 bg-primary-600 text-white rounded-xl text-sm font-medium flex items-center gap-2 hover:bg-primary-700 transition-colors shadow-sm">
+          <Link to="/admin/products/add" className="px-4 py-2 bg-primary-600 text-white rounded-xl text-sm font-medium flex items-center gap-2 hover:bg-primary-700 transition-colors shadow-sm">
             <Plus className="w-4 h-4" /> Thêm sản phẩm
-          </button>
+          </Link>
         </div>
       </div>
 

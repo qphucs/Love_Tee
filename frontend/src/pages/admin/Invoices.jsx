@@ -1,7 +1,10 @@
+import { useState } from 'react';
 import { Download, Plus, Search, Filter, Eye, MoreHorizontal } from 'lucide-react';
 import { detailedOrders } from '../../utils/mockData';
+import ManualOrderDrawer from './ManualOrderDrawer';
 
 const Orders = () => {
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const kpis = [
     { title: 'Tổng đơn', value: 342, color: 'text-primary-600', bg: 'bg-primary-50' },
     { title: 'Đang xử lý', value: 45, color: 'text-orange-600', bg: 'bg-orange-50' },
@@ -19,7 +22,10 @@ const Orders = () => {
           <button className="px-4 py-2 bg-white border border-gray-200 text-gray-600 rounded-xl text-sm font-medium flex items-center gap-2 hover:bg-gray-50 transition-colors">
             <Download className="w-4 h-4" /> Xuất Excel
           </button>
-          <button className="px-4 py-2 bg-primary-600 text-white rounded-xl text-sm font-medium flex items-center gap-2 hover:bg-primary-700 transition-colors shadow-sm">
+          <button 
+            onClick={() => setIsDrawerOpen(true)}
+            className="px-4 py-2 bg-primary-600 text-white rounded-xl text-sm font-medium flex items-center gap-2 hover:bg-primary-700 transition-colors shadow-sm"
+          >
             <Plus className="w-4 h-4" /> Tạo đơn thủ công
           </button>
         </div>
@@ -130,6 +136,8 @@ const Orders = () => {
           </div>
         </div>
       </div>
+
+      <ManualOrderDrawer isOpen={isDrawerOpen} onClose={() => setIsDrawerOpen(false)} />
     </div>
   );
 };
