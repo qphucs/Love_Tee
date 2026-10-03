@@ -1,30 +1,42 @@
 package com.lovetee.product;
-
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-
 import java.util.List;
-import java.util.Map;
-
+import java.util.stream.Collectors;
 @Service
 public class ProductService {
-    @Autowired
-    private ProductRepository productRepository;
-
-    public List<Map<String, Object>> getAllCategories() {
-        return productRepository.findAllCategories();
-    }
-
-    public List<Map<String, Object>> getAllProducts() {
-        return productRepository.findAllProducts();
-    }
-
-    public Map<String, Object> getProductById(String id) {
-        List<Map<String, Object>> products = productRepository.findProductById(id);
-        return products.isEmpty() ? null : products.get(0);
+    private final ProductRepository productRepo;
+    public ProductService(ProductRepository productRepo) { this.productRepo = productRepo; }
+    
+    public List<ProductDTO> getProducts() {
+        return productRepo.findAll().stream().map(p -> {
+            ProductDTO dto = new ProductDTO();
+            dto.setProductId(p.getProductId());
+            dto.setProductName(p.getProductName());
+            dto.setSlug(p.getSlug());
+            dto.setPriceBase(p.getPriceBase());
+            dto.setAllowCustomization(p.getAllowCustomization());
+            dto.setIsActive(p.getIsActive());
+            if(p.getCategory() != null) {
+                dto.setCategoryId(p.getCategory().getCategoryId());
+                dto.setCategoryName(p.getCategory().getCategoryName());
+            }
+            return dto;
+        }).collect(Collectors.toList());
     }
     
-    public List<Map<String, Object>> getAllBundles() {
-        return productRepository.findAllBundles();
+    public ProductDTO getProduct(Integer id) {
+        Product p = productRepo.findById(id).orElse(null);
+        if(p == null) return null;
+        ProductDTO dto = new ProductDTO();
+        dto.setProductId(p.getProductId());
+        dto.setProductName(p.getProductName());
+        dto.setSlug(p.getSlug());
+        dto.setDescription(p.getDescription());
+        dto.setPriceBase(p.getPriceBase());
+        dto.setAllowCustomization(p.getAllowCustomization());
+        dto.setCategory(p.getCategory());
+        dto.setImages(p.getImages());
+        // Variants need to be mapped properly, but we simplify here
+        return dto;
     }
 }
