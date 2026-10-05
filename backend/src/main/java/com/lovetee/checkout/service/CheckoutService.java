@@ -7,6 +7,8 @@ import com.lovetee.checkout.dto.CheckoutPreviewRequest;
 import com.lovetee.checkout.dto.CheckoutPreviewResponse;
 import com.lovetee.checkout.dto.ReceiverInfoResponse;
 import com.lovetee.common.exception.BadRequestException;
+import com.lovetee.customer.entity.CustomerProfile;
+import com.lovetee.customer.repository.CustomerProfileRepository;
 import com.lovetee.voucher.dto.VoucherDTO.VoucherValidateRequest;
 import com.lovetee.voucher.dto.VoucherDTO.VoucherValidateResponse;
 import com.lovetee.voucher.service.VoucherService;
@@ -25,6 +27,7 @@ public class CheckoutService {
 
     private final CartService cartService;
     private final VoucherService voucherService;
+    private final CustomerProfileRepository customerProfileRepository;
 
     public CheckoutPreviewResponse previewCheckout(Long customerId, CheckoutPreviewRequest request) {
         CartResponse cart = cartService.getCart(customerId);
@@ -52,10 +55,12 @@ public class CheckoutService {
             grandTotal = BigDecimal.ZERO;
         }
 
+        // Suggested receiver: the customer's own profile (there is no saved address book yet).
+        CustomerProfile profile = customerProfileRepository.findById(customerId).orElse(null);
         ReceiverInfoResponse receiver = ReceiverInfoResponse.builder()
-                .receiverName("Khách hàng")
-                .receiverPhone("0912345678")
-                .receiverFullAddress("Việt Nam")
+                .receiverName(profile != null ? profile.getFullName() : null)
+                .receiverPhone(profile != null ? profile.getPhone() : null)
+                .receiverFullAddress(null)
                 .build();
 
         return CheckoutPreviewResponse.builder()

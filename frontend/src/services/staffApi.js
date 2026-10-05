@@ -25,28 +25,24 @@ export const staffApi = {
   // 8. Lấy danh sách cửa hàng
   getStores: () => apiClient.get('/admin/stores'),
 
-  // 9. Nhập Excel
+  // 9. Nhập Excel (multipart: apiClient lets the browser set the boundary for FormData)
   importExcel: (file) => {
     const formData = new FormData();
     formData.append('file', file);
-    return apiClient.post('/admin/staff/import', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-    });
+    return apiClient.post('/admin/staff/import', formData);
   },
 
   // 10. Xuất Excel
   exportExcel: async (params) => {
-    const data = await apiClient.get('/admin/staff/export', {
+    const { blob, fileName } = await apiClient.get('/admin/staff/export', {
       params,
       responseType: 'blob',
     });
 
-    const url = window.URL.createObjectURL(new Blob([data]));
+    const url = window.URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', 'danh-sach-nhan-vien.xlsx');
+    link.setAttribute('download', fileName || 'danh-sach-nhan-vien.xlsx');
     document.body.appendChild(link);
     link.click();
     link.remove();

@@ -27,6 +27,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -41,7 +42,11 @@ public class InvoiceService {
     private final CustomerVoucherRepository customerVoucherRepository;
     private final InvoiceVoucherRepository invoiceVoucherRepository;
 
+    /** Online orders accept cash on delivery or bank transfer (CK_payment_transactions_method). */
+    private static final Set<String> ONLINE_PAYMENT_METHODS = Set.of("cod", "bank_transfer");
+
     public CreateInvoiceResponse createInvoice(Long customerId, CreateInvoiceRequest request) {
+        validateDeliveryInfo(request);
         List<CartItem> cartItems = cartItemRepository.findByCustomerIdOrderByUpdatedAtDesc(customerId);
         if (cartItems == null || cartItems.isEmpty()) {
             throw new BadRequestException("Giỏ hàng của bạn đang trống, không thể tạo đơn hàng");
@@ -116,9 +121,9 @@ public class InvoiceService {
                 .invoiceCode(invoiceCode)
                 .invoiceChannel("online")
                 .customerId(customerId)
-                .receiverName(request != null && request.getRecipientName() != null ? request.getRecipientName() : "Khách hàng")
-                .receiverPhone(request != null && request.getReceiverPhone() != null ? request.getReceiverPhone() : "0912345678")
-                .receiverFullAddress(request != null && request.getReceiverFullAddress() != null ? request.getReceiverFullAddress() : "Việt Nam")
+                .receiverName(request.getRecipientName().trim())
+                .receiverPhone(request.getReceiverPhone().trim())
+                .receiverFullAddress(request.getReceiverFullAddress().trim())
                 .subtotalAmount(subtotal)
                 .customizationFee(BigDecimal.ZERO)
                 .discountAmount(discountAmount)
@@ -134,7 +139,7 @@ public class InvoiceService {
             invoice.addDetail(d);
         }
 
-        String paymentMethod = (request != null && request.getPaymentMethod() != null) ? request.getPaymentMethod() : "cod";
+        String paymentMethod = request.getPaymentMethod() != null ? request.getPaymentMethod() : "cod";
         PaymentTransaction transaction = PaymentTransaction.builder()
                 .paymentMethod(paymentMethod)
                 .amount(grandTotal)
@@ -176,6 +181,23 @@ public class InvoiceService {
                 .paymentStatus(saved.getPaymentStatus())
                 .grandTotal(saved.getGrandTotal())
                 .build();
+    }
+
+    private void validateDeliveryInfo(CreateInvoiceRequest request) {
+        if (request == null || isBlank(request.getRecipientName()) || isBlank(request.getReceiverPhone())
+                || isBlank(request.getReceiverFullAddress())) {
+            throw new BadRequestException("Vui lòng nhập đầy đủ họ tên, số điện thoại và địa chỉ người nhận");
+        }
+        if (!request.getReceiverPhone().trim().matches("^0\\d{9}$")) {
+            throw new BadRequestException("Số điện thoại người nhận phải gồm 10 chữ số và bắt đầu bằng 0");
+        }
+        if (request.getPaymentMethod() != null && !ONLINE_PAYMENT_METHODS.contains(request.getPaymentMethod())) {
+            throw new BadRequestException("Phương thức thanh toán không hợp lệ");
+        }
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 
     @Transactional(readOnly = true)

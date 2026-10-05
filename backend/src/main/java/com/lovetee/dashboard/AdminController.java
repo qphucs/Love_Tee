@@ -9,10 +9,6 @@ public class AdminController {
     private AdminService adminService;
 
     @GetMapping("/dashboard/summary") public ApiResponse<Object> summary() { return ApiResponse.success(adminService.getDashboardSummary()); }
-    @GetMapping("/products") public ApiResponse<Object> getProducts() { return ApiResponse.success(null); }
-    @PostMapping("/products") public ApiResponse<Object> createProduct() { return ApiResponse.success(null); }
-    @PutMapping("/products/{productId}") public ApiResponse<Object> updateProduct(@PathVariable String productId) { return ApiResponse.success(null); }
-    @DeleteMapping("/products/{productId}") public ApiResponse<Object> deleteProduct(@PathVariable String productId) { return ApiResponse.success(null); }
     @GetMapping("/invoices") public ApiResponse<Object> getInvoices() { return ApiResponse.success(adminService.getInvoices()); }
     @GetMapping("/invoices/{invoiceId}") public ApiResponse<Object> getInvoice(@PathVariable String invoiceId) { return ApiResponse.success(null); }
     @PutMapping("/invoices/{invoiceId}/status") public ApiResponse<Object> updateInvoiceStatus(@PathVariable String invoiceId) { return ApiResponse.success(null); }

@@ -23,5 +23,7 @@ spring:
 
 app:
   jwt:
-    secret: change_me_to_a_long_secret_key
+    # Dev-only key, must be at least 32 bytes (HS256). Override with JWT_SECRET outside local dev.
+    secret: ${JWT_SECRET:lovetee-dev-jwt-secret-key-please-change-0123456789}
     expiration-ms: 86400000
+    refresh-expiration-ms: 604800000

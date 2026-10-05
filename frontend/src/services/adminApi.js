@@ -1,19 +1,43 @@
 import apiClient from './apiClient';
 
-export const getAdminProducts = () => apiClient.get('/admin/products');
-export const createProduct = (data) => apiClient.post('/admin/products', data);
-export const updateProduct = (id, data) => apiClient.put(`/admin/products/${id}`, data);
-export const deleteProduct = (id) => apiClient.delete(`/admin/products/${id}`);
+// Admin catalogue API. There are no delete calls: records are hidden with their status (isActive).
+// Every function returns the `data` part of the backend ApiResponse and throws ApiError on failure.
+const data = async (request) => (await request).data;
 
-export const createCategory = (data) => apiClient.post('/admin/categories', data);
-export const updateCategory = (id, data) => apiClient.put(`/admin/categories/${id}`, data);
-export const deleteCategory = (id) => apiClient.delete(`/admin/categories/${id}`);
+export const adminProductApi = {
+  /** params: keyword, categoryId, status (active|inactive), sort, page (zero-based), pageSize */
+  getProducts: (params) => data(apiClient.get('/admin/products', { params })),
+  getStatistics: () => data(apiClient.get('/admin/products/statistics')),
+  getProduct: (productId) => data(apiClient.get(`/admin/products/${productId}`)),
+  createProduct: (payload) => data(apiClient.post('/admin/products', payload)),
+  updateProduct: (productId, payload) => data(apiClient.put(`/admin/products/${productId}`, payload)),
+  updateProductStatus: (productId, isActive) =>
+    data(apiClient.put(`/admin/products/${productId}/status`, { isActive })),
 
-export const addProductImage = (productId, data) => apiClient.post(`/admin/products/${productId}/images`, data);
-export const deleteProductImage = (imageId) => apiClient.delete(`/admin/product-images/${imageId}`);
+  addVariant: (productId, payload) => data(apiClient.post(`/admin/products/${productId}/variants`, payload)),
+  updateVariant: (variantId, payload) => data(apiClient.put(`/admin/product-variants/${variantId}`, payload)),
+  updateVariantStatus: (variantId, isActive) =>
+    data(apiClient.put(`/admin/product-variants/${variantId}/status`, { isActive })),
 
-export const addVariant = (productId, data) => apiClient.post(`/admin/products/${productId}/variants`, data);
-export const updateVariant = (variantId, data) => apiClient.put(`/admin/product-variants/${variantId}`, data);
-export const deleteVariant = (variantId) => apiClient.delete(`/admin/product-variants/${variantId}`);
+  addImage: (productId, payload) => data(apiClient.post(`/admin/products/${productId}/images`, payload)),
+  /** payload: { isThumbnail?, displayOrder?, isActive? } — isActive false removes the image (soft) */
+  updateImage: (imageId, payload) => data(apiClient.put(`/admin/product-images/${imageId}`, payload)),
 
-export const updateInventory = (data) => apiClient.put('/admin/inventories', data);
+  /** payload: { storeId, variantId, stockQuantity, shelfLocation? } — 0 means out of stock */
+  updateInventory: (payload) => data(apiClient.put('/admin/inventories', payload)),
+};
+
+export const adminCategoryApi = {
+  /** params: keyword, status (active|inactive) */
+  getCategories: (params) => data(apiClient.get('/admin/categories', { params })),
+  createCategory: (payload) => data(apiClient.post('/admin/categories', payload)),
+  updateCategory: (categoryId, payload) => data(apiClient.put(`/admin/categories/${categoryId}`, payload)),
+  updateCategoryStatus: (categoryId, isActive) =>
+    data(apiClient.put(`/admin/categories/${categoryId}/status`, { isActive })),
+};
+
+export const adminStoreApi = {
+  getActiveStores: () => data(apiClient.get('/admin/stores')),
+};
+
+export default { adminProductApi, adminCategoryApi, adminStoreApi };

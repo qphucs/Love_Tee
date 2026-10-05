@@ -1,86 +1,95 @@
-import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Truck, CreditCard, Wallet, MapPin, CheckCircle2, ChevronRight, AlertCircle } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { Truck, CreditCard, Wallet, MapPin, CheckCircle2, AlertCircle, ShoppingBag } from 'lucide-react';
 import { cartApi } from '../services/cartApi';
 import { invoiceApi } from '../services/invoiceApi';
 import { formatCurrency } from '../utils/formatCurrency';
 import Loading from '../components/shared/Loading';
+import ErrorState from '../components/shared/ErrorState';
+import EmptyState from '../components/shared/EmptyState';
+import useAuth from '../hooks/useAuth';
+import useCart from '../hooks/useCart';
+
+const PHONE_PATTERN = /^0\d{9}$/;
 
 const Checkout = () => {
-  const navigate = useNavigate();
+  const location = useLocation();
+  const { user } = useAuth();
+  const { refreshCart } = useCart();
+  // Vouchers the customer applied on the cart page.
+  const [voucherCodes] = useState(() => location.state?.voucherCodes || []);
+
   const [cartItems, setCartItems] = useState([]);
   const [subtotal, setSubtotal] = useState(0);
   const [discount, setDiscount] = useState(0);
   const [shipping, setShipping] = useState(0);
   const [grandTotal, setGrandTotal] = useState(0);
+  const [appliedVouchers, setAppliedVouchers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [orderSuccess, setOrderSuccess] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   const [orderData, setOrderData] = useState(null);
 
-  // Form states
-  const [recipientName, setRecipientName] = useState('Nguyễn Văn A');
-  const [phone, setPhone] = useState('0912345678');
-  const [email, setEmail] = useState('customer@lovetee.vn');
-  const [address, setAddress] = useState('123 Nguyễn Trãi, Thanh Xuân, Hà Nội');
+  // Receiver defaults to the signed-in customer's profile.
+  const [recipientName, setRecipientName] = useState(user?.fullName || '');
+  const [phone, setPhone] = useState(user?.phone || '');
+  const [address, setAddress] = useState('');
   const [note, setNote] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('cod');
 
+  const loadCheckoutData = useCallback(async () => {
+    try {
+      setLoading(true);
+      setLoadError('');
+      const cart = await cartApi.getCart();
+      const items = cart?.items || [];
+      setCartItems(items);
+      if (items.length === 0) return;
+
+      const preview = await cartApi.previewCheckout({ voucherCodes });
+      setSubtotal(Number(preview?.subtotalAmount) || 0);
+      setDiscount(Number(preview?.discountAmount) || 0);
+      setShipping(Number(preview?.shippingFee) || 0);
+      setGrandTotal(Number(preview?.grandTotal) || 0);
+      setAppliedVouchers(preview?.appliedVouchers || []);
+    } catch (err) {
+      setLoadError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [voucherCodes]);
+
   useEffect(() => {
-    const loadCheckoutData = async () => {
-      try {
-        setLoading(true);
-        const cart = await cartApi.getCart();
-        const items = cart?.items || [];
-        setCartItems(items);
-
-        // Preview checkout
-        const preview = await cartApi.previewCheckout({
-          voucherCodes: ['COUPLE10'],
-        });
-
-        if (preview) {
-          setSubtotal(Number(preview.subtotalAmount) || 0);
-          setDiscount(Number(preview.discountAmount) || 0);
-          setShipping(Number(preview.shippingFee) || 0);
-          setGrandTotal(Number(preview.grandTotal) || 0);
-        }
-      } catch (err) {
-        console.warn('Checkout preview error:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
     loadCheckoutData();
-  }, []);
+  }, [loadCheckoutData]);
 
   const handlePlaceOrder = async () => {
-    if (!recipientName || !phone || !address) {
-      alert('Vui lòng điền đầy đủ họ tên, số điện thoại và địa chỉ giao hàng.');
+    if (!recipientName.trim() || !phone.trim() || !address.trim()) {
+      setSubmitError('Vui lòng điền đầy đủ họ tên, số điện thoại và địa chỉ giao hàng.');
+      return;
+    }
+    if (!PHONE_PATTERN.test(phone.trim())) {
+      setSubmitError('Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0.');
       return;
     }
 
     try {
       setSubmitting(true);
-      const res = await invoiceApi.createInvoice({
-        recipientName,
-        receiverPhone: phone,
-        receiverFullAddress: address,
+      setSubmitError('');
+      // Totals and items are computed by the backend from the cart; the client only sends delivery details.
+      const invoice = await invoiceApi.createInvoice({
+        recipientName: recipientName.trim(),
+        receiverPhone: phone.trim(),
+        receiverFullAddress: address.trim(),
         paymentMethod,
-        note,
-        voucherCodes: ['COUPLE10'],
-        grandTotal: grandTotal > 0 ? grandTotal : subtotal + shipping - discount,
-        items: cartItems,
+        note: note.trim() || null,
+        voucherCodes: appliedVouchers.map((voucher) => voucher.code),
       });
-
-      // Clear cart
-      await cartApi.clearCart();
-
-      setOrderData(res);
-      setOrderSuccess(true);
+      setOrderData(invoice);
+      refreshCart(); // the backend empties the cart after creating the invoice
     } catch (err) {
-      alert('Không thể tạo đơn hàng: ' + (err.message || 'Lỗi kết nối'));
+      setSubmitError(`Không thể tạo đơn hàng: ${err.message}`);
     } finally {
       setSubmitting(false);
     }
@@ -94,7 +103,29 @@ const Checkout = () => {
     );
   }
 
-  if (orderSuccess) {
+  if (loadError) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+        <ErrorState title="Không tải được thông tin thanh toán" message={loadError} onRetry={loadCheckoutData} />
+      </div>
+    );
+  }
+
+  if (!orderData && cartItems.length === 0) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+        <EmptyState
+          icon={ShoppingBag}
+          title="Giỏ hàng đang trống"
+          description="Hãy thêm sản phẩm vào giỏ trước khi thanh toán."
+          actionText="Khám phá bộ sưu tập"
+          actionLink="/products"
+        />
+      </div>
+    );
+  }
+
+  if (orderData) {
     return (
       <div className="max-w-xl mx-auto px-4 py-16 text-center">
         <div className="w-20 h-20 bg-green-100 text-green-600 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-md shadow-green-100">
@@ -107,12 +138,12 @@ const Checkout = () => {
         <div className="bg-white rounded-2xl border border-gray-100 p-6 text-left mb-8 shadow-sm">
           <div className="flex justify-between border-b border-gray-100 pb-3 mb-3 text-sm">
             <span className="text-gray-500">Mã đơn hàng:</span>
-            <span className="font-mono font-bold text-pink-600">{orderData?.invoiceCode || 'INV202610050001'}</span>
+            <span className="font-mono font-bold text-pink-600">{orderData.invoiceCode}</span>
           </div>
           <div className="flex justify-between border-b border-gray-100 pb-3 mb-3 text-sm">
             <span className="text-gray-500">Trạng thái:</span>
             <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
-              {orderData?.invoiceStatus === 'confirmed' ? 'Đã xác nhận' : 'Chờ xác nhận'}
+              {orderData.invoiceStatus === 'confirmed' ? 'Đã xác nhận' : 'Chờ xác nhận'}
             </span>
           </div>
           <div className="flex justify-between border-b border-gray-100 pb-3 mb-3 text-sm">
@@ -125,11 +156,11 @@ const Checkout = () => {
           </div>
           <div className="flex justify-between border-b border-gray-100 pb-3 mb-3 text-sm">
             <span className="text-gray-500">Phương thức:</span>
-            <span className="font-semibold text-gray-900 uppercase">{paymentMethod}</span>
+            <span className="font-semibold text-gray-900">{paymentMethod === 'cod' ? 'Thanh toán khi nhận hàng' : 'Chuyển khoản'}</span>
           </div>
           <div className="flex justify-between text-base">
             <span className="font-bold text-gray-900">Tổng thanh toán:</span>
-            <span className="font-bold text-pink-600">{formatCurrency(grandTotal)}</span>
+            <span className="font-bold text-pink-600">{formatCurrency(orderData.grandTotal)}</span>
           </div>
         </div>
         <div className="flex gap-4 justify-center">
@@ -206,13 +237,12 @@ const Checkout = () => {
                 />
               </div>
               <div className="md:col-span-2">
-                <label className="block text-sm font-medium text-gray-700 mb-1">Email nhận thông báo</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Email tài khoản</label>
                 <input
                   type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-xl focus:outline-none focus:border-pink-500"
-                  placeholder="email@example.com"
+                  value={user?.email || ''}
+                  readOnly
+                  className="w-full px-3 py-2 border border-gray-100 bg-gray-50 text-gray-500 rounded-xl"
                 />
               </div>
               <div className="md:col-span-2">
@@ -336,7 +366,7 @@ const Checkout = () => {
                 <span className="font-medium text-gray-900">{formatCurrency(subtotal)}</span>
               </div>
               <div className="flex justify-between text-green-600">
-                <span>Giảm giá (Voucher)</span>
+                <span>Giảm giá{appliedVouchers.length > 0 ? ` (${appliedVouchers.map((v) => v.code).join(', ')})` : ''}</span>
                 <span>-{formatCurrency(discount)}</span>
               </div>
               <div className="flex justify-between">
@@ -355,6 +385,11 @@ const Checkout = () => {
               </div>
             </div>
 
+            {submitError && (
+              <div className="mb-4 bg-red-50 border border-red-100 text-red-700 text-sm p-3 rounded-xl flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" /> {submitError}
+              </div>
+            )}
             <button
               onClick={handlePlaceOrder}
               disabled={submitting}

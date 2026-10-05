@@ -204,6 +204,8 @@ CREATE TABLE product_images (
     image_url VARCHAR(MAX) NOT NULL,
     is_thumbnail BIT NOT NULL DEFAULT 0,
     display_order INT NOT NULL DEFAULT 0,
+    -- 0 = image removed by admin (soft delete), see database/migrations/001_product_images_is_active.sql
+    is_active BIT NOT NULL CONSTRAINT DF_product_images_is_active DEFAULT 1,
 
     CONSTRAINT FK_product_images_products
         FOREIGN KEY (product_id) REFERENCES products(product_id) ON DELETE CASCADE

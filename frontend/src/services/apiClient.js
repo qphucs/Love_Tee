@@ -1,4 +1,16 @@
+import { authStorage, AUTH_EXPIRED_EVENT } from '../utils/authStorage';
+
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1';
+
+/** Error thrown for every failed request. `message` is the backend message when there is one. */
+export class ApiError extends Error {
+  constructor(message, status, errors = []) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.errors = errors;
+  }
+}
 
 function buildQueryString(params) {
   if (!params) return '';
@@ -6,63 +18,72 @@ function buildQueryString(params) {
   Object.entries(params).forEach(([key, value]) => {
     if (value === undefined || value === null || value === '') return;
     if (Array.isArray(value)) {
-      value.forEach((v) => search.append(key, v));
+      value.forEach((item) => search.append(key, item));
     } else {
       search.append(key, value);
     }
   });
-  const qs = search.toString();
-  return qs ? `?${qs}` : '';
+  const queryString = search.toString();
+  return queryString ? `?${queryString}` : '';
 }
 
+/**
+ * options:
+ *  - params: query string object
+ *  - body: plain object (sent as JSON) or FormData (sent as multipart)
+ *  - responseType: 'json' (default) or 'blob' (file download, returns { blob, fileName })
+ */
 async function request(endpoint, options = {}) {
-  const { params, ...fetchOptions } = options;
-  const url = `${BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}${buildQueryString(params)}`;
+  const { params, responseType = 'json', body, headers: extraHeaders, ...fetchOptions } = options;
+  const path = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  const url = `${BASE_URL}${path}${buildQueryString(params)}`;
 
-  const headers = {
-    'Content-Type': 'application/json',
-    ...(fetchOptions.headers || {}),
-  };
+  const headers = { Accept: 'application/json', ...(extraHeaders || {}) };
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+  let requestBody = body;
+  if (body !== undefined && body !== null && !isFormData) {
+    headers['Content-Type'] = 'application/json';
+    requestBody = JSON.stringify(body);
+  }
+  // For FormData the browser sets multipart Content-Type with the boundary itself.
 
-  const token = localStorage.getItem('accessToken');
+  const token = authStorage.getAccessToken();
   if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
+    headers.Authorization = `Bearer ${token}`;
   }
 
-  const customerId = localStorage.getItem('customerId') || '1';
-  if (!headers['X-Customer-Id']) {
-    headers['X-Customer-Id'] = customerId;
-  }
-
-  const config = {
-    ...fetchOptions,
-    headers,
-  };
-
-  if (config.body && typeof config.body === 'object') {
-    config.body = JSON.stringify(config.body);
-  }
-
+  let response;
   try {
-    const response = await fetch(url, config);
-    const data = await response.json().catch(() => null);
-
-    if (!response.ok) {
-      const errorMessage = data?.message || data?.errors?.[0] || `Request failed with status ${response.status}`;
-      throw new Error(errorMessage);
-    }
-
-    return data;
-  } catch (error) {
-    console.error(`API Error [${options.method || 'GET'} ${endpoint}]:`, error);
-    throw error;
+    response = await fetch(url, { ...fetchOptions, headers, body: requestBody });
+  } catch {
+    throw new ApiError('Không thể kết nối tới máy chủ. Vui lòng kiểm tra kết nối và thử lại.', 0);
   }
+
+  if (response.ok && responseType === 'blob') {
+    const disposition = response.headers.get('Content-Disposition') || '';
+    const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition);
+    return { blob: await response.blob(), fileName: match ? decodeURIComponent(match[1]) : null };
+  }
+
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    if (response.status === 401 && token) {
+      authStorage.clear();
+      window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+    }
+    const message = data?.message || data?.errors?.[0] || `Yêu cầu thất bại (mã ${response.status})`;
+    throw new ApiError(message, response.status, data?.errors || []);
+  }
+
+  return data;
 }
 
 export const apiClient = {
   get: (endpoint, options) => request(endpoint, { ...options, method: 'GET' }),
   post: (endpoint, body, options) => request(endpoint, { ...options, method: 'POST', body }),
   put: (endpoint, body, options) => request(endpoint, { ...options, method: 'PUT', body }),
+  patch: (endpoint, body, options) => request(endpoint, { ...options, method: 'PATCH', body }),
   delete: (endpoint, options) => request(endpoint, { ...options, method: 'DELETE' }),
 };
 
