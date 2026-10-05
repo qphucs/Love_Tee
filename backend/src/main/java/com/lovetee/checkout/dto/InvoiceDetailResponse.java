@@ -1,0 +1,32 @@
+package com.lovetee.checkout.dto;
+
+import lombok.*;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class InvoiceDetailResponse {
+    private Long invoiceId;
+    private String invoiceCode;
+    private String invoiceChannel;
+    private String invoiceStatus;
+    private String paymentStatus;
+    private String shippingStatus;
+    private String receiverName;
+    private String receiverPhone;
+    private String receiverFullAddress;
+    private BigDecimal subtotalAmount;
+    private BigDecimal customizationFee;
+    private BigDecimal discountAmount;
+    private BigDecimal shippingFee;
+    private BigDecimal grandTotal;
+    private String paymentMethod;
+    private String note;
+    private LocalDateTime createdAt;
+    private List<InvoiceItemResponse> items;
+}
