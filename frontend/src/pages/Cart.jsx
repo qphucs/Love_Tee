@@ -1,92 +1,77 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { Trash2, Ticket, ChevronRight, Truck, ShoppingBag, AlertCircle } from 'lucide-react';
 import { cartApi } from '../services/cartApi';
 import { formatCurrency } from '../utils/formatCurrency';
 import Loading from '../components/shared/Loading';
 import EmptyState from '../components/shared/EmptyState';
+import useCart from '../hooks/useCart';
 
 const Cart = () => {
+  const { refreshCart } = useCart();
   const [items, setItems] = useState([]);
+  const [actionError, setActionError] = useState('');
+  const [voucherMessage, setVoucherMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState(null);
   const [error, setError] = useState(null);
 
   // Voucher and summary states
-  const [voucherInput, setVoucherInput] = useState('COUPLE10');
+  const [voucherInput, setVoucherInput] = useState('');
   const [appliedVouchers, setAppliedVouchers] = useState([]);
   const [subtotal, setSubtotal] = useState(0);
   const [discount, setDiscount] = useState(0);
   const [shipping, setShipping] = useState(30000);
   const [grandTotal, setGrandTotal] = useState(0);
 
-  // Fetch cart on mount
-  const fetchCart = async () => {
+  // Totals always come from the backend preview (same rules as checkout).
+  const refreshPreview = useCallback(async (vouchers = []) => {
+    try {
+      const preview = await cartApi.previewCheckout({ voucherCodes: vouchers });
+      setSubtotal(Number(preview?.subtotalAmount) || 0);
+      setDiscount(Number(preview?.discountAmount) || 0);
+      setShipping(Number(preview?.shippingFee) || 0);
+      setGrandTotal(Number(preview?.grandTotal) || 0);
+      setAppliedVouchers(preview?.appliedVouchers || []);
+      return preview;
+    } catch (err) {
+      setActionError(`Không tính được tổng tiền: ${err.message}`);
+      return null;
+    }
+  }, []);
+
+  const fetchCart = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
       const data = await cartApi.getCart();
-      const cartItems = data?.items || [];
-      setItems(cartItems);
-
-      const sub = Number(data?.subtotalAmount) || 0;
-      setSubtotal(sub);
-
-      // Trigger preview calculation safely
-      try {
-        await refreshPreview(voucherInput ? [voucherInput] : []);
-      } catch (prevErr) {
-        console.warn('Preview calculation error:', prevErr);
+      setItems(data?.items || []);
+      setSubtotal(Number(data?.subtotalAmount) || 0);
+      if (data?.items?.length) {
+        await refreshPreview([]);
       }
     } catch (err) {
-      console.error('Failed to load cart:', err);
       setError(err?.message || 'Không thể tải giỏ hàng. Vui lòng thử lại sau.');
     } finally {
       setLoading(false);
     }
-  };
-
-  const refreshPreview = async (vouchers = []) => {
-    try {
-      const preview = await cartApi.previewCheckout({
-        voucherCodes: vouchers,
-      });
-
-      if (preview) {
-        setSubtotal(Number(preview.subtotalAmount) || 0);
-        setDiscount(Number(preview.discountAmount) || 0);
-        setShipping(Number(preview.shippingFee) || 0);
-        setGrandTotal(Number(preview.grandTotal) || 0);
-        setAppliedVouchers(preview.appliedVouchers || []);
-      }
-    } catch (err) {
-      console.warn('Checkout preview warning:', err);
-    }
-  };
+  }, [refreshPreview]);
 
   useEffect(() => {
     fetchCart();
-  }, []);
+  }, [fetchCart]);
 
   const handleUpdateQuantity = async (cartItemId, newQty) => {
     if (newQty < 1) return;
     try {
       setUpdatingId(cartItemId);
-      await cartApi.updateCartItem(cartItemId, newQty);
-      // Update locally
-      const updated = items.map((item) =>
-        item.cartItemId === cartItemId
-          ? {
-              ...item,
-              quantity: newQty,
-              lineTotal: (Number(item.unitPrice) || 0) * newQty,
-            }
-          : item
-      );
-      setItems(updated);
+      setActionError('');
+      const updatedItem = await cartApi.updateCartItem(cartItemId, newQty);
+      setItems((current) => current.map((item) => (item.cartItemId === cartItemId ? updatedItem : item)));
       await refreshPreview(appliedVouchers.map((v) => v.code));
+      refreshCart();
     } catch (err) {
-      alert('Không thể cập nhật số lượng: ' + (err.message || 'Lỗi server'));
+      setActionError(`Không thể cập nhật số lượng: ${err.message}`);
     } finally {
       setUpdatingId(null);
     }
@@ -96,12 +81,14 @@ const Cart = () => {
     if (!window.confirm('Bạn có chắc muốn xóa sản phẩm này khỏi giỏ hàng?')) return;
     try {
       setUpdatingId(cartItemId);
+      setActionError('');
       await cartApi.removeCartItem(cartItemId);
       const remaining = items.filter((item) => item.cartItemId !== cartItemId);
       setItems(remaining);
-      await refreshPreview(appliedVouchers.map((v) => v.code));
+      if (remaining.length) await refreshPreview(appliedVouchers.map((v) => v.code));
+      refreshCart();
     } catch (err) {
-      alert('Không thể xóa sản phẩm: ' + (err.message || 'Lỗi server'));
+      setActionError(`Không thể xóa sản phẩm: ${err.message}`);
     } finally {
       setUpdatingId(null);
     }
@@ -111,14 +98,16 @@ const Cart = () => {
     if (!window.confirm('Bạn có chắc muốn xóa toàn bộ giỏ hàng?')) return;
     try {
       setLoading(true);
+      setActionError('');
       await cartApi.clearCart();
       setItems([]);
       setSubtotal(0);
       setDiscount(0);
       setGrandTotal(0);
       setAppliedVouchers([]);
+      refreshCart();
     } catch (err) {
-      alert('Không thể làm rỗng giỏ hàng: ' + (err.message || 'Lỗi server'));
+      setActionError(`Không thể làm rỗng giỏ hàng: ${err.message}`);
     } finally {
       setLoading(false);
     }
@@ -126,8 +115,11 @@ const Cart = () => {
 
   const handleApplyVoucher = async (e) => {
     e.preventDefault();
-    if (!voucherInput.trim()) return;
-    await refreshPreview([voucherInput.trim()]);
+    const code = voucherInput.trim().toUpperCase();
+    if (!code) return;
+    const preview = await refreshPreview([code]);
+    const applied = preview?.appliedVouchers?.some((voucher) => voucher.code?.toUpperCase() === code);
+    setVoucherMessage(applied ? '' : 'Mã không hợp lệ, đã hết hạn, bạn chưa sở hữu hoặc đơn chưa đủ điều kiện.');
   };
 
   if (loading) {
@@ -203,6 +195,11 @@ const Cart = () => {
 
       <div className="flex flex-col lg:flex-row gap-8">
         <div className="flex-1 space-y-6">
+          {actionError && (
+            <div className="bg-red-50 border border-red-100 text-red-700 text-sm p-3 rounded-xl flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" /> {actionError}
+            </div>
+          )}
           {/* Free Ship Progress */}
           <div className="bg-green-50 border border-green-100 p-4 rounded-2xl flex items-center gap-4">
             <div className="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center text-green-600 flex-shrink-0">
@@ -342,7 +339,7 @@ const Cart = () => {
                 <span className="text-gray-600 font-medium flex items-center gap-2 text-sm">
                   <Ticket className="w-4 h-4 text-pink-600" /> Mã khuyến mãi
                 </span>
-                <span className="text-xs text-gray-400">Gợi ý: COUPLE10, LOVE50K</span>
+                <span className="text-xs text-gray-400">Voucher bạn đang sở hữu</span>
               </div>
               <div className="flex gap-2">
                 <input
@@ -360,6 +357,7 @@ const Cart = () => {
                 </button>
               </div>
 
+              {voucherMessage && <p className="mt-2 text-xs text-red-600">{voucherMessage}</p>}
               {appliedVouchers.length > 0 && (
                 <div className="mt-2 space-y-1">
                   {appliedVouchers.map((v, idx) => (
@@ -404,6 +402,7 @@ const Cart = () => {
 
             <Link
               to="/checkout"
+              state={{ voucherCodes: appliedVouchers.map((voucher) => voucher.code) }}
               className="w-full py-4 bg-pink-600 hover:bg-pink-700 text-white font-semibold rounded-2xl shadow-md shadow-pink-200 transition flex items-center justify-center gap-2 text-lg"
             >
               Tiến hành đặt hàng <ChevronRight className="w-5 h-5" />

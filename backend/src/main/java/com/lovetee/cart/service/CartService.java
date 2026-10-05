@@ -13,6 +13,7 @@ import com.lovetee.product.entity.ProductImage;
 import com.lovetee.product.entity.ProductVariant;
 import com.lovetee.product.repository.ProductBundleRepository;
 import com.lovetee.product.repository.ProductVariantRepository;
+import com.lovetee.product.service.ProductMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -29,6 +31,7 @@ public class CartService {
     private final CartItemRepository cartItemRepository;
     private final ProductVariantRepository variantRepository;
     private final ProductBundleRepository bundleRepository;
+    private final ProductMapper productMapper;
 
     @Transactional(readOnly = true)
     public CartResponse getCart(Long customerId) {
@@ -64,6 +67,7 @@ public class CartService {
         if (hasVariant) {
             ProductVariant variant = variantRepository.findById(request.getVariantId())
                     .orElseThrow(() -> new ResourceNotFoundException("Product variant not found: " + request.getVariantId()));
+            ensureVariantIsSellable(variant);
 
             CartItem cartItem = cartItemRepository.findByCustomerIdAndVariant_VariantId(customerId, request.getVariantId())
                     .map(existing -> {
@@ -75,11 +79,15 @@ public class CartService {
                             .variant(variant)
                             .quantity(request.getQuantity())
                             .build());
+            ensureEnoughStock(variant, cartItem.getQuantity());
 
             return toResponse(cartItemRepository.save(cartItem));
         } else {
             ProductBundle bundle = bundleRepository.findById(request.getBundleId())
                     .orElseThrow(() -> new ResourceNotFoundException("Product bundle not found: " + request.getBundleId()));
+            if (!Boolean.TRUE.equals(bundle.getIsActive())) {
+                throw new BadRequestException("Set sản phẩm này hiện không còn bán");
+            }
 
             CartItem cartItem = cartItemRepository.findByCustomerIdAndBundle_BundleId(customerId, request.getBundleId())
                     .map(existing -> {
@@ -100,6 +108,10 @@ public class CartService {
         CartItem cartItem = cartItemRepository.findByCartItemIdAndCustomerId(cartItemId, customerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Cart item not found: " + cartItemId));
 
+        if (cartItem.getVariant() != null) {
+            ensureVariantIsSellable(cartItem.getVariant());
+            ensureEnoughStock(cartItem.getVariant(), request.getQuantity());
+        }
         cartItem.setQuantity(request.getQuantity());
         return toResponse(cartItemRepository.save(cartItem));
     }
@@ -112,6 +124,26 @@ public class CartService {
 
     public void clearCart(Long customerId) {
         cartItemRepository.deleteByCustomerId(customerId);
+    }
+
+    /** Hidden products or variants (is_active = 0, deleted_at set) cannot be bought. */
+    private void ensureVariantIsSellable(ProductVariant variant) {
+        boolean productSellable = variant.getProduct() != null
+                && Boolean.TRUE.equals(variant.getProduct().getIsActive())
+                && variant.getProduct().getDeletedAt() == null;
+        if (!productSellable || !Boolean.TRUE.equals(variant.getIsActive())) {
+            throw new BadRequestException("Sản phẩm này hiện không còn bán");
+        }
+    }
+
+    private void ensureEnoughStock(ProductVariant variant, int requestedQuantity) {
+        Map<Long, Integer> stock = productMapper.stockByVariantId(List.of(variant));
+        int available = stock.getOrDefault(variant.getVariantId(), 0);
+        if (requestedQuantity > available) {
+            throw new BadRequestException(available == 0
+                    ? "Sản phẩm đã hết hàng"
+                    : "Chỉ còn " + available + " sản phẩm trong kho");
+        }
     }
 
     private CartItemResponse toResponse(CartItem item) {

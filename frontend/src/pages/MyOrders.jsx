@@ -1,31 +1,35 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { Package, Clock, CheckCircle2, XCircle, Truck, AlertCircle, Eye, ShoppingBag } from 'lucide-react';
+import { Package, ShoppingBag } from 'lucide-react';
 import { invoiceApi } from '../services/invoiceApi';
 import { formatCurrency } from '../utils/formatCurrency';
 import Loading from '../components/shared/Loading';
 import EmptyState from '../components/shared/EmptyState';
+import ErrorState from '../components/shared/ErrorState';
 
 const MyOrders = () => {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [cancellingId, setCancellingId] = useState(null);
+  const [loadError, setLoadError] = useState('');
+  const [notice, setNotice] = useState(null); // { type: 'success' | 'error', text }
 
-  const fetchOrders = async () => {
+  const fetchOrders = useCallback(async () => {
     try {
       setLoading(true);
+      setLoadError('');
       const data = await invoiceApi.getMyInvoices();
       setOrders(data || []);
     } catch (err) {
-      console.warn('Lỗi tải danh sách đơn hàng:', err);
+      setLoadError(err.message);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchOrders();
-  }, []);
+  }, [fetchOrders]);
 
   const handleCancelOrder = async (order) => {
     const reason = window.prompt('Vui lòng nhập lý do hủy đơn hàng:');
@@ -33,12 +37,12 @@ const MyOrders = () => {
 
     try {
       setCancellingId(order.invoiceId);
+      setNotice(null);
       await invoiceApi.cancelInvoice(order.invoiceId, reason.trim());
-      // Refresh list
       await fetchOrders();
-      alert('Đã hủy đơn hàng thành công!');
+      setNotice({ type: 'success', text: `Đã hủy đơn hàng ${order.invoiceCode}.` });
     } catch (err) {
-      alert('Không thể hủy đơn: ' + (err.message || 'Lỗi server'));
+      setNotice({ type: 'error', text: `Không thể hủy đơn: ${err.message}` });
     } finally {
       setCancellingId(null);
     }
@@ -64,6 +68,14 @@ const MyOrders = () => {
     return (
       <div className="max-w-5xl mx-auto px-4 py-16">
         <Loading text="Đang tải lịch sử đơn hàng..." />
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="max-w-5xl mx-auto px-4 py-16">
+        <ErrorState title="Không tải được đơn hàng" message={loadError} onRetry={fetchOrders} />
       </div>
     );
   }
@@ -96,6 +108,12 @@ const MyOrders = () => {
           <ShoppingBag className="w-4 h-4" /> Mua sắm thêm
         </Link>
       </div>
+
+      {notice && (
+        <div className={`mb-6 p-3 rounded-xl text-sm border ${notice.type === 'success' ? 'bg-green-50 border-green-200 text-green-700' : 'bg-red-50 border-red-200 text-red-700'}`}>
+          {notice.text}
+        </div>
+      )}
 
       <div className="space-y-6">
         {orders.map((order) => {

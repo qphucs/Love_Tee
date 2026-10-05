@@ -224,7 +224,7 @@ const StaffManagement = () => {
       fetchStatistics();
     } catch (err) {
       console.error('Error toggling staff status:', err);
-      const msg = err.response?.data?.message || 'Có lỗi xảy ra khi đổi trạng thái nhân viên.';
+      const msg = err.message || 'Có lỗi xảy ra khi đổi trạng thái nhân viên.';
       showToast('error', msg);
     }
   };
@@ -294,7 +294,7 @@ const StaffManagement = () => {
       fetchMetadata();
     } catch (err) {
       console.error('Error submitting staff form:', err);
-      const msg = err.response?.data?.message || err.message || 'Thao tác không thành công!';
+      const msg = err.message || 'Thao tác không thành công!';
       showToast('error', msg);
     } finally {
       setFormSubmitting(false);
@@ -343,7 +343,7 @@ const StaffManagement = () => {
       }
     } catch (err) {
       console.error('Import Excel failed:', err);
-      const msg = err.response?.data?.message || 'Lỗi xử lý file Excel!';
+      const msg = err.message || 'Lỗi xử lý file Excel!';
       showToast('error', msg);
     } finally {
       setImportLoading(false);

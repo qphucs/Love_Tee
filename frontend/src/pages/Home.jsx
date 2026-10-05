@@ -1,11 +1,28 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Heart, CalendarHeart, Gift, Star, ArrowRight } from 'lucide-react';
 import ProductCard from '../components/ui/ProductCard';
-import { products } from '../utils/mockData';
+import Loading from '../components/shared/Loading';
+import { getCategories, getProducts } from '../services/productApi';
+
+const CATEGORY_IMAGE = 'https://images.unsplash.com/photo-1520113412537-88229bd490a2?q=80&w=500&auto=format&fit=crop';
 
 const Home = () => {
-  const featuredProducts = products.slice(0, 4);
+  const [featuredProducts, setFeaturedProducts] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [loadingProducts, setLoadingProducts] = useState(true);
+  const [productError, setProductError] = useState('');
+
+  useEffect(() => {
+    getProducts({ pageSize: 4, sort: 'newest' })
+      .then((data) => setFeaturedProducts(data?.items || []))
+      .catch((err) => setProductError(err.message))
+      .finally(() => setLoadingProducts(false));
+    getCategories()
+      .then((data) => setCategories(data.slice(0, 4)))
+      .catch(() => setCategories([]));
+  }, []);
 
   return (
     <div className="pb-20">
@@ -52,7 +69,7 @@ const Home = () => {
                 <Link to="/products" className="btn-primary flex items-center gap-2 text-lg px-8 py-4">
                   Khám phá ngay <ArrowRight className="w-5 h-5" />
                 </Link>
-                <Link to="/products?category=custom" className="btn-secondary text-lg px-8 py-4">
+                <Link to="/products?allowCustomization=true" className="btn-secondary text-lg px-8 py-4">
                   Tự thiết kế áo
                 </Link>
               </motion.div>
@@ -93,12 +110,12 @@ const Home = () => {
       <section className="py-20 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-            {['Áo Cặp Basic', 'Đồ Thường', 'Couple Hoodie', 'Custom Theo Yêu Cầu'].map((cat, i) => (
-              <Link to={`/products?category=${cat}`} key={i} className="group relative h-48 rounded-2xl overflow-hidden shadow-soft">
-                <img src={`https://images.unsplash.com/photo-1520113412537-88229bd490a2?q=80&w=500&auto=format&fit=crop&sig=${i}`} alt={cat} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
+            {categories.map((category) => (
+              <Link to={`/products?categoryId=${category.categoryId}`} key={category.categoryId} className="group relative h-48 rounded-2xl overflow-hidden shadow-soft">
+                <img src={CATEGORY_IMAGE} alt={category.categoryName} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
                 <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between">
-                  <h3 className="text-white font-semibold text-lg">{cat}</h3>
+                  <h3 className="text-white font-semibold text-lg">{category.categoryName}</h3>
                   <div className="w-8 h-8 rounded-full bg-white/20 backdrop-blur flex items-center justify-center text-white">
                     <ArrowRight className="w-4 h-4" />
                   </div>
@@ -117,11 +134,19 @@ const Home = () => {
             <p className="text-gray-500">Những thiết kế đang làm mưa làm gió trong cộng đồng các cặp đôi.</p>
           </div>
           
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {featuredProducts.map(product => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
+          {loadingProducts ? (
+            <Loading text="Đang tải sản phẩm..." />
+          ) : productError ? (
+            <p className="text-center text-sm text-red-600">Không tải được sản phẩm: {productError}</p>
+          ) : featuredProducts.length === 0 ? (
+            <p className="text-center text-sm text-gray-500">Cửa hàng chưa có sản phẩm nào.</p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              {featuredProducts.map((product) => (
+                <ProductCard key={product.productId} product={product} />
+              ))}
+            </div>
+          )}
           
           <div className="text-center mt-12">
             <Link to="/products" className="btn-secondary inline-block">Xem tất cả sản phẩm</Link>

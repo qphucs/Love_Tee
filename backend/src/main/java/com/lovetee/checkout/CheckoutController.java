@@ -5,7 +5,6 @@ import com.lovetee.checkout.service.CheckoutService;
 import com.lovetee.checkout.service.InvoiceService;
 import com.lovetee.common.response.ApiResponse;
 import com.lovetee.common.util.SecurityUtils;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -21,46 +20,35 @@ public class CheckoutController {
     private final SecurityUtils securityUtils;
 
     @PostMapping("/checkout/preview")
-    public ApiResponse<CheckoutPreviewResponse> preview(
-            HttpServletRequest request,
-            @RequestBody(required = false) CheckoutPreviewRequest body) {
-        Long customerId = securityUtils.getCurrentCustomerId(request);
-        CheckoutPreviewResponse response = checkoutService.previewCheckout(customerId, body);
+    public ApiResponse<CheckoutPreviewResponse> preview(@RequestBody(required = false) CheckoutPreviewRequest body) {
+        CheckoutPreviewResponse response = checkoutService.previewCheckout(securityUtils.getCurrentCustomerId(), body);
         return ApiResponse.success(response);
     }
 
     @PostMapping("/invoices")
-    public ApiResponse<CreateInvoiceResponse> createInvoice(
-            HttpServletRequest request,
-            @RequestBody(required = false) CreateInvoiceRequest body) {
-        Long customerId = securityUtils.getCurrentCustomerId(request);
-        CreateInvoiceResponse response = invoiceService.createInvoice(customerId, body);
+    public ApiResponse<CreateInvoiceResponse> createInvoice(@RequestBody(required = false) CreateInvoiceRequest body) {
+        CreateInvoiceResponse response = invoiceService.createInvoice(securityUtils.getCurrentCustomerId(), body);
         return ApiResponse.success(response);
     }
 
     @GetMapping("/me/invoices")
-    public ApiResponse<List<InvoiceDetailResponse>> getMyInvoices(HttpServletRequest request) {
-        Long customerId = securityUtils.getCurrentCustomerId(request);
-        List<InvoiceDetailResponse> responses = invoiceService.getMyInvoices(customerId);
+    public ApiResponse<List<InvoiceDetailResponse>> getMyInvoices() {
+        List<InvoiceDetailResponse> responses = invoiceService.getMyInvoices(securityUtils.getCurrentCustomerId());
         return ApiResponse.success(responses);
     }
 
     @GetMapping("/me/invoices/{invoiceId}")
-    public ApiResponse<InvoiceDetailResponse> getMyInvoice(
-            HttpServletRequest request,
-            @PathVariable Long invoiceId) {
-        Long customerId = securityUtils.getCurrentCustomerId(request);
-        InvoiceDetailResponse response = invoiceService.getMyInvoice(customerId, invoiceId);
+    public ApiResponse<InvoiceDetailResponse> getMyInvoice(@PathVariable Long invoiceId) {
+        InvoiceDetailResponse response = invoiceService.getMyInvoice(securityUtils.getCurrentCustomerId(), invoiceId);
         return ApiResponse.success(response);
     }
 
     @PutMapping("/me/invoices/{invoiceId}/cancel")
     public ApiResponse<InvoiceDetailResponse> cancelMyInvoice(
-            HttpServletRequest request,
             @PathVariable Long invoiceId,
             @RequestBody(required = false) CancelInvoiceRequest body) {
-        Long customerId = securityUtils.getCurrentCustomerId(request);
-        InvoiceDetailResponse response = invoiceService.cancelMyInvoice(customerId, invoiceId, body);
+        InvoiceDetailResponse response =
+                invoiceService.cancelMyInvoice(securityUtils.getCurrentCustomerId(), invoiceId, body);
         return ApiResponse.success(response);
     }
 }

@@ -1,0 +1,92 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AuthContext } from './authContext';
+import authApi from '../../services/authApi';
+import { authStorage, AUTH_EXPIRED_EVENT } from '../../utils/authStorage';
+import { ROLES, isAdminAreaRole } from '../../utils/constants';
+
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(() => (authStorage.getAccessToken() ? authStorage.getUser() : null));
+  // true while the stored token is being re-checked against GET /me on first load
+  const [initializing, setInitializing] = useState(() => Boolean(authStorage.getAccessToken()));
+
+  const applySession = useCallback((session) => {
+    authStorage.saveSession(session);
+    setUser(session.user);
+    return session.user;
+  }, []);
+
+  const logout = useCallback(() => {
+    authStorage.clear();
+    setUser(null);
+    // Tokens are stateless; telling the backend is informational only.
+    authApi.logout().catch(() => {});
+  }, []);
+
+  // Re-validate a stored session once (account may have been blocked or the token expired).
+  useEffect(() => {
+    if (!authStorage.getAccessToken()) return;
+    let cancelled = false;
+    authApi
+      .getMe()
+      .then((me) => {
+        if (cancelled) return;
+        authStorage.saveUser(me);
+        setUser(me);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        authStorage.clear();
+        setUser(null);
+      })
+      .finally(() => {
+        if (!cancelled) setInitializing(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // apiClient fires this event on any 401 so the UI drops the expired session.
+  useEffect(() => {
+    const handleExpired = () => setUser(null);
+    window.addEventListener(AUTH_EXPIRED_EVENT, handleExpired);
+    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, handleExpired);
+  }, []);
+
+  const login = useCallback(
+    async (email, password) => applySession(await authApi.login(email, password)),
+    [applySession]
+  );
+
+  const register = useCallback(
+    async (payload) => applySession(await authApi.register(payload)),
+    [applySession]
+  );
+
+  const refreshUser = useCallback(async () => {
+    const me = await authApi.getMe();
+    authStorage.saveUser(me);
+    setUser(me);
+    return me;
+  }, []);
+
+  const value = useMemo(
+    () => ({
+      user,
+      initializing,
+      isAuthenticated: Boolean(user),
+      isCustomer: user?.role === ROLES.CUSTOMER,
+      isAdminArea: isAdminAreaRole(user?.role),
+      isAdmin: user?.role === ROLES.ADMIN,
+      login,
+      register,
+      logout,
+      refreshUser,
+    }),
+    [user, initializing, login, register, logout, refreshUser]
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export default AuthProvider;

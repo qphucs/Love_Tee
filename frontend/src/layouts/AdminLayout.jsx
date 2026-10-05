@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
 import AdminSidebar from './AdminSidebar';
-import { Bell, Home, Menu, X } from 'lucide-react';
+import { Home, Menu } from 'lucide-react';
+import { adminPageTitle } from './adminMenu';
 
 const AdminLayout = () => {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
@@ -36,16 +37,12 @@ const AdminLayout = () => {
             >
               <Menu size={24} />
             </button>
-            <h1 className="text-xl font-semibold text-gray-800 hidden sm:block">Dashboard</h1>
+            <h1 className="text-xl font-semibold text-gray-800 hidden sm:block">{adminPageTitle(location.pathname)}</h1>
           </div>
           <div className="flex items-center gap-4">
             <Link to="/" className="text-gray-500 hover:text-primary-500 transition-colors" title="Trở về trang chủ">
               <Home size={20} />
             </Link>
-            <button className="relative p-2 text-gray-500 hover:text-primary-500 transition-colors">
-              <Bell size={20} />
-              <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
-            </button>
           </div>
         </header>
         <main className="flex-1 overflow-x-hidden overflow-y-auto bg-gray-50 p-4 sm:p-6">
