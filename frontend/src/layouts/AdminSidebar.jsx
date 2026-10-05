@@ -1,6 +1,6 @@
 import { NavLink } from 'react-router-dom';
 import {
-  LayoutDashboard, ShoppingBag, Paintbrush, Users,
+  LayoutDashboard, ShoppingBag, Paintbrush, Users, UserCheck,
   PackageSearch, Tags, Settings, Heart, CalendarHeart, X
 } from 'lucide-react';
 
@@ -10,6 +10,7 @@ const AdminSidebar = ({ onClose }) => {
     { name: 'Đơn hàng', path: '/admin/invoices', icon: <ShoppingBag size={20} /> },
     { name: 'Yêu cầu Custom', path: '/admin/custom', icon: <Paintbrush size={20} /> },
     { name: 'Khách hàng', path: '/admin/customers', icon: <Users size={20} /> },
+    { name: 'Nhân viên', path: '/admin/staff', icon: <UserCheck size={20} /> },
     { name: 'Sản phẩm', path: '/admin/products', icon: <PackageSearch size={20} /> },
     { name: 'Voucher & Ưu đãi', path: '/admin/vouchers', icon: <Tags size={20} /> },
     { name: 'Love Milestone', path: '/admin/milestones', icon: <CalendarHeart size={20} /> },
