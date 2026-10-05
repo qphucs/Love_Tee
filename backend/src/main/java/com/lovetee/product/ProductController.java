@@ -27,7 +27,7 @@ public class ProductController {
     }
 
     @GetMapping("/products/{productId}") 
-    public ApiResponse<Object> getProduct(@PathVariable Integer productId) { 
+    public ApiResponse<Object> getProduct(@PathVariable Long productId) { 
         return ApiResponse.success(productService.getProduct(productId)); 
     }
 

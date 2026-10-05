@@ -3,7 +3,7 @@ import lombok.Data;
 import java.math.BigDecimal;
 @Data
 public class ProductVariantDTO {
-    private Integer variantId;
+    private Long variantId;
     private String sku;
     private String barcode;
     private String gender;

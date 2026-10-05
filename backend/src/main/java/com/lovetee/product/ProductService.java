@@ -1,4 +1,6 @@
 package com.lovetee.product;
+import com.lovetee.product.entity.Product;
+import com.lovetee.product.repository.ProductRepository;
 import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -24,7 +26,7 @@ public class ProductService {
         }).collect(Collectors.toList());
     }
     
-    public ProductDTO getProduct(Integer id) {
+    public ProductDTO getProduct(Long id) {
         Product p = productRepo.findById(id).orElse(null);
         if(p == null) return null;
         ProductDTO dto = new ProductDTO();

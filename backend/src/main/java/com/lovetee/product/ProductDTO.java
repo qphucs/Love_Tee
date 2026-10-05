@@ -1,11 +1,13 @@
 package com.lovetee.product;
+
+import com.lovetee.product.entity.ProductImage;
 import lombok.Data;
 import java.math.BigDecimal;
 import java.util.List;
 import com.lovetee.category.Category;
 @Data
 public class ProductDTO {
-    private Integer productId;
+    private Long productId;
     private String productName;
     private String slug;
     private Integer categoryId;
