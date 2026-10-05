@@ -25,6 +25,7 @@ const Header = () => {
             <Link to="/products" className="hover:text-primary-500 transition-colors">Bộ sưu tập</Link>
             <Link to="/products?category=custom" className="hover:text-primary-500 transition-colors">Áo Custom</Link>
             <Link to="/loveday" className="hover:text-primary-500 transition-colors">Love Day</Link>
+            <Link to="/orders" className="hover:text-primary-500 transition-colors">Đơn hàng</Link>
           </nav>
 
           {/* Icons */}

@@ -1,0 +1,188 @@
+import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import { Package, Clock, CheckCircle2, XCircle, Truck, AlertCircle, Eye, ShoppingBag } from 'lucide-react';
+import { invoiceApi } from '../services/invoiceApi';
+import { formatCurrency } from '../utils/formatCurrency';
+import Loading from '../components/shared/Loading';
+import EmptyState from '../components/shared/EmptyState';
+
+const MyOrders = () => {
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [cancellingId, setCancellingId] = useState(null);
+
+  const fetchOrders = async () => {
+    try {
+      setLoading(true);
+      const data = await invoiceApi.getMyInvoices();
+      setOrders(data || []);
+    } catch (err) {
+      console.warn('Lỗi tải danh sách đơn hàng:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchOrders();
+  }, []);
+
+  const handleCancelOrder = async (order) => {
+    const reason = window.prompt('Vui lòng nhập lý do hủy đơn hàng:');
+    if (!reason || !reason.trim()) return;
+
+    try {
+      setCancellingId(order.invoiceId);
+      await invoiceApi.cancelInvoice(order.invoiceId, reason.trim());
+      // Refresh list
+      await fetchOrders();
+      alert('Đã hủy đơn hàng thành công!');
+    } catch (err) {
+      alert('Không thể hủy đơn: ' + (err.message || 'Lỗi server'));
+    } finally {
+      setCancellingId(null);
+    }
+  };
+
+  const getStatusBadge = (status) => {
+    switch (status) {
+      case 'confirmed':
+        return <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-700">Đã xác nhận</span>;
+      case 'shipping':
+        return <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-purple-100 text-purple-700">Đang giao</span>;
+      case 'completed':
+        return <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-700">Hoàn tất</span>;
+      case 'cancelled':
+        return <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-700">Đã hủy</span>;
+      case 'pending':
+      default:
+        return <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-700">Chờ xác nhận</span>;
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="max-w-5xl mx-auto px-4 py-16">
+        <Loading text="Đang tải lịch sử đơn hàng..." />
+      </div>
+    );
+  }
+
+  if (!orders || orders.length === 0) {
+    return (
+      <div className="max-w-5xl mx-auto px-4 py-16">
+        <EmptyState
+          icon={Package}
+          title="Bạn chưa có đơn hàng nào"
+          description="Các đơn hàng của bạn sẽ được hiển thị và cập nhật trạng thái tại đây sau khi đặt hàng."
+          actionText="Bắt đầu mua sắm"
+          actionLink="/products"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <div className="flex items-center justify-between mb-8">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900">Đơn hàng của tôi</h1>
+          <p className="text-sm text-gray-500 mt-1">Theo dõi trạng thái và lịch sử các đơn hàng bạn đã đặt</p>
+        </div>
+        <Link
+          to="/products"
+          className="text-sm font-semibold text-pink-600 hover:text-pink-700 hover:underline flex items-center gap-1"
+        >
+          <ShoppingBag className="w-4 h-4" /> Mua sắm thêm
+        </Link>
+      </div>
+
+      <div className="space-y-6">
+        {orders.map((order) => {
+          const isCancellable = order.invoiceStatus === 'pending' || order.invoiceStatus === 'confirmed';
+
+          return (
+            <div
+              key={order.invoiceId}
+              className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 overflow-hidden transition-all hover:shadow-md"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-gray-100">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-pink-50 text-pink-600 rounded-xl flex items-center justify-center font-bold">
+                    <Package className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <span className="font-mono font-bold text-gray-900 text-base">{order.invoiceCode}</span>
+                    <p className="text-xs text-gray-400">
+                      Ngày đặt: {order.createdAt ? new Date(order.createdAt).toLocaleString('vi-VN') : 'Mới đây'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  {getStatusBadge(order.invoiceStatus)}
+                  <span className="text-xs bg-gray-50 text-gray-600 px-2 py-1 rounded-md border border-gray-200 uppercase font-mono">
+                    {order.paymentMethod || 'COD'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Items in invoice */}
+              <div className="py-4 space-y-3">
+                {order.items && order.items.length > 0 ? (
+                  order.items.map((item, idx) => (
+                    <div key={idx} className="flex justify-between items-center text-sm">
+                      <div className="flex items-center gap-2">
+                        <span className="w-6 h-6 rounded-full bg-gray-100 text-gray-700 text-xs font-bold flex items-center justify-center">
+                          {item.quantity}
+                        </span>
+                        <div>
+                          <p className="font-medium text-gray-900">{item.productName}</p>
+                          {item.option && <p className="text-xs text-gray-400">{item.option}</p>}
+                        </div>
+                      </div>
+                      <span className="font-semibold text-gray-900">{formatCurrency(item.lineTotal)}</span>
+                    </div>
+                  ))
+                ) : (
+                  <p className="text-xs text-gray-400 italic">Sản phẩm áo thun đôi LoveTee</p>
+                )}
+              </div>
+
+              {/* Footer info & Actions */}
+              <div className="pt-4 border-t border-gray-100 flex flex-wrap items-center justify-between gap-4">
+                <div className="text-xs text-gray-500">
+                  <p>
+                    <strong>Người nhận:</strong> {order.receiverName} ({order.receiverPhone})
+                  </p>
+                  <p className="line-clamp-1">
+                    <strong>Địa chỉ:</strong> {order.receiverFullAddress}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-4 ml-auto">
+                  <div className="text-right">
+                    <span className="text-xs text-gray-400">Tổng tiền:</span>
+                    <p className="text-lg font-bold text-pink-600">{formatCurrency(order.grandTotal)}</p>
+                  </div>
+
+                  {isCancellable && (
+                    <button
+                      onClick={() => handleCancelOrder(order)}
+                      disabled={cancellingId === order.invoiceId}
+                      className="px-4 py-2 border border-red-200 text-red-600 hover:bg-red-50 text-xs font-semibold rounded-xl transition cursor-pointer disabled:opacity-50"
+                    >
+                      {cancellingId === order.invoiceId ? 'Đang hủy...' : 'Hủy đơn'}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+export default MyOrders;
