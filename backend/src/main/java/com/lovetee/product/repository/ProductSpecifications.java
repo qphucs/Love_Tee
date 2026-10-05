@@ -31,6 +31,8 @@ public final class ProductSpecifications {
 
             if (shopView) {
                 predicates.add(cb.isTrue(root.get("isActive")));
+                // Products of a hidden category are hidden from the shop as well.
+                predicates.add(cb.isTrue(root.get("category").get("isActive")));
             } else if ("active".equalsIgnoreCase(criteria.getStatus())) {
                 predicates.add(cb.isTrue(root.get("isActive")));
             } else if ("inactive".equalsIgnoreCase(criteria.getStatus())) {

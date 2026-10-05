@@ -16,6 +16,10 @@ public class CategoryResponse {
     private String slug;
     private Integer parentId;
     private Boolean isActive;
+    /** Admin only: name of the parent category. */
+    private String parentName;
+    /** Admin only: number of products (not soft-deleted) in this category. */
+    private Long productCount;
 
     public static CategoryResponse from(Category category) {
         return CategoryResponse.builder()

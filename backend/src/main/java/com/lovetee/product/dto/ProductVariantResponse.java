@@ -6,6 +6,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 @Data
 @Builder
@@ -26,4 +27,6 @@ public class ProductVariantResponse {
     /** Total stock across all stores. */
     private Integer stockQuantity;
     private Boolean isActive;
+    /** Stock per store; only filled in admin responses. */
+    private List<InventoryResponse> inventories;
 }

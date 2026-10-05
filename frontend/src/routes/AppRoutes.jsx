@@ -19,7 +19,8 @@ import NotFound from '../pages/NotFound';
 
 import Dashboard from '../pages/admin/Dashboard';
 import ProductManagement from '../pages/admin/ProductManagement';
-import AddProduct from '../pages/admin/AddProduct';
+import ProductForm from '../pages/admin/ProductForm';
+import Categories from '../pages/admin/Categories';
 import Invoices from '../pages/admin/Invoices';
 import CustomRequests from '../pages/admin/CustomRequests';
 import Customers from '../pages/admin/Customers';
@@ -62,8 +63,10 @@ const AppRoutes = () => (
       <Route index element={<Dashboard />} />
       <Route path="products">
         <Route index element={<ProductManagement />} />
-        <Route path="add" element={<AddProduct />} />
+        <Route path="add" element={<ProductForm />} />
+        <Route path=":id/edit" element={<ProductForm />} />
       </Route>
+      <Route path="categories" element={<Categories />} />
       <Route path="invoices" element={<Invoices />} />
       <Route path="custom" element={<CustomRequests />} />
       <Route path="customers" element={<Customers />} />

@@ -14,4 +14,5 @@ public class ProductImageResponse {
     private String imageUrl;
     private Boolean isThumbnail;
     private Integer displayOrder;
+    private Boolean isActive;
 }

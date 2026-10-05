@@ -12,6 +12,8 @@ public interface StoreInventoryRepository extends JpaRepository<StoreInventory, 
 
     Optional<StoreInventory> findByStoreIdAndVariantId(Integer storeId, Integer variantId);
 
+    List<StoreInventory> findByVariantIdIn(Collection<Integer> variantIds);
+
     /** Rows of [variantId, total stock across all stores]. */
     @Query("""
             SELECT i.variantId, COALESCE(SUM(i.stockQuantity), 0)

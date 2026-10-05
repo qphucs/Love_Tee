@@ -10,4 +10,7 @@ import java.util.Optional;
 public interface StoreRepository extends JpaRepository<Store, Integer> {
     List<Store> findByIsActiveTrue();
     Optional<Store> findByStoreCode(String storeCode);
+
+    /** Default stock location for the online shop: the first active warehouse. */
+    Optional<Store> findFirstByIsWarehouseTrueAndIsActiveTrueOrderByStoreIdAsc();
 }

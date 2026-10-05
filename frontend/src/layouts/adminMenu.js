@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, ShoppingBag, Paintbrush, Users, UserCheck,
-  PackageSearch, Tags, Settings, CalendarHeart,
+  PackageSearch, FolderTree, Tags, Settings, CalendarHeart,
 } from 'lucide-react';
 import { ROLES, ADMIN_AREA_ROLES } from '../utils/constants';
 
@@ -12,6 +12,7 @@ export const ADMIN_MENU = [
   { name: 'Khách hàng', path: '/admin/customers', icon: Users, roles: ADMIN_AREA_ROLES },
   { name: 'Nhân viên', path: '/admin/staff', icon: UserCheck, roles: [ROLES.ADMIN] },
   { name: 'Sản phẩm', path: '/admin/products', icon: PackageSearch, roles: ADMIN_AREA_ROLES },
+  { name: 'Danh mục', path: '/admin/categories', icon: FolderTree, roles: ADMIN_AREA_ROLES },
   { name: 'Voucher & Ưu đãi', path: '/admin/vouchers', icon: Tags, roles: ADMIN_AREA_ROLES },
   { name: 'Love Milestone', path: '/admin/milestones', icon: CalendarHeart, roles: ADMIN_AREA_ROLES },
   { name: 'Cài đặt', path: '/admin/settings', icon: Settings, roles: ADMIN_AREA_ROLES },

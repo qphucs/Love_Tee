@@ -2,6 +2,7 @@ package com.lovetee.product.service;
 
 import com.lovetee.category.Category;
 import com.lovetee.category.dto.CategoryResponse;
+import com.lovetee.product.dto.InventoryResponse;
 import com.lovetee.product.dto.ProductDetailResponse;
 import com.lovetee.product.dto.ProductImageResponse;
 import com.lovetee.product.dto.ProductSummaryResponse;
@@ -9,19 +10,27 @@ import com.lovetee.product.dto.ProductVariantResponse;
 import com.lovetee.product.entity.Product;
 import com.lovetee.product.entity.ProductImage;
 import com.lovetee.product.entity.ProductVariant;
+import com.lovetee.store.Store;
+import com.lovetee.store.StoreInventory;
 import com.lovetee.store.StoreInventoryRepository;
+import com.lovetee.store.StoreRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.util.*;
+import java.util.stream.Collectors;
 
-/** Builds product DTOs. Must be called inside a transaction because images, variants and category are lazy. */
+/**
+ * Builds product DTOs. Must be called inside a transaction because images, variants and category are lazy.
+ * Shop view: only active variants and images. Admin view: everything, plus stock per store.
+ */
 @Component
 @RequiredArgsConstructor
 public class ProductMapper {
 
     private final StoreInventoryRepository storeInventoryRepository;
+    private final StoreRepository storeRepository;
 
     /** Total stock per variant id across all stores; variants without inventory rows get 0. */
     public Map<Long, Integer> stockByVariantId(Collection<ProductVariant> variants) {
@@ -43,9 +52,12 @@ public class ProductMapper {
                 .toList();
     }
 
-    public ProductSummaryResponse toSummary(Product product, boolean activeVariantsOnly, Map<Long, Integer> stock) {
-        List<ProductVariant> variants = variantsOf(product, activeVariantsOnly);
+    public ProductSummaryResponse toSummary(Product product, boolean shopView, Map<Long, Integer> stock) {
+        List<ProductVariant> variants = variantsOf(product, shopView);
+        // Price range, colours and sizes always describe what is actually on sale.
+        List<ProductVariant> sellable = variantsOf(product, true);
         Category category = product.getCategory();
+        PriceRange prices = priceRange(product, sellable);
         return ProductSummaryResponse.builder()
                 .productId(product.getProductId())
                 .productName(product.getProductName())
@@ -53,25 +65,27 @@ public class ProductMapper {
                 .categoryId(category != null ? category.getCategoryId() : null)
                 .categoryName(category != null ? category.getCategoryName() : null)
                 .priceBase(product.getPriceBase())
-                .minPrice(priceRange(product, variants).min())
-                .maxPrice(priceRange(product, variants).max())
+                .minPrice(prices.min())
+                .maxPrice(prices.max())
                 .thumbnailUrl(thumbnailUrl(product))
                 .allowCustomization(product.getAllowCustomization())
                 .isActive(product.getIsActive())
-                .colors(variants.stream().map(ProductVariant::getColor).distinct().toList())
-                .sizes(variants.stream().map(ProductVariant::getSize).distinct().toList())
+                .colors(sellable.stream().map(ProductVariant::getColor).distinct().toList())
+                .sizes(sellable.stream().map(ProductVariant::getSize).distinct().toList())
                 .variantCount(variants.size())
-                .totalStock(variants.stream().mapToInt(v -> stock.getOrDefault(v.getVariantId(), 0)).sum())
+                .totalStock(sellable.stream().mapToInt(v -> stock.getOrDefault(v.getVariantId(), 0)).sum())
                 .createdAt(product.getCreatedAt())
                 .updatedAt(product.getUpdatedAt())
                 .build();
     }
 
-    public ProductDetailResponse toDetail(Product product, boolean activeVariantsOnly) {
-        List<ProductVariant> variants = variantsOf(product, activeVariantsOnly);
+    public ProductDetailResponse toDetail(Product product, boolean shopView) {
+        List<ProductVariant> variants = variantsOf(product, shopView);
         Map<Long, Integer> stock = stockByVariantId(variants);
+        Map<Long, List<InventoryResponse>> inventories = shopView ? Map.of() : inventoriesByVariantId(variants);
         Category category = product.getCategory();
-        PriceRange prices = priceRange(product, variants);
+        List<ProductVariant> sellable = variantsOf(product, true);
+        PriceRange prices = priceRange(product, sellable);
 
         return ProductDetailResponse.builder()
                 .productId(product.getProductId())
@@ -85,15 +99,17 @@ public class ProductMapper {
                 .thumbnailUrl(thumbnailUrl(product))
                 .allowCustomization(product.getAllowCustomization())
                 .isActive(product.getIsActive())
-                .totalStock(variants.stream().mapToInt(v -> stock.getOrDefault(v.getVariantId(), 0)).sum())
-                .images(sortedImages(product).stream().map(this::toImage).toList())
-                .variants(variants.stream().map(v -> toVariant(v, stock.getOrDefault(v.getVariantId(), 0))).toList())
+                .totalStock(sellable.stream().mapToInt(v -> stock.getOrDefault(v.getVariantId(), 0)).sum())
+                .images(sortedImages(product, shopView).stream().map(this::toImage).toList())
+                .variants(variants.stream()
+                        .map(v -> toVariant(v, stock.getOrDefault(v.getVariantId(), 0), inventories.get(v.getVariantId())))
+                        .toList())
                 .createdAt(product.getCreatedAt())
                 .updatedAt(product.getUpdatedAt())
                 .build();
     }
 
-    public ProductVariantResponse toVariant(ProductVariant variant, int stockQuantity) {
+    public ProductVariantResponse toVariant(ProductVariant variant, int stockQuantity, List<InventoryResponse> inventories) {
         return ProductVariantResponse.builder()
                 .variantId(variant.getVariantId())
                 .sku(variant.getSku())
@@ -106,27 +122,53 @@ public class ProductMapper {
                 .weightG(variant.getWeightG())
                 .stockQuantity(stockQuantity)
                 .isActive(variant.getIsActive())
+                .inventories(inventories)
                 .build();
     }
 
-    private ProductImageResponse toImage(ProductImage image) {
+    public ProductImageResponse toImage(ProductImage image) {
         return ProductImageResponse.builder()
                 .imageId(image.getImageId())
                 .imageUrl(image.getImageUrl())
                 .isThumbnail(image.getIsThumbnail())
                 .displayOrder(image.getDisplayOrder())
+                .isActive(image.getIsActive())
                 .build();
     }
 
-    private List<ProductImage> sortedImages(Product product) {
+    private Map<Long, List<InventoryResponse>> inventoriesByVariantId(List<ProductVariant> variants) {
+        if (variants.isEmpty()) {
+            return Map.of();
+        }
+        List<StoreInventory> rows = storeInventoryRepository.findByVariantIdIn(
+                variants.stream().map(v -> v.getVariantId().intValue()).toList());
+        Map<Integer, String> storeNames = storeRepository.findAllById(
+                        rows.stream().map(StoreInventory::getStoreId).collect(Collectors.toSet())).stream()
+                .collect(Collectors.toMap(Store::getStoreId, Store::getStoreName, (first, second) -> first));
+        return rows.stream().collect(Collectors.groupingBy(
+                row -> row.getVariantId().longValue(),
+                Collectors.mapping(row -> InventoryResponse.builder()
+                        .inventoryId(row.getInventoryId())
+                        .storeId(row.getStoreId())
+                        .storeName(storeNames.get(row.getStoreId()))
+                        .stockQuantity(row.getStockQuantity())
+                        .shelfLocation(row.getShelfLocation())
+                        .build(), Collectors.toList())));
+    }
+
+    private List<ProductImage> sortedImages(Product product, boolean activeOnly) {
         return product.getImages().stream()
-                .sorted(Comparator.comparing((ProductImage image) -> !Boolean.TRUE.equals(image.getIsThumbnail()))
-                        .thenComparing(image -> Optional.ofNullable(image.getDisplayOrder()).orElse(0)))
+                .filter(image -> !activeOnly || Boolean.TRUE.equals(image.getIsActive()))
+                .sorted(Comparator.comparing((ProductImage image) -> !Boolean.TRUE.equals(image.getIsActive()))
+                        .thenComparing(image -> !Boolean.TRUE.equals(image.getIsThumbnail()))
+                        .thenComparing(image -> Optional.ofNullable(image.getDisplayOrder()).orElse(0))
+                        .thenComparing(ProductImage::getImageId, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
     }
 
+    /** Thumbnail shown in lists: an active thumbnail image, otherwise the first active image. */
     private String thumbnailUrl(Product product) {
-        List<ProductImage> images = sortedImages(product);
+        List<ProductImage> images = sortedImages(product, true);
         return images.isEmpty() ? null : images.get(0).getImageUrl();
     }
 

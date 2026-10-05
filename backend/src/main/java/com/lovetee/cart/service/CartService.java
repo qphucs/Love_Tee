@@ -126,11 +126,13 @@ public class CartService {
         cartItemRepository.deleteByCustomerId(customerId);
     }
 
-    /** Hidden products or variants (is_active = 0, deleted_at set) cannot be bought. */
+    /** Hidden products, variants or categories (is_active = 0, deleted_at set) cannot be bought. */
     private void ensureVariantIsSellable(ProductVariant variant) {
         boolean productSellable = variant.getProduct() != null
                 && Boolean.TRUE.equals(variant.getProduct().getIsActive())
-                && variant.getProduct().getDeletedAt() == null;
+                && variant.getProduct().getDeletedAt() == null
+                && variant.getProduct().getCategory() != null
+                && Boolean.TRUE.equals(variant.getProduct().getCategory().getIsActive());
         if (!productSellable || !Boolean.TRUE.equals(variant.getIsActive())) {
             throw new BadRequestException("Sản phẩm này hiện không còn bán");
         }
