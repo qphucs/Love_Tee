@@ -1,0 +1,118 @@
+package com.lovetee.checkout.entity;
+
+import jakarta.persistence.*;
+import lombok.*;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+@Entity
+@Table(name = "invoices")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class Invoice {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "invoice_id")
+    private Long invoiceId;
+
+    @Column(name = "invoice_code", nullable = false, unique = true, length = 50)
+    private String invoiceCode;
+
+    @Column(name = "invoice_channel", nullable = false, length = 20)
+    @Builder.Default
+    private String invoiceChannel = "online";
+
+    @Column(name = "customer_id")
+    private Long customerId;
+
+    @Column(name = "buyer_name", length = 100)
+    private String buyerName;
+
+    @Column(name = "buyer_phone", length = 20)
+    private String buyerPhone;
+
+    @Column(name = "receiver_name", length = 100)
+    private String receiverName;
+
+    @Column(name = "receiver_phone", length = 20)
+    private String receiverPhone;
+
+    @Column(name = "receiver_full_address", columnDefinition = "NVARCHAR(MAX)")
+    private String receiverFullAddress;
+
+    @Column(name = "subtotal_amount", nullable = false, precision = 15, scale = 2)
+    private BigDecimal subtotalAmount;
+
+    @Column(name = "customization_fee", nullable = false, precision = 15, scale = 2)
+    @Builder.Default
+    private BigDecimal customizationFee = BigDecimal.ZERO;
+
+    @Column(name = "discount_amount", nullable = false, precision = 15, scale = 2)
+    @Builder.Default
+    private BigDecimal discountAmount = BigDecimal.ZERO;
+
+    @Column(name = "shipping_fee", nullable = false, precision = 15, scale = 2)
+    @Builder.Default
+    private BigDecimal shippingFee = BigDecimal.ZERO;
+
+    @Column(name = "grand_total", nullable = false, precision = 15, scale = 2)
+    private BigDecimal grandTotal;
+
+    @Column(name = "invoice_status", nullable = false, length = 30)
+    @Builder.Default
+    private String invoiceStatus = "pending";
+
+    @Column(name = "payment_status", nullable = false, length = 20)
+    @Builder.Default
+    private String paymentStatus = "unpaid";
+
+    @Column(name = "shipping_status", nullable = false, length = 30)
+    @Builder.Default
+    private String shippingStatus = "pending";
+
+    @Column(name = "note", columnDefinition = "NVARCHAR(MAX)")
+    private String note;
+
+    @Column(name = "created_at", nullable = false)
+    private LocalDateTime createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private LocalDateTime updatedAt;
+
+    @OneToMany(mappedBy = "invoice", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private List<InvoiceDetail> details = new ArrayList<>();
+
+    @OneToMany(mappedBy = "invoice", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private List<PaymentTransaction> transactions = new ArrayList<>();
+
+    @PrePersist
+    protected void onCreate() {
+        LocalDateTime now = LocalDateTime.now();
+        if (createdAt == null) createdAt = now;
+        if (updatedAt == null) updatedAt = now;
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        updatedAt = LocalDateTime.now();
+    }
+
+    public void addDetail(InvoiceDetail detail) {
+        details.add(detail);
+        detail.setInvoice(this);
+    }
+
+    public void addTransaction(PaymentTransaction transaction) {
+        transactions.add(transaction);
+        transaction.setInvoice(this);
+    }
+}

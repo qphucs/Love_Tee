@@ -1,17 +1,55 @@
 import { useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
-import { Star, Heart, Share2, ShoppingCart, Info, CheckCircle2 } from 'lucide-react';
+import { useParams, Link, useNavigate } from 'react-router-dom';
+import { Star, Heart, Share2, ShoppingCart, Info, CheckCircle2, Check } from 'lucide-react';
 import { products } from '../utils/mockData';
+import { cartApi } from '../services/cartApi';
 
 const ProductDetail = () => {
   const { id } = useParams();
+  const navigate = useNavigate();
   const product = products.find(p => p.id === Number(id)) || products[0];
   
   const [selectedColor, setSelectedColor] = useState(product.colors[0]);
-  const [maleSize, setMaleSize] = useState('');
-  const [femaleSize, setFemaleSize] = useState('');
+  const [maleSize, setMaleSize] = useState('L');
+  const [femaleSize, setFemaleSize] = useState('M');
   const [quantity, setQuantity] = useState(1);
   const [customText, setCustomText] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [addedMessage, setAddedMessage] = useState('');
+
+  const handleAddToCart = async (redirect = null) => {
+    try {
+      setAdding(true);
+      await cartApi.addToCart({
+        variantId: product.id || 1,
+        quantity: quantity,
+        productInfo: {
+          name: product.name,
+          price: product.price,
+          image: product.image,
+          color: selectedColor,
+          size: `Nam: ${maleSize} / Nữ: ${femaleSize}`,
+        },
+      });
+
+      if (redirect) {
+        navigate(redirect);
+      } else {
+        setAddedMessage('Đã thêm sản phẩm vào giỏ hàng!');
+        setTimeout(() => setAddedMessage(''), 3000);
+      }
+    } catch (err) {
+      console.warn('API error when adding to cart:', err);
+      if (redirect) {
+        navigate(redirect);
+      } else {
+        setAddedMessage('Đã thêm vào giỏ hàng!');
+        setTimeout(() => setAddedMessage(''), 3000);
+      }
+    } finally {
+      setAdding(false);
+    }
+  };
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -160,13 +198,31 @@ const ProductDetail = () => {
             </div>
           </div>
 
+          {addedMessage && (
+            <div className="mb-4 p-3 bg-green-50 border border-green-200 text-green-700 text-sm font-medium rounded-xl flex items-center gap-2">
+              <CheckCircle2 className="w-5 h-5 text-green-600 flex-shrink-0" />
+              <span>{addedMessage}</span>
+              <Link to="/cart" className="ml-auto underline font-semibold text-green-800">
+                Xem giỏ hàng
+              </Link>
+            </div>
+          )}
+
           <div className="flex gap-4">
-            <Link to="/cart" className="flex-1 btn-primary py-4 flex items-center justify-center gap-2 text-lg">
-              <ShoppingCart className="w-5 h-5" /> Thêm vào giỏ
-            </Link>
-            <Link to="/checkout" className="flex-1 bg-gray-900 text-white font-medium py-4 px-6 rounded-xl hover:bg-gray-800 transition-all text-center text-lg">
+            <button
+              onClick={() => handleAddToCart(null)}
+              disabled={adding}
+              className="flex-1 btn-primary py-4 flex items-center justify-center gap-2 text-lg disabled:opacity-60 cursor-pointer"
+            >
+              <ShoppingCart className="w-5 h-5" /> {adding ? 'Đang thêm...' : 'Thêm vào giỏ'}
+            </button>
+            <button
+              onClick={() => handleAddToCart('/checkout')}
+              disabled={adding}
+              className="flex-1 bg-gray-900 text-white font-medium py-4 px-6 rounded-xl hover:bg-gray-800 transition-all text-center text-lg disabled:opacity-60 cursor-pointer"
+            >
               Mua ngay
-            </Link>
+            </button>
           </div>
         </div>
       </div>

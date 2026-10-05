@@ -1,30 +1,177 @@
-import { Link } from 'react-router-dom';
-import { Truck, CreditCard, Wallet, MapPin, CheckCircle2 } from 'lucide-react';
-import { cartItems } from '../utils/mockData';
+import { useState, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Truck, CreditCard, Wallet, MapPin, CheckCircle2, ChevronRight, AlertCircle } from 'lucide-react';
+import { cartApi } from '../services/cartApi';
+import { invoiceApi } from '../services/invoiceApi';
+import { formatCurrency } from '../utils/formatCurrency';
+import Loading from '../components/shared/Loading';
 
 const Checkout = () => {
-  const subtotal = cartItems.reduce((acc, item) => acc + item.price * item.quantity, 0);
-  const discount = 50000;
-  const shipping = 0;
-  const total = subtotal - discount + shipping;
+  const navigate = useNavigate();
+  const [cartItems, setCartItems] = useState([]);
+  const [subtotal, setSubtotal] = useState(0);
+  const [discount, setDiscount] = useState(0);
+  const [shipping, setShipping] = useState(0);
+  const [grandTotal, setGrandTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [orderSuccess, setOrderSuccess] = useState(false);
+  const [orderData, setOrderData] = useState(null);
+
+  // Form states
+  const [recipientName, setRecipientName] = useState('Nguyễn Văn A');
+  const [phone, setPhone] = useState('0912345678');
+  const [email, setEmail] = useState('customer@lovetee.vn');
+  const [address, setAddress] = useState('123 Nguyễn Trãi, Thanh Xuân, Hà Nội');
+  const [note, setNote] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('cod');
+
+  useEffect(() => {
+    const loadCheckoutData = async () => {
+      try {
+        setLoading(true);
+        const cart = await cartApi.getCart();
+        const items = cart?.items || [];
+        setCartItems(items);
+
+        // Preview checkout
+        const preview = await cartApi.previewCheckout({
+          voucherCodes: ['COUPLE10'],
+        });
+
+        if (preview) {
+          setSubtotal(Number(preview.subtotalAmount) || 0);
+          setDiscount(Number(preview.discountAmount) || 0);
+          setShipping(Number(preview.shippingFee) || 0);
+          setGrandTotal(Number(preview.grandTotal) || 0);
+        }
+      } catch (err) {
+        console.warn('Checkout preview error:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadCheckoutData();
+  }, []);
+
+  const handlePlaceOrder = async () => {
+    if (!recipientName || !phone || !address) {
+      alert('Vui lòng điền đầy đủ họ tên, số điện thoại và địa chỉ giao hàng.');
+      return;
+    }
+
+    try {
+      setSubmitting(true);
+      const res = await invoiceApi.createInvoice({
+        recipientName,
+        receiverPhone: phone,
+        receiverFullAddress: address,
+        paymentMethod,
+        note,
+        voucherCodes: ['COUPLE10'],
+        grandTotal: grandTotal > 0 ? grandTotal : subtotal + shipping - discount,
+        items: cartItems,
+      });
+
+      // Clear cart
+      await cartApi.clearCart();
+
+      setOrderData(res);
+      setOrderSuccess(true);
+    } catch (err) {
+      alert('Không thể tạo đơn hàng: ' + (err.message || 'Lỗi kết nối'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+        <Loading text="Đang tải thông tin thanh toán..." />
+      </div>
+    );
+  }
+
+  if (orderSuccess) {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-16 text-center">
+        <div className="w-20 h-20 bg-green-100 text-green-600 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-md shadow-green-100">
+          <CheckCircle2 className="w-12 h-12" />
+        </div>
+        <h2 className="text-3xl font-bold text-gray-900 mb-3">Đặt hàng thành công!</h2>
+        <p className="text-gray-500 mb-6">
+          Cảm ơn bạn đã tin tưởng LoveTee. Đơn hàng của bạn đang được xử lý và sẽ sớm được giao đến bạn.
+        </p>
+        <div className="bg-white rounded-2xl border border-gray-100 p-6 text-left mb-8 shadow-sm">
+          <div className="flex justify-between border-b border-gray-100 pb-3 mb-3 text-sm">
+            <span className="text-gray-500">Mã đơn hàng:</span>
+            <span className="font-mono font-bold text-pink-600">{orderData?.invoiceCode || 'INV202610050001'}</span>
+          </div>
+          <div className="flex justify-between border-b border-gray-100 pb-3 mb-3 text-sm">
+            <span className="text-gray-500">Trạng thái:</span>
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
+              {orderData?.invoiceStatus === 'confirmed' ? 'Đã xác nhận' : 'Chờ xác nhận'}
+            </span>
+          </div>
+          <div className="flex justify-between border-b border-gray-100 pb-3 mb-3 text-sm">
+            <span className="text-gray-500">Người nhận:</span>
+            <span className="font-semibold text-gray-900">{recipientName} - {phone}</span>
+          </div>
+          <div className="flex justify-between border-b border-gray-100 pb-3 mb-3 text-sm">
+            <span className="text-gray-500">Địa chỉ:</span>
+            <span className="font-semibold text-gray-900">{address}</span>
+          </div>
+          <div className="flex justify-between border-b border-gray-100 pb-3 mb-3 text-sm">
+            <span className="text-gray-500">Phương thức:</span>
+            <span className="font-semibold text-gray-900 uppercase">{paymentMethod}</span>
+          </div>
+          <div className="flex justify-between text-base">
+            <span className="font-bold text-gray-900">Tổng thanh toán:</span>
+            <span className="font-bold text-pink-600">{formatCurrency(grandTotal)}</span>
+          </div>
+        </div>
+        <div className="flex gap-4 justify-center">
+          <Link
+            to="/orders"
+            className="inline-flex items-center justify-center px-6 py-3.5 bg-pink-600 hover:bg-pink-700 text-white font-semibold rounded-2xl shadow-md transition"
+          >
+            Xem đơn hàng của tôi
+          </Link>
+          <Link
+            to="/"
+            className="inline-flex items-center justify-center px-6 py-3.5 border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 font-semibold rounded-2xl transition"
+          >
+            Tiếp tục mua sắm
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      {/* Stepper */}
       <div className="flex items-center justify-center mb-12 max-w-2xl mx-auto">
         <div className="flex flex-col items-center">
-          <div className="w-10 h-10 rounded-full bg-primary-600 text-white flex items-center justify-center font-bold">
+          <div className="w-10 h-10 rounded-full bg-pink-600 text-white flex items-center justify-center font-bold">
             <CheckCircle2 className="w-6 h-6" />
           </div>
-          <span className="text-sm font-medium text-primary-600 mt-2">Giỏ hàng</span>
+          <span className="text-sm font-medium text-pink-600 mt-2">Giỏ hàng</span>
         </div>
-        <div className="w-24 h-1 bg-primary-600 mx-2 mt-[-24px]"></div>
+        <div className="w-24 h-1 bg-pink-600 mx-2 mt-[-24px]"></div>
         <div className="flex flex-col items-center">
-          <div className="w-10 h-10 rounded-full bg-primary-600 text-white flex items-center justify-center font-bold shadow-md">2</div>
-          <span className="text-sm font-medium text-primary-600 mt-2">Giao hàng</span>
+          <div className="w-10 h-10 rounded-full bg-pink-600 text-white flex items-center justify-center font-bold shadow-md">
+            2
+          </div>
+          <span className="text-sm font-medium text-pink-600 mt-2">Giao hàng</span>
         </div>
         <div className="w-24 h-1 bg-gray-200 mx-2 mt-[-24px]"></div>
         <div className="flex flex-col items-center">
-          <div className="w-10 h-10 rounded-full bg-gray-200 text-gray-500 flex items-center justify-center font-bold">3</div>
+          <div className="w-10 h-10 rounded-full bg-gray-200 text-gray-500 flex items-center justify-center font-bold">
+            3
+          </div>
           <span className="text-sm font-medium text-gray-500 mt-2">Hoàn tất</span>
         </div>
       </div>
@@ -32,138 +179,193 @@ const Checkout = () => {
       <div className="flex flex-col lg:flex-row gap-8">
         <div className="flex-1 space-y-6">
           {/* Shipping Info */}
-          <div className="bg-white rounded-2xl shadow-soft border border-gray-100 p-6">
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
             <h2 className="text-lg font-bold text-gray-900 mb-6 flex items-center gap-2">
-              <MapPin className="w-5 h-5 text-primary-500" /> Thông tin giao hàng
+              <MapPin className="w-5 h-5 text-pink-600" /> Thông tin giao hàng
             </h2>
-            
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Họ và tên</label>
-                <input type="text" className="input-field" placeholder="Nguyễn Văn A" />
+                <input
+                  type="text"
+                  value={recipientName}
+                  onChange={(e) => setRecipientName(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl focus:outline-none focus:border-pink-500"
+                  placeholder="Nguyễn Văn A"
+                />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Số điện thoại</label>
-                <input type="tel" className="input-field" placeholder="0912345678" />
+                <input
+                  type="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl focus:outline-none focus:border-pink-500"
+                  placeholder="0912345678"
+                />
               </div>
               <div className="md:col-span-2">
-                <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-                <input type="email" className="input-field" placeholder="email@example.com" />
+                <label className="block text-sm font-medium text-gray-700 mb-1">Email nhận thông báo</label>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl focus:outline-none focus:border-pink-500"
+                  placeholder="email@example.com"
+                />
               </div>
               <div className="md:col-span-2">
-                <label className="block text-sm font-medium text-gray-700 mb-1">Địa chỉ cụ thể</label>
-                <input type="text" className="input-field" placeholder="Số nhà, tên đường, phường/xã, quận/huyện, tỉnh/thành phố" />
+                <label className="block text-sm font-medium text-gray-700 mb-1">Địa chỉ chi tiết</label>
+                <input
+                  type="text"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl focus:outline-none focus:border-pink-500"
+                  placeholder="Số nhà, tên đường, phường/xã, quận/huyện..."
+                />
               </div>
               <div className="md:col-span-2">
                 <label className="block text-sm font-medium text-gray-700 mb-1">Ghi chú (Tùy chọn)</label>
-                <textarea className="input-field h-24 resize-none" placeholder="Ghi chú về thời gian giao hàng, hướng dẫn chỉ đường..."></textarea>
+                <textarea
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl focus:outline-none focus:border-pink-500 h-20 resize-none"
+                  placeholder="Ghi chú về thời gian giao hàng, hướng dẫn chỉ đường..."
+                ></textarea>
               </div>
             </div>
           </div>
 
-          {/* Shipping Method */}
-          <div className="bg-white rounded-2xl shadow-soft border border-gray-100 p-6">
-            <h2 className="text-lg font-bold text-gray-900 mb-6 flex items-center gap-2">
-              <Truck className="w-5 h-5 text-primary-500" /> Phương thức vận chuyển
-            </h2>
-            
-            <label className="flex items-center justify-between p-4 border-2 border-primary-500 rounded-xl bg-primary-50 cursor-pointer">
-              <div className="flex items-center gap-3">
-                <input type="radio" name="shipping" className="text-primary-600 focus:ring-primary-500 w-5 h-5" defaultChecked />
-                <div>
-                  <p className="font-medium text-primary-900">Giao hàng tiêu chuẩn</p>
-                  <p className="text-sm text-primary-600">Dự kiến giao hàng trong 2-3 ngày</p>
-                </div>
-              </div>
-              <span className="font-bold text-primary-600">Miễn phí</span>
-            </label>
-          </div>
-
           {/* Payment Method */}
-          <div className="bg-white rounded-2xl shadow-soft border border-gray-100 p-6">
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
             <h2 className="text-lg font-bold text-gray-900 mb-6 flex items-center gap-2">
-              <Wallet className="w-5 h-5 text-primary-500" /> Phương thức thanh toán
+              <CreditCard className="w-5 h-5 text-pink-600" /> Phương thức thanh toán
             </h2>
-            
+
             <div className="space-y-3">
-              <label className="flex items-center gap-3 p-4 border border-gray-200 rounded-xl cursor-pointer hover:border-primary-300 transition-colors">
-                <input type="radio" name="payment" className="text-primary-600 focus:ring-primary-500 w-5 h-5" defaultChecked />
-                <div className="flex-1">
-                  <p className="font-medium text-gray-900">Thanh toán khi nhận hàng (COD)</p>
+              <label
+                onClick={() => setPaymentMethod('cod')}
+                className={`flex items-center justify-between p-4 border-2 rounded-xl cursor-pointer transition ${
+                  paymentMethod === 'cod' ? 'border-pink-500 bg-pink-50/50' : 'border-gray-100 hover:border-gray-200'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <input
+                    type="radio"
+                    name="payment"
+                    checked={paymentMethod === 'cod'}
+                    onChange={() => setPaymentMethod('cod')}
+                    className="text-pink-600 focus:ring-pink-500 w-4 h-4"
+                  />
+                  <div>
+                    <p className="font-semibold text-gray-900">Thanh toán khi nhận hàng (COD)</p>
+                    <p className="text-xs text-gray-500">Thanh toán tiền mặt cho shipper khi nhận áo</p>
+                  </div>
                 </div>
-                <Truck className="w-6 h-6 text-gray-400" />
-              </label>
-              
-              <label className="flex items-center gap-3 p-4 border border-gray-200 rounded-xl cursor-pointer hover:border-primary-300 transition-colors">
-                <input type="radio" name="payment" className="text-primary-600 focus:ring-primary-500 w-5 h-5" />
-                <div className="flex-1">
-                  <p className="font-medium text-gray-900">Chuyển khoản VietQR</p>
-                </div>
-                <div className="flex gap-1">
-                  <div className="w-8 h-6 bg-blue-100 rounded text-[8px] font-bold text-blue-600 flex items-center justify-center">QR</div>
-                </div>
+                <Truck className="w-6 h-6 text-pink-600" />
               </label>
 
-              <label className="flex items-center gap-3 p-4 border border-gray-200 rounded-xl cursor-pointer hover:border-primary-300 transition-colors">
-                <input type="radio" name="payment" className="text-primary-600 focus:ring-primary-500 w-5 h-5" />
-                <div className="flex-1">
-                  <p className="font-medium text-gray-900">Thẻ ATM / Khối VISA / Mastercard</p>
+              <label
+                onClick={() => setPaymentMethod('bank_transfer')}
+                className={`flex items-center justify-between p-4 border-2 rounded-xl cursor-pointer transition ${
+                  paymentMethod === 'bank_transfer' ? 'border-pink-500 bg-pink-50/50' : 'border-gray-100 hover:border-gray-200'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <input
+                    type="radio"
+                    name="payment"
+                    checked={paymentMethod === 'bank_transfer'}
+                    onChange={() => setPaymentMethod('bank_transfer')}
+                    className="text-pink-600 focus:ring-pink-500 w-4 h-4"
+                  />
+                  <div>
+                    <p className="font-semibold text-gray-900">Chuyển khoản ngân hàng</p>
+                    <p className="text-xs text-gray-500">Quét mã QR qua ngân hàng hoặc ví điện tử</p>
+                  </div>
                 </div>
-                <CreditCard className="w-6 h-6 text-gray-400" />
+                <Wallet className="w-6 h-6 text-gray-500" />
               </label>
             </div>
           </div>
         </div>
 
-        {/* Order Summary Sidebar */}
+        {/* Order Summary */}
         <div className="w-full lg:w-[380px]">
-          <div className="bg-white rounded-2xl shadow-soft border border-gray-100 p-6 sticky top-24">
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sticky top-24">
             <h3 className="text-lg font-bold text-gray-900 mb-6">Đơn hàng của bạn</h3>
-            
-            <div className="space-y-4 mb-6 max-h-60 overflow-y-auto pr-2">
-              {cartItems.map(item => (
-                <div key={item.id} className="flex gap-3">
-                  <div className="w-16 h-16 bg-gray-100 rounded-lg overflow-hidden flex-shrink-0 relative">
-                    <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
-                    <span className="absolute -top-2 -right-2 w-5 h-5 bg-gray-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
-                      {item.quantity}
-                    </span>
-                  </div>
-                  <div className="flex-1 text-sm">
-                    <p className="font-medium text-gray-900 line-clamp-2 mb-1">{item.name}</p>
-                    <p className="text-gray-500">Màu: {item.color} | Size: {item.sizeMale}/{item.sizeFemale}</p>
-                    <p className="font-bold text-gray-900 mt-1">{(item.price * item.quantity).toLocaleString('vi-VN')}đ</p>
-                  </div>
-                </div>
-              ))}
+
+            <div className="space-y-4 mb-6 max-h-60 overflow-y-auto pr-1">
+              {cartItems.length > 0 ? (
+                cartItems.map((item) => {
+                  const fallbackImg =
+                    'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=500&auto=format&fit=crop&q=60';
+                  return (
+                    <div key={item.cartItemId} className="flex gap-3">
+                      <div className="w-14 h-16 bg-gray-50 rounded-lg overflow-hidden flex-shrink-0 relative border border-gray-100">
+                        <img
+                          src={item.imageUrl || fallbackImg}
+                          alt={item.productName}
+                          className="w-full h-full object-cover"
+                        />
+                        <span className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-pink-600 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                          {item.quantity}
+                        </span>
+                      </div>
+                      <div className="flex-1 text-sm">
+                        <p className="font-medium text-gray-900 line-clamp-1">{item.productName}</p>
+                        <p className="text-xs text-gray-400">
+                          {item.color} | {item.size}
+                        </p>
+                        <p className="font-semibold text-gray-900 mt-1">
+                          {formatCurrency(item.lineTotal)}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })
+              ) : (
+                <p className="text-xs text-gray-400 text-center py-4">Chưa có sản phẩm trong đơn</p>
+              )}
             </div>
 
             <div className="space-y-3 mb-6 pb-6 border-y border-gray-100 pt-6 text-sm">
               <div className="flex justify-between">
                 <span className="text-gray-500">Tạm tính</span>
-                <span className="font-medium text-gray-900">{subtotal.toLocaleString('vi-VN')}đ</span>
+                <span className="font-medium text-gray-900">{formatCurrency(subtotal)}</span>
               </div>
               <div className="flex justify-between text-green-600">
                 <span>Giảm giá (Voucher)</span>
-                <span>-{discount.toLocaleString('vi-VN')}đ</span>
+                <span>-{formatCurrency(discount)}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-500">Phí vận chuyển</span>
-                <span className="font-medium text-gray-900">Miễn phí</span>
+                <span className="font-medium text-gray-900">
+                  {shipping === 0 ? 'Miễn phí' : formatCurrency(shipping)}
+                </span>
               </div>
             </div>
 
             <div className="flex justify-between items-end mb-8">
-              <span className="font-medium text-gray-900">Tổng cộng</span>
+              <span className="font-medium text-gray-900">Tổng thanh toán</span>
               <div className="text-right">
-                <div className="text-2xl font-bold text-primary-600">{total.toLocaleString('vi-VN')}đ</div>
+                <div className="text-2xl font-bold text-pink-600">{formatCurrency(grandTotal)}</div>
+                <p className="text-xs text-gray-400 mt-1">(Đã bao gồm VAT)</p>
               </div>
             </div>
 
-            <button className="btn-primary w-full py-4 text-lg">
-              Đặt hàng ngay
+            <button
+              onClick={handlePlaceOrder}
+              disabled={submitting}
+              className="w-full py-4 bg-pink-600 hover:bg-pink-700 text-white font-semibold rounded-2xl shadow-md shadow-pink-200 transition text-lg cursor-pointer disabled:opacity-60"
+            >
+              {submitting ? 'Đang tạo đơn hàng...' : 'Đặt hàng ngay'}
             </button>
-            <Link to="/cart" className="block text-center text-sm text-gray-500 mt-4 hover:text-primary-600">
+            <Link
+              to="/cart"
+              className="block text-center text-sm text-gray-500 mt-4 hover:text-pink-600 transition"
+            >
               Quay lại giỏ hàng
             </Link>
           </div>

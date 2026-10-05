@@ -1,0 +1,15 @@
+package com.lovetee.checkout.dto;
+
+import lombok.*;
+
+import java.math.BigDecimal;
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class AppliedVoucherResponse {
+    private Long voucherId;
+    private String code;
+    private BigDecimal discountAmount;
+}
