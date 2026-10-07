@@ -29,3 +29,4 @@ Thumbs.db
 # files uploaded by customers (custom request images / previews)
 backend/uploads/
 uploads/
+.claude/
