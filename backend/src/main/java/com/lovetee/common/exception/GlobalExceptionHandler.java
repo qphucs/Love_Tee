@@ -3,6 +3,7 @@ package com.lovetee.common.exception;
 import com.lovetee.common.response.ErrorResponse;
 import com.lovetee.common.response.FieldErrorResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -59,6 +60,15 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleConflict(ConflictException e) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(ErrorResponse.error(e.getMessage(), Collections.singletonList(e.getMessage())));
+    }
+
+    /** Unique / check constraint hit by a concurrent change (the services check first, this is the last guard). */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ErrorResponse> handleDataIntegrity(DataIntegrityViolationException e) {
+        log.warn("Data integrity violation: {}", e.getMostSpecificCause().getMessage());
+        String message = "Dữ liệu vừa bị thay đổi hoặc bị trùng, vui lòng tải lại trang và thử lại";
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ErrorResponse.error(message, Collections.singletonList(message)));
     }
 
     @ExceptionHandler(PayloadTooLargeException.class)

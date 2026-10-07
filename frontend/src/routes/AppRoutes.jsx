@@ -14,6 +14,7 @@ import LoveDay from '../pages/LoveDay';
 import MyOrders from '../pages/MyOrders';
 import InvoiceDetail from '../pages/InvoiceDetail';
 import Notifications from '../pages/Notifications';
+import MyVouchers from '../pages/MyVouchers';
 import Login from '../pages/Login';
 import Register from '../pages/Register';
 import Forbidden from '../pages/Forbidden';
@@ -61,6 +62,7 @@ const routes = createRoutesFromElements(
         <Route path="me/custom-requests/:id" element={<CustomRequestDetail />} />
         <Route path="custom-requests/:id/checkout" element={<CustomCheckout />} />
         <Route path="me/notifications" element={<Notifications />} />
+        <Route path="me/vouchers" element={<MyVouchers />} />
       </Route>
 
       <Route path="*" element={<NotFound />} />

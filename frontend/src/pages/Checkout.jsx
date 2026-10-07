@@ -25,6 +25,8 @@ const Checkout = () => {
   const [shipping, setShipping] = useState(0);
   const [grandTotal, setGrandTotal] = useState(0);
   const [appliedVouchers, setAppliedVouchers] = useState([]);
+  // Codes chosen on the cart page that are no longer usable (e.g. used meanwhile), with the reason.
+  const [rejectedVouchers, setRejectedVouchers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -53,6 +55,7 @@ const Checkout = () => {
       setShipping(Number(preview?.shippingFee) || 0);
       setGrandTotal(Number(preview?.grandTotal) || 0);
       setAppliedVouchers(preview?.appliedVouchers || []);
+      setRejectedVouchers(preview?.rejectedVouchers || []);
     } catch (err) {
       setLoadError(err.message);
     } finally {
@@ -359,6 +362,14 @@ const Checkout = () => {
                 <p className="text-xs text-gray-400 text-center py-4">Chưa có sản phẩm trong đơn</p>
               )}
             </div>
+
+            {rejectedVouchers.length > 0 && (
+              <div role="alert" className="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 space-y-1">
+                {rejectedVouchers.map((voucher) => (
+                  <p key={voucher.code}>Voucher <strong>{voucher.code}</strong> không được áp dụng: {voucher.message}</p>
+                ))}
+              </div>
+            )}
 
             <div className="space-y-3 mb-6 pb-6 border-y border-gray-100 pt-6 text-sm">
               <div className="flex justify-between">

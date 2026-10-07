@@ -67,6 +67,9 @@ public class SecurityConfig {
                         // Custom requests: everyone in the admin area reads, only manager/admin decide and set fees
                         .requestMatchers(HttpMethod.PUT, "/api/v1/admin/custom-requests/*/status").hasAnyRole(ADMIN, MANAGER)
                         .requestMatchers("/api/v1/admin/custom-fee-rules/**").hasAnyRole(ADMIN, MANAGER)
+                        // Love Reward: everyone in the admin area reads, only manager/admin create and change
+                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/vouchers/**", "/api/v1/admin/milestones/**").hasAnyRole(ADMIN, MANAGER)
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/admin/vouchers/**", "/api/v1/admin/milestones/**").hasAnyRole(ADMIN, MANAGER)
                         .requestMatchers("/api/v1/admin/**", "/api/v1/pos/**").hasAnyRole(ADMIN, MANAGER, POS_STAFF)
 
                         // Any signed-in account: own account information
@@ -84,6 +87,7 @@ public class SecurityConfig {
                                 "/api/v1/vouchers/**",
                                 "/api/v1/couples/**",
                                 "/api/v1/couple-milestone-rewards/**",
+                                "/api/v1/couple-invitations/**",
                                 "/api/v1/custom-requests/**",
                                 "/api/v1/payment-transactions/**").hasRole(CUSTOMER)
 

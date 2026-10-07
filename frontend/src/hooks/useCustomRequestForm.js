@@ -69,7 +69,7 @@ export function useCustomRequestForm(productId, editId) {
       const [optionData, productData, coupleData, requestData] = await Promise.all([
         customRequestApi.getOptions(),
         getProductById(productId),
-        coupleApi.getMyCouples().catch(() => []),
+        coupleApi.getMyCouple().then((couple) => (couple ? [couple] : [])).catch(() => []),
         editId ? customRequestApi.getDetail(editId) : Promise.resolve(null),
       ]);
       setOptions(optionData);

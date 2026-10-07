@@ -23,8 +23,9 @@ public class CustomCheckoutRequest {
     /** Only "cod" for custom requests. */
     private String paymentMethod;
 
-    /** Optional voucher from GET /vouchers/available. */
-    private Integer customerVoucherId;
+    /** Optional voucher code (issued voucher or public code), checked like the cart checkout. */
+    @Size(max = 50, message = "Mã voucher tối đa 50 ký tự")
+    private String voucherCode;
 
     @Size(max = 1000, message = "Ghi chú tối đa 1000 ký tự")
     private String note;

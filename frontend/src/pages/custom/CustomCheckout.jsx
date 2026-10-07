@@ -28,17 +28,19 @@ const CustomCheckout = () => {
   const [loadError, setLoadError] = useState(null);
   const [previewError, setPreviewError] = useState('');
   const [receiver, setReceiver] = useState({ receiverName: user?.fullName || '', receiverPhone: user?.phone || '', receiverFullAddress: '' });
-  const [customerVoucherId, setCustomerVoucherId] = useState('');
+  const [voucherCode, setVoucherCode] = useState('');
   const [note, setNote] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [toast, setToast] = useState('');
   const previewTimer = useRef(null);
 
-  const loadPreview = useCallback(async (voucherId) => {
+  const loadPreview = useCallback(async (code) => {
     setPreviewError('');
     try {
-      setPreview(await customRequestApi.checkoutPreview(id, { customerVoucherId: voucherId ? Number(voucherId) : null }));
+      const result = await customRequestApi.checkoutPreview(id, { voucherCode: code || null });
+      setPreview(result);
+      return result;
     } catch (err) {
       if (err.status === 409) {
         setToast(err.message);
@@ -46,6 +48,7 @@ const CustomCheckout = () => {
         return;
       }
       setPreviewError(err.message);
+      return null;
     }
   }, [id, navigate]);
 
@@ -62,8 +65,8 @@ const CustomCheckout = () => {
           navigate(`/me/custom-requests/${id}`, { replace: true });
           return;
         }
-        await loadPreview('');
-        const available = await voucherApi.getAvailable(detail.goodsTotal, detail.couple?.coupleId).catch(() => []);
+        const first = await loadPreview('');
+        const available = await voucherApi.getAvailable(detail.goodsTotal, first?.shippingFee ?? 0).catch(() => []);
         if (!cancelled) setVouchers(available);
       } catch (err) {
         if (!cancelled) setLoadError(err);
@@ -76,7 +79,7 @@ const CustomCheckout = () => {
 
   // Re-price when the voucher changes (short debounce).
   const changeVoucher = (value) => {
-    setCustomerVoucherId(value);
+    setVoucherCode(value);
     clearTimeout(previewTimer.current);
     previewTimer.current = setTimeout(() => loadPreview(value), 200);
   };
@@ -102,7 +105,7 @@ const CustomCheckout = () => {
         receiverPhone: receiver.receiverPhone.trim(),
         receiverFullAddress: receiver.receiverFullAddress.trim(),
         paymentMethod: 'cod',
-        customerVoucherId: customerVoucherId ? Number(customerVoucherId) : null,
+        voucherCode: voucherCode || null,
         note: note.trim() || null,
       });
       navigate(`/orders/${invoice.invoiceId}`, { replace: true, state: { justOrdered: true } });
@@ -172,14 +175,15 @@ const CustomCheckout = () => {
           {vouchers.length > 0 && (
             <section className="bg-white rounded-3xl border border-gray-100 p-6">
               <label htmlFor="voucher" className="block text-lg font-bold text-gray-900 mb-3">Voucher</label>
-              <select id="voucher" value={customerVoucherId} onChange={(event) => changeVoucher(event.target.value)} className="input-field py-2">
+              <select id="voucher" value={voucherCode} onChange={(event) => changeVoucher(event.target.value)} className="input-field py-2">
                 <option value="">Không dùng voucher</option>
                 {vouchers.map((voucher) => (
-                  <option key={voucher.customerVoucherId} value={voucher.customerVoucherId}>
-                    {voucher.voucher?.code} — {voucher.voucher?.title}
+                  <option key={voucher.code} value={voucher.code} disabled={!voucher.eligible}>
+                    {voucher.code} — {voucher.summary}{voucher.eligible ? '' : ` (${voucher.reason})`}
                   </option>
                 ))}
               </select>
+              <p className="text-xs text-gray-500 mt-2">Gồm voucher của bạn, voucher cặp đôi và mã công khai chưa dùng.</p>
             </section>
           )}
 

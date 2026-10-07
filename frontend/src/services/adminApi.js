@@ -49,4 +49,30 @@ export const adminStoreApi = {
   getActiveStores: () => data(apiClient.get('/admin/stores')),
 };
 
-export default { adminProductApi, adminCategoryApi, adminInvoiceApi, adminStoreApi };
+// Love Reward. Writes are allowed for manager / admin only (POS staff reads).
+export const adminVoucherApi = {
+  /** params: keyword, isActive, discountType, isPublic, page, size -> PageResponse with issuedCount, activeCount, linkedMilestones */
+  search: (params) => data(apiClient.get('/admin/vouchers', { params })),
+  /** { total, running, expiringSoon, totalUsed } */
+  getStats: () => data(apiClient.get('/admin/vouchers/stats')),
+  create: (payload) => data(apiClient.post('/admin/vouchers', payload)),
+  update: (voucherId, payload) => data(apiClient.put(`/admin/vouchers/${voucherId}`, payload)),
+  setStatus: (voucherId, isActive) => data(apiClient.put(`/admin/vouchers/${voucherId}/status`, { isActive })),
+};
+
+export const adminMilestoneApi = {
+  /** All milestones by days, with achievedCount, claimedCount, voucher and locked. */
+  list: () => data(apiClient.get('/admin/milestones')),
+  create: (payload) => data(apiClient.post('/admin/milestones', payload)),
+  update: (milestoneId, payload) => data(apiClient.put(`/admin/milestones/${milestoneId}`, payload)),
+  setStatus: (milestoneId, isActive) => data(apiClient.put(`/admin/milestones/${milestoneId}/status`, { isActive })),
+};
+
+export const adminCoupleApi = {
+  /** params: keyword, status (active|pending|archived), page, size */
+  search: (params) => data(apiClient.get('/admin/couples', { params })),
+  /** { couple, rewards, vouchers, pointLogs } */
+  get: (coupleId) => data(apiClient.get(`/admin/couples/${coupleId}`)),
+};
+
+export default { adminProductApi, adminCategoryApi, adminInvoiceApi, adminStoreApi, adminVoucherApi, adminMilestoneApi, adminCoupleApi };

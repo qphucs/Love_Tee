@@ -1,7 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { Trash2, Ticket, ChevronRight, Truck, ShoppingBag, AlertCircle } from 'lucide-react';
+import { Trash2, Ticket, ChevronRight, Truck, ShoppingBag, AlertCircle, X } from 'lucide-react';
 import { cartApi } from '../services/cartApi';
+import voucherApi from '../services/voucherApi';
+import VoucherPickerModal from '../components/shared/VoucherPickerModal';
 import { formatCurrency } from '../utils/formatCurrency';
 import Loading from '../components/shared/Loading';
 import EmptyState from '../components/shared/EmptyState';
@@ -18,6 +20,8 @@ const Cart = () => {
 
   // Voucher and summary states
   const [voucherInput, setVoucherInput] = useState('');
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [applying, setApplying] = useState(false);
   const [appliedVouchers, setAppliedVouchers] = useState([]);
   const [subtotal, setSubtotal] = useState(0);
   const [discount, setDiscount] = useState(0);
@@ -113,13 +117,45 @@ const Cart = () => {
     }
   };
 
-  const handleApplyVoucher = async (e) => {
-    e.preventDefault();
-    const code = voucherInput.trim().toUpperCase();
+  /** Checks the code first (exact reason from the backend), then re-prices with every applied code. */
+  const applyVoucher = async (rawCode) => {
+    const code = rawCode.trim().toUpperCase();
     if (!code) return;
-    const preview = await refreshPreview([code]);
-    const applied = preview?.appliedVouchers?.some((voucher) => voucher.code?.toUpperCase() === code);
-    setVoucherMessage(applied ? '' : 'Mã không hợp lệ, đã hết hạn, bạn chưa sở hữu hoặc đơn chưa đủ điều kiện.');
+    if (appliedVouchers.some((voucher) => voucher.code === code)) {
+      setVoucherMessage('Mã này đã được áp dụng');
+      return;
+    }
+    setApplying(true);
+    setVoucherMessage('');
+    try {
+      const check = await voucherApi.validate(code, subtotal, shipping);
+      if (!check.valid) {
+        setVoucherMessage(check.message);
+        return;
+      }
+      const preview = await refreshPreview([...appliedVouchers.map((voucher) => voucher.code), code]);
+      const rejected = preview?.rejectedVouchers?.find((voucher) => voucher.code === code);
+      if (rejected) {
+        setVoucherMessage(rejected.message);
+      } else {
+        setVoucherInput('');
+        setPickerOpen(false);
+      }
+    } catch (err) {
+      setVoucherMessage(err.message);
+    } finally {
+      setApplying(false);
+    }
+  };
+
+  const handleApplyVoucher = (e) => {
+    e.preventDefault();
+    applyVoucher(voucherInput);
+  };
+
+  const removeVoucher = async (code) => {
+    setVoucherMessage('');
+    await refreshPreview(appliedVouchers.map((voucher) => voucher.code).filter((item) => item !== code));
   };
 
   if (loading) {
@@ -339,7 +375,9 @@ const Cart = () => {
                 <span className="text-gray-600 font-medium flex items-center gap-2 text-sm">
                   <Ticket className="w-4 h-4 text-pink-600" /> Mã khuyến mãi
                 </span>
-                <span className="text-xs text-gray-400">Voucher bạn đang sở hữu</span>
+                <button type="button" onClick={() => setPickerOpen(true)} className="text-xs font-semibold text-pink-600 hover:underline">
+                  Chọn voucher
+                </button>
               </div>
               <div className="flex gap-2">
                 <input
@@ -351,9 +389,10 @@ const Cart = () => {
                 />
                 <button
                   type="submit"
-                  className="bg-gray-900 hover:bg-black text-white px-4 py-2 rounded-xl text-sm font-medium transition"
+                  disabled={applying}
+                  className="bg-gray-900 hover:bg-black text-white px-4 py-2 rounded-xl text-sm font-medium transition disabled:opacity-60"
                 >
-                  Áp dụng
+                  {applying ? '...' : 'Áp dụng'}
                 </button>
               </div>
 
@@ -366,7 +405,12 @@ const Cart = () => {
                       className="text-xs bg-pink-50 text-pink-700 px-2 py-1 rounded-md flex justify-between items-center"
                     >
                       <span>Mã <strong>{v.code}</strong> đã áp dụng</span>
-                      <span>-{formatCurrency(v.discountAmount)}</span>
+                      <span className="flex items-center gap-2">
+                        -{formatCurrency(v.discountAmount)}
+                        <button type="button" onClick={() => removeVoucher(v.code)} className="text-pink-500 hover:text-pink-800" aria-label={`Gỡ voucher ${v.code}`}>
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </span>
                     </div>
                   ))}
                 </div>
@@ -410,6 +454,15 @@ const Cart = () => {
           </div>
         </div>
       </div>
+
+      <VoucherPickerModal
+        open={pickerOpen}
+        subtotal={subtotal}
+        shippingFee={shipping}
+        appliedCodes={appliedVouchers.map((voucher) => voucher.code)}
+        onPick={applyVoucher}
+        onClose={() => setPickerOpen(false)}
+      />
     </div>
   );
 };

@@ -47,6 +47,26 @@ public class Couple {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
+    /** Customer invited as partner while the couple is pending (cleared when answered, cancelled or expired). */
+    @Column(name = "invited_partner_customer_id")
+    private Integer invitedPartnerCustomerId;
+
+    @Column(name = "invited_at")
+    private LocalDateTime invitedAt;
+
+    /** Owner or partner. */
+    public boolean hasMember(Integer customerId) {
+        return customerId != null && (customerId.equals(ownerCustomerId) || customerId.equals(partnerCustomerId));
+    }
+
+    /** The other member of the couple, or null. */
+    public Integer otherMember(Integer customerId) {
+        if (customerId == null) {
+            return null;
+        }
+        return customerId.equals(ownerCustomerId) ? partnerCustomerId : ownerCustomerId;
+    }
+
     @PrePersist
     protected void onCreate() {
         LocalDateTime now = LocalDateTime.now();

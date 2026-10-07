@@ -22,8 +22,6 @@ import com.lovetee.notification.service.NotificationService;
 import com.lovetee.product.entity.ProductVariant;
 import com.lovetee.product.service.ProductMapper;
 import com.lovetee.security.AuthenticatedUser;
-import com.lovetee.voucher.entity.CustomerVoucher;
-import com.lovetee.voucher.repository.CustomerVoucherRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -49,7 +47,6 @@ public class CustomInvoiceService {
 
     private final CustomRequestRepository customRequestRepository;
     private final CustomerProfileRepository customerProfileRepository;
-    private final CustomerVoucherRepository customerVoucherRepository;
     private final InvoiceService invoiceService;
     private final CustomRequestWorkflow workflow;
     private final NotificationService notificationService;
@@ -61,7 +58,7 @@ public class CustomInvoiceService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy yêu cầu custom"));
         ensureCanOrder(request);
         CustomCheckoutRequest checkout = body == null ? new CustomCheckoutRequest() : body;
-        InvoiceTotals totals = totalsOf(request, user, checkout.getCustomerVoucherId());
+        InvoiceTotals totals = totalsOf(request, checkout.getVoucherCode());
 
         List<CustomCheckoutPreviewResponse.Item> items = sortedItems(request).stream()
                 .map(item -> new CustomCheckoutPreviewResponse.Item(item.getItemId(), item.getDisplayOrder(),
@@ -113,7 +110,7 @@ public class CustomInvoiceService {
                 .paymentMethod(COD)
                 .note(body.getNote() == null || body.getNote().isBlank() ? null : body.getNote().trim())
                 .customizationFee(request.getExtraFee())
-                .voucherCodes(voucherCodes(user, body.getCustomerVoucherId()))
+                .voucherCodes(voucherCodes(body.getVoucherCode()))
                 .lines(lines)
                 .historyNote("Tạo từ yêu cầu custom " + request.getRequestCode())
                 .build());
@@ -149,23 +146,16 @@ public class CustomInvoiceService {
         }
     }
 
-    private InvoiceTotals totalsOf(CustomRequest request, AuthenticatedUser user, Integer customerVoucherId) {
+    private InvoiceTotals totalsOf(CustomRequest request, String voucherCode) {
         BigDecimal goods = request.getItems().stream().map(item -> item.getVariant().getEffectivePrice())
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        return invoiceService.calculateTotals(request.getCustomerId(), request.getCoupleId(), goods,
-                request.getExtraFee(), voucherCodes(user, customerVoucherId), true);
+        return invoiceService.calculateTotals(request.getCustomerId(), goods, request.getExtraFee(),
+                voucherCodes(voucherCode), true);
     }
 
-    /** The voucher must be one of the customer's available vouchers; it is then validated like the cart checkout. */
-    private List<String> voucherCodes(AuthenticatedUser user, Integer customerVoucherId) {
-        if (customerVoucherId == null) {
-            return List.of();
-        }
-        CustomerVoucher voucher = customerVoucherRepository.findById(customerVoucherId)
-                .filter(found -> Objects.equals(found.getCustomerId(), user.customerId().intValue()))
-                .filter(found -> "available".equals(found.getStatus()))
-                .orElseThrow(() -> new BadRequestException("Voucher không tồn tại hoặc đã được sử dụng"));
-        return List.of(voucher.getVoucher().getCode());
+    /** One optional code; it is validated by the voucher module like a cart checkout code. */
+    private static List<String> voucherCodes(String voucherCode) {
+        return voucherCode == null || voucherCode.isBlank() ? List.of() : List.of(voucherCode.trim());
     }
 
     /** "{requestCode} #{order} {wearer} | Size M | Màu Hồng | In Giữa ngực trước | Chữ: "..." | Pacifico | Có hình" */

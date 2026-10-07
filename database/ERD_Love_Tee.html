@@ -350,7 +350,7 @@
           "name": "couples",
           "cluster": "USERS",
           "x": 550, "y": 550,
-          "desc": "Hồ sơ cặp đôi, liên kết 2 khách hàng với nhau. Ghi nhận ngày kỷ niệm (anniversary_date) và điểm chung của cặp đôi.<br><br><b>Luồng hoạt động:</b> Khách hàng A (owner) gửi lời mời ghép đôi. Khách hàng B (partner) đồng ý -> Tạo thành một Couple hợp lệ. Kể từ đây, hệ thống sẽ bắt đầu đếm số ngày yêu và tích điểm chung (`shared_points`) mỗi khi 1 trong 2 người mua đồ.",
+          "desc": "Hồ sơ cặp đôi, liên kết 2 khách hàng với nhau. Ghi nhận ngày bên nhau (anniversary_date) và điểm chung của cặp đôi.<br><br><b>Luồng hoạt động (v3):</b> Khách hàng A (owner) tạo cặp đôi trạng thái <code>pending</code> và mời B bằng số điện thoại (<code>invited_partner_customer_id</code>, <code>invited_at</code>, hiệu lực 7 ngày). B chấp nhận -> <code>active</code>, <code>partner_customer_id</code> = B, <code>anniversary_date</code> = ngày chấp nhận; từ đây mới đếm ngày yêu và xét cột mốc. Từ chối / hủy / hết hạn / rời cặp đôi -> <code>archived</code>. Hai người cũ ghép lại thì khôi phục couple cũ.",
           "columns": [
             { "name": "couple_id", "type": "INT", "pk": true, "notNull": true },
             { "name": "owner_customer_id", "type": "INT", "fk": "customer_profiles.customer_id", "notNull": true },
@@ -360,9 +360,11 @@
             { "name": "shared_points", "type": "INT", "notNull": true, "default": "0" },
             { "name": "status", "type": "VARCHAR(20)", "notNull": true, "default": "'active'" },
             { "name": "created_at", "type": "DATETIME2", "notNull": true },
-            { "name": "updated_at", "type": "DATETIME2", "notNull": true }
+            { "name": "updated_at", "type": "DATETIME2", "notNull": true },
+            { "name": "invited_partner_customer_id", "type": "INT", "fk": "customer_profiles.customer_id" },
+            { "name": "invited_at", "type": "DATETIME2" }
           ],
-          "uiLocation": "Trang Cột mốc & Kỷ niệm của Cặp đôi"
+          "uiLocation": "Trang Love Day (/loveday), Admin: Love Milestone - tab Cặp đôi"
         },
         {
           "name": "notifications",
@@ -664,7 +666,7 @@
           "name": "vouchers",
           "cluster": "PROMO",
           "x": 2800, "y": 100,
-          "desc": "Cấu hình mã giảm giá (Master Table). Có thể setup giảm %, trừ tiền mặt, hoặc Freeship. Có cờ dành riêng cho cặp đôi (is_couple_only).<br><br><b>Luồng hoạt động:</b> Bảng gốc chứa Rule (quy định) của mã giảm giá. Khi 1 người nhận được mã, một bản copy (gán quyền sở hữu) sẽ sinh ra bên bảng `customer_vouchers`.",
+          "desc": "Cấu hình mã giảm giá (Master Table). Có thể setup giảm %, trừ tiền mặt, hoặc Freeship. Có cờ dành riêng cho cặp đôi (is_couple_only).<br><br><b>Luồng hoạt động:</b> Bảng gốc chứa Rule (quy định) của mã giảm giá. Khi 1 người nhận được mã, một bản copy (gán quyền sở hữu) sẽ sinh ra bên bảng `customer_vouchers`. <code>is_public = 1</code>: mã công khai, khách nào cũng nhập được (mỗi khách 1 lần).",
           "columns": [
             { "name": "voucher_id", "type": "INT", "pk": true, "notNull": true },
             { "name": "code", "type": "VARCHAR(50)", "uq": true, "notNull": true },
@@ -678,15 +680,16 @@
             { "name": "is_couple_only", "type": "BIT", "notNull": true, "default": "0" },
             { "name": "start_date", "type": "DATETIME2", "notNull": true },
             { "name": "end_date", "type": "DATETIME2", "notNull": true },
-            { "name": "is_active", "type": "BIT", "notNull": true, "default": "1" }
+            { "name": "is_active", "type": "BIT", "notNull": true, "default": "1" },
+            { "name": "is_public", "type": "BIT", "notNull": true, "default": "0" }
           ],
-          "uiLocation": "Admin: Quản lý Khuyến mãi"
+          "uiLocation": "Admin: Voucher & Ưu đãi; khách: Ví voucher, chọn voucher ở giỏ hàng"
         },
         {
           "name": "milestones",
           "cluster": "PROMO",
           "x": 2800, "y": 450,
-          "desc": "Các mốc kỷ niệm ngày yêu (100 ngày, 1 năm...). Định nghĩa phần thưởng tự động phát cho cặp đôi khi đạt mốc.<br><br><b>Luồng hoạt động:</b> Hệ thống chạy cronjob hàng ngày đếm số ngày yêu của cặp đôi, nếu khớp `required_days`, cặp đôi sẽ được Unlock mốc này và phần thưởng (`voucher_id`) sẽ được cấp.",
+          "desc": "Các mốc kỷ niệm ngày yêu (100 ngày, 1 năm...). Định nghĩa phần thưởng tự động phát cho cặp đôi khi đạt mốc.<br><br><b>Luồng hoạt động:</b> Job 00:05 hằng ngày (và mỗi lần xem /me/couples) đếm số ngày yêu của cặp đôi đang hoạt động; đủ `required_days` thì tạo `couple_milestone_rewards` (achieved, nhận bù cả cột mốc tạo sau). Khi nhận: voucher (hạn `voucher_valid_days`, mặc định 30, không quá ngày kết thúc voucher), điểm (`reward_points`) hoặc quà shop gửi. Mỗi số ngày chỉ một cột mốc đang bật.",
           "columns": [
             { "name": "milestone_id", "type": "INT", "pk": true, "notNull": true },
             { "name": "milestone_name", "type": "NVARCHAR(100)", "notNull": true },
@@ -694,9 +697,12 @@
             { "name": "reward_type", "type": "VARCHAR(20)", "notNull": true, "default": "'voucher'" },
             { "name": "voucher_id", "type": "INT", "fk": "vouchers.voucher_id" },
             { "name": "description", "type": "NVARCHAR(255)" },
-            { "name": "is_active", "type": "BIT", "notNull": true, "default": "1" }
+            { "name": "is_active", "type": "BIT", "notNull": true, "default": "1" },
+            { "name": "voucher_valid_days", "type": "INT" },
+            { "name": "reward_points", "type": "INT" },
+            { "name": "updated_at", "type": "DATETIME2", "notNull": true }
           ],
-          "uiLocation": "Giao diện cây tình yêu (Love Tree Milestones)"
+          "uiLocation": "Trang Love Day (timeline cột mốc), Admin: Love Milestone"
         },
         {
           "name": "customer_vouchers",

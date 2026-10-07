@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -16,6 +17,16 @@ public interface CustomerProfileRepository extends JpaRepository<CustomerProfile
     Optional<CustomerProfile> findByAccountId(Integer accountId);
 
     boolean existsByPhone(String phone);
+
+    /** customer_profiles.phone is unique when not null (UX_customer_profiles_phone_not_null). */
+    Optional<CustomerProfile> findByPhone(String phone);
+
+    /** Ids of customers whose name, phone or customer code contains the keyword (admin searches). */
+    @Query("""
+            SELECT c.customerId FROM CustomerProfile c
+            WHERE LOWER(c.fullName) LIKE :pattern OR c.phone LIKE :pattern OR LOWER(c.customerCode) LIKE :pattern
+            """)
+    List<Long> findIdsMatching(@Param("pattern") String pattern);
 
     boolean existsByPhoneAndCustomerIdNot(String phone, Long customerId);
 

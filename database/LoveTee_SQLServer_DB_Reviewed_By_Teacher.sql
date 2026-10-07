@@ -15,6 +15,13 @@
 --   An existing v1 database is upgraded with database/migrations/002_custom_couple.sql
 --   and then has exactly this structure.
 --
+-- v3 (Love Reward):
+--   couples.invited_partner_customer_id / invited_at (partner invitation),
+--   milestones.voucher_valid_days / reward_points / updated_at + reward checks
+--   and one active milestone per number of days, vouchers.is_public,
+--   customer_vouchers indexes. Upgrade a v2 database with
+--   database/migrations/003_love_reward.sql.
+--
 -- Note:
 --   This script creates a review database to avoid overwriting old work.
 --   After final approval, you can rename CouplesClothingDB_Reviewed
@@ -165,6 +172,9 @@ CREATE TABLE couples (
     status VARCHAR(20) NOT NULL DEFAULT 'active',
     created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
     updated_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+    -- v3: pending invitation (couple status 'pending' until the invited customer accepts)
+    invited_partner_customer_id INT NULL,
+    invited_at DATETIME2 NULL,
 
     CONSTRAINT FK_couples_owner_customer
         FOREIGN KEY (owner_customer_id) REFERENCES customer_profiles(customer_id),
@@ -174,8 +184,23 @@ CREATE TABLE couples (
     CONSTRAINT CK_couples_points CHECK (shared_points >= 0),
     CONSTRAINT CK_couples_two_people CHECK (
         partner_customer_id IS NULL OR partner_customer_id <> owner_customer_id
+    ),
+    CONSTRAINT FK_couples_invited_partner
+        FOREIGN KEY (invited_partner_customer_id) REFERENCES customer_profiles(customer_id),
+    CONSTRAINT CK_couples_invited_not_owner CHECK (
+        invited_partner_customer_id IS NULL OR invited_partner_customer_id <> owner_customer_id
     )
 );
+
+CREATE INDEX IX_couples_invited_partner
+ON couples(invited_partner_customer_id)
+WHERE invited_partner_customer_id IS NOT NULL;
+
+CREATE INDEX IX_couples_owner_status
+ON couples(owner_customer_id, status);
+
+CREATE INDEX IX_couples_partner_status
+ON couples(partner_customer_id, status);
 
 -- =====================================================================
 -- 2. PRODUCTS, CATEGORIES, VARIANTS, INVENTORY, BUNDLES
@@ -460,6 +485,8 @@ CREATE TABLE vouchers (
     start_date DATETIME2 NOT NULL,
     end_date DATETIME2 NOT NULL,
     is_active BIT NOT NULL DEFAULT 1,
+    -- v3: 1 = public code any customer may type (once per customer), 0 = only when issued
+    is_public BIT NOT NULL CONSTRAINT DF_vouchers_is_public DEFAULT 0,
 
     CONSTRAINT CK_vouchers_discount_type CHECK (discount_type IN ('percent', 'fixed', 'gift', 'free_shipping')),
     CONSTRAINT CK_vouchers_discount_value CHECK (discount_value >= 0),
@@ -476,12 +503,29 @@ CREATE TABLE milestones (
     voucher_id INT NULL,
     description NVARCHAR(255) NULL,
     is_active BIT NOT NULL DEFAULT 1,
+    -- v3: reward settings
+    voucher_valid_days INT NULL,
+    reward_points INT NULL,
+    updated_at DATETIME2 NOT NULL CONSTRAINT DF_milestones_updated_at DEFAULT GETDATE(),
 
     CONSTRAINT FK_milestones_vouchers
         FOREIGN KEY (voucher_id) REFERENCES vouchers(voucher_id),
     CONSTRAINT CK_milestones_days CHECK (required_days > 0),
-    CONSTRAINT CK_milestones_reward_type CHECK (reward_type IN ('voucher', 'gift', 'points'))
+    CONSTRAINT CK_milestones_reward_type CHECK (reward_type IN ('voucher', 'gift', 'points')),
+    CONSTRAINT CK_milestones_voucher_valid_days CHECK (
+        voucher_valid_days IS NULL OR voucher_valid_days BETWEEN 1 AND 365
+    ),
+    CONSTRAINT CK_milestones_reward_points CHECK (reward_points IS NULL OR reward_points > 0),
+    CONSTRAINT CK_milestones_reward_config CHECK (
+        (reward_type <> 'voucher' OR voucher_id IS NOT NULL)
+        AND (reward_type <> 'points' OR reward_points IS NOT NULL)
+    )
 );
+
+-- One active milestone per number of days.
+CREATE UNIQUE INDEX UX_milestones_required_days_active
+ON milestones(required_days)
+WHERE is_active = 1;
 
 CREATE TABLE customer_vouchers (
     customer_voucher_id INT IDENTITY(1,1) PRIMARY KEY,
@@ -505,6 +549,12 @@ CREATE TABLE customer_vouchers (
     CONSTRAINT CK_customer_vouchers_status CHECK (status IN ('available', 'used', 'expired', 'cancelled')),
     CONSTRAINT CK_customer_vouchers_expiry CHECK (expires_at IS NULL OR expires_at > assigned_at)
 );
+
+CREATE INDEX IX_customer_vouchers_customer_status
+ON customer_vouchers(customer_id, status);
+
+CREATE INDEX IX_customer_vouchers_couple_status
+ON customer_vouchers(couple_id, status);
 
 CREATE TABLE couple_milestone_rewards (
     reward_id INT IDENTITY(1,1) PRIMARY KEY,

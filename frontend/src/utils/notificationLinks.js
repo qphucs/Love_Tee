@@ -21,13 +21,21 @@ export const NOTIFICATION_STYLE = {
 /** Page opened when a notification is clicked (rule 3.8), depending on the area of the viewer. */
 export function notificationLink(notification, isAdminArea) {
   const id = notification.refId;
-  if (!id) return null;
-  switch (notification.refType) {
-    case 'custom_request':
-      return isAdminArea ? `/admin/custom?id=${id}` : `/me/custom-requests/${id}`;
-    case 'invoice':
-      return isAdminArea ? `/admin/invoices?id=${id}` : `/orders/${id}`;
-    default:
-      return null;
+  if (id) {
+    switch (notification.refType) {
+      case 'custom_request':
+        return isAdminArea ? `/admin/custom?id=${id}` : `/me/custom-requests/${id}`;
+      case 'invoice':
+        return isAdminArea ? `/admin/invoices?id=${id}` : `/orders/${id}`;
+      case 'customer_voucher':
+        return isAdminArea ? null : '/me/vouchers';
+      default:
+        break;
+    }
   }
+  // Love Reward: milestones, invitations and couple news live on the Love Day page; gifts to send for the shop.
+  if (notification.type === 'milestone_reward' || notification.type === 'system') {
+    return isAdminArea ? '/admin/milestones?tab=couples' : '/loveday';
+  }
+  return null;
 }

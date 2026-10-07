@@ -13,6 +13,7 @@ import com.lovetee.customer.repository.CustomerProfileRepository;
 import com.lovetee.notification.entity.NotificationRefType;
 import com.lovetee.notification.entity.NotificationType;
 import com.lovetee.notification.service.NotificationService;
+import com.lovetee.voucher.service.VoucherService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -42,6 +43,7 @@ public class InvoiceStatusService {
     private final InvoiceStockService stockService;
     private final CustomerProfileRepository customerProfileRepository;
     private final NotificationService notificationService;
+    private final VoucherService voucherService;
 
     /** Status change by pos_staff / manager / admin (PUT /admin/invoices/{id}/status). */
     public Invoice changeStatusByStaff(Long invoiceId, String targetCode, String note, Integer actorAccountId) {
@@ -93,6 +95,10 @@ public class InvoiceStatusService {
         }
         if (target == InvoiceStatus.COMPLETED) {
             settleCashOnDelivery(invoice);
+        }
+        if (target == InvoiceStatus.CANCELLED) {
+            // vouchers of a cancelled invoice go back to their owners (or are freed for public codes)
+            voucherService.releaseVouchersOfInvoice(invoice.getInvoiceId().intValue());
         }
 
         invoice.setInvoiceStatus(target.getCode());

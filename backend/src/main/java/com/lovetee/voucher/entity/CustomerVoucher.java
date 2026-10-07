@@ -40,4 +40,20 @@ public class CustomerVoucher {
 
     @Column(name = "used_at")
     private LocalDateTime usedAt;
+
+    /**
+     * Record created when a public code was used without having been issued: assigned and used at the same moment.
+     * Such a record is cancelled (not made available again) when its invoice is cancelled.
+     */
+    public boolean isCreatedAtUse() {
+        return milestoneId == null && assignedAt != null && assignedAt.equals(usedAt);
+    }
+
+    /** milestone, public (created when a public code was used) or admin (issued by the shop). */
+    public String source() {
+        if (milestoneId != null) {
+            return "milestone";
+        }
+        return isCreatedAtUse() ? "public" : "admin";
+    }
 }

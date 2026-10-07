@@ -14,19 +14,14 @@ import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ResourceNotFoundException;
 import com.lovetee.product.entity.ProductBundle;
 import com.lovetee.product.entity.ProductVariant;
-import com.lovetee.voucher.entity.CustomerVoucher;
-import com.lovetee.voucher.entity.InvoiceVoucher;
-import com.lovetee.voucher.entity.Voucher;
-import com.lovetee.voucher.repository.CustomerVoucherRepository;
-import com.lovetee.voucher.repository.InvoiceVoucherRepository;
-import com.lovetee.voucher.repository.VoucherRepository;
+import com.lovetee.voucher.service.AppliedVoucher;
+import com.lovetee.voucher.service.VoucherService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -42,9 +37,7 @@ public class InvoiceService {
     private final InvoiceHistoryRepository invoiceHistoryRepository;
     private final CartItemRepository cartItemRepository;
     private final CheckoutService checkoutService;
-    private final VoucherRepository voucherRepository;
-    private final CustomerVoucherRepository customerVoucherRepository;
-    private final InvoiceVoucherRepository invoiceVoucherRepository;
+    private final VoucherService voucherService;
     private final InvoiceCodeGenerator invoiceCodeGenerator;
     private final ShippingFeePolicy shippingFeePolicy;
     private final InvoiceStatusService invoiceStatusService;
@@ -99,8 +92,7 @@ public class InvoiceService {
                     .build());
         }
 
-        InvoiceTotals totals = calculateTotals(customerId, request.getCoupleId(), subtotal, BigDecimal.ZERO,
-                request.getVoucherCodes(), true);
+        InvoiceTotals totals = calculateTotals(customerId, subtotal, BigDecimal.ZERO, request.getVoucherCodes(), true);
 
         Invoice invoice = Invoice.builder()
                 .invoiceCode(invoiceCodeGenerator.nextCode())
@@ -127,7 +119,7 @@ public class InvoiceService {
                 .build());
 
         Invoice saved = invoiceRepository.save(invoice);
-        recordVoucherUsage(saved, totals.appliedVouchers());
+        recordVoucherUsage(customerId, saved, totals);
         invoiceStatusService.recordCreation(saved, null, "Tạo từ giỏ hàng");
 
         // Clear user's cart after creating invoice
@@ -150,8 +142,8 @@ public class InvoiceService {
         BigDecimal subtotal = draft.lines().stream()
                 .map(CustomRequestInvoiceDraft.Line::unitPrice)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        InvoiceTotals totals = calculateTotals(draft.customerId(), draft.coupleId(), subtotal,
-                draft.customizationFee(), draft.voucherCodes(), true);
+        InvoiceTotals totals = calculateTotals(draft.customerId(), subtotal, draft.customizationFee(),
+                draft.voucherCodes(), true);
 
         Invoice invoice = Invoice.builder()
                 .invoiceCode(invoiceCodeGenerator.nextCode())
@@ -191,23 +183,24 @@ public class InvoiceService {
                 .build());
 
         Invoice saved = invoiceRepository.save(invoice);
-        recordVoucherUsage(saved, totals.appliedVouchers());
+        recordVoucherUsage(draft.customerId(), saved, totals);
         invoiceStatusService.recordCreation(saved, draft.actorAccountId(), draft.historyNote());
         log.info("Invoice {} created from a custom request for customer {}", saved.getInvoiceCode(), draft.customerId());
         return saved;
     }
 
     /**
-     * Money of an online invoice. Shipping uses the goods subtotal (same rule as the cart checkout);
-     * vouchers are validated by the voucher module. strict = invalid voucher codes throw instead of being skipped.
+     * Money of an online invoice. Shipping and voucher conditions use the goods subtotal (same rule as the cart
+     * checkout); vouchers are validated by the voucher module with the customer's own couple.
+     * strict = invalid voucher codes throw instead of being skipped.
      */
     @Transactional(readOnly = true)
-    public InvoiceTotals calculateTotals(Long customerId, Integer coupleId, BigDecimal subtotal,
-                                        BigDecimal customizationFee, List<String> voucherCodes, boolean strict) {
+    public InvoiceTotals calculateTotals(Long customerId, BigDecimal subtotal, BigDecimal customizationFee,
+                                        List<String> voucherCodes, boolean strict) {
         BigDecimal customization = customizationFee == null ? BigDecimal.ZERO : customizationFee;
         BigDecimal shippingFee = shippingFeePolicy.calculate(subtotal);
         List<AppliedVoucherResponse> appliedVouchers = checkoutService.applyVouchers(
-                customerId, voucherCodes, coupleId, subtotal, shippingFee, strict);
+                customerId, voucherCodes, subtotal, shippingFee, strict);
         BigDecimal discountAmount = appliedVouchers.stream()
                 .map(AppliedVoucherResponse::getDiscountAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -218,28 +211,16 @@ public class InvoiceService {
         return new InvoiceTotals(subtotal, customization, discountAmount, shippingFee, grandTotal, appliedVouchers);
     }
 
-    /** Marks the applied customer vouchers as used and links them to the invoice (invoice_vouchers). */
-    private void recordVoucherUsage(Invoice invoice, List<AppliedVoucherResponse> appliedVouchers) {
-        for (AppliedVoucherResponse av : appliedVouchers) {
-            Voucher voucher = voucherRepository.findById(av.getVoucherId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy voucher " + av.getCode()));
-            CustomerVoucher cv = customerVoucherRepository.findById(av.getCustomerVoucherId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy voucher của khách hàng " + av.getCode()));
-
-            cv.setStatus("used");
-            cv.setUsedAt(LocalDateTime.now());
-            customerVoucherRepository.save(cv);
-
-            voucher.setUsedCount(voucher.getUsedCount() + 1);
-            voucherRepository.save(voucher);
-
-            InvoiceVoucher iv = new InvoiceVoucher();
-            iv.setInvoiceId(invoice.getInvoiceId().intValue());
-            iv.setVoucher(voucher);
-            iv.setCustomerVoucher(cv);
-            iv.setDiscountAmount(av.getDiscountAmount());
-            invoiceVoucherRepository.save(iv);
-        }
+    /**
+     * The voucher module locks and re-checks every applied voucher, marks it used (or records the single use of a
+     * public code), increases used_count and writes invoice_vouchers.
+     */
+    private void recordVoucherUsage(Long customerId, Invoice invoice, InvoiceTotals totals) {
+        voucherService.consume(customerId.intValue(), invoice.getInvoiceId().intValue(), totals.subtotalAmount(),
+                totals.shippingFee(), totals.appliedVouchers().stream()
+                        .map(applied -> new AppliedVoucher(applied.getVoucherId(), applied.getCustomerVoucherId(),
+                                applied.getCode(), applied.getDiscountType(), applied.getDiscountAmount()))
+                        .toList());
     }
 
     private void validateDeliveryInfo(String receiverName, String receiverPhone, String receiverFullAddress,

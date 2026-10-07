@@ -52,4 +52,12 @@ public class Voucher {
 
     @Column(name = "is_active")
     private Boolean isActive = true;
+
+    /** 1 = public code any customer may type once; 0 = only usable when issued (milestone, shop). */
+    @Column(name = "is_public", nullable = false)
+    private Boolean isPublic = false;
+
+    public VoucherDiscountType discountTypeEnum() {
+        return VoucherDiscountType.fromCode(discountType);
+    }
 }

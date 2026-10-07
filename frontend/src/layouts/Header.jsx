@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Search, ShoppingCart, User, Heart, LogOut, Package, LayoutDashboard, ChevronDown, Paintbrush, Bell } from 'lucide-react';
+import { Search, ShoppingCart, User, Heart, LogOut, Package, LayoutDashboard, ChevronDown, Paintbrush, Bell, Ticket } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
 import useCart from '../hooks/useCart';
 import { ROLE_LABELS } from '../utils/constants';
@@ -105,7 +105,7 @@ const Header = () => {
                   <span className="w-8 h-8 rounded-full bg-primary-100 text-primary-600 font-bold text-sm flex items-center justify-center">
                     {(user?.fullName || user?.email || '?').charAt(0).toUpperCase()}
                   </span>
-                  <span className="hidden lg:block text-sm font-medium max-w-[120px] truncate">{user?.fullName}</span>
+                  <span className="hidden xl:block text-sm font-medium max-w-[120px] truncate">{user?.fullName}</span>
                   <ChevronDown className="w-4 h-4" />
                 </button>
 
@@ -128,6 +128,9 @@ const Header = () => {
                         </Link>
                         <Link to="/me/custom-requests" className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">
                           <Paintbrush className="w-4 h-4" /> Yêu cầu custom của tôi
+                        </Link>
+                        <Link to="/me/vouchers" className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">
+                          <Ticket className="w-4 h-4" /> Ví voucher
                         </Link>
                         <Link to="/me/notifications" className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">
                           <Bell className="w-4 h-4" /> Thông báo

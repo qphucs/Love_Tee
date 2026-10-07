@@ -1,13 +1,41 @@
 package com.lovetee.voucher.repository;
 
 import com.lovetee.voucher.entity.Voucher;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 @Repository
 public interface VoucherRepository extends JpaRepository<Voucher, Integer>, JpaSpecificationExecutor<Voucher> {
+
+    /** Codes are stored upper case; the column collation is case-insensitive as well. */
     Optional<Voucher> findByCode(String code);
+
+    boolean existsByCode(String code);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT v FROM Voucher v WHERE v.voucherId = :voucherId")
+    Optional<Voucher> findForUpdate(@Param("voucherId") Integer voucherId);
+
+    /** Public codes running now. */
+    @Query("""
+            SELECT v FROM Voucher v
+            WHERE v.isPublic = true AND v.isActive = true AND v.startDate <= :now AND v.endDate >= :now
+            """)
+    List<Voucher> findRunningPublic(@Param("now") LocalDateTime now);
+
+    long countByIsActiveTrueAndStartDateLessThanEqualAndEndDateGreaterThanEqual(LocalDateTime start, LocalDateTime end);
+
+    long countByIsActiveTrueAndEndDateBetween(LocalDateTime from, LocalDateTime until);
+
+    @Query("SELECT COALESCE(SUM(v.usedCount), 0) FROM Voucher v")
+    long sumUsedCount();
 }

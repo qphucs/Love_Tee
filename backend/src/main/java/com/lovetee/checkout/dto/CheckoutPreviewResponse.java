@@ -16,5 +16,7 @@ public class CheckoutPreviewResponse {
     private BigDecimal shippingFee;
     private BigDecimal grandTotal;
     private List<AppliedVoucherResponse> appliedVouchers;
+    /** Codes typed for the order that cannot be used, with the reason. */
+    private List<RejectedVoucherResponse> rejectedVouchers;
     private ReceiverInfoResponse receiver;
 }

@@ -1,131 +1,274 @@
-import { CalendarHeart, Gift, Heart, Settings2, BellRing, Check, Send } from 'lucide-react';
-import { milestones } from '../../utils/mockData';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { CalendarHeart, Coins, Eye, Gift, Heart, Pencil, Plus, Power, Search, Ticket } from 'lucide-react';
+import { adminCoupleApi, adminMilestoneApi } from '../../services/adminApi';
+import useAuth from '../../hooks/useAuth';
+import { ROLES } from '../../utils/constants';
+import AdminPagination from '../../components/admin/AdminPagination';
+import ConfirmDialog from '../../components/admin/ConfirmDialog';
+import Notice from '../../components/admin/Notice';
+import Loading from '../../components/shared/Loading';
+import ErrorState from '../../components/shared/ErrorState';
+import { formatDate } from '../../utils/formatDate';
+import MilestoneFormModal from './milestone/MilestoneFormModal';
+import CoupleDrawer from './milestone/CoupleDrawer';
+import { COUPLE_STATUS } from './milestone/coupleStatus';
 
-const LoveMilestone = () => {
-  const milestoneConfig = [
-    { name: 'Khởi đầu', days: 100, reward: 'Voucher 10%', condition: 'Đã tạo hồ sơ & có avatar', active: true },
-    { name: '1 Năm Yêu Nhau', days: 365, reward: 'Voucher 25% + Hộp quà', condition: 'Phát sinh 1 đơn hàng bất kỳ', active: true },
-    { name: 'Mốc 500 Ngày', days: 500, reward: 'Mua 1 Tặng 1', condition: 'Phát sinh tổng chi tiêu > 1 triệu', active: true },
-    { name: 'Tình yêu Vĩnh cửu', days: 1000, reward: 'Áo Custom Miễn Phí', condition: 'Thành viên Loyal trở lên', active: false },
-  ];
+const REWARD_ICON = { voucher: Ticket, points: Coins, gift: Gift };
+const PAGE_SIZE = 10;
+
+/** Milestones tab: by number of days, with reward, counts and on/off. */
+const MilestonesTab = ({ canEdit, onNotice }) => {
+  const [milestones, setMilestones] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [editing, setEditing] = useState(null); // { milestone | null }
+  const [toggling, setToggling] = useState(null);
+  const [toggleBusy, setToggleBusy] = useState(false);
+
+  const load = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
+    setError(null);
+    try {
+      setMilestones(await adminMilestoneApi.list());
+    } catch (err) {
+      setError(err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const confirmToggle = async () => {
+    setToggleBusy(true);
+    try {
+      const updated = await adminMilestoneApi.setStatus(toggling.milestoneId, !toggling.isActive);
+      onNotice({ type: 'success', text: `${updated.milestoneName}: ${updated.isActive ? 'đã bật' : 'đã tắt'}` });
+      load({ silent: true });
+    } catch (err) {
+      onNotice({ type: 'error', text: err.message });
+    } finally {
+      setToggleBusy(false);
+      setToggling(null);
+    }
+  };
+
+  if (loading) return <Loading text="Đang tải cột mốc..." />;
+  if (error) return <ErrorState title="Không tải được cột mốc" message={error.message} onRetry={() => load()} />;
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
-            <CalendarHeart className="w-6 h-6 text-primary-500" /> Love Milestone
-          </h2>
-          <p className="text-sm text-gray-500 mt-1">Quản lý và thiết lập phần thưởng tự động theo số ngày yêu của cặp đôi.</p>
-        </div>
-        <button className="px-4 py-2 bg-white border border-gray-200 text-gray-600 rounded-xl text-sm font-medium flex items-center gap-2 hover:bg-gray-50 transition-colors shadow-sm">
-          <Settings2 className="w-4 h-4" /> Cấu hình Automation
-        </button>
-      </div>
-
-      {/* Milestone Config Grid */}
-      <h3 className="font-bold text-gray-900 text-lg">Cấu hình Cột mốc</h3>
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 relative">
-        {/* Connection line hidden on small screens */}
-        <div className="hidden lg:block absolute top-1/2 left-10 right-10 h-0.5 bg-gray-200 -z-10 -translate-y-1/2"></div>
-        
-        {milestoneConfig.map((m, i) => (
-          <div key={i} className={`bg-white rounded-3xl p-6 border-2 transition-all relative ${m.active ? 'border-primary-200 shadow-soft' : 'border-gray-100 opacity-70'}`}>
-            <div className="flex justify-between items-start mb-4">
-              <div className={`w-14 h-14 rounded-full flex items-center justify-center shrink-0 border-4 border-white shadow-sm ${m.active ? 'bg-primary-500 text-white' : 'bg-gray-200 text-gray-500'}`}>
-                <Heart className="w-6 h-6" />
-              </div>
-              {/* Toggle Switch */}
-              <div className={`w-10 h-5 rounded-full p-0.5 cursor-pointer flex items-center ${m.active ? 'bg-green-500 justify-end' : 'bg-gray-300 justify-start'}`}>
-                <div className="w-4 h-4 bg-white rounded-full shadow-sm"></div>
-              </div>
-            </div>
-            
-            <h4 className="font-bold text-gray-900 text-lg mb-1">{m.name}</h4>
-            <p className="text-primary-600 font-black text-xl mb-4">{m.days} <span className="text-sm font-medium text-gray-500">Ngày</span></p>
-            
-            <div className="space-y-3 pt-4 border-t border-gray-50 text-sm">
-              <div className="flex items-start gap-2">
-                <Gift className="w-4 h-4 text-primary-500 shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-medium text-gray-700">Phần thưởng:</p>
-                  <p className="text-gray-900 font-bold">{m.reward}</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-green-500 shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-medium text-gray-700">Điều kiện:</p>
-                  <p className="text-gray-500">{m.condition}</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Upcoming Milestones Table */}
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden mt-8">
-        <div className="p-6 border-b border-gray-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-gray-50/50">
-          <div>
-            <h3 className="font-bold text-gray-900 flex items-center gap-2">
-              <BellRing className="w-5 h-5 text-orange-500" /> Cặp đôi sắp tới mốc kỷ niệm
-            </h3>
-            <p className="text-sm text-gray-500 mt-1">Danh sách cần gửi voucher phần thưởng trong vòng 7 ngày tới.</p>
-          </div>
-          <button className="px-4 py-2 bg-primary-600 text-white rounded-xl text-sm font-medium flex items-center gap-2 hover:bg-primary-700 transition-colors shadow-sm">
-            <Send className="w-4 h-4" /> Gửi hàng loạt (2)
+    <>
+      {canEdit && (
+        <div className="flex justify-end">
+          <button type="button" onClick={() => setEditing({ milestone: null })} className="btn-primary px-4 py-2.5 text-sm inline-flex items-center gap-2">
+            <Plus className="w-4 h-4" /> Tạo cột mốc
           </button>
         </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm whitespace-nowrap">
-            <thead className="bg-white text-gray-600 font-medium border-b border-gray-100">
-              <tr>
-                <th className="px-6 py-4 w-12"><input type="checkbox" className="rounded text-primary-500 focus:ring-primary-500" /></th>
-                <th className="px-6 py-4">Cặp đôi</th>
-                <th className="px-6 py-4 text-center">Số ngày hiện tại</th>
-                <th className="px-6 py-4 text-center">Mốc sắp đạt</th>
-                <th className="px-6 py-4">Ngày đạt</th>
-                <th className="px-6 py-4">Phần thưởng dự kiến</th>
-                <th className="px-6 py-4">Trạng thái gửi</th>
-                <th className="px-6 py-4 text-center">Hành động</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {milestones.map((m, i) => (
-                <tr key={i} className="hover:bg-gray-50 transition-colors">
-                  <td className="px-6 py-4"><input type="checkbox" className="rounded text-primary-500 focus:ring-primary-500" /></td>
-                  <td className="px-6 py-4 font-bold text-gray-900">{m.couple}</td>
-                  <td className="px-6 py-4 text-center">
-                    <span className="bg-primary-50 text-primary-700 px-2.5 py-1 rounded-lg font-bold">{m.days}</span>
-                  </td>
-                  <td className="px-6 py-4 text-center font-bold text-primary-600">{m.nextMilestone}</td>
-                  <td className="px-6 py-4 text-gray-600 font-medium">{m.reachDate}</td>
-                  <td className="px-6 py-4 text-gray-900 font-medium">{m.reward}</td>
-                  <td className="px-6 py-4">
-                    <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${
-                      m.status === 'Đã tự động gửi' ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'
-                    }`}>
-                      {m.status}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 text-center">
-                    {m.status === 'Chưa gửi' ? (
-                      <button className="px-3 py-1.5 bg-white border border-primary-200 text-primary-600 rounded-lg text-xs font-bold hover:bg-primary-50 transition-colors">
-                        Gửi Voucher
-                      </button>
-                    ) : (
-                      <span className="text-xs text-gray-400 font-medium italic">Đã xử lý</span>
+      )}
+      {milestones.length === 0 ? (
+        <p className="text-center text-sm text-gray-500 py-16 bg-white rounded-2xl border border-gray-100">Chưa có cột mốc nào.</p>
+      ) : (
+        <ol className="relative space-y-3 before:absolute before:left-[27px] before:top-6 before:bottom-6 before:w-0.5 before:bg-pinky-100">
+          {milestones.map((milestone) => {
+            const Icon = REWARD_ICON[milestone.rewardType] || Gift;
+            return (
+              <li key={milestone.milestoneId} className="relative flex gap-4">
+                <span className={`relative z-10 w-14 h-14 shrink-0 rounded-2xl flex flex-col items-center justify-center shadow-sm ${milestone.isActive ? 'bg-primary-500 text-white' : 'bg-gray-200 text-gray-500'}`}>
+                  <span className="text-base font-bold leading-none">{milestone.requiredDays}</span>
+                  <span className="text-[10px]">ngày</span>
+                </span>
+                <div className={`flex-1 min-w-0 bg-white rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center gap-3 ${milestone.isActive ? 'border-gray-100' : 'border-dashed border-gray-200 opacity-70'}`}>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-semibold text-gray-900">{milestone.milestoneName}</p>
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-pinky-50 text-xs text-primary-700"><Icon className="w-3 h-3" /> {milestone.rewardTypeLabel}</span>
+                      {!milestone.isActive && <span className="px-2 py-0.5 rounded-full bg-gray-100 text-xs text-gray-500">Đã tắt</span>}
+                    </div>
+                    <p className="text-sm text-gray-600">{milestone.rewardSummary}</p>
+                    {milestone.voucher && (
+                      <p className="text-xs text-gray-500">Voucher <span className="font-mono">{milestone.voucher.code}</span>{milestone.voucher.isActive ? '' : ' (đang tắt)'}{milestone.voucher.isPublic ? ' · mã công khai' : ''}</p>
                     )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </div>
+                  <div className="flex items-center gap-4 text-xs text-gray-500">
+                    <span className="text-center"><span className="block text-lg font-bold text-gray-900">{milestone.achievedCount}</span>đã đạt</span>
+                    <span className="text-center"><span className="block text-lg font-bold text-emerald-600">{milestone.claimedCount}</span>đã nhận</span>
+                    <div className="flex gap-1">
+                      <button type="button" onClick={() => setEditing({ milestone })} aria-label={canEdit ? `Sửa ${milestone.milestoneName}` : `Xem ${milestone.milestoneName}`}
+                        className="p-2 rounded-lg text-gray-500 hover:text-primary-600 hover:bg-primary-50">
+                        {canEdit ? <Pencil className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                      {canEdit && (
+                        <button type="button" onClick={() => setToggling(milestone)} aria-label={milestone.isActive ? `Tắt ${milestone.milestoneName}` : `Bật ${milestone.milestoneName}`}
+                          className={`p-2 rounded-lg hover:bg-gray-100 ${milestone.isActive ? 'text-green-600' : 'text-gray-400'}`}>
+                          <Power className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+
+      <MilestoneFormModal
+        open={Boolean(editing)}
+        milestone={editing?.milestone || null}
+        readOnly={!canEdit}
+        onClose={() => setEditing(null)}
+        onSaved={(saved, text) => {
+          setEditing(null);
+          onNotice({ type: 'success', text: `${text}: ${saved.milestoneName}` });
+          load({ silent: true });
+        }}
+      />
+      <ConfirmDialog
+        open={Boolean(toggling)}
+        title={toggling?.isActive ? `Tắt cột mốc ${toggling?.milestoneName}?` : `Bật cột mốc ${toggling?.milestoneName}?`}
+        message={toggling?.isActive
+          ? 'Cặp đôi sẽ không đạt thêm cột mốc này. Phần thưởng đã đạt nhưng chưa nhận vẫn nhận được.'
+          : 'Các cặp đôi đủ số ngày sẽ đạt cột mốc này (kể cả nhận bù).'}
+        confirmText={toggling?.isActive ? 'Tắt' : 'Bật'}
+        danger={toggling?.isActive}
+        loading={toggleBusy}
+        onCancel={() => setToggling(null)}
+        onConfirm={confirmToggle}
+      />
+    </>
+  );
+};
+
+/** Couples tab: love days and milestones of every couple; detail in a drawer. */
+const CouplesTab = () => {
+  const [keywordInput, setKeywordInput] = useState('');
+  const [keyword, setKeyword] = useState('');
+  const [status, setStatus] = useState('');
+  const [page, setPage] = useState(0);
+  const [list, setList] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [selected, setSelected] = useState(null);
+  const requestId = useRef(0);
+
+  useEffect(() => {
+    if (keywordInput.trim() === keyword) return undefined;
+    const timer = setTimeout(() => { setKeyword(keywordInput.trim()); setPage(0); }, 400);
+    return () => clearTimeout(timer);
+  }, [keywordInput, keyword]);
+
+  const load = useCallback(async () => {
+    const id = ++requestId.current;
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await adminCoupleApi.search({ keyword, status, page, size: PAGE_SIZE });
+      if (id === requestId.current) setList(result);
+    } catch (err) {
+      if (id === requestId.current) setError(err);
+    } finally {
+      if (id === requestId.current) setLoading(false);
+    }
+  }, [keyword, status, page]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const items = list?.items || [];
+  return (
+    <>
+      <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col sm:flex-row gap-3 text-sm">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input type="search" value={keywordInput} onChange={(event) => setKeywordInput(event.target.value)} placeholder="Tên cặp đôi, tên / SĐT / mã khách"
+            aria-label="Tìm cặp đôi" className="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-100 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-200" />
         </div>
+        <select value={status} onChange={(event) => { setStatus(event.target.value); setPage(0); }} aria-label="Trạng thái cặp đôi" className="px-3 py-2 border border-gray-200 rounded-xl bg-white">
+          <option value="">Mọi trạng thái</option>
+          {Object.entries(COUPLE_STATUS).map(([code, item]) => <option key={code} value={code}>{item.label}</option>)}
+        </select>
       </div>
+      <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
+        {loading && !list ? <Loading text="Đang tải cặp đôi..." /> : error ? (
+          <div className="p-4"><ErrorState title="Không tải được cặp đôi" message={error.message} onRetry={load} /></div>
+        ) : items.length === 0 ? (
+          <p className="text-center text-sm text-gray-500 py-16">Không có cặp đôi nào.</p>
+        ) : (
+          <div className={`overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
+            <table className="w-full text-sm">
+              <thead className="bg-gray-50 text-gray-500 text-left">
+                <tr>
+                  <th className="px-4 py-3 font-medium">Cặp đôi</th>
+                  <th className="px-4 py-3 font-medium">Thành viên</th>
+                  <th className="px-4 py-3 font-medium">Bên nhau từ</th>
+                  <th className="px-4 py-3 font-medium text-right">Ngày yêu</th>
+                  <th className="px-4 py-3 font-medium text-right">Điểm</th>
+                  <th className="px-4 py-3 font-medium text-right">Cột mốc</th>
+                  <th className="px-4 py-3 font-medium">Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-50">
+                {items.map((couple) => {
+                  const state = COUPLE_STATUS[couple.status] || { label: couple.status, className: 'bg-gray-100 text-gray-600' };
+                  return (
+                    <tr key={couple.coupleId} onClick={() => setSelected(couple.coupleId)} className="cursor-pointer hover:bg-gray-50">
+                      <td className="px-4 py-3">
+                        <button type="button" onClick={(event) => { event.stopPropagation(); setSelected(couple.coupleId); }} className="font-semibold text-gray-900 hover:text-primary-600 text-left">
+                          {couple.coupleName || `Cặp đôi #${couple.coupleId}`}
+                        </button>
+                      </td>
+                      <td className="px-4 py-3 text-xs text-gray-600">
+                        <p>{couple.owner?.fullName} · {couple.owner?.phone}</p>
+                        <p>{couple.partner ? `${couple.partner.fullName} · ${couple.partner.phone}` : '—'}</p>
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">{couple.anniversaryDate ? formatDate(couple.anniversaryDate) : '—'}</td>
+                      <td className="px-4 py-3 text-right font-semibold">{couple.loveDays ?? '—'}</td>
+                      <td className="px-4 py-3 text-right">{couple.sharedPoints}</td>
+                      <td className="px-4 py-3 text-right whitespace-nowrap">{couple.claimedCount}/{couple.achievedCount}</td>
+                      <td className="px-4 py-3"><span className={`px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${state.className}`}>{state.label}</span></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {list && <AdminPagination page={list.page} pageSize={list.size} totalItems={list.totalItems} totalPages={list.totalPages} onPageChange={setPage} itemLabel="cặp đôi" />}
+      </div>
+      {selected && <CoupleDrawer key={selected} coupleId={selected} onClose={() => setSelected(null)} />}
+    </>
+  );
+};
+
+/** /admin/milestones — Love Reward milestones and couples (manager / admin edit, POS staff read only). */
+const LoveMilestone = () => {
+  const { user } = useAuth();
+  const canEdit = [ROLES.ADMIN, ROLES.MANAGER].includes(user?.role);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = searchParams.get('tab') === 'couples' ? 'couples' : 'milestones';
+  const [notice, setNotice] = useState(null);
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <h2 className="text-xl font-bold text-gray-900">Love Milestone</h2>
+        <p className="text-sm text-gray-500 mt-1">Quà tặng theo số ngày yêu. Ngày yêu tính từ ngày hai người ghép đôi, shop không chỉnh sửa.</p>
+      </div>
+      <div role="tablist" className="flex gap-2">
+        {[{ key: 'milestones', label: 'Cột mốc', icon: CalendarHeart }, { key: 'couples', label: 'Cặp đôi', icon: Heart }].map(({ key, label, icon: Icon }) => (
+          <button key={key} type="button" role="tab" aria-selected={tab === key}
+            onClick={() => setSearchParams(key === 'milestones' ? {} : { tab: key })}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium ${tab === key ? 'bg-primary-600 text-white' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
+            <Icon className="w-4 h-4" /> {label}
+          </button>
+        ))}
+      </div>
+      <Notice notice={notice} onClose={() => setNotice(null)} />
+      {tab === 'milestones' ? <MilestonesTab canEdit={canEdit} onNotice={setNotice} /> : <CouplesTab />}
     </div>
   );
 };
