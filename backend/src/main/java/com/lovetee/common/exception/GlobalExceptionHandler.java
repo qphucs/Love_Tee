@@ -1,19 +1,23 @@
 package com.lovetee.common.exception;
 
 import com.lovetee.common.response.ErrorResponse;
+import com.lovetee.common.response.FieldErrorResponse;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.Collections;
 import java.util.List;
-import java.util.stream.Collectors;
 
+@Slf4j
 @ControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -25,8 +29,12 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(BadRequestException.class)
     public ResponseEntity<ErrorResponse> handleBadRequest(BadRequestException e) {
+        List<FieldErrorResponse> fieldErrors = e.getFieldErrors();
+        List<String> errors = fieldErrors.isEmpty()
+                ? Collections.singletonList(e.getMessage())
+                : fieldErrors.stream().map(FieldErrorResponse::message).toList();
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(ErrorResponse.error(e.getMessage(), Collections.singletonList(e.getMessage())));
+                .body(ErrorResponse.error(e.getMessage(), errors, fieldErrors));
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
@@ -47,6 +55,41 @@ public class GlobalExceptionHandler {
                 .body(ErrorResponse.error(e.getMessage(), Collections.singletonList(e.getMessage())));
     }
 
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<ErrorResponse> handleConflict(ConflictException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ErrorResponse.error(e.getMessage(), Collections.singletonList(e.getMessage())));
+    }
+
+    @ExceptionHandler(PayloadTooLargeException.class)
+    public ResponseEntity<ErrorResponse> handlePayloadTooLarge(PayloadTooLargeException e) {
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+                .body(ErrorResponse.error(e.getMessage(), Collections.singletonList(e.getMessage())));
+    }
+
+    /** Raised by Spring when a multipart file is above spring.servlet.multipart.max-file-size. */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> handleMaxUploadSize(MaxUploadSizeExceededException e) {
+        String message = "File tải lên quá lớn so với giới hạn cho phép";
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+                .body(ErrorResponse.error(message, Collections.singletonList(message)));
+    }
+
+    /** Unknown path or uploaded file that does not exist. */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNoResource(NoResourceFoundException e) {
+        String message = "Không tìm thấy tài nguyên";
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ErrorResponse.error(message, Collections.singletonList(message)));
+    }
+
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<ErrorResponse> handleMissingPart(MissingServletRequestPartException e) {
+        String message = "Thiếu dữ liệu \"" + e.getRequestPartName() + "\" trong yêu cầu";
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(ErrorResponse.error(message, Collections.singletonList(message)));
+    }
+
     /** Method-level security failures must stay 403 instead of falling into the generic 500 handler. */
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException e) {
@@ -64,16 +107,19 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidationErrors(MethodArgumentNotValidException e) {
-        List<String> errors = e.getBindingResult().getFieldErrors().stream()
-                .map(FieldError::getDefaultMessage)
-                .collect(Collectors.toList());
+        List<FieldErrorResponse> fieldErrors = e.getBindingResult().getFieldErrors().stream()
+                .map(error -> new FieldErrorResponse(error.getField(), error.getDefaultMessage()))
+                .toList();
+        List<String> errors = fieldErrors.stream().map(FieldErrorResponse::message).toList();
         String summary = errors.isEmpty() ? "Dữ liệu không hợp lệ" : errors.get(0);
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(ErrorResponse.error(summary, errors));
+                .body(ErrorResponse.error(summary, errors, fieldErrors));
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleException(Exception e) {
+        // Full details stay in the server log; the client never receives a stack trace.
+        log.error("Unhandled error", e);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(ErrorResponse.error(e.getMessage() != null ? e.getMessage() : "Internal server error", Collections.singletonList(e.getMessage())));
     }

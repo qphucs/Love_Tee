@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
-import { ShoppingCart, CheckCircle2, AlertCircle, ImageOff, Info, PackageX } from 'lucide-react';
+import { ShoppingCart, CheckCircle2, AlertCircle, ImageOff, Info, PackageX, Paintbrush } from 'lucide-react';
 import { getProductById } from '../services/productApi';
 import cartApi from '../services/cartApi';
 import useAuth from '../hooks/useAuth';
@@ -305,7 +305,7 @@ const ProductDetail = () => {
             {product.allowCustomization && (
               <p className="flex items-start gap-2 text-sm text-gray-500 bg-lavender-50 rounded-xl p-3">
                 <Info className="w-4 h-4 mt-0.5 shrink-0 text-primary-500" />
-                Bạn có thể gửi yêu cầu in tên/ngày kỷ niệm sau khi đặt hàng.
+                Bạn có thể tự thiết kế in/thêu tên, ngày kỷ niệm hoặc ảnh lên mẫu áo này, xem trước demo rồi gửi shop duyệt.
               </p>
             )}
           </div>
@@ -346,6 +346,15 @@ const ProductDetail = () => {
               Mua ngay
             </button>
           </div>
+
+          {product.allowCustomization && (
+            <Link
+              to={`/custom/${product.productId}`}
+              className="mt-4 w-full py-4 rounded-xl border-2 border-primary-200 text-primary-600 font-semibold flex items-center justify-center gap-2 hover:bg-primary-50 transition-colors"
+            >
+              <Paintbrush className="w-5 h-5" /> Custom mẫu này
+            </Link>
+          )}
         </div>
       </div>
 

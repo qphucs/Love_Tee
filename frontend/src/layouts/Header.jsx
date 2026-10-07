@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Search, ShoppingCart, User, Heart, LogOut, Package, LayoutDashboard, ChevronDown } from 'lucide-react';
+import { Search, ShoppingCart, User, Heart, LogOut, Package, LayoutDashboard, ChevronDown, Paintbrush, Bell } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
 import useCart from '../hooks/useCart';
 import { ROLE_LABELS } from '../utils/constants';
+import NotificationBell from '../components/shared/NotificationBell';
 
 const Header = () => {
   const { user, isAuthenticated, isCustomer, isAdminArea, logout } = useAuth();
@@ -55,7 +56,7 @@ const Header = () => {
             </span>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-8 font-medium text-gray-600">
+          <nav className="hidden md:flex items-center gap-5 lg:gap-8 font-medium text-gray-600">
             <Link to="/" className="hover:text-primary-500 transition-colors">Trang chủ</Link>
             <Link to="/products" className="hover:text-primary-500 transition-colors">Bộ sưu tập</Link>
             <Link to="/products?allowCustomization=true" className="hover:text-primary-500 transition-colors">Áo Custom</Link>
@@ -90,6 +91,8 @@ const Header = () => {
               </Link>
             )}
 
+            {isAuthenticated && <NotificationBell />}
+
             {isAuthenticated ? (
               <div className="relative" ref={menuRef}>
                 <button
@@ -102,7 +105,7 @@ const Header = () => {
                   <span className="w-8 h-8 rounded-full bg-primary-100 text-primary-600 font-bold text-sm flex items-center justify-center">
                     {(user?.fullName || user?.email || '?').charAt(0).toUpperCase()}
                   </span>
-                  <span className="hidden sm:block text-sm font-medium max-w-[120px] truncate">{user?.fullName}</span>
+                  <span className="hidden lg:block text-sm font-medium max-w-[120px] truncate">{user?.fullName}</span>
                   <ChevronDown className="w-4 h-4" />
                 </button>
 
@@ -122,6 +125,12 @@ const Header = () => {
                       <>
                         <Link to="/orders" className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">
                           <Package className="w-4 h-4" /> Đơn hàng của tôi
+                        </Link>
+                        <Link to="/me/custom-requests" className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">
+                          <Paintbrush className="w-4 h-4" /> Yêu cầu custom của tôi
+                        </Link>
+                        <Link to="/me/notifications" className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">
+                          <Bell className="w-4 h-4" /> Thông báo
                         </Link>
                         <Link to="/cart" className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">
                           <ShoppingCart className="w-4 h-4" /> Giỏ hàng

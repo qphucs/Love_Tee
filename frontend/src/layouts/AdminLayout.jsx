@@ -3,6 +3,7 @@ import { Outlet, Link, useLocation } from 'react-router-dom';
 import AdminSidebar from './AdminSidebar';
 import { Home, Menu } from 'lucide-react';
 import { adminPageTitle } from './adminMenu';
+import NotificationBell from '../components/shared/NotificationBell';
 
 const AdminLayout = () => {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
@@ -39,7 +40,8 @@ const AdminLayout = () => {
             </button>
             <h1 className="text-xl font-semibold text-gray-800 hidden sm:block">{adminPageTitle(location.pathname)}</h1>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
+            <NotificationBell />
             <Link to="/" className="text-gray-500 hover:text-primary-500 transition-colors" title="Trở về trang chủ">
               <Home size={20} />
             </Link>

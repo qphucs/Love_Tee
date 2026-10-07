@@ -4,13 +4,21 @@ const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api
 
 /** Error thrown for every failed request. `message` is the backend message when there is one. */
 export class ApiError extends Error {
-  constructor(message, status, errors = []) {
+  /** fieldErrors: [{ field: 'items[1].textContent', message }] for validation errors (HTTP 400). */
+  constructor(message, status, errors = [], fieldErrors = []) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.errors = errors;
+    this.fieldErrors = fieldErrors;
   }
 }
+
+/** Origin of the backend, e.g. http://localhost:8080, used for uploaded files (/uploads/...). */
+export const API_ORIGIN = new URL(BASE_URL).origin;
+
+/** Turns a stored path such as /uploads/custom-requests/... into a full URL; other URLs are returned as is. */
+export const assetUrl = (path) => (path && path.startsWith('/') ? API_ORIGIN + path : path || null);
 
 function buildQueryString(params) {
   if (!params) return '';
@@ -73,7 +81,7 @@ async function request(endpoint, options = {}) {
       window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
     }
     const message = data?.message || data?.errors?.[0] || `Yêu cầu thất bại (mã ${response.status})`;
-    throw new ApiError(message, response.status, data?.errors || []);
+    throw new ApiError(message, response.status, data?.errors || [], data?.fieldErrors || []);
   }
 
   return data;

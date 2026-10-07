@@ -1,4 +1,4 @@
-import { Routes, Route } from 'react-router-dom';
+import { createBrowserRouter, createRoutesFromElements, Route } from 'react-router-dom';
 import MainLayout from '../layouts/MainLayout';
 import AdminLayout from '../layouts/AdminLayout';
 import ProtectedRoute from './ProtectedRoute';
@@ -12,10 +12,17 @@ import Cart from '../pages/Cart';
 import Checkout from '../pages/Checkout';
 import LoveDay from '../pages/LoveDay';
 import MyOrders from '../pages/MyOrders';
+import InvoiceDetail from '../pages/InvoiceDetail';
+import Notifications from '../pages/Notifications';
 import Login from '../pages/Login';
 import Register from '../pages/Register';
 import Forbidden from '../pages/Forbidden';
 import NotFound from '../pages/NotFound';
+
+import CustomDesigner from '../pages/custom/CustomDesigner';
+import MyCustomRequests from '../pages/custom/MyCustomRequests';
+import CustomRequestDetail from '../pages/custom/CustomRequestDetail';
+import CustomCheckout from '../pages/custom/CustomCheckout';
 
 import Dashboard from '../pages/admin/Dashboard';
 import ProductManagement from '../pages/admin/ProductManagement';
@@ -23,14 +30,16 @@ import ProductForm from '../pages/admin/ProductForm';
 import Categories from '../pages/admin/Categories';
 import Invoices from '../pages/admin/Invoices';
 import CustomRequests from '../pages/admin/CustomRequests';
+import CustomFeeRules from '../pages/admin/CustomFeeRules';
 import Customers from '../pages/admin/Customers';
 import StaffManagement from '../pages/admin/StaffManagement';
 import Vouchers from '../pages/admin/Vouchers';
 import LoveMilestone from '../pages/admin/LoveMilestone';
 import Settings from '../pages/admin/Settings';
 
-const AppRoutes = () => (
-  <Routes>
+// Data router (createBrowserRouter) so pages can use useBlocker, e.g. the custom designer's unsaved-changes guard.
+const routes = createRoutesFromElements(
+  <>
     <Route path="/" element={<MainLayout />}>
       {/* Public: guests can browse */}
       <Route index element={<Home />} />
@@ -46,6 +55,12 @@ const AppRoutes = () => (
         <Route path="cart" element={<Cart />} />
         <Route path="checkout" element={<Checkout />} />
         <Route path="orders" element={<MyOrders />} />
+        <Route path="orders/:invoiceId" element={<InvoiceDetail />} />
+        <Route path="custom/:productId" element={<CustomDesigner />} />
+        <Route path="me/custom-requests" element={<MyCustomRequests />} />
+        <Route path="me/custom-requests/:id" element={<CustomRequestDetail />} />
+        <Route path="custom-requests/:id/checkout" element={<CustomCheckout />} />
+        <Route path="me/notifications" element={<Notifications />} />
       </Route>
 
       <Route path="*" element={<NotFound />} />
@@ -69,6 +84,15 @@ const AppRoutes = () => (
       <Route path="categories" element={<Categories />} />
       <Route path="invoices" element={<Invoices />} />
       <Route path="custom" element={<CustomRequests />} />
+      <Route
+        path="custom/fee-rules"
+        element={
+          <AdminRoute roles={[ROLES.ADMIN, ROLES.MANAGER]}>
+            <CustomFeeRules />
+          </AdminRoute>
+        }
+      />
+      <Route path="notifications" element={<Notifications />} />
       <Route path="customers" element={<Customers />} />
       <Route
         path="staff"
@@ -83,7 +107,7 @@ const AppRoutes = () => (
       <Route path="settings" element={<Settings />} />
       <Route path="*" element={<NotFound />} />
     </Route>
-  </Routes>
+  </>,
 );
 
-export default AppRoutes;
+export const appRouter = createBrowserRouter(routes);

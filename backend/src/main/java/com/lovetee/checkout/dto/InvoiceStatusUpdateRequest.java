@@ -1,0 +1,17 @@
+package com.lovetee.checkout.dto;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import lombok.Data;
+
+/** Body of PUT /admin/invoices/{invoiceId}/status (API contract 14.3). */
+@Data
+public class InvoiceStatusUpdateRequest {
+
+    @NotBlank(message = "Vui lòng chọn trạng thái mới")
+    private String invoiceStatus;
+
+    /** Required when cancelling. */
+    @Size(max = 1000, message = "Ghi chú tối đa 1000 ký tự")
+    private String note;
+}

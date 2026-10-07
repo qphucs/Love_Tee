@@ -1,0 +1,1322 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LoveTee / CouplesClothing — Sơ Đồ Cơ Sở Dữ Liệu ERD Tương Tác (34 Bảng)</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <style>
+    :root {
+      --bg-primary: #070a13;
+      --bg-secondary: #0d1424;
+      --bg-card: #131d33;
+      --bg-card-header: #1a2744;
+      --bg-hover: #1e2f52;
+      --border-color: #223554;
+      --border-focus: #38bdf8;
+      --text-primary: #ffffff;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+
+      --panel-width: 530px;
+      
+      --color-pk: #fbbf24;
+      --color-fk: #38bdf8;
+      --color-uq: #c084fc;
+
+      --cluster-users: #3b82f6;
+      --cluster-staff: #8b5cf6;
+      --cluster-catalog: #10b981;
+      --cluster-custom: #ec4899;
+      --cluster-promo: #f59e0b;
+      --cluster-sales: #06b6d4;
+      --cluster-after_sales: #ef4444;
+
+      --line-stroke: rgba(56, 189, 248, 0.45);
+      --line-active: #00f0ff;
+      --line-neighbor: #10b981;
+    }
+
+    [data-theme="light"] {
+      --bg-primary: #f1f5f9;
+      --bg-secondary: #ffffff;
+      --bg-card: #ffffff;
+      --bg-card-header: #f8fafc;
+      --bg-hover: #e2e8f0;
+      --border-color: #cbd5e1;
+      --border-focus: #0284c7;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #94a3b8;
+      --line-stroke: rgba(100, 116, 139, 0.55);
+      --line-active: #0284c7;
+      --line-neighbor: #059669;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; background: var(--bg-primary); color: var(--text-primary); overflow: hidden; width: 100vw; height: 100vh; display: flex; flex-direction: column; }
+
+    /* TOP NAVBAR */
+    .navbar { height: 56px; background: var(--bg-secondary); border-bottom: 1px solid var(--border-color); display: flex; align-items: center; justify-content: space-between; padding: 0 16px; z-index: 1000; flex-shrink: 0; }
+    .nav-brand { display: flex; align-items: center; gap: 10px; }
+    .brand-logo { width: 32px; height: 32px; border-radius: 8px; background: linear-gradient(135deg, #3b82f6, #ec4899); display: flex; align-items: center; justify-content: center; font-weight: 800; color: #fff; font-size: 15px; box-shadow: 0 0 12px rgba(59, 130, 246, 0.4); }
+    .brand-title { font-size: 14.5px; font-weight: 700; color: var(--text-primary); }
+    .brand-badge { font-size: 10.5px; background: rgba(56, 189, 248, 0.12); color: var(--border-focus); padding: 2px 8px; border-radius: 9999px; font-weight: 700; border: 1px solid var(--border-focus); }
+
+    .nav-controls { display: flex; align-items: center; gap: 8px; }
+    .search-box { position: relative; width: 280px; }
+    .search-input { width: 100%; background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: 8px; padding: 6px 12px; font-size: 12px; color: var(--text-primary); outline: none; transition: all 0.2s; }
+    .search-input:focus { border-color: var(--border-focus); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2); }
+    .search-results-dropdown { position: absolute; top: calc(100% + 6px); left: 0; right: 0; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 8px; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5); max-height: 320px; overflow-y: auto; z-index: 1100; display: none; }
+    .search-item { padding: 8px 12px; border-bottom: 1px solid var(--border-color); cursor: pointer; display: flex; flex-direction: column; gap: 2px; font-size: 11.5px; }
+    .search-item:hover, .search-item.selected { background: var(--bg-hover); }
+    .search-item-title { font-weight: 600; color: var(--text-primary); display: flex; justify-content: space-between; }
+    .search-item-match { font-size: 10px; color: #38bdf8; font-family: monospace; }
+    .btn { background: var(--bg-primary); border: 1px solid var(--border-color); color: var(--text-primary); padding: 6px 11px; border-radius: 8px; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 5px; font-weight: 500; transition: all 0.15s; }
+    .btn:hover { background: var(--bg-hover); border-color: var(--border-focus); }
+    .btn-active-focus { background: #0284c7 !important; border-color: #38bdf8 !important; color: #fff !important; font-weight: 600; box-shadow: 0 0 12px rgba(56, 189, 248, 0.5); }
+
+    /* SUB NAVBAR */
+    .sub-bar { height: 42px; background: var(--bg-secondary); border-bottom: 1px solid var(--border-color); display: flex; align-items: center; padding: 0 16px; gap: 6px; overflow-x: auto; z-index: 900; flex-shrink: 0; }
+    .sub-bar::-webkit-scrollbar { height: 3px; }
+    .sub-bar::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 3px; }
+    .sub-bar-title { font-size: 11px; font-weight: 800; color: var(--text-secondary); text-transform: uppercase; margin-right: 6px; }
+    .pill-item { padding: 4px 10px; border-radius: 6px; background: var(--bg-card); border: 1px solid var(--border-color); color: var(--text-primary); font-size: 11.5px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px; transition: all 0.15s; white-space: nowrap; }
+    .pill-item:hover { background: var(--bg-hover); border-color: var(--border-focus); }
+    .pill-item.active { background: #0284c7; border-color: #38bdf8; color: #ffffff; box-shadow: 0 0 10px rgba(56, 189, 248, 0.35); }
+    .pill-dot { width: 6px; height: 6px; border-radius: 50%; }
+
+    /* VIEWPORT & CANVAS */
+    .viewport-container { flex: 1; width: 100%; height: calc(100vh - 98px); position: relative; overflow: hidden; background: radial-gradient(circle at center, rgba(30, 41, 59, 0.35) 0%, transparent 85%); cursor: grab; }
+    .viewport-container.dragging { cursor: grabbing; }
+    .canvas { position: absolute; top: 0; left: 0; transform-origin: 0 0; width: 5500px; height: 3500px; }
+    svg.connections-layer { position: absolute; top: 0; left: 0; width: 5500px; height: 3500px; overflow: visible; pointer-events: none; z-index: 10; }
+    .conn-path { fill: none; stroke: var(--line-stroke); stroke-width: 1.5px; }
+    .conn-path.active-direct { stroke: var(--line-active) !important; stroke-width: 2.8px !important; opacity: 1 !important; stroke-dasharray: 6 3; animation: dashFlow 1s linear infinite; z-index: 30; }
+    .conn-path.dimmed { opacity: 0.05 !important; }
+    @keyframes dashFlow { from { stroke-dashoffset: 20; } to { stroke-dashoffset: 0; } }
+
+    /* TABLE CARD */
+    .table-card { position: absolute; width: 280px; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 8px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12); z-index: 20; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s; }
+    .table-card:hover { border-color: var(--border-focus); box-shadow: 0 0 16px rgba(56, 189, 248, 0.35); z-index: 45; }
+    .table-card.active { border-color: #38bdf8 !important; box-shadow: 0 0 18px rgba(56, 189, 248, 0.75), 0 0 0 2px #38bdf8 !important; z-index: 60 !important; opacity: 1 !important; }
+    .table-card.neighbor { border-color: #10b981 !important; box-shadow: 0 0 14px rgba(16, 185, 129, 0.6), 0 0 0 1.5px #10b981 !important; z-index: 50 !important; opacity: 1 !important; }
+    .table-card.dimmed { opacity: 0.15 !important; }
+    .table-header { padding: 7px 10px; border-top-left-radius: 7px; border-top-right-radius: 7px; font-size: 11.5px; font-weight: 700; display: flex; justify-content: space-between; border-bottom: 1px solid var(--border-color); color: #ffffff; }
+
+    .cluster-users { background: var(--cluster-users); }
+    .cluster-staff { background: var(--cluster-staff); }
+    .cluster-catalog { background: var(--cluster-catalog); }
+    .cluster-custom { background: var(--cluster-custom); }
+    .cluster-promo { background: var(--cluster-promo); }
+    .cluster-sales { background: var(--cluster-sales); }
+    .cluster-after_sales { background: var(--cluster-after_sales); }
+
+    .table-columns { max-height: none; overflow: visible; font-size: 11px; font-family: monospace; padding: 2px 0; }
+    .table-column-row { display: grid; grid-template-columns: 28px 1fr 95px; align-items: center; padding: 4px 8px; border-bottom: 1px solid var(--border-color); gap: 6px; width: 100%; }
+    .table-column-row:hover { background: var(--bg-hover); }
+    .col-badge-slot { display: flex; justify-content: center; width: 28px; }
+    .col-name-slot { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--text-primary); }
+    .col-type-slot { text-align: right; font-size: 9.5px; color: var(--text-secondary); white-space: nowrap; }
+    .badge { font-size: 8.5px; font-weight: 800; padding: 1px 4px; border-radius: 3px; min-width: 20px; display: inline-block; line-height: 1.2; text-align: center; }
+    .badge-pk { background: rgba(251, 191, 36, 0.2); color: var(--color-pk); border: 1px solid var(--color-pk); }
+    .badge-fk { background: rgba(56, 189, 248, 0.2); color: var(--color-fk); border: 1px solid var(--color-fk); }
+    .badge-uq { background: rgba(192, 132, 252, 0.2); color: var(--color-uq); border: 1px solid var(--color-uq); }
+    .col-dot { width: 4px; height: 4px; border-radius: 50%; background: var(--text-muted); opacity: 0.35; display: inline-block; }
+
+    /* SLIDE-OUT DRAWER */
+    .presentation-panel { position: fixed; top: 98px; right: calc(-1 * var(--panel-width) - 20px); width: var(--panel-width); height: calc(100vh - 98px); background: var(--bg-secondary); border-left: 1px solid var(--border-color); display: flex; flex-direction: column; box-shadow: -15px 0 45px rgba(0, 0, 0, 0.6); z-index: 950; transition: right 0.25s cubic-bezier(0.2, 0, 0, 1); }
+    .presentation-panel.open { right: 0; }
+    .panel-header { padding: 14px 18px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; }
+    .panel-header-badge { font-size: 9.5px; padding: 2px 8px; border-radius: 5px; font-weight: 700; text-transform: uppercase; background: rgba(56, 189, 248, 0.12); color: var(--border-focus); border: 1px solid var(--border-focus); }
+    .panel-close-btn { background: transparent; border: none; color: var(--text-secondary); font-size: 22px; cursor: pointer; transition: all 0.15s; }
+    .panel-close-btn:hover { color: var(--text-primary); }
+    .panel-body { flex: 1; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 16px; }
+    .panel-body::-webkit-scrollbar { width: 4px; }
+    .panel-body::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 4px; }
+    .script-box { background: var(--bg-card-header); border: 1px solid var(--border-color); border-left: 4px solid var(--border-focus); border-radius: 8px; padding: 12px 14px; }
+    .script-box-title { font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--border-focus); margin-bottom: 6px; }
+    .script-box-text { font-size: 12.5px; line-height: 1.6; }
+    .panel-section { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px 14px; }
+    .panel-section-title { font-size: 10.5px; font-weight: 800; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 8px; }
+    .detail-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 4px; }
+    .detail-table th, .detail-table td { padding: 6px 8px; border: 1px solid var(--border-color); text-align: left; }
+    .detail-table th { background: var(--bg-card-header); font-weight: 700; border-bottom: 2px solid var(--border-color); }
+    .rel-card { background: var(--bg-card-header); border: 1px solid var(--border-color); border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; }
+    .rel-card:hover { border-color: var(--border-focus); }
+    .rel-card-title { font-weight: 700; font-size: 11.5px; cursor: pointer; }
+    .rel-card-desc { font-size: 11px; color: var(--text-secondary); margin-top: 4px; }
+
+    /* DROPDOWN & MINIMAP */
+    .dropdown-wrapper { position: relative; display: inline-block; }
+    .dropdown-menu { position: absolute; top: calc(100% + 6px); right: 0; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.6); width: 210px; padding: 6px 0; z-index: 1200; display: none; }
+    .dropdown-menu.open { display: block; }
+    .dropdown-item { padding: 8px 14px; font-size: 12px; cursor: pointer; transition: background 0.15s; }
+    .dropdown-item:hover { background: var(--bg-hover); color: #38bdf8; }
+    .dropdown-divider { height: 1px; background: var(--border-color); margin: 4px 0; }
+    .minimap-container { position: fixed; bottom: 20px; left: 20px; width: 160px; height: 110px; background: rgba(13, 20, 36, 0.85); border: 1px solid var(--border-color); border-radius: 8px; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5); z-index: 800; pointer-events: none; }
+    .minimap-canvas { width: 100%; height: 100%; }
+    .minimap-lens { position: absolute; border: 1.5px solid #38bdf8; background: rgba(56, 189, 248, 0.15); pointer-events: none; }
+    .toast-msg { position: fixed; bottom: 24px; right: 24px; background: #0284c7; color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 12px; font-weight: 600; z-index: 2000; display: none; }
+  </style>
+</head>
+<body>
+
+  <!-- TOP NAVBAR -->
+  <header class="navbar">
+    <div class="nav-brand">
+      <div class="brand-logo"><i class="fa-solid fa-heart"></i></div>
+      <div class="brand-title">LoveTee / CouplesClothing — Sơ Đồ CSDL ERD</div>
+      <span class="brand-badge" id="lblTotalTablesHeader">34 BẢNG</span>
+    </div>
+    <div class="nav-controls">
+      <div class="search-box">
+        <input type="text" id="searchInput" class="search-input" placeholder="Tìm bảng hoặc cột (vd: invoices, customer_id)..." autocomplete="off" />
+        <div id="searchResultsDropdown" class="search-results-dropdown"></div>
+      </div>
+      <button class="btn" id="btnResetFocus" onclick="resetFocus()">Bỏ Chọn</button>
+      <div class="dropdown-wrapper">
+        <button class="btn" id="btnMoreActions" onclick="toggleMoreDropdown(event)"><span>Xem Thêm</span></button>
+        <div id="moreActionsMenu" class="dropdown-menu">
+          <div class="dropdown-item" onclick="exportErdVectorSvg()">Xuất Vector SVG</div>
+          <div class="dropdown-item" onclick="exportErdHighResPng()">Xuất Ảnh PNG Ultra-HD</div>
+          <div class="dropdown-divider"></div>
+          <div class="dropdown-item" onclick="toggleAppTheme()">Đổi Giao Diện</div>
+          <div class="dropdown-item" onclick="fitTablesToView(DB_SCHEMA.tables, true, 0.6)">Căn Giữa Toàn Cảnh</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- SUB NAVBAR -->
+  <nav class="sub-bar" id="subBarContainer">
+    <span class="sub-bar-title">PHÂN HỆ:</span>
+    <div class="pill-item active" onclick="setCluster('ALL', event)"><span>Tất Cả (30)</span></div>
+    <div class="pill-item" onclick="setCluster('USERS', event)"><span class="pill-dot" style="background: var(--cluster-users);"></span><span>Khách Hàng & Users (4)</span></div>
+    <div class="pill-item" onclick="setCluster('STAFF', event)"><span class="pill-dot" style="background: var(--cluster-staff);"></span><span>Nhân Viên & Cửa Hàng (3)</span></div>
+    <div class="pill-item" onclick="setCluster('CATALOG', event)"><span class="pill-dot" style="background: var(--cluster-catalog);"></span><span>Sản Phẩm & Danh Mục (7)</span></div>
+    <div class="pill-item" onclick="setCluster('CUSTOM', event)"><span class="pill-dot" style="background: var(--cluster-custom);"></span><span>Giỏ Hàng & Yêu Cầu In (3)</span></div>
+    <div class="pill-item" onclick="setCluster('PROMO', event)"><span class="pill-dot" style="background: var(--cluster-promo);"></span><span>Khuyến Mãi & Cột Mốc (4)</span></div>
+    <div class="pill-item" onclick="setCluster('SALES', event)"><span class="pill-dot" style="background: var(--cluster-sales);"></span><span>Hóa Đơn & Thanh Toán (6)</span></div>
+    <div class="pill-item" onclick="setCluster('AFTER_SALES', event)"><span class="pill-dot" style="background: var(--cluster-after_sales);"></span><span>Đổi Trả & Đánh Giá (3)</span></div>
+  </nav>
+
+  <!-- VIEWPORT -->
+  <main class="viewport-container" id="viewport">
+    <div class="canvas" id="canvas">
+      <svg class="connections-layer" id="relationships">
+        <defs>
+          <marker id="marker-one-mandatory" viewBox="0 0 20 10" refX="20" refY="5" markerWidth="11" markerHeight="7" orient="auto">
+            <line x1="5.5" y1="1" x2="5.5" y2="9" stroke="#38bdf8" stroke-width="1.3" stroke-linecap="round" />
+            <line x1="9.5" y1="1" x2="9.5" y2="9" stroke="#38bdf8" stroke-width="1.3" stroke-linecap="round" />
+            <line x1="9.5" y1="5" x2="20" y2="5" stroke="#38bdf8" stroke-width="1.4" />
+          </marker>
+          <marker id="marker-many-mandatory" viewBox="0 0 22 10" refX="0" refY="5" markerWidth="12" markerHeight="7" orient="auto">
+            <line x1="0" y1="5" x2="7" y2="5" stroke="#38bdf8" stroke-width="1.4" />
+            <path d="M 7 1.5 L 14 5 L 7 8.5 M 7 5 L 14 5" fill="none" stroke="#38bdf8" stroke-width="1.3" stroke-linecap="round" />
+            <line x1="16" y1="1" x2="16" y2="9" stroke="#38bdf8" stroke-width="1.3" stroke-linecap="round" />
+          </marker>
+          <marker id="marker-many-optional" viewBox="0 0 24 10" refX="0" refY="5" markerWidth="13" markerHeight="7" orient="auto">
+            <line x1="0" y1="5" x2="7" y2="5" stroke="#38bdf8" stroke-width="1.4" />
+            <path d="M 7 1.5 L 13 5 L 7 8.5 M 7 5 L 13 5" fill="none" stroke="#38bdf8" stroke-width="1.3" stroke-linecap="round" />
+            <circle cx="17" cy="5" r="2.3" fill="#131d33" stroke="#38bdf8" stroke-width="1.3" />
+          </marker>
+          <marker id="marker-one-unique-mandatory" viewBox="0 0 20 10" refX="0" refY="5" markerWidth="11" markerHeight="7" orient="auto">
+            <line x1="0" y1="5" x2="7" y2="5" stroke="#c084fc" stroke-width="1.4" />
+            <line x1="10" y1="1" x2="10" y2="9" stroke="#c084fc" stroke-width="1.3" stroke-linecap="round" />
+            <line x1="14" y1="1" x2="14" y2="9" stroke="#c084fc" stroke-width="1.3" stroke-linecap="round" />
+          </marker>
+          <marker id="marker-one-unique-optional" viewBox="0 0 22 10" refX="0" refY="5" markerWidth="12" markerHeight="7" orient="auto">
+            <line x1="0" y1="5" x2="7" y2="5" stroke="#c084fc" stroke-width="1.4" />
+            <line x1="10" y1="1" x2="10" y2="9" stroke="#c084fc" stroke-width="1.3" stroke-linecap="round" />
+            <circle cx="15.5" cy="5" r="2.3" fill="#131d33" stroke="#c084fc" stroke-width="1.3" />
+          </marker>
+
+          <!-- Active states (Cyan) -->
+          <marker id="marker-one-mandatory-active" viewBox="0 0 20 10" refX="20" refY="5" markerWidth="11.5" markerHeight="7.5" orient="auto">
+            <line x1="5.5" y1="1" x2="5.5" y2="9" stroke="#00f0ff" stroke-width="1.5" stroke-linecap="round" />
+            <line x1="9.5" y1="1" x2="9.5" y2="9" stroke="#00f0ff" stroke-width="1.5" stroke-linecap="round" />
+            <line x1="9.5" y1="5" x2="20" y2="5" stroke="#00f0ff" stroke-width="1.6" />
+          </marker>
+          <marker id="marker-many-mandatory-active" viewBox="0 0 22 10" refX="0" refY="5" markerWidth="12.5" markerHeight="7.5" orient="auto">
+            <line x1="0" y1="5" x2="7" y2="5" stroke="#00f0ff" stroke-width="1.6" />
+            <path d="M 7 1.5 L 14 5 L 7 8.5 M 7 5 L 14 5" fill="none" stroke="#00f0ff" stroke-width="1.5" stroke-linecap="round" />
+            <line x1="16" y1="1" x2="16" y2="9" stroke="#00f0ff" stroke-width="1.5" stroke-linecap="round" />
+          </marker>
+          <marker id="marker-many-optional-active" viewBox="0 0 24 10" refX="0" refY="5" markerWidth="13.5" markerHeight="7.5" orient="auto">
+            <line x1="0" y1="5" x2="7" y2="5" stroke="#00f0ff" stroke-width="1.6" />
+            <path d="M 7 1.5 L 13 5 L 7 8.5 M 7 5 L 13 5" fill="none" stroke="#00f0ff" stroke-width="1.5" stroke-linecap="round" />
+            <circle cx="17" cy="5" r="2.3" fill="#131d33" stroke="#00f0ff" stroke-width="1.5" />
+          </marker>
+          <marker id="marker-one-unique-mandatory-active" viewBox="0 0 20 10" refX="0" refY="5" markerWidth="11.5" markerHeight="7.5" orient="auto">
+            <line x1="0" y1="5" x2="7" y2="5" stroke="#00f0ff" stroke-width="1.6" />
+            <line x1="10" y1="1" x2="10" y2="9" stroke="#00f0ff" stroke-width="1.5" stroke-linecap="round" />
+            <line x1="14" y1="1" x2="14" y2="9" stroke="#00f0ff" stroke-width="1.5" stroke-linecap="round" />
+          </marker>
+          <marker id="marker-one-unique-optional-active" viewBox="0 0 22 10" refX="0" refY="5" markerWidth="12.5" markerHeight="7.5" orient="auto">
+            <line x1="0" y1="5" x2="7" y2="5" stroke="#00f0ff" stroke-width="1.6" />
+            <line x1="10" y1="1" x2="10" y2="9" stroke="#00f0ff" stroke-width="1.5" stroke-linecap="round" />
+            <circle cx="15.5" cy="5" r="2.3" fill="#131d33" stroke="#00f0ff" stroke-width="1.5" />
+          </marker>
+        </defs>
+        <g id="pathsLayer"></g>
+      </svg>
+      <div id="tablesContainer"></div>
+    </div>
+  </main>
+
+  <!-- SLIDE-OUT DRAWER -->
+  <aside class="presentation-panel" id="drawer">
+    <div class="panel-header">
+      <div>
+        <div id="drawerCategoryBadge" class="panel-header-badge">CSDL</div>
+        <div id="drawerTableName" style="font-size: 15px; font-weight: 800; margin-top: 4px;">TÊN BẢNG</div>
+      </div>
+      <button class="panel-close-btn" onclick="resetFocus()">&times;</button>
+    </div>
+    <div class="panel-body" id="drawerContent"></div>
+  </aside>
+
+  <!-- MINIMAP & TOAST -->
+  <div class="minimap-container"><canvas id="minimap" class="minimap-canvas"></canvas><div id="minimapLens" class="minimap-lens"></div></div>
+  <div id="toastMessage" class="toast-msg"></div>
+
+  <script>
+    // ==========================================
+    // LOVE TEE DATABASE SCHEMA JSON
+    // ==========================================
+    const DB_SCHEMA = {
+      "tables": [
+        // ---------------- USERS CLUSTER ----------------
+        {
+          "name": "accounts",
+          "cluster": "USERS",
+          "x": 100, "y": 100,
+          "desc": "Bảng tài khoản chung cho toàn bộ hệ thống (đăng nhập, mật khẩu, phân quyền role). Phân tách rõ ràng giữa role khách hàng và nhân viên.<br><br><b>Luồng hoạt động:</b> Khi bất kỳ ai đăng ký mới, 1 bản ghi được tạo ở đây trước. Hệ thống dựa vào `role` để tự động kích hoạt quá trình tạo hồ sơ bên bảng `customer_profiles` hoặc `staff_profiles` tương ứng.",
+          "columns": [
+            { "name": "account_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "email", "type": "VARCHAR(255)", "uq": true, "notNull": true },
+            { "name": "password_hash", "type": "VARCHAR(255)", "notNull": true },
+            { "name": "role", "type": "VARCHAR(20)", "notNull": true, "default": "'customer'" },
+            { "name": "status", "type": "VARCHAR(20)", "notNull": true, "default": "'active'" },
+            { "name": "created_at", "type": "DATETIME2", "notNull": true },
+            { "name": "updated_at", "type": "DATETIME2", "notNull": true },
+            { "name": "deleted_at", "type": "DATETIME2" }
+          ],
+          "uiLocation": "Hệ thống xác thực Đăng nhập / Đăng ký"
+        },
+        {
+          "name": "customer_profiles",
+          "cluster": "USERS",
+          "x": 100, "y": 450,
+          "desc": "Hồ sơ chi tiết của khách hàng. Có quan hệ 1-1 với accounts (nếu khách tự đăng ký). Quản lý mã khách hàng, điểm tích lũy.<br><br><b>Luồng hoạt động:</b> Đóng vai trò là thông tin định danh chính khi mua sắm. Mỗi khi hóa đơn chuyển trạng thái thành công, điểm thưởng (`total_points`) của khách hàng này sẽ được cộng dồn.",
+          "columns": [
+            { "name": "customer_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "account_id", "type": "INT", "fk": "accounts.account_id", "uq": true },
+            { "name": "customer_code", "type": "VARCHAR(50)", "uq": true, "notNull": true },
+            { "name": "full_name", "type": "NVARCHAR(100)", "notNull": true },
+            { "name": "phone", "type": "VARCHAR(20)", "uq": true },
+            { "name": "email", "type": "VARCHAR(255)", "uq": true },
+            { "name": "gender", "type": "VARCHAR(10)" },
+            { "name": "dob", "type": "DATE" },
+            { "name": "total_points", "type": "INT", "notNull": true, "default": "0" },
+            { "name": "status", "type": "VARCHAR(20)", "notNull": true, "default": "'active'" },
+            { "name": "created_at", "type": "DATETIME2", "notNull": true },
+            { "name": "updated_at", "type": "DATETIME2", "notNull": true },
+            { "name": "deleted_at", "type": "DATETIME2" }
+          ],
+          "uiLocation": "Hồ sơ cá nhân khách hàng (My Profile)"
+        },
+        {
+          "name": "customer_addresses",
+          "cluster": "USERS",
+          "x": 100, "y": 900,
+          "desc": "Sổ địa chỉ nhận hàng của khách hàng, cho phép lưu nhiều địa chỉ và chọn 1 địa chỉ mặc định.<br><br><b>Luồng hoạt động:</b> Khi khách hàng tiến hành Checkout, họ sẽ chọn một địa chỉ từ bảng này. Toàn bộ thông tin chữ (tên, số ĐT, địa chỉ) sẽ được 'copy cứng' (Snapshot) sang bảng `invoices` để tránh việc sửa đổi sổ địa chỉ làm thay đổi thông tin giao hàng của đơn cũ.",
+          "columns": [
+            { "name": "address_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "customer_id", "type": "INT", "fk": "customer_profiles.customer_id", "notNull": true },
+            { "name": "recipient_name", "type": "NVARCHAR(100)", "notNull": true },
+            { "name": "phone", "type": "VARCHAR(20)", "notNull": true },
+            { "name": "province_id", "type": "INT", "notNull": true },
+            { "name": "district_id", "type": "INT", "notNull": true },
+            { "name": "ward_code", "type": "VARCHAR(20)", "notNull": true },
+            { "name": "street_address", "type": "NVARCHAR(MAX)", "notNull": true },
+            { "name": "is_default", "type": "BIT", "notNull": true, "default": "0" },
+            { "name": "created_at", "type": "DATETIME2", "notNull": true }
+          ],
+          "uiLocation": "Quản lý sổ địa chỉ giao hàng ở luồng Thanh toán (Checkout)"
+        },
+        {
+          "name": "couples",
+          "cluster": "USERS",
+          "x": 550, "y": 550,
+          "desc": "Hồ sơ cặp đôi, liên kết 2 khách hàng với nhau. Ghi nhận ngày kỷ niệm (anniversary_date) và điểm chung của cặp đôi.<br><br><b>Luồng hoạt động:</b> Khách hàng A (owner) gửi lời mời ghép đôi. Khách hàng B (partner) đồng ý -> Tạo thành một Couple hợp lệ. Kể từ đây, hệ thống sẽ bắt đầu đếm số ngày yêu và tích điểm chung (`shared_points`) mỗi khi 1 trong 2 người mua đồ.",
+          "columns": [
+            { "name": "couple_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "owner_customer_id", "type": "INT", "fk": "customer_profiles.customer_id", "notNull": true },
+            { "name": "partner_customer_id", "type": "INT", "fk": "customer_profiles.customer_id" },
+            { "name": "couple_name", "type": "NVARCHAR(100)" },
+            { "name": "anniversary_date", "type": "DATE", "notNull": true },
+            { "name": "shared_points", "type": "INT", "notNull": true, "default": "0" },
+            { "name": "status", "type": "VARCHAR(20)", "notNull": true, "default": "'active'" },
+            { "name": "created_at", "type": "DATETIME2", "notNull": true },
+            { "name": "updated_at", "type": "DATETIME2", "notNull": true }
+          ],
+          "uiLocation": "Trang Cột mốc & Kỷ niệm của Cặp đôi"
+        },
+        {
+          "name": "notifications",
+          "cluster": "USERS",
+          "x": 550, "y": 950,
+          "desc": "Thông báo trong website cho mọi tài khoản (khách và nhân viên).<br><br><b>Luồng hoạt động:</b> Các nghiệp vụ (yêu cầu custom, hóa đơn, thưởng milestone) tạo thông báo; chuông trên header đếm số chưa đọc. ref_type + ref_id cho biết bấm vào sẽ mở trang nào.",
+          "columns": [
+            { "name": "notification_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "account_id", "type": "INT", "fk": "accounts.account_id", "notNull": true },
+            { "name": "type", "type": "VARCHAR(40)", "notNull": true },
+            { "name": "title", "type": "NVARCHAR(200)", "notNull": true },
+            { "name": "content", "type": "NVARCHAR(500)" },
+            { "name": "ref_type", "type": "VARCHAR(30)" },
+            { "name": "ref_id", "type": "INT" },
+            { "name": "is_read", "type": "BIT", "notNull": true, "default": "0" },
+            { "name": "read_at", "type": "DATETIME2" },
+            { "name": "created_at", "type": "DATETIME2", "notNull": true }
+          ],
+          "uiLocation": "Chuông thông báo trên header"
+        },
+
+        // ---------------- STAFF CLUSTER ----------------
+        {
+          "name": "stores",
+          "cluster": "STAFF",
+          "x": 550, "y": 100,
+          "desc": "Danh sách cửa hàng vật lý và kho hàng của LoveTee.<br><br><b>Luồng hoạt động:</b> Định nghĩa chi nhánh hoạt động. Nhân viên được phân bổ về đây để bán hàng (qua POS) và số lượng tồn kho (`store_inventories`) sẽ được ghim vào từng Store cụ thể.",
+          "columns": [
+            { "name": "store_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "store_name", "type": "NVARCHAR(100)", "notNull": true },
+            { "name": "store_code", "type": "VARCHAR(20)", "uq": true, "notNull": true },
+            { "name": "phone", "type": "VARCHAR(20)" },
+            { "name": "address", "type": "NVARCHAR(MAX)", "notNull": true },
+            { "name": "is_warehouse", "type": "BIT", "notNull": true, "default": "0" },
+            { "name": "is_active", "type": "BIT", "notNull": true, "default": "1" }
+          ],
+          "uiLocation": "Admin: Quản lý chi nhánh cửa hàng"
+        },
+        {
+          "name": "staff_profiles",
+          "cluster": "STAFF",
+          "x": 1000, "y": 100,
+          "desc": "Hồ sơ nhân viên, có quan hệ 1-1 bắt buộc với accounts. Có thể gán vào một cửa hàng cụ thể (store_id).<br><br><b>Luồng hoạt động:</b> Khi nhân viên thao tác (duyệt đơn, in áo, mở ca bán hàng), `staff_id` này sẽ được gắn vào Log lịch sử để dễ dàng truy vết trách nhiệm.",
+          "columns": [
+            { "name": "staff_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "account_id", "type": "INT", "fk": "accounts.account_id", "uq": true, "notNull": true },
+            { "name": "store_id", "type": "INT", "fk": "stores.store_id" },
+            { "name": "staff_code", "type": "VARCHAR(50)", "uq": true, "notNull": true },
+            { "name": "full_name", "type": "NVARCHAR(100)", "notNull": true },
+            { "name": "phone", "type": "VARCHAR(20)", "uq": true },
+            { "name": "position_name", "type": "NVARCHAR(100)" },
+            { "name": "is_active", "type": "BIT", "notNull": true, "default": "1" },
+            { "name": "created_at", "type": "DATETIME2", "notNull": true }
+          ],
+          "uiLocation": "Admin: Quản lý nhân sự"
+        },
+        {
+          "name": "pos_shifts",
+          "cluster": "STAFF",
+          "x": 1000, "y": 450,
+          "desc": "Ca làm việc tại cửa hàng POS. Ghi nhận tiền đầu ca, kết ca để đối soát doanh thu thực tế.<br><br><b>Luồng hoạt động:</b> Đầu ca, NV thu ngân đăng nhập và nhập số tiền mặt có sẵn trong két (initial_cash). Trong ca, mọi hóa đơn Offline bán ra sẽ gắn liền với `shift_id` này. Cuối ca, hệ thống tính toán (expected_cash) để đối chiếu với tiền đếm tay thực tế (actual_cash).",
+          "columns": [
+            { "name": "shift_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "store_id", "type": "INT", "fk": "stores.store_id", "notNull": true },
+            { "name": "staff_id", "type": "INT", "fk": "staff_profiles.staff_id", "notNull": true },
+            { "name": "opened_at", "type": "DATETIME2", "notNull": true },
+            { "name": "closed_at", "type": "DATETIME2" },
+            { "name": "initial_cash", "type": "DECIMAL(15,2)", "notNull": true, "default": "0" },
+            { "name": "expected_cash", "type": "DECIMAL(15,2)" },
+            { "name": "actual_cash", "type": "DECIMAL(15,2)" },
+            { "name": "note", "type": "NVARCHAR(MAX)" }
+          ],
+          "uiLocation": "Hệ thống máy tính tiền POS tại cửa hàng (Mở/Kết ca)"
+        },
+
+        // ---------------- CATALOG CLUSTER ----------------
+        {
+          "name": "categories",
+          "cluster": "CATALOG",
+          "x": 1450, "y": 100,
+          "desc": "Cây danh mục sản phẩm (hỗ trợ phân cấp cha - con qua parent_id).<br><br><b>Luồng hoạt động:</b> Phân loại sản phẩm (Ví dụ: Đồ Cặp -> Áo Thun Cặp). Giúp hiển thị menu linh hoạt trên giao diện mua sắm.",
+          "columns": [
+            { "name": "category_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "category_name", "type": "NVARCHAR(100)", "notNull": true },
+            { "name": "slug", "type": "VARCHAR(100)", "uq": true, "notNull": true },
+            { "name": "parent_id", "type": "INT", "fk": "categories.category_id" },
+            { "name": "is_active", "type": "BIT", "notNull": true, "default": "1" }
+          ],
+          "uiLocation": "Thanh điều hướng phân loại sản phẩm"
+        },
+        {
+          "name": "products",
+          "cluster": "CATALOG",
+          "x": 1450, "y": 350,
+          "desc": "Bảng sản phẩm gốc. Xác định giá cơ sở và cờ cho phép custom (in ấn theo yêu cầu).<br><br><b>Luồng hoạt động:</b> Đây là vỏ bọc giới thiệu chung về mẫu áo. Nếu trường `allow_customization` = 1, sản phẩm sẽ hiện thêm nút 'Tự Thiết Kế / In Chữ' để điều hướng khách hàng sang bảng `custom_requests`.",
+          "columns": [
+            { "name": "product_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "category_id", "type": "INT", "fk": "categories.category_id", "notNull": true },
+            { "name": "product_name", "type": "NVARCHAR(200)", "notNull": true },
+            { "name": "slug", "type": "VARCHAR(200)", "uq": true, "notNull": true },
+            { "name": "description", "type": "NVARCHAR(MAX)" },
+            { "name": "price_base", "type": "DECIMAL(15,2)", "notNull": true },
+            { "name": "allow_customization", "type": "BIT", "notNull": true, "default": "0" },
+            { "name": "is_active", "type": "BIT", "notNull": true, "default": "1" },
+            { "name": "created_at", "type": "DATETIME2", "notNull": true },
+            { "name": "updated_at", "type": "DATETIME2", "notNull": true },
+            { "name": "deleted_at", "type": "DATETIME2" }
+          ],
+          "uiLocation": "Trang cửa hàng và Chi tiết sản phẩm"
+        },
+        {
+          "name": "product_images",
+          "cluster": "CATALOG",
+          "x": 1900, "y": 100,
+          "desc": "Quản lý album ảnh của sản phẩm. Hỗ trợ chọn ảnh bìa (is_thumbnail) và thứ tự hiển thị.<br><br><b>Luồng hoạt động:</b> Truy vấn theo `product_id` để xuất ra danh sách ảnh cho Carousel lướt ảnh trên trang sản phẩm.",
+          "columns": [
+            { "name": "image_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "product_id", "type": "INT", "fk": "products.product_id", "notNull": true },
+            { "name": "image_url", "type": "VARCHAR(MAX)", "notNull": true },
+            { "name": "is_thumbnail", "type": "BIT", "notNull": true, "default": "0" },
+            { "name": "display_order", "type": "INT", "notNull": true, "default": "0" }
+          ],
+          "uiLocation": "Gallery ảnh trượt chi tiết sản phẩm"
+        },
+        {
+          "name": "product_variants",
+          "cluster": "CATALOG",
+          "x": 1900, "y": 350,
+          "desc": "Biến thể sản phẩm (SKU) chi tiết theo: Giới tính, Kích cỡ (Size), Màu sắc. Cho phép ghi đè giá (price_override).<br><br><b>Luồng hoạt động:</b> Đây mới là thực thể mua bán thực tế. Khi khách hàng bấm Mua, hệ thống sẽ ghi nhận `variant_id` này vào Giỏ hàng hoặc Hóa đơn. Mã vạch (barcode) dùng để quét máy POS.",
+          "columns": [
+            { "name": "variant_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "product_id", "type": "INT", "fk": "products.product_id", "notNull": true },
+            { "name": "sku", "type": "VARCHAR(50)", "uq": true, "notNull": true },
+            { "name": "barcode", "type": "VARCHAR(50)", "uq": true },
+            { "name": "gender", "type": "VARCHAR(10)", "notNull": true },
+            { "name": "size", "type": "VARCHAR(10)", "notNull": true },
+            { "name": "color", "type": "NVARCHAR(50)", "notNull": true },
+            { "name": "price_override", "type": "DECIMAL(15,2)" },
+            { "name": "weight_g", "type": "INT", "notNull": true, "default": "300" },
+            { "name": "is_active", "type": "BIT", "notNull": true, "default": "1" }
+          ],
+          "uiLocation": "Bộ lọc chọn Size / Màu sắc khi mua hàng"
+        },
+        {
+          "name": "store_inventories",
+          "cluster": "CATALOG",
+          "x": 1900, "y": 750,
+          "desc": "Số lượng tồn kho thực tế của từng Biến thể (SKU) tại từng Cửa hàng (Store).<br><br><b>Luồng hoạt động:</b> Ngăn chặn bán vượt kho (Overselling). Khi đơn hàng chuyển trạng thái hoàn tất (hoặc xác nhận), hệ thống tự động trừ `stock_quantity` tại cửa hàng tương ứng.",
+          "columns": [
+            { "name": "inventory_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "store_id", "type": "INT", "fk": "stores.store_id", "uq": true, "notNull": true },
+            { "name": "variant_id", "type": "INT", "fk": "product_variants.variant_id", "uq": true, "notNull": true },
+            { "name": "stock_quantity", "type": "INT", "notNull": true, "default": "0" },
+            { "name": "shelf_location", "type": "NVARCHAR(50)" }
+          ],
+          "uiLocation": "Admin: Quản lý tồn kho"
+        },
+        {
+          "name": "product_bundles",
+          "cluster": "CATALOG",
+          "x": 1450, "y": 750,
+          "desc": "Combo/Set đồ cặp (Ví dụ: Set áo thun nam nữ phối sẵn). Có mức giá bán riêng cho cả Set.<br><br><b>Luồng hoạt động:</b> Giúp đẩy số lượng bán (Upsell). Thay vì mua lẻ, khách hàng add `bundle_id` vào giỏ hàng để hưởng mức giá trọn bộ `bundle_price`.",
+          "columns": [
+            { "name": "bundle_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "bundle_name", "type": "NVARCHAR(200)", "notNull": true },
+            { "name": "bundle_price", "type": "DECIMAL(15,2)", "notNull": true },
+            { "name": "is_active", "type": "BIT", "notNull": true, "default": "1" }
+          ],
+          "uiLocation": "Mục 'Mua theo Set' trên trang chủ"
+        },
+        {
+          "name": "bundle_items",
+          "cluster": "CATALOG",
+          "x": 1450, "y": 950,
+          "desc": "Các sản phẩm thành phần cấu thành nên một Bundle. Chỉ định rõ dành cho giới tính nào (nam/nữ).<br><br><b>Luồng hoạt động:</b> Bảng định nghĩa. Ví dụ: Combo Mùa Hè sẽ gồm 1 Áo (Nam) và 1 Áo (Nữ). Khi khách chọn Bundle, họ bắt buộc phải chọn đúng biến thể (size) cho từng món trong bảng này.",
+          "columns": [
+            { "name": "bundle_item_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "bundle_id", "type": "INT", "fk": "product_bundles.bundle_id", "notNull": true },
+            { "name": "product_id", "type": "INT", "fk": "products.product_id", "notNull": true },
+            { "name": "required_gender", "type": "VARCHAR(10)", "notNull": true },
+            { "name": "quantity", "type": "INT", "notNull": true, "default": "1" }
+          ],
+          "uiLocation": "Hiển thị chi tiết các món trong Combo"
+        },
+
+        // ---------------- CUSTOM REQUESTS & CART CLUSTER ----------------
+        {
+          "name": "cart_items",
+          "cluster": "CUSTOM",
+          "x": 2350, "y": 100,
+          "desc": "Giỏ hàng của khách. Có thể chứa Sản phẩm lẻ (variant_id) HOẶC nguyên Combo (bundle_id).<br><br><b>Luồng hoạt động:</b> Lưu tạm thời đồ muốn mua. Khi khách tiến hành Thanh toán (Checkout) thành công, dữ liệu ở đây sẽ được xóa và chuyển đổi thành `invoice_details`.",
+          "columns": [
+            { "name": "cart_item_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "customer_id", "type": "INT", "fk": "customer_profiles.customer_id", "notNull": true },
+            { "name": "variant_id", "type": "INT", "fk": "product_variants.variant_id" },
+            { "name": "bundle_id", "type": "INT", "fk": "product_bundles.bundle_id" },
+            { "name": "quantity", "type": "INT", "notNull": true, "default": "1" },
+            { "name": "updated_at", "type": "DATETIME2", "notNull": true }
+          ],
+          "uiLocation": "Icon Giỏ hàng góc phải màn hình"
+        },
+        {
+          "name": "custom_requests",
+          "cluster": "CUSTOM",
+          "x": 2350, "y": 350,
+          "desc": "Yêu cầu áo cặp thiết kế riêng: một yêu cầu là một bộ 1 hoặc 2 áo của cùng một sản phẩm. Lưu phí dự kiến (hệ thống tính), phí chốt (shop nhập khi duyệt), hạn báo giá và hóa đơn hiện tại.<br><br><b>Luồng hoạt động:</b> submitted → reviewing → approved (báo giá có hạn) → khách đặt hàng (invoice_id) → printing → completed. Nhánh khác: revision_required (khách sửa và gửi lại), rejected, cancelled, expired. Từng áo nằm ở bảng custom_request_items, lịch sử ở custom_request_histories",
+          "columns": [
+            { "name": "custom_request_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "customer_id", "type": "INT", "fk": "customer_profiles.customer_id", "notNull": true },
+            { "name": "couple_id", "type": "INT", "fk": "couples.couple_id" },
+            { "name": "product_id", "type": "INT", "fk": "products.product_id", "notNull": true },
+            { "name": "request_code", "type": "VARCHAR(50)", "uq": true, "notNull": true },
+            { "name": "customer_note", "type": "NVARCHAR(1000)" },
+            { "name": "staff_note", "type": "NVARCHAR(1000)" },
+            { "name": "extra_fee", "type": "DECIMAL(15,2)", "notNull": true, "default": "0" },
+            { "name": "status", "type": "VARCHAR(30)", "notNull": true, "default": "'submitted'" },
+            { "name": "created_at", "type": "DATETIME2", "notNull": true },
+            { "name": "updated_at", "type": "DATETIME2", "notNull": true },
+            { "name": "estimated_fee", "type": "DECIMAL(15,2)", "notNull": true, "default": "0" },
+            { "name": "revision_count", "type": "INT", "notNull": true, "default": "0" },
+            { "name": "handled_by_account_id", "type": "INT", "fk": "accounts.account_id" },
+            { "name": "approved_at", "type": "DATETIME2" },
+            { "name": "quote_expires_at", "type": "DATETIME2" },
+            { "name": "invoice_id", "type": "INT", "fk": "invoices.invoice_id" }
+          ],
+          "uiLocation": "Trang Tự Thiết Kế Áo Cặp"
+        },
+        {
+          "name": "couple_wishlists",
+          "cluster": "CUSTOM",
+          "x": 2350, "y": 800,
+          "desc": "Danh sách sản phẩm mong muốn chung của cặp đôi. Bất kỳ ai trong cặp đôi thêm vào, người kia đều thấy.<br><br><b>Luồng hoạt động:</b> Tương tác tình cảm. Bạn nam thích 1 mẫu áo có thể thả tim để đưa vào Wishlist chung, hệ thống gợi ý để bạn nữ có thể mua tặng vào dịp kỷ niệm.",
+          "columns": [
+            { "name": "wishlist_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "couple_id", "type": "INT", "fk": "couples.couple_id", "uq": true, "notNull": true },
+            { "name": "product_id", "type": "INT", "fk": "products.product_id", "uq": true, "notNull": true },
+            { "name": "added_by_customer_id", "type": "INT", "fk": "customer_profiles.customer_id", "notNull": true },
+            { "name": "note", "type": "NVARCHAR(255)" },
+            { "name": "created_at", "type": "DATETIME2", "notNull": true }
+          ],
+          "uiLocation": "Tab Sản phẩm Yêu thích trong Dashboard Cặp Đôi"
+        },
+        {
+          "name": "custom_request_items",
+          "cluster": "CUSTOM",
+          "x": 2350, "y": 1050,
+          "desc": "Từng áo trong một yêu cầu custom (tối đa 2 áo, display_order 1-2). Mỗi áo có size/màu (variant), kiểu In/Thêu, vị trí, chữ, font, màu chữ, ảnh và ảnh demo khách đã xem.<br><br><b>Luồng hoạt động:</b> Khi khách đặt hàng, mỗi áo thành 1 dòng invoice_details (custom_request_item_id) với option_snapshot mô tả nội dung in.",
+          "columns": [
+            { "name": "item_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "custom_request_id", "type": "INT", "fk": "custom_requests.custom_request_id", "uq": true, "notNull": true },
+            { "name": "display_order", "type": "TINYINT", "uq": true, "notNull": true, "default": "1" },
+            { "name": "wearer_label", "type": "NVARCHAR(50)" },
+            { "name": "variant_id", "type": "INT", "fk": "product_variants.variant_id", "notNull": true },
+            { "name": "custom_type", "type": "VARCHAR(20)", "notNull": true },
+            { "name": "placement", "type": "VARCHAR(30)", "notNull": true },
+            { "name": "text_content", "type": "NVARCHAR(100)" },
+            { "name": "font_style", "type": "VARCHAR(50)" },
+            { "name": "text_color", "type": "VARCHAR(7)" },
+            { "name": "image_url", "type": "VARCHAR(500)" },
+            { "name": "preview_url", "type": "VARCHAR(500)" },
+            { "name": "estimated_item_fee", "type": "DECIMAL(15,2)", "notNull": true, "default": "0" }
+          ],
+          "uiLocation": "Trang Tự Thiết Kế Áo Cặp (tab Áo 1 / Áo 2)"
+        },
+        {
+          "name": "custom_request_histories",
+          "cluster": "CUSTOM",
+          "x": 2350, "y": 1450,
+          "desc": "Lịch sử chuyển trạng thái của yêu cầu custom. changed_by_account_id = NULL nghĩa là hệ thống (job hết hạn báo giá).<br><br><b>Luồng hoạt động:</b> Mỗi lần đổi trạng thái (và khi khách đặt hàng) ghi 1 dòng, hiển thị thành timeline cho khách và admin.",
+          "columns": [
+            { "name": "history_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "custom_request_id", "type": "INT", "fk": "custom_requests.custom_request_id", "notNull": true },
+            { "name": "status_from", "type": "VARCHAR(30)" },
+            { "name": "status_to", "type": "VARCHAR(30)", "notNull": true },
+            { "name": "changed_by_account_id", "type": "INT", "fk": "accounts.account_id" },
+            { "name": "note", "type": "NVARCHAR(1000)" },
+            { "name": "created_at", "type": "DATETIME2", "notNull": true }
+          ],
+          "uiLocation": "Timeline trong trang chi tiết yêu cầu custom"
+        },
+        {
+          "name": "custom_fee_rules",
+          "cluster": "CUSTOM",
+          "x": 2800, "y": 800,
+          "desc": "Bảng phí custom do quản lý chỉnh: in chữ, in hình, in hình + chữ, thêu chữ, phụ thu in mặt lưng.<br><br><b>Luồng hoạt động:</b> Hệ thống đọc các rule đang bật để tính phí dự kiến khi khách gửi yêu cầu. Đổi phí chỉ áp dụng cho yêu cầu mới hoặc gửi lại.",
+          "columns": [
+            { "name": "rule_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "rule_key", "type": "VARCHAR(50)", "uq": true, "notNull": true },
+            { "name": "rule_name", "type": "NVARCHAR(100)", "notNull": true },
+            { "name": "fee_amount", "type": "DECIMAL(15,2)", "notNull": true },
+            { "name": "is_active", "type": "BIT", "notNull": true, "default": "1" },
+            { "name": "updated_at", "type": "DATETIME2", "notNull": true }
+          ],
+          "uiLocation": "Admin > Yêu cầu Custom > Bảng phí"
+        },
+
+        // ---------------- PROMO & MILESTONES CLUSTER ----------------
+        {
+          "name": "vouchers",
+          "cluster": "PROMO",
+          "x": 2800, "y": 100,
+          "desc": "Cấu hình mã giảm giá (Master Table). Có thể setup giảm %, trừ tiền mặt, hoặc Freeship. Có cờ dành riêng cho cặp đôi (is_couple_only).<br><br><b>Luồng hoạt động:</b> Bảng gốc chứa Rule (quy định) của mã giảm giá. Khi 1 người nhận được mã, một bản copy (gán quyền sở hữu) sẽ sinh ra bên bảng `customer_vouchers`.",
+          "columns": [
+            { "name": "voucher_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "code", "type": "VARCHAR(50)", "uq": true, "notNull": true },
+            { "name": "title", "type": "NVARCHAR(200)", "notNull": true },
+            { "name": "discount_type", "type": "VARCHAR(20)", "notNull": true },
+            { "name": "discount_value", "type": "DECIMAL(15,2)", "notNull": true },
+            { "name": "min_invoice_value", "type": "DECIMAL(15,2)", "notNull": true, "default": "0" },
+            { "name": "max_discount_amount", "type": "DECIMAL(15,2)" },
+            { "name": "usage_limit", "type": "INT", "notNull": true, "default": "0" },
+            { "name": "used_count", "type": "INT", "notNull": true, "default": "0" },
+            { "name": "is_couple_only", "type": "BIT", "notNull": true, "default": "0" },
+            { "name": "start_date", "type": "DATETIME2", "notNull": true },
+            { "name": "end_date", "type": "DATETIME2", "notNull": true },
+            { "name": "is_active", "type": "BIT", "notNull": true, "default": "1" }
+          ],
+          "uiLocation": "Admin: Quản lý Khuyến mãi"
+        },
+        {
+          "name": "milestones",
+          "cluster": "PROMO",
+          "x": 2800, "y": 450,
+          "desc": "Các mốc kỷ niệm ngày yêu (100 ngày, 1 năm...). Định nghĩa phần thưởng tự động phát cho cặp đôi khi đạt mốc.<br><br><b>Luồng hoạt động:</b> Hệ thống chạy cronjob hàng ngày đếm số ngày yêu của cặp đôi, nếu khớp `required_days`, cặp đôi sẽ được Unlock mốc này và phần thưởng (`voucher_id`) sẽ được cấp.",
+          "columns": [
+            { "name": "milestone_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "milestone_name", "type": "NVARCHAR(100)", "notNull": true },
+            { "name": "required_days", "type": "INT", "notNull": true },
+            { "name": "reward_type", "type": "VARCHAR(20)", "notNull": true, "default": "'voucher'" },
+            { "name": "voucher_id", "type": "INT", "fk": "vouchers.voucher_id" },
+            { "name": "description", "type": "NVARCHAR(255)" },
+            { "name": "is_active", "type": "BIT", "notNull": true, "default": "1" }
+          ],
+          "uiLocation": "Giao diện cây tình yêu (Love Tree Milestones)"
+        },
+        {
+          "name": "customer_vouchers",
+          "cluster": "PROMO",
+          "x": 3250, "y": 100,
+          "desc": "Kho Voucher của cá nhân / cặp đôi. Theo dõi trạng thái (available/used/expired) của từng mã giảm giá được lưu.<br><br><b>Luồng hoạt động:</b> Khi khách hàng 'Lưu mã' hoặc nhận thưởng từ Milestone, mã sẽ chui vào ví này. Lúc thanh toán, truy vấn bảng này để xuất danh sách voucher khả dụng.",
+          "columns": [
+            { "name": "customer_voucher_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "customer_id", "type": "INT", "fk": "customer_profiles.customer_id", "notNull": true },
+            { "name": "couple_id", "type": "INT", "fk": "couples.couple_id" },
+            { "name": "voucher_id", "type": "INT", "fk": "vouchers.voucher_id", "notNull": true },
+            { "name": "milestone_id", "type": "INT", "fk": "milestones.milestone_id" },
+            { "name": "assigned_at", "type": "DATETIME2", "notNull": true },
+            { "name": "expires_at", "type": "DATETIME2" },
+            { "name": "used_at", "type": "DATETIME2" },
+            { "name": "status", "type": "VARCHAR(20)", "notNull": true, "default": "'available'" }
+          ],
+          "uiLocation": "Kho Voucher cá nhân (My Vouchers)"
+        },
+        {
+          "name": "couple_milestone_rewards",
+          "cluster": "PROMO",
+          "x": 3250, "y": 450,
+          "desc": "Ghi nhận việc cặp đôi đã đạt được cột mốc nào và đã nhận quà/voucher thưởng hay chưa.<br><br><b>Luồng hoạt động:</b> Cột mốc sáng lên (Achieved) -> Khách bấm 'Nhận thưởng' -> Chuyển thành Claimed -> Hệ thống cấp Voucher sang bảng `customer_vouchers`.",
+          "columns": [
+            { "name": "reward_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "couple_id", "type": "INT", "fk": "couples.couple_id", "uq": true, "notNull": true },
+            { "name": "milestone_id", "type": "INT", "fk": "milestones.milestone_id", "uq": true, "notNull": true },
+            { "name": "customer_voucher_id", "type": "INT", "fk": "customer_vouchers.customer_voucher_id" },
+            { "name": "achieved_at", "type": "DATETIME2", "notNull": true },
+            { "name": "claimed_at", "type": "DATETIME2" },
+            { "name": "status", "type": "VARCHAR(20)", "notNull": true, "default": "'achieved'" }
+          ],
+          "uiLocation": "Nút 'Nhận quà kỷ niệm' trong Dashboard"
+        },
+
+        // ---------------- SALES & INVOICES CLUSTER ----------------
+        {
+          "name": "invoices",
+          "cluster": "SALES",
+          "x": 3700, "y": 100,
+          "desc": "Chứng từ Hóa Đơn chính (cho cả Online và POS). Lưu Snapshot thông tin người nhận hàng độc lập để bảo toàn lịch sử. Hỗ trợ thanh toán nhiều phần.<br><br><b>Luồng hoạt động:</b> Chứa mọi thông tin tổng quan (tổng tiền, phí ship, giảm giá). `invoice_status` chạy theo luồng: pending -> confirmed -> processing -> shipping -> completed. Nếu có trả tiền, `payment_status` chạy từ unpaid -> paid.",
+          "columns": [
+            { "name": "invoice_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "invoice_code", "type": "VARCHAR(50)", "uq": true, "notNull": true },
+            { "name": "invoice_channel", "type": "VARCHAR(20)", "notNull": true, "default": "'online'" },
+            { "name": "store_id", "type": "INT", "fk": "stores.store_id" },
+            { "name": "seller_staff_id", "type": "INT", "fk": "staff_profiles.staff_id" },
+            { "name": "shift_id", "type": "INT", "fk": "pos_shifts.shift_id" },
+            { "name": "customer_id", "type": "INT", "fk": "customer_profiles.customer_id" },
+            { "name": "couple_id", "type": "INT", "fk": "couples.couple_id" },
+            { "name": "buyer_name", "type": "NVARCHAR(100)" },
+            { "name": "buyer_phone", "type": "VARCHAR(20)" },
+            { "name": "receiver_name", "type": "NVARCHAR(100)" },
+            { "name": "receiver_phone", "type": "VARCHAR(20)" },
+            { "name": "receiver_full_address", "type": "NVARCHAR(MAX)" },
+            { "name": "subtotal_amount", "type": "DECIMAL(15,2)", "notNull": true },
+            { "name": "customization_fee", "type": "DECIMAL(15,2)", "notNull": true, "default": "0" },
+            { "name": "discount_amount", "type": "DECIMAL(15,2)", "notNull": true, "default": "0" },
+            { "name": "shipping_fee", "type": "DECIMAL(15,2)", "notNull": true, "default": "0" },
+            { "name": "grand_total", "type": "DECIMAL(15,2)", "notNull": true },
+            { "name": "invoice_status", "type": "VARCHAR(30)", "notNull": true, "default": "'pending'" },
+            { "name": "payment_status", "type": "VARCHAR(20)", "notNull": true, "default": "'unpaid'" },
+            { "name": "shipping_status", "type": "VARCHAR(30)", "notNull": true, "default": "'not_required'" },
+            { "name": "carrier_name", "type": "NVARCHAR(100)" },
+            { "name": "tracking_code", "type": "VARCHAR(100)" },
+            { "name": "note", "type": "NVARCHAR(MAX)" },
+            { "name": "created_at", "type": "DATETIME2", "notNull": true },
+            { "name": "updated_at", "type": "DATETIME2", "notNull": true }
+          ],
+          "uiLocation": "Quản lý đơn hàng (Admin/POS) & Đơn mua của tôi (Khách hàng)"
+        },
+        {
+          "name": "invoice_details",
+          "cluster": "SALES",
+          "x": 3700, "y": 880,
+          "desc": "Chi tiết các món hàng mua trong Hóa Đơn. Có các trường Snapshot tĩnh (name, sku, option) để giữ nguyên lịch sử dù catalog bị sửa sau này.<br><br><b>Luồng hoạt động:</b> Copy dữ liệu tên/giá/sku từ bảng Variant tại đúng khoảnh khắc thanh toán. Đảm bảo 2 năm sau xem lại đơn cũ vẫn thấy đúng Tên Áo và Giá Áo như lúc mua.",
+          "columns": [
+            { "name": "invoice_detail_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "invoice_id", "type": "INT", "fk": "invoices.invoice_id", "notNull": true },
+            { "name": "variant_id", "type": "INT", "fk": "product_variants.variant_id" },
+            { "name": "bundle_id", "type": "INT", "fk": "product_bundles.bundle_id" },
+            { "name": "custom_request_id", "type": "INT", "fk": "custom_requests.custom_request_id" },
+            { "name": "product_name_snapshot", "type": "NVARCHAR(200)", "notNull": true },
+            { "name": "sku_snapshot", "type": "VARCHAR(50)" },
+            { "name": "option_snapshot", "type": "NVARCHAR(255)" },
+            { "name": "quantity", "type": "INT", "notNull": true },
+            { "name": "unit_price", "type": "DECIMAL(15,2)", "notNull": true },
+            { "name": "line_total", "type": "DECIMAL(15,2)", "notNull": true },
+            { "name": "custom_request_item_id", "type": "INT", "fk": "custom_request_items.item_id" }
+          ],
+          "uiLocation": "Bảng chi tiết trong Modal xem Hóa đơn"
+        },
+        {
+          "name": "invoice_vouchers",
+          "cluster": "SALES",
+          "x": 3250, "y": 880,
+          "desc": "Lưu các mã Voucher đã áp dụng cho Hóa đơn và số tiền đã được giảm nhờ mã đó.<br><br><b>Luồng hoạt động:</b> Nếu khách dùng 2 mã (1 mã freeship + 1 mã giảm giá 10%), bảng này sẽ lưu 2 dòng đối chiếu về cùng 1 `invoice_id`.",
+          "columns": [
+            { "name": "invoice_voucher_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "invoice_id", "type": "INT", "fk": "invoices.invoice_id", "notNull": true },
+            { "name": "voucher_id", "type": "INT", "fk": "vouchers.voucher_id", "notNull": true },
+            { "name": "customer_voucher_id", "type": "INT", "fk": "customer_vouchers.customer_voucher_id" },
+            { "name": "discount_amount", "type": "DECIMAL(15,2)", "notNull": true, "default": "0" }
+          ],
+          "uiLocation": "Bảng tóm tắt phần Giảm giá trong Hóa đơn"
+        },
+        {
+          "name": "payment_transactions",
+          "cluster": "SALES",
+          "x": 4150, "y": 100,
+          "desc": "Biên lai thanh toán. Một hóa đơn có thể thanh toán làm nhiều lần (Vd: Split Payment - Trả tiền mặt 1 phần, Quẹt thẻ 1 phần).<br><br><b>Luồng hoạt động:</b> Mỗi lần khách thanh toán (Tiền mặt/VNPay), 1 record được tạo ra. Service sẽ sum tổng số tiền success ở đây, nếu bằng với `grand_total` của Hóa đơn -> Đánh dấu hóa đơn là Paid.",
+          "columns": [
+            { "name": "payment_transaction_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "invoice_id", "type": "INT", "fk": "invoices.invoice_id", "notNull": true },
+            { "name": "payment_method", "type": "VARCHAR(30)", "notNull": true },
+            { "name": "amount", "type": "DECIMAL(15,2)", "notNull": true },
+            { "name": "cash_given", "type": "DECIMAL(15,2)" },
+            { "name": "change_amount", "type": "DECIMAL(15,2)" },
+            { "name": "provider_transaction_id", "type": "VARCHAR(100)", "uq": true },
+            { "name": "transaction_note", "type": "NVARCHAR(255)" },
+            { "name": "status", "type": "VARCHAR(20)", "notNull": true, "default": "'pending'" },
+            { "name": "paid_at", "type": "DATETIME2" },
+            { "name": "created_at", "type": "DATETIME2", "notNull": true }
+          ],
+          "uiLocation": "Lịch sử thanh toán của đơn hàng (VNPay, Tiền mặt)"
+        },
+        {
+          "name": "invoice_histories",
+          "cluster": "SALES",
+          "x": 4150, "y": 450,
+          "desc": "Audit Log ghi nhận lịch sử thay đổi trạng thái của Hóa Đơn và ai là người thay đổi.<br><br><b>Luồng hoạt động:</b> Sinh tự động mỗi khi trạng thái đơn hàng biến đổi (VD: nhân viên A xác nhận đơn, hệ thống cập nhật VNPay báo thành công). Rất quan trọng để truy vết khi có khiếu nại.",
+          "columns": [
+            { "name": "history_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "invoice_id", "type": "INT", "fk": "invoices.invoice_id", "notNull": true },
+            { "name": "status_from", "type": "VARCHAR(30)" },
+            { "name": "status_to", "type": "VARCHAR(30)", "notNull": true },
+            { "name": "updated_by_account_id", "type": "INT", "fk": "accounts.account_id" },
+            { "name": "note", "type": "NVARCHAR(MAX)" },
+            { "name": "created_at", "type": "DATETIME2", "notNull": true }
+          ],
+          "uiLocation": "Timeline theo dõi tiến trình đơn hàng"
+        },
+        {
+          "name": "couple_point_logs",
+          "cluster": "SALES",
+          "x": 4150, "y": 750,
+          "desc": "Sổ cái ghi nhận việc cộng/trừ Điểm Tích Lũy chung của cặp đôi khi mua hàng thành công.<br><br><b>Luồng hoạt động:</b> Khi hóa đơn `Completed`, hệ thống tính điểm thưởng quy đổi từ `grand_total` -> Chèn 1 dòng log cộng điểm vào đây -> Cập nhật `shared_points` bên bảng couples.",
+          "columns": [
+            { "name": "log_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "couple_id", "type": "INT", "fk": "couples.couple_id", "notNull": true },
+            { "name": "invoice_id", "type": "INT", "fk": "invoices.invoice_id" },
+            { "name": "points_change", "type": "INT", "notNull": true },
+            { "name": "reason", "type": "NVARCHAR(255)" },
+            { "name": "created_at", "type": "DATETIME2", "notNull": true }
+          ],
+          "uiLocation": "Lịch sử tích điểm thẻ thành viên"
+        },
+
+        // ---------------- AFTER SALES (RETURNS & REVIEWS) CLUSTER ----------------
+        {
+          "name": "invoice_returns",
+          "cluster": "AFTER_SALES",
+          "x": 4600, "y": 100,
+          "desc": "Phiếu yêu cầu Đổi / Trả hàng do khách gửi, kèm theo số tiền hoàn dự kiến.<br><br><b>Luồng hoạt động:</b> Khách báo lỗi / xin đổi size qua App -> Bảng này nhận dữ liệu (requested). Nhân viên kiểm tra kho, nếu ok sẽ Approve và xử lý hoàn tiền (refund_amount).",
+          "columns": [
+            { "name": "return_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "invoice_id", "type": "INT", "fk": "invoices.invoice_id", "notNull": true },
+            { "name": "customer_id", "type": "INT", "fk": "customer_profiles.customer_id", "notNull": true },
+            { "name": "reason", "type": "NVARCHAR(100)" },
+            { "name": "status", "type": "VARCHAR(30)", "notNull": true, "default": "'requested'" },
+            { "name": "refund_amount", "type": "DECIMAL(15,2)", "notNull": true, "default": "0" },
+            { "name": "note", "type": "NVARCHAR(MAX)" },
+            { "name": "created_at", "type": "DATETIME2", "notNull": true }
+          ],
+          "uiLocation": "Admin: Xử lý Đổi trả (RMA)"
+        },
+        {
+          "name": "invoice_return_items",
+          "cluster": "AFTER_SALES",
+          "x": 4600, "y": 450,
+          "desc": "Chi tiết từng món hàng khách muốn đổi/trả. Có thể chọn đổi sang Variant khác (VD: đổi Size khác).<br><br><b>Luồng hoạt động:</b> Liên kết trực tiếp với chi tiết dòng hàng lúc mua (`invoice_detail_id`). Nếu khách chỉ Trả hàng thì `new_variant_id` rỗng. Nếu Đổi size, gán SKU size mới vào đây để xuất kho đổi.",
+          "columns": [
+            { "name": "return_item_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "return_id", "type": "INT", "fk": "invoice_returns.return_id", "notNull": true },
+            { "name": "invoice_detail_id", "type": "INT", "fk": "invoice_details.invoice_detail_id", "notNull": true },
+            { "name": "quantity", "type": "INT", "notNull": true },
+            { "name": "new_variant_id", "type": "INT", "fk": "product_variants.variant_id" }
+          ],
+          "uiLocation": "Bảng chi tiết trong Modal Đổi hàng"
+        },
+        {
+          "name": "reviews",
+          "cluster": "AFTER_SALES",
+          "x": 4600, "y": 700,
+          "desc": "Đánh giá sao và nhận xét của khách hàng. Yêu cầu phải mua hàng thành công (Verified Purchase) qua invoice_id.<br><br><b>Luồng hoạt động:</b> Chỉ khả dụng khi đơn hàng đã 'Completed'. Một khách hàng chỉ được đánh giá 1 lần cho 1 mã sản phẩm trong cùng 1 hóa đơn.",
+          "columns": [
+            { "name": "review_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "product_id", "type": "INT", "fk": "products.product_id", "uq": true, "notNull": true },
+            { "name": "customer_id", "type": "INT", "fk": "customer_profiles.customer_id", "uq": true, "notNull": true },
+            { "name": "invoice_id", "type": "INT", "fk": "invoices.invoice_id", "uq": true, "notNull": true },
+            { "name": "rating", "type": "INT", "notNull": true },
+            { "name": "comment", "type": "NVARCHAR(MAX)" },
+            { "name": "is_approved", "type": "BIT", "notNull": true, "default": "1" },
+            { "name": "created_at", "type": "DATETIME2", "notNull": true }
+          ],
+          "uiLocation": "Mục Feedback đánh giá dưới Trang chi tiết sản phẩm"
+        }
+      ]
+    };
+
+    // ==========================================
+    // UI LOGIC & EXPORT ENGINE 
+    // ==========================================
+    const CLUSTER_NAMES = {
+      USERS: "Khách Hàng & Users", STAFF: "Nhân Viên & Cửa Hàng", CATALOG: "Sản Phẩm & Danh Mục",
+      CUSTOM: "Yêu Cầu In & Giỏ", PROMO: "Khuyến Mãi & Cột Mốc", SALES: "Hóa Đơn & Thanh Toán", AFTER_SALES: "Đổi Trả & Đánh Giá"
+    };
+
+    const CLUSTER_HEX = {
+      USERS: "#3b82f6", STAFF: "#8b5cf6", CATALOG: "#10b981", CUSTOM: "#ec4899", PROMO: "#f59e0b", SALES: "#06b6d4", AFTER_SALES: "#ef4444"
+    };
+
+    const ALL_CONNECTIONS = [];
+    DB_SCHEMA.tables.forEach(sourceTable => {
+      sourceTable.columns.forEach(col => {
+        if (col.fk) {
+          const [targetTableName, targetColName] = col.fk.split(".");
+          const targetTable = DB_SCHEMA.tables.find(t => t.name === targetTableName);
+          if (targetTable) {
+            ALL_CONNECTIONS.push({
+              id: `${sourceTable.name}.${col.name}->${targetTableName}.${targetColName}`,
+              source: sourceTable, target: targetTable,
+              sourceTable: sourceTable.name, targetTable: targetTableName,
+              sourceCol: col.name, targetCol: targetColName,
+              isUnique: Boolean(col.uq), isNotNull: Boolean(col.notNull)
+            });
+          }
+        }
+      });
+    });
+
+    let state = { zoom: 0.6, panX: 50, panY: 50, isDragging: false, hasDragged: false, startClientX: 0, startClientY: 0, startX: 0, startY: 0, activeTable: null, filter: "ALL" };
+    let justFinishedDrag = false;
+    let isRenderPending = false;
+
+    const viewport = document.getElementById("viewport"); const canvas = document.getElementById("canvas");
+    const tablesContainer = document.getElementById("tablesContainer"); const pathsLayer = document.getElementById("pathsLayer");
+    const drawer = document.getElementById("drawer"); const drawerTableName = document.getElementById("drawerTableName");
+    const drawerCategoryBadge = document.getElementById("drawerCategoryBadge"); const drawerContent = document.getElementById("drawerContent");
+    const btnResetFocus = document.getElementById("btnResetFocus"); const searchInput = document.getElementById("searchInput");
+    const searchResultsDropdown = document.getElementById("searchResultsDropdown");
+
+    function getNeighbors(tableName) {
+      if (!tableName) return new Set();
+      const neighbors = new Set();
+      ALL_CONNECTIONS.forEach(conn => {
+        if (conn.sourceTable === tableName) neighbors.add(conn.targetTable);
+        if (conn.targetTable === tableName) neighbors.add(conn.sourceTable);
+      });
+      return neighbors;
+    }
+
+    function updateMinimapLens() {
+      const lens = document.getElementById("minimapLens"); const minimap = document.getElementById("minimap");
+      if (!lens || !minimap) return;
+      const w = minimap.offsetWidth; const h = minimap.offsetHeight;
+      const scaleX = w / 5500; const scaleY = h / 3500;
+      const vpW = viewport.offsetWidth / state.zoom * scaleX; const vpH = viewport.offsetHeight / state.zoom * scaleY;
+      const lensX = -state.panX / state.zoom * scaleX; const lensY = -state.panY / state.zoom * scaleY;
+      lens.style.width = `${Math.min(vpW, w)}px`; lens.style.height = `${Math.min(vpH, h)}px`;
+      lens.style.left = `${Math.max(0, Math.min(lensX, w - vpW))}px`; lens.style.top = `${Math.max(0, Math.min(lensY, h - vpH))}px`;
+    }
+
+    function updateTransform(smooth = false) {
+      if (smooth) {
+        canvas.style.transition = "transform 0.3s cubic-bezier(0.16, 1, 0.3, 1)";
+        canvas.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
+      } else {
+        canvas.style.transition = "none";
+        if (!isRenderPending) {
+          isRenderPending = true;
+          requestAnimationFrame(() => { canvas.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`; isRenderPending = false; });
+        }
+      }
+    }
+
+    function getCrowsFootMarkerStart(isUnique, isNotNull) {
+      if (isUnique) return isNotNull ? "marker-one-unique-mandatory" : "marker-one-unique-optional";
+      else return isNotNull ? "marker-many-mandatory" : "marker-many-optional";
+    }
+
+    function calculateConnectionPath(conn, offX = 0, offY = 0) {
+      const cardW = 280; const rowH = 25; const headerH = 32;
+      let sourceRowY = conn.source.y + offY + headerH + (rowH / 2);
+      let targetRowY = conn.target.y + offY + headerH + (rowH / 2);
+      
+      const sCard = document.getElementById(`table_${conn.sourceTable}`);
+      const tCard = document.getElementById(`table_${conn.targetTable}`);
+      if (sCard) {
+        const sRow = sCard.querySelector(`.table-column-row[data-col="${conn.sourceCol}"]`);
+        if (sRow) sourceRowY = conn.source.y + offY + sRow.offsetTop + (sRow.offsetHeight / 2);
+      }
+      if (tCard) {
+        const tRow = tCard.querySelector(`.table-column-row[data-col="${conn.targetCol}"]`);
+        if (tRow) targetRowY = conn.target.y + offY + tRow.offsetTop + (tRow.offsetHeight / 2);
+      }
+
+      let sx, sy, tx, ty, pathData;
+      let hash = 0; for (let i = 0; i < conn.id.length; i++) hash = ((hash << 5) - hash) + conn.id.charCodeAt(i);
+      const spreadOffset = ((Math.abs(hash) % 7) - 3) * 6;
+
+      if (conn.sourceTable === conn.targetTable) {
+        sx = conn.source.x + offX; sy = sourceRowY; tx = conn.source.x + offX; ty = targetRowY;
+        pathData = `M ${sx} ${sy} L ${sx - 35} ${sy} C ${sx - 75} ${sy}, ${sx - 75} ${ty}, ${tx - 35} ${ty} L ${tx} ${ty}`;
+      } else if (Math.abs(conn.source.x - conn.target.x) < 60) {
+        sx = conn.source.x + offX + cardW; sy = sourceRowY; tx = conn.target.x + offX + cardW; ty = targetRowY;
+        const arcDist = Math.max(50, Math.min(Math.abs(ty - sy) * 0.22, 100)) + Math.abs(spreadOffset);
+        pathData = `M ${sx} ${sy} L ${sx + 30} ${sy} C ${sx + 30 + arcDist} ${sy}, ${tx + 30 + arcDist} ${ty}, ${tx + 30} ${ty} L ${tx} ${ty}`;
+      } else {
+        const isSourceLeft = conn.source.x < conn.target.x;
+        sx = isSourceLeft ? conn.source.x + offX + cardW : conn.source.x + offX; sy = sourceRowY;
+        tx = isSourceLeft ? conn.target.x + offX : conn.target.x + offX + cardW; ty = targetRowY;
+        
+        const dist = Math.abs(tx - sx);
+        const sStubLen = Math.min(32, Math.max(18, dist * 0.18));
+        const tStubLen = Math.min(32, Math.max(18, dist * 0.18));
+        const p1x = sx + (isSourceLeft ? sStubLen : -sStubLen);
+        const p2x = tx + (isSourceLeft ? -tStubLen : tStubLen);
+        const dx = Math.max(Math.abs(p2x - p1x) * 0.45, 35);
+        const c1y = sy + (Math.abs(ty - sy) > 40 ? spreadOffset * 0.5 : 0);
+        const c2y = ty - (Math.abs(ty - sy) > 40 ? spreadOffset * 0.5 : 0);
+        pathData = `M ${sx} ${sy} L ${p1x} ${sy} C ${p1x + (isSourceLeft ? dx : -dx)} ${c1y}, ${p2x + (isSourceLeft ? -dx : dx)} ${c2y}, ${p2x} ${ty} L ${tx} ${ty}`;
+      }
+      return pathData;
+    }
+
+    function buildInitialDom() {
+      tablesContainer.innerHTML = ""; if (pathsLayer) pathsLayer.innerHTML = "";
+      DB_SCHEMA.tables.forEach(table => {
+        if (state.filter !== "ALL" && table.cluster !== state.filter) return;
+        const card = document.createElement("div");
+        card.className = "table-card"; card.id = `table_${table.name}`; card.setAttribute("data-table", table.name);
+        card.style.left = `${table.x}px`; card.style.top = `${table.y}px`;
+
+        let colsHtml = table.columns.map(col => {
+          let badge = '<span class="col-dot"></span>';
+          if (col.pk) badge = '<span class="badge badge-pk" title="Khóa chính (PK)">PK</span>';
+          else if (col.fk) badge = `<span class="badge badge-fk" title="Khóa ngoại -> ${col.fk}">FK</span>`;
+          else if (col.uq) badge = '<span class="badge badge-uq" title="Duy nhất (UQ)">UQ</span>';
+
+          return `<div class="table-column-row" data-col="${col.name}">
+                    <div class="col-badge-slot">${badge}</div>
+                    <div class="col-name-slot" title="${col.name}">${col.name}</div>
+                    <div class="col-type-slot">${col.type}</div>
+                  </div>`;
+        }).join("");
+
+        card.innerHTML = `<div class="table-header cluster-${table.cluster.toLowerCase()}">
+                            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${table.name}</span>
+                            <span style="font-size:8.5px;padding:1px 5px;background:rgba(0,0,0,0.3);border-radius:3px;">${CLUSTER_NAMES[table.cluster] || table.cluster}</span>
+                          </div>
+                          <div class="table-columns">${colsHtml}</div>`;
+        
+        card.addEventListener("click", (e) => { e.stopPropagation(); if (!justFinishedDrag) selectTable(table.name); });
+        tablesContainer.appendChild(card);
+      });
+
+      ALL_CONNECTIONS.forEach(conn => {
+        const sourceEl = document.getElementById(`table_${conn.sourceTable}`);
+        const targetEl = document.getElementById(`table_${conn.targetTable}`);
+        if (!sourceEl || !targetEl) return;
+        
+        const pathData = calculateConnectionPath(conn, 0, 0);
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("d", pathData); path.setAttribute("class", "conn-path");
+        path.setAttribute("data-source-table", conn.sourceTable); path.setAttribute("data-target-table", conn.targetTable);
+        path.setAttribute("marker-start", `url(#${getCrowsFootMarkerStart(conn.isUnique, conn.isNotNull)})`);
+        path.setAttribute("marker-end", `url(#marker-one-mandatory)`);
+        
+        if (pathsLayer) pathsLayer.appendChild(path); else document.getElementById("relationships").appendChild(path);
+      });
+      updateVisualStates(); updateTransform(true); drawMinimap();
+    }
+
+    function updateVisualStates() {
+      const neighbors = getNeighbors(state.activeTable);
+      document.querySelectorAll(".table-card").forEach(card => {
+        const tName = card.getAttribute("data-table"); const isSel = state.activeTable === tName; const isNeigh = state.activeTable && neighbors.has(tName);
+        card.classList.toggle("active", isSel); card.classList.toggle("neighbor", isNeigh && !isSel); card.classList.toggle("dimmed", state.activeTable ? (!isSel && !isNeigh) : false);
+      });
+      document.querySelectorAll(".conn-path").forEach(path => {
+        const s = path.getAttribute("data-source-table"); const t = path.getAttribute("data-target-table");
+        const isDirect = state.activeTable && (s === state.activeTable || t === state.activeTable);
+        path.classList.toggle("active-direct", Boolean(isDirect)); path.classList.toggle("dimmed", state.activeTable ? !isDirect : false);
+      });
+      if (btnResetFocus) btnResetFocus.classList.toggle("btn-active-focus", Boolean(state.activeTable));
+    }
+
+    function fitTablesToView(targetTables, smooth = true, maxZoom = 1.05) {
+      if (!targetTables || targetTables.length === 0) return;
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      targetTables.forEach(t => {
+        if (t.x < minX) minX = t.x; if (t.y < minY) minY = t.y;
+        if (t.x + 280 > maxX) maxX = t.x + 280; if (t.y + (32 + t.columns.length*25) > maxY) maxY = t.y + (32 + t.columns.length*25);
+      });
+      const bboxW = Math.max(maxX - minX + 80, 320); const bboxH = Math.max(maxY - minY + 80, 260);
+      const isDrawerOpen = drawer.classList.contains("open");
+      const availW = Math.max(viewport.offsetWidth - (isDrawerOpen ? 550 : 80), 360); const availH = Math.max(viewport.offsetHeight - 80, 300);
+      const idealZoom = Math.min(Math.min(availW / bboxW, availH / bboxH), maxZoom);
+      state.zoom = Math.min(Math.max(idealZoom, 0.18), maxZoom);
+      state.panX = (availW / 2) - ((minX + (maxX - minX) / 2) * state.zoom) + (isDrawerOpen ? 20 : 0);
+      state.panY = (viewport.offsetHeight / 2) - ((minY + (maxY - minY) / 2) * state.zoom);
+      updateTransform(smooth); drawMinimap();
+    }
+
+    function selectTable(tableName) {
+      state.activeTable = tableName;
+      const table = DB_SCHEMA.tables.find(t => t.name === tableName);
+      if (!table) return;
+      const availW = Math.max(viewport.offsetWidth - 550, 360);
+      state.zoom = 0.82;
+      state.panX = (availW / 2) - ((table.x + 140) * 0.82); state.panY = (viewport.offsetHeight / 2) - ((table.y + 110) * 0.82);
+      updateTransform(true); updateVisualStates();
+      setTimeout(() => { openDrawer(table); drawMinimap(); }, 50);
+    }
+
+    function resetFocus() {
+      state.activeTable = null; updateVisualStates(); drawer.classList.remove("open");
+      fitTablesToView(state.filter === "ALL" ? DB_SCHEMA.tables : DB_SCHEMA.tables.filter(t => t.cluster === state.filter), true, state.filter === "ALL" ? 0.6 : 0.95);
+      drawMinimap();
+    }
+
+    function openDrawer(table) {
+      drawerCategoryBadge.innerText = `PHÂN HỆ • ${CLUSTER_NAMES[table.cluster] || table.cluster}`;
+      drawerTableName.innerText = table.name;
+      const colsHtml = table.columns.map(c => `
+        <tr>
+          <td><strong>${c.name}</strong></td>
+          <td><code style="color:#38bdf8;font-size:10px;">${c.type}</code></td>
+          <td>
+            ${c.pk ? '<span class="badge badge-pk">PK</span>' : ''}
+            ${c.fk ? '<span class="badge badge-fk">FK: ' + c.fk + '</span>' : ''}
+            ${c.uq ? '<span class="badge badge-uq">UQ</span>' : ''}
+          </td>
+          <td><span style="font-size:10px;color:${c.notNull ? '#f87171' : 'var(--text-muted)'}">${c.notNull ? 'NOT NULL' : 'NULL'}</span></td>
+        </tr>
+      `).join("");
+
+      const outgoing = ALL_CONNECTIONS.filter(c => c.sourceTable === table.name);
+      let outHtml = outgoing.length > 0 ? outgoing.map(c => `
+          <div class="rel-card">
+            <div style="display: flex; align-items: center; justify-content: space-between;">
+              <div class="rel-card-title" onclick="selectTable('${c.targetTable}')">
+                Trỏ đến: <span style="color: var(--border-focus); text-decoration: underline;">${c.targetTable}</span>
+                <span style="color: var(--text-muted); font-size: 10px; margin-left: 4px;">(${c.sourceCol} → ${c.targetCol})</span>
+              </div>
+              <span class="badge ${c.isUnique ? 'badge-uq' : 'badge-fk'}" style="font-size: 9.5px;">${c.isUnique ? '1 : 1' : 'N : 1'}</span>
+            </div>
+          </div>
+        `).join("") : '<div style="color: var(--text-muted); font-size: 11px;">Bảng độc lập (Không khóa ngoại ra)</div>';
+
+      const incoming = ALL_CONNECTIONS.filter(c => c.targetTable === table.name);
+      let inHtml = incoming.length > 0 ? incoming.map(c => `
+          <div class="rel-card">
+            <div style="display: flex; align-items: center; justify-content: space-between;">
+              <div class="rel-card-title" onclick="selectTable('${c.sourceTable}')">
+                Nhận từ: <span style="color: #10b981; text-decoration: underline;">${c.sourceTable}</span>
+                <span style="color: var(--text-muted); font-size: 10px; margin-left: 4px;">(${c.sourceCol} → ${c.targetCol})</span>
+              </div>
+              <span class="badge ${c.isUnique ? 'badge-uq' : 'badge-pk'}" style="font-size: 9.5px;">${c.isUnique ? '1 : 1' : '1 : N'}</span>
+            </div>
+          </div>
+        `).join("") : '<div style="color: var(--text-muted); font-size: 11px;">Không có bảng nào trỏ đến bảng này</div>';
+
+      drawerContent.innerHTML = `
+        <div class="script-box">
+          <div class="script-box-title">Nghiệp Vụ & Logic</div>
+          <div class="script-box-text">${table.desc}</div>
+        </div>
+        <div class="panel-section" style="border-left: 3px solid #38bdf8; background: rgba(56, 189, 248, 0.08);">
+          <div class="panel-section-title" style="color: #38bdf8;"><i class="fa-solid fa-desktop"></i> GIAO DIỆN SỬ DỤNG (UI)</div>
+          <div style="font-size: 12px; color: var(--text-primary); font-weight: 600;">${table.uiLocation}</div>
+        </div>
+        <div class="panel-section">
+          <div class="panel-section-title">Khóa Ngoại Tham Chiếu Đi</div><div>${outHtml}</div>
+        </div>
+        <div class="panel-section">
+          <div class="panel-section-title">Bảng Trỏ Đến</div><div>${inHtml}</div>
+        </div>
+        <div class="panel-section">
+          <div class="panel-section-title">Cấu Trúc Cột (${table.columns.length} cột)</div>
+          <table class="detail-table">
+            <thead><tr><th>Tên Cột</th><th>Kiểu DL</th><th>Ràng Buộc</th><th>Null</th></tr></thead>
+            <tbody>${colsHtml}</tbody>
+          </table>
+        </div>
+      `;
+      drawerContent.scrollTop = 0; drawer.classList.add("open");
+    }
+
+    // INTERACTION & UTIL
+    function normalizeStr(str) { return (str || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[_s\-]+/g, ""); }
+    
+    searchInput.addEventListener("input", () => {
+      const q = normalizeStr(searchInput.value.trim());
+      if (!q) { searchResultsDropdown.style.display = "none"; return; }
+      let results = [];
+      DB_SCHEMA.tables.forEach(t => {
+        if (normalizeStr(t.name).includes(q)) results.push({ type: "TABLE", tableName: t.name, matchText: "Tên bảng khớp" });
+        t.columns.forEach(c => {
+          if (normalizeStr(c.name).includes(q) && !results.some(r => r.tableName === t.name && r.type === "TABLE")) 
+            results.push({ type: "COLUMN", tableName: t.name, matchText: `Chứa cột: ${c.name}` });
+        });
+      });
+      if(results.length === 0) { searchResultsDropdown.innerHTML = '<div style="padding:10px; font-size:12px; color:#94a3b8">Không tìm thấy</div>'; }
+      else {
+        searchResultsDropdown.innerHTML = results.slice(0, 10).map((r, i) => `
+          <div class="search-item ${i===0?'selected':''}" onclick="selectTable('${r.tableName}'); document.getElementById('searchResultsDropdown').style.display='none'">
+            <div class="search-item-title"><span style="color:#38bdf8">${r.tableName}</span></div>
+            <span class="search-item-match">${r.matchText}</span>
+          </div>`).join("");
+      }
+      searchResultsDropdown.style.display = "block";
+    });
+
+    viewport.addEventListener("mousedown", (e) => {
+      if (e.button !== 0 || e.target.closest(".presentation-panel, .navbar, .sub-bar, button, input")) return;
+      state.isDragging = true; state.hasDragged = false; state.startClientX = e.clientX; state.startClientY = e.clientY;
+      state.startX = e.clientX - state.panX; state.startY = e.clientY - state.panY;
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (!state.isDragging) return;
+      if (Math.hypot(e.clientX - state.startClientX, e.clientY - state.startClientY) > 5) { state.hasDragged = true; viewport.classList.add("dragging"); }
+      if (state.hasDragged) { state.panX = e.clientX - state.startX; state.panY = e.clientY - state.startY; updateTransform(false); updateMinimapLens(); }
+    });
+    window.addEventListener("mouseup", () => {
+      if (state.isDragging) {
+        if (state.hasDragged) { justFinishedDrag = true; setTimeout(() => justFinishedDrag = false, 80); }
+        state.isDragging = false; viewport.classList.remove("dragging"); drawMinimap();
+      }
+    });
+    viewport.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const zoomFactor = e.deltaY > 0 ? 0.92 : 1.08;
+      const newZoom = Math.min(Math.max(state.zoom * zoomFactor, 0.1), 2.0);
+      const rect = viewport.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left; const mouseY = e.clientY - rect.top;
+      state.panX = mouseX - (mouseX - state.panX) * (newZoom / state.zoom);
+      state.panY = mouseY - (mouseY - state.panY) * (newZoom / state.zoom);
+      state.zoom = newZoom; updateTransform(false); updateMinimapLens();
+    }, { passive: false });
+
+    function drawMinimap() {
+      const minimap = document.getElementById("minimap"); if (!minimap) return;
+      const ctx = minimap.getContext("2d"); const w = minimap.width = minimap.offsetWidth; const h = minimap.height = minimap.offsetHeight;
+      const isLight = document.documentElement.getAttribute("data-theme") === "light";
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = isLight ? "rgba(0, 0, 0, 0.04)" : "rgba(255, 255, 255, 0.05)"; ctx.fillRect(0, 0, w, h);
+      DB_SCHEMA.tables.forEach(t => {
+        ctx.fillStyle = (t.name === state.activeTable) ? (isLight ? "#0284c7" : "#38bdf8") : (isLight ? "rgba(71, 85, 105, 0.3)" : "rgba(255, 255, 255, 0.25)");
+        ctx.fillRect(t.x * (w / 5500), t.y * (h / 3500), 270 * (w / 5500), 120 * (h / 3500));
+      });
+      updateMinimapLens();
+    }
+
+    function setCluster(clusterName, evt) {
+      state.filter = clusterName; state.activeTable = null;
+      document.querySelectorAll("#subBarContainer .pill-item").forEach(p => p.classList.remove("active"));
+      if (evt && evt.currentTarget) evt.currentTarget.classList.add("active");
+      buildInitialDom();
+      fitTablesToView(clusterName === "ALL" ? DB_SCHEMA.tables : DB_SCHEMA.tables.filter(t => t.cluster === clusterName), true, clusterName === "ALL" ? 0.6 : 0.95);
+    }
+
+    function toggleMoreDropdown(event) { if (event) event.stopPropagation(); document.getElementById("moreActionsMenu").classList.toggle("open"); }
+    window.addEventListener("click", () => { const m = document.getElementById("moreActionsMenu"); if(m) m.classList.remove("open"); });
+    function toggleAppTheme() {
+      const html = document.documentElement; html.setAttribute("data-theme", html.getAttribute("data-theme") === "dark" ? "light" : "dark");
+      updateVisualStates(); drawMinimap();
+    }
+
+    // EXPORT ENGINE
+    function generateErdSvgString() {
+      const C = document.documentElement.getAttribute("data-theme") === "light" 
+        ? { bg: "#f1f5f9", bgCard: "#ffffff", stroke: "#cbd5e1", text: "#0f172a", sub: "#64748b", line: "#0284c7" }
+        : { bg: "#070a13", bgCard: "#0d1424", stroke: "#223554", text: "#ffffff", sub: "#cbd5e1", line: "#38bdf8" };
+      let svg = `<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 5500 3500" width="5500" height="3500" style="background:${C.bg}; font-family: monospace;">
+        <defs><style>.card{fill:${C.bgCard}; stroke:${C.stroke};} .txt{fill:${C.text}; font-size:12px; font-weight:bold;} .path{fill:none; stroke:${C.line}; stroke-width:1.5;}</style></defs><g>`;
+      
+      const vTbl = DB_SCHEMA.tables.filter(t => state.filter === "ALL" || t.cluster === state.filter);
+      const vName = new Set(vTbl.map(t=>t.name));
+      
+      ALL_CONNECTIONS.forEach(c => {
+        if(vName.has(c.sourceTable) && vName.has(c.targetTable)) svg += `<path d="${calculateConnectionPath(c, 0, 0)}" class="path" />`;
+      });
+      vTbl.forEach(t => {
+        svg += `<rect x="${t.x}" y="${t.y}" width="280" height="${32 + t.columns.length*25}" rx="8" class="card" />
+                <rect x="${t.x}" y="${t.y}" width="280" height="32" rx="8" fill="${CLUSTER_HEX[t.cluster]}" />
+                <text x="${t.x+10}" y="${t.y+20}" class="txt" style="fill:#fff">${t.name}</text>`;
+        t.columns.forEach((col, i) => {
+          svg += `<text x="${t.x+30}" y="${t.y+50+i*25}" style="fill:${C.text}; font-size:11px">${col.name}</text>`;
+        });
+      });
+      return svg + `</g></svg>`;
+    }
+
+    function exportErdVectorSvg() {
+      const blob = new Blob([generateErdSvgString()], { type: "image/svg+xml;charset=utf-8" });
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "LoveTee_ERD_Full.svg"; a.click();
+    }
+    function exportErdHighResPng() {
+      const img = new Image(); img.onload = () => {
+        const c = document.createElement("canvas"); c.width = 11000; c.height = 7000;
+        const ctx = c.getContext("2d"); ctx.scale(2, 2); ctx.drawImage(img, 0, 0);
+        c.toBlob(b => { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "LoveTee_ERD_Full_UltraHD.png"; a.click(); }, "image/png");
+      };
+      img.src = URL.createObjectURL(new Blob([generateErdSvgString()], { type: "image/svg+xml;charset=utf-8" }));
+    }
+
+    buildInitialDom(); fitTablesToView(DB_SCHEMA.tables, false, 0.6);
+  </script>
+</body>
+</html>

@@ -34,6 +34,9 @@ public class PaymentTransaction {
     @Builder.Default
     private String status = "pending";
 
+    @Column(name = "paid_at")
+    private LocalDateTime paidAt;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 

@@ -25,3 +25,7 @@ logs/
 # OS
 .DS_Store
 Thumbs.db
+
+# files uploaded by customers (custom request images / previews)
+backend/uploads/
+uploads/

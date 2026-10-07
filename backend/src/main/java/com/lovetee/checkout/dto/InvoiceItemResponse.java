@@ -16,4 +16,7 @@ public class InvoiceItemResponse {
     private Integer quantity;
     private BigDecimal unitPrice;
     private BigDecimal lineTotal;
+    /** Filled for lines of a custom request. */
+    private Long customRequestId;
+    private Long customRequestItemId;
 }

@@ -1,3 +1,34 @@
 spring:
   profiles:
     active: dev
+  jackson:
+    time-zone: Asia/Ho_Chi_Minh
+  jpa:
+    properties:
+      hibernate:
+        # Lazy collections/relations of a page are loaded in batches instead of one query per row.
+        default_batch_fetch_size: 50
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 20MB
+
+server:
+  tomcat:
+    # Read the rest of a too-large upload so the client receives the 413 JSON instead of a reset connection.
+    max-swallow-size: 25MB
+
+lovetee:
+  custom:
+    quote-valid-days: 14
+    max-open-requests-per-customer: 5
+    max-image-mb: 5
+    max-preview-mb: 2
+    min-image-px: 300
+    max-text-print: 30
+    max-text-embroidery: 15
+    max-approved-fee: 2000000
+    shipping:
+      flat-fee: 30000
+      free-threshold: 499000
+    upload-dir: uploads

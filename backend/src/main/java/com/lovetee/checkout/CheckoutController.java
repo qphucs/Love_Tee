@@ -48,7 +48,8 @@ public class CheckoutController {
             @PathVariable Long invoiceId,
             @RequestBody(required = false) CancelInvoiceRequest body) {
         InvoiceDetailResponse response =
-                invoiceService.cancelMyInvoice(securityUtils.getCurrentCustomerId(), invoiceId, body);
+                invoiceService.cancelMyInvoice(securityUtils.getCurrentCustomerId(), securityUtils.getCurrentAccountId(),
+                        invoiceId, body);
         return ApiResponse.success(response);
     }
 }

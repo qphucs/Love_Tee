@@ -57,14 +57,23 @@ public class SecurityConfig {
                                 "/api/v1/products/**",
                                 "/api/v1/categories/**",
                                 "/api/v1/product-bundles/**",
-                                "/api/v1/milestones").permitAll()
+                                "/api/v1/milestones",
+                                "/api/v1/custom-requests/options").permitAll()
+                        // Uploaded custom images/previews: random UUID names; uploading itself requires login
+                        .requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()
 
                         // Admin area: staff management is ADMIN only, the rest is shared with manager / POS staff
                         .requestMatchers("/api/v1/admin/staff/**").hasRole(ADMIN)
+                        // Custom requests: everyone in the admin area reads, only manager/admin decide and set fees
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/admin/custom-requests/*/status").hasAnyRole(ADMIN, MANAGER)
+                        .requestMatchers("/api/v1/admin/custom-fee-rules/**").hasAnyRole(ADMIN, MANAGER)
                         .requestMatchers("/api/v1/admin/**", "/api/v1/pos/**").hasAnyRole(ADMIN, MANAGER, POS_STAFF)
 
                         // Any signed-in account: own account information
                         .requestMatchers("/api/v1/me", "/api/v1/me/profile", "/api/v1/me/password").authenticated()
+                        .requestMatchers("/api/v1/me/notifications/**").authenticated()
+                        // Custom request detail/timeline: owner customer or admin area (checked in the service, 404 otherwise)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/custom-requests/*", "/api/v1/custom-requests/*/histories").authenticated()
 
                         // Customer only: shopping, orders, vouchers, couple features
                         .requestMatchers(

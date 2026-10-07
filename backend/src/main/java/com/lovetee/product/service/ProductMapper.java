@@ -166,6 +166,11 @@ public class ProductMapper {
                 .toList();
     }
 
+    /** Public access to the list thumbnail, used by other modules (e.g. custom requests). */
+    public String thumbnailUrlOf(Product product) {
+        return thumbnailUrl(product);
+    }
+
     /** Thumbnail shown in lists: an active thumbnail image, otherwise the first active image. */
     private String thumbnailUrl(Product product) {
         List<ProductImage> images = sortedImages(product, true);

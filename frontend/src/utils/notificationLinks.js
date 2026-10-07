@@ -1,0 +1,33 @@
+import {
+  Bell, CheckCircle2, Paintbrush, PencilLine, Printer, Receipt, RotateCcw, Timer, XCircle, Gift,
+} from 'lucide-react';
+
+/** Icon and colour per notification type. */
+export const NOTIFICATION_STYLE = {
+  custom_submitted: { icon: Paintbrush, className: 'bg-amber-100 text-amber-600' },
+  custom_resubmitted: { icon: RotateCcw, className: 'bg-amber-100 text-amber-600' },
+  custom_approved: { icon: CheckCircle2, className: 'bg-emerald-100 text-emerald-600' },
+  custom_revision_required: { icon: PencilLine, className: 'bg-orange-100 text-orange-600' },
+  custom_rejected: { icon: XCircle, className: 'bg-red-100 text-red-600' },
+  custom_printing: { icon: Printer, className: 'bg-violet-100 text-violet-600' },
+  custom_completed: { icon: CheckCircle2, className: 'bg-green-100 text-green-600' },
+  custom_expired: { icon: Timer, className: 'bg-stone-200 text-stone-600' },
+  custom_cancelled: { icon: XCircle, className: 'bg-gray-100 text-gray-600' },
+  invoice_status: { icon: Receipt, className: 'bg-sky-100 text-sky-600' },
+  milestone_reward: { icon: Gift, className: 'bg-pink-100 text-pink-600' },
+  system: { icon: Bell, className: 'bg-gray-100 text-gray-600' },
+};
+
+/** Page opened when a notification is clicked (rule 3.8), depending on the area of the viewer. */
+export function notificationLink(notification, isAdminArea) {
+  const id = notification.refId;
+  if (!id) return null;
+  switch (notification.refType) {
+    case 'custom_request':
+      return isAdminArea ? `/admin/custom?id=${id}` : `/me/custom-requests/${id}`;
+    case 'invoice':
+      return isAdminArea ? `/admin/invoices?id=${id}` : `/orders/${id}`;
+    default:
+      return null;
+  }
+}

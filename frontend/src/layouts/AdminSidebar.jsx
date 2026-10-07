@@ -31,19 +31,19 @@ const AdminSidebar = ({ onClose }) => {
       </div>
 
       <nav className="flex-1 overflow-y-auto py-6 px-4 space-y-1">
-        {visibleItems.map(({ name, path, icon: Icon, end }) => (
+        {visibleItems.map(({ name, path, icon: Icon, end, sub }) => (
           <NavLink
             key={path}
             to={path}
             end={end}
             className={({ isActive }) =>
-              `flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 ${isActive
+              `flex items-center gap-3 rounded-xl transition-all duration-200 ${sub ? 'ml-6 px-3 py-2 text-sm' : 'px-4 py-3'} ${isActive
                 ? 'bg-primary-50 text-primary-600 font-medium'
                 : 'text-gray-500 hover:bg-gray-50 hover:text-gray-900'
               }`
             }
           >
-            <Icon size={20} />
+            <Icon size={sub ? 16 : 20} />
             <span>{name}</span>
           </NavLink>
         ))}

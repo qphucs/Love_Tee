@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ImageOff } from 'lucide-react';
+import { ImageOff, Paintbrush } from 'lucide-react';
 import { motion } from 'framer-motion';
 import formatCurrency from '../../utils/formatCurrency';
 import colorSwatch from '../../utils/colorSwatch';
@@ -70,6 +70,15 @@ const ProductCard = ({ product }) => {
           ))}
           {sizes.length > 0 && <span className="text-xs text-gray-400 ml-1">{sizes.join(', ')}</span>}
         </div>
+
+        {product.allowCustomization && (
+          <Link
+            to={`/custom/${product.productId}`}
+            className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-primary-600 hover:text-primary-700"
+          >
+            <Paintbrush className="w-4 h-4" /> Custom mẫu này
+          </Link>
+        )}
       </div>
     </motion.div>
   );

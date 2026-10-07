@@ -32,6 +32,9 @@ public class Invoice {
     @Column(name = "customer_id")
     private Long customerId;
 
+    @Column(name = "couple_id")
+    private Integer coupleId;
+
     @Column(name = "buyer_name", length = 100)
     private String buyerName;
 

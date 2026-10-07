@@ -7,6 +7,14 @@
 --   3. Store receiver snapshot on invoice.
 --   4. Support one invoice paid by multiple payment methods.
 --
+-- v2 (Custom Couple T-shirt):
+--   custom_requests is split into custom_requests (one request = one couple set)
+--   + custom_request_items (one row per shirt, max 2). New tables:
+--   custom_request_histories, custom_fee_rules, notifications.
+--   invoice_details.custom_request_item_id.
+--   An existing v1 database is upgraded with database/migrations/002_custom_couple.sql
+--   and then has exactly this structure.
+--
 -- Note:
 --   This script creates a review database to avoid overwriting old work.
 --   After final approval, you can rename CouplesClothingDB_Reviewed
@@ -20,6 +28,10 @@ END
 GO
 
 USE CouplesClothingDB_Reviewed;
+GO
+-- Filtered indexes need QUOTED_IDENTIFIER ON (default in SSMS, off in sqlcmd without -I).
+SET QUOTED_IDENTIFIER ON;
+SET ANSI_NULLS ON;
 GO
 
 -- =====================================================================
@@ -298,24 +310,28 @@ CREATE TABLE cart_items (
     CONSTRAINT CK_cart_items_quantity CHECK (quantity > 0)
 );
 
+-- One custom request = one set of 1 or 2 shirts of the same product.
+-- Column order matches a v1 database upgraded by migration 002.
 CREATE TABLE custom_requests (
     custom_request_id INT IDENTITY(1,1) PRIMARY KEY,
     customer_id INT NOT NULL,
     couple_id INT NULL,
-    product_id INT NULL,
-    variant_id INT NULL,
+    product_id INT NOT NULL,
     request_code VARCHAR(50) NOT NULL UNIQUE,
-    custom_type VARCHAR(30) NOT NULL DEFAULT 'print',
-    placement NVARCHAR(50) NULL,
-    text_content NVARCHAR(MAX) NULL,
-    font_style NVARCHAR(50) NULL,
-    image_url VARCHAR(MAX) NULL,
-    customer_note NVARCHAR(MAX) NULL,
-    staff_note NVARCHAR(MAX) NULL,
-    extra_fee DECIMAL(15,2) NOT NULL DEFAULT 0,
+    customer_note NVARCHAR(1000) NULL,
+    staff_note NVARCHAR(1000) NULL,
+    extra_fee DECIMAL(15,2) NOT NULL DEFAULT 0,          -- final custom fee, set by staff on approval
     status VARCHAR(30) NOT NULL DEFAULT 'submitted',
     created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
     updated_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+    estimated_fee DECIMAL(15,2) NOT NULL
+        CONSTRAINT DF_custom_requests_estimated_fee DEFAULT 0,  -- computed by the system from custom_fee_rules
+    revision_count INT NOT NULL
+        CONSTRAINT DF_custom_requests_revision_count DEFAULT 0,
+    handled_by_account_id INT NULL,
+    approved_at DATETIME2 NULL,
+    quote_expires_at DATETIME2 NULL,
+    invoice_id INT NULL,                                 -- current invoice; FK added after invoices is created
 
     CONSTRAINT FK_custom_requests_customers
         FOREIGN KEY (customer_id) REFERENCES customer_profiles(customer_id),
@@ -323,14 +339,91 @@ CREATE TABLE custom_requests (
         FOREIGN KEY (couple_id) REFERENCES couples(couple_id),
     CONSTRAINT FK_custom_requests_products
         FOREIGN KEY (product_id) REFERENCES products(product_id),
-    CONSTRAINT FK_custom_requests_variants
-        FOREIGN KEY (variant_id) REFERENCES product_variants(variant_id),
-    CONSTRAINT CK_custom_requests_type CHECK (custom_type IN ('print', 'embroidery', 'image', 'text')),
-    CONSTRAINT CK_custom_requests_status CHECK (
-        status IN ('submitted', 'reviewing', 'revision_required', 'approved', 'rejected', 'printing', 'completed')
-    ),
-    CONSTRAINT CK_custom_requests_fee CHECK (extra_fee >= 0)
+    CONSTRAINT FK_custom_requests_handled_by
+        FOREIGN KEY (handled_by_account_id) REFERENCES accounts(account_id),
+    CONSTRAINT CK_custom_requests_status CHECK (status IN (
+        'submitted', 'reviewing', 'revision_required', 'approved', 'rejected',
+        'printing', 'completed', 'cancelled', 'expired'
+    )),
+    CONSTRAINT CK_custom_requests_fees CHECK (estimated_fee >= 0 AND extra_fee >= 0),
+    CONSTRAINT CK_custom_requests_revision CHECK (revision_count >= 0)
 );
+
+CREATE INDEX IX_custom_requests_customer_status
+ON custom_requests(customer_id, status, updated_at);
+
+CREATE INDEX IX_custom_requests_status_created
+ON custom_requests(status, created_at);
+
+-- One row per shirt of a custom request (display_order 1 or 2).
+CREATE TABLE custom_request_items (
+    item_id INT IDENTITY(1,1) PRIMARY KEY,
+    custom_request_id INT NOT NULL,
+    display_order TINYINT NOT NULL DEFAULT 1,
+    wearer_label NVARCHAR(50) NULL,
+    variant_id INT NOT NULL,
+    custom_type VARCHAR(20) NOT NULL,          -- print | embroidery
+    placement VARCHAR(30) NOT NULL,            -- front_center | chest_left | back_center
+    text_content NVARCHAR(100) NULL,
+    font_style VARCHAR(50) NULL,
+    text_color VARCHAR(7) NULL,                -- #RRGGBB
+    image_url VARCHAR(500) NULL,
+    preview_url VARCHAR(500) NULL,             -- PNG mockup the customer saw
+    estimated_item_fee DECIMAL(15,2) NOT NULL DEFAULT 0,
+
+    CONSTRAINT FK_custom_request_items_requests
+        FOREIGN KEY (custom_request_id) REFERENCES custom_requests(custom_request_id) ON DELETE CASCADE,
+    CONSTRAINT FK_custom_request_items_variants
+        FOREIGN KEY (variant_id) REFERENCES product_variants(variant_id),
+    CONSTRAINT UQ_custom_request_items_order UNIQUE (custom_request_id, display_order),
+    CONSTRAINT CK_custom_request_items_order CHECK (display_order BETWEEN 1 AND 2),
+    CONSTRAINT CK_custom_request_items_type CHECK (custom_type IN ('print', 'embroidery')),
+    CONSTRAINT CK_custom_request_items_placement CHECK (placement IN ('front_center', 'chest_left', 'back_center')),
+    CONSTRAINT CK_custom_request_items_content CHECK (text_content IS NOT NULL OR image_url IS NOT NULL),
+    CONSTRAINT CK_custom_request_items_embroidery CHECK (custom_type <> 'embroidery' OR image_url IS NULL),
+    CONSTRAINT CK_custom_request_items_fee CHECK (estimated_item_fee >= 0)
+);
+
+-- Status timeline of a custom request. changed_by_account_id NULL = system (expiry job).
+CREATE TABLE custom_request_histories (
+    history_id INT IDENTITY(1,1) PRIMARY KEY,
+    custom_request_id INT NOT NULL,
+    status_from VARCHAR(30) NULL,
+    status_to VARCHAR(30) NOT NULL,
+    changed_by_account_id INT NULL,
+    note NVARCHAR(1000) NULL,
+    created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+
+    CONSTRAINT FK_custom_request_histories_requests
+        FOREIGN KEY (custom_request_id) REFERENCES custom_requests(custom_request_id) ON DELETE CASCADE,
+    CONSTRAINT FK_custom_request_histories_accounts
+        FOREIGN KEY (changed_by_account_id) REFERENCES accounts(account_id)
+);
+
+CREATE INDEX IX_custom_request_histories_request
+ON custom_request_histories(custom_request_id, created_at);
+
+-- Custom fees editable by managers/admins.
+CREATE TABLE custom_fee_rules (
+    rule_id INT IDENTITY(1,1) PRIMARY KEY,
+    rule_key VARCHAR(50) NOT NULL UNIQUE,
+    rule_name NVARCHAR(100) NOT NULL,
+    fee_amount DECIMAL(15,2) NOT NULL,
+    is_active BIT NOT NULL DEFAULT 1,
+    updated_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+
+    CONSTRAINT CK_custom_fee_rules_key CHECK (rule_key IN (
+        'print_text', 'print_image', 'print_text_image', 'embroidery_text', 'surcharge_back_center'
+    )),
+    CONSTRAINT CK_custom_fee_rules_fee CHECK (fee_amount >= 0)
+);
+
+INSERT INTO custom_fee_rules (rule_key, rule_name, fee_amount) VALUES
+    ('print_text',            N'In chữ',              30000),
+    ('print_image',           N'In hình',             50000),
+    ('print_text_image',      N'In hình + chữ',       60000),
+    ('embroidery_text',       N'Thêu chữ',            80000),
+    ('surcharge_back_center', N'Phụ thu in mặt lưng', 10000);
 
 CREATE TABLE couple_wishlists (
     wishlist_id INT IDENTITY(1,1) PRIMARY KEY,
@@ -518,6 +611,7 @@ CREATE TABLE invoice_details (
     quantity INT NOT NULL,
     unit_price DECIMAL(15,2) NOT NULL,
     line_total DECIMAL(15,2) NOT NULL,
+    custom_request_item_id INT NULL,            -- shirt of a custom request (v2)
 
     CONSTRAINT FK_invoice_details_invoices
         FOREIGN KEY (invoice_id) REFERENCES invoices(invoice_id) ON DELETE CASCADE,
@@ -527,6 +621,8 @@ CREATE TABLE invoice_details (
         FOREIGN KEY (bundle_id) REFERENCES product_bundles(bundle_id),
     CONSTRAINT FK_invoice_details_custom_requests
         FOREIGN KEY (custom_request_id) REFERENCES custom_requests(custom_request_id),
+    CONSTRAINT FK_invoice_details_custom_request_items
+        FOREIGN KEY (custom_request_item_id) REFERENCES custom_request_items(item_id),
     CONSTRAINT CK_invoice_details_target CHECK (
         (variant_id IS NOT NULL AND bundle_id IS NULL)
         OR (variant_id IS NULL AND bundle_id IS NOT NULL)
@@ -534,6 +630,14 @@ CREATE TABLE invoice_details (
     CONSTRAINT CK_invoice_details_quantity CHECK (quantity > 0),
     CONSTRAINT CK_invoice_details_price CHECK (unit_price >= 0 AND line_total >= 0)
 );
+
+CREATE INDEX IX_invoice_details_custom_request
+ON invoice_details(custom_request_id)
+WHERE custom_request_id IS NOT NULL;
+
+-- invoices is created after custom_requests, so this FK is added here.
+ALTER TABLE custom_requests ADD CONSTRAINT FK_custom_requests_invoices
+    FOREIGN KEY (invoice_id) REFERENCES invoices(invoice_id);
 
 CREATE TABLE invoice_vouchers (
     invoice_voucher_id INT IDENTITY(1,1) PRIMARY KEY,
@@ -614,7 +718,38 @@ CREATE TABLE couple_point_logs (
 );
 
 -- =====================================================================
--- 6. RETURNS AND REVIEWS - PHASE 2
+-- 6. NOTIFICATIONS (shared by all modules)
+-- =====================================================================
+
+CREATE TABLE notifications (
+    notification_id INT IDENTITY(1,1) PRIMARY KEY,
+    account_id INT NOT NULL,
+    type VARCHAR(40) NOT NULL,
+    title NVARCHAR(200) NOT NULL,
+    content NVARCHAR(500) NULL,
+    ref_type VARCHAR(30) NULL,
+    ref_id INT NULL,
+    is_read BIT NOT NULL DEFAULT 0,
+    read_at DATETIME2 NULL,
+    created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+
+    CONSTRAINT FK_notifications_accounts
+        FOREIGN KEY (account_id) REFERENCES accounts(account_id),
+    CONSTRAINT CK_notifications_type CHECK (type IN (
+        'custom_submitted', 'custom_resubmitted', 'custom_approved', 'custom_revision_required',
+        'custom_rejected', 'custom_printing', 'custom_completed', 'custom_expired', 'custom_cancelled',
+        'invoice_status', 'milestone_reward', 'system'
+    )),
+    CONSTRAINT CK_notifications_ref_type CHECK (
+        ref_type IS NULL OR ref_type IN ('custom_request', 'invoice', 'customer_voucher')
+    )
+);
+
+CREATE INDEX IX_notifications_account_read
+ON notifications(account_id, is_read, created_at DESC);
+
+-- =====================================================================
+-- 7. RETURNS AND REVIEWS - PHASE 2
 -- =====================================================================
 
 CREATE TABLE invoice_returns (

@@ -1,7 +1,11 @@
 package com.lovetee.customer.repository;
 
 import com.lovetee.customer.entity.CustomerProfile;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
@@ -16,4 +20,9 @@ public interface CustomerProfileRepository extends JpaRepository<CustomerProfile
     boolean existsByPhoneAndCustomerIdNot(String phone, Long customerId);
 
     boolean existsByEmail(String email);
+
+    /** The profile row locked until the transaction ends; serialises per-customer limits (e.g. open custom requests). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT c FROM CustomerProfile c WHERE c.customerId = :customerId")
+    Optional<CustomerProfile> findForUpdate(@Param("customerId") Long customerId);
 }

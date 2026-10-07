@@ -28,5 +28,8 @@ public class InvoiceDetailResponse {
     private String paymentMethod;
     private String note;
     private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
     private List<InvoiceItemResponse> items;
+    /** Status timeline (invoice_histories), oldest first. */
+    private List<InvoiceHistoryResponse> histories;
 }

@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -20,4 +21,12 @@ public interface CoupleRepository extends JpaRepository<Couple, Integer> {
             LIMIT 1
             """)
     Optional<Couple> findActiveCoupleOfCustomer(@Param("customerId") Integer customerId);
+
+    /** Couples the customer belongs to (owner or partner), newest first. */
+    @Query("""
+            SELECT c FROM Couple c
+            WHERE c.ownerCustomerId = :customerId OR c.partnerCustomerId = :customerId
+            ORDER BY c.coupleId DESC
+            """)
+    List<Couple> findAllOfCustomer(@Param("customerId") Integer customerId);
 }

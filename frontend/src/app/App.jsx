@@ -1,17 +1,15 @@
-import { BrowserRouter as Router } from 'react-router-dom';
+import { RouterProvider } from 'react-router-dom';
 import AuthProvider from './providers/AuthProvider';
 import CartProvider from './providers/CartProvider';
-import AppRoutes from '../routes/AppRoutes';
+import { appRouter } from '../routes/AppRoutes';
 
 function App() {
   return (
-    <Router>
-      <AuthProvider>
-        <CartProvider>
-          <AppRoutes />
-        </CartProvider>
-      </AuthProvider>
-    </Router>
+    <AuthProvider>
+      <CartProvider>
+        <RouterProvider router={appRouter} />
+      </CartProvider>
+    </AuthProvider>
   );
 }
 

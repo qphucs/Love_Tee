@@ -28,18 +28,17 @@ public class CheckoutService {
     private final CartService cartService;
     private final VoucherService voucherService;
     private final CustomerProfileRepository customerProfileRepository;
+    private final ShippingFeePolicy shippingFeePolicy;
 
     public CheckoutPreviewResponse previewCheckout(Long customerId, CheckoutPreviewRequest request) {
         CartResponse cart = cartService.getCart(customerId);
         BigDecimal subtotal = cart.getSubtotalAmount() != null ? cart.getSubtotalAmount() : BigDecimal.ZERO;
         BigDecimal customizationFee = BigDecimal.ZERO;
 
-        // Shipping fee calculation (Free ship if subtotal >= 499,000 VND)
+        // Shipping fee: shared rule with invoice creation (free from lovetee.custom.shipping.free-threshold)
         BigDecimal shippingFee = request != null && request.getShippingFee() != null
                 ? request.getShippingFee()
-                : (subtotal.compareTo(new BigDecimal("499000")) >= 0 && subtotal.compareTo(BigDecimal.ZERO) > 0
-                    ? BigDecimal.ZERO
-                    : new BigDecimal("30000"));
+                : shippingFeePolicy.calculate(subtotal);
 
         List<AppliedVoucherResponse> appliedVouchers = applyVouchers(
                 customerId,

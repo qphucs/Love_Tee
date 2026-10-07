@@ -36,8 +36,17 @@ export const adminCategoryApi = {
     data(apiClient.put(`/admin/categories/${categoryId}/status`, { isActive })),
 };
 
+export const adminInvoiceApi = {
+  /** params: keyword, customerPhone, invoiceStatus, paymentStatus, invoiceChannel, fromDate, toDate, page, size */
+  getInvoices: (params) => data(apiClient.get('/admin/invoices', { params })),
+  /** { invoice, customer, allowedNextStatuses } */
+  getInvoice: (invoiceId) => data(apiClient.get('/admin/invoices/' + invoiceId)),
+  updateStatus: (invoiceId, invoiceStatus, note) =>
+    data(apiClient.put('/admin/invoices/' + invoiceId + '/status', { invoiceStatus, note })),
+};
+
 export const adminStoreApi = {
   getActiveStores: () => data(apiClient.get('/admin/stores')),
 };
 
-export default { adminProductApi, adminCategoryApi, adminStoreApi };
+export default { adminProductApi, adminCategoryApi, adminInvoiceApi, adminStoreApi };
