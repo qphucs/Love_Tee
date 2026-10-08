@@ -33,7 +33,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * Voucher administration (manager / admin write, POS staff read). No hard delete: switch a voucher off instead.
+ * Voucher administration (admin only). No hard delete: switch a voucher off instead.
  * Once a voucher has been used or issued to a customer its code, type, value, couple-only flag and start date are
  * locked; only the title, end date, limits, public flag and on/off may change.
  */

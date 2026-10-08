@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-/** Milestone gifts handed over by the shop. Reads: admin area; fulfil: manager and admin (SecurityConfig). */
+/** Milestone gifts handed over by the shop (admin only). */
 @RestController
 @RequestMapping("/api/v1/admin/couple-milestone-rewards")
 @RequiredArgsConstructor

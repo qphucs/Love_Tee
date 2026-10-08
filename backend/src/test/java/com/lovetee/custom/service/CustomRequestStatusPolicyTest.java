@@ -95,34 +95,34 @@ class CustomRequestStatusPolicyTest {
     }
 
     @Nested
-    class StaffActions {
+    class AdminActions {
 
         @Test
         void submittedCanBeReviewedApprovedSentBackOrRejected() {
-            assertThat(CustomRequestStatusPolicy.allowedActions(ctx(CustomRequestStatus.SUBMITTED), Actor.STAFF))
+            assertThat(CustomRequestStatusPolicy.allowedActions(ctx(CustomRequestStatus.SUBMITTED), Actor.ADMIN))
                     .containsExactly(Action.START_REVIEW, Action.APPROVE, Action.REQUEST_REVISION, Action.REJECT);
         }
 
         @Test
         void reviewingCannotBeReviewedAgain() {
-            assertThat(CustomRequestStatusPolicy.allowedActions(ctx(CustomRequestStatus.REVIEWING), Actor.STAFF))
+            assertThat(CustomRequestStatusPolicy.allowedActions(ctx(CustomRequestStatus.REVIEWING), Actor.ADMIN))
                     .containsExactly(Action.APPROVE, Action.REQUEST_REVISION, Action.REJECT);
         }
 
         @Test
         void printingNeedsAConfirmedInvoice() {
-            assertThat(CustomRequestStatusPolicy.allowedActions(approved(null, VALID_QUOTE), Actor.STAFF)).isEmpty();
-            assertThat(CustomRequestStatusPolicy.allowedActions(approved("pending", VALID_QUOTE), Actor.STAFF)).isEmpty();
-            assertThat(CustomRequestStatusPolicy.allowedActions(approved("cancelled", VALID_QUOTE), Actor.STAFF)).isEmpty();
+            assertThat(CustomRequestStatusPolicy.allowedActions(approved(null, VALID_QUOTE), Actor.ADMIN)).isEmpty();
+            assertThat(CustomRequestStatusPolicy.allowedActions(approved("pending", VALID_QUOTE), Actor.ADMIN)).isEmpty();
+            assertThat(CustomRequestStatusPolicy.allowedActions(approved("cancelled", VALID_QUOTE), Actor.ADMIN)).isEmpty();
             for (String status : List.of("confirmed", "processing", "shipping", "completed")) {
-                assertThat(CustomRequestStatusPolicy.allowedActions(approved(status, EXPIRED_QUOTE), Actor.STAFF))
+                assertThat(CustomRequestStatusPolicy.allowedActions(approved(status, EXPIRED_QUOTE), Actor.ADMIN))
                         .as("invoice %s", status).containsExactly(Action.START_PRINTING);
             }
         }
 
         @Test
         void printingCanBeCompleted() {
-            assertThat(CustomRequestStatusPolicy.allowedActions(ctx(CustomRequestStatus.PRINTING), Actor.STAFF))
+            assertThat(CustomRequestStatusPolicy.allowedActions(ctx(CustomRequestStatus.PRINTING), Actor.ADMIN))
                     .containsExactly(Action.COMPLETE);
         }
 
@@ -130,14 +130,7 @@ class CustomRequestStatusPolicyTest {
         @EnumSource(value = CustomRequestStatus.class,
                 names = {"REVISION_REQUIRED", "EXPIRED", "REJECTED", "COMPLETED", "CANCELLED"})
         void waitingForCustomerOrFinalAllowsNothing(CustomRequestStatus status) {
-            assertThat(CustomRequestStatusPolicy.allowedActions(ctx(status), Actor.STAFF)).isEmpty();
-        }
-
-        @ParameterizedTest
-        @EnumSource(CustomRequestStatus.class)
-        void posStaffCanOnlyRead(CustomRequestStatus status) {
-            assertThat(CustomRequestStatusPolicy.allowedActions(ctx(status), Actor.VIEW_ONLY_STAFF)).isEmpty();
-            assertThat(CustomRequestStatusPolicy.allowedActions(approved("confirmed", VALID_QUOTE), Actor.VIEW_ONLY_STAFF)).isEmpty();
+            assertThat(CustomRequestStatusPolicy.allowedActions(ctx(status), Actor.ADMIN)).isEmpty();
         }
     }
 

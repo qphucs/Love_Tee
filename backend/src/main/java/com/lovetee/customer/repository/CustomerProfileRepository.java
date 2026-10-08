@@ -16,6 +16,8 @@ public interface CustomerProfileRepository extends JpaRepository<CustomerProfile
 
     Optional<CustomerProfile> findByAccountId(Integer accountId);
 
+    List<CustomerProfile> findByAccountIdIn(java.util.Collection<Integer> accountIds);
+
     boolean existsByPhone(String phone);
 
     /** customer_profiles.phone is unique when not null (UX_customer_profiles_phone_not_null). */
@@ -27,6 +29,16 @@ public interface CustomerProfileRepository extends JpaRepository<CustomerProfile
             WHERE LOWER(c.fullName) LIKE :pattern OR c.phone LIKE :pattern OR LOWER(c.customerCode) LIKE :pattern
             """)
     List<Long> findIdsMatching(@Param("pattern") String pattern);
+
+    /** Customers whose name, phone or customer code contains the pattern (null = all), deleted ones excluded. */
+    @Query("""
+            SELECT c FROM CustomerProfile c
+            WHERE c.deletedAt IS NULL
+              AND (:pattern IS NULL OR LOWER(c.fullName) LIKE :pattern OR c.phone LIKE :pattern
+                   OR LOWER(c.customerCode) LIKE :pattern)
+            """)
+    org.springframework.data.domain.Page<CustomerProfile> search(@Param("pattern") String pattern,
+                                                                 org.springframework.data.domain.Pageable pageable);
 
     boolean existsByPhoneAndCustomerIdNot(String phone, Long customerId);
 

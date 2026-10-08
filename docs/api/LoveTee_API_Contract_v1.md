@@ -50,9 +50,20 @@ Authorization: Bearer <access_token>
 Role    Ý nghĩa
 GUEST   Chưa đăng nhập
 CUSTOMER    Khách hàng
-POS_STAFF   Nhân viên bán tại quầy
-MANAGER Quản lý
+STAFF   Nhân viên cửa hàng (bán tại quầy, hóa đơn, kho và khách hàng của cửa hàng mình)
 ADMIN   Quản trị hệ thống
+
+1.5.1. Ma trận quyền (nguồn sự thật: SecurityConfig + kiểm tra phạm vi trong service)
+Chức năng   customer    staff   admin
+Giao diện mua sắm (trang chủ, giỏ, Love Day...)  có  KHÔNG (tự chuyển về /staff/pos)   giữ như cũ
+Bán hàng tại quầy (POS), mở/đóng ca    không   có (cửa hàng của mình)  có (cần hồ sơ nhân viên gắn cửa hàng)
+Hóa đơn    đơn của mình    xem + xử lý đơn online, hóa đơn POS của cửa hàng mình; không hoàn tiền    toàn quyền, kể cả hoàn tiền
+Kho hàng    không   xem + nhập/điều chỉnh tại cửa hàng mình    toàn quyền, mọi cửa hàng
+Khách hàng  không   tìm, xem, tạo mới, sửa tên/SĐT  toàn quyền, kể cả khóa
+Sản phẩm, danh mục, giá    không   chỉ xem (qua POS và kho)    có
+Voucher, Love Milestone, Custom, nhân viên, cài đặt, tổng quan  không   KHÔNG   có
+API: /api/v1/admin/** chỉ ADMIN; /api/v1/pos/** và /api/v1/staff/** STAFF, ADMIN; cart/checkout/me/couples/vouchers... chỉ CUSTOMER.
+Token cấp cho vai trò cũ (manager / pos_staff) hoặc trước khi đổi vai trò bị từ chối (401): đăng nhập lại.
 
 1.6. Trạng thái quan trọng
 Nhóm    Giá trị
@@ -128,7 +139,7 @@ JSON
 }
 2.3. Lấy thông tin tài khoản hiện tại
 GET /me
-Role: CUSTOMER, POS_STAFF, MANAGER, ADMIN
+Role: CUSTOMER, STAFF, ADMIN
 Response:
 
 JSON
@@ -166,7 +177,7 @@ JSON
 }
 2.5. Đổi mật khẩu
 PUT /me/password
-Role: CUSTOMER, POS_STAFF, MANAGER, ADMIN
+Role: CUSTOMER, STAFF, ADMIN
 Request:
 
 JSON
@@ -184,7 +195,7 @@ JSON
 }
 2.7. Đăng xuất
 POST /auth/logout
-Role: CUSTOMER, POS_STAFF, MANAGER, ADMIN
+Role: CUSTOMER, STAFF, ADMIN
 
 Customer Address APIs
 Bảng liên quan: customer_addresses
@@ -492,7 +503,7 @@ JSON
 }
 7.2. Tạo giao dịch chuyển khoản thủ công
 POST /payment-transactions/bank-transfer
-Role: CUSTOMER, POS_STAFF, MANAGER, ADMIN
+Role: CUSTOMER, STAFF, ADMIN
 Request:
 
 JSON
@@ -503,39 +514,9 @@ JSON
   "transactionNote": "Khách chuyển khoản tại quầy"
 }
 7.3. POS thu tiền nhiều hình thức
-POST /pos/invoices/{invoiceId}/payments
-Role: POS_STAFF, MANAGER, ADMIN
-Request:
+Không còn endpoint riêng: các khoản thanh toán gửi cùng lúc tạo hóa đơn tại quầy (POST /pos/invoices, mục 15.6),
+tổng phải bằng đúng số tiền phải trả; tiền mặt có cashGiven, backend tính changeAmount.
 
-JSON
-{
-  "payments": [
-    {
-      "paymentMethod": "cash",
-      "amount": 200000,
-      "cashGiven": 200000,
-      "changeAmount": 0
-    },
-    {
-      "paymentMethod": "bank_transfer",
-      "amount": 300000,
-      "providerTransactionId": "QR-TRANSFER-001"
-    }
-  ]
-}
-Response:
-
-JSON
-{
-  "success": true,
-  "message": "Payment recorded",
-  "data": {
-    "invoiceId": 1,
-    "grandTotal": 500000,
-    "paidAmount": 500000,
-    "paymentStatus": "paid"
-  }
-}
 Logic backend:
 
 Tạo nhiều dòng trong payment_transactions.
@@ -550,7 +531,7 @@ Nếu tổng thanh toán thành công >= grand_total: payment_status = paid.
 
 7.4. Cập nhật trạng thái giao dịch
 PUT /payment-transactions/{paymentTransactionId}/status
-Role: MANAGER, ADMIN
+Role: ADMIN
 Request:
 
 JSON
@@ -595,7 +576,7 @@ Role: CUSTOMER
 
 8.3. Chi tiết yêu cầu custom
 GET /custom-requests/{customRequestId}
-Role: CUSTOMER, POS_STAFF, MANAGER, ADMIN
+Role: CUSTOMER, STAFF, ADMIN
 Rule:
 
 Customer chỉ xem request của mình.
@@ -701,7 +682,7 @@ Bảng liên quan: invoices, customer_profiles, custom_requests, couples
 
 11.1. Tổng quan dashboard
 GET /admin/dashboard/summary
-Role: MANAGER, ADMIN
+Role: ADMIN
 Query:
 ?fromDate=2026-09-01&toDate=2026-09-30
 Response:
@@ -720,18 +701,18 @@ JSON
 }
 11.2. Doanh thu theo ngày
 GET /admin/dashboard/revenue-chart
-Role: MANAGER, ADMIN
+Role: ADMIN
 
 Admin Product APIs
 Bảng liên quan: categories, products, product_images, product_variants, store_inventories
 
 12.1. Admin danh sách sản phẩm
 GET /admin/products
-Role: MANAGER, ADMIN
+Role: ADMIN
 
 12.2. Thêm sản phẩm
 POST /admin/products
-Role: MANAGER, ADMIN
+Role: ADMIN
 Request:
 
 JSON
@@ -746,20 +727,20 @@ JSON
 }
 12.3. Sửa sản phẩm
 PUT /admin/products/{productId}
-Role: MANAGER, ADMIN
+Role: ADMIN
 
 12.4. Ẩn/xóa mềm sản phẩm
 DELETE /admin/products/{productId}
-Role: MANAGER, ADMIN
+Role: ADMIN
 
 12.5. Thêm ảnh sản phẩm
 POST /admin/products/{productId}/images
-Role: MANAGER, ADMIN
+Role: ADMIN
 Content-Type: multipart/form-data
 
 12.6. Thêm biến thể sản phẩm
 POST /admin/products/{productId}/variants
-Role: MANAGER, ADMIN
+Role: ADMIN
 Request:
 
 JSON
@@ -775,11 +756,11 @@ JSON
 }
 12.7. Sửa biến thể
 PUT /admin/product-variants/{variantId}
-Role: MANAGER, ADMIN
+Role: ADMIN
 
 12.8. Cập nhật tồn kho
 PUT /admin/inventories
-Role: MANAGER, ADMIN
+Role: ADMIN
 Request:
 
 JSON
@@ -793,7 +774,7 @@ Admin Category APIs
 
 13.1. Thêm danh mục
 POST /admin/categories
-Role: MANAGER, ADMIN
+Role: ADMIN
 Request:
 
 JSON
@@ -805,18 +786,19 @@ JSON
 }
 13.2. Sửa danh mục
 PUT /admin/categories/{categoryId}
-Role: MANAGER, ADMIN
+Role: ADMIN
 
 13.3. Xóa/ẩn danh mục
 DELETE /admin/categories/{categoryId}
-Role: MANAGER, ADMIN
+Role: ADMIN
 
 Admin Invoice APIs
 Bảng liên quan: invoices, invoice_details, invoice_histories, payment_transactions
 
 14.1. Danh sách hóa đơn
-GET /admin/invoices
-Role: POS_STAFF, MANAGER, ADMIN
+GET /admin/invoices (ADMIN: mọi hóa đơn, lọc thêm storeId)
+GET /staff/invoices (STAFF: đơn online + hóa đơn POS của cửa hàng mình; ADMIN cũng gọi được)
+Role: STAFF, ADMIN
 Query:
 Query   Ví dụ
 keyword INV2026
@@ -828,22 +810,31 @@ fromDate    2026-09-01
 toDate  2026-09-30
 
 14.2. Chi tiết hóa đơn
-GET /admin/invoices/{invoiceId}
-Role: POS_STAFF, MANAGER, ADMIN
+GET /admin/invoices/{invoiceId} | GET /staff/invoices/{invoiceId}
+Role: STAFF, ADMIN
+Response: invoice (dòng hàng, người mua, người nhận, vận đơn, lịch sử kèm updatedByName), customer, store, seller, shiftId,
+vouchers, payments, allowedNextStatuses [{ code, label, needsShipment, needsReason }]. Ngoài phạm vi → 404.
 
 14.3. Cập nhật trạng thái hóa đơn
-PUT /admin/invoices/{invoiceId}/status
-Role: POS_STAFF, MANAGER, ADMIN
+PUT /admin/invoices/{invoiceId}/status | PUT /staff/invoices/{invoiceId}/status
+Role: STAFF, ADMIN
+Đơn online: pending → confirmed (trừ kho tổng, stock_movements online_sale) → processing → shipping (bắt buộc carrierName,
+trackingCode) → completed. Hủy chỉ khi pending/confirmed, bắt buộc note; đơn đã xác nhận được hoàn kho (cancel_restore)
+và trả voucher còn hạn. Hoàn tiền completed → refunded: CHỈ ADMIN (staff gọi → 403), bắt buộc note. Hóa đơn POS không có
+bước xử lý nào cho staff. Mỗi lần đổi đều ghi invoice_histories.updated_by_account_id.
 Request:
 
 JSON
 {
-  "invoiceStatus": "confirmed",
-  "note": "Đã xác nhận với khách"
+  "invoiceStatus": "shipping",
+  "note": null,
+  "carrierName": "GHN",
+  "trackingCode": "GHN123456"
 }
 14.4. Cập nhật thông tin vận chuyển
+(Không còn endpoint riêng: nhập carrierName / trackingCode khi chuyển sang shipping, mục 14.3.)
 PUT /admin/invoices/{invoiceId}/shipping
-Role: POS_STAFF, MANAGER, ADMIN
+Role: STAFF, ADMIN
 Request:
 
 JSON
@@ -852,81 +843,81 @@ JSON
   "carrierName": "GHN",
   "trackingCode": "GHN123456"
 }
-POS APIs
-Bảng liên quan: stores, staff_profiles, pos_shifts, invoices, invoice_details, payment_transactions
+Store counter APIs (khu nhân viên /staff)
+Bảng liên quan: stores, staff_profiles, pos_shifts, invoices, invoice_details, invoice_vouchers, payment_transactions,
+invoice_histories, store_inventories, stock_movements, customer_profiles
+Cửa hàng luôn lấy từ staff_profiles của người đăng nhập, không nhận storeId từ client (staff gửi storeId khác → 403).
 
-15.1. Mở ca bán hàng
+15.1. Ca hiện tại
+GET /pos/shifts/current
+Role: STAFF, ADMIN (ADMIN cần hồ sơ nhân viên gắn cửa hàng)
+Response: null hoặc { shiftId, storeName, staffName, openedAt, initialCash, cashSales, expectedCash, invoiceCount, totalSales, payments }
+
+15.2. Mở ca
 POST /pos/shifts/open
-Role: POS_STAFF, MANAGER, ADMIN
-Request:
+Role: STAFF, ADMIN
+Request: { "initialCash": 1000000 }   (mỗi nhân viên chỉ 1 ca đang mở, UX_pos_shifts_staff_open)
 
-JSON
-{
-  "storeId": 1,
-  "initialCash": 1000000,
-  "note": "Ca sáng"
-}
-15.2. Đóng ca bán hàng
+15.3. Đóng ca
 PUT /pos/shifts/{shiftId}/close
-Role: POS_STAFF, MANAGER, ADMIN
-Request:
+Role: STAFF, ADMIN (ca của chính mình)
+Request: { "actualCash": 1200000, "note": "Đủ tiền" }
+Response: expectedCash = initialCash + tiền mặt thu trong ca, difference = actualCash - expectedCash. Ca đã đóng không bán tiếp.
 
-JSON
-{
-  "actualCash": 3500000,
-  "note": "Đóng ca"
-}
-15.3. Tạo hóa đơn tại quầy
+15.4. Sản phẩm và tồn kho tại cửa hàng
+GET /pos/products?keyword=   (tên, SKU, mã vạch; sản phẩm/biến thể đang bán)
+GET /pos/variants/lookup?code=ATTY-M-W   (máy quét: SKU hoặc mã vạch chính xác)
+
+15.5. Tính tiền giỏ tại quầy
+POST /pos/quote
+Request: { "customerId": 30, "items": [{ "variantId": 1, "quantity": 2 }], "voucherCodes": ["LOVE10"] }
+Response: lines (giá lấy từ DB), subtotal, discount, total, appliedVouchers, rejectedVouchers. Voucher cần chọn khách.
+
+15.6. Thanh toán (tạo hóa đơn tại quầy)
 POST /pos/invoices
-Role: POS_STAFF, MANAGER, ADMIN
+Role: STAFF, ADMIN
 Request:
 
 JSON
 {
-  "shiftId": 1,
-  "storeId": 1,
-  "customerPhone": "0912345678",
-  "buyerName": "Nguyễn Văn A",
-  "buyerPhone": "0912345678",
-  "items": [
-    {
-      "variantId": 1,
-      "quantity": 1
-    }
-  ],
+  "customerId": 30,
+  "items": [{ "variantId": 1, "quantity": 2 }],
   "voucherCodes": [],
-  "note": "Khách mua tại quầy"
+  "payments": [
+    { "method": "cash", "amount": 200000, "cashGiven": 500000 },
+    { "method": "bank_transfer", "amount": 300000, "note": "QR-001" }
+  ]
 }
-Response:
+Một transaction: invoice (pos, completed, paid, store_id, seller_staff_id, shift_id, buyer snapshot hoặc "Khách lẻ"),
+invoice_details, payment_transactions (success), invoice_vouchers + voucher đã dùng, trừ store_inventories (khóa dòng,
+thiếu hàng → 409 và không tạo gì) + stock_movements pos_sale, invoice_histories. Phương thức: cash, bank_transfer, card_pos;
+tổng phải bằng đúng số phải trả. Response: chi tiết hóa đơn như 14.2 (để in hóa đơn 80mm).
 
-JSON
-{
-  "success": true,
-  "message": "Create POS invoice successfully",
-  "data": {
-    "invoiceId": 10,
-    "invoiceCode": "POS202609270001",
-    "grandTotal": 500000,
-    "paymentStatus": "unpaid"
-  }
-}
-15.4. Tìm khách bằng số điện thoại
-GET /pos/customers/search
-Role: POS_STAFF, MANAGER, ADMIN
-Query:
-?phone=0912345678
+15.7. Kho của cửa hàng
+GET /staff/inventory?filter=all|low|out&keyword=&page=&size=&storeId=(ADMIN)
+POST /staff/inventory/import   { "variantId": 1, "quantity": 10, "reason": "Nhập từ kho tổng", "shelfLocation": "A1" }
+POST /staff/inventory/adjust   { "variantId": 1, "actualQuantity": 18, "reason": "Kiểm kê" }   (lý do bắt buộc)
+GET /staff/inventory/{variantId}/movements?page=
+Role: STAFF, ADMIN. low = còn 1–5, out = 0. Không cho tồn âm; mọi thay đổi ghi stock_movements.
+
+15.8. Khách hàng
+GET /staff/customers?keyword=   (tên, SĐT, mã khách)
+GET /staff/customers/{customerId}   (thông tin, điểm, hóa đơn trong phạm vi người xem)
+POST /staff/customers   { "fullName": "Khách Mới", "phone": "0911222333", "email": null, "gender": null }   (account_id NULL)
+PUT /staff/customers/{customerId}   { "fullName": "...", "phone": "..." }   (SĐT không trùng)
+Role: STAFF, ADMIN. Không có khóa/xóa (chỉ ADMIN, mục 17.3).
 
 Admin Custom Request APIs
 
 16.1. Danh sách yêu cầu custom
 GET /admin/custom-requests
-Role: POS_STAFF, MANAGER, ADMIN
+Role: STAFF, ADMIN
 Query:
 ?status=submitted&page=0&size=20
 
 16.2. Cập nhật trạng thái custom
 PUT /admin/custom-requests/{customRequestId}/status
-Role: MANAGER, ADMIN
+Role: ADMIN
 Request:
 
 JSON
@@ -938,18 +929,19 @@ JSON
 Admin Customer APIs
 
 17.1. Danh sách khách hàng
-GET /admin/customers
-Role: MANAGER, ADMIN
+GET /admin/customers   (cùng service với /staff/customers, mục 15.8)
+Role: ADMIN
 Query:
 ?keyword=nguyen&status=active&page=0&size=20
 
 17.2. Chi tiết khách hàng
 GET /admin/customers/{customerId}
-Role: MANAGER, ADMIN
+Role: ADMIN
 
-17.3. Khóa/mở khách hàng
+17.3. Khóa/mở khách hàng (đồng bộ accounts.status)
+PUT /admin/customers/{customerId}/status   { "status": "blocked" | "active" }
 PUT /admin/customers/{customerId}/status
-Role: MANAGER, ADMIN
+Role: ADMIN
 Request:
 
 JSON
@@ -990,11 +982,11 @@ Admin Voucher APIs
 
 19.1. Danh sách voucher
 GET /admin/vouchers
-Role: MANAGER, ADMIN
+Role: ADMIN
 
 19.2. Tạo voucher
 POST /admin/vouchers
-Role: MANAGER, ADMIN
+Role: ADMIN
 Request:
 
 JSON
@@ -1013,11 +1005,11 @@ JSON
 }
 19.3. Sửa voucher
 PUT /admin/vouchers/{voucherId}
-Role: MANAGER, ADMIN
+Role: ADMIN
 
 19.4. Bật/tắt voucher
 PUT /admin/vouchers/{voucherId}/status
-Role: MANAGER, ADMIN
+Role: ADMIN
 Request:
 
 JSON
@@ -1028,11 +1020,11 @@ Admin Milestone APIs
 
 20.1. Danh sách milestone
 GET /admin/milestones
-Role: MANAGER, ADMIN
+Role: ADMIN
 
 20.2. Tạo milestone
 POST /admin/milestones
-Role: MANAGER, ADMIN
+Role: ADMIN
 Request:
 
 JSON
@@ -1046,18 +1038,18 @@ JSON
 }
 20.3. Sửa milestone
 PUT /admin/milestones/{milestoneId}
-Role: MANAGER, ADMIN
+Role: ADMIN
 
 20.4. Bật/tắt milestone
 PUT /admin/milestones/{milestoneId}/status
-Role: MANAGER, ADMIN
+Role: ADMIN
 
 File Upload APIs
 Dùng cho ảnh sản phẩm, ảnh custom request.
 
 21.1. Upload file chung
 POST /files/upload
-Role: CUSTOMER, POS_STAFF, MANAGER, ADMIN
+Role: CUSTOMER, STAFF, ADMIN
 Content-Type: multipart/form-data
 Fields:
 Field   Bắt buộc
@@ -1159,6 +1151,11 @@ Frontend page   API cần dùng
 /admin/products GET/POST/PUT/DELETE /admin/products, variants, inventories
 /admin/orders   GET /admin/invoices, GET /admin/invoices/{id}, PUT /admin/invoices/{id}/status
 /admin/custom   GET /admin/custom-requests, PUT /admin/custom-requests/{id}/status
-/admin/customers    GET /admin/customers, GET /admin/customers/{id}
+/admin/customers    GET /admin/customers, GET /admin/customers/{id}, PUT /admin/customers/{id}/status
+/admin/inventory    GET /staff/inventory?storeId=, POST /staff/inventory/import, /adjust, GET .../movements
+/staff/pos  GET /pos/shifts/current, POST /pos/shifts/open, PUT /pos/shifts/{id}/close, GET /pos/products, GET /pos/variants/lookup, POST /pos/quote, POST /pos/invoices
+/staff/invoices GET /staff/invoices, GET /staff/invoices/{id}, PUT /staff/invoices/{id}/status
+/staff/inventory    GET /staff/inventory, POST /staff/inventory/import, POST /staff/inventory/adjust, GET /staff/inventory/{variantId}/movements
+/staff/customers    GET/POST /staff/customers, GET/PUT /staff/customers/{id}
 /admin/vouchers GET/POST/PUT /admin/vouchers
 /admin/milestones   GET/POST/PUT /admin/milestones

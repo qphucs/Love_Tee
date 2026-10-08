@@ -259,15 +259,16 @@ public class CustomRequestService {
         if (user.isCustomer()) {
             return CustomRequestStatusPolicy.Actor.CUSTOMER;
         }
-        return Roles.ADMIN.equals(user.role()) || Roles.MANAGER.equals(user.role())
-                ? CustomRequestStatusPolicy.Actor.STAFF
-                : CustomRequestStatusPolicy.Actor.VIEW_ONLY_STAFF;
+        if (Roles.isAdmin(user.role())) {
+            return CustomRequestStatusPolicy.Actor.ADMIN;
+        }
+        throw new ForbiddenException("Bạn không có quyền xem yêu cầu custom");
     }
 
     private CustomRequest findVisibleRequest(AuthenticatedUser user, Long customRequestId) {
         Optional<CustomRequest> request = user.isCustomer()
                 ? customRequestRepository.findByCustomRequestIdAndCustomerId(customRequestId, user.customerId())
-                : Roles.isAdminArea(user.role()) ? customRequestRepository.findById(customRequestId) : Optional.empty();
+                : Roles.isAdmin(user.role()) ? customRequestRepository.findById(customRequestId) : Optional.empty();
         // Someone else's request is reported exactly like a missing one.
         return request.orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy yêu cầu custom"));
     }

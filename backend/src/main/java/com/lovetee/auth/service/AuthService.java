@@ -77,8 +77,9 @@ public class AuthService {
     }
 
     public AuthResponse refreshToken(RefreshTokenRequest request) {
+        // a refresh token of an old role (e.g. issued before migration 004) cannot renew the session
         Account account = jwtService.parseRefreshToken(request.getRefreshToken())
-                .flatMap(accountRepository::findById)
+                .flatMap(subject -> accountRepository.findById(subject.accountId()).filter(subject::matches))
                 .orElseThrow(() -> new UnauthorizedException("Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại"));
         ensureCanSignIn(account);
         return buildAuthResponse(account);

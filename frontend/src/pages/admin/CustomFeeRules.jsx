@@ -27,7 +27,7 @@ const validate = (draft) => {
   return errors;
 };
 
-/** /admin/custom/fee-rules — custom fee table (6.2), admin and manager. */
+/** /admin/custom/fee-rules — custom fee table (6.2), admin. */
 const CustomFeeRules = () => {
   const [rules, setRules] = useState([]);
   const [loading, setLoading] = useState(true);

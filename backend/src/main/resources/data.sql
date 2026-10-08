@@ -1,12 +1,16 @@
 -- Dữ liệu mẫu khởi tạo (Idempotent: Không bị lỗi khi chạy nhiều lần)
 -- Mật khẩu mặc định của tài khoản mẫu: '123456' (BCrypt, đã kiểm chứng bằng BCryptPasswordEncoder.matches)
--- Tài khoản mẫu: admin@lovetee.com (admin), manager@lovetee.com (manager), pos1@lovetee.com (pos_staff),
+-- Ba vai trò (accounts.role): customer, staff, admin. Cấu trúc v4 (migration 004_roles.sql) mới có vai trò staff
+-- và bảng stock_movements; các lệnh cần v4 được chặn bằng OBJECT_ID('dbo.stock_movements') IS NOT NULL.
+-- Tài khoản mẫu: admin@lovetee.com (admin), manager@lovetee.com (admin, có hồ sơ nhân viên ở cửa hàng 1),
+--                pos1@lovetee.com (staff, cửa hàng 1 ST-HN-01), pos2@lovetee.com (staff, cửa hàng 2 ST-HCM-01),
 --                cus1@gmail.com, cus2@gmail.com (customer, cặp "Anh & Hiền"),
 --                love.minh / love.lan / love.khoa / love.tuan / love.vy @lovetee.demo (customer, xem mục Love Day)
 
 IF NOT EXISTS (SELECT 1 FROM accounts WHERE email = 'admin@lovetee.com') INSERT INTO accounts (email, password_hash, role, status) VALUES ('admin@lovetee.com', '$2a$10$BKn17iswV8XnaQjow0.lP.AQPAuz/LGhBcK8PItScdwbxIkxCcSGK', 'admin', 'active');
-IF NOT EXISTS (SELECT 1 FROM accounts WHERE email = 'manager@lovetee.com') INSERT INTO accounts (email, password_hash, role, status) VALUES ('manager@lovetee.com', '$2a$10$BKn17iswV8XnaQjow0.lP.AQPAuz/LGhBcK8PItScdwbxIkxCcSGK', 'manager', 'active');
-IF NOT EXISTS (SELECT 1 FROM accounts WHERE email = 'pos1@lovetee.com') INSERT INTO accounts (email, password_hash, role, status) VALUES ('pos1@lovetee.com', '$2a$10$BKn17iswV8XnaQjow0.lP.AQPAuz/LGhBcK8PItScdwbxIkxCcSGK', 'pos_staff', 'active');
+IF NOT EXISTS (SELECT 1 FROM accounts WHERE email = 'manager@lovetee.com') INSERT INTO accounts (email, password_hash, role, status) VALUES ('manager@lovetee.com', '$2a$10$BKn17iswV8XnaQjow0.lP.AQPAuz/LGhBcK8PItScdwbxIkxCcSGK', 'admin', 'active');
+IF OBJECT_ID('dbo.stock_movements') IS NOT NULL AND NOT EXISTS (SELECT 1 FROM accounts WHERE email = 'pos1@lovetee.com') INSERT INTO accounts (email, password_hash, role, status) VALUES ('pos1@lovetee.com', '$2a$10$BKn17iswV8XnaQjow0.lP.AQPAuz/LGhBcK8PItScdwbxIkxCcSGK', 'staff', 'active');
+IF OBJECT_ID('dbo.stock_movements') IS NOT NULL AND NOT EXISTS (SELECT 1 FROM accounts WHERE email = 'pos2@lovetee.com') INSERT INTO accounts (email, password_hash, role, status) VALUES ('pos2@lovetee.com', '$2a$10$BKn17iswV8XnaQjow0.lP.AQPAuz/LGhBcK8PItScdwbxIkxCcSGK', 'staff', 'active');
 IF NOT EXISTS (SELECT 1 FROM accounts WHERE email = 'cus1@gmail.com') INSERT INTO accounts (email, password_hash, role, status) VALUES ('cus1@gmail.com', '$2a$10$BKn17iswV8XnaQjow0.lP.AQPAuz/LGhBcK8PItScdwbxIkxCcSGK', 'customer', 'active');
 IF NOT EXISTS (SELECT 1 FROM accounts WHERE email = 'cus2@gmail.com') INSERT INTO accounts (email, password_hash, role, status) VALUES ('cus2@gmail.com', '$2a$10$BKn17iswV8XnaQjow0.lP.AQPAuz/LGhBcK8PItScdwbxIkxCcSGK', 'customer', 'active');
 
@@ -16,9 +20,11 @@ UPDATE accounts SET password_hash = '$2a$10$BKn17iswV8XnaQjow0.lP.AQPAuz/LGhBcK8
 
 IF NOT EXISTS (SELECT 1 FROM stores WHERE store_code = 'ST-HN-01') INSERT INTO stores (store_name, store_code, phone, address, is_warehouse) VALUES (N'LoveTee Flagship Store', 'ST-HN-01', '0123456789', N'123 Cầu Giấy, Hà Nội', 0);
 IF NOT EXISTS (SELECT 1 FROM stores WHERE store_code = 'WH-HN-01') INSERT INTO stores (store_name, store_code, phone, address, is_warehouse) VALUES (N'Kho Trung Tâm HN', 'WH-HN-01', '0123456780', N'KCN Từ Liêm, Hà Nội', 1);
+IF NOT EXISTS (SELECT 1 FROM stores WHERE store_code = 'ST-HCM-01') INSERT INTO stores (store_name, store_code, phone, address, is_warehouse) VALUES (N'LoveTee Sài Gòn', 'ST-HCM-01', '0283456789', N'45 Nguyễn Trãi, Quận 1, TP. Hồ Chí Minh', 0);
 
 IF NOT EXISTS (SELECT 1 FROM staff_profiles WHERE staff_code = 'MGR001') INSERT INTO staff_profiles (account_id, store_id, staff_code, full_name, phone, position_name) VALUES ((SELECT account_id FROM accounts WHERE email = 'manager@lovetee.com'), (SELECT store_id FROM stores WHERE store_code = 'ST-HN-01'), 'MGR001', N'Trần Quản Lý', '0999999991', N'Store Manager');
-IF NOT EXISTS (SELECT 1 FROM staff_profiles WHERE staff_code = 'POS001') INSERT INTO staff_profiles (account_id, store_id, staff_code, full_name, phone, position_name) VALUES ((SELECT account_id FROM accounts WHERE email = 'pos1@lovetee.com'), (SELECT store_id FROM stores WHERE store_code = 'ST-HN-01'), 'POS001', N'Lê Thu Ngân', '0999999992', N'Cashier');
+IF EXISTS (SELECT 1 FROM accounts WHERE email = 'pos1@lovetee.com') AND NOT EXISTS (SELECT 1 FROM staff_profiles WHERE staff_code = 'POS001') INSERT INTO staff_profiles (account_id, store_id, staff_code, full_name, phone, position_name) VALUES ((SELECT account_id FROM accounts WHERE email = 'pos1@lovetee.com'), (SELECT store_id FROM stores WHERE store_code = 'ST-HN-01'), 'POS001', N'Lê Thu Ngân', '0999999992', N'Cashier');
+IF EXISTS (SELECT 1 FROM accounts WHERE email = 'pos2@lovetee.com') AND NOT EXISTS (SELECT 1 FROM staff_profiles WHERE staff_code = 'POS002') INSERT INTO staff_profiles (account_id, store_id, staff_code, full_name, phone, position_name) VALUES ((SELECT account_id FROM accounts WHERE email = 'pos2@lovetee.com'), (SELECT store_id FROM stores WHERE store_code = 'ST-HCM-01'), 'POS002', N'Trịnh Văn Bán', '0999999993', N'Nhân viên bán hàng');
 
 IF NOT EXISTS (SELECT 1 FROM customer_profiles WHERE customer_code = 'CUS001') INSERT INTO customer_profiles (account_id, customer_code, full_name, phone, email, gender, total_points) VALUES ((SELECT account_id FROM accounts WHERE email = 'cus1@gmail.com'), 'CUS001', N'Nguyễn Trọng Anh', '0901234567', 'cus1@gmail.com', 'male', 150);
 IF NOT EXISTS (SELECT 1 FROM customer_profiles WHERE customer_code = 'CUS002') INSERT INTO customer_profiles (account_id, customer_code, full_name, phone, email, gender, total_points) VALUES ((SELECT account_id FROM accounts WHERE email = 'cus2@gmail.com'), 'CUS002', N'Phạm Thu Hiền', '0901234568', 'cus2@gmail.com', 'female', 50);
@@ -196,6 +202,31 @@ IF NOT EXISTS (SELECT 1 FROM store_inventories WHERE variant_id = (SELECT varian
 IF NOT EXISTS (SELECT 1 FROM store_inventories WHERE variant_id = (SELECT variant_id FROM product_variants WHERE sku = 'HD-M-B') AND store_id = (SELECT store_id FROM stores WHERE store_code = 'WH-HN-01')) INSERT INTO store_inventories (store_id, variant_id, stock_quantity, shelf_location) VALUES ((SELECT store_id FROM stores WHERE store_code = 'WH-HN-01'), (SELECT variant_id FROM product_variants WHERE sku = 'HD-M-B'), 50, N'Kệ A');
 IF NOT EXISTS (SELECT 1 FROM store_inventories WHERE variant_id = (SELECT variant_id FROM product_variants WHERE sku = 'HD-L-B') AND store_id = (SELECT store_id FROM stores WHERE store_code = 'WH-HN-01')) INSERT INTO store_inventories (store_id, variant_id, stock_quantity, shelf_location) VALUES ((SELECT store_id FROM stores WHERE store_code = 'WH-HN-01'), (SELECT variant_id FROM product_variants WHERE sku = 'HD-L-B'), 50, N'Kệ A');
 IF NOT EXISTS (SELECT 1 FROM store_inventories WHERE variant_id = (SELECT variant_id FROM product_variants WHERE sku = 'MK-WOOD') AND store_id = (SELECT store_id FROM stores WHERE store_code = 'WH-HN-01')) INSERT INTO store_inventories (store_id, variant_id, stock_quantity, shelf_location) VALUES ((SELECT store_id FROM stores WHERE store_code = 'WH-HN-01'), (SELECT variant_id FROM product_variants WHERE sku = 'MK-WOOD'), 50, N'Kệ A');
+
+-- Tồn kho mẫu tại 2 cửa hàng bán tại quầy. Có SKU sắp hết (<= 5) và hết hàng (0) để thử bộ lọc kho.
+INSERT INTO store_inventories (store_id, variant_id, stock_quantity, shelf_location)
+SELECT s.store_id, v.variant_id, x.qty, x.shelf
+FROM (VALUES
+    ('ST-HN-01', 'ATTY-M-W', 20, N'Quầy A1'), ('ST-HN-01', 'ATTY-L-W', 4, N'Quầy A1'), ('ST-HN-01', 'ATTY-S-W', 0, N'Quầy A2'),
+    ('ST-HN-01', 'HD-M-B', 15, N'Quầy B1'), ('ST-HN-01', 'HD-L-B', 3, N'Quầy B1'), ('ST-HN-01', 'MK-WOOD', 30, N'Quầy C'),
+    ('ST-HCM-01', 'ATTY-M-W', 12, N'Kệ 1'), ('ST-HCM-01', 'ATTY-L-W', 10, N'Kệ 1'), ('ST-HCM-01', 'ATTY-S-W', 5, N'Kệ 2'),
+    ('ST-HCM-01', 'HD-M-B', 0, N'Kệ 3'), ('ST-HCM-01', 'HD-L-B', 8, N'Kệ 3'), ('ST-HCM-01', 'MK-WOOD', 2, N'Kệ 4')
+) AS x(store_code, sku, qty, shelf)
+JOIN stores s ON s.store_code = x.store_code
+JOIN product_variants v ON v.sku = x.sku
+WHERE NOT EXISTS (SELECT 1 FROM store_inventories i WHERE i.store_id = s.store_id AND i.variant_id = v.variant_id);
+
+-- Sổ kho (v4): mỗi dòng tồn kho chưa có biến động nào nhận một dòng nhập "số dư đầu kỳ" (do admin đầu tiên ghi),
+-- để lịch sử từng SKU bắt đầu từ đúng số tồn hiện tại. Chạy lại không thêm gì.
+IF OBJECT_ID('dbo.stock_movements') IS NOT NULL EXEC(N'
+DECLARE @admin INT = (SELECT TOP 1 account_id FROM accounts WHERE role = ''admin'' AND deleted_at IS NULL ORDER BY account_id);
+IF @admin IS NULL RETURN;
+INSERT INTO stock_movements (store_id, variant_id, change_qty, qty_after, type, reason, created_by_account_id, created_at)
+SELECT i.store_id, i.variant_id, i.stock_quantity, i.stock_quantity, ''import'', N''Số dư đầu kỳ'', @admin,
+       CAST(SWITCHOFFSET(SYSDATETIMEOFFSET(), ''+07:00'') AS DATETIME2(0))
+FROM store_inventories i
+WHERE i.stock_quantity > 0
+  AND NOT EXISTS (SELECT 1 FROM stock_movements m WHERE m.store_id = i.store_id AND m.variant_id = i.variant_id)');
 
 IF NOT EXISTS (SELECT 1 FROM vouchers WHERE code = 'LOVE10') INSERT INTO vouchers (code, title, discount_type, discount_value, min_invoice_value, max_discount_amount, usage_limit, start_date, end_date) VALUES ('LOVE10', N'Giảm 10% đơn từ 500k', 'percent', 10, 500000, 100000, 100, GETDATE(), DATEADD(month, 1, GETDATE()));
 IF NOT EXISTS (SELECT 1 FROM vouchers WHERE code = 'FREESHIP') INSERT INTO vouchers (code, title, discount_type, discount_value, min_invoice_value, max_discount_amount, usage_limit, start_date, end_date) VALUES ('FREESHIP', N'Freeship 30k', 'free_shipping', 30000, 200000, 30000, 500, GETDATE(), DATEADD(month, 1, GETDATE()));

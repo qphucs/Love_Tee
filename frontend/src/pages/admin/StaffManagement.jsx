@@ -5,6 +5,7 @@ import {
   FileSpreadsheet, Building2, Mail, Phone, ShieldCheck, RefreshCw
 } from 'lucide-react';
 import staffApi from '../../services/staffApi';
+import { ROLE_LABELS } from '../../utils/constants';
 
 const StaffManagement = () => {
   // State: Data
@@ -53,7 +54,7 @@ const StaffManagement = () => {
     email: '',
     phone: '',
     positionName: 'Nhân viên bán hàng',
-    role: 'pos_staff',
+    role: 'staff',
     storeId: '',
     password: '',
     confirmPassword: '',
@@ -189,7 +190,7 @@ const StaffManagement = () => {
       email: staff.email || '',
       phone: staff.phone || '',
       positionName: staff.positionName || 'Nhân viên bán hàng',
-      role: staff.role || 'pos_staff',
+      role: staff.role || 'staff',
       storeId: staff.storeId ? String(staff.storeId) : '',
       password: '',
       confirmPassword: '',
@@ -244,6 +245,10 @@ const StaffManagement = () => {
     if (formData.phone && !/^[0-9+() -]{8,15}$/.test(formData.phone.trim())) {
       errors.phone = 'Số điện thoại không hợp lệ';
     }
+    // a staff member sells and manages stock in one store
+    if ((formData.role || 'staff') === 'staff' && !formData.storeId) {
+      errors.storeId = 'Nhân viên cửa hàng phải thuộc một cửa hàng';
+    }
 
     if (!isEditing) {
       if (!formData.password) {
@@ -272,7 +277,7 @@ const StaffManagement = () => {
         email: formData.email.trim(),
         phone: formData.phone.trim() || null,
         positionName: formData.positionName || null,
-        role: formData.role || 'pos_staff',
+        role: formData.role || 'staff',
         storeId: formData.storeId ? parseInt(formData.storeId, 10) : null,
         isActive: formData.isActive,
       };
@@ -354,8 +359,8 @@ const StaffManagement = () => {
   const handleDownloadSampleTemplate = () => {
     // CSV fallback with BOM for immediate download without extra request
     const csvContent = '\uFEFFMã NV,Họ và tên,Email,Số điện thoại,Chức vụ,Mã cửa hàng,Mật khẩu,Vai trò\n' +
-      'NV101,Nguyễn Văn Mẫu,mau.nguyen@lovetee.com,0987654321,Nhân viên bán hàng,ST-HN-01,123456,pos_staff\n' +
-      'NV102,Trần Thị Hoa,hoa.tran@lovetee.com,0987654322,Thu ngân,ST-HN-01,123456,pos_staff';
+      'NV101,Nguyễn Văn Mẫu,mau.nguyen@lovetee.com,0987654321,Nhân viên bán hàng,ST-HN-01,123456,staff\n' +
+      'NV102,Trần Thị Hoa,hoa.tran@lovetee.com,0987654322,Thu ngân,ST-HN-01,123456,staff';
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -640,7 +645,7 @@ const StaffManagement = () => {
                           <span className="font-medium text-gray-900">{staff.fullName}</span>
                           {staff.role && (
                             <span className="ml-2 px-1.5 py-0.5 text-[10px] uppercase font-semibold bg-gray-100 text-gray-600 rounded">
-                              {staff.role}
+                              {ROLE_LABELS[staff.role] || staff.role}
                             </span>
                           )}
                         </div>
@@ -926,13 +931,14 @@ const StaffManagement = () => {
                     onChange={(e) => setFormData({ ...formData, storeId: e.target.value })}
                     className="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-200 text-gray-700"
                   >
-                    <option value="">Toàn hệ thống (Không gắn cửa hàng)</option>
+                    <option value="">{formData.role === 'admin' ? 'Toàn hệ thống (không gắn cửa hàng)' : 'Chọn cửa hàng'}</option>
                     {stores.map((s) => (
                       <option key={s.storeId} value={s.storeId}>
                         {s.storeName} ({s.storeCode})
                       </option>
                     ))}
                   </select>
+                  {formErrors.storeId && <p className="text-xs text-red-600 mt-1">{formErrors.storeId}</p>}
                 </div>
 
                 {/* System Role */}
@@ -945,8 +951,7 @@ const StaffManagement = () => {
                     onChange={(e) => setFormData({ ...formData, role: e.target.value })}
                     className="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-200 text-gray-700"
                   >
-                    <option value="pos_staff">Nhân viên POS / Bán hàng (pos_staff)</option>
-                    <option value="manager">Quản lý cửa hàng (manager)</option>
+                    <option value="staff">Nhân viên cửa hàng (staff)</option>
                     <option value="admin">Quản trị viên (admin)</option>
                   </select>
                 </div>
@@ -1106,7 +1111,7 @@ const StaffManagement = () => {
                     <ShieldCheck className="w-3.5 h-3.5" /> Vai trò tài khoản
                   </p>
                   <span className="inline-block px-2 py-0.5 rounded text-xs font-bold uppercase bg-primary-100 text-primary-700">
-                    {currentStaff.role || 'pos_staff'}
+                    {ROLE_LABELS[currentStaff.role] || currentStaff.role || ROLE_LABELS.staff}
                   </span>
                 </div>
 

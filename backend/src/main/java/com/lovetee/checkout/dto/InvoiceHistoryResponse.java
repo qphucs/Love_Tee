@@ -19,5 +19,7 @@ public class InvoiceHistoryResponse {
     private String statusToLabel;
     private String note;
     private Integer updatedByAccountId;
+    /** Staff / customer full name of that account (null = system). */
+    private String updatedByName;
     private LocalDateTime createdAt;
 }

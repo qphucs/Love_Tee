@@ -107,7 +107,6 @@ public class AccountService {
                 .email(account.getEmail())
                 .role(account.getRole())
                 .status(account.getStatus())
-                .adminArea(Roles.isAdminArea(account.getRole()))
                 .fullName(account.getEmail());
 
         if (Roles.CUSTOMER.equals(account.getRole())) {
@@ -126,7 +125,10 @@ public class AccountService {
                     .staffCode(profile.getStaffCode())
                     .fullName(profile.getFullName())
                     .phone(profile.getPhone())
-                    .positionName(profile.getPositionName()));
+                    .positionName(profile.getPositionName())
+                    .storeId(profile.getStore() == null ? null : profile.getStore().getStoreId())
+                    .storeCode(profile.getStore() == null ? null : profile.getStore().getStoreCode())
+                    .storeName(profile.getStore() == null ? null : profile.getStore().getStoreName()));
         }
         return builder.build();
     }

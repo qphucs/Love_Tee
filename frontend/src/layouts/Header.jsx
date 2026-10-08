@@ -7,7 +7,7 @@ import { ROLE_LABELS } from '../utils/constants';
 import NotificationBell from '../components/shared/NotificationBell';
 
 const Header = () => {
-  const { user, isAuthenticated, isCustomer, isAdminArea, logout } = useAuth();
+  const { user, isAuthenticated, isCustomer, isAdmin, logout } = useAuth();
   const { itemCount } = useCart();
   const navigate = useNavigate();
   const location = useLocation();
@@ -76,7 +76,7 @@ const Header = () => {
               <Search className="w-4 h-4 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2" />
             </form>
 
-            {!isAdminArea && (
+            {!isAdmin && (
               <Link
                 to="/cart"
                 className="text-gray-600 hover:text-primary-500 transition-colors relative group"
@@ -116,7 +116,7 @@ const Header = () => {
                       <p className="text-xs text-gray-500 truncate">{user?.email}</p>
                       <p className="text-[11px] mt-1 text-primary-600 font-medium">{ROLE_LABELS[user?.role] || user?.role}</p>
                     </div>
-                    {isAdminArea && (
+                    {isAdmin && (
                       <Link to="/admin" className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">
                         <LayoutDashboard className="w-4 h-4" /> Trang quản trị
                       </Link>

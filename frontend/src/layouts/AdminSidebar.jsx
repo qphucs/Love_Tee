@@ -7,7 +7,6 @@ import { ADMIN_MENU } from './adminMenu';
 const AdminSidebar = ({ onClose }) => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const visibleItems = ADMIN_MENU.filter((item) => item.roles.includes(user?.role));
 
   const handleLogout = () => {
     logout();
@@ -31,7 +30,7 @@ const AdminSidebar = ({ onClose }) => {
       </div>
 
       <nav className="flex-1 overflow-y-auto py-6 px-4 space-y-1">
-        {visibleItems.map(({ name, path, icon: Icon, end, sub }) => (
+        {ADMIN_MENU.map(({ name, path, icon: Icon, end, sub }) => (
           <NavLink
             key={path}
             to={path}

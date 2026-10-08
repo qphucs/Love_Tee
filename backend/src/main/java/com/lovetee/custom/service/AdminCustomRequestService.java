@@ -41,7 +41,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 
-/** Staff side of custom requests: list, statistics, status changes (manager/admin) and the fee table. */
+/** Shop side of custom requests (admin): list, statistics, status changes and the fee table. */
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -90,10 +90,10 @@ public class AdminCustomRequestService {
                 customRequestRepository.countReadyToPrint(), total);
     }
 
-    /** PUT /admin/custom-requests/{id}/status — manager / admin only. */
+    /** PUT /admin/custom-requests/{id}/status — admin only. */
     public CustomRequestDetailResponse changeStatus(AuthenticatedUser user, Long customRequestId, AdminCustomStatusRequest body) {
         CustomRequestStatusPolicy.Actor actor = CustomRequestService.actorOf(user);
-        if (actor != CustomRequestStatusPolicy.Actor.STAFF) {
+        if (actor != CustomRequestStatusPolicy.Actor.ADMIN) {
             throw new ForbiddenException("Chỉ quản lý hoặc quản trị viên được đổi trạng thái yêu cầu custom");
         }
         CustomRequestStatus target = CustomRequestStatus.fromCode(body.getStatus())

@@ -1,19 +1,19 @@
-// Account roles stored in accounts.role on the backend.
+// Account roles stored in accounts.role on the backend. Exactly three roles.
 export const ROLES = {
   CUSTOMER: 'customer',
+  STAFF: 'staff',
   ADMIN: 'admin',
-  MANAGER: 'manager',
-  POS_STAFF: 'pos_staff',
 };
-
-// Roles allowed to open the admin area. Staff management is ADMIN only.
-export const ADMIN_AREA_ROLES = [ROLES.ADMIN, ROLES.MANAGER, ROLES.POS_STAFF];
 
 export const ROLE_LABELS = {
   [ROLES.CUSTOMER]: 'Khách hàng',
+  [ROLES.STAFF]: 'Nhân viên cửa hàng',
   [ROLES.ADMIN]: 'Quản trị viên',
-  [ROLES.MANAGER]: 'Quản lý',
-  [ROLES.POS_STAFF]: 'Nhân viên bán hàng',
 };
 
-export const isAdminAreaRole = (role) => ADMIN_AREA_ROLES.includes(role);
+/** Where an account lands after signing in, and where it is sent back when it opens a page of another role. */
+export const getHomePathByRole = (role) => {
+  if (role === ROLES.ADMIN) return '/admin';
+  if (role === ROLES.STAFF) return '/staff/pos';
+  return '/';
+};

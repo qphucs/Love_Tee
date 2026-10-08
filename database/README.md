@@ -9,7 +9,9 @@ Migrations (chay theo thu tu tren database da tao truoc do):
 - migrations/003_love_day.sql: Love Day (couples.invited_phone / invited_customer_id / invite_expires_at / paired_at / ended_at,
   6 trang thai cap doi, milestones.reward_points / created_at / updated_at + rang buoc, couple_milestone_rewards.fulfilled_at,
   vouchers.is_public, cac index).
-Chi tiet va lenh chay: migrations/README.md. Cai moi thi chi can chay LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql (da la v3).
+- migrations/004_roles.sql: 3 vai tro customer / staff / admin (manager -> admin, pos_staff -> staff), bang stock_movements
+  (so kho), moi nhan vien chi 1 ca POS dang mo.
+Chi tiet va lenh chay: migrations/README.md. Cai moi thi chi can chay LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql (da la v4).
 So do: LoveTee_ERD_dbdiagram_Format.dbml (dan vao dbdiagram.io) va ERD_Love_Tee.html.
 
 Du lieu demo (tuy chon, chay tay, khong chay tren du lieu that):

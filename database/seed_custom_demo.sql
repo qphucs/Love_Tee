@@ -2,11 +2,11 @@
 -- LoveTee - demo data for Custom Couple T-shirt (structure v2)
 --
 -- Inserts only missing rows (safe to run more than once). Do NOT run on production data.
--- Requires the v2 structure (new install script or migration 002).
+-- Requires the v4 structure (new install script, or migrations 002, 003 and 004: roles admin / staff).
 --
 -- Accounts (password 123456):
 --   custom.anh@lovetee.demo  (customer)   custom.hai@lovetee.demo (customer) -> couple "Anh & Hải"
---   custom.manager@lovetee.demo (manager) custom.pos@lovetee.demo  (pos_staff)
+--   custom.manager@lovetee.demo (admin)   custom.pos@lovetee.demo  (staff of the first store)
 -- 3 customisable products (T-shirt, hoodie, polo), colours Đen/Trắng/Hồng/Navy, sizes S-XL, 30 in stock each
 -- (minus the shirts of the demo invoices that are already confirmed or later).
 -- 10 custom requests (mostly couple sets) covering every status, with histories and linked invoices.
@@ -31,8 +31,8 @@ SELECT v.email, @passwordHash, v.role, 'active'
 FROM (VALUES
     ('custom.anh@lovetee.demo', 'customer'),
     ('custom.hai@lovetee.demo', 'customer'),
-    ('custom.manager@lovetee.demo', 'manager'),
-    ('custom.pos@lovetee.demo', 'pos_staff')
+    ('custom.manager@lovetee.demo', 'admin'),
+    ('custom.pos@lovetee.demo', 'staff')
 ) AS v(email, role)
 WHERE NOT EXISTS (SELECT 1 FROM accounts a WHERE a.email = v.email);
 
@@ -63,7 +63,7 @@ WHERE NOT EXISTS (SELECT 1 FROM customer_profiles c WHERE c.customer_code = v.cu
 
 DECLARE @anh INT = (SELECT customer_id FROM customer_profiles WHERE customer_code = 'CUSDEMO01');
 DECLARE @hai INT = (SELECT customer_id FROM customer_profiles WHERE customer_code = 'CUSDEMO02');
-DECLARE @managerAccount INT = (SELECT account_id FROM accounts WHERE email = 'custom.manager@lovetee.demo');
+DECLARE @adminAccount INT = (SELECT account_id FROM accounts WHERE email = 'custom.manager@lovetee.demo');
 DECLARE @anhAccount INT = (SELECT account_id FROM accounts WHERE email = 'custom.anh@lovetee.demo');
 
 IF NOT EXISTS (SELECT 1 FROM couples WHERE couple_name = N'Anh & Hải')
@@ -144,7 +144,7 @@ INSERT INTO custom_requests (customer_id, couple_id, product_id, request_code, c
                              status, created_at, updated_at, estimated_fee, revision_count, handled_by_account_id,
                              approved_at, quote_expires_at)
 SELECT r.customer_id, @couple, p.product_id, r.code, r.customer_note, r.staff_note, r.extra_fee, r.status, r.created_at,
-       r.updated_at, r.estimated_fee, r.revision_count, CASE WHEN r.handled = 1 THEN @managerAccount END,
+       r.updated_at, r.estimated_fee, r.revision_count, CASE WHEN r.handled = 1 THEN @adminAccount END,
        r.approved_at, r.quote_expires_at
 FROM @requests r
 JOIN products p ON p.slug = r.product_slug
@@ -182,10 +182,10 @@ JOIN product_variants pv ON pv.sku = v.sku
 WHERE NOT EXISTS (SELECT 1 FROM custom_request_items i
                   WHERE i.custom_request_id = c.custom_request_id AND i.display_order = v.display_order);
 
--- timelines (by = 'C' customer of the request, 'M' manager, NULL system)
+-- timelines (by = 'C' customer of the request, 'M' admin (custom.manager), NULL system)
 INSERT INTO custom_request_histories (custom_request_id, status_from, status_to, changed_by_account_id, note, created_at)
 SELECT c.custom_request_id, v.status_from, v.status_to,
-       CASE v.actor WHEN 'M' THEN @managerAccount WHEN 'C' THEN cp.account_id END, v.note, v.created_at
+       CASE v.actor WHEN 'M' THEN @adminAccount WHEN 'C' THEN cp.account_id END, v.note, v.created_at
 FROM (VALUES
     ('REQ202610010001', NULL, 'submitted', 'C', N'Khách gửi yêu cầu', '2026-10-01 09:15'),
     ('REQ202610010002', NULL, 'submitted', 'C', N'Khách gửi yêu cầu', '2026-10-01 14:30'),
@@ -280,7 +280,7 @@ WHERE i.invoice_code IN ('INV202610040001', 'INV202610040002', 'INV202610040003'
   AND NOT EXISTS (SELECT 1 FROM payment_transactions t WHERE t.invoice_id = i.invoice_id);
 
 INSERT INTO invoice_histories (invoice_id, status_from, status_to, updated_by_account_id, note, created_at)
-SELECT i.invoice_id, v.status_from, v.status_to, CASE WHEN v.by_manager = 1 THEN @managerAccount END, v.note, v.created_at
+SELECT i.invoice_id, v.status_from, v.status_to, CASE WHEN v.by_admin = 1 THEN @adminAccount END, v.note, v.created_at
 FROM (VALUES
     ('INV202610040001', NULL, 'pending', 0, N'Tạo từ yêu cầu custom REQ202610030001', '2026-10-04 10:00'),
     ('INV202610040002', NULL, 'pending', 0, N'Tạo từ yêu cầu custom REQ202610030002', '2026-10-04 11:00'),
@@ -290,7 +290,7 @@ FROM (VALUES
     ('INV202610040003', 'confirmed', 'processing', 1, NULL, '2026-10-05 08:00'),
     ('INV202610040003', 'processing', 'shipping', 1, NULL, '2026-10-06 08:00'),
     ('INV202610040003', 'shipping', 'completed', 1, NULL, '2026-10-06 17:00')
-) AS v(invoice_code, status_from, status_to, by_manager, note, created_at)
+) AS v(invoice_code, status_from, status_to, by_admin, note, created_at)
 JOIN invoices i ON i.invoice_code = v.invoice_code
 WHERE NOT EXISTS (SELECT 1 FROM invoice_histories h WHERE h.invoice_id = i.invoice_id);
 

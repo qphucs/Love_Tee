@@ -19,16 +19,14 @@ public final class CustomRequestStatusPolicy {
     public enum Action {
         // customer
         EDIT, RESUBMIT, CANCEL, CREATE_INVOICE,
-        // manager / admin
+        // admin
         START_REVIEW, APPROVE, REQUEST_REVISION, REJECT, START_PRINTING, COMPLETE
     }
 
     public enum Actor {
         CUSTOMER,
-        /** manager or admin: may change statuses. */
-        STAFF,
-        /** pos_staff: read only. */
-        VIEW_ONLY_STAFF
+        /** The shop decides custom requests: admin only (store staff do not work on custom requests). */
+        ADMIN
     }
 
     /** Invoice statuses that allow printing to start. */
@@ -111,7 +109,7 @@ public final class CustomRequestStatusPolicy {
                     }
                 }
             }
-            case STAFF -> {
+            case ADMIN -> {
                 switch (status) {
                     case SUBMITTED -> actions.addAll(List.of(Action.START_REVIEW, Action.APPROVE,
                             Action.REQUEST_REVISION, Action.REJECT));
@@ -126,9 +124,6 @@ public final class CustomRequestStatusPolicy {
                         // revision_required, expired: waiting for the customer; final statuses: nothing
                     }
                 }
-            }
-            case VIEW_ONLY_STAFF -> {
-                // pos_staff can only read
             }
         }
         return actions;
@@ -181,9 +176,6 @@ public final class CustomRequestStatusPolicy {
     }
 
     private static String refusalMessage(Context context, Actor actor, Action action) {
-        if (actor == Actor.VIEW_ONLY_STAFF) {
-            return "Tài khoản của bạn chỉ được xem yêu cầu custom";
-        }
         String current = "Yêu cầu đang ở trạng thái \"" + context.status().getLabel() + "\"";
         return switch (action) {
             case CREATE_INVOICE -> {

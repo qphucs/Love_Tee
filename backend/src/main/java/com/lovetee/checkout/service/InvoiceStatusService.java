@@ -8,6 +8,7 @@ import com.lovetee.checkout.repository.InvoiceHistoryRepository;
 import com.lovetee.checkout.repository.InvoiceRepository;
 import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ConflictException;
+import com.lovetee.common.exception.ForbiddenException;
 import com.lovetee.common.exception.ResourceNotFoundException;
 import com.lovetee.customer.repository.CustomerProfileRepository;
 import com.lovetee.notification.entity.NotificationRefType;
@@ -20,15 +21,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 
 /**
- * Single place where invoice statuses change (admin and customer cancellation).
- * Every change: lock the invoice row, check the transition, move stock / settle COD when needed,
- * update the invoice, write invoice_histories and notify the customer — all in one transaction.
- * Cancelling an invoice of a custom request does not touch the request: it stays approved so the
- * customer can order again while the quote is valid.
+ * Single place where invoice statuses change (store staff, admin and customer cancellation).
+ * Every change: lock the invoice row, check the transition, move stock / settle COD / refund when needed,
+ * update the invoice, write invoice_histories (with the account that made the change) and notify the customer —
+ * all in one transaction. Cancelling an invoice of a custom request does not touch the request: it stays approved
+ * so the customer can order again while the quote is valid.
  */
 @Slf4j
 @Service
@@ -44,14 +47,42 @@ public class InvoiceStatusService {
     private final CustomerProfileRepository customerProfileRepository;
     private final NotificationService notificationService;
     private final VoucherService voucherService;
+    private final Clock clock;
 
-    /** Status change by pos_staff / manager / admin (PUT /admin/invoices/{id}/status). */
-    public Invoice changeStatusByStaff(Long invoiceId, String targetCode, String note, Integer actorAccountId) {
-        InvoiceStatus target = InvoiceStatus.fromCode(targetCode)
-                .orElseThrow(() -> new BadRequestException("Trạng thái hóa đơn không hợp lệ: " + targetCode));
-        Invoice invoice = invoiceRepository.findForUpdate(invoiceId)
+    /** A status change asked by the shop. carrierName / trackingCode are required to move an online order to shipping. */
+    public record ShopChange(String targetCode, String note, String carrierName, String trackingCode) {
+    }
+
+    /**
+     * Status change by store staff or the admin (PUT /staff/invoices/{id}/status, PUT /admin/invoices/{id}/status).
+     * Staff follow the online order flow; only the admin refunds (completed → refunded). The caller checks that the
+     * invoice is in the actor's scope.
+     */
+    public Invoice changeStatusByShop(Invoice locked, ShopChange change, Integer actorAccountId, boolean admin) {
+        InvoiceStatus target = InvoiceStatus.fromCode(change.targetCode())
+                .orElseThrow(() -> new BadRequestException("Trạng thái hóa đơn không hợp lệ: " + change.targetCode()));
+        InvoiceStatus current = currentStatus(locked);
+        if (InvoiceStatusPolicy.isAdminOnly(target) && !admin) {
+            throw new ForbiddenException("Chỉ quản trị viên được hoàn tiền hóa đơn");
+        }
+        if (!InvoiceStatusPolicy.canChange(current, target, locked.isPos(), admin)) {
+            throw new ConflictException(String.format("Không thể chuyển hóa đơn từ \"%s\" sang \"%s\"",
+                    current.getLabel(), target.getLabel()));
+        }
+        if (InvoiceStatusPolicy.needsShipment(target)) {
+            if (isBlank(change.carrierName()) || isBlank(change.trackingCode())) {
+                throw new BadRequestException("Vui lòng nhập đơn vị vận chuyển và mã vận đơn");
+            }
+            locked.setCarrierName(truncate(change.carrierName().trim(), 100));
+            locked.setTrackingCode(truncate(change.trackingCode().trim(), 100));
+        }
+        return applyChange(locked, current, target, change.note(), actorAccountId);
+    }
+
+    /** The invoice row locked until the transaction ends (404 when it does not exist). */
+    public Invoice lockInvoice(Long invoiceId) {
+        return invoiceRepository.findForUpdate(invoiceId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hóa đơn #" + invoiceId));
-        return applyChange(invoice, target, note, actorAccountId);
     }
 
     /** Customer cancels an own invoice (PUT /me/invoices/{id}/cancel); only pending or confirmed. */
@@ -60,49 +91,54 @@ public class InvoiceStatusService {
                 .filter(found -> Objects.equals(found.getCustomerId(), customerId))
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng #" + invoiceId));
         InvoiceStatus current = currentStatus(invoice);
-        if (!InvoiceStatusPolicy.canCustomerCancel(current)) {
+        if (invoice.isPos() || !InvoiceStatusPolicy.canCustomerCancel(current)) {
             throw new ConflictException("Đơn hàng đang ở trạng thái \"" + current.getLabel() + "\", không thể hủy");
         }
         String note = isBlank(reason) ? null : "Khách hủy: " + reason.trim();
-        return applyChange(invoice, InvoiceStatus.CANCELLED, note, actorAccountId);
+        return applyChange(invoice, current, InvoiceStatus.CANCELLED, note, actorAccountId);
     }
 
-    /** First history row of a new invoice: NULL → pending. */
+    /** First history row of a new invoice: NULL → its first status. */
     public void recordCreation(Invoice invoice, Integer actorAccountId, String note) {
         historyRepository.save(InvoiceHistory.builder()
                 .invoiceId(invoice.getInvoiceId())
                 .statusFrom(null)
                 .statusTo(invoice.getInvoiceStatus())
                 .updatedByAccountId(actorAccountId)
-                .note(truncate(note))
+                .note(truncate(note, NOTE_MAX))
+                .createdAt(now())
                 .build());
     }
 
-    private Invoice applyChange(Invoice invoice, InvoiceStatus target, String note, Integer actorAccountId) {
-        InvoiceStatus current = currentStatus(invoice);
-        if (!InvoiceStatusPolicy.canChange(current, target)) {
-            throw new ConflictException(String.format("Không thể chuyển hóa đơn từ \"%s\" sang \"%s\"",
-                    current.getLabel(), target.getLabel()));
-        }
+    private Invoice applyChange(Invoice invoice, InvoiceStatus current, InvoiceStatus target, String note,
+                                Integer actorAccountId) {
         if (target == InvoiceStatus.CANCELLED && isBlank(note)) {
             throw new BadRequestException("Vui lòng nhập lý do hủy hóa đơn");
         }
+        if (target == InvoiceStatus.REFUNDED && isBlank(note)) {
+            throw new BadRequestException("Vui lòng nhập lý do hoàn tiền");
+        }
 
         if (InvoiceStatusPolicy.deductsStock(current, target)) {
-            stockService.deductForInvoice(invoice);
+            stockService.deductForInvoice(invoice, actorAccountId);
         } else if (InvoiceStatusPolicy.restoresStock(current, target)) {
-            stockService.restoreForInvoice(invoice);
+            stockService.restoreForInvoice(invoice, actorAccountId);
         }
-        if (target == InvoiceStatus.COMPLETED) {
-            settleCashOnDelivery(invoice);
-        }
-        if (target == InvoiceStatus.CANCELLED) {
-            // vouchers of a cancelled invoice go back to their owners (or are freed for public codes)
-            voucherService.releaseVouchersOfInvoice(invoice.getInvoiceId().intValue());
+        switch (target) {
+            case SHIPPING -> invoice.setShippingStatus("shipping");
+            case COMPLETED -> {
+                invoice.setShippingStatus("delivered");
+                settleCashOnDelivery(invoice);
+            }
+            // vouchers of a cancelled invoice go back to their owners when still valid (or are freed for public codes)
+            case CANCELLED -> voucherService.releaseVouchersOfInvoice(invoice.getInvoiceId().intValue());
+            case REFUNDED -> refund(invoice);
+            default -> {
+            }
         }
 
         invoice.setInvoiceStatus(target.getCode());
-        invoice.setUpdatedAt(LocalDateTime.now());
+        invoice.setUpdatedAt(now());
         invoiceRepository.save(invoice);
 
         historyRepository.save(InvoiceHistory.builder()
@@ -110,7 +146,8 @@ public class InvoiceStatusService {
                 .statusFrom(current.getCode())
                 .statusTo(target.getCode())
                 .updatedByAccountId(actorAccountId)
-                .note(truncate(isBlank(note) ? null : note.trim()))
+                .note(truncate(isBlank(note) ? null : note.trim(), NOTE_MAX))
+                .createdAt(now())
                 .build());
 
         notifyCustomer(invoice, target, note);
@@ -121,7 +158,7 @@ public class InvoiceStatusService {
 
     /** COD is collected on delivery: pending COD transactions become successful and the invoice is paid. */
     private void settleCashOnDelivery(Invoice invoice) {
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = now();
         for (PaymentTransaction transaction : invoice.getTransactions()) {
             if ("cod".equals(transaction.getPaymentMethod()) && "pending".equals(transaction.getStatus())) {
                 transaction.setStatus("success");
@@ -141,6 +178,16 @@ public class InvoiceStatusService {
         }
     }
 
+    /** Refund (admin): the money taken is given back; the goods are not returned to stock by this step. */
+    private void refund(Invoice invoice) {
+        for (PaymentTransaction transaction : invoice.getTransactions()) {
+            if ("success".equals(transaction.getStatus())) {
+                transaction.setStatus("refunded");
+            }
+        }
+        invoice.setPaymentStatus("refunded");
+    }
+
     private void notifyCustomer(Invoice invoice, InvoiceStatus target, String note) {
         if (invoice.getCustomerId() == null) {
             return;
@@ -151,7 +198,10 @@ public class InvoiceStatusService {
                         accountId,
                         NotificationType.INVOICE_STATUS,
                         "Đơn hàng " + invoice.getInvoiceCode() + ": " + target.getLabel(),
-                        target == InvoiceStatus.CANCELLED && !isBlank(note) ? note.trim() : null,
+                        target == InvoiceStatus.SHIPPING
+                                ? "Đơn vị vận chuyển " + invoice.getCarrierName() + ", mã vận đơn " + invoice.getTrackingCode()
+                                : (target == InvoiceStatus.CANCELLED || target == InvoiceStatus.REFUNDED) && !isBlank(note)
+                                ? note.trim() : null,
                         NotificationRefType.INVOICE,
                         invoice.getInvoiceId()));
     }
@@ -161,11 +211,15 @@ public class InvoiceStatusService {
                 .orElseThrow(() -> new ConflictException("Trạng thái hiện tại của hóa đơn không hợp lệ"));
     }
 
+    private LocalDateTime now() {
+        return LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    }
+
     private static boolean isBlank(String value) {
         return value == null || value.isBlank();
     }
 
-    private static String truncate(String value) {
-        return value == null || value.length() <= NOTE_MAX ? value : value.substring(0, NOTE_MAX);
+    private static String truncate(String value, int max) {
+        return value == null || value.length() <= max ? value : value.substring(0, max);
     }
 }

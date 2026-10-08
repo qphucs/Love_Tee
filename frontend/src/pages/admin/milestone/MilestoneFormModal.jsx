@@ -7,7 +7,7 @@ import { REWARD_TYPES } from '../../../utils/loveRewardOptions';
 const emptyForm = { milestoneName: '', requiredDays: '', rewardType: 'voucher', voucherId: '', rewardPoints: '', description: '', isActive: true };
 
 /**
- * Create / edit a milestone (manager, admin). Fields follow the reward type. A milestone some couple already
+ * Create / edit a milestone (admin). Fields follow the reward type. A milestone some couple already
  * reached keeps its number of days and its reward (type, voucher, points): switch it off and create a new one.
  * A milestone voucher is valid 30 days from claiming (never after the voucher's own end date).
  */

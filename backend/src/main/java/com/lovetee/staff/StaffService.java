@@ -3,6 +3,7 @@ package com.lovetee.staff;
 import com.lovetee.account.Account;
 import com.lovetee.account.AccountRepository;
 import com.lovetee.staff.dto.*;
+import com.lovetee.security.Roles;
 import com.lovetee.store.Store;
 import com.lovetee.store.StoreRepository;
 import lombok.RequiredArgsConstructor;
@@ -115,8 +116,9 @@ public class StaffService {
                     .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy cửa hàng với ID: " + request.getStoreId()));
         }
 
-        // 6. Role check
+        // 6. Role check: a staff member always belongs to a store (POS, stock and invoices are per store)
         String role = resolveRole(request.getRole());
+        requireStoreForStaff(role, store);
 
         // 7. Create Account
         boolean active = request.getIsActive() == null || request.getIsActive();
@@ -199,6 +201,7 @@ public class StaffService {
         if (request.getRole() != null && !request.getRole().trim().isEmpty()) {
             account.setRole(resolveRole(request.getRole()));
         }
+        requireStoreForStaff(account.getRole(), staff.getStore());
 
         if (request.getIsActive() != null) {
             staff.setIsActive(request.getIsActive());
@@ -431,6 +434,11 @@ public class StaffService {
                     }
                 }
 
+                if (store == null && rowFieldErrors.isEmpty()) {
+                    rowFieldErrors.add("Thiếu cửa hàng");
+                    errors.add(new ExcelImportRowError(displayRow, "Cửa hàng", "Nhân viên bán hàng phải thuộc một cửa hàng"));
+                }
+
                 if (!rowFieldErrors.isEmpty()) {
                     failureCount++;
                     continue;
@@ -443,7 +451,7 @@ public class StaffService {
                     Account account = new Account();
                     account.setEmail(email);
                     account.setPasswordHash(passwordEncoder.encode(defaultPassword));
-                    account.setRole("pos_staff");
+                    account.setRole(Roles.STAFF);
                     account.setStatus("active");
                     account = accountRepository.save(account);
 
@@ -480,15 +488,22 @@ public class StaffService {
         return String.format("NV%03d", nextId);
     }
 
+    /** Accounts managed here are staff (default) or admin. */
     private String resolveRole(String role) {
         if (role == null || role.trim().isEmpty()) {
-            return "pos_staff";
+            return Roles.STAFF;
         }
         String r = role.trim().toLowerCase();
-        if ("admin".equals(r) || "manager".equals(r) || "pos_staff".equals(r)) {
+        if (Roles.STAFF.equals(r) || Roles.ADMIN.equals(r)) {
             return r;
         }
-        return "pos_staff";
+        throw new IllegalArgumentException("Vai trò không hợp lệ: chỉ có nhân viên (staff) hoặc quản trị (admin)");
+    }
+
+    private static void requireStoreForStaff(String role, Store store) {
+        if (Roles.STAFF.equals(role) && store == null) {
+            throw new IllegalArgumentException("Nhân viên bán hàng phải thuộc một cửa hàng");
+        }
     }
 
     private boolean isRowEmpty(Row row) {

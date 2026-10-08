@@ -6,7 +6,7 @@ Database: SQL Server, `CouplesClothingDB_Reviewed`.
 
 | Situation | Run |
 |---|---|
-| **New installation** (empty server) | `database/LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql` only. It already contains every change below (structure v3). |
+| **New installation** (empty server) | `database/LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql` only. It already contains every change below (structure v4). |
 | **Existing database** created with an older version of the schema | The migrations below, in order, that have not been applied yet. |
 
 Every migration is **idempotent**: running it again on a database that already has the change does nothing harmful.
@@ -19,6 +19,7 @@ Always **back up the database** before running a migration on real data.
 | `001_product_images_is_active.sql` | Adds `product_images.is_active` so admins hide wrong images instead of deleting them. |
 | `002_custom_couple.sql` | Custom Couple T-shirt v2: splits `custom_requests` into `custom_requests` + `custom_request_items` (max 2 shirts), adds `custom_request_histories`, `custom_fee_rules` (with the 5 default fees), `notifications`, `invoice_details.custom_request_item_id`, statuses `cancelled`/`expired`, and moves old one-shirt rows into `custom_request_items`. Also contains step 001. |
 | `003_love_day.sql` | Love Day: `couples.invited_phone` / `invited_customer_id` / `invite_expires_at` / `paired_at` / `ended_at`, statuses `pending`, `active`, `declined`, `cancelled`, `expired`, `archived`, `CK_couples_active_paired`, indexes `(owner_customer_id, status)`, `(partner_customer_id, status)`, `(invited_customer_id, status)`; `milestones.reward_points` / `created_at` / `updated_at` with `CK_milestones_reward_points`, `CK_milestones_reward_config` (voucher needs `voucher_id`, points need `reward_points`) and one active milestone per number of days (`UX_milestones_required_days_active`); `couple_milestone_rewards.fulfilled_at` (gift handed over); `vouchers.is_public` (`LOVE10`, `FREESHIP` become public); indexes on `customer_vouchers`. |
+| `004_roles.sql` | Three roles: `accounts.role` data manager → admin, pos_staff → staff, then `CK_accounts_role` = (customer, admin, staff); `stock_movements` (stock ledger: import, adjust, pos_sale, online_sale, cancel_restore, one row per change of `store_inventories.stock_quantity`) with an opening balance for existing stock; `UX_pos_shifts_staff_open` (one open POS shift per staff member). Staff accounts without a staff profile or a store are reported (WARNING). |
 
 ### Notes on 002
 
@@ -32,6 +33,15 @@ Always **back up the database** before running a migration on real data.
   Fix or remove those rows, then run the script again.
 - DDL is split into `GO` batches, so the script relies on `SET XACT_ABORT ON`, a check before every change
   and the safety stop above instead of one big transaction.
+
+### Notes on 004
+
+- Data first, constraint after: the role values are converted before `CK_accounts_role` is recreated, so the script never
+  fails on existing rows. Tokens issued with the old roles are refused by the backend (401): users sign in again.
+- `stock_movements` is the only table added. `UX_pos_shifts_staff_open` is an index on an existing table: it is the
+  database guard of "one open shift per staff member" (a double click on "Mở ca" cannot open two shifts).
+- Opening balance: every stock row (> 0) without a movement gets one `import` row "Số dư đầu kỳ" by the first admin,
+  so the history of every SKU starts from its current quantity.
 
 ### Notes on 003
 
@@ -66,6 +76,7 @@ custom requests in every status. It only inserts missing rows and can be run mor
 ```bash
 sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -i database/migrations/002_custom_couple.sql
 sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -i database/migrations/003_love_day.sql
+sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -i database/migrations/004_roles.sql
 sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -i database/seed_custom_demo.sql
 sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -i database/seed_love_day_reset.sql
 ```

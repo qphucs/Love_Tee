@@ -32,7 +32,8 @@ public class NotificationService {
     private static final int TITLE_MAX = 200;
     private static final int CONTENT_MAX = 500;
     private static final int MAX_PAGE_SIZE = 50;
-    private static final List<String> STAFF_ROLES = List.of(Roles.MANAGER, Roles.ADMIN);
+    /** Shop-wide notices (custom requests, milestone gifts) go to the admins, who handle them. */
+    private static final List<String> STAFF_ROLES = List.of(Roles.ADMIN);
 
     private final NotificationRepository notificationRepository;
     private final AccountRepository accountRepository;
@@ -53,7 +54,7 @@ public class NotificationService {
                 .build());
     }
 
-    /** Sends the same notification to every active manager and admin account. */
+    /** Sends the same notification to every active admin account. */
     public void notifyStaff(NotificationType type, String title, String content,
                             NotificationRefType refType, Long refId) {
         for (Account account : accountRepository.findByRoleInAndStatus(STAFF_ROLES, "active")) {

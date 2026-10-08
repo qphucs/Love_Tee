@@ -1,22 +1,24 @@
 import {
-  LayoutDashboard, ShoppingBag, Paintbrush, Users, UserCheck,
+  LayoutDashboard, ShoppingBag, Paintbrush, Users, UserCheck, Boxes, Store,
   PackageSearch, FolderTree, Tags, Settings, CalendarHeart, ReceiptText,
 } from 'lucide-react';
-import { ROLES, ADMIN_AREA_ROLES } from '../utils/constants';
 
-// Admin menu. `roles` lists who may see the entry (must match the route guard in AppRoutes); `sub` renders it indented under the previous entry.
+// Admin menu (the admin area is admin only). `sub` renders an entry indented under the previous one;
+// `external` opens another area (the store counter keeps its own layout).
 export const ADMIN_MENU = [
-  { name: 'Tổng quan', path: '/admin', icon: LayoutDashboard, end: true, roles: ADMIN_AREA_ROLES },
-  { name: 'Đơn hàng', path: '/admin/invoices', icon: ShoppingBag, roles: ADMIN_AREA_ROLES },
-  { name: 'Yêu cầu Custom', path: '/admin/custom', icon: Paintbrush, end: true, roles: ADMIN_AREA_ROLES },
-  { name: 'Bảng phí custom', path: '/admin/custom/fee-rules', icon: ReceiptText, sub: true, roles: [ROLES.ADMIN, ROLES.MANAGER] },
-  { name: 'Khách hàng', path: '/admin/customers', icon: Users, roles: ADMIN_AREA_ROLES },
-  { name: 'Nhân viên', path: '/admin/staff', icon: UserCheck, roles: [ROLES.ADMIN] },
-  { name: 'Sản phẩm', path: '/admin/products', icon: PackageSearch, roles: ADMIN_AREA_ROLES },
-  { name: 'Danh mục', path: '/admin/categories', icon: FolderTree, roles: ADMIN_AREA_ROLES },
-  { name: 'Voucher & Ưu đãi', path: '/admin/vouchers', icon: Tags, roles: ADMIN_AREA_ROLES },
-  { name: 'Love Milestone', path: '/admin/milestones', icon: CalendarHeart, roles: ADMIN_AREA_ROLES },
-  { name: 'Cài đặt', path: '/admin/settings', icon: Settings, roles: ADMIN_AREA_ROLES },
+  { name: 'Tổng quan', path: '/admin', icon: LayoutDashboard, end: true },
+  { name: 'Đơn hàng', path: '/admin/invoices', icon: ShoppingBag },
+  { name: 'Yêu cầu Custom', path: '/admin/custom', icon: Paintbrush, end: true },
+  { name: 'Bảng phí custom', path: '/admin/custom/fee-rules', icon: ReceiptText, sub: true },
+  { name: 'Khách hàng', path: '/admin/customers', icon: Users },
+  { name: 'Nhân viên', path: '/admin/staff', icon: UserCheck },
+  { name: 'Sản phẩm', path: '/admin/products', icon: PackageSearch },
+  { name: 'Danh mục', path: '/admin/categories', icon: FolderTree },
+  { name: 'Kho hàng', path: '/admin/inventory', icon: Boxes },
+  { name: 'Voucher & Ưu đãi', path: '/admin/vouchers', icon: Tags },
+  { name: 'Love Milestone', path: '/admin/milestones', icon: CalendarHeart },
+  { name: 'Bán tại quầy', path: '/staff/pos', icon: Store, external: true },
+  { name: 'Cài đặt', path: '/admin/settings', icon: Settings },
 ];
 
 // Pages reachable from the header rather than the menu.
@@ -26,7 +28,7 @@ const EXTRA_TITLES = { '/admin/notifications': 'Thông báo' };
 export const adminPageTitle = (pathname) => {
   if (EXTRA_TITLES[pathname]) return EXTRA_TITLES[pathname];
   const match = ADMIN_MENU
-    .filter((item) => (item.end ? pathname === item.path : pathname.startsWith(item.path)))
+    .filter((item) => !item.external && (item.end ? pathname === item.path : pathname.startsWith(item.path)))
     .sort((a, b) => b.path.length - a.path.length)[0];
   return match ? match.name : 'Quản trị';
 };

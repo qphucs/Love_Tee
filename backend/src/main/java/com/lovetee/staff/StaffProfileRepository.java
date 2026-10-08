@@ -18,6 +18,14 @@ public interface StaffProfileRepository extends JpaRepository<StaffProfile, Inte
 
     Optional<StaffProfile> findByAccount_AccountId(Integer accountId);
 
+    /** Staff profiles of several accounts, account loaded (display names). */
+    @Query("SELECT s FROM StaffProfile s JOIN FETCH s.account a WHERE a.accountId IN :accountIds")
+    List<StaffProfile> findByAccountIds(@Param("accountIds") java.util.Collection<Integer> accountIds);
+
+    /** Staff profile of an account with its store loaded (scope of the store team). */
+    @Query("SELECT s FROM StaffProfile s LEFT JOIN FETCH s.store WHERE s.account.accountId = :accountId")
+    Optional<StaffProfile> findWithStoreByAccountId(@Param("accountId") Integer accountId);
+
     boolean existsByStaffCode(String staffCode);
 
     boolean existsByStaffCodeAndStaffIdNot(String staffCode, Integer staffId);

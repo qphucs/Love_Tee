@@ -260,10 +260,10 @@ const CouplesTab = () => {
   );
 };
 
-/** /admin/milestones — Love Day milestones, couples and gifts to hand over (manager / admin edit, POS staff read only). */
+/** /admin/milestones — Love Day milestones, couples and gifts to hand over (admin). */
 const LoveMilestone = () => {
   const { user } = useAuth();
-  const canEdit = [ROLES.ADMIN, ROLES.MANAGER].includes(user?.role);
+  const canEdit = user?.role === ROLES.ADMIN;
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = ['couples', 'gifts'].includes(searchParams.get('tab')) ? searchParams.get('tab') : 'milestones';
   const [notice, setNotice] = useState(null);

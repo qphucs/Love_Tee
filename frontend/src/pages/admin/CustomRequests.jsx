@@ -191,7 +191,7 @@ const CustomRequests = () => {
   };
 
   const hasFilters = keyword || fromDate || toDate || queue || tab !== 'all';
-  const canEditFees = [ROLES.ADMIN, ROLES.MANAGER].includes(user?.role);
+  const canEditFees = user?.role === ROLES.ADMIN;
   const items = list?.items || [];
 
   return (

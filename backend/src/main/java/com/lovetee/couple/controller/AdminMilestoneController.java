@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-/** Milestone administration. Reads: admin area; writes: manager and admin (SecurityConfig). */
+/** Milestone administration (admin only). */
 @RestController
 @RequestMapping("/api/v1/admin/milestones")
 @RequiredArgsConstructor

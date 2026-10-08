@@ -29,6 +29,18 @@ public class Invoice {
     @Builder.Default
     private String invoiceChannel = "online";
 
+    /** POS: the store of the counter (its stock is used). Online invoices: NULL (stock from the warehouse). */
+    @Column(name = "store_id")
+    private Integer storeId;
+
+    /** POS: staff_profiles.staff_id of the seller. */
+    @Column(name = "seller_staff_id")
+    private Integer sellerStaffId;
+
+    /** POS: pos_shifts.shift_id of the shift the sale belongs to. */
+    @Column(name = "shift_id")
+    private Integer shiftId;
+
     @Column(name = "customer_id")
     private Long customerId;
 
@@ -80,6 +92,13 @@ public class Invoice {
     @Builder.Default
     private String shippingStatus = "pending";
 
+    /** Online: carrier and tracking code, entered when the invoice moves to shipping. */
+    @Column(name = "carrier_name", length = 100)
+    private String carrierName;
+
+    @Column(name = "tracking_code", length = 100)
+    private String trackingCode;
+
     @Column(name = "note", columnDefinition = "NVARCHAR(MAX)")
     private String note;
 
@@ -117,5 +136,9 @@ public class Invoice {
     public void addTransaction(PaymentTransaction transaction) {
         transactions.add(transaction);
         transaction.setInvoice(this);
+    }
+
+    public boolean isPos() {
+        return "pos".equals(invoiceChannel);
     }
 }

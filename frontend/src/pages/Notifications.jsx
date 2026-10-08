@@ -13,7 +13,7 @@ const PAGE_SIZE = 15;
 
 /** /me/notifications and /admin/notifications: every notification of the signed-in account, paged. */
 const Notifications = () => {
-  const { isAdminArea } = useAuth();
+  const { isAdmin } = useAuth();
   const navigate = useNavigate();
   const [page, setPage] = useState(0);
   const [result, setResult] = useState(null);
@@ -40,7 +40,7 @@ const Notifications = () => {
     if (!notification.isRead) {
       await notificationApi.markAsRead(notification.notificationId).catch(() => {});
     }
-    const link = notificationLink(notification, isAdminArea);
+    const link = notificationLink(notification, isAdmin);
     if (link) navigate(link);
     else load();
   };
@@ -53,9 +53,9 @@ const Notifications = () => {
   const items = result?.items || [];
 
   return (
-    <div className={isAdminArea ? 'space-y-6' : 'max-w-3xl mx-auto px-4 sm:px-6 py-10 space-y-6'}>
+    <div className={isAdmin ? 'space-y-6' : 'max-w-3xl mx-auto px-4 sm:px-6 py-10 space-y-6'}>
       <div className="flex items-center justify-between gap-4">
-        <h1 className={isAdminArea ? 'text-xl font-bold text-gray-900' : 'text-3xl font-bold text-gray-900'}>Thông báo</h1>
+        <h1 className={isAdmin ? 'text-xl font-bold text-gray-900' : 'text-3xl font-bold text-gray-900'}>Thông báo</h1>
         <button type="button" onClick={markAll} className="inline-flex items-center gap-1.5 text-sm font-medium text-primary-600 hover:text-primary-700">
           <CheckCheck className="w-4 h-4" /> Đánh dấu tất cả đã đọc
         </button>

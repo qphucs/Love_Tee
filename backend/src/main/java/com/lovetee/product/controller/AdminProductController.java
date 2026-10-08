@@ -15,7 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * Admin product management (roles admin / manager / pos_staff, see SecurityConfig).
+ * Admin product management (admin only; store staff read products through the POS and stock screens).
  * There is no DELETE endpoint: products, variants and images are hidden through their status.
  */
 @RestController

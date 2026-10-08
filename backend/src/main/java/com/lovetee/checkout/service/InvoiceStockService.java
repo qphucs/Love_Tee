@@ -3,9 +3,9 @@ package com.lovetee.checkout.service;
 import com.lovetee.checkout.entity.Invoice;
 import com.lovetee.checkout.entity.InvoiceDetail;
 import com.lovetee.common.exception.ConflictException;
+import com.lovetee.inventory.entity.StockMovementType;
+import com.lovetee.inventory.service.InventoryService;
 import com.lovetee.store.Store;
-import com.lovetee.store.StoreInventory;
-import com.lovetee.store.StoreInventoryRepository;
 import com.lovetee.store.StoreRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -17,9 +17,10 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * Moves stock of online invoices in and out of the warehouse (stores.is_warehouse = 1).
- * Inventory rows are read with a pessimistic lock, so two invoices cannot take the same units.
- * Always called inside the status-change transaction, after the invoice row itself is locked.
+ * Moves the stock of invoices through {@link InventoryService} (row lock, never below 0, one stock_movements row each):
+ * an online invoice takes its stock from the warehouse (stores.is_warehouse = 1) when it is confirmed, a POS invoice
+ * from the store of the counter when it is paid; a cancelled invoice gets back exactly what it took.
+ * Always called inside the invoice transaction, after the invoice row itself is locked (or created).
  */
 @Slf4j
 @Service
@@ -27,46 +28,45 @@ import java.util.TreeMap;
 public class InvoiceStockService {
 
     private final StoreRepository storeRepository;
-    private final StoreInventoryRepository inventoryRepository;
+    private final InventoryService inventoryService;
 
-    /** Takes the invoice quantities out of the warehouse; 409 if any variant does not have enough stock. */
+    /** Online invoice confirmed: its quantities leave the warehouse; 409 (nothing taken) if any variant is short. */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void deductForInvoice(Invoice invoice) {
+    public void deductForInvoice(Invoice invoice, Integer actorAccountId) {
         Store warehouse = findWarehouse();
-        // Sorted by variant id: rows are always locked in the same order, which avoids deadlocks.
-        Map<Integer, Integer> quantities = quantitiesByVariant(invoice);
-        for (Map.Entry<Integer, Integer> line : quantities.entrySet()) {
-            StoreInventory inventory = inventoryRepository.findForUpdate(warehouse.getStoreId(), line.getKey())
-                    .orElse(null);
-            int available = inventory == null || inventory.getStockQuantity() == null ? 0 : inventory.getStockQuantity();
-            if (available < line.getValue()) {
-                throw new ConflictException(String.format(
-                        "Kho \"%s\" không đủ hàng cho biến thể #%d: cần %d, còn %d",
-                        warehouse.getStoreName(), line.getKey(), line.getValue(), available));
-            }
-            inventory.setStockQuantity(available - line.getValue());
-            inventoryRepository.save(inventory);
-        }
-        log.info("Stock deducted for invoice {} from store {}: {}", invoice.getInvoiceCode(), warehouse.getStoreCode(), quantities);
+        take(invoice, warehouse.getStoreId(), StockMovementType.ONLINE_SALE,
+                "Xuất kho đơn online " + invoice.getInvoiceCode(), actorAccountId);
+        log.info("Stock deducted for invoice {} from store {}", invoice.getInvoiceCode(), warehouse.getStoreCode());
     }
 
-    /** Puts the invoice quantities back into the warehouse (cancelled after confirmation). */
+    /** POS invoice paid: its quantities leave the store of the counter; 409 (the whole sale fails) if any is short. */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void restoreForInvoice(Invoice invoice) {
-        Store warehouse = findWarehouse();
-        Map<Integer, Integer> quantities = quantitiesByVariant(invoice);
-        for (Map.Entry<Integer, Integer> line : quantities.entrySet()) {
-            StoreInventory inventory = inventoryRepository.findForUpdate(warehouse.getStoreId(), line.getKey())
-                    .orElseGet(() -> StoreInventory.builder()
-                            .storeId(warehouse.getStoreId())
-                            .variantId(line.getKey())
-                            .stockQuantity(0)
-                            .build());
-            int current = inventory.getStockQuantity() == null ? 0 : inventory.getStockQuantity();
-            inventory.setStockQuantity(current + line.getValue());
-            inventoryRepository.save(inventory);
+    public void deductForPosSale(Invoice invoice, Integer storeId, Integer actorAccountId) {
+        take(invoice, storeId, StockMovementType.POS_SALE, "Bán tại quầy " + invoice.getInvoiceCode(), actorAccountId);
+    }
+
+    /**
+     * Cancelled invoice: the stock it took goes back where it came from (cancel_restore). Invoices confirmed before
+     * the stock ledger existed have no sale movement: their quantities go back to the warehouse.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void restoreForInvoice(Invoice invoice, Integer actorAccountId) {
+        Integer invoiceId = invoice.getInvoiceId().intValue();
+        if (inventoryService.restoreInvoice(invoiceId, invoice.getInvoiceCode(), actorAccountId)) {
+            return;
         }
-        log.info("Stock restored for invoice {} to store {}: {}", invoice.getInvoiceCode(), warehouse.getStoreCode(), quantities);
+        Store warehouse = findWarehouse();
+        quantitiesByVariant(invoice).forEach((variantId, quantity) -> inventoryService.change(warehouse.getStoreId(),
+                variantId, quantity, StockMovementType.CANCEL_RESTORE, "Hoàn kho do hủy hóa đơn " + invoice.getInvoiceCode(),
+                invoiceId, actorAccountId));
+        log.info("Stock restored for invoice {} to store {} (no sale movement)", invoice.getInvoiceCode(), warehouse.getStoreCode());
+    }
+
+    private void take(Invoice invoice, Integer storeId, StockMovementType type, String reason, Integer actorAccountId) {
+        Integer invoiceId = invoice.getInvoiceId().intValue();
+        // sorted by variant id: rows are always locked in the same order, which avoids deadlocks
+        quantitiesByVariant(invoice).forEach((variantId, quantity) ->
+                inventoryService.change(storeId, variantId, -quantity, type, reason, invoiceId, actorAccountId));
     }
 
     private Store findWarehouse() {
@@ -79,7 +79,7 @@ public class InvoiceStockService {
         Map<Integer, Integer> quantities = new TreeMap<>();
         for (InvoiceDetail detail : invoice.getDetails()) {
             if (detail.getVariant() == null) {
-                // Bundle lines: bundles are not sold online yet, so there is no bundle stock to move.
+                // Bundle lines: bundles are not sold yet, so there is no bundle stock to move.
                 log.warn("Invoice {} line {} has no variant; stock not moved", invoice.getInvoiceCode(), detail.getInvoiceDetailId());
                 continue;
             }

@@ -13,6 +13,6 @@ public interface AccountRepository extends JpaRepository<Account, Integer> {
     boolean existsByEmail(String email);
     boolean existsByEmailAndAccountIdNot(String email, Integer accountId);
 
-    /** Accounts with one of the roles and the given status, e.g. active managers/admins to notify. */
+    /** Accounts with one of the roles and the given status, e.g. active admins to notify. */
     List<Account> findByRoleInAndStatus(Collection<String> roles, String status);
 }

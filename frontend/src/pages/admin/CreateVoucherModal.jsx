@@ -39,7 +39,7 @@ const MoneyInput = ({ id, value, onChange, disabled, placeholder }) => (
 );
 
 /**
- * Create / edit a voucher (manager, admin). voucher = null to create. A voucher already used or issued keeps its
+ * Create / edit a voucher (admin). voucher = null to create. A voucher already used or issued keeps its
  * code, type, value, couple-only flag and start date (shown disabled with the reason).
  */
 const CreateVoucherModal = ({ open, voucher, readOnly = false, onClose, onSaved }) => {

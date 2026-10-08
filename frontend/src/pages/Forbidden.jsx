@@ -3,7 +3,7 @@ import { ShieldAlert } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
 
 const Forbidden = ({ message }) => {
-  const { isAdminArea, isCustomer } = useAuth();
+  const { isAdmin, isStaff, isCustomer } = useAuth();
 
   return (
     <div className="min-h-[60vh] flex items-center justify-center px-4 py-16">
@@ -17,7 +17,8 @@ const Forbidden = ({ message }) => {
         </p>
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
           <Link to="/" className="btn-secondary">Về trang chủ</Link>
-          {isAdminArea && <Link to="/admin" className="btn-primary">Vào trang quản trị</Link>}
+          {isAdmin && <Link to="/admin" className="btn-primary">Vào trang quản trị</Link>}
+          {isStaff && <Link to="/staff/pos" className="btn-primary">Vào khu bán hàng</Link>}
           {isCustomer && <Link to="/products" className="btn-primary">Tiếp tục mua sắm</Link>}
         </div>
       </div>

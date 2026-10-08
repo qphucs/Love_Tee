@@ -39,10 +39,10 @@ const runState = (voucher) => {
   return { label: 'Đang chạy', className: 'bg-green-100 text-green-700' };
 };
 
-/** /admin/vouchers — voucher administration (manager / admin edit, POS staff read only). */
+/** /admin/vouchers — voucher administration (admin). */
 const Vouchers = () => {
   const { user } = useAuth();
-  const canEdit = [ROLES.ADMIN, ROLES.MANAGER].includes(user?.role);
+  const canEdit = user?.role === ROLES.ADMIN;
   const [filters, setFilters] = useState({ keyword: '', discountType: '', isActive: '', isPublic: '' });
   const [keywordInput, setKeywordInput] = useState('');
   const [page, setPage] = useState(0);

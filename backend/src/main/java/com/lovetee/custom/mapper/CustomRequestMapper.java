@@ -97,8 +97,8 @@ public class CustomRequestMapper {
                 .goodsTotal(goodsTotal)
                 .estimatedTotal(goodsTotal.add(customFee))
                 .allowedActions(CustomRequestStatusPolicy.allowedActions(context, actor).stream().map(Enum::name).toList())
-                // Only staff who can start printing need to know why they cannot yet (pos_staff is view-only).
-                .printingBlockedReason(actor == CustomRequestStatusPolicy.Actor.STAFF
+                // Only the admin, who starts printing, needs to know why it cannot start yet.
+                .printingBlockedReason(actor == CustomRequestStatusPolicy.Actor.ADMIN
                         ? CustomRequestStatusPolicy.printingBlockedReason(context) : null)
                 .build();
     }

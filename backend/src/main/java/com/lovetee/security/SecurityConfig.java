@@ -23,8 +23,7 @@ import java.util.List;
 public class SecurityConfig {
 
     private static final String ADMIN = "ADMIN";
-    private static final String MANAGER = "MANAGER";
-    private static final String POS_STAFF = "POS_STAFF";
+    private static final String STAFF = "STAFF";
     private static final String CUSTOMER = "CUSTOMER";
 
     @Bean
@@ -62,21 +61,16 @@ public class SecurityConfig {
                         // Uploaded custom images/previews: random UUID names; uploading itself requires login
                         .requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()
 
-                        // Admin area: staff management is ADMIN only, the rest is shared with manager / POS staff
-                        .requestMatchers("/api/v1/admin/staff/**").hasRole(ADMIN)
-                        // Custom requests: everyone in the admin area reads, only manager/admin decide and set fees
-                        .requestMatchers(HttpMethod.PUT, "/api/v1/admin/custom-requests/*/status").hasAnyRole(ADMIN, MANAGER)
-                        .requestMatchers("/api/v1/admin/custom-fee-rules/**").hasAnyRole(ADMIN, MANAGER)
-                        // Vouchers / Love Day: everyone in the admin area reads, only manager/admin create and change
-                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/vouchers/**", "/api/v1/admin/milestones/**").hasAnyRole(ADMIN, MANAGER)
-                        .requestMatchers(HttpMethod.PUT, "/api/v1/admin/vouchers/**", "/api/v1/admin/milestones/**",
-                                "/api/v1/admin/couple-milestone-rewards/**").hasAnyRole(ADMIN, MANAGER)
-                        .requestMatchers("/api/v1/admin/**", "/api/v1/pos/**").hasAnyRole(ADMIN, MANAGER, POS_STAFF)
+                        // Admin area: the whole system, admin only
+                        .requestMatchers("/api/v1/admin/**").hasRole(ADMIN)
+                        // Store counter: POS, invoices, stock and customers. Staff are limited to their own store
+                        // by the services (the store always comes from staff_profiles, never from the request).
+                        .requestMatchers("/api/v1/pos/**", "/api/v1/staff/**").hasAnyRole(STAFF, ADMIN)
 
                         // Any signed-in account: own account information
                         .requestMatchers("/api/v1/me", "/api/v1/me/profile", "/api/v1/me/password").authenticated()
                         .requestMatchers("/api/v1/me/notifications/**").authenticated()
-                        // Custom request detail/timeline: owner customer or admin area (checked in the service, 404 otherwise)
+                        // Custom request detail/timeline: owner customer or admin (checked in the service)
                         .requestMatchers(HttpMethod.GET, "/api/v1/custom-requests/*", "/api/v1/custom-requests/*/histories").authenticated()
 
                         // Customer only: shopping, orders, vouchers, couple features

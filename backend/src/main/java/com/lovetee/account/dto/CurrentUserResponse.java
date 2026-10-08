@@ -15,11 +15,9 @@ import java.time.LocalDate;
 public class CurrentUserResponse {
     private Integer accountId;
     private String email;
-    /** customer, admin, manager, pos_staff */
+    /** customer, staff or admin */
     private String role;
     private String status;
-    /** true for admin, manager and pos_staff: may open the admin area. */
-    private boolean adminArea;
 
     private String fullName;
     private String phone;
@@ -31,8 +29,11 @@ public class CurrentUserResponse {
     private LocalDate dob;
     private Integer totalPoints;
 
-    /** Filled for staff accounts that have a staff profile. */
+    /** Filled for staff / admin accounts that have a staff profile; the store is where they sell and manage stock. */
     private Integer staffId;
     private String staffCode;
     private String positionName;
+    private Integer storeId;
+    private String storeCode;
+    private String storeName;
 }

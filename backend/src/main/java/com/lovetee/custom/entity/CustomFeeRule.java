@@ -6,7 +6,7 @@ import lombok.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-/** custom_fee_rules: fee per kind of customisation, editable by managers/admins. */
+/** custom_fee_rules: fee per kind of customisation, editable by admins. */
 @Entity
 @Table(name = "custom_fee_rules")
 @Getter

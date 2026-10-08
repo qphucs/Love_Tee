@@ -10,7 +10,7 @@ const Member = ({ member }) => member && (
   <p className="text-xs text-gray-600">{member.fullName} · <span className="font-mono">{member.phone}</span></p>
 );
 
-/** "Quà cần trao": gifts claimed by couples and not handed over yet; manager / admin mark them "Đã trao". */
+/** "Quà cần trao": gifts claimed by couples and not handed over yet; the admin marks them "Đã trao". */
 const GiftsTab = ({ canEdit, onNotice }) => {
   const [gifts, setGifts] = useState([]);
   const [loading, setLoading] = useState(true);

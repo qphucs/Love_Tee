@@ -51,7 +51,7 @@ public class CustomRequestDetailResponse {
      * REJECT, START_PRINTING, COMPLETE. The UI shows buttons from this list only.
      */
     private List<String> allowedActions;
-    /** For admin/manager on an approved request that cannot be printed yet: why (shown as a tooltip). */
+    /** For the admin on an approved request that cannot be printed yet: why (shown as a tooltip). */
     private String printingBlockedReason;
 
     public record ProductInfo(Long productId, String productName, String thumbnailUrl) {

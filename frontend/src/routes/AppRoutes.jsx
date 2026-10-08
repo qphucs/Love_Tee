@@ -1,8 +1,9 @@
-import { createBrowserRouter, createRoutesFromElements, Route } from 'react-router-dom';
+import { createBrowserRouter, createRoutesFromElements, Navigate, Route } from 'react-router-dom';
 import MainLayout from '../layouts/MainLayout';
 import AdminLayout from '../layouts/AdminLayout';
+import StaffLayout from '../layouts/StaffLayout';
 import ProtectedRoute from './ProtectedRoute';
-import AdminRoute from './AdminRoute';
+import RequireRole from './RequireRole';
 import { ROLES } from '../utils/constants';
 
 import Home from '../pages/Home';
@@ -36,12 +37,20 @@ import Customers from '../pages/admin/Customers';
 import StaffManagement from '../pages/admin/StaffManagement';
 import Vouchers from '../pages/admin/Vouchers';
 import LoveMilestone from '../pages/admin/LoveMilestone';
+import Inventory from '../pages/admin/Inventory';
 import Settings from '../pages/admin/Settings';
 
+import StaffPos from '../pages/staff/StaffPos';
+import StaffInvoices from '../pages/staff/StaffInvoices';
+import StaffInventory from '../pages/staff/StaffInventory';
+import StaffCustomers from '../pages/staff/StaffCustomers';
+
 // Data router (createBrowserRouter) so pages can use useBlocker, e.g. the custom designer's unsaved-changes guard.
+// Areas by role (RequireRole sends other roles to their own home): shop "/" (guests, customers, admin as before),
+// store counter "/staff" (staff, admin), administration "/admin" (admin).
 const routes = createRoutesFromElements(
   <>
-    <Route path="/" element={<MainLayout />}>
+    <Route path="/" element={<RequireRole roles={[ROLES.CUSTOMER, ROLES.ADMIN]} allowGuest><MainLayout /></RequireRole>}>
       {/* Public: guests can browse */}
       <Route index element={<Home />} />
       <Route path="products" element={<ProductList />} />
@@ -68,15 +77,18 @@ const routes = createRoutesFromElements(
       <Route path="*" element={<NotFound />} />
     </Route>
 
-    {/* Admin area: admin, manager, pos_staff */}
-    <Route
-      path="/admin"
-      element={
-        <AdminRoute>
-          <AdminLayout />
-        </AdminRoute>
-      }
-    >
+    {/* Store counter: staff (their own store) and admin */}
+    <Route path="/staff" element={<RequireRole roles={[ROLES.STAFF, ROLES.ADMIN]}><StaffLayout /></RequireRole>}>
+      <Route index element={<Navigate to="/staff/pos" replace />} />
+      <Route path="pos" element={<StaffPos />} />
+      <Route path="invoices" element={<StaffInvoices />} />
+      <Route path="inventory" element={<StaffInventory />} />
+      <Route path="customers" element={<StaffCustomers />} />
+      <Route path="*" element={<Navigate to="/staff/pos" replace />} />
+    </Route>
+
+    {/* Administration: admin only */}
+    <Route path="/admin" element={<RequireRole roles={[ROLES.ADMIN]}><AdminLayout /></RequireRole>}>
       <Route index element={<Dashboard />} />
       <Route path="products">
         <Route index element={<ProductManagement />} />
@@ -86,24 +98,11 @@ const routes = createRoutesFromElements(
       <Route path="categories" element={<Categories />} />
       <Route path="invoices" element={<Invoices />} />
       <Route path="custom" element={<CustomRequests />} />
-      <Route
-        path="custom/fee-rules"
-        element={
-          <AdminRoute roles={[ROLES.ADMIN, ROLES.MANAGER]}>
-            <CustomFeeRules />
-          </AdminRoute>
-        }
-      />
+      <Route path="custom/fee-rules" element={<CustomFeeRules />} />
       <Route path="notifications" element={<Notifications />} />
       <Route path="customers" element={<Customers />} />
-      <Route
-        path="staff"
-        element={
-          <AdminRoute roles={[ROLES.ADMIN]}>
-            <StaffManagement />
-          </AdminRoute>
-        }
-      />
+      <Route path="staff" element={<StaffManagement />} />
+      <Route path="inventory" element={<Inventory />} />
       <Route path="vouchers" element={<Vouchers />} />
       <Route path="milestones" element={<LoveMilestone />} />
       <Route path="settings" element={<Settings />} />

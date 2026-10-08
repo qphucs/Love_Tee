@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AuthContext } from './authContext';
 import authApi from '../../services/authApi';
 import { authStorage, AUTH_EXPIRED_EVENT } from '../../utils/authStorage';
-import { ROLES, isAdminAreaRole } from '../../utils/constants';
+import { ROLES } from '../../utils/constants';
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => (authStorage.getAccessToken() ? authStorage.getUser() : null));
@@ -76,7 +76,7 @@ export function AuthProvider({ children }) {
       initializing,
       isAuthenticated: Boolean(user),
       isCustomer: user?.role === ROLES.CUSTOMER,
-      isAdminArea: isAdminAreaRole(user?.role),
+      isStaff: user?.role === ROLES.STAFF,
       isAdmin: user?.role === ROLES.ADMIN,
       login,
       register,

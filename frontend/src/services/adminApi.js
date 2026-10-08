@@ -1,4 +1,5 @@
 import apiClient from './apiClient';
+import { invoiceApiAt } from './storeApi';
 
 // Admin catalogue API. There are no delete calls: records are hidden with their status (isActive).
 // Every function returns the `data` part of the backend ApiResponse and throws ApiError on failure.
@@ -36,20 +37,14 @@ export const adminCategoryApi = {
     data(apiClient.put(`/admin/categories/${categoryId}/status`, { isActive })),
 };
 
-export const adminInvoiceApi = {
-  /** params: keyword, customerPhone, invoiceStatus, paymentStatus, invoiceChannel, fromDate, toDate, page, size */
-  getInvoices: (params) => data(apiClient.get('/admin/invoices', { params })),
-  /** { invoice, customer, allowedNextStatuses } */
-  getInvoice: (invoiceId) => data(apiClient.get('/admin/invoices/' + invoiceId)),
-  updateStatus: (invoiceId, invoiceStatus, note) =>
-    data(apiClient.put('/admin/invoices/' + invoiceId + '/status', { invoiceStatus, note })),
-};
+/** Every invoice of every store, refunds included (same API as the store counter, see storeApi.invoiceApiAt). */
+export const adminInvoiceApi = invoiceApiAt('/admin/invoices');
 
 export const adminStoreApi = {
   getActiveStores: () => data(apiClient.get('/admin/stores')),
 };
 
-// Love Reward. Writes are allowed for manager / admin only (POS staff reads).
+// Love Day (admin).
 export const adminVoucherApi = {
   /** params: keyword, isActive, discountType, isPublic, page, size -> PageResponse with issuedCount, activeCount, linkedMilestones */
   search: (params) => data(apiClient.get('/admin/vouchers', { params })),

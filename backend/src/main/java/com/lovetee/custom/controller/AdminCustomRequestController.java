@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Admin custom requests. Reading: pos_staff, manager, admin. Status changes and fee rules: manager, admin
+ * Admin custom requests: list, detail, status changes and fee rules (admin only)
  * (enforced in SecurityConfig and again in the service). Detail and timeline use GET /custom-requests/{id}.
  */
 @RestController

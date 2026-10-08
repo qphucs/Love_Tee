@@ -4,14 +4,21 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
-/** Body of PUT /admin/invoices/{invoiceId}/status (API contract 14.3). */
+/** Body of PUT /admin/invoices/{invoiceId}/status and PUT /staff/invoices/{invoiceId}/status (API contract 14.3). */
 @Data
 public class InvoiceStatusUpdateRequest {
 
     @NotBlank(message = "Vui lòng chọn trạng thái mới")
     private String invoiceStatus;
 
-    /** Required when cancelling. */
+    /** Required when cancelling or refunding. */
     @Size(max = 1000, message = "Ghi chú tối đa 1000 ký tự")
     private String note;
+
+    /** Required to move an online order to shipping. */
+    @Size(max = 100, message = "Đơn vị vận chuyển tối đa 100 ký tự")
+    private String carrierName;
+
+    @Size(max = 100, message = "Mã vận đơn tối đa 100 ký tự")
+    private String trackingCode;
 }

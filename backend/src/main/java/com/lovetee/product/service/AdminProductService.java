@@ -5,7 +5,10 @@ import com.lovetee.category.CategoryRepository;
 import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ResourceNotFoundException;
 import com.lovetee.common.response.PageResponse;
+import com.lovetee.common.util.SecurityUtils;
 import com.lovetee.common.util.SlugUtils;
+import com.lovetee.inventory.entity.StockMovementType;
+import com.lovetee.inventory.service.InventoryService;
 import com.lovetee.product.dto.ProductDetailResponse;
 import com.lovetee.product.dto.ProductImageResponse;
 import com.lovetee.product.dto.ProductSearchCriteria;
@@ -20,8 +23,6 @@ import com.lovetee.product.repository.ProductRepository;
 import com.lovetee.product.repository.ProductSpecifications;
 import com.lovetee.product.repository.ProductVariantRepository;
 import com.lovetee.store.Store;
-import com.lovetee.store.StoreInventory;
-import com.lovetee.store.StoreInventoryRepository;
 import com.lovetee.store.StoreRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -50,8 +51,9 @@ public class AdminProductService {
     private final ProductImageRepository imageRepository;
     private final CategoryRepository categoryRepository;
     private final StoreRepository storeRepository;
-    private final StoreInventoryRepository inventoryRepository;
     private final ProductMapper productMapper;
+    private final InventoryService inventoryService;
+    private final SecurityUtils securityUtils;
 
     // ---------------------------------------------------------------- products
 
@@ -240,7 +242,10 @@ public class AdminProductService {
 
     // ---------------------------------------------------------------- stock
 
-    /** Sets (creates or updates) the stock of a variant in a store. Stock 0 marks it as out of stock. */
+    /**
+     * Sets (creates or updates) the stock of a variant in a store. Stock 0 marks it as out of stock. The difference is
+     * written to the stock ledger (adjust) by the admin.
+     */
     public ProductVariantResponse updateInventory(InventoryUpdateRequest request) {
         Store store = storeRepository.findById(request.getStoreId())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng/kho"));
@@ -279,20 +284,15 @@ public class AdminProductService {
         if (request.getInitialStock() != null) {
             Store warehouse = storeRepository.findFirstByIsWarehouseTrueAndIsActiveTrueOrderByStoreIdAsc()
                     .orElseThrow(() -> new BadRequestException("Chưa có kho hàng đang hoạt động để nhập tồn"));
-            setStock(warehouse.getStoreId(), variant, request.getInitialStock(), null);
+            inventoryService.setQuantity(warehouse.getStoreId(), variant.getVariantId().intValue(), request.getInitialStock(),
+                    StockMovementType.IMPORT, "Tồn kho ban đầu khi tạo biến thể", securityUtils.getCurrentAccountId(), null, false);
         }
         return variant;
     }
 
     private void setStock(Integer storeId, ProductVariant variant, int quantity, String shelfLocation) {
-        Integer variantId = variant.getVariantId().intValue();
-        StoreInventory inventory = inventoryRepository.findByStoreIdAndVariantId(storeId, variantId)
-                .orElseGet(() -> StoreInventory.builder().storeId(storeId).variantId(variantId).build());
-        inventory.setStockQuantity(quantity);
-        if (shelfLocation != null) {
-            inventory.setShelfLocation(shelfLocation);
-        }
-        inventoryRepository.save(inventory);
+        inventoryService.setQuantity(storeId, variant.getVariantId().intValue(), quantity, StockMovementType.ADJUST,
+                "Quản trị cập nhật tồn kho", securityUtils.getCurrentAccountId(), shelfLocation, false);
     }
 
     /** A product cannot have two variants with the same gender + size + color. */

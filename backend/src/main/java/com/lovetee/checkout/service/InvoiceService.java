@@ -1,5 +1,6 @@
 package com.lovetee.checkout.service;
 
+import com.lovetee.account.service.AccountDirectory;
 import com.lovetee.cart.entity.CartItem;
 import com.lovetee.cart.repository.CartItemRepository;
 import com.lovetee.checkout.dto.*;
@@ -24,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -41,6 +43,7 @@ public class InvoiceService {
     private final InvoiceCodeGenerator invoiceCodeGenerator;
     private final ShippingFeePolicy shippingFeePolicy;
     private final InvoiceStatusService invoiceStatusService;
+    private final AccountDirectory accountDirectory;
 
     /** Online orders accept cash on delivery or bank transfer (CK_payment_transactions_method). */
     private static final Set<String> ONLINE_PAYMENT_METHODS = Set.of("cod", "bank_transfer");
@@ -306,6 +309,8 @@ public class InvoiceService {
                 .invoiceStatus(inv.getInvoiceStatus())
                 .paymentStatus(inv.getPaymentStatus())
                 .shippingStatus(inv.getShippingStatus())
+                .buyerName(inv.getBuyerName())
+                .buyerPhone(inv.getBuyerPhone())
                 .receiverName(inv.getReceiverName())
                 .receiverPhone(inv.getReceiverPhone())
                 .receiverFullAddress(inv.getReceiverFullAddress())
@@ -315,13 +320,25 @@ public class InvoiceService {
                 .shippingFee(inv.getShippingFee())
                 .grandTotal(inv.getGrandTotal())
                 .paymentMethod(method)
+                .carrierName(inv.getCarrierName())
+                .trackingCode(inv.getTrackingCode())
                 .note(inv.getNote())
                 .createdAt(inv.getCreatedAt())
                 .updatedAt(inv.getUpdatedAt())
                 .items(itemResponses)
-                .histories(invoiceHistoryRepository.findByInvoiceIdOrderByCreatedAtAscHistoryIdAsc(inv.getInvoiceId())
-                        .stream().map(InvoiceService::toHistoryResponse).toList())
+                .histories(histories(inv.getInvoiceId()))
                 .build();
+    }
+
+    /** Status timeline with the name of the account behind each change. */
+    private List<InvoiceHistoryResponse> histories(Long invoiceId) {
+        List<InvoiceHistory> rows = invoiceHistoryRepository.findByInvoiceIdOrderByCreatedAtAscHistoryIdAsc(invoiceId);
+        Map<Integer, String> names = accountDirectory.displayNames(rows.stream().map(InvoiceHistory::getUpdatedByAccountId).toList());
+        return rows.stream().map(history -> {
+            InvoiceHistoryResponse response = toHistoryResponse(history);
+            response.setUpdatedByName(history.getUpdatedByAccountId() == null ? null : names.get(history.getUpdatedByAccountId()));
+            return response;
+        }).toList();
     }
 
     public static InvoiceHistoryResponse toHistoryResponse(InvoiceHistory history) {

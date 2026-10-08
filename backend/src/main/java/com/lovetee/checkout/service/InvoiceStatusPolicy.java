@@ -2,17 +2,20 @@ package com.lovetee.checkout.service;
 
 import com.lovetee.checkout.entity.InvoiceStatus;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * Allowed invoice status changes (pure functions, unit tested):
- * pending → confirmed → processing → shipping → completed, and pending/confirmed → cancelled.
+ * Allowed invoice status changes (pure functions, unit tested).
+ * Online orders: pending → confirmed → processing → shipping → completed, and pending/confirmed → cancelled
+ * (staff and admin). A POS invoice is completed and paid when it is created. Refund (completed → refunded) is admin
+ * only, for both channels.
  */
 public final class InvoiceStatusPolicy {
 
-    private static final Map<InvoiceStatus, List<InvoiceStatus>> NEXT = Map.of(
+    private static final Map<InvoiceStatus, List<InvoiceStatus>> ONLINE_FLOW = Map.of(
             InvoiceStatus.PENDING, List.of(InvoiceStatus.CONFIRMED, InvoiceStatus.CANCELLED),
             InvoiceStatus.CONFIRMED, List.of(InvoiceStatus.PROCESSING, InvoiceStatus.CANCELLED),
             InvoiceStatus.PROCESSING, List.of(InvoiceStatus.SHIPPING),
@@ -23,24 +26,48 @@ public final class InvoiceStatusPolicy {
     private InvoiceStatusPolicy() {
     }
 
+    /** The online order flow (what staff may do on an online invoice). */
     public static List<InvoiceStatus> nextStatuses(InvoiceStatus current) {
-        return NEXT.getOrDefault(current, List.of());
+        return ONLINE_FLOW.getOrDefault(current, List.of());
     }
 
     public static boolean canChange(InvoiceStatus from, InvoiceStatus to) {
         return nextStatuses(from).contains(to);
     }
 
+    /** Next statuses for the shop: staff follow the online flow, the admin may also refund a completed invoice. */
+    public static List<InvoiceStatus> nextStatuses(InvoiceStatus current, boolean pos, boolean admin) {
+        List<InvoiceStatus> next = new ArrayList<>(pos ? List.of() : nextStatuses(current));
+        if (admin && current == InvoiceStatus.COMPLETED) {
+            next.add(InvoiceStatus.REFUNDED);
+        }
+        return next;
+    }
+
+    public static boolean canChange(InvoiceStatus from, InvoiceStatus to, boolean pos, boolean admin) {
+        return nextStatuses(from, pos, admin).contains(to);
+    }
+
+    /** Only the admin may refund. */
+    public static boolean isAdminOnly(InvoiceStatus target) {
+        return target == InvoiceStatus.REFUNDED;
+    }
+
+    /** Moving to shipping needs the carrier and the tracking code. */
+    public static boolean needsShipment(InvoiceStatus target) {
+        return target == InvoiceStatus.SHIPPING;
+    }
+
     public static boolean canCustomerCancel(InvoiceStatus current) {
         return CUSTOMER_CANCELLABLE.contains(current);
     }
 
-    /** Stock leaves the warehouse when the shop confirms the invoice. */
+    /** Stock leaves the warehouse when the shop confirms an online invoice. */
     public static boolean deductsStock(InvoiceStatus from, InvoiceStatus to) {
         return from == InvoiceStatus.PENDING && to == InvoiceStatus.CONFIRMED;
     }
 
-    /** Stock goes back to the warehouse when an already confirmed invoice is cancelled. */
+    /** Stock goes back when an already confirmed invoice is cancelled. */
     public static boolean restoresStock(InvoiceStatus from, InvoiceStatus to) {
         return from == InvoiceStatus.CONFIRMED && to == InvoiceStatus.CANCELLED;
     }

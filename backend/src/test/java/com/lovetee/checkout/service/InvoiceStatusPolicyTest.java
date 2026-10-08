@@ -31,6 +31,30 @@ class InvoiceStatusPolicyTest {
     }
 
     @Test
+    void onlyTheAdminRefundsACompletedInvoiceOfEitherChannel() {
+        assertThat(InvoiceStatusPolicy.nextStatuses(InvoiceStatus.COMPLETED, false, false)).isEmpty();
+        assertThat(InvoiceStatusPolicy.nextStatuses(InvoiceStatus.COMPLETED, false, true)).containsExactly(InvoiceStatus.REFUNDED);
+        assertThat(InvoiceStatusPolicy.nextStatuses(InvoiceStatus.COMPLETED, true, true)).containsExactly(InvoiceStatus.REFUNDED);
+        assertThat(InvoiceStatusPolicy.isAdminOnly(InvoiceStatus.REFUNDED)).isTrue();
+    }
+
+    @Test
+    void posInvoicesHaveNoOrderFlow() {
+        for (InvoiceStatus status : InvoiceStatus.values()) {
+            assertThat(InvoiceStatusPolicy.nextStatuses(status, true, false)).as("%s", status).isEmpty();
+        }
+    }
+
+    @Test
+    void staffFollowTheOnlineFlow() {
+        for (InvoiceStatus status : InvoiceStatus.values()) {
+            assertThat(InvoiceStatusPolicy.nextStatuses(status, false, false)).as("%s", status)
+                    .containsExactlyElementsOf(EXPECTED.get(status));
+        }
+        assertThat(InvoiceStatusPolicy.needsShipment(InvoiceStatus.SHIPPING)).isTrue();
+    }
+
+    @Test
     void customerMayCancelOnlyPendingOrConfirmed() {
         for (InvoiceStatus status : InvoiceStatus.values()) {
             assertThat(InvoiceStatusPolicy.canCustomerCancel(status))

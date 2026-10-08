@@ -28,7 +28,7 @@ public class CreateStaffRequest {
 
     private String positionName;
 
-    private String role; // 'pos_staff', 'manager', 'admin'
+    private String role; // 'staff' (default, needs storeId) or 'admin'
 
     private Integer storeId;
 

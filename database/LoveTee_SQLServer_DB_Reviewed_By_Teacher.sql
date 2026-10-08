@@ -22,6 +22,12 @@
 --   milestone per number of days, couple_milestone_rewards.fulfilled_at, vouchers.is_public,
 --   customer_vouchers indexes. Upgrade a v2 database with database/migrations/003_love_day.sql.
 --
+-- v4 (three roles + stock ledger):
+--   accounts.role is customer / staff / admin (manager -> admin, pos_staff -> staff),
+--   stock_movements (one row per change of store_inventories.stock_quantity),
+--   at most one open POS shift per staff member (UX_pos_shifts_staff_open).
+--   Upgrade a v3 database with database/migrations/004_roles.sql.
+--
 -- Note:
 --   This script creates a review database to avoid overwriting old work.
 --   After final approval, you can rename CouplesClothingDB_Reviewed
@@ -55,7 +61,8 @@ CREATE TABLE accounts (
     updated_at DATETIME2 NOT NULL DEFAULT GETDATE(),
     deleted_at DATETIME2 NULL,
 
-    CONSTRAINT CK_accounts_role CHECK (role IN ('customer', 'admin', 'manager', 'pos_staff')),
+    -- customer: shop; staff: store counter (POS, invoices, stock, customers of the own store); admin: everything
+    CONSTRAINT CK_accounts_role CHECK (role IN ('customer', 'admin', 'staff')),
     CONSTRAINT CK_accounts_status CHECK (status IN ('active', 'blocked', 'unverified', 'deleted'))
 );
 
@@ -161,6 +168,11 @@ CREATE TABLE pos_shifts (
         AND (actual_cash IS NULL OR actual_cash >= 0)
     )
 );
+
+-- v4: a staff member has at most one open shift.
+CREATE UNIQUE INDEX UX_pos_shifts_staff_open
+ON pos_shifts(staff_id)
+WHERE closed_at IS NULL;
 
 CREATE TABLE couples (
     couple_id INT IDENTITY(1,1) PRIMARY KEY,
@@ -431,7 +443,7 @@ CREATE TABLE custom_request_histories (
 CREATE INDEX IX_custom_request_histories_request
 ON custom_request_histories(custom_request_id, created_at);
 
--- Custom fees editable by managers/admins.
+-- Custom fees editable by admins.
 CREATE TABLE custom_fee_rules (
     rule_id INT IDENTITY(1,1) PRIMARY KEY,
     rule_key VARCHAR(50) NOT NULL UNIQUE,
@@ -754,6 +766,40 @@ CREATE TABLE invoice_histories (
     CONSTRAINT FK_invoice_histories_accounts
         FOREIGN KEY (updated_by_account_id) REFERENCES accounts(account_id)
 );
+
+-- v4: stock ledger. Every change of store_inventories.stock_quantity writes one row in the same transaction.
+CREATE TABLE stock_movements (
+    movement_id INT IDENTITY(1,1) PRIMARY KEY,
+    store_id INT NOT NULL,
+    variant_id INT NOT NULL,
+    change_qty INT NOT NULL,
+    qty_after INT NOT NULL,
+    type VARCHAR(20) NOT NULL,
+    reason NVARCHAR(255) NULL,
+    invoice_id INT NULL,
+    created_by_account_id INT NOT NULL,
+    created_at DATETIME2(0) NOT NULL CONSTRAINT DF_stock_movements_created_at DEFAULT SYSDATETIME(),
+
+    CONSTRAINT FK_stock_movements_stores
+        FOREIGN KEY (store_id) REFERENCES stores(store_id),
+    CONSTRAINT FK_stock_movements_variants
+        FOREIGN KEY (variant_id) REFERENCES product_variants(variant_id),
+    CONSTRAINT FK_stock_movements_invoices
+        FOREIGN KEY (invoice_id) REFERENCES invoices(invoice_id),
+    CONSTRAINT FK_stock_movements_accounts
+        FOREIGN KEY (created_by_account_id) REFERENCES accounts(account_id),
+    CONSTRAINT CK_stock_movements_type CHECK (
+        type IN ('import', 'adjust', 'pos_sale', 'online_sale', 'cancel_restore')
+    ),
+    CONSTRAINT CK_stock_movements_qty CHECK (change_qty <> 0 AND qty_after >= 0)
+);
+
+CREATE INDEX IX_stock_movements_store_variant
+ON stock_movements(store_id, variant_id, created_at);
+
+CREATE INDEX IX_stock_movements_invoice
+ON stock_movements(invoice_id)
+WHERE invoice_id IS NOT NULL;
 
 CREATE TABLE couple_point_logs (
     log_id INT IDENTITY(1,1) PRIMARY KEY,

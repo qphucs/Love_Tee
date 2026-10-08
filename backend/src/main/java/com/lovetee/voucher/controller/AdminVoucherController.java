@@ -11,7 +11,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
-/** Voucher administration. Reads: admin area; writes: manager and admin (SecurityConfig). */
+/** Voucher administration (admin only). */
 @RestController
 @RequestMapping("/api/v1/admin/vouchers")
 @RequiredArgsConstructor

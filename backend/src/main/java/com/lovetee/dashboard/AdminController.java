@@ -9,6 +9,5 @@ public class AdminController {
     private AdminService adminService;
 
     @GetMapping("/dashboard/summary") public ApiResponse<Object> summary() { return ApiResponse.success(adminService.getDashboardSummary()); }
-    @GetMapping("/customers") public ApiResponse<Object> getCustomers() { return ApiResponse.success(null); }
 }
 

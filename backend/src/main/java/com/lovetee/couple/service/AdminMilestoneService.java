@@ -24,7 +24,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Milestone administration (manager / admin write, POS staff read), rule B8. One active milestone per number of
+ * Milestone administration (admin only), rule B8. One active milestone per number of
  * days. Once a couple reached a milestone its number of days and its reward (type, voucher, points) are locked:
  * only the name, the description and on/off may change, a different reward needs a new milestone.
  * Rewards already reached stay claimable when the milestone is switched off.

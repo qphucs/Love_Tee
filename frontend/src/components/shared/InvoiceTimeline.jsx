@@ -12,7 +12,7 @@ const InvoiceTimeline = ({ histories = [] }) => {
           <p className={`text-sm font-semibold ${history.statusTo === 'cancelled' ? 'text-red-700' : 'text-gray-900'}`}>
             {history.statusFrom ? history.statusToLabel || invoiceStatusLabel(history.statusTo) : 'Tạo đơn hàng'}
           </p>
-          <p className="text-xs text-gray-500">{formatDateTime(history.createdAt)}</p>
+          <p className="text-xs text-gray-500">{formatDateTime(history.createdAt)}{history.updatedByName ? ` · ${history.updatedByName}` : ''}</p>
           {history.note && <p className="text-sm text-gray-700 mt-0.5">{history.note}</p>}
         </li>
       ))}
