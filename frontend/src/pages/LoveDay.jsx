@@ -30,9 +30,9 @@ const Hero = ({ title, subtitle }) => (
   </div>
 );
 
-/** /loveday — couple profile, love-day counter and milestone rewards (Love Reward). */
+/** /loveday — invitations, love-day counter and milestone rewards (Love Day). */
 const LoveDay = () => {
-  const { initializing, isAuthenticated, isCustomer } = useAuth();
+  const { initializing, isAuthenticated, isCustomer, user } = useAuth();
   const [milestones, setMilestones] = useState([]);
   const [couple, setCouple] = useState(null);
   const [invitations, setInvitations] = useState([]);
@@ -99,6 +99,21 @@ const LoveDay = () => {
     }
   };
 
+  /** The counter reached the next milestone: grant it now (idempotent on the server), reload and congratulate. */
+  const coupleId = couple?.coupleId;
+  const milestoneReached = useCallback(async (milestone) => {
+    try {
+      await coupleApi.checkMilestones(coupleId);
+    } catch {
+      // the every-minute job grants it anyway; the reload below shows the current state
+    }
+    await load();
+    setNotice({
+      type: 'success',
+      text: `Hai bạn vừa đạt mốc ${milestone.requiredDays} ngày (${milestone.milestoneName})! Bấm "Nhận quà" để nhận ${milestone.rewardSummary}.`,
+    });
+  }, [coupleId, load]);
+
   const rename = async () => {
     if (!newName.trim()) return;
     const done = await run('rename', () => coupleApi.rename(couple.coupleId, newName.trim()), 'Đã đổi tên cặp đôi');
@@ -139,19 +154,23 @@ const LoveDay = () => {
         {error ? (
           <ErrorState title="Không tải được Love Day" message={error.message} onRetry={load} />
         ) : status === 'active' ? (
-          <ActiveCouple couple={couple} claiming={busy} onClaim={claim}
+          <ActiveCouple couple={couple} claiming={busy} onClaim={claim} onMilestoneReached={milestoneReached}
             onRename={() => { setNewName(couple.coupleName || ''); setRenameOpen(true); }}
             onLeave={() => setLeaveOpen(true)} />
         ) : status === 'pending' ? (
           <>
-            <PendingCouple couple={couple} busy={busy}
+            <PendingCouple couple={couple} busy={busy} ownPhone={user?.phone}
               onCancel={() => run('cancel', () => coupleApi.cancelInvitation(couple.coupleId), 'Đã hủy lời mời')}
-              onResend={(phone) => run('resend', () => coupleApi.sendInvitation(couple.coupleId, phone), 'Đã gửi lời mời')} />
+              onResend={(phone) => run('resend', async () => {
+                // "Mời số khác": the old invitation is cancelled and a new one is sent with the same couple name
+                await coupleApi.cancelInvitation(couple.coupleId);
+                return coupleApi.create(couple.coupleName, phone);
+              }, 'Đã gửi lời mời nếu số điện thoại hợp lệ')} />
             <MilestoneList milestones={milestones} />
           </>
         ) : (
           <>
-            <CoupleSetup invitations={invitations} busy={busy}
+            <CoupleSetup invitations={invitations} busy={busy} ownPhone={user?.phone}
               onCreate={(name, phone) => run('create', () => coupleApi.create(name, phone), 'Đã gửi lời mời')}
               onAccept={(invitation) => run(`accept-${invitation.coupleId}`, () => coupleApi.accept(invitation.coupleId), 'Hai bạn đã chính thức thành cặp đôi')}
               onDecline={(invitation) => run(`decline-${invitation.coupleId}`, () => coupleApi.decline(invitation.coupleId), 'Đã từ chối lời mời')} />
@@ -178,14 +197,14 @@ const LoveDay = () => {
           </>
         )}>
         <label htmlFor="renameCouple" className="block text-sm text-gray-600 mb-2">Tên cặp đôi</label>
-        <input id="renameCouple" value={newName} maxLength={100} onChange={(event) => setNewName(event.target.value)} className="input-field py-2" />
-        <p className="text-xs text-gray-400 mt-2">Ngày yêu được tính từ ngày hai bạn ghép đôi và không thể chỉnh sửa.</p>
+        <input id="renameCouple" value={newName} maxLength={50} onChange={(event) => setNewName(event.target.value)} className="input-field py-2" />
+        <p className="text-xs text-gray-400 mt-2">Cả hai bạn đều đổi được tên. Ngày yêu tính từ lúc ghép đôi và không thể chỉnh sửa.</p>
       </Modal>
 
       <ConfirmDialog
         open={leaveOpen}
         title="Rời cặp đôi?"
-        message="Hồ sơ cặp đôi sẽ kết thúc, các voucher cặp đôi chưa dùng bị hủy và quà cột mốc chưa nhận sẽ hết hiệu lực. Nếu hai bạn ghép đôi lại với nhau, hồ sơ cũ sẽ được khôi phục."
+        message="Bộ đếm ngày yêu sẽ dừng, quà cột mốc chưa nhận sẽ hết hiệu lực và người ấy sẽ nhận được thông báo. Voucher đã nhận chỉ còn dùng được với người đã bấm nhận. Nếu ghép đôi lại, kể cả với người ấy, ngày yêu sẽ đếm lại từ đầu."
         confirmText="Rời cặp đôi"
         danger
         loading={busy === 'leave'}

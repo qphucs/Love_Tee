@@ -22,11 +22,6 @@ public class MilestoneUpsertRequest {
     /** Required when rewardType = voucher. */
     private Integer voucherId;
 
-    /** voucher: validity after claiming, default 30. */
-    @Min(value = 1, message = "Thời hạn voucher từ 1 đến 365 ngày")
-    @Max(value = 365, message = "Thời hạn voucher từ 1 đến 365 ngày")
-    private Integer voucherValidDays;
-
     /** Required when rewardType = points. */
     @Min(value = 1, message = "Số điểm phải lớn hơn 0")
     @Max(value = 1000000, message = "Số điểm tối đa 1.000.000")

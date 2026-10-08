@@ -15,12 +15,12 @@
 --   An existing v1 database is upgraded with database/migrations/002_custom_couple.sql
 --   and then has exactly this structure.
 --
--- v3 (Love Reward):
---   couples.invited_partner_customer_id / invited_at (partner invitation),
---   milestones.voucher_valid_days / reward_points / updated_at + reward checks
---   and one active milestone per number of days, vouchers.is_public,
---   customer_vouchers indexes. Upgrade a v2 database with
---   database/migrations/003_love_reward.sql.
+-- v3 (Love Day):
+--   couples.invited_phone / invited_customer_id / invite_expires_at / paired_at / ended_at,
+--   couple statuses pending / active / declined / cancelled / expired / archived,
+--   milestones.reward_points / created_at / updated_at + reward checks and one active
+--   milestone per number of days, couple_milestone_rewards.fulfilled_at, vouchers.is_public,
+--   customer_vouchers indexes. Upgrade a v2 database with database/migrations/003_love_day.sql.
 --
 -- Note:
 --   This script creates a review database to avoid overwriting old work.
@@ -172,35 +172,38 @@ CREATE TABLE couples (
     status VARCHAR(20) NOT NULL DEFAULT 'active',
     created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
     updated_at DATETIME2 NOT NULL DEFAULT GETDATE(),
-    -- v3: pending invitation (couple status 'pending' until the invited customer accepts)
-    invited_partner_customer_id INT NULL,
-    invited_at DATETIME2 NULL,
+    -- v3: invitation (status 'pending' until the invited customer answers) and pairing time
+    invited_phone VARCHAR(20) NULL,
+    invited_customer_id INT NULL,
+    invite_expires_at DATETIME2(0) NULL,
+    paired_at DATETIME2(0) NULL,
+    ended_at DATETIME2(0) NULL,
 
     CONSTRAINT FK_couples_owner_customer
         FOREIGN KEY (owner_customer_id) REFERENCES customer_profiles(customer_id),
     CONSTRAINT FK_couples_partner_customer
         FOREIGN KEY (partner_customer_id) REFERENCES customer_profiles(customer_id),
-    CONSTRAINT CK_couples_status CHECK (status IN ('active', 'pending', 'archived')),
+    CONSTRAINT CK_couples_status CHECK (status IN ('pending', 'active', 'declined', 'cancelled', 'expired', 'archived')),
     CONSTRAINT CK_couples_points CHECK (shared_points >= 0),
     CONSTRAINT CK_couples_two_people CHECK (
         partner_customer_id IS NULL OR partner_customer_id <> owner_customer_id
     ),
-    CONSTRAINT FK_couples_invited_partner
-        FOREIGN KEY (invited_partner_customer_id) REFERENCES customer_profiles(customer_id),
+    CONSTRAINT FK_couples_invited_customer
+        FOREIGN KEY (invited_customer_id) REFERENCES customer_profiles(customer_id),
     CONSTRAINT CK_couples_invited_not_owner CHECK (
-        invited_partner_customer_id IS NULL OR invited_partner_customer_id <> owner_customer_id
-    )
+        invited_customer_id IS NULL OR invited_customer_id <> owner_customer_id
+    ),
+    CONSTRAINT CK_couples_active_paired CHECK (status <> 'active' OR paired_at IS NOT NULL)
 );
-
-CREATE INDEX IX_couples_invited_partner
-ON couples(invited_partner_customer_id)
-WHERE invited_partner_customer_id IS NOT NULL;
 
 CREATE INDEX IX_couples_owner_status
 ON couples(owner_customer_id, status);
 
 CREATE INDEX IX_couples_partner_status
 ON couples(partner_customer_id, status);
+
+CREATE INDEX IX_couples_invited_status
+ON couples(invited_customer_id, status);
 
 -- =====================================================================
 -- 2. PRODUCTS, CATEGORIES, VARIANTS, INVENTORY, BUNDLES
@@ -503,18 +506,15 @@ CREATE TABLE milestones (
     voucher_id INT NULL,
     description NVARCHAR(255) NULL,
     is_active BIT NOT NULL DEFAULT 1,
-    -- v3: reward settings
-    voucher_valid_days INT NULL,
+    -- v3: reward settings and timestamps
     reward_points INT NULL,
-    updated_at DATETIME2 NOT NULL CONSTRAINT DF_milestones_updated_at DEFAULT GETDATE(),
+    created_at DATETIME2 NOT NULL CONSTRAINT DF_milestones_created_at DEFAULT SYSDATETIME(),
+    updated_at DATETIME2 NOT NULL CONSTRAINT DF_milestones_updated_at DEFAULT SYSDATETIME(),
 
     CONSTRAINT FK_milestones_vouchers
         FOREIGN KEY (voucher_id) REFERENCES vouchers(voucher_id),
     CONSTRAINT CK_milestones_days CHECK (required_days > 0),
     CONSTRAINT CK_milestones_reward_type CHECK (reward_type IN ('voucher', 'gift', 'points')),
-    CONSTRAINT CK_milestones_voucher_valid_days CHECK (
-        voucher_valid_days IS NULL OR voucher_valid_days BETWEEN 1 AND 365
-    ),
     CONSTRAINT CK_milestones_reward_points CHECK (reward_points IS NULL OR reward_points > 0),
     CONSTRAINT CK_milestones_reward_config CHECK (
         (reward_type <> 'voucher' OR voucher_id IS NOT NULL)
@@ -564,6 +564,8 @@ CREATE TABLE couple_milestone_rewards (
     achieved_at DATETIME2 NOT NULL DEFAULT GETDATE(),
     claimed_at DATETIME2 NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'achieved',
+    -- v3: physical gift handed over by the shop
+    fulfilled_at DATETIME2 NULL,
 
     CONSTRAINT FK_couple_milestone_rewards_couples
         FOREIGN KEY (couple_id) REFERENCES couples(couple_id),

@@ -22,14 +22,14 @@ public final class RewardSummaries {
             return milestone.getRewardType();
         }
         return switch (milestone.rewardTypeEnum()) {
-            case VOUCHER -> voucher == null ? "Voucher quà tặng" : voucherText(voucher, milestone.getVoucherValidDays());
+            case VOUCHER -> voucher == null ? "Voucher quà tặng" : voucherText(voucher);
             case POINTS -> milestone.getRewardPoints() == null ? "Điểm thưởng cho cặp đôi"
                     : "+" + milestone.getRewardPoints() + " điểm chung";
             case GIFT -> "Quà tặng từ shop";
         };
     }
 
-    private static String voucherText(Voucher voucher, Integer validDays) {
+    private static String voucherText(Voucher voucher) {
         String description = VoucherDiscountCalculator.describe(voucher);
         StringBuilder text = new StringBuilder("Voucher ")
                 .append(description.substring(0, 1).toLowerCase(Locale.ROOT)).append(description.substring(1));
@@ -37,8 +37,7 @@ public final class RewardSummaries {
         if (min != null && min.signum() > 0) {
             text.append(" cho đơn từ ").append(MoneyFormat.vnd(min));
         }
-        text.append(", hạn ").append(validDays == null ? VoucherService.DEFAULT_MILESTONE_VALID_DAYS : validDays)
-                .append(" ngày");
+        text.append(", hạn ").append(VoucherService.MILESTONE_VOUCHER_VALID_DAYS).append(" ngày từ lúc nhận");
         return text.toString();
     }
 }

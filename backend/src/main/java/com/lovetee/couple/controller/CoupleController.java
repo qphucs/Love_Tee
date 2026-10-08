@@ -2,7 +2,6 @@ package com.lovetee.couple.controller;
 
 import com.lovetee.common.response.ApiResponse;
 import com.lovetee.common.util.SecurityUtils;
-import com.lovetee.couple.dto.request.CreateCoupleRequest;
 import com.lovetee.couple.dto.request.UpdateCoupleRequest;
 import com.lovetee.couple.dto.response.CheckMilestonesResponse;
 import com.lovetee.couple.dto.response.ClaimRewardResponse;
@@ -16,7 +15,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-/** Couple profile, love-day milestones and their rewards (customer; GET /milestones is public). */
+/** The couple of the signed-in customer, its love-day milestones and their rewards (GET /milestones is public). */
 @RestController
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor
@@ -31,27 +30,20 @@ public class CoupleController {
         return securityUtils.getCurrentCustomerId().intValue();
     }
 
-    /** Creates a pending couple and invites the partner; same answer whether the phone has an account or not. */
-    @PostMapping("/couples")
-    public ApiResponse<MyCoupleResponse> createCouple(@Valid @RequestBody CreateCoupleRequest request) {
-        return new ApiResponse<>(true, "Đã gửi lời mời nếu số điện thoại hợp lệ",
-                coupleService.create(currentCustomerId(), request));
-    }
-
-    /** The couple of the signed-in customer, data null when there is none. Reached milestones are granted first. */
-    @GetMapping("/me/couples")
+    /** The active couple (reached milestones granted first) or the invitation the customer sent; data null if none. */
+    @GetMapping("/me/couple")
     public ApiResponse<MyCoupleResponse> getMyCouple() {
         return ApiResponse.success(coupleService.getMyCouple(currentCustomerId()));
     }
 
-    @PutMapping("/couples/{coupleId}")
-    public ApiResponse<MyCoupleResponse> updateCouple(@PathVariable Integer coupleId,
+    @PutMapping("/couples/{coupleId}/name")
+    public ApiResponse<MyCoupleResponse> renameCouple(@PathVariable Integer coupleId,
                                                       @Valid @RequestBody UpdateCoupleRequest request) {
         return new ApiResponse<>(true, "Đã cập nhật tên cặp đôi",
                 coupleService.rename(currentCustomerId(), coupleId, request));
     }
 
-    @PutMapping("/couples/{coupleId}/leave")
+    @PostMapping("/couples/{coupleId}/leave")
     public ApiResponse<Void> leaveCouple(@PathVariable Integer coupleId) {
         coupleService.leave(currentCustomerId(), coupleId);
         return new ApiResponse<>(true, "Bạn đã rời cặp đôi", null);

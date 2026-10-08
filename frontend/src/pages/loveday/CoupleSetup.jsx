@@ -5,7 +5,7 @@ import { formatDateTime } from '../../utils/formatDate';
 const PHONE_PATTERN = /^0\d{9}$/;
 
 /** No couple yet: invitations received (accept / decline) and the form to invite the partner. */
-const CoupleSetup = ({ invitations, onCreate, onAccept, onDecline, busy }) => {
+const CoupleSetup = ({ invitations, onCreate, onAccept, onDecline, busy, ownPhone }) => {
   const [coupleName, setCoupleName] = useState('');
   const [partnerPhone, setPartnerPhone] = useState('');
   const [errors, setErrors] = useState({});
@@ -14,8 +14,9 @@ const CoupleSetup = ({ invitations, onCreate, onAccept, onDecline, busy }) => {
     event.preventDefault();
     const found = {};
     if (!coupleName.trim()) found.coupleName = 'Vui lòng nhập tên cặp đôi';
-    else if (coupleName.trim().length > 100) found.coupleName = 'Tên cặp đôi tối đa 100 ký tự';
+    else if (coupleName.trim().length > 50) found.coupleName = 'Tên cặp đôi tối đa 50 ký tự';
     if (!PHONE_PATTERN.test(partnerPhone.trim())) found.partnerPhone = 'Số điện thoại gồm 10 chữ số, bắt đầu bằng 0';
+    else if (ownPhone && partnerPhone.trim() === ownPhone) found.partnerPhone = 'Đây là số điện thoại của bạn';
     setErrors(found);
     if (Object.keys(found).length === 0) onCreate(coupleName.trim(), partnerPhone.trim());
   };
@@ -33,7 +34,7 @@ const CoupleSetup = ({ invitations, onCreate, onAccept, onDecline, busy }) => {
                 <div className="flex-1 min-w-0">
                   <p className="font-semibold text-gray-900">{invitation.inviterName} mời bạn ghép đôi</p>
                   <p className="text-sm text-gray-600">Cặp đôi: “{invitation.coupleName}”</p>
-                  <p className="text-xs text-gray-400">Hết hạn lúc {formatDateTime(invitation.expiresAt)}</p>
+                  <p className="text-xs text-gray-400">Gửi lúc {formatDateTime(invitation.invitedAt)} · hết hạn lúc {formatDateTime(invitation.expiresAt)}</p>
                 </div>
                 <div className="flex gap-2">
                   <button type="button" disabled={Boolean(busy)} onClick={() => onDecline(invitation)}
@@ -56,12 +57,12 @@ const CoupleSetup = ({ invitations, onCreate, onAccept, onDecline, busy }) => {
           <Heart className="w-5 h-5 text-primary-500 fill-primary-100" /> Tạo hồ sơ cặp đôi
         </h2>
         <p className="text-sm text-gray-500 mb-5">
-          Mời người ấy bằng số điện thoại đã đăng ký LoveTee. Bộ đếm ngày yêu bắt đầu từ ngày người ấy chấp nhận lời mời.
+          Mời người ấy bằng số điện thoại đã đăng ký LoveTee. Bộ đếm ngày yêu bắt đầu đúng lúc người ấy chấp nhận lời mời.
         </p>
         <form onSubmit={submit} noValidate className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label htmlFor="coupleName" className="block text-sm font-medium text-gray-700 mb-1">Tên cặp đôi</label>
-            <input id="coupleName" value={coupleName} maxLength={100} placeholder="VD: Hải & Trà"
+            <input id="coupleName" value={coupleName} maxLength={50} placeholder="VD: Hải & Trà"
               onChange={(event) => { setCoupleName(event.target.value); setErrors((current) => ({ ...current, coupleName: undefined })); }}
               aria-invalid={Boolean(errors.coupleName)} className="input-field py-2" />
             {errors.coupleName && <p className="text-xs text-red-600 mt-1">{errors.coupleName}</p>}
@@ -77,7 +78,7 @@ const CoupleSetup = ({ invitations, onCreate, onAccept, onDecline, busy }) => {
             <button type="submit" disabled={Boolean(busy)} className="btn-primary px-6 py-2.5 inline-flex items-center justify-center gap-2 disabled:opacity-60">
               {busy === 'create' && <Loader2 className="w-4 h-4 animate-spin" />} Gửi lời mời
             </button>
-            <p className="text-xs text-gray-500">Lời mời có hiệu lực 7 ngày. Ngày yêu không thể chỉnh sửa sau này.</p>
+            <p className="text-xs text-gray-500">Lời mời có hiệu lực 7 ngày. Thời điểm ghép đôi không thể chỉnh sửa sau này.</p>
           </div>
         </form>
       </section>

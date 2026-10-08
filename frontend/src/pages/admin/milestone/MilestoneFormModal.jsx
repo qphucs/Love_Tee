@@ -4,11 +4,12 @@ import Modal from '../../../components/ui/Modal';
 import { adminMilestoneApi, adminVoucherApi } from '../../../services/adminApi';
 import { REWARD_TYPES } from '../../../utils/loveRewardOptions';
 
-const emptyForm = { milestoneName: '', requiredDays: '', rewardType: 'voucher', voucherId: '', voucherValidDays: '30', rewardPoints: '', description: '', isActive: true };
+const emptyForm = { milestoneName: '', requiredDays: '', rewardType: 'voucher', voucherId: '', rewardPoints: '', description: '', isActive: true };
 
 /**
  * Create / edit a milestone (manager, admin). Fields follow the reward type. A milestone some couple already
- * reached keeps its number of days and reward type.
+ * reached keeps its number of days and its reward (type, voucher, points): switch it off and create a new one.
+ * A milestone voucher is valid 30 days from claiming (never after the voucher's own end date).
  */
 const MilestoneFormModal = ({ open, milestone, readOnly = false, onClose, onSaved }) => {
   const [form, setForm] = useState(emptyForm);
@@ -25,7 +26,7 @@ const MilestoneFormModal = ({ open, milestone, readOnly = false, onClose, onSave
     setForm(milestone ? {
       milestoneName: milestone.milestoneName, requiredDays: String(milestone.requiredDays), rewardType: milestone.rewardType,
       voucherId: milestone.voucher ? String(milestone.voucher.voucherId) : '',
-      voucherValidDays: String(milestone.voucherValidDays ?? 30), rewardPoints: milestone.rewardPoints ? String(milestone.rewardPoints) : '',
+      rewardPoints: milestone.rewardPoints ? String(milestone.rewardPoints) : '',
       description: milestone.description || '', isActive: Boolean(milestone.isActive),
     } : emptyForm);
     adminVoucherApi.search({ isActive: true, size: 100 })
@@ -43,11 +44,7 @@ const MilestoneFormModal = ({ open, milestone, readOnly = false, onClose, onSave
     if (!form.milestoneName.trim()) found.milestoneName = 'Vui lòng nhập tên cột mốc';
     const days = Number(form.requiredDays);
     if (!Number.isInteger(days) || days < 1 || days > 36500) found.requiredDays = 'Số ngày từ 1 đến 36500';
-    if (form.rewardType === 'voucher') {
-      if (!form.voucherId) found.voucherId = 'Vui lòng chọn voucher';
-      const valid = Number(form.voucherValidDays);
-      if (!Number.isInteger(valid) || valid < 1 || valid > 365) found.voucherValidDays = 'Thời hạn từ 1 đến 365 ngày';
-    }
+    if (form.rewardType === 'voucher' && !form.voucherId) found.voucherId = 'Vui lòng chọn voucher';
     if (form.rewardType === 'points' && !(Number(form.rewardPoints) > 0)) found.rewardPoints = 'Số điểm phải lớn hơn 0';
     setErrors(found);
     return Object.keys(found).length === 0;
@@ -62,7 +59,6 @@ const MilestoneFormModal = ({ open, milestone, readOnly = false, onClose, onSave
       requiredDays: Number(form.requiredDays),
       rewardType: form.rewardType,
       voucherId: form.rewardType === 'voucher' ? Number(form.voucherId) : null,
-      voucherValidDays: form.rewardType === 'voucher' ? Number(form.voucherValidDays) : null,
       rewardPoints: form.rewardType === 'points' ? Number(form.rewardPoints) : null,
       description: form.description.trim() || null,
       isActive: form.isActive,
@@ -99,8 +95,8 @@ const MilestoneFormModal = ({ open, milestone, readOnly = false, onClose, onSave
       )}>
       {locked && !readOnly && (
         <p className="flex items-start gap-2 text-sm text-amber-800 bg-amber-50 rounded-xl px-3 py-2 mb-4">
-          <Lock className="w-4 h-4 mt-0.5 shrink-0" /> Đã có {milestone.achievedCount} cặp đôi đạt cột mốc này: không đổi được số ngày và loại phần thưởng.
-          Thay đổi voucher, thời hạn hoặc số điểm áp dụng cho các lần nhận quà sau.
+          <Lock className="w-4 h-4 mt-0.5 shrink-0" /> Đã có {milestone.achievedCount} cặp đôi đạt cột mốc này nên không đổi được số ngày
+          và phần thưởng. Muốn đổi quà: tắt cột mốc này rồi tạo cột mốc mới.
         </p>
       )}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -127,7 +123,7 @@ const MilestoneFormModal = ({ open, milestone, readOnly = false, onClose, onSave
           <>
             <div>
               <label htmlFor="milestoneVoucher" className="block text-sm font-medium text-gray-700 mb-1">Voucher</label>
-              <select id="milestoneVoucher" value={form.voucherId} disabled={readOnly} onChange={(event) => set('voucherId')(event.target.value)} className={fieldClass}>
+              <select id="milestoneVoucher" value={form.voucherId} disabled={readOnly || locked} onChange={(event) => set('voucherId')(event.target.value)} className={fieldClass}>
                 <option value="">Chọn voucher đang bật</option>
                 {milestone?.voucher && !vouchers.some((voucher) => voucher.voucherId === milestone.voucher.voucherId) && (
                   <option value={milestone.voucher.voucherId}>{milestone.voucher.code} (đang tắt)</option>
@@ -141,18 +137,13 @@ const MilestoneFormModal = ({ open, milestone, readOnly = false, onClose, onSave
               {selectedVoucher?.isPublic && <p className="text-xs text-amber-700 mt-1">Nên dùng voucher cấp riêng: mã công khai ai cũng nhập được.</p>}
               {error('voucherId')}
             </div>
-            <div>
-              <label htmlFor="voucherValidDays" className="block text-sm font-medium text-gray-700 mb-1">Hạn dùng sau khi nhận (ngày)</label>
-              <input id="voucherValidDays" inputMode="numeric" value={form.voucherValidDays} disabled={readOnly} maxLength={3}
-                onChange={(event) => set('voucherValidDays')(event.target.value.replace(/\D/g, ''))} className={fieldClass} />
-              {error('voucherValidDays')}
-            </div>
+            <p className="self-end text-xs text-gray-500 pb-2">Voucher dùng được 30 ngày kể từ lúc cặp đôi bấm nhận (không quá ngày hết hạn của voucher).</p>
           </>
         )}
         {form.rewardType === 'points' && (
           <div>
             <label htmlFor="rewardPoints" className="block text-sm font-medium text-gray-700 mb-1">Số điểm chung</label>
-            <input id="rewardPoints" inputMode="numeric" value={form.rewardPoints} disabled={readOnly} maxLength={7}
+            <input id="rewardPoints" inputMode="numeric" value={form.rewardPoints} disabled={readOnly || locked} maxLength={7}
               onChange={(event) => set('rewardPoints')(event.target.value.replace(/\D/g, ''))} className={fieldClass} />
             {error('rewardPoints')}
           </div>

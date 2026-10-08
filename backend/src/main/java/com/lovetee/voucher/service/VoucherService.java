@@ -38,6 +38,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 /**
@@ -51,8 +52,10 @@ import java.util.stream.Collectors;
 @Transactional
 public class VoucherService {
 
-    /** Validity of a milestone voucher when the milestone does not set one. */
-    public static final int DEFAULT_MILESTONE_VALID_DAYS = 30;
+    /** A milestone voucher is valid 30 days from claiming (never after the voucher's own end date). */
+    public static final int MILESTONE_VOUCHER_VALID_DAYS = 30;
+    /** Vouchers of the customer that expired within this many days are still listed (dimmed) in the picker. */
+    static final int SHOW_EXPIRED_DAYS = 30;
     static final int REMIND_BEFORE_DAYS = 3;
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
@@ -204,8 +207,8 @@ public class VoucherService {
 
     /**
      * An invoice was cancelled: used_count - 1 (never negative) for each of its vouchers; an issued voucher becomes
-     * available again (expired if its date passed, cancelled if its couple broke up); the record created for a public
-     * code is cancelled so the customer may use the code again. invoice_vouchers rows are kept as history.
+     * available again while it is still valid (expired otherwise); the record created for a public code is cancelled
+     * so the customer may use the code again. invoice_vouchers rows are kept as history.
      */
     public void releaseVouchersOfInvoice(Integer invoiceId) {
         LocalDateTime now = now();
@@ -218,14 +221,11 @@ public class VoucherService {
             if (record == null) {
                 continue;
             }
-            // read the couple before locking the voucher record (leaving a couple locks them the other way round)
-            boolean coupleActive = record.getCoupleId() == null || coupleRepository.findById(record.getCoupleId())
-                    .map(couple -> CoupleStatus.ACTIVE.is(couple.getStatus())).orElse(false);
             entityManager.refresh(record, LockModeType.PESSIMISTIC_WRITE);
             if (!CustomerVoucherStatus.USED.is(record.getStatus())) {
                 continue;
             }
-            CustomerVoucherStatus released = releasedStatus(record, coupleActive, now);
+            CustomerVoucherStatus released = releasedStatus(record, now);
             record.setStatus(released.getCode());
             if (released == CustomerVoucherStatus.AVAILABLE) {
                 record.setUsedAt(null);
@@ -233,8 +233,8 @@ public class VoucherService {
         }
     }
 
-    static CustomerVoucherStatus releasedStatus(CustomerVoucher record, boolean coupleActive, LocalDateTime now) {
-        if (record.isCreatedAtUse() || !coupleActive) {
+    static CustomerVoucherStatus releasedStatus(CustomerVoucher record, LocalDateTime now) {
+        if (record.isCreatedAtUse()) {
             return CustomerVoucherStatus.CANCELLED;
         }
         if (record.getExpiresAt() != null && !record.getExpiresAt().isAfter(now)) {
@@ -246,17 +246,18 @@ public class VoucherService {
     // ------------------------------------------------------------------ milestones
 
     /**
-     * Voucher of a claimed milestone, shared by the couple: expires after validDays (default 30) but never after the
-     * voucher's own end date. 409 when the template voucher is switched off or over.
+     * Voucher of a claimed milestone: customer_id = the member who claimed it, shared with the couple while it is
+     * together, one use. expires_at = MIN(now + 30 days, the voucher's end date). 409 when the template voucher is
+     * switched off or over.
      */
     public CustomerVoucher issueMilestoneVoucher(Integer customerId, Integer coupleId, Integer voucherId,
-                                                 Integer milestoneId, Integer validDays) {
+                                                 Integer milestoneId) {
         LocalDateTime now = now();
         Voucher voucher = voucherId == null ? null : voucherRepository.findById(voucherId).orElse(null);
         if (voucher == null || !Boolean.TRUE.equals(voucher.getIsActive()) || !voucher.getEndDate().isAfter(now)) {
             throw new ConflictException("Phần thưởng tạm ngưng, vui lòng liên hệ shop");
         }
-        LocalDateTime expiresAt = now.plusDays(validDays == null ? DEFAULT_MILESTONE_VALID_DAYS : validDays);
+        LocalDateTime expiresAt = now.plusDays(MILESTONE_VOUCHER_VALID_DAYS);
         if (voucher.getEndDate().isBefore(expiresAt)) {
             expiresAt = voucher.getEndDate();
         }
@@ -269,11 +270,6 @@ public class VoucherService {
         record.setAssignedAt(now);
         record.setExpiresAt(expiresAt);
         return customerVoucherRepository.save(record);
-    }
-
-    /** A couple broke up: its unused vouchers are cancelled. */
-    public int cancelAvailableOfCouple(Integer coupleId) {
-        return customerVoucherRepository.cancelAvailableOfCouple(coupleId);
     }
 
     // ------------------------------------------------------------------ customer wallet
@@ -302,11 +298,13 @@ public class VoucherService {
     }
 
     /**
-     * Vouchers to pick for an order: issued ones still usable and public codes not used yet. Vouchers that cannot be
-     * used at all are left out; those failing a condition of this order come with eligible = false and the reason.
+     * Vouchers to pick for an order (GET /checkout/vouchers): the customer's own and couple vouchers and the public
+     * codes not used yet, each with the discount it gives this order or the reason it cannot be used ("Đơn từ ...",
+     * "Đơn đã được miễn phí vận chuyển", "Đã hết hạn" for own vouchers expired within 30 days). recommended marks the
+     * biggest discount of each kind (one percent/fixed and one free-shipping voucher per order).
      */
     @Transactional(readOnly = true)
-    public List<AvailableVoucherResponse> getAvailable(Integer customerId, BigDecimal subtotal, BigDecimal shippingFee) {
+    public List<AvailableVoucherResponse> checkoutOptions(Integer customerId, BigDecimal subtotal, BigDecimal shippingFee) {
         LocalDateTime now = now();
         CoupleContext couple = coupleOf(customerId);
         List<CustomerVoucher> mine = customerVoucherRepository.findMine(customerId, couple.coupleId());
@@ -315,36 +313,67 @@ public class VoucherService {
         Map<Integer, List<CustomerVoucher>> ownedByVoucher = mine.stream()
                 .collect(Collectors.groupingBy(cv -> cv.getVoucher().getVoucherId(), LinkedHashMap::new, Collectors.toList()));
         Map<Integer, Voucher> candidates = new LinkedHashMap<>();
-        mine.stream().filter(cv -> CustomerVoucherStatus.AVAILABLE.is(cv.getStatus()))
+        LocalDateTime expiredSince = now.minusDays(SHOW_EXPIRED_DAYS);
+        mine.stream().filter(cv -> !CustomerVoucherStatus.USED.is(cv.getStatus()))
+                .filter(cv -> CustomerVoucherStatus.AVAILABLE.is(cv.getStatus())
+                        || (cv.getExpiresAt() != null && cv.getExpiresAt().isAfter(expiredSince)))
                 .forEach(cv -> candidates.putIfAbsent(cv.getVoucher().getVoucherId(), cv.getVoucher()));
         Set<Integer> usedByMe = new HashSet<>(customerVoucherRepository.findUsedVoucherIds(customerId));
         voucherRepository.findRunningPublic(now).stream()
                 .filter(voucher -> !usedByMe.contains(voucher.getVoucherId()))
                 .forEach(voucher -> candidates.putIfAbsent(voucher.getVoucherId(), voucher));
 
-        List<AvailableVoucherResponse> items = new ArrayList<>();
+        List<VoucherOption> options = new ArrayList<>();
         for (Voucher voucher : candidates.values()) {
             List<CustomerVoucher> owned = ownedByVoucher.getOrDefault(voucher.getVoucherId(), List.of());
             VoucherEligibility.Result result = VoucherEligibility.evaluate(new VoucherEligibility.Input(voucher, now,
                     subtotal, shippingFee, customerId, couple.coupleId(), couple.hasPartner(), owned));
-            if (!result.valid() && !result.reason().isOrderCondition()) {
+            boolean expiredOwn = result.reason().isExpired() && !owned.isEmpty();
+            if (!result.valid() && !result.reason().isOrderCondition() && !expiredOwn) {
                 continue;
             }
             CustomerVoucher record = result.customerVoucher() != null ? result.customerVoucher()
-                    : owned.stream().filter(cv -> CustomerVoucherStatus.AVAILABLE.is(cv.getStatus())).findFirst().orElse(null);
-            items.add(new AvailableVoucherResponse(voucher.getVoucherId(),
-                    record == null ? null : record.getCustomerVoucherId(), voucher.getCode(), voucher.getTitle(),
-                    voucher.getDiscountType(), VoucherDiscountCalculator.describe(voucher),
-                    VoucherDiscountCalculator.conditions(voucher), voucher.getIsCoupleOnly(),
-                    record == null ? "public" : record.source(),
-                    record == null ? null : milestoneName(milestoneNames, record),
-                    record == null ? null : record.getExpiresAt(),
-                    result.valid(), result.valid() ? null : result.message(), result.discountAmount()));
+                    : owned.stream().filter(cv -> !CustomerVoucherStatus.USED.is(cv.getStatus()))
+                    .max(Comparator.comparing(CustomerVoucher::getExpiresAt, Comparator.nullsFirst(Comparator.naturalOrder())))
+                    .orElse(null);
+            options.add(new VoucherOption(voucher, record, result.valid(),
+                    result.valid() ? null : expiredOwn ? "Đã hết hạn" : result.message(), result.discountAmount()));
         }
-        items.sort(Comparator.comparing(AvailableVoucherResponse::eligible).reversed()
-                .thenComparing(AvailableVoucherResponse::discountAmount, Comparator.reverseOrder())
-                .thenComparing(AvailableVoucherResponse::code));
-        return items;
+        Set<VoucherOption> recommended = new HashSet<>();
+        bestOf(options, VoucherDiscountType::reducesGoods).ifPresent(recommended::add);
+        bestOf(options, type -> type == VoucherDiscountType.FREE_SHIPPING).ifPresent(recommended::add);
+
+        return options.stream()
+                .sorted(Comparator.comparing(VoucherOption::eligible).reversed()
+                        .thenComparing(VoucherOption::discount, Comparator.reverseOrder())
+                        .thenComparing(option -> !recommended.contains(option))
+                        .thenComparing(option -> option.voucher().getCode()))
+                .map(option -> {
+                    Voucher voucher = option.voucher();
+                    CustomerVoucher record = option.record();
+                    return new AvailableVoucherResponse(voucher.getVoucherId(),
+                            record == null ? null : record.getCustomerVoucherId(), voucher.getCode(), voucher.getTitle(),
+                            voucher.getDiscountType(), VoucherDiscountCalculator.describe(voucher),
+                            VoucherDiscountCalculator.conditions(voucher), voucher.getIsCoupleOnly(),
+                            record == null ? "public" : record.source(),
+                            record == null ? null : milestoneName(milestoneNames, record),
+                            record == null ? null : record.getExpiresAt(),
+                            option.eligible(), option.reason(), option.discount(), recommended.contains(option));
+                })
+                .toList();
+    }
+
+    private record VoucherOption(Voucher voucher, CustomerVoucher record, boolean eligible, String reason,
+                                 BigDecimal discount) {
+    }
+
+    /** The usable option of a kind that takes the most off this order (none when nothing is taken off). */
+    private static Optional<VoucherOption> bestOf(List<VoucherOption> options, Predicate<VoucherDiscountType> kind) {
+        return options.stream()
+                .filter(VoucherOption::eligible)
+                .filter(option -> option.discount().signum() > 0)
+                .filter(option -> kind.test(option.voucher().discountTypeEnum()))
+                .max(Comparator.comparing(VoucherOption::discount));
     }
 
     // ------------------------------------------------------------------ jobs
@@ -453,6 +482,6 @@ public class VoucherService {
     }
 
     private LocalDateTime now() {
-        return LocalDateTime.now(clock);
+        return LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
     }
 }

@@ -11,6 +11,7 @@ import com.lovetee.custom.dto.response.*;
 import com.lovetee.custom.service.CustomInvoiceService;
 import com.lovetee.custom.service.CustomRequestService;
 import com.lovetee.custom.service.CustomRequestValidator;
+import com.lovetee.voucher.dto.response.AvailableVoucherResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
@@ -100,6 +101,12 @@ public class CustomRequestController {
             @PathVariable Long customRequestId,
             @Valid @RequestBody(required = false) CustomCheckoutRequest body) {
         return ApiResponse.success(customInvoiceService.preview(securityUtils.getCurrentUser(), customRequestId, body));
+    }
+
+    /** Voucher picker of the custom order (one code): discount for its goods or the reason a voucher cannot be used. */
+    @GetMapping("/custom-requests/{customRequestId}/vouchers")
+    public ApiResponse<List<AvailableVoucherResponse>> getVouchers(@PathVariable Long customRequestId) {
+        return ApiResponse.success(customInvoiceService.voucherOptions(securityUtils.getCurrentUser(), customRequestId));
     }
 
     @PostMapping("/custom-requests/{customRequestId}/invoice")

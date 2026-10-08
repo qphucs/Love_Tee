@@ -28,7 +28,6 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /** Issuing milestone vouchers, consuming vouchers of a new invoice and releasing them when it is cancelled. */
@@ -82,9 +81,9 @@ class VoucherServiceTest {
     // ------------------------------------------------------------------ issue
 
     @Test
-    void milestoneVoucherExpiresAfterItsValidDays() {
+    void milestoneVoucherIsValid30DaysFromClaiming() {
         when(voucherRepository.findById(2)).thenReturn(Optional.of(voucher(2, false, NOW.plusDays(400))));
-        CustomerVoucher issued = service.issueMilestoneVoucher(10, 5, 2, 3, 30);
+        CustomerVoucher issued = service.issueMilestoneVoucher(10, 5, 2, 3);
         assertThat(issued.getExpiresAt()).isEqualTo(NOW.plusDays(30));
         assertThat(issued.getStatus()).isEqualTo("available");
         assertThat(issued.getCoupleId()).isEqualTo(5);
@@ -95,8 +94,7 @@ class VoucherServiceTest {
     void milestoneVoucherNeverOutlivesTheTemplateVoucher() {
         LocalDateTime end = NOW.plusDays(10);
         when(voucherRepository.findById(2)).thenReturn(Optional.of(voucher(2, false, end)));
-        assertThat(service.issueMilestoneVoucher(10, 5, 2, 3, 30).getExpiresAt()).isEqualTo(end);
-        assertThat(service.issueMilestoneVoucher(10, 5, 2, 3, null).getExpiresAt()).isEqualTo(end);
+        assertThat(service.issueMilestoneVoucher(10, 5, 2, 3).getExpiresAt()).isEqualTo(end);
     }
 
     @Test
@@ -104,7 +102,7 @@ class VoucherServiceTest {
         Voucher off = voucher(2, false, NOW.plusDays(100));
         off.setIsActive(false);
         when(voucherRepository.findById(2)).thenReturn(Optional.of(off));
-        assertThatThrownBy(() -> service.issueMilestoneVoucher(10, 5, 2, 3, 30))
+        assertThatThrownBy(() -> service.issueMilestoneVoucher(10, 5, 2, 3))
                 .isInstanceOf(ConflictException.class).hasMessageContaining("tạm ngưng");
     }
 
@@ -203,7 +201,6 @@ class VoucherServiceTest {
         Voucher love365 = voucher(2, false, NOW.plusDays(300));
         CustomerVoucher record = used(3, 5, NOW.minusDays(5), NOW.minusDays(1), NOW.plusDays(20));
         when(invoiceVoucherRepository.findByInvoiceId(99)).thenReturn(List.of(usage(love365, record)));
-        when(coupleRepository.findById(5)).thenReturn(Optional.of(activeCouple(5, 10, 11)));
 
         service.releaseVouchersOfInvoice(99);
 
@@ -231,7 +228,6 @@ class VoucherServiceTest {
         love365.setUsedCount(0);
         CustomerVoucher record = used(3, 5, NOW.minusDays(40), NOW.minusDays(20), NOW.minusDays(10));
         when(invoiceVoucherRepository.findByInvoiceId(99)).thenReturn(List.of(usage(love365, record)));
-        when(coupleRepository.findById(5)).thenReturn(Optional.of(activeCouple(5, 10, 11)));
 
         service.releaseVouchersOfInvoice(99);
 
@@ -240,16 +236,14 @@ class VoucherServiceTest {
     }
 
     @Test
-    void voucherOfACoupleThatBrokeUpIsCancelled() {
+    void voucherOfACoupleThatBrokeUpGoesBackToTheClaimer() {
         Voucher love365 = voucher(2, false, NOW.plusDays(300));
         CustomerVoucher record = used(3, 5, NOW.minusDays(5), NOW.minusDays(1), NOW.plusDays(20));
         when(invoiceVoucherRepository.findByInvoiceId(99)).thenReturn(List.of(usage(love365, record)));
-        Couple archived = activeCouple(5, 10, 11);
-        archived.setStatus("archived");
-        when(coupleRepository.findById(eq(5))).thenReturn(Optional.of(archived));
 
         service.releaseVouchersOfInvoice(99);
 
-        assertThat(record.getStatus()).isEqualTo("cancelled");
+        assertThat(record.getStatus()).isEqualTo("available");
+        verifyNoInteractions(coupleRepository);
     }
 }

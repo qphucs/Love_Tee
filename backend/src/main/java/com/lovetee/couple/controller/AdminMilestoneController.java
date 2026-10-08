@@ -4,6 +4,7 @@ import com.lovetee.common.response.ApiResponse;
 import com.lovetee.couple.dto.request.MilestoneStatusRequest;
 import com.lovetee.couple.dto.request.MilestoneUpsertRequest;
 import com.lovetee.couple.dto.response.AdminMilestoneResponse;
+import com.lovetee.couple.dto.response.MilestoneCoupleResponse;
 import com.lovetee.couple.service.AdminMilestoneService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +23,12 @@ public class AdminMilestoneController {
     @GetMapping
     public ApiResponse<List<AdminMilestoneResponse>> getMilestones() {
         return ApiResponse.success(adminMilestoneService.list());
+    }
+
+    /** Couples that reached the milestone (eye icon of the milestone table). */
+    @GetMapping("/{milestoneId}/couples")
+    public ApiResponse<List<MilestoneCoupleResponse>> getMilestoneCouples(@PathVariable Integer milestoneId) {
+        return ApiResponse.success(adminMilestoneService.couplesOf(milestoneId));
     }
 
     @PostMapping

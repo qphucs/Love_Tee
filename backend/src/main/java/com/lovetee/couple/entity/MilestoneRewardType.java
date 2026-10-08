@@ -24,6 +24,10 @@ public enum MilestoneRewardType {
         return label;
     }
 
+    public boolean is(String rewardType) {
+        return code.equals(rewardType);
+    }
+
     public static MilestoneRewardType fromCode(String code) {
         return Arrays.stream(values()).filter(type -> type.code.equals(code)).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Unknown milestone reward type: " + code));

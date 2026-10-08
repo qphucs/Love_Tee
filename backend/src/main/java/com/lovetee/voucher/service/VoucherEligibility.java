@@ -17,19 +17,24 @@ import java.util.Optional;
  * Pure voucher rules (no database): whether a customer may use a voucher for an order and how much it takes off.
  * Checked in order: exists, active and in its date range, usage limit, minimum order value, a shipping fee to
  * cover (free-shipping vouchers), ownership
- * (an issued voucher of the customer or of the customer's couple, otherwise a public code used at most once),
- * couple-only.
+ * (an issued voucher of the customer or of the customer's active couple, otherwise a public code used at most once),
+ * couple-only (public codes only: an issued voucher stays usable by the member who claimed it after a break-up).
  */
 public final class VoucherEligibility {
 
     /** Why a voucher cannot be used; OK when it can. */
     public enum Reason {
         OK, NOT_FOUND, INACTIVE, NOT_STARTED, ENDED, USAGE_LIMIT, MIN_VALUE, NO_SHIPPING_FEE, OWN_EXPIRED, NOT_OWNED,
-        USED_BEFORE, COUPLE_ONLY, OTHER_COUPLE;
+        USED_BEFORE, COUPLE_ONLY;
 
         /** The voucher is usable but this order does not meet a condition (shown dimmed in the voucher picker). */
         public boolean isOrderCondition() {
             return this == MIN_VALUE || this == NO_SHIPPING_FEE || this == COUPLE_ONLY;
+        }
+
+        /** The voucher (or the customer's copy of it) is past its date. */
+        public boolean isExpired() {
+            return this == ENDED || this == OWN_EXPIRED;
         }
     }
 
@@ -76,12 +81,12 @@ public final class VoucherEligibility {
         BigDecimal min = voucher.getMinInvoiceValue() == null ? BigDecimal.ZERO : voucher.getMinInvoiceValue();
         BigDecimal subtotal = in.subtotal() == null ? BigDecimal.ZERO : in.subtotal();
         if (subtotal.compareTo(min) < 0) {
-            return fail(Reason.MIN_VALUE, "Chưa đạt giá trị tối thiểu " + MoneyFormat.vnd(min) + " để dùng voucher này");
+            return fail(Reason.MIN_VALUE, "Đơn từ " + MoneyFormat.vnd(min));
         }
         // a free-shipping voucher on an order that already ships free would be used up for nothing
         if (voucher.discountTypeEnum() == VoucherDiscountType.FREE_SHIPPING
                 && (in.shippingFee() == null || in.shippingFee().signum() <= 0)) {
-            return fail(Reason.NO_SHIPPING_FEE, "Đơn hàng đã được miễn phí vận chuyển");
+            return fail(Reason.NO_SHIPPING_FEE, "Đơn đã được miễn phí vận chuyển");
         }
 
         List<CustomerVoucher> owned = in.owned() == null ? List.of() : in.owned();
@@ -108,19 +113,14 @@ public final class VoucherEligibility {
                         || (CustomerVoucherStatus.AVAILABLE.is(cv.getStatus()) && cv.getExpiresAt() != null
                             && !cv.getExpiresAt().isAfter(now)));
                 return ownExpired
-                        ? fail(Reason.OWN_EXPIRED, "Voucher của bạn đã hết hạn")
+                        ? fail(Reason.OWN_EXPIRED, "Đã hết hạn")
                         : fail(Reason.NOT_OWNED, "Bạn không sở hữu voucher này");
             }
         }
 
-        if (Boolean.TRUE.equals(voucher.getIsCoupleOnly())) {
-            if (in.activeCoupleId() == null || !in.coupleHasPartner()) {
-                return fail(Reason.COUPLE_ONLY, "Voucher chỉ dành cho cặp đôi đã ghép đôi trên LoveTee");
-            }
-            if (customerVoucher != null && customerVoucher.getCoupleId() != null
-                    && !customerVoucher.getCoupleId().equals(in.activeCoupleId())) {
-                return fail(Reason.OTHER_COUPLE, "Voucher không thuộc cặp đôi hiện tại của bạn");
-            }
+        if (customerVoucher == null && Boolean.TRUE.equals(voucher.getIsCoupleOnly())
+                && (in.activeCoupleId() == null || !in.coupleHasPartner())) {
+            return fail(Reason.COUPLE_ONLY, "Voucher chỉ dành cho cặp đôi đã ghép đôi trên LoveTee");
         }
 
         BigDecimal discount = VoucherDiscountCalculator.discount(voucher, subtotal, in.shippingFee());

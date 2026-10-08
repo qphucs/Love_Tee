@@ -6,6 +6,10 @@ import lombok.*;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+/**
+ * couples: two customers together (active) or an invitation waiting for an answer (pending).
+ * Love days are counted from paired_at (the moment the invited customer accepted), never edited afterwards.
+ */
 @Entity
 @Table(name = "couples")
 @Getter
@@ -20,15 +24,18 @@ public class Couple {
     @Column(name = "couple_id")
     private Integer coupleId;
 
+    /** The customer who sent the invitation. */
     @Column(name = "owner_customer_id", nullable = false)
     private Integer ownerCustomerId;
 
+    /** Set when the invitation is accepted. */
     @Column(name = "partner_customer_id")
     private Integer partnerCustomerId;
 
     @Column(name = "couple_name", length = 100)
     private String coupleName;
 
+    /** CAST(paired_at AS DATE) once active; the creation date while pending (NOT NULL column). */
     @Column(name = "anniversary_date", nullable = false)
     private LocalDate anniversaryDate;
 
@@ -36,10 +43,9 @@ public class Couple {
     @Builder.Default
     private Integer sharedPoints = 0;
 
-    /** active, pending, archived (CK_couples_status). */
+    /** pending, active, declined, cancelled, expired, archived (CK_couples_status). */
     @Column(name = "status", nullable = false, length = 20)
-    @Builder.Default
-    private String status = "active";
+    private String status;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -47,12 +53,24 @@ public class Couple {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
-    /** Customer invited as partner while the couple is pending (cleared when answered, cancelled or expired). */
-    @Column(name = "invited_partner_customer_id")
-    private Integer invitedPartnerCustomerId;
+    /** Phone number typed by the inviter (kept for the inviter only). */
+    @Column(name = "invited_phone", length = 20)
+    private String invitedPhone;
 
-    @Column(name = "invited_at")
-    private LocalDateTime invitedAt;
+    /** Customer owning that phone, when it is a customer who may receive the invitation; NULL otherwise. */
+    @Column(name = "invited_customer_id")
+    private Integer invitedCustomerId;
+
+    @Column(name = "invite_expires_at")
+    private LocalDateTime inviteExpiresAt;
+
+    /** When the invitation was accepted: start of the love-day counter (to the second). */
+    @Column(name = "paired_at")
+    private LocalDateTime pairedAt;
+
+    /** When a member left the couple. */
+    @Column(name = "ended_at")
+    private LocalDateTime endedAt;
 
     /** Owner or partner. */
     public boolean hasMember(Integer customerId) {
@@ -70,7 +88,9 @@ public class Couple {
     @PrePersist
     protected void onCreate() {
         LocalDateTime now = LocalDateTime.now();
-        createdAt = now;
+        if (createdAt == null) {
+            createdAt = now;
+        }
         updatedAt = now;
     }
 

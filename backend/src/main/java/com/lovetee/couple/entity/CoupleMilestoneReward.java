@@ -5,7 +5,10 @@ import lombok.*;
 
 import java.time.LocalDateTime;
 
-/** couple_milestone_rewards: one row per couple and milestone reached (UQ_couple_milestone_rewards). */
+/**
+ * couple_milestone_rewards: one row per couple and milestone reached (UQ_couple_milestone_rewards).
+ * achieved_at = paired_at + required_days (the moment the milestone was reached, not when it was detected).
+ */
 @Entity
 @Table(name = "couple_milestone_rewards")
 @Getter
@@ -40,4 +43,8 @@ public class CoupleMilestoneReward {
 
     @Column(name = "claimed_at")
     private LocalDateTime claimedAt;
+
+    /** Gift rewards: when the shop handed the gift over. */
+    @Column(name = "fulfilled_at")
+    private LocalDateTime fulfilledAt;
 }

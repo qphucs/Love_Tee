@@ -27,7 +27,10 @@ public interface CustomerVoucherRepository extends JpaRepository<CustomerVoucher
                                              @Param("coupleId") Integer coupleId,
                                              @Param("voucherId") Integer voucherId);
 
-    /** Vouchers of the customer and of the customer's couple, voucher loaded (cancelled ones excluded). */
+    /**
+     * Vouchers of the customer (also those claimed in a couple that ended) and of the customer's active couple,
+     * voucher loaded (cancelled ones excluded).
+     */
     @Query("""
             SELECT cv FROM CustomerVoucher cv JOIN FETCH cv.voucher
             WHERE cv.status <> 'cancelled'
@@ -67,11 +70,6 @@ public interface CustomerVoucherRepository extends JpaRepository<CustomerVoucher
             """)
     List<CustomerVoucher> findMilestoneVouchersExpiringBetween(@Param("from") LocalDateTime from,
                                                                @Param("until") LocalDateTime until);
-
-    /** A couple broke up: its unused vouchers can no longer be used. */
-    @Modifying
-    @Query("UPDATE CustomerVoucher cv SET cv.status = 'cancelled' WHERE cv.coupleId = :coupleId AND cv.status = 'available'")
-    int cancelAvailableOfCouple(@Param("coupleId") Integer coupleId);
 
     /**
      * [voucherId, all records, issued, still usable] per voucher. Issued excludes the records created when a public code was used

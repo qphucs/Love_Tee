@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Copy, PartyPopper } from 'lucide-react';
 import Modal from '../../components/ui/Modal';
-import { formatDate } from '../../utils/formatDate';
+import { formatDateTime } from '../../utils/formatDate';
 
 /** Congratulation after claiming: the voucher (code, value, expiry, copy, use now), the points or the gift. */
 const ClaimResultModal = ({ result, onClose }) => {
@@ -33,13 +33,13 @@ const ClaimResultModal = ({ result, onClose }) => {
             <div className="mt-4 rounded-2xl border-2 border-dashed border-primary-300 bg-pinky-50 p-4">
               <p className="font-mono text-2xl font-extrabold tracking-wider text-primary-600">{voucher.code}</p>
               <p className="text-sm text-gray-700 mt-1">{voucher.summary}</p>
-              {voucher.expiresAt && <p className="text-xs text-gray-500 mt-1">Hạn dùng đến {formatDate(voucher.expiresAt)} · dùng chung cho cả hai</p>}
+              {voucher.expiresAt && <p className="text-xs text-gray-500 mt-1">Hạn dùng đến {formatDateTime(voucher.expiresAt)} · dùng chung cho cả hai, dùng một lần</p>}
             </div>
             <div className="mt-4 flex justify-center gap-2">
               <button type="button" onClick={copy} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-primary-200 text-sm font-semibold text-primary-600 hover:bg-primary-50">
                 {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />} {copied ? 'Đã sao chép' : 'Sao chép mã'}
               </button>
-              <Link to="/products" className="btn-primary px-4 py-2 text-sm">Dùng ngay</Link>
+              <Link to="/cart" className="btn-primary px-4 py-2 text-sm">Dùng ngay</Link>
             </div>
           </>
         ) : (

@@ -148,6 +148,33 @@ const Cart = () => {
     }
   };
 
+  /**
+   * Vouchers chosen in the picker: a voucher replaces the applied one of the same kind (one percent/fixed and one
+   * free-shipping voucher per order), then the order is priced again by the backend.
+   */
+  const applyPicked = async (picked) => {
+    const kindOf = (type) => (type === 'percent' || type === 'fixed' ? 'goods' : type);
+    const kinds = new Set(picked.map((voucher) => kindOf(voucher.discountType)));
+    const codes = [
+      ...appliedVouchers.filter((voucher) => !kinds.has(kindOf(voucher.discountType))).map((voucher) => voucher.code),
+      ...picked.map((voucher) => voucher.code),
+    ];
+    setApplying(true);
+    setVoucherMessage('');
+    try {
+      const preview = await refreshPreview(codes);
+      const rejected = preview?.rejectedVouchers?.find((item) => picked.some((voucher) => voucher.code === item.code));
+      if (rejected) {
+        setVoucherMessage(`${rejected.code}: ${rejected.message}`);
+      }
+      setPickerOpen(false);
+    } catch (err) {
+      setVoucherMessage(err.message);
+    } finally {
+      setApplying(false);
+    }
+  };
+
   const handleApplyVoucher = (e) => {
     e.preventDefault();
     applyVoucher(voucherInput);
@@ -457,10 +484,10 @@ const Cart = () => {
 
       <VoucherPickerModal
         open={pickerOpen}
-        subtotal={subtotal}
-        shippingFee={shipping}
+        reloadKey={`${subtotal}-${shipping}`}
         appliedCodes={appliedVouchers.map((voucher) => voucher.code)}
-        onPick={applyVoucher}
+        busy={applying}
+        onPick={applyPicked}
         onClose={() => setPickerOpen(false)}
       />
     </div>

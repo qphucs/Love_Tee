@@ -9,6 +9,7 @@ import com.lovetee.checkout.dto.ReceiverInfoResponse;
 import com.lovetee.checkout.dto.RejectedVoucherResponse;
 import com.lovetee.customer.entity.CustomerProfile;
 import com.lovetee.customer.repository.CustomerProfileRepository;
+import com.lovetee.voucher.dto.response.AvailableVoucherResponse;
 import com.lovetee.voucher.service.VoucherApplication;
 import com.lovetee.voucher.service.VoucherService;
 import lombok.RequiredArgsConstructor;
@@ -68,6 +69,21 @@ public class CheckoutService {
                         .toList())
                 .receiver(receiver)
                 .build();
+    }
+
+    /**
+     * GET /checkout/vouchers: vouchers for the current cart (subtotal and shipping fee computed here, the same rules
+     * as invoice creation), each with its discount or the reason it cannot be used, the best ones recommended.
+     */
+    public List<AvailableVoucherResponse> voucherOptions(Long customerId) {
+        CartResponse cart = cartService.getCart(customerId);
+        BigDecimal subtotal = cart.getSubtotalAmount() != null ? cart.getSubtotalAmount() : BigDecimal.ZERO;
+        return voucherOptions(customerId, subtotal);
+    }
+
+    /** Vouchers for an order of the given goods subtotal (cart or custom request). */
+    public List<AvailableVoucherResponse> voucherOptions(Long customerId, BigDecimal subtotal) {
+        return voucherService.checkoutOptions(customerId.intValue(), subtotal, shippingFeePolicy.calculate(subtotal));
     }
 
     /**

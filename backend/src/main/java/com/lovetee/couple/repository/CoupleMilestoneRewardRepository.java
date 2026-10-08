@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -34,7 +35,33 @@ public interface CoupleMilestoneRewardRepository extends JpaRepository<CoupleMil
     @Query("SELECT r FROM CoupleMilestoneReward r WHERE r.rewardId = :rewardId")
     Optional<CoupleMilestoneReward> findForUpdate(@Param("rewardId") Integer rewardId);
 
-    boolean existsByCoupleId(Integer coupleId);
+    /**
+     * Claims a reward only if nobody claimed it yet: 1 = this call claimed it, 0 = already claimed or expired
+     * (double click, or both members at the same moment).
+     */
+    // no clearAutomatically: the locked couple of the caller must stay managed. The reward itself is read after this update.
+    @Modifying(flushAutomatically = true)
+    @Query("""
+            UPDATE CoupleMilestoneReward r SET r.status = 'claimed', r.claimedAt = :now
+            WHERE r.rewardId = :rewardId AND r.status = 'achieved'
+            """)
+    int claimIfAchieved(@Param("rewardId") Integer rewardId, @Param("now") LocalDateTime now);
+
+    /** Gifts claimed by couples and not handed over yet ("Quà cần trao"). */
+    @Query("""
+            SELECT r FROM CoupleMilestoneReward r JOIN FETCH r.milestone m
+            WHERE r.status = 'claimed' AND m.rewardType = 'gift' AND r.fulfilledAt IS NULL
+            ORDER BY r.claimedAt
+            """)
+    List<CoupleMilestoneReward> findGiftsToFulfil();
+
+    /** Couples that reached a milestone, newest first. */
+    @Query("""
+            SELECT r FROM CoupleMilestoneReward r JOIN FETCH r.milestone
+            WHERE r.milestone.milestoneId = :milestoneId
+            ORDER BY r.achievedAt DESC, r.rewardId DESC
+            """)
+    List<CoupleMilestoneReward> findByMilestoneIdWithMilestone(@Param("milestoneId") Integer milestoneId);
 
     boolean existsByMilestoneMilestoneId(Integer milestoneId);
 

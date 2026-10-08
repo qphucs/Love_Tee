@@ -6,11 +6,13 @@
 Migrations (chay theo thu tu tren database da tao truoc do):
 - migrations/001_product_images_is_active.sql: them cot product_images.is_active (an anh thay vi xoa cung).
 - migrations/002_custom_couple.sql: Custom Couple T-shirt (custom_request_items, custom_request_histories, custom_fee_rules, notifications).
-- migrations/003_love_reward.sql: Love Reward (couples.invited_partner_customer_id / invited_at, milestones.voucher_valid_days /
-  reward_points / updated_at + rang buoc, vouchers.is_public, index customer_vouchers).
+- migrations/003_love_day.sql: Love Day (couples.invited_phone / invited_customer_id / invite_expires_at / paired_at / ended_at,
+  6 trang thai cap doi, milestones.reward_points / created_at / updated_at + rang buoc, couple_milestone_rewards.fulfilled_at,
+  vouchers.is_public, cac index).
 Chi tiet va lenh chay: migrations/README.md. Cai moi thi chi can chay LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql (da la v3).
+So do: LoveTee_ERD_dbdiagram_Format.dbml (dan vao dbdiagram.io) va ERD_Love_Tee.html.
 
 Du lieu demo (tuy chon, chay tay, khong chay tren du lieu that):
-- seed_custom_demo.sql: san pham custom, yeu cau custom moi trang thai.
-- seed_love_reward_demo.sql: voucher LOVE100/365/500/1000, 6 cot moc (100/200/365/500/730/1000 ngay),
-  3 khach chua co cap doi de thu loi moi (love.minh / love.lan / love.khoa @lovetee.demo, mat khau 123456).
+- seed_custom_demo.sql: san pham custom, cap "Anh & Hai", yeu cau custom moi trang thai.
+- seed_love_day_reset.sql: xoa va seed lai du lieu Love Day cua khach demo (cap "Anh & Hien", "Tuan & Vy" sap dat moc 100 ngay,
+  loi moi "Minh & Lan"). Backend data.sql cung tu seed cac du lieu nay neu chua co (mat khau 123456).

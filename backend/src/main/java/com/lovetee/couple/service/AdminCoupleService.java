@@ -21,16 +21,19 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.*;
+import java.util.stream.Collectors;
 
-/** Couples seen by the shop (read only: the love date is never edited by staff). */
+/** Couples seen by the shop (read only: paired_at is never edited by anyone). Times come with serverNow. */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class AdminCoupleService {
 
     private static final int MAX_PAGE_SIZE = 100;
-    private static final Set<String> STATUSES = Set.of("active", "pending", "archived");
+    private static final Set<String> STATUSES = Arrays.stream(CoupleStatus.values()).map(CoupleStatus::getCode)
+            .collect(Collectors.toUnmodifiableSet());
 
     private final CoupleRepository coupleRepository;
     private final CoupleMilestoneRewardRepository rewardRepository;
@@ -84,7 +87,8 @@ public class AdminCoupleService {
                         row[2] == null ? 0 : ((Number) row[2]).longValue()});
             }
         }
-        return PageResponse.from(result, couple -> summary(couple, profiles, counts.get(couple.getCoupleId())));
+        LocalDateTime now = loveDayCalculator.now();
+        return PageResponse.from(result, couple -> summary(couple, profiles, counts.get(couple.getCoupleId()), now));
     }
 
     public AdminCoupleDetailResponse detail(Integer coupleId) {
@@ -103,26 +107,21 @@ public class AdminCoupleService {
                 .map(log -> new CouplePointLogResponse(log.getLogId(), log.getPointsChange(), log.getReason(),
                         log.getInvoiceId(), log.getCreatedAt()))
                 .toList();
-        return new AdminCoupleDetailResponse(summary(couple, profiles, new long[]{rewards.size(), claimed}),
-                rewards, vouchers, logs);
+        LocalDateTime now = loveDayCalculator.now();
+        return new AdminCoupleDetailResponse(summary(couple, profiles, new long[]{rewards.size(), claimed}, now),
+                rewards, vouchers, logs, now);
     }
 
-    private AdminCoupleSummaryResponse summary(Couple couple, Map<Long, CustomerProfile> profiles, long[] counts) {
-        boolean active = CoupleStatus.ACTIVE.is(couple.getStatus());
+    /** loveDays: counting for an active couple, frozen at ended_at for an archived one, null before pairing. */
+    private static AdminCoupleSummaryResponse summary(Couple couple, Map<Long, CustomerProfile> profiles, long[] counts,
+                                                      LocalDateTime now) {
+        Long loveDays = couple.getPairedAt() == null ? null
+                : LoveDayCalculator.loveDays(couple.getPairedAt(), couple.getEndedAt() != null ? couple.getEndedAt() : now);
         return new AdminCoupleSummaryResponse(couple.getCoupleId(), couple.getCoupleName(), couple.getStatus(),
-                member(couple.getOwnerCustomerId(), profiles), member(couple.getPartnerCustomerId(), profiles),
-                active ? couple.getAnniversaryDate() : null,
-                active ? loveDayCalculator.loveDays(couple.getAnniversaryDate()) : null,
-                couple.getSharedPoints(), counts == null ? 0 : counts[0], counts == null ? 0 : counts[1],
-                couple.getInvitedAt(), couple.getCreatedAt());
-    }
-
-    private static AdminCoupleMemberResponse member(Integer customerId, Map<Long, CustomerProfile> profiles) {
-        if (customerId == null) {
-            return null;
-        }
-        CustomerProfile profile = profiles.get(customerId.longValue());
-        return profile == null ? new AdminCoupleMemberResponse(customerId, null, null, null)
-                : new AdminCoupleMemberResponse(customerId, profile.getCustomerCode(), profile.getFullName(), profile.getPhone());
+                CoupleViewAssembler.adminMember(couple.getOwnerCustomerId(), profiles),
+                CoupleViewAssembler.adminMember(couple.getPartnerCustomerId(), profiles),
+                couple.getCreatedAt(), couple.getPairedAt(), couple.getEndedAt(), loveDays, couple.getSharedPoints(),
+                counts == null ? 0 : counts[0], counts == null ? 0 : counts[1],
+                CoupleStatus.PENDING.is(couple.getStatus()) ? couple.getInviteExpiresAt() : null, now);
     }
 }

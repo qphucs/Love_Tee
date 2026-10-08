@@ -3,6 +3,7 @@ package com.lovetee.custom.service;
 import com.lovetee.checkout.dto.CustomRequestInvoiceDraft;
 import com.lovetee.checkout.dto.InvoiceTotals;
 import com.lovetee.checkout.entity.Invoice;
+import com.lovetee.checkout.service.CheckoutService;
 import com.lovetee.checkout.service.InvoiceService;
 import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ConflictException;
@@ -22,6 +23,7 @@ import com.lovetee.notification.service.NotificationService;
 import com.lovetee.product.entity.ProductVariant;
 import com.lovetee.product.service.ProductMapper;
 import com.lovetee.security.AuthenticatedUser;
+import com.lovetee.voucher.dto.response.AvailableVoucherResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -48,6 +50,7 @@ public class CustomInvoiceService {
     private final CustomRequestRepository customRequestRepository;
     private final CustomerProfileRepository customerProfileRepository;
     private final InvoiceService invoiceService;
+    private final CheckoutService checkoutService;
     private final CustomRequestWorkflow workflow;
     private final NotificationService notificationService;
     private final ProductMapper productMapper;
@@ -78,6 +81,16 @@ public class CustomInvoiceService {
         return new CustomCheckoutPreviewResponse(items, totals.subtotalAmount(), totals.customizationFee(),
                 totals.discountAmount(), totals.shippingFee(), totals.grandTotal(), request.getQuoteExpiresAt(),
                 voucher, receiver);
+    }
+
+    @Transactional(readOnly = true)
+    public List<AvailableVoucherResponse> voucherOptions(AuthenticatedUser user, Long customRequestId) {
+        CustomRequest request = customRequestRepository.findByCustomRequestIdAndCustomerId(customRequestId, user.customerId())
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy yêu cầu custom"));
+        ensureCanOrder(request);
+        BigDecimal goods = request.getItems().stream().map(item -> item.getVariant().getEffectivePrice())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return checkoutService.voucherOptions(request.getCustomerId(), goods);
     }
 
     public CustomInvoiceCreatedResponse createInvoice(AuthenticatedUser user, Long customRequestId, CustomCheckoutRequest body) {

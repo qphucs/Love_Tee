@@ -4,11 +4,11 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
-/** Body of PUT /couples/{coupleId}: only the couple name can change (the love date is never edited). */
+/** Body of PUT /couples/{coupleId}/name: either member renames the couple (paired_at is never edited). */
 @Data
 public class UpdateCoupleRequest {
 
     @NotBlank(message = "Vui lòng nhập tên cặp đôi")
-    @Size(max = 100, message = "Tên cặp đôi tối đa 100 ký tự")
+    @Size(max = 50, message = "Tên cặp đôi tối đa 50 ký tự")
     private String coupleName;
 }

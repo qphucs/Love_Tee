@@ -5,10 +5,13 @@ import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -25,7 +28,7 @@ public interface CoupleRepository extends JpaRepository<Couple, Integer>, JpaSpe
             """)
     Optional<Couple> findActiveCoupleOfCustomer(@Param("customerId") Integer customerId);
 
-    /** Pending couples (sent invitations) owned by the customer. */
+    /** Invitations sent by the customer and still waiting. */
     @Query("""
             SELECT c FROM Couple c
             WHERE c.status = 'pending' AND c.ownerCustomerId = :customerId
@@ -33,27 +36,29 @@ public interface CoupleRepository extends JpaRepository<Couple, Integer>, JpaSpe
             """)
     List<Couple> findPendingOwnedBy(@Param("customerId") Integer customerId);
 
-    /** Pending couples whose invitation was sent to the customer. */
+    /** Invitations sent to the customer and still waiting. */
     @Query("""
             SELECT c FROM Couple c
-            WHERE c.status = 'pending' AND c.invitedPartnerCustomerId = :customerId
-            ORDER BY c.invitedAt DESC
+            WHERE c.status = 'pending' AND c.invitedCustomerId = :customerId
+            ORDER BY c.createdAt DESC
             """)
     List<Couple> findInvitationsFor(@Param("customerId") Integer customerId);
 
-    /**
-     * Latest couple these two people formed before (in either role) and left: restored instead of starting
-     * again from day 0 when they pair up again.
-     */
+    /** Pending invitations sent by or to any of these customers (cancelled when one of them becomes a couple). */
     @Query("""
             SELECT c FROM Couple c
-            WHERE c.status = 'archived' AND c.partnerCustomerId IS NOT NULL
-              AND ((c.ownerCustomerId = :first AND c.partnerCustomerId = :second)
-                OR (c.ownerCustomerId = :second AND c.partnerCustomerId = :first))
-            ORDER BY c.coupleId DESC
-            LIMIT 1
+            WHERE c.status = 'pending'
+              AND (c.ownerCustomerId IN :customerIds OR c.invitedCustomerId IN :customerIds)
             """)
-    Optional<Couple> findArchivedPair(@Param("first") Integer first, @Param("second") Integer second);
+    List<Couple> findPendingInvolving(@Param("customerIds") Collection<Integer> customerIds);
+
+    /** Invitations past invite_expires_at become expired (job every minute and before every read). */
+    @Modifying
+    @Query("""
+            UPDATE Couple c SET c.status = 'expired', c.updatedAt = :now
+            WHERE c.status = 'pending' AND c.inviteExpiresAt <= :now
+            """)
+    int expirePendingInvitations(@Param("now") LocalDateTime now);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT c FROM Couple c WHERE c.coupleId = :coupleId")

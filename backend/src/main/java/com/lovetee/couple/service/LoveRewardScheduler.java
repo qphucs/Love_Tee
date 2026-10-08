@@ -8,9 +8,11 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Daily Love Reward jobs (Asia/Ho_Chi_Minh): 00:05 grant milestones reached by active couples, 00:10 expire
- * customer vouchers and remind about milestone vouchers expiring within 3 days. Crons can be overridden with
- * lovetee.reward.milestone-cron / lovetee.reward.voucher-cron.
+ * Love Day jobs (Asia/Ho_Chi_Minh).
+ * Every minute: expire invitations past invite_expires_at and grant milestones reached by active couples (the same
+ * idempotent MilestoneService.checkAndGrant as opening the page and check-milestones).
+ * Daily 00:10: expire customer vouchers and remind about milestone vouchers expiring within 3 days.
+ * Overridable with lovetee.love-day.check-ms / lovetee.reward.voucher-cron.
  */
 @Slf4j
 @Component
@@ -18,11 +20,21 @@ import org.springframework.stereotype.Component;
 public class LoveRewardScheduler {
 
     private final CoupleRepository coupleRepository;
+    private final CoupleInvitationService invitationService;
     private final MilestoneService milestoneService;
     private final VoucherService voucherService;
+    private final LoveDayCalculator loveDayCalculator;
 
-    @Scheduled(cron = "${lovetee.reward.milestone-cron:0 5 0 * * *}", zone = "Asia/Ho_Chi_Minh")
-    public void grantMilestones() {
+    @Scheduled(fixedDelayString = "${lovetee.love-day.check-ms:60000}", initialDelayString = "${lovetee.love-day.check-ms:60000}")
+    public void checkLoveDays() {
+        try {
+            int expired = invitationService.expireDue(loveDayCalculator.now());
+            if (expired > 0) {
+                log.info("{} couple invitation(s) expired", expired);
+            }
+        } catch (RuntimeException ex) {
+            log.error("Expiring couple invitations failed", ex);
+        }
         int granted = 0;
         for (Integer coupleId : coupleRepository.findActiveIds()) {
             try {
@@ -31,7 +43,9 @@ public class LoveRewardScheduler {
                 log.error("Milestone check failed for couple {}", coupleId, ex);
             }
         }
-        log.info("Daily milestone check: {} reward(s) granted", granted);
+        if (granted > 0) {
+            log.info("Milestone check: {} reward(s) granted", granted);
+        }
     }
 
     @Scheduled(cron = "${lovetee.reward.voucher-cron:0 10 0 * * *}", zone = "Asia/Ho_Chi_Minh")

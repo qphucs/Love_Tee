@@ -350,7 +350,7 @@
           "name": "couples",
           "cluster": "USERS",
           "x": 550, "y": 550,
-          "desc": "Hồ sơ cặp đôi, liên kết 2 khách hàng với nhau. Ghi nhận ngày bên nhau (anniversary_date) và điểm chung của cặp đôi.<br><br><b>Luồng hoạt động (v3):</b> Khách hàng A (owner) tạo cặp đôi trạng thái <code>pending</code> và mời B bằng số điện thoại (<code>invited_partner_customer_id</code>, <code>invited_at</code>, hiệu lực 7 ngày). B chấp nhận -> <code>active</code>, <code>partner_customer_id</code> = B, <code>anniversary_date</code> = ngày chấp nhận; từ đây mới đếm ngày yêu và xét cột mốc. Từ chối / hủy / hết hạn / rời cặp đôi -> <code>archived</code>. Hai người cũ ghép lại thì khôi phục couple cũ.",
+          "desc": "Hồ sơ cặp đôi (Love Day), liên kết 2 khách hàng. Một khách chỉ có tối đa 1 cặp pending (đang mời đi) hoặc active.<br><br><b>Luồng hoạt động (v3):</b> A (owner) mời B bằng số điện thoại -> dòng <code>pending</code> (<code>invited_phone</code>, <code>invited_customer_id</code> chỉ khi số thuộc khách hợp lệ chưa có cặp, <code>invite_expires_at</code> = tạo + 7 ngày). B chấp nhận -> <code>active</code>, <code>partner_customer_id</code> = B, <code>paired_at</code> = lúc chấp nhận (đến giây), <code>anniversary_date</code> = ngày của paired_at; ngày yêu = số giây từ paired_at / 86400. Từ chối -> <code>declined</code>, A hủy -> <code>cancelled</code>, quá hạn -> <code>expired</code>, rời cặp -> <code>archived</code> + <code>ended_at</code> (bộ đếm dừng). Ghép lại (kể cả đúng người cũ) là một dòng mới, đếm lại từ 0. Không API nào sửa paired_at.",
           "columns": [
             { "name": "couple_id", "type": "INT", "pk": true, "notNull": true },
             { "name": "owner_customer_id", "type": "INT", "fk": "customer_profiles.customer_id", "notNull": true },
@@ -361,8 +361,11 @@
             { "name": "status", "type": "VARCHAR(20)", "notNull": true, "default": "'active'" },
             { "name": "created_at", "type": "DATETIME2", "notNull": true },
             { "name": "updated_at", "type": "DATETIME2", "notNull": true },
-            { "name": "invited_partner_customer_id", "type": "INT", "fk": "customer_profiles.customer_id" },
-            { "name": "invited_at", "type": "DATETIME2" }
+            { "name": "invited_phone", "type": "VARCHAR(20)" },
+            { "name": "invited_customer_id", "type": "INT", "fk": "customer_profiles.customer_id" },
+            { "name": "invite_expires_at", "type": "DATETIME2(0)" },
+            { "name": "paired_at", "type": "DATETIME2(0)" },
+            { "name": "ended_at", "type": "DATETIME2(0)" }
           ],
           "uiLocation": "Trang Love Day (/loveday), Admin: Love Milestone - tab Cặp đôi"
         },
@@ -689,7 +692,7 @@
           "name": "milestones",
           "cluster": "PROMO",
           "x": 2800, "y": 450,
-          "desc": "Các mốc kỷ niệm ngày yêu (100 ngày, 1 năm...). Định nghĩa phần thưởng tự động phát cho cặp đôi khi đạt mốc.<br><br><b>Luồng hoạt động:</b> Job 00:05 hằng ngày (và mỗi lần xem /me/couples) đếm số ngày yêu của cặp đôi đang hoạt động; đủ `required_days` thì tạo `couple_milestone_rewards` (achieved, nhận bù cả cột mốc tạo sau). Khi nhận: voucher (hạn `voucher_valid_days`, mặc định 30, không quá ngày kết thúc voucher), điểm (`reward_points`) hoặc quà shop gửi. Mỗi số ngày chỉ một cột mốc đang bật.",
+          "desc": "Các mốc kỷ niệm ngày yêu (100 ngày, 1 năm...) và phần thưởng.<br><br><b>Luồng hoạt động:</b> Khi mở trang Love Day, khi đồng hồ vượt mốc (check-milestones) và job mỗi 60 giây: cặp active có ngày yêu >= `required_days` được tạo `couple_milestone_rewards` (achieved, achieved_at = paired_at + required_days, nhận bù cả cột mốc tạo sau). Khi nhận: voucher (hạn 30 ngày từ lúc nhận, không quá ngày kết thúc voucher), điểm (`reward_points`) hoặc quà hiện vật shop trao. reward_type voucher bắt buộc voucher_id, points bắt buộc reward_points. Mỗi số ngày chỉ một cột mốc đang bật; cột mốc đã có cặp đạt thì không sửa số ngày / phần thưởng.",
           "columns": [
             { "name": "milestone_id", "type": "INT", "pk": true, "notNull": true },
             { "name": "milestone_name", "type": "NVARCHAR(100)", "notNull": true },
@@ -698,8 +701,8 @@
             { "name": "voucher_id", "type": "INT", "fk": "vouchers.voucher_id" },
             { "name": "description", "type": "NVARCHAR(255)" },
             { "name": "is_active", "type": "BIT", "notNull": true, "default": "1" },
-            { "name": "voucher_valid_days", "type": "INT" },
             { "name": "reward_points", "type": "INT" },
+            { "name": "created_at", "type": "DATETIME2", "notNull": true },
             { "name": "updated_at", "type": "DATETIME2", "notNull": true }
           ],
           "uiLocation": "Trang Love Day (timeline cột mốc), Admin: Love Milestone"
@@ -726,7 +729,7 @@
           "name": "couple_milestone_rewards",
           "cluster": "PROMO",
           "x": 3250, "y": 450,
-          "desc": "Ghi nhận việc cặp đôi đã đạt được cột mốc nào và đã nhận quà/voucher thưởng hay chưa.<br><br><b>Luồng hoạt động:</b> Cột mốc sáng lên (Achieved) -> Khách bấm 'Nhận thưởng' -> Chuyển thành Claimed -> Hệ thống cấp Voucher sang bảng `customer_vouchers`.",
+          "desc": "Cặp đôi đã đạt cột mốc nào và đã nhận quà hay chưa. UNIQUE(couple_id, milestone_id) nên không bao giờ trao trùng.<br><br><b>Luồng hoạt động:</b> Đạt mốc -> <code>achieved</code> (\"Chờ nhận\", không có hạn nhận). Một trong hai người bấm \"Nhận quà\" -> UPDATE ... WHERE status = 'achieved' (chống bấm đúp) -> <code>claimed</code>: voucher vào `customer_vouchers` (customer_id = người bấm, dùng chung cả hai), điểm vào `couple_point_logs`, quà hiện vật chờ shop trao (`fulfilled_at`). Rời cặp -> quà chưa nhận thành <code>expired</code>.",
           "columns": [
             { "name": "reward_id", "type": "INT", "pk": true, "notNull": true },
             { "name": "couple_id", "type": "INT", "fk": "couples.couple_id", "uq": true, "notNull": true },
@@ -734,9 +737,10 @@
             { "name": "customer_voucher_id", "type": "INT", "fk": "customer_vouchers.customer_voucher_id" },
             { "name": "achieved_at", "type": "DATETIME2", "notNull": true },
             { "name": "claimed_at", "type": "DATETIME2" },
-            { "name": "status", "type": "VARCHAR(20)", "notNull": true, "default": "'achieved'" }
+            { "name": "status", "type": "VARCHAR(20)", "notNull": true, "default": "'achieved'" },
+            { "name": "fulfilled_at", "type": "DATETIME2" }
           ],
-          "uiLocation": "Nút 'Nhận quà kỷ niệm' trong Dashboard"
+          "uiLocation": "Trang Love Day (nút Nhận quà), Admin: Love Milestone - tab Quà cần trao"
         },
 
         // ---------------- SALES & INVOICES CLUSTER ----------------

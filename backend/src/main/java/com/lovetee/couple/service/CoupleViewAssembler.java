@@ -5,7 +5,6 @@ import com.lovetee.couple.entity.Couple;
 import com.lovetee.couple.entity.CoupleMilestoneReward;
 import com.lovetee.couple.entity.CoupleStatus;
 import com.lovetee.couple.entity.Milestone;
-import com.lovetee.couple.entity.MilestoneRewardStatus;
 import com.lovetee.couple.repository.CoupleMilestoneRewardRepository;
 import com.lovetee.couple.repository.MilestoneRepository;
 import com.lovetee.customer.entity.CustomerProfile;
@@ -19,7 +18,6 @@ import com.lovetee.voucher.service.VoucherDiscountCalculator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.function.Function;
@@ -36,24 +34,24 @@ public class CoupleViewAssembler {
     private final VoucherRepository voucherRepository;
     private final CustomerVoucherRepository customerVoucherRepository;
     private final LoveDayCalculator loveDayCalculator;
-    private final Clock clock;
 
-    /** GET /me/couples for the viewer. Pending couples show no love date, points or milestones. */
+    /** GET /me/couple for the viewer. A pending couple shows its invitation only (no counter, points or milestones). */
     public MyCoupleResponse myCouple(Couple couple, Integer viewerCustomerId) {
+        LocalDateTime now = loveDayCalculator.now();
         Map<Long, CustomerProfile> profiles = profilesOf(Arrays.asList(couple.getOwnerCustomerId(), couple.getPartnerCustomerId()));
         CoupleMemberResponse owner = member(couple.getOwnerCustomerId(), profiles);
         CoupleMemberResponse partner = member(couple.getPartnerCustomerId(), profiles);
         boolean isOwner = Objects.equals(couple.getOwnerCustomerId(), viewerCustomerId);
 
         if (!CoupleStatus.ACTIVE.is(couple.getStatus())) {
-            CoupleInvitationInfoResponse invitation = CoupleStatus.PENDING.is(couple.getStatus()) && couple.getInvitedAt() != null
-                    ? new CoupleInvitationInfoResponse(couple.getInvitedAt(), CoupleInvitationService.expiresAt(couple))
+            CoupleInvitationInfoResponse invitation = CoupleStatus.PENDING.is(couple.getStatus()) && isOwner
+                    ? new CoupleInvitationInfoResponse(couple.getInvitedPhone(), couple.getCreatedAt(), couple.getInviteExpiresAt())
                     : null;
             return new MyCoupleResponse(couple.getCoupleId(), couple.getCoupleName(), couple.getStatus(), isOwner,
-                    null, null, null, owner, partner, invitation, null, List.of(), List.of());
+                    couple.getCreatedAt(), null, null, null, null, owner, partner, invitation, null, List.of(), List.of(), now);
         }
 
-        long loveDays = loveDayCalculator.loveDays(couple.getAnniversaryDate());
+        long loveDays = LoveDayCalculator.loveDays(couple.getPairedAt(), now);
         List<CoupleRewardResponse> rewards = rewardResponses(rewardRepository.findByCoupleIdWithMilestone(couple.getCoupleId()));
         List<Milestone> active = milestoneRepository.findByIsActiveTrueOrderByRequiredDaysAsc();
         Map<Integer, Voucher> vouchers = templateVouchers(active);
@@ -77,12 +75,14 @@ public class CoupleViewAssembler {
         timeline.sort(Comparator.comparing(MilestoneTimelineItemResponse::requiredDays));
 
         return new MyCoupleResponse(couple.getCoupleId(), couple.getCoupleName(), couple.getStatus(), isOwner,
-                couple.getAnniversaryDate(), loveDays, couple.getSharedPoints(), owner, partner, null,
-                nextMilestone(active, vouchers, loveDays), rewards, timeline);
+                couple.getCreatedAt(), couple.getPairedAt(), couple.getAnniversaryDate(), loveDays,
+                couple.getSharedPoints(), owner, partner, null,
+                nextMilestone(active, vouchers, couple.getPairedAt(), loveDays), rewards, timeline, now);
     }
 
     /** First active milestone above loveDays; progress counted from the previous active milestone (or day 0). */
-    private static NextMilestoneResponse nextMilestone(List<Milestone> active, Map<Integer, Voucher> vouchers, long loveDays) {
+    private static NextMilestoneResponse nextMilestone(List<Milestone> active, Map<Integer, Voucher> vouchers,
+                                                       LocalDateTime pairedAt, long loveDays) {
         int previousDays = 0;
         for (Milestone milestone : active) {
             if (milestone.getRequiredDays() <= loveDays) {
@@ -93,6 +93,7 @@ public class CoupleViewAssembler {
             int percent = (int) Math.min(100, Math.max(0, (loveDays - previousDays) * 100 / span));
             return new NextMilestoneResponse(milestone.getMilestoneId(), milestone.getMilestoneName(),
                     milestone.getRequiredDays(), milestone.getRequiredDays() - loveDays,
+                    LoveDayCalculator.reachedAt(pairedAt, milestone.getRequiredDays()),
                     RewardSummaries.of(milestone, vouchers.get(milestone.getVoucherId())), percent);
         }
         return null;
@@ -109,7 +110,7 @@ public class CoupleViewAssembler {
         Map<Integer, CustomerVoucher> issued = customerVoucherIds.isEmpty() ? Map.of()
                 : customerVoucherRepository.findAllById(customerVoucherIds).stream()
                 .collect(Collectors.toMap(CustomerVoucher::getCustomerVoucherId, Function.identity()));
-        LocalDateTime now = LocalDateTime.now(clock);
+        LocalDateTime now = loveDayCalculator.now();
         return rewards.stream().map(reward -> {
             Milestone milestone = reward.getMilestone();
             CustomerVoucher customerVoucher = reward.getCustomerVoucherId() == null ? null
@@ -117,7 +118,7 @@ public class CoupleViewAssembler {
             return new CoupleRewardResponse(reward.getRewardId(), milestone.getMilestoneId(),
                     milestone.getMilestoneName(), milestone.getRequiredDays(), milestone.getRewardType(),
                     RewardSummaries.of(milestone, vouchers.get(milestone.getVoucherId())), reward.getStatus(),
-                    reward.getAchievedAt(), reward.getClaimedAt(),
+                    reward.getAchievedAt(), reward.getClaimedAt(), reward.getFulfilledAt(),
                     customerVoucher == null ? null : rewardVoucher(customerVoucher, now),
                     milestone.getRewardPoints());
         }).toList();
@@ -160,16 +161,21 @@ public class CoupleViewAssembler {
                 .collect(Collectors.toMap(CustomerProfile::getCustomerId, Function.identity()));
     }
 
+    /** Couple member seen by the shop (name, code, phone). */
+    public static AdminCoupleMemberResponse adminMember(Integer customerId, Map<Long, CustomerProfile> profiles) {
+        if (customerId == null) {
+            return null;
+        }
+        CustomerProfile profile = profiles.get(customerId.longValue());
+        return profile == null ? new AdminCoupleMemberResponse(customerId, null, null, null)
+                : new AdminCoupleMemberResponse(customerId, profile.getCustomerCode(), profile.getFullName(), profile.getPhone());
+    }
+
     private static CoupleMemberResponse member(Integer customerId, Map<Long, CustomerProfile> profiles) {
         if (customerId == null) {
             return null;
         }
         CustomerProfile profile = profiles.get(customerId.longValue());
         return new CoupleMemberResponse(customerId, profile == null ? null : profile.getFullName());
-    }
-
-    /** Unclaimed rewards stay claimable when a milestone is switched off; expired ones are kept for history. */
-    public static boolean isClaimable(CoupleMilestoneReward reward) {
-        return MilestoneRewardStatus.ACHIEVED.is(reward.getStatus());
     }
 }

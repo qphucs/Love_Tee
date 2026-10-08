@@ -9,9 +9,12 @@ import ConfirmDialog from '../../components/admin/ConfirmDialog';
 import Notice from '../../components/admin/Notice';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
-import { formatDate } from '../../utils/formatDate';
+import { formatDateTime } from '../../utils/formatDate';
 import MilestoneFormModal from './milestone/MilestoneFormModal';
+import MilestoneCouplesModal from './milestone/MilestoneCouplesModal';
 import CoupleDrawer from './milestone/CoupleDrawer';
+import GiftsTab from './milestone/GiftsTab';
+import LoveCounterText from './milestone/LoveCounterText';
 import { COUPLE_STATUS } from './milestone/coupleStatus';
 
 const REWARD_ICON = { voucher: Ticket, points: Coins, gift: Gift };
@@ -23,6 +26,7 @@ const MilestonesTab = ({ canEdit, onNotice }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [editing, setEditing] = useState(null); // { milestone | null }
+  const [viewing, setViewing] = useState(null); // milestone whose couples are listed
   const [toggling, setToggling] = useState(null);
   const [toggleBusy, setToggleBusy] = useState(false);
 
@@ -96,10 +100,16 @@ const MilestonesTab = ({ canEdit, onNotice }) => {
                     <span className="text-center"><span className="block text-lg font-bold text-gray-900">{milestone.achievedCount}</span>đã đạt</span>
                     <span className="text-center"><span className="block text-lg font-bold text-emerald-600">{milestone.claimedCount}</span>đã nhận</span>
                     <div className="flex gap-1">
-                      <button type="button" onClick={() => setEditing({ milestone })} aria-label={canEdit ? `Sửa ${milestone.milestoneName}` : `Xem ${milestone.milestoneName}`}
-                        className="p-2 rounded-lg text-gray-500 hover:text-primary-600 hover:bg-primary-50">
-                        {canEdit ? <Pencil className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      <button type="button" onClick={() => setViewing(milestone)} aria-label={`Cặp đôi đã đạt ${milestone.milestoneName}`}
+                        title="Cặp đôi đã đạt / đã nhận" className="p-2 rounded-lg text-gray-500 hover:text-primary-600 hover:bg-primary-50">
+                        <Eye className="w-4 h-4" />
                       </button>
+                      {canEdit && (
+                        <button type="button" onClick={() => setEditing({ milestone })} aria-label={`Sửa ${milestone.milestoneName}`}
+                          className="p-2 rounded-lg text-gray-500 hover:text-primary-600 hover:bg-primary-50">
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                      )}
                       {canEdit && (
                         <button type="button" onClick={() => setToggling(milestone)} aria-label={milestone.isActive ? `Tắt ${milestone.milestoneName}` : `Bật ${milestone.milestoneName}`}
                           className={`p-2 rounded-lg hover:bg-gray-100 ${milestone.isActive ? 'text-green-600' : 'text-gray-400'}`}>
@@ -115,6 +125,7 @@ const MilestonesTab = ({ canEdit, onNotice }) => {
         </ol>
       )}
 
+      <MilestoneCouplesModal milestone={viewing} onClose={() => setViewing(null)} />
       <MilestoneFormModal
         open={Boolean(editing)}
         milestone={editing?.milestone || null}
@@ -142,7 +153,7 @@ const MilestonesTab = ({ canEdit, onNotice }) => {
   );
 };
 
-/** Couples tab: love days and milestones of every couple; detail in a drawer. */
+/** Couples tab: every couple with its love-day counter ticking in real time; detail in a drawer. */
 const CouplesTab = () => {
   const [keywordInput, setKeywordInput] = useState('');
   const [keyword, setKeyword] = useState('');
@@ -205,7 +216,7 @@ const CouplesTab = () => {
                   <th className="px-4 py-3 font-medium">Cặp đôi</th>
                   <th className="px-4 py-3 font-medium">Thành viên</th>
                   <th className="px-4 py-3 font-medium">Bên nhau từ</th>
-                  <th className="px-4 py-3 font-medium text-right">Ngày yêu</th>
+                  <th className="px-4 py-3 font-medium text-right">Đã yêu</th>
                   <th className="px-4 py-3 font-medium text-right">Điểm</th>
                   <th className="px-4 py-3 font-medium text-right">Cột mốc</th>
                   <th className="px-4 py-3 font-medium">Trạng thái</th>
@@ -225,8 +236,13 @@ const CouplesTab = () => {
                         <p>{couple.owner?.fullName} · {couple.owner?.phone}</p>
                         <p>{couple.partner ? `${couple.partner.fullName} · ${couple.partner.phone}` : '—'}</p>
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap">{couple.anniversaryDate ? formatDate(couple.anniversaryDate) : '—'}</td>
-                      <td className="px-4 py-3 text-right font-semibold">{couple.loveDays ?? '—'}</td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        {couple.pairedAt ? formatDateTime(couple.pairedAt) : '—'}
+                        <p className="text-xs text-gray-400">Tạo lúc {formatDateTime(couple.createdAt)}</p>
+                      </td>
+                      <td className="px-4 py-3 text-right font-semibold whitespace-nowrap">
+                        <LoveCounterText pairedAt={couple.pairedAt} serverNow={couple.serverNow} endedAt={couple.endedAt} />
+                      </td>
                       <td className="px-4 py-3 text-right">{couple.sharedPoints}</td>
                       <td className="px-4 py-3 text-right whitespace-nowrap">{couple.claimedCount}/{couple.achievedCount}</td>
                       <td className="px-4 py-3"><span className={`px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${state.className}`}>{state.label}</span></td>
@@ -244,22 +260,23 @@ const CouplesTab = () => {
   );
 };
 
-/** /admin/milestones — Love Reward milestones and couples (manager / admin edit, POS staff read only). */
+/** /admin/milestones — Love Day milestones, couples and gifts to hand over (manager / admin edit, POS staff read only). */
 const LoveMilestone = () => {
   const { user } = useAuth();
   const canEdit = [ROLES.ADMIN, ROLES.MANAGER].includes(user?.role);
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab = searchParams.get('tab') === 'couples' ? 'couples' : 'milestones';
+  const tab = ['couples', 'gifts'].includes(searchParams.get('tab')) ? searchParams.get('tab') : 'milestones';
   const [notice, setNotice] = useState(null);
 
   return (
     <div className="space-y-5">
       <div>
         <h2 className="text-xl font-bold text-gray-900">Love Milestone</h2>
-        <p className="text-sm text-gray-500 mt-1">Quà tặng theo số ngày yêu. Ngày yêu tính từ ngày hai người ghép đôi, shop không chỉnh sửa.</p>
+        <p className="text-sm text-gray-500 mt-1">Quà tặng theo số ngày yêu. Ngày yêu tính từ lúc hai người ghép đôi (đến từng giây), không ai chỉnh sửa được.</p>
       </div>
       <div role="tablist" className="flex gap-2">
-        {[{ key: 'milestones', label: 'Cột mốc', icon: CalendarHeart }, { key: 'couples', label: 'Cặp đôi', icon: Heart }].map(({ key, label, icon: Icon }) => (
+        {[{ key: 'milestones', label: 'Cột mốc', icon: CalendarHeart }, { key: 'couples', label: 'Cặp đôi', icon: Heart },
+          { key: 'gifts', label: 'Quà cần trao', icon: Gift }].map(({ key, label, icon: Icon }) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key}
             onClick={() => setSearchParams(key === 'milestones' ? {} : { tab: key })}
             className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium ${tab === key ? 'bg-primary-600 text-white' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
@@ -268,7 +285,8 @@ const LoveMilestone = () => {
         ))}
       </div>
       <Notice notice={notice} onClose={() => setNotice(null)} />
-      {tab === 'milestones' ? <MilestonesTab canEdit={canEdit} onNotice={setNotice} /> : <CouplesTab />}
+      {tab === 'milestones' ? <MilestonesTab canEdit={canEdit} onNotice={setNotice} />
+        : tab === 'couples' ? <CouplesTab /> : <GiftsTab canEdit={canEdit} onNotice={setNotice} />}
     </div>
   );
 };

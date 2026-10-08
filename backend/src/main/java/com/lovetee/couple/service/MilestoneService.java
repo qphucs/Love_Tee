@@ -21,13 +21,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.*;
 
 /**
- * Love-day milestones of a couple: grants reached milestones (checkAndGrant) and lets a member claim the reward
- * (voucher shared by the couple, couple points or a gift handled by the shop).
+ * Love-day milestones of a couple: grants reached milestones (checkAndGrant, rule B4) and lets a member claim the
+ * reward once (rule B5): a voucher shared by the couple, couple points or a gift handed over by the shop.
  */
 @Slf4j
 @Service
@@ -43,7 +42,6 @@ public class MilestoneService {
     private final NotificationService notificationService;
     private final CoupleViewAssembler assembler;
     private final LoveDayCalculator loveDayCalculator;
-    private final Clock clock;
 
     /** GET /milestones: active milestones by number of days, with the reward text. */
     @Transactional(readOnly = true)
@@ -58,16 +56,16 @@ public class MilestoneService {
     }
 
     /**
-     * Creates an "achieved" reward for every active milestone the couple has reached and not received yet (also
-     * milestones created later, so long couples catch up) and tells both members. The caller must hold the couple row
-     * lock (CoupleRepository.findForUpdate), which serialises concurrent checks; UQ_couple_milestone_rewards is the
-     * last guard. Pending or archived couples get nothing.
+     * Creates an "achieved" reward for every active milestone the couple has reached (loveDays >= required_days) and
+     * not received yet, also milestones created later, and tells both members. achieved_at = paired_at + required_days.
+     * Idempotent: the caller holds the couple row lock (CoupleRepository.findForUpdate), which serialises the page,
+     * check-milestones and the every-minute job; UQ_couple_milestone_rewards is the last guard.
      */
     public List<CoupleMilestoneReward> checkAndGrant(Couple couple) {
-        if (!CoupleStatus.ACTIVE.is(couple.getStatus())) {
+        if (!CoupleStatus.ACTIVE.is(couple.getStatus()) || couple.getPairedAt() == null) {
             return List.of();
         }
-        long loveDays = loveDayCalculator.loveDays(couple.getAnniversaryDate());
+        long loveDays = loveDayCalculator.loveDays(couple.getPairedAt());
         Set<Integer> received = new HashSet<>(rewardRepository.findMilestoneIdsOfCouple(couple.getCoupleId()));
         List<Milestone> due = milestoneRepository.findByIsActiveTrueOrderByRequiredDaysAsc().stream()
                 .filter(milestone -> milestone.getRequiredDays() <= loveDays)
@@ -76,14 +74,13 @@ public class MilestoneService {
         if (due.isEmpty()) {
             return List.of();
         }
-        LocalDateTime now = LocalDateTime.now(clock);
         List<CoupleMilestoneReward> granted = new ArrayList<>();
         for (Milestone milestone : due) {
             granted.add(rewardRepository.save(CoupleMilestoneReward.builder()
                     .coupleId(couple.getCoupleId())
                     .milestone(milestone)
                     .status(MilestoneRewardStatus.ACHIEVED.getCode())
-                    .achievedAt(now)
+                    .achievedAt(LoveDayCalculator.reachedAt(couple.getPairedAt(), milestone.getRequiredDays()))
                     .build()));
         }
         notifyReached(couple, granted);
@@ -97,23 +94,25 @@ public class MilestoneService {
                 .filter(found -> found.hasMember(customerId))
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cặp đôi"));
         if (!CoupleStatus.ACTIVE.is(couple.getStatus())) {
-            throw new ConflictException("Cặp đôi chưa bắt đầu: người ấy cần chấp nhận lời mời trước");
+            throw new ConflictException("Cặp đôi chưa bắt đầu hoặc đã kết thúc");
         }
         List<CoupleMilestoneReward> granted = checkAndGrant(couple);
-        return new CheckMilestonesResponse(couple.getCoupleId(), loveDayCalculator.loveDays(couple.getAnniversaryDate()),
-                assembler.rewardResponses(granted));
+        LocalDateTime now = loveDayCalculator.now();
+        return new CheckMilestonesResponse(couple.getCoupleId(), LoveDayCalculator.loveDays(couple.getPairedAt(), now),
+                assembler.rewardResponses(granted), now);
     }
 
-    /** Daily job: one couple per transaction so a failure does not stop the others. */
+    /** Every-minute job: one couple per transaction so a failure does not stop the others. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public int grantForCouple(Integer coupleId) {
         return coupleRepository.findForUpdate(coupleId).map(this::checkAndGrant).map(List::size).orElse(0);
     }
 
     /**
-     * POST /couple-milestone-rewards/{rewardId}/claim by the owner or the partner (404 for anyone else).
-     * Locks the couple row first (same order as checkAndGrant and leaving a couple), then the reward row, so a double
-     * click waits and gets 409 the second time.
+     * POST /couple-milestone-rewards/{rewardId}/claim by either member (404 for anyone else), once: the reward row is
+     * switched with UPDATE ... WHERE status = 'achieved' and the affected row count decides, so a double click or both
+     * members at the same moment get 409. The couple row is locked first, in the same order as the other writers.
+     * Unclaimed rewards have no deadline while the couple is together; a voucher is valid 30 days from claiming.
      */
     public ClaimRewardResponse claim(Integer customerId, Integer rewardId) {
         Integer coupleId = rewardRepository.findCoupleIdOf(rewardId)
@@ -121,24 +120,25 @@ public class MilestoneService {
         Couple couple = coupleRepository.findForUpdate(coupleId)
                 .filter(found -> found.hasMember(customerId))
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phần thưởng"));
-        CoupleMilestoneReward reward = rewardRepository.findForUpdate(rewardId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phần thưởng"));
-        if (MilestoneRewardStatus.CLAIMED.is(reward.getStatus())) {
-            throw new ConflictException("Phần thưởng này đã được nhận");
-        }
-        if (!MilestoneRewardStatus.ACHIEVED.is(reward.getStatus()) || !CoupleStatus.ACTIVE.is(couple.getStatus())) {
+        if (!CoupleStatus.ACTIVE.is(couple.getStatus())) {
             throw new ConflictException("Phần thưởng đã hết hiệu lực vì cặp đôi không còn hoạt động");
         }
-
+        LocalDateTime now = loveDayCalculator.now();
+        if (rewardRepository.claimIfAchieved(rewardId, now) == 0) {
+            String status = rewardRepository.findById(rewardId).map(CoupleMilestoneReward::getStatus).orElse("");
+            throw new ConflictException(MilestoneRewardStatus.CLAIMED.is(status)
+                    ? "Phần thưởng này đã được nhận" : "Phần thưởng đã hết hiệu lực");
+        }
+        // loaded after the UPDATE, so it already reads status = claimed and claimed_at = now
+        CoupleMilestoneReward reward = rewardRepository.findById(rewardId).orElseThrow();
         Milestone milestone = reward.getMilestone();
-        LocalDateTime now = LocalDateTime.now(clock);
         CustomerVoucher issued = null;
         Integer points = null;
         String message;
         switch (milestone.rewardTypeEnum()) {
             case VOUCHER -> {
                 issued = voucherService.issueMilestoneVoucher(customerId, couple.getCoupleId(), milestone.getVoucherId(),
-                        milestone.getMilestoneId(), milestone.getVoucherValidDays());
+                        milestone.getMilestoneId());
                 reward.setCustomerVoucherId(issued.getCustomerVoucherId());
                 message = "Bạn đã nhận voucher " + issued.getVoucher().getCode() + ", dùng chung cho cả hai";
             }
@@ -147,11 +147,13 @@ public class MilestoneService {
                     throw new ConflictException("Phần thưởng tạm ngưng, vui lòng liên hệ shop");
                 }
                 points = milestone.getRewardPoints();
+                // same transaction: shared_points always equals the sum of couple_point_logs
                 couple.setSharedPoints((couple.getSharedPoints() == null ? 0 : couple.getSharedPoints()) + points);
                 pointLogRepository.save(CouplePointLog.builder()
                         .coupleId(couple.getCoupleId())
                         .pointsChange(points)
                         .reason("Thưởng cột mốc " + milestone.getMilestoneName())
+                        .createdAt(now)
                         .build());
                 message = "Cặp đôi được cộng " + points + " điểm chung";
             }
@@ -159,13 +161,11 @@ public class MilestoneService {
                 notificationService.notifyStaff(NotificationType.SYSTEM,
                         "Couple " + displayName(couple) + " nhận quà " + milestone.getMilestoneName(),
                         "Cặp đôi #" + couple.getCoupleId() + " vừa nhận quà cột mốc " + milestone.getRequiredDays()
-                                + " ngày. Vui lòng liên hệ để gửi quà.", null, null);
-                message = "Shop sẽ liên hệ để gửi quà cho hai bạn";
+                                + " ngày. Xem mục Quà cần trao để liên hệ và trao quà.", null, null);
+                message = "Shop sẽ liên hệ và trao quà cho hai bạn";
             }
             default -> throw new IllegalStateException("Unknown reward type " + milestone.getRewardType());
         }
-        reward.setStatus(MilestoneRewardStatus.CLAIMED.getCode());
-        reward.setClaimedAt(now);
         notifyPartnerOfClaim(couple, customerId, milestone, issued);
 
         return new ClaimRewardResponse(assembler.rewardResponse(reward),
@@ -178,8 +178,9 @@ public class MilestoneService {
                 Arrays.asList(couple.getOwnerCustomerId(), couple.getPartnerCustomerId()));
         for (CoupleMilestoneReward reward : granted) {
             Milestone milestone = reward.getMilestone();
-            String title = "Chúc mừng " + displayName(couple) + " đã đạt " + milestone.getMilestoneName() + "!";
-            String content = "Bấm để nhận quà: " + assembler.summaryOf(milestone);
+            String title = "Hai bạn vừa đạt mốc " + milestone.getRequiredDays() + " ngày yêu!";
+            String content = "Chúc mừng " + displayName(couple) + "! Vào Love Day để nhận quà: "
+                    + assembler.summaryOf(milestone);
             for (CustomerProfile member : members.values()) {
                 notificationService.notify(member.getAccountId(), NotificationType.MILESTONE_REWARD, title, content,
                         null, null);

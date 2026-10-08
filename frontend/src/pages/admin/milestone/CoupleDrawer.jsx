@@ -3,10 +3,9 @@ import { Heart, X } from 'lucide-react';
 import { adminCoupleApi } from '../../../services/adminApi';
 import Loading from '../../../components/shared/Loading';
 import ErrorState from '../../../components/shared/ErrorState';
-import { formatDate, formatDateTime } from '../../../utils/formatDate';
-import { COUPLE_STATUS } from './coupleStatus';
-
-const REWARD_STATUS = { achieved: 'Chờ nhận', claimed: 'Đã nhận', expired: 'Hết hiệu lực' };
+import { formatDateTime } from '../../../utils/formatDate';
+import { COUPLE_STATUS, REWARD_STATUS } from './coupleStatus';
+import LoveCounterText from './LoveCounterText';
 const VOUCHER_STATUS = { available: 'Còn dùng', used: 'Đã dùng', expired: 'Hết hạn', cancelled: 'Đã hủy' };
 
 const Member = ({ title, member }) => (
@@ -21,7 +20,7 @@ const Member = ({ title, member }) => (
   </div>
 );
 
-/** Read-only couple detail: members, love days, rewards, vouchers received and point history. */
+/** Read-only couple detail: members, love-day counter (real time), rewards, vouchers received and point history. */
 const CoupleDrawer = ({ coupleId, onClose }) => {
   const [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -76,13 +75,24 @@ const CoupleDrawer = ({ coupleId, onClose }) => {
                 <Member title="Người ấy" member={couple.partner} />
                 <div>
                   <p className="text-gray-500">Bên nhau từ</p>
-                  <p className="font-medium text-gray-900">{couple.anniversaryDate ? `${formatDate(couple.anniversaryDate)} · ${couple.loveDays} ngày` : 'Chưa bắt đầu'}</p>
+                  <p className="font-medium text-gray-900">{couple.pairedAt ? formatDateTime(couple.pairedAt) : 'Chưa bắt đầu'}</p>
                 </div>
                 <div>
+                  <p className="text-gray-500">Đã yêu{couple.endedAt ? ' (đã dừng)' : ''}</p>
+                  <p className="font-semibold text-primary-600">
+                    <LoveCounterText pairedAt={couple.pairedAt} serverNow={detail.serverNow} endedAt={couple.endedAt} />
+                  </p>
+                </div>
+                <div className="sm:col-span-2">
                   <p className="text-gray-500">Điểm chung / cột mốc</p>
                   <p className="font-medium text-gray-900">{couple.sharedPoints} điểm · đạt {couple.achievedCount}, đã nhận {couple.claimedCount}</p>
                 </div>
-                <div className="sm:col-span-2 text-xs text-gray-400">Tạo lúc {formatDateTime(couple.createdAt)}{couple.invitedAt ? ` · lời mời gửi ${formatDateTime(couple.invitedAt)}` : ''}</div>
+                <div className="sm:col-span-2 text-xs text-gray-500 space-y-0.5">
+                  <p>Tạo lúc {formatDateTime(couple.createdAt)}</p>
+                  {couple.pairedAt && <p>Chấp nhận lúc {formatDateTime(couple.pairedAt)}</p>}
+                  {couple.inviteExpiresAt && <p>Lời mời hết hạn lúc {formatDateTime(couple.inviteExpiresAt)}</p>}
+                  {couple.endedAt && <p>Kết thúc lúc {formatDateTime(couple.endedAt)}</p>}
+                </div>
               </section>
 
               <section>
@@ -95,10 +105,14 @@ const CoupleDrawer = ({ coupleId, onClose }) => {
                           <p className="font-medium text-gray-900">{reward.milestoneName} <span className="text-xs text-gray-400">({reward.requiredDays} ngày)</span></p>
                           <p className="text-xs text-gray-500">{reward.rewardSummary}</p>
                           {reward.customerVoucher && <p className="text-xs text-pink-700">Voucher {reward.customerVoucher.code}</p>}
+                          {reward.rewardType === 'gift' && reward.status === 'claimed' && (
+                            <p className="text-xs text-gray-500">{reward.fulfilledAt ? `Đã trao lúc ${formatDateTime(reward.fulfilledAt)}` : 'Chưa trao quà'}</p>
+                          )}
                         </div>
                         <div className="text-right text-xs shrink-0">
                           <p className="font-semibold text-gray-700">{REWARD_STATUS[reward.status] || reward.status}</p>
-                          <p className="text-gray-400">{formatDate(reward.claimedAt || reward.achievedAt)}</p>
+                          <p className="text-gray-400">Đạt {formatDateTime(reward.achievedAt)}</p>
+                          {reward.claimedAt && <p className="text-gray-400">Nhận {formatDateTime(reward.claimedAt)}</p>}
                         </div>
                       </li>
                     ))}
@@ -118,7 +132,7 @@ const CoupleDrawer = ({ coupleId, onClose }) => {
                         </div>
                         <div className="text-right text-xs shrink-0">
                           <p className="font-semibold text-gray-700">{VOUCHER_STATUS[voucher.status] || voucher.status}</p>
-                          <p className="text-gray-400">HSD {formatDate(voucher.expiresAt)}</p>
+                          <p className="text-gray-400">HSD {formatDateTime(voucher.expiresAt)}</p>
                         </div>
                       </li>
                     ))}

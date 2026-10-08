@@ -5,6 +5,7 @@ import com.lovetee.checkout.service.CheckoutService;
 import com.lovetee.checkout.service.InvoiceService;
 import com.lovetee.common.response.ApiResponse;
 import com.lovetee.common.util.SecurityUtils;
+import com.lovetee.voucher.dto.response.AvailableVoucherResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -23,6 +24,12 @@ public class CheckoutController {
     public ApiResponse<CheckoutPreviewResponse> preview(@RequestBody(required = false) CheckoutPreviewRequest body) {
         CheckoutPreviewResponse response = checkoutService.previewCheckout(securityUtils.getCurrentCustomerId(), body);
         return ApiResponse.success(response);
+    }
+
+    /** Voucher picker of the cart checkout: discount for this cart or the reason a voucher cannot be used. */
+    @GetMapping("/checkout/vouchers")
+    public ApiResponse<List<AvailableVoucherResponse>> getCheckoutVouchers() {
+        return ApiResponse.success(checkoutService.voucherOptions(securityUtils.getCurrentCustomerId()));
     }
 
     @PostMapping("/invoices")

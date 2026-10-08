@@ -4,9 +4,9 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
- * Item of GET /vouchers/available: vouchers the customer could use for this order (issued ones and public codes not
- * used yet). eligible = false when the order does not meet a condition (reason tells which); discountAmount is the
- * expected discount for eligible ones.
+ * Item of GET /checkout/vouchers and GET /custom-requests/{id}/vouchers: vouchers the customer could use for this
+ * order (own and couple vouchers, public codes not used yet). eligible = false with the reason when it cannot be used
+ * for this order; discountAmount: the discount for this order; recommended: biggest discount of its kind.
  */
 public record AvailableVoucherResponse(
         Integer voucherId,
@@ -22,5 +22,6 @@ public record AvailableVoucherResponse(
         LocalDateTime expiresAt,
         boolean eligible,
         String reason,
-        BigDecimal discountAmount) {
+        BigDecimal discountAmount,
+        boolean recommended) {
 }

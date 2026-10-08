@@ -84,7 +84,7 @@ class VoucherEligibilityTest {
     void minimumOrderValue() {
         Result result = check(voucher(true, false), 200_000, null, false);
         assertThat(result.reason()).isEqualTo(Reason.MIN_VALUE);
-        assertThat(result.message()).startsWith("Chưa đạt giá trị tối thiểu");
+        assertThat(result.message()).isEqualTo("Đơn từ 300.000 ₫");
     }
 
     @Test
@@ -144,9 +144,19 @@ class VoucherEligibilityTest {
     }
 
     @Test
-    void voucherOfAnotherCoupleIsRefused() {
-        CustomerVoucher oldCouple = record(7, ME, 99, "available", NOW.plusDays(30));
-        assertThat(check(voucher(false, true), 600_000, COUPLE, true, oldCouple).reason()).isEqualTo(Reason.OTHER_COUPLE);
+    void theClaimerKeepsACoupleVoucherAfterTheBreakUp() {
+        // claimed by me in couple 99, which has ended; I am now single or in another couple
+        CustomerVoucher claimedByMe = record(7, ME, 99, "available", NOW.plusDays(30));
+        assertThat(check(voucher(false, true), 600_000, null, false, claimedByMe).valid()).isTrue();
+        assertThat(check(voucher(false, true), 600_000, COUPLE, true, claimedByMe).valid()).isTrue();
+    }
+
+    @Test
+    void theOtherMemberLosesTheCoupleVoucherAfterTheBreakUp() {
+        // claimed by my former partner in couple 99: not mine and not of my active couple any more
+        CustomerVoucher claimedByPartner = record(7, PARTNER, 99, "available", NOW.plusDays(30));
+        assertThat(check(voucher(false, true), 600_000, null, false, claimedByPartner).reason())
+                .isEqualTo(Reason.NOT_OWNED);
     }
 
     @Test

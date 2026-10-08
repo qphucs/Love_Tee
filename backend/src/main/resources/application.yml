@@ -4,6 +4,8 @@ spring:
   jackson:
     time-zone: Asia/Ho_Chi_Minh
   jpa:
+    # No lazy loading while the response is written: services return DTOs built inside their transaction.
+    open-in-view: false
     properties:
       hibernate:
         # Lazy collections/relations of a page are loaded in batches instead of one query per row.

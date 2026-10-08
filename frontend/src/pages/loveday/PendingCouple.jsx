@@ -4,8 +4,8 @@ import { formatDateTime } from '../../utils/formatDate';
 
 const PHONE_PATTERN = /^0\d{9}$/;
 
-/** Owner of a pending couple: waiting for the partner, cancel or invite another number. */
-const PendingCouple = ({ couple, onCancel, onResend, busy }) => {
+/** Owner of a pending couple: waiting for the partner, cancel, or invite another number (cancel + new invitation). */
+const PendingCouple = ({ couple, onCancel, onResend, busy, ownPhone }) => {
   const [resendOpen, setResendOpen] = useState(false);
   const [phone, setPhone] = useState('');
   const [error, setError] = useState('');
@@ -14,6 +14,10 @@ const PendingCouple = ({ couple, onCancel, onResend, busy }) => {
     event.preventDefault();
     if (!PHONE_PATTERN.test(phone)) {
       setError('Số điện thoại gồm 10 chữ số, bắt đầu bằng 0');
+      return;
+    }
+    if (ownPhone && phone === ownPhone) {
+      setError('Đây là số điện thoại của bạn');
       return;
     }
     onResend(phone).then((sent) => {
@@ -30,8 +34,11 @@ const PendingCouple = ({ couple, onCancel, onResend, busy }) => {
         <Hourglass className="w-7 h-7" />
       </span>
       <h2 className="text-xl font-bold text-gray-900">“{couple.coupleName}” đang chờ người ấy chấp nhận</h2>
+      <p className="text-sm text-gray-600 mt-1">
+        Đã mời số <span className="font-mono font-semibold">{couple.invitation?.invitedPhone}</span>
+      </p>
       <p className="text-sm text-gray-500 mt-1">
-        Lời mời gửi lúc {formatDateTime(couple.invitation?.invitedAt)} · hết hạn lúc {formatDateTime(couple.invitation?.expiresAt)}
+        Gửi lúc {formatDateTime(couple.invitation?.invitedAt)} · hết hạn lúc {formatDateTime(couple.invitation?.expiresAt)}
       </p>
       <p className="text-xs text-gray-400 mt-1">Nếu số điện thoại chưa đăng ký LoveTee, người ấy sẽ không nhận được lời mời.</p>
 

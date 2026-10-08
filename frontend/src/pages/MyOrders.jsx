@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ChevronRight, Package, ShoppingBag } from 'lucide-react';
 import { invoiceApi } from '../services/invoiceApi';
 import { formatCurrency } from '../utils/formatCurrency';
+import { formatDateTime } from '../utils/formatDate';
 import Loading from '../components/shared/Loading';
 import EmptyState from '../components/shared/EmptyState';
 import ErrorState from '../components/shared/ErrorState';
@@ -124,7 +125,7 @@ const MyOrders = () => {
                       {order.invoiceCode}
                     </Link>
                     <p className="text-xs text-gray-400">
-                      Ngày đặt: {order.createdAt ? new Date(order.createdAt).toLocaleString('vi-VN') : 'Mới đây'}
+                      Ngày đặt: {order.createdAt ? formatDateTime(order.createdAt) : 'Mới đây'}
                     </p>
                   </div>
                 </div>

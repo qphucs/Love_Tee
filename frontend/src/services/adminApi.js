@@ -66,12 +66,18 @@ export const adminMilestoneApi = {
   create: (payload) => data(apiClient.post('/admin/milestones', payload)),
   update: (milestoneId, payload) => data(apiClient.put(`/admin/milestones/${milestoneId}`, payload)),
   setStatus: (milestoneId, isActive) => data(apiClient.put(`/admin/milestones/${milestoneId}/status`, { isActive })),
+  /** Couples that reached the milestone: [{ rewardId, rewardStatus, achievedAt, claimedAt, fulfilledAt, coupleName, owner, partner }] */
+  couples: (milestoneId) => data(apiClient.get(`/admin/milestones/${milestoneId}/couples`)),
+  /** "Quà cần trao": claimed gifts not handed over yet. */
+  gifts: () => data(apiClient.get('/admin/couple-milestone-rewards/gifts')),
+  /** "Đã trao": fulfilled_at = now. */
+  fulfill: (rewardId) => data(apiClient.put(`/admin/couple-milestone-rewards/${rewardId}/fulfill`)),
 };
 
 export const adminCoupleApi = {
-  /** params: keyword, status (active|pending|archived), page, size */
+  /** params: keyword, status (pending|active|declined|cancelled|expired|archived), page, size. Rows carry serverNow. */
   search: (params) => data(apiClient.get('/admin/couples', { params })),
-  /** { couple, rewards, vouchers, pointLogs } */
+  /** { couple, rewards, vouchers, pointLogs, serverNow } */
   get: (coupleId) => data(apiClient.get(`/admin/couples/${coupleId}`)),
 };
 

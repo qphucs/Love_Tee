@@ -22,7 +22,6 @@ import org.mockito.ArgumentCaptor;
 
 import java.math.BigDecimal;
 import java.time.Clock;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
@@ -34,11 +33,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-/** checkAndGrant (no duplicates, catching up) and claim (once, by members only). */
+/** checkAndGrant (no duplicates, catching up, achieved_at) and claim (once via a conditional update, members only). */
 class MilestoneServiceTest {
 
     private static final ZoneId VN = ZoneId.of("Asia/Ho_Chi_Minh");
-    private static final LocalDateTime NOW = LocalDateTime.of(2026, 10, 7, 12, 0);
+    private static final LocalDateTime NOW = LocalDateTime.of(2026, 10, 7, 12, 0, 0);
 
     private MilestoneRepository milestoneRepository;
     private CoupleMilestoneRewardRepository rewardRepository;
@@ -69,12 +68,12 @@ class MilestoneServiceTest {
         when(milestoneRepository.findByIsActiveTrueOrderByRequiredDaysAsc()).thenReturn(List.of(day100, day200, day365, day500));
         Clock clock = Clock.fixed(NOW.atZone(VN).toInstant(), VN);
         service = new MilestoneService(milestoneRepository, rewardRepository, coupleRepository, pointLogRepository,
-                voucherService, notificationService, assembler, new LoveDayCalculator(clock), clock);
+                voucherService, notificationService, assembler, new LoveDayCalculator(clock));
     }
 
     private static Milestone milestone(int id, int days, String type) {
         return Milestone.builder().milestoneId(id).milestoneName(days + " ngày").requiredDays(days).rewardType(type)
-                .voucherId("voucher".equals(type) ? 50 + id : null).voucherValidDays("voucher".equals(type) ? 30 : null)
+                .voucherId("voucher".equals(type) ? 50 + id : null)
                 .rewardPoints("points".equals(type) ? 200 : null).isActive(true).build();
     }
 
@@ -86,10 +85,11 @@ class MilestoneServiceTest {
         return profile;
     }
 
-    /** Couple of customers 10 and 11 together for the given number of days. */
+    /** Couple of customers 10 and 11 paired the given number of days (and 3 minutes) ago. */
     private static Couple couple(long loveDays) {
+        LocalDateTime pairedAt = NOW.minusDays(loveDays).minusMinutes(3);
         return Couple.builder().coupleId(5).ownerCustomerId(10).partnerCustomerId(11).coupleName("Anh & Hiền")
-                .anniversaryDate(LocalDate.of(2026, 10, 7).minusDays(loveDays)).sharedPoints(0).status("active").build();
+                .anniversaryDate(pairedAt.toLocalDate()).pairedAt(pairedAt).sharedPoints(0).status("active").build();
     }
 
     // ------------------------------------------------------------------ checkAndGrant
@@ -104,6 +104,28 @@ class MilestoneServiceTest {
         assertThat(granted).allMatch(reward -> "achieved".equals(reward.getStatus()));
         verify(notificationService, times(6)).notify(anyInt(), eq(NotificationType.MILESTONE_REWARD), anyString(),
                 anyString(), isNull(), isNull());
+    }
+
+    @Test
+    void achievedAtIsPairedAtPlusTheRequiredDays() {
+        when(rewardRepository.findMilestoneIdsOfCouple(5)).thenReturn(List.of());
+        Couple couple = couple(400);
+
+        List<CoupleMilestoneReward> granted = service.checkAndGrant(couple);
+
+        assertThat(granted.get(0).getAchievedAt()).isEqualTo(couple.getPairedAt().plusDays(100));
+        assertThat(granted.get(2).getAchievedAt()).isEqualTo(couple.getPairedAt().plusDays(365));
+    }
+
+    @Test
+    void theMilestoneIsReachedOnlyAfterTheFullDay() {
+        when(rewardRepository.findMilestoneIdsOfCouple(5)).thenReturn(List.of());
+        Couple almost = couple(99);
+        almost.setPairedAt(NOW.minusDays(100).plusSeconds(1));
+        assertThat(service.checkAndGrant(almost)).isEmpty();
+        almost.setPairedAt(NOW.minusDays(100));
+        assertThat(service.checkAndGrant(almost)).extracting(reward -> reward.getMilestone().getRequiredDays())
+                .containsExactly(100);
     }
 
     @Test
@@ -130,16 +152,25 @@ class MilestoneServiceTest {
 
     // ------------------------------------------------------------------ claim
 
+    /** The conditional UPDATE switches only an "achieved" reward. */
     private CoupleMilestoneReward reward(Milestone milestone, String status) {
         CoupleMilestoneReward reward = CoupleMilestoneReward.builder().rewardId(70).coupleId(5).milestone(milestone)
                 .status(status).achievedAt(NOW.minusDays(1)).build();
         when(rewardRepository.findCoupleIdOf(70)).thenReturn(Optional.of(5));
-        when(rewardRepository.findForUpdate(70)).thenReturn(Optional.of(reward));
+        when(rewardRepository.findById(70)).thenReturn(Optional.of(reward));
+        when(rewardRepository.claimIfAchieved(eq(70), any())).thenAnswer(call -> {
+            if (!"achieved".equals(reward.getStatus())) {
+                return 0;
+            }
+            reward.setStatus("claimed");
+            reward.setClaimedAt(call.getArgument(1));
+            return 1;
+        });
         return reward;
     }
 
     @Test
-    void claimingAVoucherIssuesItWithTheMilestoneValidity() {
+    void claimingAVoucherIssuesItToTheClaimer() {
         CoupleMilestoneReward reward = reward(day365, "achieved");
         when(coupleRepository.findForUpdate(5)).thenReturn(Optional.of(couple(400)));
         Voucher voucher = new Voucher();
@@ -150,7 +181,7 @@ class MilestoneServiceTest {
         CustomerVoucher issued = new CustomerVoucher();
         issued.setCustomerVoucherId(9);
         issued.setVoucher(voucher);
-        when(voucherService.issueMilestoneVoucher(11, 5, 53, 3, 30)).thenReturn(issued);
+        when(voucherService.issueMilestoneVoucher(11, 5, 53, 3)).thenReturn(issued);
 
         service.claim(11, 70);
 
@@ -163,8 +194,22 @@ class MilestoneServiceTest {
     void claimingTwiceIsRefused() {
         reward(day365, "claimed");
         when(coupleRepository.findForUpdate(5)).thenReturn(Optional.of(couple(400)));
-        assertThatThrownBy(() -> service.claim(10, 70)).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.claim(10, 70)).isInstanceOf(ConflictException.class)
+                .hasMessage("Phần thưởng này đã được nhận");
         verifyNoInteractions(voucherService);
+    }
+
+    @Test
+    void bothMembersClaimingTogetherGetsOneReward() {
+        reward(day200, "achieved");
+        Couple couple = couple(400);
+        when(coupleRepository.findForUpdate(5)).thenReturn(Optional.of(couple));
+
+        service.claim(10, 70);
+        assertThatThrownBy(() -> service.claim(11, 70)).isInstanceOf(ConflictException.class);
+
+        assertThat(couple.getSharedPoints()).isEqualTo(200);
+        verify(pointLogRepository, times(1)).save(any());
     }
 
     @Test
@@ -187,6 +232,7 @@ class MilestoneServiceTest {
         verify(pointLogRepository).save(log.capture());
         assertThat(log.getValue().getPointsChange()).isEqualTo(200);
         assertThat(log.getValue().getReason()).isEqualTo("Thưởng cột mốc 200 ngày");
+        assertThat(log.getValue().getCreatedAt()).isEqualTo(NOW);
     }
 
     @Test
@@ -196,5 +242,6 @@ class MilestoneServiceTest {
         archived.setStatus("archived");
         when(coupleRepository.findForUpdate(5)).thenReturn(Optional.of(archived));
         assertThatThrownBy(() -> service.claim(10, 70)).isInstanceOf(ConflictException.class);
+        verify(rewardRepository, never()).claimIfAchieved(anyInt(), any());
     }
 }

@@ -4,7 +4,7 @@ import java.time.LocalDateTime;
 
 /**
  * Row of GET /admin/milestones. achievedCount: couples that reached it (all rewards); claimedCount: rewards claimed.
- * locked: some couple reached it, so requiredDays and rewardType can no longer change.
+ * locked: some couple reached it, so required days and reward can no longer change (only on/off).
  */
 public record AdminMilestoneResponse(
         Integer milestoneId,
@@ -13,7 +13,6 @@ public record AdminMilestoneResponse(
         String rewardType,
         String rewardTypeLabel,
         AdminMilestoneVoucherResponse voucher,
-        Integer voucherValidDays,
         Integer rewardPoints,
         String description,
         Boolean isActive,
@@ -21,5 +20,6 @@ public record AdminMilestoneResponse(
         long achievedCount,
         long claimedCount,
         boolean locked,
+        LocalDateTime createdAt,
         LocalDateTime updatedAt) {
 }

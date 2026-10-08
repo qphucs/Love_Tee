@@ -41,20 +41,25 @@ public class Milestone {
     @Builder.Default
     private Boolean isActive = true;
 
-    /** Days a claimed voucher stays valid (NULL = 30), capped by the voucher end date. */
-    @Column(name = "voucher_valid_days")
-    private Integer voucherValidDays;
-
     /** Couple points added when claimed, required when rewardType = points. */
     @Column(name = "reward_points")
     private Integer rewardPoints;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private LocalDateTime createdAt;
 
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
     @PrePersist
+    protected void onCreate() {
+        LocalDateTime now = LocalDateTime.now();
+        createdAt = now;
+        updatedAt = now;
+    }
+
     @PreUpdate
-    protected void touch() {
+    protected void onUpdate() {
         updatedAt = LocalDateTime.now();
     }
 

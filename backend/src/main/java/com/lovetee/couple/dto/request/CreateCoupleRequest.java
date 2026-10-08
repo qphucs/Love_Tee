@@ -13,7 +13,7 @@ import lombok.Data;
 public class CreateCoupleRequest {
 
     @NotBlank(message = "Vui lòng nhập tên cặp đôi")
-    @Size(max = 100, message = "Tên cặp đôi tối đa 100 ký tự")
+    @Size(max = 50, message = "Tên cặp đôi tối đa 50 ký tự")
     private String coupleName;
 
     @NotBlank(message = "Vui lòng nhập số điện thoại người ấy")

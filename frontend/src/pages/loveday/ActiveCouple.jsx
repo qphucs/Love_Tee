@@ -1,10 +1,14 @@
+import { useEffect, useRef } from 'react';
 import { CheckCircle2, Gift, Heart, Loader2, Lock, LogOut, Pencil, Star, XCircle } from 'lucide-react';
-import { formatDate } from '../../utils/formatDate';
+import { formatDate, formatDateTime, toDate } from '../../utils/formatDate';
 import { REWARD_ICONS } from '../../utils/loveRewardOptions';
+import useLoveCounter from '../../hooks/useLoveCounter';
+
+const pad = (value) => String(value).padStart(2, '0');
 
 const STATE_STYLE = {
   claimed: { dot: 'bg-emerald-500 text-white', card: 'border-emerald-100 bg-emerald-50/50', label: 'Đã nhận' },
-  achieved: { dot: 'bg-primary-500 text-white ring-4 ring-primary-100', card: 'border-primary-300 bg-white shadow-md', label: 'Đã đạt' },
+  achieved: { dot: 'bg-primary-500 text-white ring-4 ring-primary-100', card: 'border-primary-300 bg-white shadow-md', label: 'Chờ nhận' },
   expired: { dot: 'bg-gray-300 text-white', card: 'border-gray-100 bg-gray-50', label: 'Hết hiệu lực' },
   locked: { dot: 'bg-white text-gray-400 border border-gray-200', card: 'border-gray-100 bg-white', label: 'Chưa đạt' },
 };
@@ -35,7 +39,13 @@ const TimelineItem = ({ item, onClaim, claiming }) => {
               </p>
             )}
             {item.state === 'claimed' && !voucher && item.reward?.claimedAt && (
-              <p className="text-xs text-emerald-700 mt-1">Đã nhận ngày {formatDate(item.reward.claimedAt)}</p>
+              <p className="text-xs text-emerald-700 mt-1">
+                Đã nhận lúc {formatDateTime(item.reward.claimedAt)}
+                {item.rewardType === 'gift' ? (item.reward.fulfilledAt ? ` · shop đã trao quà ${formatDate(item.reward.fulfilledAt)}` : ' · shop sẽ liên hệ trao quà') : ''}
+              </p>
+            )}
+            {item.state === 'achieved' && item.reward?.achievedAt && (
+              <p className="text-xs text-primary-600 mt-1">Đạt lúc {formatDateTime(item.reward.achievedAt)}</p>
             )}
             {item.state === 'expired' && <p className="text-xs text-gray-400 mt-1">Phần thưởng chưa nhận khi cặp đôi kết thúc</p>}
           </div>
@@ -53,10 +63,27 @@ const TimelineItem = ({ item, onClaim, claiming }) => {
   );
 };
 
-/** Active couple: love-day counter, progress to the next milestone and the milestone timeline. */
-const ActiveCouple = ({ couple, onClaim, claiming, onRename, onLeave }) => {
+/**
+ * Active couple: love-day counter ticking every second (useLoveCounter), progress to the next milestone and the
+ * milestone timeline. When the counter reaches the next milestone, onMilestoneReached is called once for it.
+ */
+const ActiveCouple = ({ couple, onClaim, claiming, onRename, onLeave, onMilestoneReached }) => {
   const next = couple.nextMilestone;
   const toClaim = couple.timeline.filter((item) => item.state === 'achieved').length;
+  const counter = useLoveCounter(couple.pairedAt, couple.serverNow);
+  const reachedRef = useRef(null);
+  const reachesAt = toDate(next?.reachesAt)?.getTime();
+  const reached = Boolean(counter && reachesAt && counter.nowMs >= reachesAt);
+
+  useEffect(() => {
+    if (reached && next && reachedRef.current !== next.milestoneId) {
+      reachedRef.current = next.milestoneId;
+      onMilestoneReached?.(next);
+    }
+  }, [reached, next, onMilestoneReached]);
+
+  const loveDays = counter?.days ?? couple.loveDays;
+  const daysLeft = next ? Math.max(0, next.requiredDays - loveDays) : 0;
   return (
     <div className="space-y-6">
       <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-500 via-pinky-300 to-purple-300 p-8 text-white shadow-lg text-center">
@@ -70,9 +97,14 @@ const ActiveCouple = ({ couple, onClaim, claiming, onRename, onLeave }) => {
           </p>
           <p className="text-sm text-white/80">“{couple.coupleName}”</p>
           <p className="mt-6 text-sm uppercase tracking-widest text-white/80">Đã yêu nhau</p>
-          <p className="text-6xl sm:text-7xl font-extrabold leading-none my-2">{couple.loveDays}</p>
+          <p className="text-6xl sm:text-7xl font-extrabold leading-none my-2">{loveDays}</p>
           <p className="text-lg font-semibold">ngày</p>
-          <p className="mt-4 text-sm text-white/90">Bên nhau từ {formatDate(couple.anniversaryDate)}</p>
+          {counter && (
+            <p className="mt-1 text-base font-semibold tabular-nums" aria-live="off">
+              {pad(counter.hours)} giờ {pad(counter.minutes)} phút {pad(counter.seconds)} giây
+            </p>
+          )}
+          <p className="mt-4 text-sm text-white/90">Bên nhau từ {formatDateTime(couple.pairedAt, { seconds: false })}</p>
           <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-sm">
             <Star className="w-4 h-4" /> {couple.sharedPoints ?? 0} điểm chung
           </p>
@@ -97,7 +129,10 @@ const ActiveCouple = ({ couple, onClaim, claiming, onRename, onLeave }) => {
             aria-valuenow={next.progressPercent} aria-label="Tiến độ tới cột mốc tiếp theo">
             <div className="h-full rounded-full bg-gradient-to-r from-primary-400 to-primary-600" style={{ width: `${next.progressPercent}%` }} />
           </div>
-          <p className="text-sm text-gray-600 mt-2">Còn <strong>{next.daysLeft}</strong> ngày để nhận {next.rewardSummary}</p>
+          <p className="text-sm text-gray-600 mt-2">
+            Còn <strong>{daysLeft}</strong> ngày để nhận {next.rewardSummary}
+            {next.reachesAt && <span className="text-gray-400"> · đạt lúc {formatDateTime(next.reachesAt, { seconds: false })}</span>}
+          </p>
         </section>
       ) : couple.timeline.length > 0 && (
         <p className="text-center text-sm text-gray-500">Hai bạn đã đạt tất cả cột mốc hiện có. Shop sẽ sớm có thêm quà mới!</p>

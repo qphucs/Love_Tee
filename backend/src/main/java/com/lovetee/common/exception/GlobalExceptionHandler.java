@@ -3,6 +3,7 @@ package com.lovetee.common.exception;
 import com.lovetee.common.response.ErrorResponse;
 import com.lovetee.common.response.FieldErrorResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -65,10 +66,17 @@ public class GlobalExceptionHandler {
     /** Unique / check constraint hit by a concurrent change (the services check first, this is the last guard). */
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ErrorResponse> handleDataIntegrity(DataIntegrityViolationException e) {
-        log.warn("Data integrity violation: {}", e.getMostSpecificCause().getMessage());
-        String message = "Dữ liệu vừa bị thay đổi hoặc bị trùng, vui lòng tải lại trang và thử lại";
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(ErrorResponse.error(message, Collections.singletonList(message)));
+        log.error("Data integrity violation [DB_CONFLICT]", e);
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(ErrorResponse.withCode(
+                "Dữ liệu vừa bị thay đổi hoặc bị trùng, vui lòng tải lại trang và thử lại", "DB_CONFLICT"));
+    }
+
+    /** Any other database failure: logged in full, the client gets a friendly message and a code. */
+    @ExceptionHandler(DataAccessException.class)
+    public ResponseEntity<ErrorResponse> handleDataAccess(DataAccessException e) {
+        log.error("Database error [DB_ERROR]", e);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(ErrorResponse.withCode(
+                "Hệ thống chưa lưu được dữ liệu, vui lòng thử lại sau", "DB_ERROR"));
     }
 
     @ExceptionHandler(PayloadTooLargeException.class)
@@ -128,9 +136,9 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleException(Exception e) {
-        // Full details stay in the server log; the client never receives a stack trace.
-        log.error("Unhandled error", e);
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ErrorResponse.error(e.getMessage() != null ? e.getMessage() : "Internal server error", Collections.singletonList(e.getMessage())));
+        // Full details stay in the server log; the client never receives a stack trace or an internal message.
+        log.error("Unhandled error [INTERNAL_ERROR]", e);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(ErrorResponse.withCode(
+                "Đã có lỗi xảy ra, vui lòng thử lại sau", "INTERNAL_ERROR"));
     }
 }

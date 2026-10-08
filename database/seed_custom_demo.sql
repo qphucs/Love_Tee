@@ -67,8 +67,18 @@ DECLARE @managerAccount INT = (SELECT account_id FROM accounts WHERE email = 'cu
 DECLARE @anhAccount INT = (SELECT account_id FROM accounts WHERE email = 'custom.anh@lovetee.demo');
 
 IF NOT EXISTS (SELECT 1 FROM couples WHERE couple_name = N'Anh & Hải')
-    INSERT INTO couples (owner_customer_id, partner_customer_id, couple_name, anniversary_date, shared_points, status)
-    VALUES (@anh, @hai, N'Anh & Hải', '2023-02-14', 0, 'active');
+BEGIN
+    IF COL_LENGTH('dbo.couples', 'paired_at') IS NULL
+        INSERT INTO couples (owner_customer_id, partner_customer_id, couple_name, anniversary_date, shared_points, status)
+        VALUES (@anh, @hai, N'Anh & Hải', '2023-02-14', 0, 'active');
+    ELSE
+        -- v3 (migration 003_love_day): an active couple has its pairing time
+        EXEC sp_executesql N'INSERT INTO couples (owner_customer_id, partner_customer_id, couple_name, anniversary_date,
+                shared_points, status, created_at, updated_at, invited_phone, invited_customer_id, invite_expires_at, paired_at)
+            VALUES (@anh, @hai, N''Anh & Hải'', ''2023-02-14'', 0, ''active'', ''2023-02-14 18:30:00'', ''2023-02-14 19:00:00'',
+                ''0977000002'', @hai, ''2023-02-21 18:30:00'', ''2023-02-14 19:00:00'')',
+            N'@anh INT, @hai INT', @anh = @anh, @hai = @hai;
+END
 DECLARE @couple INT = (SELECT couple_id FROM couples WHERE couple_name = N'Anh & Hải');
 
 -- ---------------------------------------------------------------- products & stock

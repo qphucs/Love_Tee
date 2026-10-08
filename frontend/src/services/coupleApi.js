@@ -3,23 +3,23 @@ import apiClient from './apiClient';
 const data = async (request) => (await request).data;
 
 export const coupleApi = {
-  /** The couple of the signed-in customer (pending or active) or null. Reached milestones are granted first. */
-  getMyCouple: async () => (await apiClient.get('/me/couples')).data ?? null,
-  /** Creates a pending couple and invites the partner. Returns { message, data }. */
+  /** The active couple of the signed-in customer (milestones granted first) or the invitation they sent, or null. */
+  getMyCouple: async () => (await apiClient.get('/me/couple')).data ?? null,
+  /** Sends an invitation (pending couple). Always answers "Đã gửi lời mời nếu số điện thoại hợp lệ". Returns { message, data }. */
   create: (coupleName, partnerPhone) => apiClient.post('/couples', { coupleName, partnerPhone }),
-  rename: (coupleId, coupleName) => data(apiClient.put(`/couples/${coupleId}`, { coupleName })),
-  leave: (coupleId) => apiClient.put(`/couples/${coupleId}/leave`),
+  rename: (coupleId, coupleName) => data(apiClient.put(`/couples/${coupleId}/name`, { coupleName })),
+  leave: (coupleId) => apiClient.post(`/couples/${coupleId}/leave`),
 
-  /** Invite another phone while the couple is pending. Returns { message, data }. */
-  sendInvitation: (coupleId, partnerPhone) => apiClient.post(`/couples/${coupleId}/invitations`, { partnerPhone }),
-  cancelInvitation: (coupleId) => apiClient.delete(`/couples/${coupleId}/invitations`),
-  /** Invitations waiting for me: [{ coupleId, coupleName, inviterName, invitedAt, expiresAt }] */
-  getMyInvitations: async () => (await apiClient.get('/me/couple-invitations')).data || [],
-  accept: (coupleId) => data(apiClient.post(`/couple-invitations/${coupleId}/accept`)),
-  decline: (coupleId) => apiClient.post(`/couple-invitations/${coupleId}/decline`),
+  /** The owner withdraws the pending invitation. */
+  cancelInvitation: (coupleId) => apiClient.post(`/couples/${coupleId}/cancel`),
+  /** { invitations: [{ coupleId, coupleName, inviterName, invitedAt, expiresAt }], serverNow } */
+  getMyInvitations: async () => (await apiClient.get('/me/couple-invitations')).data?.invitations || [],
+  accept: (coupleId) => data(apiClient.post(`/couples/${coupleId}/accept`)),
+  decline: (coupleId) => apiClient.post(`/couples/${coupleId}/decline`),
 
   /** Public list of active milestones with their reward text. */
   getMilestones: async () => (await apiClient.get('/milestones')).data || [],
+  /** { coupleId, loveDays, newRewards, serverNow } */
   checkMilestones: (coupleId) => data(apiClient.post(`/couples/${coupleId}/check-milestones`)),
   /** { reward, voucher, rewardPoints, sharedPoints, message } */
   claimReward: (rewardId) => data(apiClient.post(`/couple-milestone-rewards/${rewardId}/claim`)),

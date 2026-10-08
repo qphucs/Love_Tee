@@ -10,6 +10,7 @@ import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
 import MoneyText from '../../components/shared/MoneyText';
 import { formatCountdown, formatDateTime } from '../../utils/formatDate';
+import { formatCurrency } from '../../utils/formatCurrency';
 
 const PHONE_PATTERN = /^0\d{9}$/;
 
@@ -65,8 +66,8 @@ const CustomCheckout = () => {
           navigate(`/me/custom-requests/${id}`, { replace: true });
           return;
         }
-        const first = await loadPreview('');
-        const available = await voucherApi.getAvailable(detail.goodsTotal, first?.shippingFee ?? 0).catch(() => []);
+        await loadPreview('');
+        const available = await voucherApi.getCustomRequestOptions(id).catch(() => []);
         if (!cancelled) setVouchers(available);
       } catch (err) {
         if (!cancelled) setLoadError(err);
@@ -179,11 +180,12 @@ const CustomCheckout = () => {
                 <option value="">Không dùng voucher</option>
                 {vouchers.map((voucher) => (
                   <option key={voucher.code} value={voucher.code} disabled={!voucher.eligible}>
-                    {voucher.code} — {voucher.summary}{voucher.eligible ? '' : ` (${voucher.reason})`}
+                    {voucher.code} — {voucher.summary}
+                    {voucher.eligible ? ` (-${formatCurrency(voucher.discountAmount)})${voucher.recommended ? ' ★ Gợi ý' : ''}` : ` (${voucher.reason})`}
                   </option>
                 ))}
               </select>
-              <p className="text-xs text-gray-500 mt-2">Gồm voucher của bạn, voucher cặp đôi và mã công khai chưa dùng.</p>
+              <p className="text-xs text-gray-500 mt-2">Gồm voucher của bạn, voucher cặp đôi và mã công khai chưa dùng. ★ là voucher giảm nhiều nhất cho đơn này.</p>
             </section>
           )}
 
