@@ -28,6 +28,13 @@
 --   at most one open POS shift per staff member (UX_pos_shifts_staff_open).
 --   Upgrade a v3 database with database/migrations/004_roles.sql.
 --
+-- v5 (admin CRUD, soft delete only):
+--   generated codes (PERSISTED computed columns): categories.category_code (DM0001), products.product_code
+--   (SP000001), stock_documents.document_code (PN / PK / PH + 6 digits); categories.image_url / created_at /
+--   updated_at; stores.created_at / updated_at and one active warehouse (UX_stores_active_warehouse);
+--   stock_documents (stock receipts, stocktakes, disposals) + stock_movements.document_id; stock movement types
+--   dispose and discontinue. Upgrade a v4 database with database/migrations/005_admin_crud.sql.
+--
 -- Note:
 --   This script creates a review database to avoid overwriting old work.
 --   After final approval, you can rename CouplesClothingDB_Reviewed
@@ -43,8 +50,14 @@ GO
 USE CouplesClothingDB_Reviewed;
 GO
 -- Filtered indexes need QUOTED_IDENTIFIER ON (default in SSMS, off in sqlcmd without -I).
+-- Indexed computed columns need the same options (ARITHABORT, ANSI_WARNINGS...).
 SET QUOTED_IDENTIFIER ON;
 SET ANSI_NULLS ON;
+SET ANSI_PADDING ON;
+SET ANSI_WARNINGS ON;
+SET ARITHABORT ON;
+SET CONCAT_NULL_YIELDS_NULL ON;
+SET NUMERIC_ROUNDABORT OFF;
 GO
 
 -- =====================================================================
@@ -123,8 +136,15 @@ CREATE TABLE stores (
     phone VARCHAR(20) NULL,
     address NVARCHAR(MAX) NOT NULL,
     is_warehouse BIT NOT NULL DEFAULT 0,
-    is_active BIT NOT NULL DEFAULT 1
+    is_active BIT NOT NULL DEFAULT 1,
+    created_at DATETIME2 NOT NULL CONSTRAINT DF_stores_created_at DEFAULT GETDATE(),
+    updated_at DATETIME2 NOT NULL CONSTRAINT DF_stores_updated_at DEFAULT GETDATE()
 );
+
+-- v5: the active warehouse holds the stock of the online shop; at most one (the backend keeps exactly one).
+CREATE UNIQUE INDEX UX_stores_active_warehouse
+ON stores(is_warehouse)
+WHERE is_warehouse = 1 AND is_active = 1;
 
 CREATE TABLE staff_profiles (
     staff_id INT IDENTITY(1,1) PRIMARY KEY,
@@ -227,10 +247,17 @@ CREATE TABLE categories (
     slug VARCHAR(100) NOT NULL UNIQUE,
     parent_id INT NULL,
     is_active BIT NOT NULL DEFAULT 1,
+    -- v5: image (required by the backend for new categories), dates and the generated code DM0001
+    image_url VARCHAR(500) NULL,
+    created_at DATETIME2 NOT NULL CONSTRAINT DF_categories_created_at DEFAULT GETDATE(),
+    updated_at DATETIME2 NOT NULL CONSTRAINT DF_categories_updated_at DEFAULT GETDATE(),
+    category_code AS ('DM' + RIGHT('0000' + CAST(category_id AS VARCHAR(10)), 4)) PERSISTED,
 
     CONSTRAINT FK_categories_parent
         FOREIGN KEY (parent_id) REFERENCES categories(category_id)
 );
+
+CREATE UNIQUE INDEX UX_categories_category_code ON categories(category_code);
 
 CREATE TABLE products (
     product_id INT IDENTITY(1,1) PRIMARY KEY,
@@ -244,11 +271,15 @@ CREATE TABLE products (
     created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
     updated_at DATETIME2 NOT NULL DEFAULT GETDATE(),
     deleted_at DATETIME2 NULL,
+    -- v5: generated code SP000001
+    product_code AS ('SP' + RIGHT('000000' + CAST(product_id AS VARCHAR(10)), 6)) PERSISTED,
 
     CONSTRAINT FK_products_categories
         FOREIGN KEY (category_id) REFERENCES categories(category_id),
     CONSTRAINT CK_products_price_base CHECK (price_base >= 0)
 );
+
+CREATE UNIQUE INDEX UX_products_product_code ON products(product_code);
 
 CREATE TABLE product_images (
     image_id INT IDENTITY(1,1) PRIMARY KEY,
@@ -767,7 +798,31 @@ CREATE TABLE invoice_histories (
         FOREIGN KEY (updated_by_account_id) REFERENCES accounts(account_id)
 );
 
+-- v5: stock documents. A receipt (PN), stocktake (PK) or disposal (PH) of one store; its lines are the
+-- stock_movements rows carrying its document_id.
+CREATE TABLE stock_documents (
+    document_id INT IDENTITY(1,1) PRIMARY KEY,
+    document_code AS (CASE document_type WHEN 'import' THEN 'PN' WHEN 'adjust' THEN 'PK' ELSE 'PH' END
+        + RIGHT('000000' + CAST(document_id AS VARCHAR(10)), 6)) PERSISTED,
+    document_type VARCHAR(20) NOT NULL,
+    store_id INT NOT NULL,
+    supplier_name NVARCHAR(150) NULL,
+    note NVARCHAR(255) NULL,
+    created_by_account_id INT NOT NULL,
+    created_at DATETIME2(0) NOT NULL CONSTRAINT DF_stock_documents_created_at DEFAULT SYSDATETIME(),
+
+    CONSTRAINT FK_stock_documents_stores
+        FOREIGN KEY (store_id) REFERENCES stores(store_id),
+    CONSTRAINT FK_stock_documents_accounts
+        FOREIGN KEY (created_by_account_id) REFERENCES accounts(account_id),
+    CONSTRAINT CK_stock_documents_type CHECK (document_type IN ('import', 'adjust', 'dispose'))
+);
+
+CREATE UNIQUE INDEX UX_stock_documents_code ON stock_documents(document_code);
+CREATE INDEX IX_stock_documents_store ON stock_documents(store_id, created_at);
+
 -- v4: stock ledger. Every change of store_inventories.stock_quantity writes one row in the same transaction.
+-- v5: document_id, types dispose (xuất huỷ) and discontinue (ngừng kinh doanh).
 CREATE TABLE stock_movements (
     movement_id INT IDENTITY(1,1) PRIMARY KEY,
     store_id INT NOT NULL,
@@ -779,6 +834,7 @@ CREATE TABLE stock_movements (
     invoice_id INT NULL,
     created_by_account_id INT NOT NULL,
     created_at DATETIME2(0) NOT NULL CONSTRAINT DF_stock_movements_created_at DEFAULT SYSDATETIME(),
+    document_id INT NULL,
 
     CONSTRAINT FK_stock_movements_stores
         FOREIGN KEY (store_id) REFERENCES stores(store_id),
@@ -788,8 +844,10 @@ CREATE TABLE stock_movements (
         FOREIGN KEY (invoice_id) REFERENCES invoices(invoice_id),
     CONSTRAINT FK_stock_movements_accounts
         FOREIGN KEY (created_by_account_id) REFERENCES accounts(account_id),
+    CONSTRAINT FK_stock_movements_documents
+        FOREIGN KEY (document_id) REFERENCES stock_documents(document_id),
     CONSTRAINT CK_stock_movements_type CHECK (
-        type IN ('import', 'adjust', 'pos_sale', 'online_sale', 'cancel_restore')
+        type IN ('import', 'adjust', 'dispose', 'discontinue', 'pos_sale', 'online_sale', 'cancel_restore')
     ),
     CONSTRAINT CK_stock_movements_qty CHECK (change_qty <> 0 AND qty_after >= 0)
 );
@@ -800,6 +858,10 @@ ON stock_movements(store_id, variant_id, created_at);
 CREATE INDEX IX_stock_movements_invoice
 ON stock_movements(invoice_id)
 WHERE invoice_id IS NOT NULL;
+
+CREATE INDEX IX_stock_movements_document
+ON stock_movements(document_id)
+WHERE document_id IS NOT NULL;
 
 CREATE TABLE couple_point_logs (
     log_id INT IDENTITY(1,1) PRIMARY KEY,

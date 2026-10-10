@@ -5,32 +5,49 @@ import { invoiceApiAt } from './storeApi';
 // Every function returns the `data` part of the backend ApiResponse and throws ApiError on failure.
 const data = async (request) => (await request).data;
 
+/** Image upload of the catalogue: { url } = stored path (/uploads/{folder}/...), folder: categories | products. */
+export const adminUploadApi = {
+  uploadImage: (file, folder = 'products') => {
+    const form = new FormData();
+    form.append('file', file);
+    return data(apiClient.post('/admin/uploads/images', form, { params: { folder } }));
+  },
+};
+
 export const adminProductApi = {
-  /** params: keyword, categoryId, status (active|inactive), sort, page (zero-based), pageSize */
+  /**
+   * params: keyword (name, code, SKU, barcode), categoryId (with sub-categories), status (active|inactive),
+   * stock (in|low|out), allowCustomization, sort (createdAt|price|stock|name|code,asc|desc), page (zero-based), size
+   */
   getProducts: (params) => data(apiClient.get('/admin/products', { params })),
   getStatistics: () => data(apiClient.get('/admin/products/statistics')),
   getProduct: (productId) => data(apiClient.get(`/admin/products/${productId}`)),
   createProduct: (payload) => data(apiClient.post('/admin/products', payload)),
   updateProduct: (productId, payload) => data(apiClient.put(`/admin/products/${productId}`, payload)),
-  updateProductStatus: (productId, isActive) =>
-    data(apiClient.put(`/admin/products/${productId}/status`, { isActive })),
+  /** { code, name, skuWithStock, units, pendingInvoiceCodes, blocked } of "Ngừng kinh doanh" */
+  checkDiscontinue: (productId) => data(apiClient.get(`/admin/products/${productId}/discontinue-check`)),
+  /** false = ngừng kinh doanh (stock to 0 everywhere), true = kinh doanh lại (stock stays 0). Returns the full response (message). */
+  updateProductStatus: (productId, isActive) => apiClient.put(`/admin/products/${productId}/status`, { isActive }),
+  /** Recent sales (invoice lines) of the product. */
+  getSales: (productId, params) => data(apiClient.get(`/admin/products/${productId}/sales`, { params })),
 
   addVariant: (productId, payload) => data(apiClient.post(`/admin/products/${productId}/variants`, payload)),
   updateVariant: (variantId, payload) => data(apiClient.put(`/admin/product-variants/${variantId}`, payload)),
-  updateVariantStatus: (variantId, isActive) =>
-    data(apiClient.put(`/admin/product-variants/${variantId}/status`, { isActive })),
+  checkVariantDiscontinue: (variantId) => data(apiClient.get(`/admin/product-variants/${variantId}/discontinue-check`)),
+  updateVariantStatus: (variantId, isActive) => apiClient.put(`/admin/product-variants/${variantId}/status`, { isActive }),
 
   addImage: (productId, payload) => data(apiClient.post(`/admin/products/${productId}/images`, payload)),
   /** payload: { isThumbnail?, displayOrder?, isActive? } — isActive false removes the image (soft) */
   updateImage: (imageId, payload) => data(apiClient.put(`/admin/product-images/${imageId}`, payload)),
-
-  /** payload: { storeId, variantId, stockQuantity, shelfLocation? } — 0 means out of stock */
-  updateInventory: (payload) => data(apiClient.put('/admin/inventories', payload)),
 };
 
 export const adminCategoryApi = {
-  /** params: keyword, status (active|inactive) */
+  /** Paged: params keyword (code, name, slug), status (active|inactive), parentId (0 = top level), sort, page, size */
   getCategories: (params) => data(apiClient.get('/admin/categories', { params })),
+  /** Every category for the drop-down lists. */
+  getOptions: () => data(apiClient.get('/admin/categories/options')),
+  /** { category, children } */
+  getCategory: (categoryId) => data(apiClient.get(`/admin/categories/${categoryId}`)),
   createCategory: (payload) => data(apiClient.post('/admin/categories', payload)),
   updateCategory: (categoryId, payload) => data(apiClient.put(`/admin/categories/${categoryId}`, payload)),
   updateCategoryStatus: (categoryId, isActive) =>
@@ -40,8 +57,15 @@ export const adminCategoryApi = {
 /** Every invoice of every store, refunds included (same API as the store counter, see storeApi.invoiceApiAt). */
 export const adminInvoiceApi = invoiceApiAt('/admin/invoices');
 
+/** Stores and warehouses (admin). The code is generated (CH + number); a store is turned off, never deleted. */
 export const adminStoreApi = {
   getActiveStores: () => data(apiClient.get('/admin/stores')),
+  getAllStores: () => data(apiClient.get('/admin/stores', { params: { includeInactive: true } })),
+  /** params: keyword, status (active|inactive), type (warehouse|store), sort, page, size */
+  search: (params) => data(apiClient.get('/admin/stores/search', { params })),
+  create: (payload) => data(apiClient.post('/admin/stores', payload)),
+  update: (storeId, payload) => data(apiClient.put(`/admin/stores/${storeId}`, payload)),
+  setStatus: (storeId, isActive) => data(apiClient.put(`/admin/stores/${storeId}/status`, { isActive })),
 };
 
 // Love Day (admin).
@@ -76,4 +100,4 @@ export const adminCoupleApi = {
   get: (coupleId) => data(apiClient.get(`/admin/couples/${coupleId}`)),
 };
 
-export default { adminProductApi, adminCategoryApi, adminInvoiceApi, adminStoreApi, adminVoucherApi, adminMilestoneApi, adminCoupleApi };
+export default { adminUploadApi, adminProductApi, adminCategoryApi, adminInvoiceApi, adminStoreApi, adminVoucherApi, adminMilestoneApi, adminCoupleApi };

@@ -1,22 +1,25 @@
 package com.lovetee.inventory.dto;
 
 import com.lovetee.common.response.PageResponse;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import lombok.Data;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
-/** Requests and responses of the store stock screens (/api/v1/staff/inventory). */
+/** Requests and responses of the stock screens (/api/v1/staff/inventory, admin and store staff). */
 public final class StockDtos {
 
     private StockDtos() {
     }
 
-    /** One SKU of a store: stock 0 when the store never had it. */
-    public record StockRow(Integer variantId, Long productId, String productName, String sku, String barcode,
-                           String size, String color, BigDecimal price, int stock, String shelfLocation,
-                           boolean active) {
+    /** One SKU of a store: stock 0 when the store never had it. active = the SKU can be sold. */
+    public record StockRow(Integer variantId, Long productId, String productCode, String productName, String sku,
+                           String barcode, String size, String color, BigDecimal price, int stock,
+                           String shelfLocation, boolean active) {
     }
 
     /** Counts of the whole store (not only the current page) for the filter chips. */
@@ -27,12 +30,85 @@ public final class StockDtos {
                             StockCounts counts) {
     }
 
-    public record Movement(Integer movementId, String type, String typeLabel, int changeQty, int qtyAfter,
-                           String reason, Integer invoiceId, String invoiceCode, String createdByName,
-                           LocalDateTime createdAt) {
+    /** One line of the stock history ("Lịch sử" tab, history of a SKU, product detail). */
+    public record MovementRow(Integer movementId, LocalDateTime createdAt, String type, String typeLabel, int changeQty,
+                              int qtyAfter, String reason, Integer storeId, String storeCode, String storeName,
+                              Integer variantId, String sku, String size, String color, Long productId,
+                              String productCode, String productName, Integer invoiceId, String invoiceCode,
+                              Integer documentId, String documentCode, Integer createdByAccountId,
+                              String createdByName) {
+
+        public MovementRow withCreatedByName(String name) {
+            return new MovementRow(movementId, createdAt, type, typeLabel, changeQty, qtyAfter, reason, storeId, storeCode,
+                    storeName, variantId, sku, size, color, productId, productCode, productName, invoiceId, invoiceCode,
+                    documentId, documentCode, createdByAccountId, name);
+        }
     }
 
-    /** "Nhập hàng": quantity received. */
+    /** Somebody who changed stock, for the "người thực hiện" filter. */
+    public record Actor(Integer accountId, String name) {
+    }
+
+    /** A stock document in the "Phiếu kho" list. totalQuantity = sum of |change| of its lines. */
+    public record DocumentSummary(Integer documentId, String documentCode, String documentType, String typeLabel,
+                                  Integer storeId, String storeCode, String storeName, String supplierName,
+                                  String note, int lineCount, int totalQuantity, Integer createdByAccountId,
+                                  String createdByName, LocalDateTime createdAt) {
+
+        public DocumentSummary withCreatedByName(String name) {
+            return new DocumentSummary(documentId, documentCode, documentType, typeLabel, storeId, storeCode, storeName,
+                    supplierName, note, lineCount, totalQuantity, createdByAccountId, name, createdAt);
+        }
+    }
+
+    /** One SKU of a document: quantity before, change and quantity after. */
+    public record DocumentLine(Integer movementId, Integer variantId, String sku, Long productId, String productCode,
+                               String productName, String size, String color, int quantityBefore, int changeQty,
+                               int qtyAfter) {
+    }
+
+    public record DocumentDetail(DocumentSummary document, List<DocumentLine> lines) {
+    }
+
+    /**
+     * New stock document. type: import (quantity received, > 0), adjust (quantity counted, >= 0, note = reason)
+     * or dispose (quantity thrown away, > 0 and at most the stock, note = reason).
+     */
+    @Data
+    public static class DocumentRequest {
+        @NotBlank(message = "Vui lòng chọn loại phiếu")
+        @Pattern(regexp = "^(import|adjust|dispose)$", message = "Loại phiếu phải là nhập kho, kiểm kê hoặc xuất huỷ")
+        private String type;
+
+        /** Admin: the store or warehouse; staff: ignored (their own store), another store is refused. */
+        private Integer storeId;
+
+        @Size(max = 150, message = "Nhà cung cấp tối đa 150 ký tự")
+        private String supplierName;
+
+        /** Note of a receipt, required reason of a stocktake or a disposal. */
+        @Size(max = 255, message = "Ghi chú tối đa 255 ký tự")
+        private String note;
+
+        @NotEmpty(message = "Phiếu cần ít nhất một sản phẩm")
+        @Size(max = 200, message = "Một phiếu tối đa 200 dòng")
+        @Valid
+        private List<DocumentLineRequest> lines = new ArrayList<>();
+    }
+
+    @Data
+    public static class DocumentLineRequest {
+        @NotNull(message = "Vui lòng chọn sản phẩm")
+        private Integer variantId;
+
+        /** import / dispose: quantity moved; adjust: quantity counted. */
+        @NotNull(message = "Vui lòng nhập số lượng")
+        @Min(value = 0, message = "Số lượng không được âm")
+        @Max(value = 100000, message = "Số lượng tối đa 100.000")
+        private Integer quantity;
+    }
+
+    /** "Nhập hàng" of one SKU from the stock list (a one-line receipt). */
     @Data
     public static class ImportRequest {
         private Integer storeId;
@@ -52,7 +128,7 @@ public final class StockDtos {
         private String shelfLocation;
     }
 
-    /** "Điều chỉnh": the counted quantity, with the reason of the difference. */
+    /** "Điều chỉnh" of one SKU from the stock list (a one-line stocktake), with the reason of the difference. */
     @Data
     public static class AdjustRequest {
         private Integer storeId;

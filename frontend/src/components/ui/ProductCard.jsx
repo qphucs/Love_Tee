@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { assetUrl } from '../../services/apiClient';
 import { ImageOff, Paintbrush } from 'lucide-react';
 import { motion } from 'framer-motion';
 import formatCurrency from '../../utils/formatCurrency';
@@ -20,7 +21,7 @@ const ProductCard = ({ product }) => {
         <Link to={detailPath} className="block w-full h-full">
           {product.thumbnailUrl ? (
             <img
-              src={product.thumbnailUrl}
+              src={assetUrl(product.thumbnailUrl)}
               alt={product.productName}
               loading="lazy"
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"

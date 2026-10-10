@@ -12,6 +12,8 @@ import java.math.BigDecimal;
 public class ProductSearchCriteria {
     private String keyword;
     private Integer categoryId;
+    /** Filled by the service: the category and its sub-categories (never read from the request). */
+    private java.util.Collection<Integer> categoryIds;
     private BigDecimal minPrice;
     private BigDecimal maxPrice;
     private String size;

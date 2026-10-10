@@ -3,10 +3,12 @@ package com.lovetee.inventory.entity;
 import java.util.Arrays;
 import java.util.Optional;
 
-/** stock_movements.type (CK_stock_movements_type). */
+/** stock_movements.type (CK_stock_movements_type). The only reasons a stock quantity may change. */
 public enum StockMovementType {
-    IMPORT("import", "Nhập hàng"),
-    ADJUST("adjust", "Điều chỉnh"),
+    IMPORT("import", "Nhập kho"),
+    ADJUST("adjust", "Điều chỉnh kiểm kê"),
+    DISPOSE("dispose", "Xuất huỷ"),
+    DISCONTINUE("discontinue", "Ngừng kinh doanh"),
     POS_SALE("pos_sale", "Bán tại quầy"),
     ONLINE_SALE("online_sale", "Xuất đơn online"),
     CANCEL_RESTORE("cancel_restore", "Hoàn kho do hủy đơn");

@@ -1,14 +1,10 @@
 package com.lovetee.inventory.service;
 
-import com.lovetee.account.service.AccountDirectory;
-import com.lovetee.checkout.repository.InvoiceRepository;
 import com.lovetee.inventory.entity.StockMovement;
 import com.lovetee.inventory.repository.StockMovementRepository;
-import com.lovetee.inventory.repository.StoreStockQuery;
 import com.lovetee.product.entity.Product;
 import com.lovetee.product.entity.ProductVariant;
 import com.lovetee.product.repository.ProductVariantRepository;
-import com.lovetee.staff.StoreAccessService;
 import com.lovetee.store.StoreInventory;
 import com.lovetee.store.StoreInventoryRepository;
 
@@ -31,6 +27,8 @@ public class InMemoryStock {
 
     public final Map<List<Integer>, StoreInventory> rows = new HashMap<>();
     public final List<StockMovement> movements = new ArrayList<>();
+    /** Variants that are discontinued (is_active = 0). */
+    public final Set<Long> discontinued = new HashSet<>();
     public final StoreInventoryRepository inventoryRepository = mock(StoreInventoryRepository.class);
     public final StockMovementRepository movementRepository = mock(StockMovementRepository.class);
     public final ProductVariantRepository variantRepository = mock(ProductVariantRepository.class);
@@ -52,15 +50,19 @@ public class InMemoryStock {
             movements.add(movement);
             return movement;
         });
+        when(inventoryRepository.findByVariantIdIn(any())).thenAnswer(call -> {
+            java.util.Collection<Integer> ids = call.getArgument(0);
+            return rows.values().stream().filter(row -> ids.contains(row.getVariantId())).toList();
+        });
         when(movementRepository.findByInvoiceIdOrderByMovementIdAsc(anyInt())).thenAnswer(call -> movements.stream()
                 .filter(movement -> Objects.equals(movement.getInvoiceId(), call.getArgument(0))).toList());
         when(variantRepository.findById(anyLong())).thenAnswer(call -> {
             long id = call.getArgument(0);
             return Optional.of(ProductVariant.builder().variantId(id).sku("SKU-" + id).size("M").color("Trắng")
+                    .isActive(!discontinued.contains(id))
                     .product(Product.builder().productName("Áo #" + id).build()).build());
         });
-        service = new InventoryService(inventoryRepository, movementRepository, variantRepository, mock(StoreStockQuery.class),
-                mock(StoreAccessService.class), mock(InvoiceRepository.class), mock(AccountDirectory.class),
+        service = new InventoryService(inventoryRepository, movementRepository, variantRepository,
                 Clock.fixed(NOW.atZone(VN).toInstant(), VN));
     }
 

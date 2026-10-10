@@ -5,8 +5,8 @@ import { Heart, CalendarHeart, Gift, Star, ArrowRight } from 'lucide-react';
 import ProductCard from '../components/ui/ProductCard';
 import Loading from '../components/shared/Loading';
 import { getCategories, getProducts } from '../services/productApi';
+import { assetUrl } from '../services/apiClient';
 
-const CATEGORY_IMAGE = 'https://images.unsplash.com/photo-1520113412537-88229bd490a2?q=80&w=500&auto=format&fit=crop';
 
 const Home = () => {
   const [featuredProducts, setFeaturedProducts] = useState([]);
@@ -20,7 +20,9 @@ const Home = () => {
       .catch((err) => setProductError(err.message))
       .finally(() => setLoadingProducts(false));
     getCategories()
-      .then((data) => setCategories(data.slice(0, 4)))
+      // top-level categories first, those with an image first
+      .then((data) => setCategories([...data].sort((a, b) => Number(Boolean(a.parentId)) - Number(Boolean(b.parentId))
+        || Number(!a.imageUrl) - Number(!b.imageUrl)).slice(0, 4)))
       .catch(() => setCategories([]));
   }, []);
 
@@ -112,7 +114,12 @@ const Home = () => {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
             {categories.map((category) => (
               <Link to={`/products?categoryId=${category.categoryId}`} key={category.categoryId} className="group relative h-48 rounded-2xl overflow-hidden shadow-soft">
-                <img src={CATEGORY_IMAGE} alt={category.categoryName} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
+                {category.imageUrl ? (
+                  <img src={assetUrl(category.imageUrl)} alt={category.categoryName} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
+                ) : (
+                  // an older category without an image (every new category has one)
+                  <div className="w-full h-full bg-gradient-to-br from-pinky-200 to-lavender-200 group-hover:scale-110 transition-transform duration-700" />
+                )}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
                 <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between">
                   <h3 className="text-white font-semibold text-lg">{category.categoryName}</h3>

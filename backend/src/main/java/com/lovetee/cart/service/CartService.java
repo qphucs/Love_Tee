@@ -39,10 +39,13 @@ public class CartService {
         List<CartItemResponse> responses = new ArrayList<>();
         BigDecimal subtotal = BigDecimal.ZERO;
 
+        boolean unavailable = false;
         for (CartItem item : cartItems) {
             CartItemResponse response = toResponse(item);
             responses.add(response);
-            if (response.getLineTotal() != null) {
+            if (!Boolean.TRUE.equals(response.getAvailable())) {
+                unavailable = true;
+            } else if (response.getLineTotal() != null) {
                 subtotal = subtotal.add(response.getLineTotal());
             }
         }
@@ -50,6 +53,7 @@ public class CartService {
         return CartResponse.builder()
                 .items(responses)
                 .subtotalAmount(subtotal)
+                .hasUnavailableItems(unavailable)
                 .build();
     }
 
@@ -126,15 +130,19 @@ public class CartService {
         cartItemRepository.deleteByCustomerId(customerId);
     }
 
-    /** Hidden products, variants or categories (is_active = 0, deleted_at set) cannot be bought. */
-    private void ensureVariantIsSellable(ProductVariant variant) {
-        boolean productSellable = variant.getProduct() != null
+    /** Discontinued products or variants and products of a category that is off (is_active = 0, deleted_at set). */
+    public static boolean isSellable(ProductVariant variant) {
+        return variant != null && Boolean.TRUE.equals(variant.getIsActive())
+                && variant.getProduct() != null
                 && Boolean.TRUE.equals(variant.getProduct().getIsActive())
                 && variant.getProduct().getDeletedAt() == null
                 && variant.getProduct().getCategory() != null
                 && Boolean.TRUE.equals(variant.getProduct().getCategory().getIsActive());
-        if (!productSellable || !Boolean.TRUE.equals(variant.getIsActive())) {
-            throw new BadRequestException("Sản phẩm này hiện không còn bán");
+    }
+
+    private void ensureVariantIsSellable(ProductVariant variant) {
+        if (!isSellable(variant)) {
+            throw new BadRequestException("Sản phẩm đã ngừng bán");
         }
     }
 
@@ -174,6 +182,8 @@ public class CartService {
                     .unitPrice(unitPrice)
                     .lineTotal(lineTotal)
                     .imageUrl(imageUrl)
+                    .available(isSellable(variant))
+                    .unavailableReason(isSellable(variant) ? null : "Sản phẩm đã ngừng bán")
                     .build();
         } else if (item.getBundle() != null) {
             ProductBundle bundle = item.getBundle();

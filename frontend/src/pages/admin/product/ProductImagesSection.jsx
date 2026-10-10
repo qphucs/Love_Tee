@@ -1,16 +1,18 @@
-import { useState } from 'react';
-import { Star, EyeOff, Eye, Plus, Loader2, ImageOff } from 'lucide-react';
-import { adminProductApi } from '../../../services/adminApi';
+import { useRef, useState } from 'react';
+import { Star, EyeOff, Eye, Plus, Loader2, ImageOff, ImagePlus } from 'lucide-react';
+import { adminProductApi, adminUploadApi } from '../../../services/adminApi';
+import { assetUrl } from '../../../services/apiClient';
 import { inputClass } from './productFormOptions';
 
 /**
- * Images of an existing product. Images are added by URL; "removing" an image sets isActive = false
+ * Images of an existing product. Images are uploaded (JPG / PNG / WEBP, 5MB) or added by URL; "removing" an image sets isActive = false
  * (it stays in the database and can be restored).
  */
 const ProductImagesSection = ({ productId, images, onChanged, onNotice }) => {
   const [imageUrl, setImageUrl] = useState('');
   const [busyId, setBusyId] = useState(null);
   const [adding, setAdding] = useState(false);
+  const fileRef = useRef(null);
 
   const run = async (busyKey, action, successText) => {
     setBusyId(busyKey);
@@ -22,6 +24,22 @@ const ProductImagesSection = ({ productId, images, onChanged, onNotice }) => {
       onNotice({ type: 'error', text: err.message });
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const uploadFile = async (file) => {
+    if (!file) return;
+    setAdding(true);
+    try {
+      const { url } = await adminUploadApi.uploadImage(file, 'products');
+      await adminProductApi.addImage(productId, { imageUrl: url });
+      onNotice({ type: 'success', text: 'Đã tải ảnh lên.' });
+      await onChanged();
+    } catch (err) {
+      onNotice({ type: 'error', text: err.message });
+    } finally {
+      setAdding(false);
+      if (fileRef.current) fileRef.current.value = '';
     }
   };
 
@@ -64,7 +82,7 @@ const ProductImagesSection = ({ productId, images, onChanged, onNotice }) => {
                 key={image.imageId}
                 className={`relative rounded-xl overflow-hidden border ${image.isThumbnail ? 'border-primary-400' : 'border-gray-100'} ${image.isActive ? '' : 'opacity-50'}`}
               >
-                <img src={image.imageUrl} alt="Ảnh sản phẩm" className="w-full aspect-square object-cover bg-gray-100" />
+                <img src={assetUrl(image.imageUrl)} alt="Ảnh sản phẩm" className="w-full aspect-square object-cover bg-gray-100" />
                 {image.isThumbnail && (
                   <span className="absolute top-2 left-2 bg-primary-600 text-white text-[10px] font-semibold px-2 py-0.5 rounded-full">
                     Ảnh đại diện
@@ -110,12 +128,17 @@ const ProductImagesSection = ({ productId, images, onChanged, onNotice }) => {
         </div>
       )}
 
+      <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(event) => uploadFile(event.target.files?.[0])} />
       <form onSubmit={handleAdd} className="flex gap-2">
+        <button type="button" disabled={adding} onClick={() => fileRef.current?.click()}
+          className="shrink-0 px-4 py-2 rounded-xl border border-gray-200 text-gray-700 text-sm font-medium flex items-center gap-1 hover:bg-gray-50 disabled:opacity-50">
+          <ImagePlus className="w-4 h-4" /> Tải ảnh lên
+        </button>
         <input
           type="url"
           value={imageUrl}
           onChange={(event) => setImageUrl(event.target.value)}
-          placeholder="https://... đường dẫn ảnh"
+          placeholder="hoặc dán đường dẫn https://..."
           className={inputClass}
         />
         <button

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import { ShoppingCart, CheckCircle2, AlertCircle, ImageOff, Info, PackageX, Paintbrush } from 'lucide-react';
 import { getProductById } from '../services/productApi';
+import { assetUrl } from '../services/apiClient';
 import cartApi from '../services/cartApi';
 import useAuth from '../hooks/useAuth';
 import useCart from '../hooks/useCart';
@@ -175,7 +176,7 @@ const ProductDetail = () => {
         <div className="space-y-4">
           <div className="aspect-[4/5] bg-gray-100 rounded-3xl overflow-hidden">
             {currentImage ? (
-              <img src={currentImage} alt={product.productName} className="w-full h-full object-cover" />
+              <img src={assetUrl(currentImage)} alt={product.productName} className="w-full h-full object-cover" />
             ) : (
               <div className="w-full h-full flex items-center justify-center text-gray-300">
                 <ImageOff className="w-16 h-16" />
@@ -191,7 +192,7 @@ const ProductDetail = () => {
                   onClick={() => setSelectedImage(index)}
                   className={`aspect-square bg-gray-100 rounded-2xl overflow-hidden border-2 transition-colors ${index === selectedImage ? 'border-primary-400' : 'border-transparent hover:border-primary-200'}`}
                 >
-                  <img src={image.imageUrl} alt={`${product.productName} ${index + 1}`} className="w-full h-full object-cover" />
+                  <img src={assetUrl(image.imageUrl)} alt={`${product.productName} ${index + 1}`} className="w-full h-full object-cover" />
                 </button>
               ))}
             </div>

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Truck, CreditCard, Wallet, MapPin, CheckCircle2, AlertCircle, ShoppingBag } from 'lucide-react';
 import { cartApi } from '../services/cartApi';
+import { assetUrl } from '../services/apiClient';
 import { invoiceApi } from '../services/invoiceApi';
 import { formatCurrency } from '../utils/formatCurrency';
 import Loading from '../components/shared/Loading';
@@ -338,7 +339,7 @@ const Checkout = () => {
                     <div key={item.cartItemId} className="flex gap-3">
                       <div className="w-14 h-16 bg-gray-50 rounded-lg overflow-hidden flex-shrink-0 relative border border-gray-100">
                         <img
-                          src={item.imageUrl || fallbackImg}
+                          src={assetUrl(item.imageUrl) || fallbackImg}
                           alt={item.productName}
                           className="w-full h-full object-cover"
                         />

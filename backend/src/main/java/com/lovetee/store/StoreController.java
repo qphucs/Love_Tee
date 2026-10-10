@@ -1,22 +1,61 @@
 package com.lovetee.store;
 
+import com.lovetee.common.dto.StatusUpdateRequest;
 import com.lovetee.common.response.ApiResponse;
+import com.lovetee.common.response.PageResponse;
+import com.lovetee.store.dto.StoreDtos.StoreRequest;
+import com.lovetee.store.dto.StoreDtos.StoreResponse;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+/** Stores and warehouses (admin only). No DELETE: a store is turned off with PUT /{id}/status. */
 @RestController
 @RequestMapping("/api/v1/admin/stores")
 @RequiredArgsConstructor
 public class StoreController {
 
-    private final StoreRepository storeRepository;
+    private final StoreService storeService;
 
+    /** Drop-down lists: active stores, or every store with includeInactive=true. */
     @GetMapping
-    public ApiResponse<List<Store>> getActiveStores() {
-        return ApiResponse.success(storeRepository.findByIsActiveTrue());
+    public ApiResponse<List<StoreResponse>> getStores(@RequestParam(defaultValue = "false") boolean includeInactive) {
+        return ApiResponse.success(storeService.list(includeInactive));
+    }
+
+    /** The "Cửa hàng & kho" table. status: active | inactive; type: warehouse | store; sort: code|name|createdAt,asc|desc. */
+    @GetMapping("/search")
+    public ApiResponse<PageResponse<StoreResponse>> search(@RequestParam(required = false) String keyword,
+                                                          @RequestParam(required = false) String status,
+                                                          @RequestParam(required = false) String type,
+                                                          @RequestParam(required = false) String sort,
+                                                          @RequestParam(defaultValue = "0") int page,
+                                                          @RequestParam(defaultValue = "10") int size) {
+        return ApiResponse.success(storeService.search(keyword, status, type, sort, page, size));
+    }
+
+    @GetMapping("/{storeId}")
+    public ApiResponse<StoreResponse> getStore(@PathVariable Integer storeId) {
+        return ApiResponse.success(storeService.get(storeId));
+    }
+
+    @PostMapping
+    public ApiResponse<StoreResponse> createStore(@Valid @RequestBody StoreRequest request) {
+        StoreResponse store = storeService.create(request);
+        return new ApiResponse<>(true, "Đã thêm " + store.storeName() + " (" + store.storeCode() + ")", store);
+    }
+
+    @PutMapping("/{storeId}")
+    public ApiResponse<StoreResponse> updateStore(@PathVariable Integer storeId, @Valid @RequestBody StoreRequest request) {
+        return new ApiResponse<>(true, "Đã cập nhật cửa hàng/kho", storeService.update(storeId, request));
+    }
+
+    @PutMapping("/{storeId}/status")
+    public ApiResponse<StoreResponse> updateStatus(@PathVariable Integer storeId,
+                                                   @Valid @RequestBody StatusUpdateRequest request) {
+        StoreResponse store = storeService.setStatus(storeId, request.getIsActive());
+        return new ApiResponse<>(true, (request.getIsActive() ? "Đã bật " : "Đã tắt ") + store.storeName(), store);
     }
 }

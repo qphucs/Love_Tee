@@ -33,7 +33,7 @@ public class StockMovement {
     @Column(name = "qty_after", nullable = false)
     private Integer qtyAfter;
 
-    /** import | adjust | pos_sale | online_sale | cancel_restore (StockMovementType). */
+    /** import | adjust | dispose | discontinue | pos_sale | online_sale | cancel_restore (StockMovementType). */
     @Column(name = "type", nullable = false, length = 20)
     private String type;
 
@@ -42,6 +42,10 @@ public class StockMovement {
 
     @Column(name = "invoice_id")
     private Integer invoiceId;
+
+    /** The stock document (receipt, stocktake, disposal) this movement is a line of. */
+    @Column(name = "document_id")
+    private Integer documentId;
 
     @Column(name = "created_by_account_id", nullable = false)
     private Integer createdByAccountId;

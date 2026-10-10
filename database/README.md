@@ -11,7 +11,13 @@ Migrations (chay theo thu tu tren database da tao truoc do):
   vouchers.is_public, cac index).
 - migrations/004_roles.sql: 3 vai tro customer / staff / admin (manager -> admin, pos_staff -> staff), bang stock_movements
   (so kho), moi nhan vien chi 1 ca POS dang mo.
-Chi tiet va lenh chay: migrations/README.md. Cai moi thi chi can chay LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql (da la v4).
+- migrations/005_admin_crud.sql: ma tu sinh (category_code DM0001, product_code SP000001, ma phieu kho PN/PK/PH),
+  anh danh muc, bang stock_documents (phieu nhap / kiem ke / xuat huy), loai so kho dispose + discontinue,
+  chi 1 kho tong dang hoat dong. He thong dung xoa mem (khong xoa cung du lieu nao).
+Chi tiet va lenh chay: migrations/README.md. Cai moi thi chi can chay LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql (da la v5).
+
+Kiem tra (chi doc, khong sua gi):
+- checks/stock_invariant.sql: ton kho = tong so kho cho moi (cua hang, SKU); ket qua dung la 0 dong.
 So do: LoveTee_ERD_dbdiagram_Format.dbml (dan vao dbdiagram.io) va ERD_Love_Tee.html.
 
 Du lieu demo (tuy chon, chay tay, khong chay tren du lieu that):

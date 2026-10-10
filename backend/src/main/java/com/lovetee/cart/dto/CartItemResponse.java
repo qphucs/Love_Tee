@@ -19,4 +19,8 @@ public class CartItemResponse {
     private BigDecimal unitPrice;
     private BigDecimal lineTotal;
     private String imageUrl;
+    /** false when the product, the variant or its category is no longer sold (the line blocks the checkout). */
+    @Builder.Default
+    private Boolean available = true;
+    private String unavailableReason;
 }

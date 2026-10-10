@@ -19,7 +19,12 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
 
     long countByIsActiveTrueAndDeletedAtIsNull();
 
-    /** Rows of [categoryId, number of products] for products that are not soft-deleted. */
-    @Query("SELECT p.categoryId, COUNT(p) FROM Product p WHERE p.deletedAt IS NULL GROUP BY p.categoryId")
+    long countByCategoryIdAndIsActiveTrueAndDeletedAtIsNull(Long categoryId);
+
+    /** Rows of [categoryId, products, products on sale] for products that are not soft-deleted. */
+    @Query("""
+            SELECT p.categoryId, COUNT(p), SUM(CASE WHEN p.isActive = true THEN 1 ELSE 0 END)
+            FROM Product p WHERE p.deletedAt IS NULL GROUP BY p.categoryId
+            """)
     List<Object[]> countProductsByCategory();
 }

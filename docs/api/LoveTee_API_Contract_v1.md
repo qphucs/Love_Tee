@@ -43,6 +43,8 @@ JSON
     "totalPages": 5
   }
 }
+Cùng giá trị còn được gửi với tên Spring: content (= items) và totalElements (= totalItems). page bắt đầu từ 0.
+Mọi danh sách phân trang ở server; size tối đa 100.
 1.4. Auth header
 Authorization: Bearer <access_token>
 
@@ -704,11 +706,17 @@ GET /admin/dashboard/revenue-chart
 Role: ADMIN
 
 Admin Product APIs
-Bảng liên quan: categories, products, product_images, product_variants, store_inventories
+Bảng liên quan: categories, products, product_images, product_variants, store_inventories, stock_movements
+Hệ thống dùng xoá mềm: không có DELETE. Mã sản phẩm product_code (SP000001) do SQL Server sinh (cột tính toán), SKU do
+backend sinh, cả hai không sửa được (gửi kèm trong body cũng bị bỏ qua). Tồn kho không sửa ở đây (xem 15.7 phiếu kho).
 
-12.1. Admin danh sách sản phẩm
-GET /admin/products
+12.1. Admin danh sách sản phẩm (phân trang ở server)
+GET /admin/products?keyword=&categoryId=&status=active|inactive&stock=in|low|out&allowCustomization=&sort=&page=0&size=10
 Role: ADMIN
+keyword: tên, mã SP, slug, SKU, mã vạch. categoryId gồm cả danh mục con. stock: in (> 5), low (1–5), out (0) theo tổng
+tồn các biến thể đang bán ở mọi cửa hàng/kho. sort: createdAt | price | stock | name | code kèm ,asc / ,desc.
+Response: { items (= content), page, size, totalItems (= totalElements), totalPages }; mỗi dòng có productCode,
+thumbnailUrl, categoryName, minPrice, maxPrice, variantCount, totalStock, isActive, createdAt.
 
 12.2. Thêm sản phẩm
 POST /admin/products
@@ -719,78 +727,68 @@ JSON
 {
   "categoryId": 1,
   "productName": "Áo thun Love Tee",
-  "slug": "ao-thun-love-tee",
+  "slug": "",
   "description": "Áo thun cặp đôi",
   "priceBase": 299000,
   "allowCustomization": true,
-  "isActive": true
+  "variants": [{ "gender": "male", "size": "M", "color": "Trắng", "barcode": null, "priceOverride": null }],
+  "imageUrls": ["/uploads/products/2026/10/uuid.jpg"]
 }
+Response: chi tiết sản phẩm với productCode và SKU sinh sẵn (VD SP000012-TRANG-M-NAM). Tồn kho mọi biến thể = 0.
+Danh mục đang ngừng → 409.
+
 12.3. Sửa sản phẩm
 PUT /admin/products/{productId}
+Role: ADMIN. Chỉ thông tin và giá (giá mới không đổi hoá đơn cũ). Trạng thái đổi qua 12.4.
+
+12.4. Ngừng kinh doanh ("Xoá") / Kinh doanh lại
+GET /admin/products/{productId}/discontinue-check
+→ { code, name, skuWithStock, units, pendingInvoiceCodes, blocked }  ("Tồn kho của X SKU (tổng N sản phẩm) sẽ về 0")
+PUT /admin/products/{productId}/status   { "isActive": false }
+Role: ADMIN. Còn đơn online pending chứa sản phẩm → 409 kèm danh sách mã đơn. Ngược lại trong một transaction: tắt sản
+phẩm + mọi biến thể, tồn mọi SKU ở mọi cửa hàng/kho về 0, mỗi dòng còn tồn ghi stock_movements type discontinue
+(change_qty = -tồn, lý do "Ngừng kinh doanh sản phẩm SPxxxxxx", người thực hiện). Sản phẩm biến mất khỏi shop và POS;
+giỏ hàng đang chứa báo "Sản phẩm đã ngừng bán", checkout/preview và đặt hàng → 409.
+{ "isActive": true } = Kinh doanh lại: bật sản phẩm và biến thể, tồn vẫn 0 (danh mục đang tắt → 409).
+
+12.5. Ảnh sản phẩm
+POST /admin/uploads/images?folder=products|categories   (multipart, field file: JPG/PNG/WEBP ≤ 5MB, ≥ 200×200)
+→ { "url": "/uploads/products/2026/10/uuid.jpg" }
+POST /admin/products/{productId}/images   { "imageUrl": "/uploads/... hoặc https://...", "isThumbnail": false }
+PUT /admin/product-images/{imageId}   { "isThumbnail": true } | { "isActive": false } (gỡ ảnh, xoá mềm)
 Role: ADMIN
 
-12.4. Ẩn/xóa mềm sản phẩm
-DELETE /admin/products/{productId}
-Role: ADMIN
+12.6. Biến thể
+POST /admin/products/{productId}/variants   { "gender": "unisex", "size": "M", "color": "Đen", "barcode": "", "priceOverride": null, "weightG": 300 }
+PUT /admin/product-variants/{variantId}   (chỉ đổi barcode, priceOverride, weightG; đổi size/màu/giới tính → 400)
+GET /admin/product-variants/{variantId}/discontinue-check
+PUT /admin/product-variants/{variantId}/status   { "isActive": false }  (ngừng như 12.4 nhưng chỉ cho SKU đó)
+Role: ADMIN. SKU = {mã SP}-{MÀU}-{SIZE}(-NAM|-NU) không dấu, viết hoa; trùng màu + size + giới tính trong một sản phẩm → 409;
+mã vạch tuỳ chọn, không trùng (409).
 
-12.5. Thêm ảnh sản phẩm
-POST /admin/products/{productId}/images
-Role: ADMIN
-Content-Type: multipart/form-data
+12.7. Lịch sử bán của sản phẩm
+GET /admin/products/{productId}/sales?page=&size=   (dòng hoá đơn, giá là snapshot của hoá đơn)
+Lịch sử kho của sản phẩm / một SKU: GET /staff/inventory/movements?productId=&variantId=&storeId= (15.7)
 
-12.6. Thêm biến thể sản phẩm
-POST /admin/products/{productId}/variants
-Role: ADMIN
-Request:
-
-JSON
-{
-  "sku": "TEE-BLK-M",
-  "barcode": "893000000001",
-  "gender": "unisex",
-  "size": "M",
-  "color": "black",
-  "priceOverride": 299000,
-  "weightG": 300,
-  "isActive": true
-}
-12.7. Sửa biến thể
-PUT /admin/product-variants/{variantId}
-Role: ADMIN
-
-12.8. Cập nhật tồn kho
-PUT /admin/inventories
-Role: ADMIN
-Request:
-
-JSON
-{
-  "storeId": 1,
-  "variantId": 1,
-  "stockQuantity": 50,
-  "shelfLocation": "A1-02"
-}
+12.8. (Đã gỡ) PUT /admin/inventories — tồn kho chỉ thay đổi qua phiếu kho, bán hàng, huỷ đơn và ngừng kinh doanh.
 Admin Category APIs
+Danh mục: category_code DM0001 sinh tự động, ảnh bắt buộc khi tạo, không xoá (chỉ tắt).
 
-13.1. Thêm danh mục
-POST /admin/categories
-Role: ADMIN
-Request:
+13.1. Danh sách danh mục (phân trang ở server)
+GET /admin/categories?keyword=&status=active|inactive&parentId=(0 = cấp cao nhất)&sort=code|name|createdAt,asc|desc&page=&size=
+GET /admin/categories/options   (mọi danh mục, cho ô chọn)
+GET /admin/categories/{categoryId}   → { category, children }; sản phẩm thuộc danh mục: GET /admin/products?categoryId=
+Role: ADMIN. Mỗi dòng có categoryCode, imageUrl, parentName, productCount, activeProductCount, childCount,
+activeChildCount, createdAt, updatedAt.
 
-JSON
-{
-  "categoryName": "Áo thun",
-  "slug": "ao-thun",
-  "parentId": null,
-  "isActive": true
-}
-13.2. Sửa danh mục
-PUT /admin/categories/{categoryId}
-Role: ADMIN
+13.2. Thêm / sửa danh mục
+POST /admin/categories   { "categoryName": "Quà tặng", "slug": "", "parentId": null, "imageUrl": "/uploads/categories/..." }
+PUT /admin/categories/{categoryId}   (imageUrl rỗng = giữ ảnh cũ)
+Role: ADMIN. Tên, slug không trùng (409); không chọn chính nó hoặc danh mục con của nó làm cha (400).
 
-13.3. Xóa/ẩn danh mục
-DELETE /admin/categories/{categoryId}
-Role: ADMIN
+13.3. Bật / tắt danh mục
+PUT /admin/categories/{categoryId}/status   { "isActive": false }
+Role: ADMIN. Còn sản phẩm đang bán hoặc danh mục con đang hoạt động → 409 kèm số lượng; bật danh mục con khi cha đang tắt → 409.
 
 Admin Invoice APIs
 Bảng liên quan: invoices, invoice_details, invoice_histories, payment_transactions
@@ -893,12 +891,33 @@ invoice_details, payment_transactions (success), invoice_vouchers + voucher đã
 thiếu hàng → 409 và không tạo gì) + stock_movements pos_sale, invoice_histories. Phương thức: cash, bank_transfer, card_pos;
 tổng phải bằng đúng số phải trả. Response: chi tiết hóa đơn như 14.2 (để in hóa đơn 80mm).
 
-15.7. Kho của cửa hàng
-GET /staff/inventory?filter=all|low|out&keyword=&page=&size=&storeId=(ADMIN)
-POST /staff/inventory/import   { "variantId": 1, "quantity": 10, "reason": "Nhập từ kho tổng", "shelfLocation": "A1" }
-POST /staff/inventory/adjust   { "variantId": 1, "actualQuantity": 18, "reason": "Kiểm kê" }   (lý do bắt buộc)
-GET /staff/inventory/{variantId}/movements?page=
-Role: STAFF, ADMIN. low = còn 1–5, out = 0. Không cho tồn âm; mọi thay đổi ghi stock_movements.
+15.7. Kho hàng (tồn kho, phiếu kho, lịch sử)
+GET /staff/inventory?filter=all|low|out&categoryId=&keyword=&sort=code|sku|name|stock,asc|desc&page=&size=&storeId=(ADMIN)
+GET /staff/inventory/sku/{variantId}?storeId=   (tồn một SKU tại cửa hàng)
+POST /staff/inventory/documents
+{ "type": "import|adjust|dispose", "storeId": 2, "supplierName": "Xưởng may", "note": "Lý do / ghi chú",
+  "lines": [{ "variantId": 1, "quantity": 10 }] }
+  import: số lượng nhập > 0; adjust: số lượng thực tế ≥ 0, bắt buộc lý do (chỉ ghi dòng có chênh lệch); dispose: số lượng > 0,
+  không vượt tồn, bắt buộc lý do, CHỈ ADMIN. Một phiếu và mọi dòng ghi trong một transaction (một dòng lỗi → không ghi gì).
+  Mã phiếu PN / PK / PH + 6 số sinh tự động. Sản phẩm/biến thể đang ngừng kinh doanh không nhập/kiểm kê được (409).
+GET /staff/inventory/documents?type=&keyword=&fromDate=&toDate=&actorId=&storeId=&page=&size=
+GET /staff/inventory/documents/{documentId}   → { document, lines: [{ sku, quantityBefore, changeQty, qtyAfter }] }
+GET /staff/inventory/movements?storeId=&variantId=&productId=&keyword=&type=&fromDate=&toDate=&actorId=&page=&size=
+  type: import | adjust | dispose | discontinue | pos_sale | online_sale | cancel_restore
+GET /staff/inventory/{variantId}/movements?storeId=&page=&size=
+GET /staff/inventory/actors?storeId=   (người đã thay đổi kho, cho bộ lọc)
+POST /staff/inventory/import và /adjust: phiếu một dòng (giữ cho màn hình cũ).
+Role: STAFF (cửa hàng của mình; storeId khác → 403, phiếu của cửa hàng khác → 404), ADMIN (mọi cửa hàng; danh sách không
+có storeId = mọi cửa hàng). Không cho tồn âm; bất biến store_inventories.stock_quantity = SUM(stock_movements.change_qty).
+
+15.7b. Cửa hàng & kho (ADMIN)
+GET /admin/stores?includeInactive=   (cho ô chọn)
+GET /admin/stores/search?keyword=&status=&type=warehouse|store&sort=code|name|createdAt,asc|desc&page=&size=
+POST /admin/stores   { "storeName": "LoveTee Đà Nẵng", "phone": "02363888999", "address": "...", "isWarehouse": false }
+PUT /admin/stores/{storeId}   (mã cửa hàng không đổi)
+PUT /admin/stores/{storeId}/status   { "isActive": false }
+Mã cửa hàng mới: CH + số (CH004). Đúng một kho tổng đang hoạt động (kho thứ hai → 409; không tắt / không chuyển kho tổng
+duy nhất thành cửa hàng). Không tắt cửa hàng còn nhân viên đang làm hoặc ca bán hàng đang mở (409 kèm số lượng).
 
 15.8. Khách hàng
 GET /staff/customers?keyword=   (tên, SĐT, mã khách)
@@ -1148,14 +1167,14 @@ Frontend page   API cần dùng
 /checkout   POST /checkout/preview, POST /invoices, GET /me/addresses
 /loveday    GET /me/couples, POST /couples, POST /couples/{id}/check-milestones, GET /me/vouchers
 /admin  GET /admin/dashboard/summary, GET /admin/dashboard/revenue-chart
-/admin/products GET/POST/PUT/DELETE /admin/products, variants, inventories
+/admin/products GET/POST/PUT /admin/products, /discontinue-check, /status, /sales, variants, images, POST /admin/uploads/images
 /admin/orders   GET /admin/invoices, GET /admin/invoices/{id}, PUT /admin/invoices/{id}/status
 /admin/custom   GET /admin/custom-requests, PUT /admin/custom-requests/{id}/status
 /admin/customers    GET /admin/customers, GET /admin/customers/{id}, PUT /admin/customers/{id}/status
-/admin/inventory    GET /staff/inventory?storeId=, POST /staff/inventory/import, /adjust, GET .../movements
+/admin/inventory    GET /staff/inventory?storeId=, /staff/inventory/documents (GET, POST), /movements, /actors, /admin/stores (search, POST, PUT, status)
 /staff/pos  GET /pos/shifts/current, POST /pos/shifts/open, PUT /pos/shifts/{id}/close, GET /pos/products, GET /pos/variants/lookup, POST /pos/quote, POST /pos/invoices
 /staff/invoices GET /staff/invoices, GET /staff/invoices/{id}, PUT /staff/invoices/{id}/status
-/staff/inventory    GET /staff/inventory, POST /staff/inventory/import, POST /staff/inventory/adjust, GET /staff/inventory/{variantId}/movements
+/staff/inventory    GET /staff/inventory, /staff/inventory/documents (nhập kho, kiểm kê), /staff/inventory/movements
 /staff/customers    GET/POST /staff/customers, GET/PUT /staff/customers/{id}
 /admin/vouchers GET/POST/PUT /admin/vouchers
 /admin/milestones   GET/POST/PUT /admin/milestones

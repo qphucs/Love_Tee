@@ -3,6 +3,8 @@ package com.lovetee.checkout.service;
 import com.lovetee.account.service.AccountDirectory;
 import com.lovetee.cart.entity.CartItem;
 import com.lovetee.cart.repository.CartItemRepository;
+import com.lovetee.cart.service.CartService;
+import com.lovetee.common.exception.ConflictException;
 import com.lovetee.checkout.dto.*;
 import com.lovetee.checkout.entity.Invoice;
 import com.lovetee.checkout.entity.InvoiceDetail;
@@ -69,6 +71,10 @@ public class InvoiceService {
             ProductBundle bundle = item.getBundle();
 
             if (variant != null) {
+                if (!CartService.isSellable(variant)) {
+                    throw new ConflictException("Sản phẩm \"" + (variant.getProduct() != null ? variant.getProduct().getProductName() : variant.getSku())
+                            + "\" (" + variant.getSize() + " / " + variant.getColor() + ") đã ngừng bán, vui lòng xoá khỏi giỏ hàng");
+                }
                 unitPrice = variant.getEffectivePrice();
                 productName = variant.getProduct() != null ? variant.getProduct().getProductName() : "Áo thun LoveTee";
                 sku = variant.getSku();

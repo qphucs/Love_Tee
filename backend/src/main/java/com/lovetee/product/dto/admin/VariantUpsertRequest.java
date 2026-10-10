@@ -10,15 +10,17 @@ import lombok.Data;
 
 import java.math.BigDecimal;
 
-/** Body of POST /admin/products/{id}/variants and PUT /admin/product-variants/{id}. */
+/**
+ * Body of POST /admin/products/{id}/variants and PUT /admin/product-variants/{id}.
+ * The SKU is generated ({product code}-{màu}-{size}) and never changes; gender, size and color are fixed after the
+ * creation (they are the SKU), an update changes the barcode, the price and the weight only. The stock is not here:
+ * it changes only through stock documents.
+ */
 @Data
 public class VariantUpsertRequest {
 
-    /** Optional on create: generated from product slug, size and color when empty. */
-    @Size(max = 50, message = "SKU tối đa 50 ký tự")
-    private String sku;
-
     @Size(max = 50, message = "Mã vạch tối đa 50 ký tự")
+    @Pattern(regexp = "^$|^[0-9A-Za-z-]+$", message = "Mã vạch chỉ gồm chữ, số và dấu gạch ngang")
     private String barcode;
 
     @NotBlank(message = "Vui lòng chọn giới tính")
@@ -40,10 +42,4 @@ public class VariantUpsertRequest {
 
     @Min(value = 1, message = "Khối lượng phải lớn hơn 0")
     private Integer weightG;
-
-    private Boolean isActive;
-
-    /** Create only: initial stock put in the default warehouse. */
-    @Min(value = 0, message = "Tồn kho không được âm")
-    private Integer initialStock;
 }

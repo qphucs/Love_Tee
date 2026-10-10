@@ -38,12 +38,14 @@ public class ProductUpsertRequest {
 
     private Boolean allowCustomization;
 
+    /** Create only (default true). The status of an existing product changes through PUT /status. */
     private Boolean isActive;
 
-    /** Create only: variants to create together with the product. Ignored on update. */
+    /** Create only: variants to create together with the product (stock 0). Ignored on update. */
     @Valid
     private List<VariantUpsertRequest> variants = new ArrayList<>();
 
-    /** Create only: image URLs; the first one becomes the thumbnail. Ignored on update. */
-    private List<@NotBlank(message = "Đường dẫn ảnh không được để trống") String> imageUrls = new ArrayList<>();
+    /** Create only: uploaded images (/uploads/...) or http(s) URLs; the first one becomes the thumbnail. */
+    private List<@NotBlank(message = "Đường dẫn ảnh không được để trống") @Pattern(regexp = "^(https?://|/uploads/).+",
+            message = "Ảnh phải là ảnh tải lên hoặc đường dẫn http(s)") String> imageUrls = new ArrayList<>();
 }

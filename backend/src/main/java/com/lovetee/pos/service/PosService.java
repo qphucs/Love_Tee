@@ -126,7 +126,7 @@ public class PosService {
     @Transactional(readOnly = true)
     public List<PosProduct> products(AuthenticatedUser user, String keyword) {
         StoreTeamMember seller = storeAccessService.sellerOf(user);
-        List<StockRow> rows = stockQuery.search(seller.storeId(), keyword, StoreStockQuery.Filter.ALL, true, 0, PRODUCT_LIMIT);
+        List<StockRow> rows = stockQuery.search(seller.storeId(), StoreStockQuery.Criteria.pos(keyword), 0, PRODUCT_LIMIT);
         Map<Long, List<StockRow>> byProduct = rows.stream()
                 .collect(Collectors.groupingBy(StockRow::productId, LinkedHashMap::new, Collectors.toList()));
         Map<Long, Product> products = productRepository.findAllById(byProduct.keySet()).stream()

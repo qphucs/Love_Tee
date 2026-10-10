@@ -34,15 +34,31 @@ export const posApi = {
   checkout: (order) => data(apiClient.post('/pos/invoices', order)),
 };
 
-/** Stock of a store. Staff: their store (storeId ignored); admin: storeId chooses the store. */
+/**
+ * Stock of the stores. Staff: their own store (another storeId answers 403), receipts and stocktakes;
+ * admin: storeId chooses the store (lists without storeId cover every store), disposals too.
+ */
 export const inventoryApi = {
-  /** params: storeId, keyword, filter (all | low | out), page, size → { storeId, storeName, page, counts } */
+  /** params: storeId, keyword, filter (all|low|out), categoryId, sort (code|sku|name|stock,asc|desc), page, size → { storeId, storeName, page, counts } */
   getStock: (params) => data(apiClient.get('/staff/inventory', { params })),
-  /** { storeId, variantId, quantity, reason, shelfLocation } */
+  /** One SKU of the store: { variantId, productCode, productName, sku, size, color, stock, active } */
+  getSku: (variantId, storeId) => data(apiClient.get(`/staff/inventory/sku/${variantId}`, { params: { storeId } })),
+  /** One-line receipt { storeId, variantId, quantity, reason, shelfLocation } */
   importStock: (payload) => data(apiClient.post('/staff/inventory/import', payload)),
-  /** { storeId, variantId, actualQuantity, reason } */
+  /** One-line stocktake { storeId, variantId, actualQuantity, reason } */
   adjust: (payload) => data(apiClient.post('/staff/inventory/adjust', payload)),
+  /** History of one SKU: params storeId (admin: empty = every store), page, size */
   getMovements: (variantId, params) => data(apiClient.get(`/staff/inventory/${variantId}/movements`, { params })),
+  /** History: params storeId, variantId, productId, keyword, type, fromDate, toDate, actorId, page, size */
+  searchMovements: (params) => data(apiClient.get('/staff/inventory/movements', { params })),
+  /** [{ accountId, name }] who changed stock */
+  getActors: (storeId) => data(apiClient.get('/staff/inventory/actors', { params: { storeId } })),
+  /** Documents: params storeId, type (import|adjust|dispose), keyword, fromDate, toDate, actorId, page, size */
+  getDocuments: (params) => data(apiClient.get('/staff/inventory/documents', { params })),
+  /** { document, lines } */
+  getDocument: (documentId) => data(apiClient.get(`/staff/inventory/documents/${documentId}`)),
+  /** { type, storeId, supplierName, note, lines: [{ variantId, quantity }] } (adjust: quantity = counted quantity) */
+  createDocument: (payload) => apiClient.post('/staff/inventory/documents', payload),
 };
 
 /** Customers at a base path: '/staff/customers' (store team) or '/admin/customers' (admin, + lock). */

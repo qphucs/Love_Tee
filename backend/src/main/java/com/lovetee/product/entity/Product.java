@@ -23,6 +23,11 @@ public class Product {
     @Column(name = "product_id")
     private Long productId;
 
+    /** SP000001: PERSISTED computed column (migration 005), read back after the insert, never written. */
+    @org.hibernate.annotations.Generated
+    @Column(name = "product_code", insertable = false, updatable = false)
+    private String productCode;
+
     @Column(name = "category_id", nullable = false)
     private Long categoryId;
 

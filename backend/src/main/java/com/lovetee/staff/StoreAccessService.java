@@ -77,6 +77,21 @@ public class StoreAccessService {
                 .orElseThrow(() -> new ResourceNotFoundException("Chưa có cửa hàng nào đang hoạt động"));
     }
 
+    /**
+     * Store filter of a list (stock history, stock documents). Staff: always their own store (another storeId is
+     * refused). Admin: the requested store, or null for every store.
+     */
+    public Integer storeFilterFor(AuthenticatedUser user, Integer requestedStoreId) {
+        StoreTeamMember member = memberOf(user);
+        if (member.isAdmin()) {
+            return requestedStoreId;
+        }
+        if (requestedStoreId != null && !Objects.equals(requestedStoreId, member.storeId())) {
+            throw new ForbiddenException("Bạn chỉ được thao tác trên cửa hàng của mình");
+        }
+        return member.storeId();
+    }
+
     /** The seller at the counter: needs a staff profile with an active store (admins included). */
     public StoreTeamMember sellerOf(AuthenticatedUser user) {
         StoreTeamMember member = memberOf(user);

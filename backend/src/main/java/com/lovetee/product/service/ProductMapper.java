@@ -60,6 +60,7 @@ public class ProductMapper {
         PriceRange prices = priceRange(product, sellable);
         return ProductSummaryResponse.builder()
                 .productId(product.getProductId())
+                .productCode(product.getProductCode())
                 .productName(product.getProductName())
                 .slug(product.getSlug())
                 .categoryId(category != null ? category.getCategoryId() : null)
@@ -89,6 +90,7 @@ public class ProductMapper {
 
         return ProductDetailResponse.builder()
                 .productId(product.getProductId())
+                .productCode(product.getProductCode())
                 .productName(product.getProductName())
                 .slug(product.getSlug())
                 .description(product.getDescription())

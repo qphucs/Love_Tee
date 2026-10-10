@@ -194,7 +194,7 @@
     <div class="pill-item active" onclick="setCluster('ALL', event)"><span>Tất Cả (30)</span></div>
     <div class="pill-item" onclick="setCluster('USERS', event)"><span class="pill-dot" style="background: var(--cluster-users);"></span><span>Khách Hàng & Users (4)</span></div>
     <div class="pill-item" onclick="setCluster('STAFF', event)"><span class="pill-dot" style="background: var(--cluster-staff);"></span><span>Nhân Viên & Cửa Hàng (3)</span></div>
-    <div class="pill-item" onclick="setCluster('CATALOG', event)"><span class="pill-dot" style="background: var(--cluster-catalog);"></span><span>Sản Phẩm & Danh Mục (7)</span></div>
+    <div class="pill-item" onclick="setCluster('CATALOG', event)"><span class="pill-dot" style="background: var(--cluster-catalog);"></span><span>Sản Phẩm & Danh Mục (9)</span></div>
     <div class="pill-item" onclick="setCluster('CUSTOM', event)"><span class="pill-dot" style="background: var(--cluster-custom);"></span><span>Giỏ Hàng & Yêu Cầu In (3)</span></div>
     <div class="pill-item" onclick="setCluster('PROMO', event)"><span class="pill-dot" style="background: var(--cluster-promo);"></span><span>Khuyến Mãi & Cột Mốc (4)</span></div>
     <div class="pill-item" onclick="setCluster('SALES', event)"><span class="pill-dot" style="background: var(--cluster-sales);"></span><span>Hóa Đơn & Thanh Toán (6)</span></div>
@@ -402,9 +402,11 @@
             { "name": "phone", "type": "VARCHAR(20)" },
             { "name": "address", "type": "NVARCHAR(MAX)", "notNull": true },
             { "name": "is_warehouse", "type": "BIT", "notNull": true, "default": "0" },
-            { "name": "is_active", "type": "BIT", "notNull": true, "default": "1" }
+            { "name": "is_active", "type": "BIT", "notNull": true, "default": "1" },
+            { "name": "created_at", "type": "DATETIME2", "notNull": true },
+            { "name": "updated_at", "type": "DATETIME2", "notNull": true }
           ],
-          "uiLocation": "Admin: Quản lý chi nhánh cửa hàng"
+          "uiLocation": "Admin: Kho hàng > Cửa hàng & kho (mã CH tự sinh, đúng 1 kho tổng đang hoạt động)"
         },
         {
           "name": "staff_profiles",
@@ -454,9 +456,13 @@
             { "name": "category_name", "type": "NVARCHAR(100)", "notNull": true },
             { "name": "slug", "type": "VARCHAR(100)", "uq": true, "notNull": true },
             { "name": "parent_id", "type": "INT", "fk": "categories.category_id" },
-            { "name": "is_active", "type": "BIT", "notNull": true, "default": "1" }
+            { "name": "is_active", "type": "BIT", "notNull": true, "default": "1" },
+            { "name": "category_code", "type": "VARCHAR(6) — tính toán DM0001", "uq": true },
+            { "name": "image_url", "type": "VARCHAR(500)" },
+            { "name": "created_at", "type": "DATETIME2", "notNull": true },
+            { "name": "updated_at", "type": "DATETIME2", "notNull": true }
           ],
-          "uiLocation": "Thanh điều hướng phân loại sản phẩm"
+          "uiLocation": "Thanh điều hướng phân loại sản phẩm, trang chủ (ảnh danh mục)"
         },
         {
           "name": "products",
@@ -465,6 +471,7 @@
           "desc": "Bảng sản phẩm gốc. Xác định giá cơ sở và cờ cho phép custom (in ấn theo yêu cầu).<br><br><b>Luồng hoạt động:</b> Đây là vỏ bọc giới thiệu chung về mẫu áo. Nếu trường `allow_customization` = 1, sản phẩm sẽ hiện thêm nút 'Tự Thiết Kế / In Chữ' để điều hướng khách hàng sang bảng `custom_requests`.",
           "columns": [
             { "name": "product_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "product_code", "type": "VARCHAR(8) — tính toán SP000001", "uq": true },
             { "name": "category_id", "type": "INT", "fk": "categories.category_id", "notNull": true },
             { "name": "product_name", "type": "NVARCHAR(200)", "notNull": true },
             { "name": "slug", "type": "VARCHAR(200)", "uq": true, "notNull": true },
@@ -524,6 +531,43 @@
             { "name": "shelf_location", "type": "NVARCHAR(50)" }
           ],
           "uiLocation": "Admin: Quản lý tồn kho"
+        },
+        {
+          "name": "stock_documents",
+          "cluster": "CATALOG",
+          "x": 1450, "y": 1250,
+          "desc": "Phiếu kho của một cửa hàng/kho: nhập kho (PN), kiểm kê điều chỉnh (PK), xuất huỷ (PH). Mã phiếu là cột tính toán.<br><br><b>Luồng hoạt động:</b> Lập phiếu ở Kho hàng > Phiếu kho; phiếu và mọi dòng (stock_movements mang document_id) được ghi trong cùng một transaction.",
+          "columns": [
+            { "name": "document_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "document_code", "type": "VARCHAR(8) — tính toán PN/PK/PH", "uq": true },
+            { "name": "document_type", "type": "VARCHAR(20)", "notNull": true },
+            { "name": "store_id", "type": "INT", "fk": "stores.store_id", "notNull": true },
+            { "name": "supplier_name", "type": "NVARCHAR(150)" },
+            { "name": "note", "type": "NVARCHAR(255)" },
+            { "name": "created_by_account_id", "type": "INT", "fk": "accounts.account_id", "notNull": true },
+            { "name": "created_at", "type": "DATETIME2(0)", "notNull": true }
+          ],
+          "uiLocation": "Admin / Nhân viên: Kho hàng > Phiếu kho"
+        },
+        {
+          "name": "stock_movements",
+          "cluster": "CATALOG",
+          "x": 1900, "y": 1100,
+          "desc": "Sổ kho: mỗi lần store_inventories.stock_quantity thay đổi ghi đúng một dòng trong cùng transaction (nhập kho, kiểm kê, xuất huỷ, ngừng kinh doanh, bán tại quầy, đơn online, hoàn kho khi huỷ).<br><br><b>Bất biến:</b> stock_quantity = SUM(change_qty) theo (store_id, variant_id) — kiểm tra bằng database/checks/stock_invariant.sql.",
+          "columns": [
+            { "name": "movement_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "store_id", "type": "INT", "fk": "stores.store_id", "notNull": true },
+            { "name": "variant_id", "type": "INT", "fk": "product_variants.variant_id", "notNull": true },
+            { "name": "change_qty", "type": "INT", "notNull": true },
+            { "name": "qty_after", "type": "INT", "notNull": true },
+            { "name": "type", "type": "VARCHAR(20)", "notNull": true },
+            { "name": "reason", "type": "NVARCHAR(255)" },
+            { "name": "invoice_id", "type": "INT", "fk": "invoices.invoice_id" },
+            { "name": "document_id", "type": "INT", "fk": "stock_documents.document_id" },
+            { "name": "created_by_account_id", "type": "INT", "fk": "accounts.account_id", "notNull": true },
+            { "name": "created_at", "type": "DATETIME2(0)", "notNull": true }
+          ],
+          "uiLocation": "Kho hàng > Lịch sử, Sản phẩm > Lịch sử kho"
         },
         {
           "name": "product_bundles",

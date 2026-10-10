@@ -43,9 +43,13 @@ public final class ProductSpecifications {
                 String pattern = "%" + criteria.getKeyword().trim().toLowerCase(Locale.ROOT) + "%";
                 predicates.add(cb.or(
                         cb.like(cb.lower(root.get("productName")), pattern),
-                        cb.like(cb.lower(root.get("slug")), pattern)));
+                        cb.like(cb.lower(root.get("slug")), pattern),
+                        cb.like(cb.lower(root.get("productCode")), pattern)));
             }
-            if (criteria.getCategoryId() != null) {
+            if (criteria.getCategoryIds() != null) {
+                // a category also shows the products of its sub-categories
+                predicates.add(root.get("categoryId").in(criteria.getCategoryIds().stream().map(Integer::longValue).toList()));
+            } else if (criteria.getCategoryId() != null) {
                 predicates.add(cb.equal(root.get("categoryId"), criteria.getCategoryId().longValue()));
             }
             if (criteria.getMinPrice() != null) {

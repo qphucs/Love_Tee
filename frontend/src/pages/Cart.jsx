@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { Trash2, Ticket, ChevronRight, Truck, ShoppingBag, AlertCircle, X } from 'lucide-react';
 import { cartApi } from '../services/cartApi';
+import { assetUrl } from '../services/apiClient';
 import voucherApi from '../services/voucherApi';
 import VoucherPickerModal from '../components/shared/VoucherPickerModal';
 import { formatCurrency } from '../utils/formatCurrency';
@@ -17,6 +18,8 @@ const Cart = () => {
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState(null);
   const [error, setError] = useState(null);
+  // a discontinued product in the cart blocks the checkout until it is removed
+  const unavailableCount = items.filter((item) => item.available === false).length;
 
   // Voucher and summary states
   const [voucherInput, setVoucherInput] = useState('');
@@ -51,7 +54,7 @@ const Cart = () => {
       const data = await cartApi.getCart();
       setItems(data?.items || []);
       setSubtotal(Number(data?.subtotalAmount) || 0);
-      if (data?.items?.length) {
+      if (data?.items?.length && !data?.hasUnavailableItems) {
         await refreshPreview([]);
       }
     } catch (err) {
@@ -89,7 +92,9 @@ const Cart = () => {
       await cartApi.removeCartItem(cartItemId);
       const remaining = items.filter((item) => item.cartItemId !== cartItemId);
       setItems(remaining);
-      if (remaining.length) await refreshPreview(appliedVouchers.map((v) => v.code));
+      if (remaining.length && remaining.every((item) => item.available !== false)) {
+        await refreshPreview(appliedVouchers.map((v) => v.code));
+      }
       refreshCart();
     } catch (err) {
       setActionError(`Không thể xóa sản phẩm: ${err.message}`);
@@ -306,13 +311,13 @@ const Cart = () => {
                 {items.map((item) => {
                   const fallbackImg =
                     'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=500&auto=format&fit=crop&q=60';
-                  const displayImage = item.imageUrl || fallbackImg;
+                  const displayImage = assetUrl(item.imageUrl) || fallbackImg;
 
                   return (
                     <div
                       key={item.cartItemId}
                       className={`pt-6 first:pt-0 flex gap-4 transition-opacity ${
-                        updatingId === item.cartItemId ? 'opacity-50' : 'opacity-100'
+                        updatingId === item.cartItemId || item.available === false ? 'opacity-60' : 'opacity-100'
                       }`}
                     >
                       <div className="w-24 h-28 bg-gray-50 rounded-xl overflow-hidden flex-shrink-0 border border-gray-100">
@@ -327,6 +332,11 @@ const Cart = () => {
                           <div className="flex justify-between items-start gap-2 mb-1">
                             <h3 className="font-semibold text-gray-900 hover:text-pink-600 transition">
                               {item.productName || 'Sản phẩm áo thun LoveTee'}
+                              {item.available === false && (
+                                <span className="ml-2 align-middle text-xs font-medium bg-red-50 text-red-600 border border-red-200 px-2 py-0.5 rounded-md">
+                                  {item.unavailableReason || 'Sản phẩm đã ngừng bán'}
+                                </span>
+                              )}
                             </h3>
                             <span className="font-bold text-gray-900 whitespace-nowrap">
                               {formatCurrency(item.unitPrice)}
@@ -471,13 +481,25 @@ const Cart = () => {
               </div>
             </div>
 
-            <Link
-              to="/checkout"
-              state={{ voucherCodes: appliedVouchers.map((voucher) => voucher.code) }}
-              className="w-full py-4 bg-pink-600 hover:bg-pink-700 text-white font-semibold rounded-2xl shadow-md shadow-pink-200 transition flex items-center justify-center gap-2 text-lg"
-            >
-              Tiến hành đặt hàng <ChevronRight className="w-5 h-5" />
-            </Link>
+            {unavailableCount > 0 ? (
+              <div className="space-y-2">
+                <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl p-3 flex gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  Giỏ hàng có {unavailableCount} sản phẩm đã ngừng bán. Vui lòng xoá trước khi thanh toán.
+                </p>
+                <button type="button" disabled className="w-full py-4 bg-gray-300 text-white font-semibold rounded-2xl flex items-center justify-center gap-2 text-lg cursor-not-allowed">
+                  Tiến hành đặt hàng <ChevronRight className="w-5 h-5" />
+                </button>
+              </div>
+            ) : (
+              <Link
+                to="/checkout"
+                state={{ voucherCodes: appliedVouchers.map((voucher) => voucher.code) }}
+                className="w-full py-4 bg-pink-600 hover:bg-pink-700 text-white font-semibold rounded-2xl shadow-md shadow-pink-200 transition flex items-center justify-center gap-2 text-lg"
+              >
+                Tiến hành đặt hàng <ChevronRight className="w-5 h-5" />
+              </Link>
+            )}
           </div>
         </div>
       </div>

@@ -16,6 +16,7 @@ import java.util.List;
 @AllArgsConstructor
 public class ProductDetailResponse {
     private Long productId;
+    private String productCode;
     private String productName;
     private String slug;
     private String description;

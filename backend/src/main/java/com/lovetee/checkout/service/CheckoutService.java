@@ -2,6 +2,7 @@ package com.lovetee.checkout.service;
 
 import com.lovetee.cart.dto.CartResponse;
 import com.lovetee.cart.service.CartService;
+import com.lovetee.common.exception.ConflictException;
 import com.lovetee.checkout.dto.AppliedVoucherResponse;
 import com.lovetee.checkout.dto.CheckoutPreviewRequest;
 import com.lovetee.checkout.dto.CheckoutPreviewResponse;
@@ -31,6 +32,9 @@ public class CheckoutService {
 
     public CheckoutPreviewResponse previewCheckout(Long customerId, CheckoutPreviewRequest request) {
         CartResponse cart = cartService.getCart(customerId);
+        if (cart.isHasUnavailableItems()) {
+            throw new ConflictException("Giỏ hàng có sản phẩm đã ngừng bán, vui lòng xoá trước khi thanh toán");
+        }
         BigDecimal subtotal = cart.getSubtotalAmount() != null ? cart.getSubtotalAmount() : BigDecimal.ZERO;
         BigDecimal customizationFee = BigDecimal.ZERO;
 

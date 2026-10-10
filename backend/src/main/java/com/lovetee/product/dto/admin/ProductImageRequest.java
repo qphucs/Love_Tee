@@ -9,8 +9,8 @@ import lombok.Data;
 @Data
 public class ProductImageRequest {
 
-    @NotBlank(message = "Vui lòng nhập đường dẫn ảnh")
-    @Pattern(regexp = "^https?://.+", message = "Đường dẫn ảnh phải bắt đầu bằng http:// hoặc https://")
+    @NotBlank(message = "Vui lòng chọn ảnh")
+    @Pattern(regexp = "^(https?://|/uploads/).+", message = "Ảnh phải là ảnh tải lên hoặc đường dẫn http(s)")
     private String imageUrl;
 
     private Boolean isThumbnail;
