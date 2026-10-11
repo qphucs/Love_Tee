@@ -1,81 +1,79 @@
-// Store counter API (staff and admin): POS, invoices, stock and customers. Admin staff management stays in staffApi.js.
-import apiClient from './apiClient';
+// Store counter API v2 (staff and admin): POS, invoices, stock and customers. One path for both roles; the backend
+// applies the scope (staff: their own store). Admin staff management stays in staffApi.js.
+import { apiV2 } from './apiClient';
 
-const data = async (request) => (await request).data;
-
-/**
- * Invoices of the shop at a base path: '/staff/invoices' (store staff: online orders + POS of the own store) or
- * '/admin/invoices' (admin: everything, refunds). Same API, the backend applies the scope.
- */
-export const invoiceApiAt = (base) => ({
-  /** params: keyword, customerPhone, invoiceStatus, paymentStatus, invoiceChannel, storeId (admin), fromDate, toDate, page, size */
-  getInvoices: (params) => data(apiClient.get(base, { params })),
+/** Invoices of the shop: staff see online orders + POS invoices of their store, the admin everything (and refunds). */
+export const storeInvoiceApi = {
+  /**
+   * params: keyword (code), customerPhone, status, paymentStatus, channel (online | pos), storeId (admin), fromDate,
+   * toDate, sort (createdAt | grandTotal | code, asc | desc), page, size → { items, page, size, totalItems, totalPages }
+   */
+  getInvoices: (params) => apiV2.get('/staff/invoices', { params }),
   /** { invoice, customer, store, seller, vouchers, payments, allowedNextStatuses } */
-  getInvoice: (invoiceId) => data(apiClient.get(`${base}/${invoiceId}`)),
-  /** payload: { invoiceStatus, note, carrierName, trackingCode } */
-  updateStatus: (invoiceId, payload) => data(apiClient.put(`${base}/${invoiceId}/status`, payload)),
-});
+  getInvoice: (invoiceId) => apiV2.get(`/staff/invoices/${invoiceId}`),
+  /** payload: { status, note, carrierName, trackingCode } → the updated detail */
+  updateStatus: (invoiceId, payload) => apiV2.patch(`/staff/invoices/${invoiceId}`, payload),
+};
 
-export const staffInvoiceApi = invoiceApiAt('/staff/invoices');
+export const staffInvoiceApi = storeInvoiceApi;
 
 /** Selling at the counter. The store is the seller's store (staff_profiles), never sent by the client. */
 export const posApi = {
-  /** The open shift of the signed-in seller or null. */
-  getCurrentShift: () => data(apiClient.get('/pos/shifts/current')),
-  openShift: (initialCash) => data(apiClient.post('/pos/shifts/open', { initialCash })),
-  closeShift: (shiftId, actualCash, note) => data(apiClient.put(`/pos/shifts/${shiftId}/close`, { actualCash, note })),
+  /** The open shift of the signed-in seller or null (204). */
+  getCurrentShift: () => apiV2.get('/pos/shifts/current'),
+  openShift: (initialCash) => apiV2.post('/pos/shifts', { initialCash }),
+  closeShift: (shiftId, actualCash, note) => apiV2.post(`/pos/shifts/${shiftId}/actions/close`, { actualCash, note }),
   /** Products with variants and the stock of the store. */
-  getProducts: async (keyword) => (await apiClient.get('/pos/products', { params: { keyword } })).data || [],
-  /** Exact SKU or barcode (scanner + Enter). */
-  lookup: (code) => data(apiClient.get('/pos/variants/lookup', { params: { code } })),
+  getProducts: async (keyword) => (await apiV2.get('/pos/products', { params: { keyword } })) || [],
+  /** Exact SKU or barcode (scanner + Enter); 404 when unknown. */
+  lookup: (code) => apiV2.get(`/pos/variants/by-code/${encodeURIComponent(code)}`),
   /** order: { customerId, items: [{ variantId, quantity }], voucherCodes } → prices computed by the backend */
-  quote: (order) => data(apiClient.post('/pos/quote', order)),
-  /** order + payments: [{ method, amount, cashGiven, note }] → invoice detail for the receipt */
-  checkout: (order) => data(apiClient.post('/pos/invoices', order)),
+  quote: (order) => apiV2.post('/pos/quote', order),
+  /** order + payments: [{ method, amount, cashGiven, note }] → invoice detail for the receipt (201) */
+  checkout: (order) => apiV2.post('/pos/invoices', order),
 };
 
 /**
  * Stock of the stores. Staff: their own store (another storeId answers 403), receipts and stocktakes;
- * admin: storeId chooses the store (lists without storeId cover every store), disposals too.
+ * admin: storeId chooses the store (history and documents without storeId cover every store), disposals too.
  */
 export const inventoryApi = {
-  /** params: storeId, keyword, filter (all|low|out), categoryId, sort (code|sku|name|stock,asc|desc), page, size → { storeId, storeName, page, counts } */
-  getStock: (params) => data(apiClient.get('/staff/inventory', { params })),
+  /**
+   * params: storeId, keyword, filter (all | low | out), categoryId, sort (code | sku | name | stock, asc | desc), page, size
+   * → { items, page, size, totalItems, totalPages, store: { storeId, storeCode, storeName }, counts: { total, low, out } }
+   */
+  getStock: (params) => apiV2.get('/staff/inventory', { params }),
   /** One SKU of the store: { variantId, productCode, productName, sku, size, color, stock, active } */
-  getSku: (variantId, storeId) => data(apiClient.get(`/staff/inventory/sku/${variantId}`, { params: { storeId } })),
-  /** One-line receipt { storeId, variantId, quantity, reason, shelfLocation } */
-  importStock: (payload) => data(apiClient.post('/staff/inventory/import', payload)),
-  /** One-line stocktake { storeId, variantId, actualQuantity, reason } */
-  adjust: (payload) => data(apiClient.post('/staff/inventory/adjust', payload)),
-  /** History of one SKU: params storeId (admin: empty = every store), page, size */
-  getMovements: (variantId, params) => data(apiClient.get(`/staff/inventory/${variantId}/movements`, { params })),
+  getSku: (variantId, storeId) => apiV2.get(`/staff/inventory/${variantId}`, { params: { storeId } }),
   /** History: params storeId, variantId, productId, keyword, type, fromDate, toDate, actorId, page, size */
-  searchMovements: (params) => data(apiClient.get('/staff/inventory/movements', { params })),
+  searchMovements: (params) => apiV2.get('/staff/inventory/movements', { params }),
   /** [{ accountId, name }] who changed stock */
-  getActors: (storeId) => data(apiClient.get('/staff/inventory/actors', { params: { storeId } })),
-  /** Documents: params storeId, type (import|adjust|dispose), keyword, fromDate, toDate, actorId, page, size */
-  getDocuments: (params) => data(apiClient.get('/staff/inventory/documents', { params })),
+  getActors: (storeId) => apiV2.get('/staff/inventory/actors', { params: { storeId } }),
+  /** Documents: params storeId, type (import | adjust | dispose), keyword, fromDate, toDate, actorId, page, size */
+  getDocuments: (params) => apiV2.get('/staff/inventory/documents', { params }),
   /** { document, lines } */
-  getDocument: (documentId) => data(apiClient.get(`/staff/inventory/documents/${documentId}`)),
-  /** { type, storeId, supplierName, note, lines: [{ variantId, quantity }] } (adjust: quantity = counted quantity) */
-  createDocument: (payload) => apiClient.post('/staff/inventory/documents', payload),
+  getDocument: (documentId) => apiV2.get(`/staff/inventory/documents/${documentId}`),
+  /** { type, storeId, supplierName, note, lines: [{ variantId, quantity }] } (adjust: quantity = counted) → { document, lines } (201) */
+  createDocument: (payload) => apiV2.post('/staff/inventory/documents', payload),
 };
 
-/** Customers at a base path: '/staff/customers' (store team) or '/admin/customers' (admin, + lock). */
-export const customerApiAt = (base) => ({
-  getCustomers: (params) => data(apiClient.get(base, { params })),
-  /** { customer, gender, dob, invoiceCount, totalSpent, invoices } */
-  getCustomer: (customerId) => data(apiClient.get(`${base}/${customerId}`)),
-  /** { fullName, phone, email, gender } */
-  createCustomer: (payload) => data(apiClient.post(base, payload)),
-  /** { fullName, phone } */
-  updateCustomer: (customerId, payload) => data(apiClient.put(`${base}/${customerId}`, payload)),
-});
+/** Customers: staff change name and phone and see their store's numbers; the admin edits everything and locks. */
+export const storeCustomerApi = {
+  /** params: keyword, status (active | blocked), type (online | counter), sort (code | name | createdAt | orders | spent | points, asc | desc), page, size */
+  getCustomers: (params) => apiV2.get('/staff/customers', { params }),
+  /** { customer, addresses, vouchers, couple } */
+  getCustomer: (customerId) => apiV2.get(`/staff/customers/${customerId}`),
+  getInvoices: (customerId, params) => apiV2.get(`/staff/customers/${customerId}/invoices`, { params }),
+  /** { fullName, phone, email, gender, dob } (201) */
+  createCustomer: (payload) => apiV2.post('/staff/customers', payload),
+  /** { fullName, phone } (staff) + { email, gender, dob } (admin) */
+  updateCustomer: (customerId, payload) => apiV2.put(`/staff/customers/${customerId}`, payload),
+};
 
-export const staffCustomerApi = customerApiAt('/staff/customers');
+export const staffCustomerApi = storeCustomerApi;
 
 export const adminCustomerApi = {
-  ...customerApiAt('/admin/customers'),
-  /** status: active | blocked */
-  setStatus: (customerId, status) => data(apiClient.put(`/admin/customers/${customerId}/status`, { status })),
+  ...storeCustomerApi,
+  /** Admin only. status: active | blocked */
+  setStatus: (customerId, status) => apiV2.patch(`/staff/customers/${customerId}`, { status }),
 };

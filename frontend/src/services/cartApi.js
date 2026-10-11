@@ -1,25 +1,25 @@
-import apiClient from './apiClient';
+import { apiV2 } from './apiClient';
 
-// Cart and checkout preview for the signed-in customer. Errors are thrown (ApiError) so pages can show them.
+// Cart and checkout preview of the signed-in customer (API v2). Errors are thrown (ApiError) so pages can show them.
 export const cartApi = {
-  getCart: async () => (await apiClient.get('/cart')).data,
+  getCart: () => apiV2.get('/cart'),
 
-  addToCart: async ({ variantId, bundleId, quantity = 1 }) => {
+  /** 201 with the cart line (a variant already in the cart gets a higher quantity). */
+  addToCart: ({ variantId, bundleId, quantity = 1 }) => {
     const payload = { quantity };
     if (variantId) payload.variantId = variantId;
     if (bundleId) payload.bundleId = bundleId;
-    return (await apiClient.post('/cart/items', payload)).data;
+    return apiV2.post('/cart/items', payload);
   },
 
-  updateCartItem: async (cartItemId, quantity) =>
-    (await apiClient.put(`/cart/items/${cartItemId}`, { quantity })).data,
+  updateCartItem: (cartItemId, quantity) => apiV2.patch(`/cart/items/${cartItemId}`, { quantity }),
 
-  removeCartItem: (cartItemId) => apiClient.delete(`/cart/items/${cartItemId}`),
+  removeCartItem: (cartItemId) => apiV2.delete(`/cart/items/${cartItemId}`),
 
-  clearCart: () => apiClient.delete('/cart'),
+  clearCart: () => apiV2.delete('/cart/items'),
 
-  previewCheckout: async ({ addressId, voucherCodes = [], shippingFee } = {}) =>
-    (await apiClient.post('/checkout/preview', { addressId, voucherCodes, shippingFee })).data,
+  previewCheckout: ({ addressId, voucherCodes = [], shippingFee } = {}) =>
+    apiV2.post('/checkout/preview', { addressId, voucherCodes, shippingFee }),
 };
 
 export default cartApi;

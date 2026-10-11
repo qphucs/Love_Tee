@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import usePaged from '../../../hooks/usePaged';
 import { inventoryApi } from '../../../services/storeApi';
 import { adminProductApi } from '../../../services/adminApi';
 import Loading from '../../../components/shared/Loading';
@@ -10,34 +11,6 @@ import MovementTable from '../../../components/inventory/MovementTable';
 import { StatusBadge as InvoiceStatusBadge } from '../../../components/invoices/InvoiceDrawer';
 import { CHANNEL_LABELS } from '../../../components/invoices/invoiceLabels';
 import { formatDateTime } from '../../../utils/formatDate';
-
-/**
- * Server-paged loader of a sub-list (local state: the URL belongs to the main page). key: the filters as a string;
- * a new key goes back to the first page.
- */
-export const usePaged = (fetcher, key) => {
-  const fetcherRef = useRef(fetcher);
-  const [state, setState] = useState({ key, page: 0, size: 10 });
-  const [result, setResult] = useState(null);
-  const [error, setError] = useState(null);
-  const page = state.key === key ? state.page : 0;
-  useEffect(() => {
-    fetcherRef.current = fetcher;
-  });
-  useEffect(() => {
-    let cancelled = false;
-    fetcherRef.current(page, state.size)
-      .then((data) => { if (!cancelled) { setResult(data); setError(null); } })
-      .catch((err) => { if (!cancelled) setError(err); });
-    return () => { cancelled = true; };
-  }, [page, state.size, key]);
-  return {
-    result,
-    error,
-    setPage: (next) => setState((current) => ({ ...current, key, page: next })),
-    setSize: (size) => setState({ key, page: 0, size }),
-  };
-};
 
 /** "Lịch sử bán gần đây": invoice lines of the product (prices are the snapshot of each invoice). */
 export const ProductSalesSection = ({ productId }) => {

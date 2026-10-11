@@ -1,21 +1,22 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, CheckCheck, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Bell, CheckCheck } from 'lucide-react';
 import notificationApi from '../services/notificationApi';
 import useAuth from '../hooks/useAuth';
 import Loading from '../components/shared/Loading';
 import ErrorState from '../components/shared/ErrorState';
 import EmptyState from '../components/shared/EmptyState';
+import Pagination from '../components/shared/Pagination';
+import useListParams from '../hooks/useListParams';
 import { NOTIFICATION_STYLE, notificationLink } from '../utils/notificationLinks';
 import { formatDateTime } from '../utils/formatDate';
-
-const PAGE_SIZE = 15;
 
 /** /me/notifications and /admin/notifications: every notification of the signed-in account, paged. */
 const Notifications = () => {
   const { isAdmin } = useAuth();
   const navigate = useNavigate();
-  const [page, setPage] = useState(0);
+  // page and size in the URL: F5 keeps the page
+  const { page, size, setPage, setSize } = useListParams({});
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -24,13 +25,13 @@ const Notifications = () => {
     setLoading(true);
     setError('');
     try {
-      setResult(await notificationApi.getMine(page, PAGE_SIZE));
+      setResult(await notificationApi.getMine(page, size));
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
     }
-  }, [page]);
+  }, [page, size]);
 
   useEffect(() => {
     load();
@@ -90,12 +91,9 @@ const Notifications = () => {
         </ul>
       )}
 
-      {!loading && !error && result?.totalPages > 1 && (
-        <div className="flex justify-center items-center gap-3">
-          <button type="button" disabled={page === 0} onClick={() => setPage(page - 1)} className="p-2 rounded-xl border border-gray-200 bg-white disabled:opacity-40" aria-label="Trang trước"><ChevronLeft className="w-4 h-4" /></button>
-          <span className="text-sm text-gray-600">Trang {page + 1}/{result.totalPages}</span>
-          <button type="button" disabled={page >= result.totalPages - 1} onClick={() => setPage(page + 1)} className="p-2 rounded-xl border border-gray-200 bg-white disabled:opacity-40" aria-label="Trang sau"><ChevronRight className="w-4 h-4" /></button>
-        </div>
+      {!loading && !error && result && (
+        <Pagination page={result.page} size={result.size} totalItems={result.totalItems} totalPages={result.totalPages}
+          onPageChange={setPage} onSizeChange={setSize} className="bg-white rounded-2xl border border-gray-100" />
       )}
     </div>
   );

@@ -73,11 +73,11 @@ public interface CustomerVoucherRepository extends JpaRepository<CustomerVoucher
 
     /**
      * [voucherId, all records, issued, still usable] per voucher. Issued excludes the records created when a public code was used
-     * (assigned and used at the same moment).
+     * (assigned and used at the same moment) and the cancelled records (a public code given back by a cancelled order).
      */
     @Query("""
             SELECT cv.voucher.voucherId, COUNT(cv),
-                   SUM(CASE WHEN cv.milestoneId IS NOT NULL OR cv.usedAt IS NULL OR cv.assignedAt <> cv.usedAt
+                   SUM(CASE WHEN cv.status <> 'cancelled' AND (cv.milestoneId IS NOT NULL OR cv.usedAt IS NULL OR cv.assignedAt <> cv.usedAt)
                             THEN 1 ELSE 0 END),
                    SUM(CASE WHEN cv.status = 'available' AND (cv.expiresAt IS NULL OR cv.expiresAt > :now)
                             THEN 1 ELSE 0 END)

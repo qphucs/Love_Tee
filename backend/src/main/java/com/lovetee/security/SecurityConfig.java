@@ -51,25 +51,31 @@ public class SecurityConfig {
                         .requestMatchers("/error").permitAll()
 
                         // Guest: authentication and catalogue browsing
-                        .requestMatchers("/api/v1/auth/**").permitAll()
+                        .requestMatchers("/api/v1/auth/**", "/api/v2/auth/**").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/v1/products/**",
                                 "/api/v1/categories/**",
                                 "/api/v1/product-bundles/**",
                                 "/api/v1/milestones",
-                                "/api/v1/custom-requests/options").permitAll()
+                                "/api/v1/custom-requests/options",
+                                "/api/v2/products/**",
+                                "/api/v2/categories/**",
+                                "/api/v2/milestones").permitAll()
                         // Uploaded custom images/previews: random UUID names; uploading itself requires login
                         .requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()
 
                         // Admin area: the whole system, admin only
-                        .requestMatchers("/api/v1/admin/**").hasRole(ADMIN)
+                        .requestMatchers("/api/v1/admin/**", "/api/v2/admin/**").hasRole(ADMIN)
                         // Store counter: POS, invoices, stock and customers. Staff are limited to their own store
                         // by the services (the store always comes from staff_profiles, never from the request).
-                        .requestMatchers("/api/v1/pos/**", "/api/v1/staff/**").hasAnyRole(STAFF, ADMIN)
+                        .requestMatchers("/api/v1/pos/**", "/api/v1/staff/**", "/api/v2/pos/**", "/api/v2/staff/**")
+                        .hasAnyRole(STAFF, ADMIN)
 
                         // Any signed-in account: own account information
                         .requestMatchers("/api/v1/me", "/api/v1/me/profile", "/api/v1/me/password").authenticated()
                         .requestMatchers("/api/v1/me/notifications/**").authenticated()
+                        .requestMatchers("/api/v2/me", "/api/v2/me/profile", "/api/v2/me/password",
+                                "/api/v2/me/notifications/**").authenticated()
                         // Custom request detail/timeline: owner customer or admin (checked in the service)
                         .requestMatchers(HttpMethod.GET, "/api/v1/custom-requests/*", "/api/v1/custom-requests/*/histories").authenticated()
 
@@ -83,7 +89,13 @@ public class SecurityConfig {
                                 "/api/v1/couples/**",
                                 "/api/v1/couple-milestone-rewards/**",
                                 "/api/v1/custom-requests/**",
-                                "/api/v1/payment-transactions/**").hasRole(CUSTOMER)
+                                "/api/v1/payment-transactions/**",
+                                "/api/v2/cart/**",
+                                "/api/v2/checkout/**",
+                                "/api/v2/me/**",
+                                "/api/v2/vouchers/**",
+                                "/api/v2/couples/**",
+                                "/api/v2/couple-rewards/**").hasRole(CUSTOMER)
 
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
@@ -105,7 +117,8 @@ public class SecurityConfig {
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
 
         configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "Origin", "X-Requested-With"));
-        configuration.setExposedHeaders(List.of("Authorization", "Content-Disposition"));
+        // Location: address of a resource created through API v2 (201)
+        configuration.setExposedHeaders(List.of("Authorization", "Content-Disposition", "Location"));
         configuration.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

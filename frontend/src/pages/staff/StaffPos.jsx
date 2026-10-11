@@ -9,6 +9,7 @@ import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
 import MoneyText from '../../components/shared/MoneyText';
 import Receipt from '../../components/invoices/Receipt';
+import useReceiptPrinter, { PrintStatus } from '../../components/invoices/useReceiptPrinter';
 import { CustomerFormModal } from '../../components/customers/CustomerBoard';
 import { posApi, staffCustomerApi } from '../../services/storeApi';
 import { assetUrl } from '../../services/apiClient';
@@ -228,6 +229,7 @@ const PaymentModal = ({ open, total, onClose, onPay, busy, error }) => {
 
 /** /staff/pos — the counter: products and stock of the store on the left, the cart, customer, vouchers and payment on the right. */
 const StaffPos = () => {
+  const { print: printReceipt, status: printStatus, reset: resetPrint } = useReceiptPrinter();
   const { shift, shiftError, setShift, refreshShift } = useStaffShift();
   const [keyword, setKeyword] = useState('');
   const [products, setProducts] = useState([]);
@@ -237,6 +239,9 @@ const StaffPos = () => {
   const [customer, setCustomer] = useState(null);
   const [phone, setPhone] = useState('');
   const [phoneMessage, setPhoneMessage] = useState('');
+  const [searchingCustomer, setSearchingCustomer] = useState(false);
+  const [customerSuggestions, setCustomerSuggestions] = useState([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
   const [creatingCustomer, setCreatingCustomer] = useState(false);
   const [voucherInput, setVoucherInput] = useState('');
   const [voucherCodes, setVoucherCodes] = useState([]);
@@ -320,25 +325,56 @@ const StaffPos = () => {
     .map((item) => (item.variantId === variantId ? { ...item, quantity: Math.min(item.stock, item.quantity + delta) } : item))
     .filter((item) => item.quantity > 0));
 
-  const findCustomer = async (event) => {
-    event?.preventDefault();
-    setPhoneMessage('');
-    if (!/^0\d{9}$/.test(phone)) {
-      setPhoneMessage('Số điện thoại gồm 10 chữ số, bắt đầu bằng 0');
-      return;
+  // Tự động tìm kiếm & nhận diện thông tin khách hàng khi nhập số điện thoại
+  useEffect(() => {
+    const trimmed = phone.trim();
+    if (!trimmed || trimmed.length < 3) {
+      setCustomerSuggestions([]);
+      setShowSuggestions(false);
+      if (!trimmed) setPhoneMessage('');
+      return undefined;
     }
-    try {
-      const result = await staffCustomerApi.getCustomers({ keyword: phone, size: 5 });
-      const match = (result.items || []).find((item) => item.phone === phone);
-      if (match) {
-        setCustomer(match);
-      } else {
-        setPhoneMessage('Chưa có khách hàng với số này.');
+    if (customer && customer.phone === trimmed) {
+      return undefined;
+    }
+    let cancelled = false;
+    setSearchingCustomer(true);
+    const timer = setTimeout(async () => {
+      try {
+        const result = await staffCustomerApi.getCustomers({ keyword: trimmed, size: 5 });
+        if (cancelled) return;
+        const items = result.items || [];
+        // Nếu khớp chính xác số điện thoại, tự động chọn khách ngay lập tức
+        const exact = items.find((item) => item.phone === trimmed);
+        if (exact) {
+          setCustomer(exact);
+          setPhone('');
+          setPhoneMessage('');
+          setCustomerSuggestions([]);
+          setShowSuggestions(false);
+        } else if (items.length > 0) {
+          setCustomerSuggestions(items);
+          setShowSuggestions(true);
+          setPhoneMessage('');
+        } else {
+          setCustomerSuggestions([]);
+          setShowSuggestions(false);
+          if (trimmed.length >= 10) {
+            setPhoneMessage('Chưa có khách hàng với số này.');
+          }
+        }
+      } catch (err) {
+        if (!cancelled) setPhoneMessage(err.message || 'Lỗi khi tìm khách hàng');
+      } finally {
+        if (!cancelled) setSearchingCustomer(false);
       }
-    } catch (err) {
-      setPhoneMessage(err.message);
-    }
-  };
+    }, 200);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [phone, customer]);
 
   const applyVoucher = (event) => {
     event.preventDefault();
@@ -353,6 +389,7 @@ const StaffPos = () => {
   };
 
   const resetSale = () => {
+    resetPrint();
     setCart([]);
     setCustomer(null);
     setPhone('');
@@ -378,6 +415,8 @@ const StaffPos = () => {
       setPaying(false);
       setReceipt(detail);
       refreshShift();
+      // in the desktop app the receipt goes straight to the thermal printer when "Tự in" is on
+      printReceipt(detail, 'paid');
     } catch (err) {
       setPayError(err.message);
       if (err.status === 409) loadProducts(keyword.trim());
@@ -448,27 +487,91 @@ const StaffPos = () => {
                   <p className="font-semibold text-gray-900">{customer.fullName}</p>
                   <p className="text-xs text-gray-600">{customer.customerCode} · {customer.phone} · {customer.totalPoints} điểm</p>
                 </div>
-                <button type="button" onClick={() => { setCustomer(null); setVoucherCodes([]); }} className="p-1 text-gray-400 hover:text-red-600" aria-label="Bỏ chọn khách"><X className="w-4 h-4" /></button>
+                <button type="button" onClick={() => { setCustomer(null); setPhone(''); setPhoneMessage(''); setCustomerSuggestions([]); setVoucherCodes([]); }} className="p-1 text-gray-400 hover:text-red-600" aria-label="Bỏ chọn khách"><X className="w-4 h-4" /></button>
               </div>
             ) : (
-              <form onSubmit={findCustomer} className="space-y-1.5">
-                <div className="flex gap-2">
-                  <input value={phone} inputMode="tel" maxLength={10} placeholder="SĐT khách (bỏ trống = Khách lẻ)" aria-label="Số điện thoại khách"
-                    onChange={(event) => { setPhone(digits(event.target.value)); setPhoneMessage(''); }} className="input-field py-2 font-mono flex-1" />
-                  <button type="submit" className="px-3 rounded-xl border border-gray-200 hover:bg-gray-50" aria-label="Tìm khách"><Search className="w-4 h-4" /></button>
+              <div className="space-y-1.5 relative">
+                <div className="relative flex items-center">
+                  <Search className="w-4 h-4 text-gray-400 absolute left-3 pointer-events-none" />
+                  <input
+                    value={phone}
+                    inputMode="tel"
+                    maxLength={11}
+                    placeholder="SĐT khách (tự động nhận diện)"
+                    aria-label="Số điện thoại khách"
+                    onChange={(event) => {
+                      const val = digits(event.target.value);
+                      setPhone(val);
+                      if (val.length < 10) setPhoneMessage('');
+                    }}
+                    onFocus={() => {
+                      if (customerSuggestions.length > 0) setShowSuggestions(true);
+                    }}
+                    className="input-field py-2 pl-9 pr-9 font-mono w-full"
+                  />
+                  {searchingCustomer && (
+                    <span className="absolute right-3 text-primary-500 pointer-events-none">
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    </span>
+                  )}
+                  {!searchingCustomer && phone && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPhone('');
+                        setPhoneMessage('');
+                        setCustomerSuggestions([]);
+                        setShowSuggestions(false);
+                      }}
+                      className="absolute right-3 text-gray-400 hover:text-gray-600"
+                      aria-label="Xóa số điện thoại"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
+
+                {showSuggestions && customerSuggestions.length > 0 && (
+                  <div className="absolute z-30 left-0 right-0 top-10 bg-white rounded-xl shadow-lg border border-gray-100 py-1 max-h-48 overflow-y-auto">
+                    {customerSuggestions.map((item) => (
+                      <button
+                        key={item.customerId}
+                        type="button"
+                        onClick={() => {
+                          setCustomer(item);
+                          setPhone('');
+                          setPhoneMessage('');
+                          setCustomerSuggestions([]);
+                          setShowSuggestions(false);
+                        }}
+                        className="w-full text-left px-3 py-2 hover:bg-pinky-50 flex items-center justify-between text-xs transition-colors border-b border-gray-50 last:border-0"
+                      >
+                        <div>
+                          <p className="font-semibold text-gray-900">{item.fullName}</p>
+                          <p className="text-gray-500 font-mono">{item.phone}</p>
+                        </div>
+                        <span className="text-primary-600 font-semibold">{item.totalPoints ?? 0} điểm</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
                 {phoneMessage && (
                   <p className="text-xs text-gray-600">
                     {phoneMessage}{' '}
                     {phoneMessage.startsWith('Chưa có') && (
-                      <button type="button" onClick={() => setCreatingCustomer(true)} className="text-primary-600 font-semibold inline-flex items-center gap-1 hover:underline">
+                      <button
+                        type="button"
+                        onClick={() => setCreatingCustomer(true)}
+                        className="text-primary-600 font-semibold inline-flex items-center gap-1 hover:underline"
+                      >
                         <UserPlus className="w-3.5 h-3.5" /> Tạo khách mới
                       </button>
                     )}
                   </p>
                 )}
-                {!phoneMessage && <p className="text-xs text-gray-400">Đang bán cho: Khách lẻ</p>}
-              </form>
+                {!phoneMessage && !showSuggestions && <p className="text-xs text-gray-400">Đang bán cho: Khách lẻ</p>}
+              </div>
             )}
           </div>
 
@@ -559,13 +662,15 @@ const StaffPos = () => {
       <Modal open={Boolean(receipt)} size="sm" title="Thanh toán thành công" onClose={resetSale}
         footer={(
           <>
-            <button type="button" onClick={() => window.print()} className="px-4 py-2 rounded-xl border border-gray-200 text-sm inline-flex items-center gap-2">
-              <Printer className="w-4 h-4" /> In hóa đơn
+            <button type="button" onClick={() => printReceipt(receipt)} disabled={printStatus?.busy}
+              className="px-4 py-2 rounded-xl border border-gray-200 text-sm inline-flex items-center gap-2 disabled:opacity-50">
+              <Printer className="w-4 h-4" /> {printStatus?.error || printStatus?.ok ? 'In lại' : 'In hóa đơn'}
             </button>
             <button type="button" onClick={resetSale} className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-semibold">Đơn mới</button>
           </>
         )}>
         {receipt && <Receipt detail={receipt} />}
+        <PrintStatus status={printStatus} />
       </Modal>
 
       <CustomerFormModal open={creatingCustomer} api={staffCustomerApi} initialPhone={phone} onClose={() => setCreatingCustomer(false)}

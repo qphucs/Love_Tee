@@ -15,7 +15,7 @@ const Home = () => {
   const [productError, setProductError] = useState('');
 
   useEffect(() => {
-    getProducts({ pageSize: 4, sort: 'newest' })
+    getProducts({ size: 4, sort: 'createdAt,desc' })
       .then((data) => setFeaturedProducts(data?.items || []))
       .catch((err) => setProductError(err.message))
       .finally(() => setLoadingProducts(false));

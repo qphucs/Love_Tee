@@ -8,6 +8,7 @@ import ErrorState from '../shared/ErrorState';
 import MoneyText from '../shared/MoneyText';
 import InvoiceTimeline from '../shared/InvoiceTimeline';
 import Receipt from './Receipt';
+import useReceiptPrinter, { PrintStatus } from './useReceiptPrinter';
 import { INVOICE_STATUS, PAYMENT_STATUS } from '../../utils/invoiceStatus';
 import { formatDateTime } from '../../utils/formatDate';
 import { CHANNEL_LABELS, PAYMENT_METHOD_LABELS, PAYMENT_TX_STATUS } from './invoiceLabels';
@@ -37,6 +38,7 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState(null);
   const [printing, setPrinting] = useState(false);
+  const { print: printReceipt, status: printStatus, reset: resetPrint, direct: printDirect } = useReceiptPrinter();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -81,7 +83,7 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
     setSaving(true);
     try {
       const updated = await api.updateStatus(invoiceId, {
-        invoiceStatus: target.code,
+        status: target.code,
         note: form.note.trim() || null,
         carrierName: target.needsShipment ? form.carrierName.trim() : null,
         trackingCode: target.needsShipment ? form.trackingCode.trim() : null,
@@ -316,16 +318,18 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
         {formError && <p className="text-xs text-red-600 mt-1">{formError}</p>}
       </Modal>
 
-      <Modal open={printing} title="In hóa đơn" size="sm" onClose={() => setPrinting(false)}
+      <Modal open={printing} title="In hóa đơn" size="sm" onClose={() => { setPrinting(false); resetPrint(); }}
         footer={(
           <>
-            <button type="button" onClick={() => setPrinting(false)} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Đóng</button>
-            <button type="button" onClick={() => window.print()} className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-medium inline-flex items-center gap-2">
-              <Printer className="w-4 h-4" /> In
+            <button type="button" onClick={() => { setPrinting(false); resetPrint(); }} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Đóng</button>
+            <button type="button" onClick={() => printReceipt(detail)} disabled={printStatus?.busy}
+              className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-medium inline-flex items-center gap-2 disabled:opacity-50">
+              <Printer className="w-4 h-4" /> {printDirect ? 'In ra máy in' : 'In'}
             </button>
           </>
         )}>
         {detail && <Receipt detail={detail} />}
+        <PrintStatus status={printStatus} />
       </Modal>
     </div>
   );

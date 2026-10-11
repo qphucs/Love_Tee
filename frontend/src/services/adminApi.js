@@ -1,5 +1,5 @@
 import apiClient from './apiClient';
-import { invoiceApiAt } from './storeApi';
+import { storeInvoiceApi } from './storeApi';
 
 // Admin catalogue API. There are no delete calls: records are hidden with their status (isActive).
 // Every function returns the `data` part of the backend ApiResponse and throws ApiError on failure.
@@ -54,8 +54,8 @@ export const adminCategoryApi = {
     data(apiClient.put(`/admin/categories/${categoryId}/status`, { isActive })),
 };
 
-/** Every invoice of every store, refunds included (same API as the store counter, see storeApi.invoiceApiAt). */
-export const adminInvoiceApi = invoiceApiAt('/admin/invoices');
+/** Every invoice of every store, refunds included: the store API v2 (the backend gives the admin the whole scope). */
+export const adminInvoiceApi = storeInvoiceApi;
 
 /** Stores and warehouses (admin). The code is generated (CH + number); a store is turned off, never deleted. */
 export const adminStoreApi = {
@@ -70,8 +70,15 @@ export const adminStoreApi = {
 
 // Love Day (admin).
 export const adminVoucherApi = {
-  /** params: keyword, isActive, discountType, isPublic, page, size -> PageResponse with issuedCount, activeCount, linkedMilestones */
+  /**
+   * params: keyword, isActive, discountType, isPublic, isCoupleOnly, state (running|upcoming|expired),
+   * sort (code|startDate|endDate|usedCount,asc|desc), page, size -> PageResponse with issuedCount, activeCount, linkedMilestones
+   */
   search: (params) => data(apiClient.get('/admin/vouchers', { params })),
+  /** { voucher, stats: { issued, invoiceCount, totalDiscount } } */
+  get: (voucherId) => data(apiClient.get(`/admin/vouchers/${voucherId}`)),
+  /** Invoices that used the voucher (paged). */
+  getInvoices: (voucherId, params) => data(apiClient.get(`/admin/vouchers/${voucherId}/invoices`, { params })),
   /** { total, running, expiringSoon, totalUsed } */
   getStats: () => data(apiClient.get('/admin/vouchers/stats')),
   create: (payload) => data(apiClient.post('/admin/vouchers', payload)),
@@ -80,13 +87,14 @@ export const adminVoucherApi = {
 };
 
 export const adminMilestoneApi = {
-  /** All milestones by days, with achievedCount, claimedCount, voucher and locked. */
-  list: () => data(apiClient.get('/admin/milestones')),
+  /** Paged: params keyword (code, name), status (active|inactive), rewardType, sort (days|code|name,asc|desc), page, size */
+  list: (params) => data(apiClient.get('/admin/milestones', { params })),
+  get: (milestoneId) => data(apiClient.get(`/admin/milestones/${milestoneId}`)),
   create: (payload) => data(apiClient.post('/admin/milestones', payload)),
   update: (milestoneId, payload) => data(apiClient.put(`/admin/milestones/${milestoneId}`, payload)),
   setStatus: (milestoneId, isActive) => data(apiClient.put(`/admin/milestones/${milestoneId}/status`, { isActive })),
-  /** Couples that reached the milestone: [{ rewardId, rewardStatus, achievedAt, claimedAt, fulfilledAt, coupleName, owner, partner }] */
-  couples: (milestoneId) => data(apiClient.get(`/admin/milestones/${milestoneId}/couples`)),
+  /** Couples that reached the milestone (paged): { rewardId, rewardStatus, achievedAt, claimedAt, fulfilledAt, coupleName, owner, partner } */
+  couples: (milestoneId, params) => data(apiClient.get(`/admin/milestones/${milestoneId}/couples`, { params })),
   /** "Quà cần trao": claimed gifts not handed over yet. */
   gifts: () => data(apiClient.get('/admin/couple-milestone-rewards/gifts')),
   /** "Đã trao": fulfilled_at = now. */

@@ -33,7 +33,8 @@
 --   (SP000001), stock_documents.document_code (PN / PK / PH + 6 digits); categories.image_url / created_at /
 --   updated_at; stores.created_at / updated_at and one active warehouse (UX_stores_active_warehouse);
 --   stock_documents (stock receipts, stocktakes, disposals) + stock_movements.document_id; stock movement types
---   dispose and discontinue. Upgrade a v4 database with database/migrations/005_admin_crud.sql.
+--   dispose and discontinue; milestones.milestone_code (CM001). Upgrade a v4 database with
+--   database/migrations/005_admin_crud.sql.
 --
 -- Note:
 --   This script creates a review database to avoid overwriting old work.
@@ -553,6 +554,8 @@ CREATE TABLE milestones (
     reward_points INT NULL,
     created_at DATETIME2 NOT NULL CONSTRAINT DF_milestones_created_at DEFAULT SYSDATETIME(),
     updated_at DATETIME2 NOT NULL CONSTRAINT DF_milestones_updated_at DEFAULT SYSDATETIME(),
+    -- v5: generated code CM001
+    milestone_code AS ('CM' + RIGHT('000' + CAST(milestone_id AS VARCHAR(10)), 3)) PERSISTED,
 
     CONSTRAINT FK_milestones_vouchers
         FOREIGN KEY (voucher_id) REFERENCES vouchers(voucher_id),
@@ -569,6 +572,8 @@ CREATE TABLE milestones (
 CREATE UNIQUE INDEX UX_milestones_required_days_active
 ON milestones(required_days)
 WHERE is_active = 1;
+
+CREATE UNIQUE INDEX UX_milestones_milestone_code ON milestones(milestone_code);
 
 CREATE TABLE customer_vouchers (
     customer_voucher_id INT IDENTITY(1,1) PRIMARY KEY,

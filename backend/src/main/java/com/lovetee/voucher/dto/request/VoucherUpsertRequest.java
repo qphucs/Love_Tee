@@ -10,8 +10,8 @@ import java.time.LocalDateTime;
 @Data
 public class VoucherUpsertRequest {
 
-    @NotBlank(message = "Vui lòng nhập mã voucher")
-    @Size(min = 3, max = 30, message = "Mã voucher gồm 3 - 30 ký tự")
+    /** Create only: empty = generated (VC000001). Never changed after the creation. */
+    @Size(max = 30, message = "Mã voucher tối đa 30 ký tự")
     private String code;
 
     @NotBlank(message = "Vui lòng nhập tên voucher")

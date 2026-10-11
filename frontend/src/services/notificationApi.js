@@ -1,13 +1,13 @@
-import apiClient from './apiClient';
+import { apiV2 } from './apiClient';
 
-// Notifications of the signed-in account (any role).
-const data = async (request) => (await request).data;
-
+// Notifications of the signed-in account (any role) through API v2.
 export const notificationApi = {
-  getMine: (page = 0, size = 10) => data(apiClient.get('/me/notifications', { params: { page, size } })),
-  getUnreadCount: async () => (await data(apiClient.get('/me/notifications/unread-count')))?.unreadCount ?? 0,
-  markAsRead: (id) => data(apiClient.put(`/me/notifications/${id}/read`)),
-  markAllAsRead: () => data(apiClient.put('/me/notifications/read-all')),
+  /** { items, page, size, totalItems, totalPages }, newest first. */
+  getMine: (page = 0, size = 10) => apiV2.get('/me/notifications', { params: { page, size } }),
+  getUnreadCount: async () => (await apiV2.get('/me/notifications/unread-count'))?.unreadCount ?? 0,
+  markAsRead: (id) => apiV2.patch(`/me/notifications/${id}`, { read: true }),
+  /** { updatedCount } */
+  markAllAsRead: () => apiV2.post('/me/notifications/actions/mark-all-read'),
 };
 
 export default notificationApi;

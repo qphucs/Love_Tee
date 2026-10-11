@@ -101,6 +101,10 @@ const MilestoneFormModal = ({ open, milestone, readOnly = false, onClose, onSave
       )}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="sm:col-span-2">
+          <span className="block text-sm font-medium text-gray-700 mb-1">Mã cột mốc</span>
+          <p className="font-mono text-sm text-gray-900">{milestone?.milestoneCode || 'Tự sinh khi lưu (CM + số)'}</p>
+        </div>
+        <div className="sm:col-span-2">
           <label htmlFor="milestoneName" className="block text-sm font-medium text-gray-700 mb-1">Tên cột mốc</label>
           <input id="milestoneName" value={form.milestoneName} maxLength={100} disabled={readOnly}
             onChange={(event) => set('milestoneName')(event.target.value)} className={fieldClass} placeholder="VD: 1 năm yêu nhau" />

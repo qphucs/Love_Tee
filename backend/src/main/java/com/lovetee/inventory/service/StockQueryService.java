@@ -60,18 +60,19 @@ public class StockQueryService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm #" + variantId));
     }
 
-    /** Stock history, newest first. Admin without storeId: every store. */
+    /** Stock history, newest first. Admin without storeId: every store. type adjust_down = stocktakes that lowered the stock. */
     public PageResponse<MovementRow> movements(AuthenticatedUser user, Integer storeId, Integer variantId, Long productId,
                                                String keyword, String type, LocalDate fromDate, LocalDate toDate,
                                                Integer actorId, int page, int size) {
-        if (type != null && !type.isBlank() && StockMovementType.fromCode(type.trim()).isEmpty()) {
+        if (type != null && !type.isBlank() && !StockHistoryQuery.ADJUST_DOWN.equals(type.trim())
+                && StockMovementType.fromCode(type.trim()).isEmpty()) {
             throw new BadRequestException("Loại biến động kho không hợp lệ: " + type);
         }
         if (fromDate != null && toDate != null && toDate.isBefore(fromDate)) {
             throw new BadRequestException("Ngày kết thúc phải sau ngày bắt đầu");
         }
         MovementCriteria criteria = new MovementCriteria(storeAccessService.storeFilterFor(user, storeId), variantId,
-                productId, keyword, type, fromDate, toDate, actorId);
+                productId, keyword, type == null ? null : type.trim(), fromDate, toDate, actorId);
         int pageSize = Paging.size(size);
         int pageIndex = Paging.page(page);
         List<MovementRow> rows = historyQuery.searchMovements(criteria, pageIndex * pageSize, pageSize);

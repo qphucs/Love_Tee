@@ -739,6 +739,7 @@
           "desc": "Các mốc kỷ niệm ngày yêu (100 ngày, 1 năm...) và phần thưởng.<br><br><b>Luồng hoạt động:</b> Khi mở trang Love Day, khi đồng hồ vượt mốc (check-milestones) và job mỗi 60 giây: cặp active có ngày yêu >= `required_days` được tạo `couple_milestone_rewards` (achieved, achieved_at = paired_at + required_days, nhận bù cả cột mốc tạo sau). Khi nhận: voucher (hạn 30 ngày từ lúc nhận, không quá ngày kết thúc voucher), điểm (`reward_points`) hoặc quà hiện vật shop trao. reward_type voucher bắt buộc voucher_id, points bắt buộc reward_points. Mỗi số ngày chỉ một cột mốc đang bật; cột mốc đã có cặp đạt thì không sửa số ngày / phần thưởng.",
           "columns": [
             { "name": "milestone_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "milestone_code", "type": "VARCHAR(5) — tính toán CM001", "uq": true },
             { "name": "milestone_name", "type": "NVARCHAR(100)", "notNull": true },
             { "name": "required_days", "type": "INT", "notNull": true },
             { "name": "reward_type", "type": "VARCHAR(20)", "notNull": true, "default": "'voucher'" },

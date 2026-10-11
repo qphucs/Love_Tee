@@ -14,8 +14,6 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class CreateStaffRequest {
 
-    private String staffCode;
-
     @NotBlank(message = "Họ và tên không được để trống")
     @Size(max = 100, message = "Họ và tên tối đa 100 ký tự")
     private String fullName;
@@ -28,8 +26,7 @@ public class CreateStaffRequest {
 
     private String positionName;
 
-    private String role; // 'staff' (default, needs storeId) or 'admin'
-
+    /** Required: an active store. The account is always created with the role staff; the code is generated. */
     private Integer storeId;
 
     @NotBlank(message = "Mật khẩu không được để trống")

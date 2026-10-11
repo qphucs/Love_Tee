@@ -1,6 +1,6 @@
 # Báo cáo: Admin CRUD — xoá mềm, mã tự sinh, phân trang server
 
-Đặc tả 3 giai đoạn. Nhánh `main`, **chưa commit**. Không chạy script nào lên `CouplesClothingDB_Reviewed` (chỉ đọc
+Đặc tả 3 giai đoạn. Nhánh `main`: giai đoạn 1 đã commit (`f3ab8e5`), giai đoạn 2 **chưa commit**. Không chạy script nào lên `CouplesClothingDB_Reviewed` (chỉ đọc
 INFORMATION_SCHEMA); mọi thử nghiệm chạy trên DB test. Không đụng module Yêu cầu Custom và Bảng phí custom.
 
 ## Hiện trạng trước khi làm (đối chiếu DB thật qua INFORMATION_SCHEMA, DB thật đã có migration 004)
@@ -24,7 +24,7 @@ INFORMATION_SCHEMA); mọi thử nghiệm chạy trên DB test. Không đụng m
 
 ---
 
-## Giai đoạn 1 — Danh mục, Sản phẩm, Kho hàng (xong, chờ xác nhận)
+## Giai đoạn 1 — Danh mục, Sản phẩm, Kho hàng (xong, đã xác nhận)
 
 ### Đã làm
 
@@ -128,3 +128,112 @@ giai đoạn 3.
 7. Còn mockData ở Tổng quan (giai đoạn 3). Trang Cài đặt là giao diện tĩnh, ngoài đặc tả.
 8. DB test mới: `LoveTee_AC_Fresh` (cài mới v5); `LoveTee_LD_Real` đã lên v5. Chờ xác nhận mới xoá (cùng danh sách DB test cũ).
    Backend test đang chạy ở 8081 (`LoveTee_AC_Fresh`), frontend 3000.
+
+---
+
+## Giai đoạn 2 — Khách hàng, Nhân viên, Voucher, Love Milestone (xong, chờ xác nhận)
+
+Đã áp dụng 3 quyết định sau giai đoạn 1: SKU Nam / Nữ có hậu tố `-NAM` / `-NU` (unisex không có), không trùng màu + size +
+giới tính; size / màu / giới tính khoá sau khi tạo (giá riêng, mã vạch, cân nặng, trạng thái vẫn sửa được); xuất huỷ chỉ admin,
+tab **Lịch sử kho** có thêm loại **"Điều chỉnh giảm"** (dòng kiểm kê làm giảm tồn) và lọc theo **người thực hiện** — admin
+chọn "Điều chỉnh giảm" + tên nhân viên là thấy mọi lần nhân viên đó kiểm kê làm giảm tồn.
+
+### Đã làm
+
+**Khách hàng** (`/admin/customers`, cùng component với `/staff/customers`)
+- Danh sách phân trang ở server: Mã, Họ tên, SĐT, Email, Online / Tại quầy, Số đơn, Tổng chi, Điểm, Trạng thái, Ngày tạo. Lọc
+  trạng thái + loại khách, tìm theo mã / tên / SĐT / email, sắp xếp mã, tên, ngày tạo, số đơn, tổng chi, điểm. Số đơn = hoá đơn
+  không huỷ / hoàn; tổng chi = hoá đơn completed + đã thanh toán.
+- Admin thêm khách tại quầy (không tạo tài khoản), mã `CUS` + 6 số tự sinh; sửa họ tên, SĐT, email, giới tính, ngày sinh. SĐT,
+  email không trùng (cả với email đăng nhập của tài khoản khác). Email của khách online là email đăng nhập → không sửa ở đây.
+  Điểm không sửa tay. Khoá / mở có hộp thoại xác nhận; khách bị khoá không đăng nhập được.
+- Drawer chi tiết: thông tin + ngày tạo / cập nhật, địa chỉ, voucher còn dùng được, cặp đôi (người ấy, ngày yêu, số ngày),
+  hoá đơn có phân trang.
+- Quyền staff giữ nguyên: chỉ sửa họ tên + SĐT, không khoá; số đơn / tổng chi / hoá đơn chỉ tính đơn online + hoá đơn cửa hàng
+  của mình. Tạo nhanh khách ở POS dùng lại cùng form.
+
+**Nhân viên** (`/admin/staff`)
+- Phân trang ở server, lọc trạng thái / chức vụ / cửa hàng, sắp xếp mã, tên, ngày tạo; thẻ số liệu tổng.
+- Tạo: mã `NV` + số tự sinh, luôn tạo tài khoản vai trò **staff**, cửa hàng bắt buộc và phải đang hoạt động. Sửa: họ tên, SĐT,
+  chức vụ, cửa hàng; email đăng nhập hiển thị chỉ đọc (gửi email khác → 400).
+- "Nghỉ việc" (có xác nhận): khoá tài khoản → không đăng nhập, không mở ca. Bị chặn khi nhân viên đang có ca mở (409) hoặc admin
+  tự khoá chính mình. "Làm lại" cần cửa hàng đang hoạt động.
+- Đặt lại mật khẩu (nhập 2 lần). Drawer chi tiết: thông tin, cửa hàng, ca đang mở, doanh số tại quầy (tổng + tháng này), các ca
+  gần đây có phân trang (giờ mở / đóng, tiền dự kiến / thực tế / chênh lệch, số hoá đơn, doanh thu).
+- Excel: tải file mẫu, nhập (bỏ qua cột mã, cửa hàng phải đang hoạt động, kiểm tra SĐT), xuất theo bộ lọc.
+
+**Voucher** (`/admin/vouchers`)
+- Mã: admin tự đặt (khách gõ mã, tự viết hoa) hoặc để trống → `VC000001`; không sửa được sau khi tạo (form hiện chỉ đọc).
+- Kiểm tra (FE + BE): ngày kết thúc sau ngày bắt đầu; giảm % từ 1–100 và **bắt buộc** mức giảm tối đa.
+- Voucher đã có lượt dùng hoặc đã cấp cho khách: chỉ gia hạn ngày kết thúc (không sớm hơn), tăng giới hạn lượt dùng, bật / tắt.
+  Đổi trường khác → 409 kèm danh sách trường bị khoá; form khoá sẵn các ô đó và ghi rõ lý do.
+- Danh sách phân trang ở server: lọc loại giảm, công khai, trạng thái, tình trạng (đang chạy / sắp diễn ra / hết hạn), chỉ cặp
+  đôi; sắp xếp mã, ngày bắt đầu / kết thúc, lượt dùng. Voucher đang là quà của cột mốc đang bật: không tắt được (hộp thoại báo
+  ngay).
+- Drawer chi tiết: thông số, đã cấp, số hoá đơn đã dùng, tổng tiền đã giảm (không tính hoá đơn huỷ / hoàn) + danh sách hoá
+  đơn đã dùng có phân trang.
+
+**Love Milestone** (`/admin/milestones`)
+- Mã `milestone_code` CM001 (cột tính toán PERSISTED + UNIQUE), hiện ở danh sách, form, chi tiết; tìm được theo mã.
+- Danh sách cột mốc phân trang ở server, lọc loại quà / trạng thái, sắp xếp số ngày / mã / tên. Tab Cặp đôi phân trang.
+- Drawer chi tiết cột mốc + các cặp đã đạt (phân trang, trạng thái nhận quà). Giữ nguyên luật Love Day: cột mốc đã có cặp đạt
+  không đổi số ngày / phần thưởng, chỉ đổi tên, mô tả, bật / tắt.
+
+**Khách hàng (shop)**: Ví voucher (`/me/vouchers`) và Thông báo phân trang ở server, dùng `<Pagination>` chung, page / size trên URL.
+
+### File thêm / sửa
+- Backend mới: `customer/entity/CustomerAddress`, `customer/repository/{CustomerAddressRepository, CustomerQuery}`,
+  `staff/StaffQuery`, `staff/dto/StaffDtos`, `voucher/dto/response/AdminVoucherDtos`, `voucher/repository/VoucherUsageQuery`;
+  test `staff/StaffServiceTest` (8), `voucher/service/AdminVoucherServiceTest` (9).
+- Backend sửa: `customer/{controller/CustomerController, dto/CustomerDtos, repository/CustomerProfileRepository,
+  service/CustomerManagementService}`, `staff/{StaffController, StaffService, dto/CreateStaffRequest, dto/UpdateStaffRequest}`,
+  `voucher/{controller/AdminVoucherController, controller/CustomerVoucherController, dto/request/VoucherUpsertRequest,
+  repository/CustomerVoucherRepository, service/AdminVoucherService}`, `couple/{entity/Milestone,
+  dto/response/AdminMilestoneResponse, repository/MilestoneRepository, service/AdminMilestoneService,
+  controller/AdminMilestoneController}`, `inventory/{repository/StockHistoryQuery, service/StockQueryService,
+  controller/StaffInventoryController}`, `common/response/PageResponse` (thêm `slice`).
+- Frontend mới: `hooks/usePaged.js`. Sửa: `components/customers/CustomerBoard.jsx`, `components/inventory/MovementTable.jsx`,
+  `pages/admin/{Customers, StaffManagement, Vouchers, CreateVoucherModal, LoveMilestone}.jsx`,
+  `pages/admin/milestone/{MilestoneCouplesModal, MilestoneFormModal}.jsx`, `pages/admin/product/ProductHistorySections.jsx`,
+  `pages/{MyVouchers, Notifications}.jsx`, `services/{adminApi, staffApi, storeApi, voucherApi}.js`.
+- CSDL / tài liệu: `database/migrations/005_admin_crud.sql` (mục 6: `milestones.milestone_code` + `UX_milestones_milestone_code`),
+  script cài mới v5, `.dbml`, `ERD_Love_Tee.html`, `migrations/README.md`, `database/README.md`, `README.md`,
+  `docs/api/LoveTee_API_Contract_v1.md` (mục 10.1, 15.7, 15.8, 17–20).
+
+### Kiểm thử
+
+| Hạng mục | Kết quả |
+|---|---|
+| `mvn test` | **191** test pass (174 + 17 mới) |
+| `npm run build` / oxlint | OK / 0 lỗi |
+| Migration 005 (có mục 6) | Chạy lại 2 lần trên `LoveTee_LD_Real` (DB mô phỏng DB thật): lần 2 không đổi gì; cấu trúc sau migration **giống hệt** DB cài mới bằng script v5 (`LoveTee_AC_Install`) |
+| E2E API giai đoạn 2 | **56/56** (chạy 2 lần): khách tại quầy mã CUS, trùng SĐT / email 400, staff chỉ sửa tên + SĐT và không khoá được, email đăng nhập không đổi, drawer + hoá đơn phân trang, lọc / sắp xếp tổng chi, khách bị khoá không đăng nhập; nhân viên mã NV + role staff, cần cửa hàng đang hoạt động, email khoá, đang mở ca không nghỉ việc được, nghỉ việc → không đăng nhập, làm lại, đặt lại mật khẩu, không tự khoá, ca + doanh số, file mẫu xlsx; voucher mã VC tự sinh / mã tự đặt viết hoa, % cần mức tối đa, ngày sai 400, mã không đổi, đặt đơn bằng voucher rồi: tên / giá trị khoá, không rút ngắn ngày / giảm giới hạn, gia hạn + tăng giới hạn OK, thống kê 1 hoá đơn / 20.000đ, bật tắt; cột mốc mã CM, đã đạt thì khoá số ngày, cặp đôi phân trang; ví voucher phân trang; lọc "Điều chỉnh giảm" theo pos1 |
+| E2E giai đoạn 1 chạy lại | **94/94** (không hồi quy) |
+| Bất biến kho | `stock_invariant.sql` 0 dòng |
+| Trình duyệt | admin: khách hàng (thêm khách tại quầy, sửa, khoá có xác nhận, drawer 4 phần), nhân viên (thêm, sửa, nghỉ việc, đặt lại mật khẩu, drawer ca), voucher (tạo mã tự sinh, form khoá trường khi đã dùng, drawer thống kê + hoá đơn), cột mốc (mã CM, drawer cặp đôi); staff pos1: khách hàng chỉ "Sửa tên / SĐT", tạo nhanh khách ở POS; khách: ví voucher, thông báo; F5 giữ trang / lọc; 375px không cuộn ngang (5 trang); console sạch |
+
+### Script SQL cần chạy (theo thứ tự)
+DB thật **đã chạy migration 005 của giai đoạn 1** thì chỉ cần chạy lại file này (idempotent, chỉ thêm mục 6
+`milestone_code`). Trên DB test trước, sau đó DB thật (đã **backup**):
+```bash
+sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -i database/migrations/005_admin_crud.sql
+sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -d CouplesClothingDB_Reviewed -i database/checks/stock_invariant.sql
+```
+Rồi build và khởi động lại backend. Cài mới: chỉ chạy `LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql` (v5). Seeder ở giai đoạn 3.
+
+### Tài khoản test (mật khẩu `123456`)
+Như giai đoạn 1: `admin@lovetee.com`, `manager@lovetee.com` (admin), `pos1@lovetee.com`, `pos2@lovetee.com` (staff),
+`cus1@gmail.com`, `cus2@gmail.com`. Dữ liệu `p2*@test.local`, `quay*@test.local` chỉ có trong DB test (do script E2E tạo).
+
+### Chưa làm / cần lưu ý ở giai đoạn 2
+1. Email của khách online không sửa ở admin (là email đăng nhập của khách). Email khách tại quầy sửa được.
+2. Tạo nhân viên luôn là vai trò staff (tài khoản admin không tạo ở trang này); đổi vai trò không có trên form.
+3. "Đã cấp" của voucher không tính bản ghi đã huỷ và bản ghi sinh ra do khách tự gõ mã công khai; còn khoá sửa thì xét mọi bản
+   ghi `customer_vouchers` (thận trọng: đã từng cấp là khoá).
+4. Voucher đã dùng / đã cấp khoá cả tên voucher (đặc tả chỉ cho gia hạn, tăng giới hạn, bật / tắt).
+5. Còn ở giai đoạn 3: ô tìm kiếm chung của đơn hàng (`/admin/invoices`, `/staff/invoices`, còn dùng `AdminPagination` cũ),
+   phân trang "Đơn của tôi", Tổng quan thật (bỏ mockData), seeder dữ liệu mẫu + `data_consistency.sql`. Trang Yêu cầu Custom
+   giữ nguyên.
+6. DB test chờ xác nhận mới xoá: `LoveTee_E2E_Fresh`, `LoveTee_E2E_Migrate`, `LoveTee_E2E_MigrateStop`, `LoveTee_E2E_Reward`,
+   `LoveTee_LD_E2E`, `LoveTee_LD_Real`, `LoveTee_RL_E2E`, `LoveTee_AC_Fresh`, `LoveTee_AC_Install` (mới). Backend test đang chạy
+   ở 8081 (`LoveTee_AC_Fresh`), frontend 3000.

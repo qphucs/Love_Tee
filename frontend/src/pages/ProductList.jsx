@@ -5,16 +5,18 @@ import ProductCard from '../components/ui/ProductCard';
 import Loading from '../components/shared/Loading';
 import ErrorState from '../components/shared/ErrorState';
 import EmptyState from '../components/shared/EmptyState';
-import { getCategories, getProducts } from '../services/productApi';
+import { getCategories, getProducts, PRODUCT_SORTS } from '../services/productApi';
 
 const PAGE_SIZE = 12;
 const SIZE_OPTIONS = ['S', 'M', 'L', 'XL', 'XXL', 'Free'];
+// values of API v2 (sort=field,direction); createdAt,desc is the default
 const SORT_OPTIONS = [
-  { value: 'newest', label: 'Mới nhất' },
-  { value: 'price_asc', label: 'Giá tăng dần' },
-  { value: 'price_desc', label: 'Giá giảm dần' },
-  { value: 'name_asc', label: 'Tên A-Z' },
+  { value: 'createdAt,desc', label: 'Mới nhất' },
+  { value: 'price,asc', label: 'Giá tăng dần' },
+  { value: 'price,desc', label: 'Giá giảm dần' },
+  { value: 'name,asc', label: 'Tên A-Z' },
 ];
+const DEFAULT_SORT = SORT_OPTIONS[0].value;
 // Filters kept in the URL so links like /products?keyword=hoodie work and survive reloads.
 const FILTER_KEYS = ['keyword', 'categoryId', 'size', 'minPrice', 'maxPrice', 'allowCustomization', 'sort', 'page'];
 
@@ -52,13 +54,14 @@ const ProductList = () => {
       const data = await getProducts({
         keyword: params.keyword,
         categoryId: params.categoryId,
-        size: params.size,
+        clothingSize: params.size,
         minPrice: params.minPrice,
         maxPrice: params.maxPrice,
         allowCustomization: params.allowCustomization,
-        sort: params.sort || 'newest',
+        // an old link (?sort=price_asc) falls back to the default instead of failing
+        sort: PRODUCT_SORTS.includes(params.sort) ? params.sort : DEFAULT_SORT,
         page: Number(params.page) || 0,
-        pageSize: PAGE_SIZE,
+        size: PAGE_SIZE,
       });
       setResult(data);
     } catch (err) {
@@ -228,8 +231,8 @@ const ProductList = () => {
 
             <div className="flex items-center gap-4">
               <select
-                value={filters.sort || 'newest'}
-                onChange={(event) => updateFilters({ sort: event.target.value === 'newest' ? '' : event.target.value })}
+                value={PRODUCT_SORTS.includes(filters.sort) ? filters.sort : DEFAULT_SORT}
+                onChange={(event) => updateFilters({ sort: event.target.value === DEFAULT_SORT ? '' : event.target.value })}
                 className="bg-white px-4 py-2 rounded-xl border border-gray-100 shadow-sm text-sm text-gray-600"
                 aria-label="Sắp xếp"
               >

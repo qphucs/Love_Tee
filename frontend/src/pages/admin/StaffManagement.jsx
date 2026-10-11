@@ -1,1381 +1,507 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
-  Users, UserCheck, UserX, UserPlus, Search, Download, Upload,
-  Plus, Eye, Edit3, Lock, Unlock, X, AlertCircle, CheckCircle2,
-  FileSpreadsheet, Building2, Mail, Phone, ShieldCheck, RefreshCw
+  Users, UserCheck, UserX, UserPlus, Search, Download, Upload, Plus, Eye, Edit3, Lock, Unlock, KeyRound,
+  FileSpreadsheet, Loader2,
 } from 'lucide-react';
 import staffApi from '../../services/staffApi';
 import { ROLE_LABELS } from '../../utils/constants';
+import Modal from '../../components/ui/Modal';
+import Notice from '../../components/admin/Notice';
+import ConfirmDialog from '../../components/admin/ConfirmDialog';
+import Drawer, { DetailGrid } from '../../components/admin/Drawer';
+import StatusBadge from '../../components/admin/StatusBadge';
+import Loading from '../../components/shared/Loading';
+import ErrorState from '../../components/shared/ErrorState';
+import MoneyText from '../../components/shared/MoneyText';
+import Pagination from '../../components/shared/Pagination';
+import SortHeader from '../../components/shared/SortHeader';
+import useListParams, { useDebouncedSearch } from '../../hooks/useListParams';
+import usePaged from '../../hooks/usePaged';
+import { formatDateTime } from '../../utils/formatDate';
 
+const PHONE = /^0\d{9}$/;
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const EMPTY = { fullName: '', email: '', phone: '', positionName: 'Nhân viên bán hàng', storeId: '', password: '', confirmPassword: '' };
+const selectClass = 'bg-white border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-200';
+// Spring sort fields of the staff list
+const SORT_FIELDS = { code: 'staffCode', name: 'fullName', createdAt: 'createdAt' };
+
+/** Add (account role staff, active store, password) or edit (name, phone, position, store; the email is fixed). */
+const StaffFormModal = ({ staff, stores, positions, onClose, onSaved }) => {
+  const [form, setForm] = useState(staff
+    ? { ...EMPTY, fullName: staff.fullName, email: staff.email || '', phone: staff.phone || '', positionName: staff.positionName || '', storeId: staff.storeId ? String(staff.storeId) : '' }
+    : EMPTY);
+  const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false);
+  const set = (field) => (event) => {
+    setForm((current) => ({ ...current, [field]: event.target.value }));
+    setErrors((current) => ({ ...current, [field]: undefined, form: undefined }));
+  };
+  const isAdminProfile = staff?.role === 'admin';
+
+  const save = async () => {
+    const found = {};
+    if (!form.fullName.trim()) found.fullName = 'Vui lòng nhập họ tên';
+    if (!staff && !EMAIL.test(form.email.trim())) found.email = 'Email không đúng định dạng';
+    if (form.phone && !PHONE.test(form.phone.trim())) found.phone = 'Số điện thoại gồm 10 chữ số, bắt đầu bằng 0';
+    if (!form.storeId && !isAdminProfile) found.storeId = 'Vui lòng chọn cửa hàng đang hoạt động';
+    if (!staff) {
+      if (form.password.length < 6) found.password = 'Mật khẩu tối thiểu 6 ký tự';
+      if (form.password !== form.confirmPassword) found.confirmPassword = 'Mật khẩu xác nhận không khớp';
+    }
+    setErrors(found);
+    if (Object.keys(found).length) return;
+    setSaving(true);
+    try {
+      const payload = { fullName: form.fullName.trim(), phone: form.phone.trim() || null, positionName: form.positionName.trim() || null,
+        storeId: form.storeId ? Number(form.storeId) : null };
+      const response = staff
+        ? await staffApi.updateStaff(staff.staffId, payload)
+        : await staffApi.createStaff({ ...payload, email: form.email.trim().toLowerCase(), password: form.password, confirmPassword: form.confirmPassword });
+      onSaved(response.message || 'Đã lưu nhân viên', response.data);
+    } catch (err) {
+      setErrors({ form: err.message });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal open size="md" onClose={onClose} closeDisabled={saving} title={staff ? `Sửa nhân viên ${staff.staffCode}` : 'Thêm nhân viên mới'}
+      footer={(
+        <>
+          <button type="button" onClick={onClose} disabled={saving} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Hủy</button>
+          <button type="button" onClick={save} disabled={saving} className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-medium inline-flex items-center gap-2 disabled:opacity-60">
+            {saving && <Loader2 className="w-4 h-4 animate-spin" />} Lưu
+          </button>
+        </>
+      )}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+        {errors.form && <p className="sm:col-span-2 text-red-600 bg-red-50 rounded-lg p-2">{errors.form}</p>}
+        <div><span className="block text-gray-700 mb-1">Mã nhân viên</span><p className="font-mono py-2">{staff?.staffCode || 'Tự sinh khi lưu (NV + số)'}</p></div>
+        <div><span className="block text-gray-700 mb-1">Vai trò</span><p className="py-2">{staff ? ROLE_LABELS[staff.role] || staff.role : ROLE_LABELS.staff}</p></div>
+        <label className="block"><span className="text-gray-700">Họ và tên *</span>
+          <input value={form.fullName} maxLength={100} onChange={set('fullName')} className="input-field py-2 mt-1" />
+          {errors.fullName && <span className="text-xs text-red-600">{errors.fullName}</span>}</label>
+        <label className="block"><span className="text-gray-700">Email đăng nhập *</span>
+          <input type="email" value={form.email} maxLength={255} onChange={set('email')} disabled={Boolean(staff)} className="input-field py-2 mt-1 disabled:bg-gray-50 disabled:text-gray-500" />
+          {staff && <span className="text-xs text-gray-500">Không sửa được sau khi tạo.</span>}
+          {errors.email && <span className="text-xs text-red-600">{errors.email}</span>}</label>
+        <label className="block"><span className="text-gray-700">Số điện thoại</span>
+          <input value={form.phone} inputMode="tel" maxLength={10} onChange={(event) => set('phone')({ target: { value: event.target.value.replace(/\D/g, '') } })} className="input-field py-2 mt-1 font-mono" />
+          {errors.phone && <span className="text-xs text-red-600">{errors.phone}</span>}</label>
+        <label className="block"><span className="text-gray-700">Chức vụ</span>
+          <input value={form.positionName} list="staff-positions" maxLength={100} onChange={set('positionName')} className="input-field py-2 mt-1" />
+          <datalist id="staff-positions">{positions.map((position) => <option key={position} value={position} />)}</datalist></label>
+        <label className="block sm:col-span-2"><span className="text-gray-700">Cửa hàng làm việc {isAdminProfile ? '' : '*'}</span>
+          <select value={form.storeId} onChange={set('storeId')} className="input-field py-2 mt-1">
+            <option value="">-- Chọn cửa hàng đang hoạt động --</option>
+            {stores.filter((store) => store.isActive && !store.isWarehouse).map((store) => <option key={store.storeId} value={store.storeId}>{store.storeName} ({store.storeCode})</option>)}
+          </select>
+          {errors.storeId && <span className="text-xs text-red-600">{errors.storeId}</span>}</label>
+        {!staff && (
+          <>
+            <label className="block"><span className="text-gray-700">Mật khẩu *</span>
+              <input type="password" autoComplete="new-password" value={form.password} onChange={set('password')} className="input-field py-2 mt-1" />
+              {errors.password && <span className="text-xs text-red-600">{errors.password}</span>}</label>
+            <label className="block"><span className="text-gray-700">Nhập lại mật khẩu *</span>
+              <input type="password" autoComplete="new-password" value={form.confirmPassword} onChange={set('confirmPassword')} className="input-field py-2 mt-1" />
+              {errors.confirmPassword && <span className="text-xs text-red-600">{errors.confirmPassword}</span>}</label>
+            <p className="sm:col-span-2 text-xs text-gray-500">Tạo nhân viên sẽ tạo tài khoản vai trò nhân viên bán hàng (staff) với email và mật khẩu này.</p>
+          </>
+        )}
+      </div>
+    </Modal>
+  );
+};
+
+/** The admin types the new password twice. */
+const ResetPasswordModal = ({ staff, onClose, onDone }) => {
+  const [form, setForm] = useState({ newPassword: '', confirmPassword: '' });
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const save = async () => {
+    if (form.newPassword.length < 6) { setError('Mật khẩu tối thiểu 6 ký tự'); return; }
+    if (form.newPassword !== form.confirmPassword) { setError('Mật khẩu xác nhận không khớp'); return; }
+    setSaving(true);
+    try {
+      await staffApi.resetPassword(staff.staffId, form);
+      onDone(`Đã đặt lại mật khẩu cho ${staff.fullName}`);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <Modal open size="sm" onClose={onClose} closeDisabled={saving} title={`Đặt lại mật khẩu ${staff.staffCode}`}
+      footer={(
+        <>
+          <button type="button" onClick={onClose} disabled={saving} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Hủy</button>
+          <button type="button" onClick={save} disabled={saving} className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-medium inline-flex items-center gap-2 disabled:opacity-60">
+            {saving && <Loader2 className="w-4 h-4 animate-spin" />} Đặt lại
+          </button>
+        </>
+      )}>
+      <div className="space-y-3 text-sm">
+        <p className="text-gray-600">{staff.fullName} · {staff.email}. Báo mật khẩu mới trực tiếp cho nhân viên.</p>
+        <input type="password" autoComplete="new-password" placeholder="Mật khẩu mới (≥ 6 ký tự)" value={form.newPassword}
+          onChange={(event) => { setForm((current) => ({ ...current, newPassword: event.target.value })); setError(''); }} className="input-field py-2" />
+        <input type="password" autoComplete="new-password" placeholder="Nhập lại mật khẩu mới" value={form.confirmPassword}
+          onChange={(event) => { setForm((current) => ({ ...current, confirmPassword: event.target.value })); setError(''); }} className="input-field py-2" />
+        {error && <p className="text-xs text-red-600">{error}</p>}
+      </div>
+    </Modal>
+  );
+};
+
+/** POS shifts of the staff member, page by page. */
+const ShiftList = ({ staffId }) => {
+  const { result, error, setPage, setSize } = usePaged((page, size) => staffApi.getShifts(staffId, { page, size }).then((response) => response.data), String(staffId));
+  if (error) return <ErrorState title="Không tải được ca bán hàng" message={error.message} />;
+  if (!result) return <Loading text="Đang tải ca..." />;
+  if (!result.items.length) return <p className="text-gray-500">Chưa có ca bán hàng.</p>;
+  return (
+    <div className="border border-gray-100 rounded-xl overflow-hidden">
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm min-w-[620px]">
+          <thead className="bg-gray-50 text-gray-500 text-left">
+            <tr><th className="px-3 py-2 font-medium">Ca</th><th className="px-3 py-2 font-medium">Mở / đóng</th><th className="px-3 py-2 font-medium text-right">Hoá đơn</th>
+              <th className="px-3 py-2 font-medium text-right">Doanh thu</th><th className="px-3 py-2 font-medium text-right">Tiền mặt dự kiến / thực tế</th></tr>
+          </thead>
+          <tbody className="divide-y divide-gray-50">
+            {result.items.map((shift) => (
+              <tr key={shift.shiftId}>
+                <td className="px-3 py-2">#{shift.shiftId}<p className="text-xs text-gray-500">{shift.storeName}</p></td>
+                <td className="px-3 py-2 text-xs text-gray-600">{formatDateTime(shift.openedAt, { seconds: false })}<br />{shift.closedAt ? formatDateTime(shift.closedAt, { seconds: false }) : <span className="text-emerald-600 font-medium">Đang mở</span>}</td>
+                <td className="px-3 py-2 text-right">{shift.invoiceCount}</td>
+                <td className="px-3 py-2 text-right"><MoneyText value={shift.revenue} /></td>
+                <td className="px-3 py-2 text-right text-xs">
+                  {shift.expectedCash == null ? '—' : <><MoneyText value={shift.expectedCash} /> / <MoneyText value={shift.actualCash} /></>}
+                  {shift.difference != null && Number(shift.difference) !== 0 && (
+                    <p className={Number(shift.difference) < 0 ? 'text-red-600' : 'text-amber-600'}>Lệch <MoneyText value={shift.difference} /></p>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <Pagination page={result.page} size={result.size} totalItems={result.totalItems} totalPages={result.totalPages} onPageChange={setPage} onSizeChange={setSize} />
+    </div>
+  );
+};
+
+/** Detail: information, store, POS sales and the recent shifts. */
+const StaffDrawer = ({ staffId, onClose, onEdit, onReset }) => {
+  const [detail, setDetail] = useState(null);
+  const [error, setError] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    staffApi.getStaffById(staffId).then((response) => { if (!cancelled) setDetail(response.data); }).catch((err) => { if (!cancelled) setError(err); });
+    return () => { cancelled = true; };
+  }, [staffId]);
+  const staff = detail?.staff;
+  return (
+    <Drawer open onClose={onClose} title={staff ? `${staff.staffCode} · ${staff.fullName}` : 'Nhân viên'}
+      badge={staff && <StatusBadge active={staff.isActive} activeText="Đang làm" inactiveText="Nghỉ việc" />}
+      actions={staff && (
+        <>
+          <button type="button" onClick={() => onEdit(staff)} className="px-3 py-1.5 rounded-lg border border-gray-200 text-sm inline-flex items-center gap-1 hover:bg-gray-50"><Edit3 className="w-4 h-4" /> Sửa</button>
+          <button type="button" onClick={() => onReset(staff)} className="px-3 py-1.5 rounded-lg border border-gray-200 text-sm inline-flex items-center gap-1 hover:bg-gray-50"><KeyRound className="w-4 h-4" /> Đặt lại mật khẩu</button>
+        </>
+      )}>
+      {error ? <ErrorState title="Không tải được nhân viên" message={error.message} /> : !detail ? <Loading text="Đang tải..." /> : (
+        <div className="space-y-6 text-sm">
+          <DetailGrid rows={[
+            ['Mã nhân viên', <span key="code" className="font-mono">{staff.staffCode}</span>],
+            ['Vai trò', ROLE_LABELS[staff.role] || staff.role],
+            ['Email đăng nhập', staff.email],
+            ['Số điện thoại', staff.phone],
+            ['Chức vụ', staff.positionName],
+            ['Cửa hàng', staff.storeName ? `${staff.storeName} (${staff.storeCode})` : '—'],
+            ['Tài khoản', staff.accountStatus === 'active' ? 'Đăng nhập được' : 'Đã khoá'],
+            ['Ngày tạo', formatDateTime(staff.createdAt, { seconds: false })],
+          ]} />
+          {detail.openShift && (
+            <p className="rounded-xl bg-emerald-50 text-emerald-700 p-3">Đang mở ca #{detail.openShift.shiftId} tại {detail.openShift.storeName} từ {formatDateTime(detail.openShift.openedAt, { seconds: false })}.</p>
+          )}
+          <section className="grid grid-cols-2 gap-3">
+            <div className="rounded-xl bg-gray-50 p-3"><p className="text-gray-500">Doanh số tại quầy (tháng này)</p><MoneyText value={detail.sales.monthRevenue} className="text-lg font-bold text-gray-900" /><p className="text-xs text-gray-500">{detail.sales.monthInvoiceCount} hoá đơn</p></div>
+            <div className="rounded-xl bg-gray-50 p-3"><p className="text-gray-500">Doanh số tại quầy (tất cả)</p><MoneyText value={detail.sales.revenue} className="text-lg font-bold text-gray-900" /><p className="text-xs text-gray-500">{detail.sales.invoiceCount} hoá đơn</p></div>
+          </section>
+          <section>
+            <h3 className="font-semibold text-gray-900 mb-2">Các ca gần đây</h3>
+            <ShiftList staffId={staffId} />
+          </section>
+        </div>
+      )}
+    </Drawer>
+  );
+};
+
+/**
+ * Staff management: KPIs, search (code, name, phone, email), filters, sort, server paging kept in the URL, Excel
+ * import / export. Creating a staff member creates their account (role staff) in an active store; "nghỉ việc" locks
+ * the account. Codes are generated; the sign-in email never changes; the admin can reset a password.
+ */
 const StaffManagement = () => {
-  // State: Data
-  const [staffList, setStaffList] = useState([]);
-  const [statistics, setStatistics] = useState({
-    totalStaff: 0,
-    activeStaff: 0,
-    inactiveStaff: 0,
-    newThisMonth: 0,
-  });
+  const { params, page, size, setParams, setPage, setSize } = useListParams({ keyword: '', status: '', position: '', storeId: '', sort: '' });
+  const applyKeyword = useCallback((keyword) => setParams({ keyword }), [setParams]);
+  const [keywordInput, setKeywordInput] = useDebouncedSearch(params.keyword, applyKeyword);
+  const [result, setResult] = useState(null);
+  const [statistics, setStatistics] = useState(null);
   const [positions, setPositions] = useState([]);
   const [stores, setStores] = useState([]);
-
-  // State: Pagination & Filters
-  const [pagination, setPagination] = useState({
-    page: 0,
-    size: 10,
-    totalPages: 0,
-    totalElements: 0,
-  });
-  const [searchKeyword, setSearchKeyword] = useState('');
-  const [filterStatus, setFilterStatus] = useState('');
-  const [filterPosition, setFilterPosition] = useState('');
-  const [filterStore, setFilterStore] = useState('');
-
-  // State: UI & Modals
-  const [loading, setLoading] = useState(false);
-  const [statsLoading, setStatsLoading] = useState(false);
-  const [selectedStaffIds, setSelectedStaffIds] = useState([]);
-  const [toast, setToast] = useState(null); // { type: 'success' | 'error', message: '' }
-
-  // Modals
-  const [isFormModalOpen, setIsFormModalOpen] = useState(false);
-  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
-  const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
-  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
-
-  const [currentStaff, setCurrentStaff] = useState(null); // For detail or edit
-  const [isEditing, setIsEditing] = useState(false);
-  const [statusConfirmTarget, setStatusConfirmTarget] = useState(null);
-
-  // Form State
-  const initialFormState = {
-    staffCode: '',
-    fullName: '',
-    email: '',
-    phone: '',
-    positionName: 'Nhân viên bán hàng',
-    role: 'staff',
-    storeId: '',
-    password: '',
-    confirmPassword: '',
-    isActive: true,
-  };
-  const [formData, setFormData] = useState(initialFormState);
-  const [formErrors, setFormErrors] = useState({});
-  const [formSubmitting, setFormSubmitting] = useState(false);
-
-  // Excel Import State
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [notice, setNotice] = useState(null);
+  const [form, setForm] = useState(null); // { staff? }
+  const [viewing, setViewing] = useState(null);
+  const [resetting, setResetting] = useState(null);
+  const [toggle, setToggle] = useState(null);
+  const [toggling, setToggling] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [importFile, setImportFile] = useState(null);
-  const [importLoading, setImportLoading] = useState(false);
   const [importResult, setImportResult] = useState(null);
+  const [importing, setImporting] = useState(false);
 
-  // Show toast helper
-  const showToast = (type, message) => {
-    setToast({ type, message });
-    setTimeout(() => setToast(null), 4000);
-  };
+  const query = useCallback(() => {
+    const [field, direction] = (params.sort || '').split(',');
+    return {
+      keyword: params.keyword || undefined,
+      status: params.status === '' ? undefined : params.status === 'active',
+      position: params.position || undefined,
+      storeId: params.storeId || undefined,
+      sort: SORT_FIELDS[field] ? `${SORT_FIELDS[field]},${direction || 'asc'}` : 'staffId,desc',
+      page,
+      size,
+    };
+  }, [params, page, size]);
 
-  // Fetch KPI Statistics
-  const fetchStatistics = async () => {
-    setStatsLoading(true);
-    try {
-      const res = await staffApi.getStatistics();
-      if (res && res.data) {
-        setStatistics(res.data);
-      }
-    } catch (err) {
-      console.error('Failed to load staff statistics:', err);
-    } finally {
-      setStatsLoading(false);
-    }
-  };
-
-  // Fetch Stores and Positions
-  const fetchMetadata = async () => {
-    try {
-      const [posRes, storeRes] = await Promise.all([
-        staffApi.getPositions(),
-        staffApi.getStores(),
-      ]);
-      if (posRes?.data) setPositions(posRes.data);
-      if (storeRes?.data) setStores(storeRes.data);
-    } catch (err) {
-      console.error('Failed to load stores or positions:', err);
-    }
-  };
-
-  // Fetch Staff List with pagination and filter
-  const fetchStaffList = useCallback(async () => {
+  const load = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
-      const params = {
-        page: pagination.page,
-        size: pagination.size,
-      };
-      if (searchKeyword.trim()) params.keyword = searchKeyword.trim();
-      if (filterStatus !== '') params.status = filterStatus === 'active';
-      if (filterPosition && filterPosition !== 'all') params.position = filterPosition;
-      if (filterStore && filterStore !== 'all') params.storeId = filterStore;
-
-      const res = await staffApi.getStaffList(params);
-      if (res && res.data) {
-        const pageData = res.data;
-        setStaffList(pageData.content || []);
-        setPagination((prev) => ({
-          ...prev,
-          totalPages: pageData.totalPages || 0,
-          totalElements: pageData.totalElements || 0,
-        }));
-      }
+      setResult((await staffApi.getStaffList(query())).data);
     } catch (err) {
-      console.error('Failed to load staff list:', err);
-      showToast('error', 'Không thể tải danh sách nhân viên. Vui lòng thử lại!');
+      setError(err);
     } finally {
       setLoading(false);
     }
-  }, [pagination.page, pagination.size, searchKeyword, filterStatus, filterPosition, filterStore]);
+  }, [query]);
 
-  // Initial load
-  useEffect(() => {
-    let active = true;
-    Promise.resolve().then(() => {
-      if (active) {
-        fetchStatistics();
-        fetchMetadata();
-      }
-    });
-    return () => {
-      active = false;
-    };
+  const loadMeta = useCallback(() => {
+    staffApi.getStatistics().then((response) => setStatistics(response.data)).catch(() => setStatistics(null));
+    staffApi.getPositions().then((response) => setPositions(response.data || [])).catch(() => setPositions([]));
+    staffApi.getStores(true).then((response) => setStores(response.data || [])).catch(() => setStores([]));
   }, []);
 
-  // Fetch staff on dependencies change
   useEffect(() => {
-    let active = true;
-    Promise.resolve().then(() => {
-      if (active) {
-        fetchStaffList();
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [fetchStaffList]);
+    load();
+  }, [load]);
 
-  // Debounced Search Handler
-  const [searchInput, setSearchInput] = useState('');
   useEffect(() => {
-    const handler = setTimeout(() => {
-      setSearchKeyword(searchInput);
-      setPagination((prev) => ({ ...prev, page: 0 }));
-    }, 400);
-    return () => clearTimeout(handler);
-  }, [searchInput]);
+    loadMeta();
+  }, [loadMeta]);
 
-  // Open Create Modal
-  const handleOpenCreateModal = () => {
-    setIsEditing(false);
-    setFormData(initialFormState);
-    setFormErrors({});
-    setIsFormModalOpen(true);
+  const refresh = (message) => {
+    setNotice({ type: 'success', text: message });
+    load();
+    loadMeta();
   };
 
-  // Open Edit Modal
-  const handleOpenEditModal = (staff) => {
-    setIsEditing(true);
-    setCurrentStaff(staff);
-    setFormData({
-      staffCode: staff.staffCode || '',
-      fullName: staff.fullName || '',
-      email: staff.email || '',
-      phone: staff.phone || '',
-      positionName: staff.positionName || 'Nhân viên bán hàng',
-      role: staff.role || 'staff',
-      storeId: staff.storeId ? String(staff.storeId) : '',
-      password: '',
-      confirmPassword: '',
-      isActive: staff.isActive ?? true,
-    });
-    setFormErrors({});
-    setIsFormModalOpen(true);
-  };
-
-  // Open Detail Modal
-  const handleOpenDetailModal = (staff) => {
-    setCurrentStaff(staff);
-    setIsDetailModalOpen(true);
-  };
-
-  // Open Status Confirm Modal
-  const handleOpenConfirmStatus = (staff) => {
-    setStatusConfirmTarget(staff);
-    setIsConfirmModalOpen(true);
-  };
-
-  // Execute Status Toggle (Lock / Unlock)
-  const handleConfirmToggleStatus = async () => {
-    if (!statusConfirmTarget) return;
+  const confirmToggle = async () => {
+    setToggling(true);
     try {
-      const nextStatus = !statusConfirmTarget.isActive;
-      await staffApi.updateStaffStatus(statusConfirmTarget.staffId, nextStatus);
-      showToast('success', `${nextStatus ? 'Mở khóa' : 'Ngừng hoạt động'} nhân viên ${statusConfirmTarget.fullName} thành công!`);
-      setIsConfirmModalOpen(false);
-      setStatusConfirmTarget(null);
-      fetchStaffList();
-      fetchStatistics();
+      await staffApi.updateStaffStatus(toggle.staffId, !toggle.isActive);
+      refresh(toggle.isActive ? `${toggle.fullName} đã chuyển sang nghỉ việc, tài khoản bị khoá.` : `${toggle.fullName} làm việc lại, tài khoản đã mở.`);
     } catch (err) {
-      console.error('Error toggling staff status:', err);
-      const msg = err.message || 'Có lỗi xảy ra khi đổi trạng thái nhân viên.';
-      showToast('error', msg);
-    }
-  };
-
-  // Validate form
-  const validateForm = () => {
-    const errors = {};
-    if (!formData.fullName.trim()) {
-      errors.fullName = 'Họ và tên không được để trống';
-    }
-    if (!formData.email.trim()) {
-      errors.email = 'Email không được để trống';
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
-      errors.email = 'Email không đúng định dạng';
-    }
-
-    if (formData.phone && !/^[0-9+() -]{8,15}$/.test(formData.phone.trim())) {
-      errors.phone = 'Số điện thoại không hợp lệ';
-    }
-    // a staff member sells and manages stock in one store
-    if ((formData.role || 'staff') === 'staff' && !formData.storeId) {
-      errors.storeId = 'Nhân viên cửa hàng phải thuộc một cửa hàng';
-    }
-
-    if (!isEditing) {
-      if (!formData.password) {
-        errors.password = 'Vui lòng nhập mật khẩu';
-      } else if (formData.password.length < 6) {
-        errors.password = 'Mật khẩu tối thiểu 6 ký tự';
-      }
-      if (formData.password !== formData.confirmPassword) {
-        errors.confirmPassword = 'Mật khẩu xác nhận không khớp';
-      }
-    }
-
-    setFormErrors(errors);
-    return Object.keys(errors).length === 0;
-  };
-
-  // Submit Create or Edit Form
-  const handleFormSubmit = async (e) => {
-    e.preventDefault();
-    if (!validateForm()) return;
-
-    setFormSubmitting(true);
-    try {
-      const payload = {
-        fullName: formData.fullName.trim(),
-        email: formData.email.trim(),
-        phone: formData.phone.trim() || null,
-        positionName: formData.positionName || null,
-        role: formData.role || 'staff',
-        storeId: formData.storeId ? parseInt(formData.storeId, 10) : null,
-        isActive: formData.isActive,
-      };
-
-      if (!isEditing) {
-        payload.staffCode = formData.staffCode.trim() || null;
-        payload.password = formData.password;
-        payload.confirmPassword = formData.confirmPassword;
-        await staffApi.createStaff(payload);
-        showToast('success', 'Thêm nhân viên mới thành công!');
-      } else {
-        await staffApi.updateStaff(currentStaff.staffId, payload);
-        showToast('success', 'Cập nhật thông tin nhân viên thành công!');
-      }
-
-      setIsFormModalOpen(false);
-      fetchStaffList();
-      fetchStatistics();
-      fetchMetadata();
-    } catch (err) {
-      console.error('Error submitting staff form:', err);
-      const msg = err.message || 'Thao tác không thành công!';
-      showToast('error', msg);
+      setNotice({ type: 'error', text: err.message });
     } finally {
-      setFormSubmitting(false);
+      setToggling(false);
+      setToggle(null);
     }
   };
 
-  // Export to Excel
-  const handleExportExcel = async () => {
-    try {
-      const params = {};
-      if (searchKeyword.trim()) params.keyword = searchKeyword.trim();
-      if (filterStatus !== '') params.status = filterStatus === 'active';
-      if (filterPosition && filterPosition !== 'all') params.position = filterPosition;
-      if (filterStore && filterStore !== 'all') params.storeId = filterStore;
-
-      showToast('success', 'Đang tải file Excel về máy...');
-      await staffApi.exportExcel(params);
-    } catch (err) {
-      console.error('Export Excel failed:', err);
-      showToast('error', 'Xuất file Excel thất bại. Vui lòng kiểm tra lại!');
-    }
-  };
-
-  // Handle Excel Import
-  const handleImportSubmit = async (e) => {
-    e.preventDefault();
-    if (!importFile) {
-      showToast('error', 'Vui lòng chọn file Excel .xlsx để nhập!');
-      return;
-    }
-
-    setImportLoading(true);
+  const runImport = async () => {
+    if (!importFile) return;
+    setImporting(true);
     setImportResult(null);
     try {
-      const res = await staffApi.importExcel(importFile);
-      if (res && res.data) {
-        setImportResult(res.data);
-        if (res.data.successCount > 0) {
-          showToast('success', `Đã nhập thành công ${res.data.successCount} nhân viên!`);
-          fetchStaffList();
-          fetchStatistics();
-          fetchMetadata();
-        } else {
-          showToast('error', 'Không thể nhập nhân viên nào do dữ liệu lỗi.');
-        }
-      }
+      const response = await staffApi.importExcel(importFile);
+      setImportResult(response.data);
+      if (response.data.successCount > 0) refresh(`Đã nhập ${response.data.successCount} nhân viên.`);
     } catch (err) {
-      console.error('Import Excel failed:', err);
-      const msg = err.message || 'Lỗi xử lý file Excel!';
-      showToast('error', msg);
+      setImportResult({ error: err.message });
     } finally {
-      setImportLoading(false);
+      setImporting(false);
     }
   };
 
-  // Helper download sample Excel template
-  const handleDownloadSampleTemplate = () => {
-    // CSV fallback with BOM for immediate download without extra request
-    const csvContent = '\uFEFFMã NV,Họ và tên,Email,Số điện thoại,Chức vụ,Mã cửa hàng,Mật khẩu,Vai trò\n' +
-      'NV101,Nguyễn Văn Mẫu,mau.nguyen@lovetee.com,0987654321,Nhân viên bán hàng,ST-HN-01,123456,staff\n' +
-      'NV102,Trần Thị Hoa,hoa.tran@lovetee.com,0987654322,Thu ngân,ST-HN-01,123456,staff';
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', 'mau_nhap_nhan_vien.csv');
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-  };
-
-  // Select all checkbox
-  const isAllSelected = useMemo(() => {
-    if (staffList.length === 0) return false;
-    return staffList.every((s) => selectedStaffIds.includes(s.staffId));
-  }, [staffList, selectedStaffIds]);
-
-  const handleToggleSelectAll = () => {
-    if (isAllSelected) {
-      setSelectedStaffIds([]);
-    } else {
-      setSelectedStaffIds(staffList.map((s) => s.staffId));
+  const exportExcel = async () => {
+    try {
+      const { keyword, status, position, storeId } = query();
+      await staffApi.exportExcel({ keyword, status, position, storeId });
+    } catch (err) {
+      setNotice({ type: 'error', text: err.message });
     }
   };
 
-  const handleToggleSelectRow = (id) => {
-    setSelectedStaffIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  };
-
-  // KPI items configuration
   const kpis = [
-    {
-      title: 'Tổng nhân viên',
-      value: statistics.totalStaff,
-      icon: <Users className="w-6 h-6 text-blue-500" />,
-      bg: 'bg-blue-50',
-    },
-    {
-      title: 'Đang hoạt động',
-      value: statistics.activeStaff,
-      icon: <UserCheck className="w-6 h-6 text-green-500" />,
-      bg: 'bg-green-50',
-    },
-    {
-      title: 'Ngừng hoạt động',
-      value: statistics.inactiveStaff,
-      icon: <UserX className="w-6 h-6 text-gray-500" />,
-      bg: 'bg-gray-100',
-    },
-    {
-      title: 'Nhân viên mới tháng này',
-      value: statistics.newThisMonth,
-      icon: <UserPlus className="w-6 h-6 text-primary-500" />,
-      bg: 'bg-primary-50',
-    },
+    { title: 'Tổng nhân viên', value: statistics?.totalStaff, icon: <Users className="w-6 h-6 text-blue-500" />, bg: 'bg-blue-50' },
+    { title: 'Đang làm', value: statistics?.activeStaff, icon: <UserCheck className="w-6 h-6 text-green-500" />, bg: 'bg-green-50' },
+    { title: 'Nghỉ việc', value: statistics?.inactiveStaff, icon: <UserX className="w-6 h-6 text-gray-500" />, bg: 'bg-gray-100' },
+    { title: 'Mới tháng này', value: statistics?.newThisMonth, icon: <UserPlus className="w-6 h-6 text-pink-500" />, bg: 'bg-pink-50' },
   ];
+  const items = result?.items || [];
 
   return (
     <div className="space-y-6">
-      {/* Toast Alert */}
-      {toast && (
-        <div
-          className={`fixed top-4 right-4 z-50 flex items-center gap-3 px-5 py-3 rounded-2xl shadow-xl transition-all border ${
-            toast.type === 'success'
-              ? 'bg-green-50 border-green-200 text-green-800'
-              : 'bg-red-50 border-red-200 text-red-800'
-          }`}
-        >
-          {toast.type === 'success' ? (
-            <CheckCircle2 className="w-5 h-5 text-green-600 shrink-0" />
-          ) : (
-            <AlertCircle className="w-5 h-5 text-red-600 shrink-0" />
-          )}
-          <span className="text-sm font-medium">{toast.message}</span>
-        </div>
-      )}
-
-      {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h2 className="text-xl font-bold text-gray-900">Quản lý Nhân viên</h2>
-          <p className="text-sm text-gray-500 mt-1">
-            Quản lý thông tin, tài khoản và trạng thái làm việc của nhân viên.
-          </p>
+          <p className="text-sm text-gray-500 mt-1">Mã nhân viên tự sinh; nghỉ việc thì khoá tài khoản (không xoá).</p>
         </div>
-
-        {/* Action Buttons */}
         <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            onClick={() => {
-              setImportFile(null);
-              setImportResult(null);
-              setIsImportModalOpen(true);
-            }}
-            className="px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-xl text-sm font-medium flex items-center gap-2 hover:bg-gray-50 transition-colors shadow-sm"
-          >
+          <button type="button" onClick={() => { setImportFile(null); setImportResult(null); setImportOpen(true); }}
+            className="px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-xl text-sm font-medium flex items-center gap-2 hover:bg-gray-50 shadow-sm">
             <Upload className="w-4 h-4 text-gray-500" /> Nhập Excel
           </button>
-
-          <button
-            onClick={handleExportExcel}
-            className="px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-xl text-sm font-medium flex items-center gap-2 hover:bg-gray-50 transition-colors shadow-sm"
-          >
+          <button type="button" onClick={exportExcel} className="px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-xl text-sm font-medium flex items-center gap-2 hover:bg-gray-50 shadow-sm">
             <Download className="w-4 h-4 text-gray-500" /> Xuất Excel
           </button>
-
-          <button
-            onClick={handleOpenCreateModal}
-            className="px-4 py-2 bg-primary-600 text-white rounded-xl text-sm font-semibold flex items-center gap-2 hover:bg-primary-700 transition-colors shadow-sm shadow-primary-200"
-          >
+          <button type="button" onClick={() => setForm({})} className="px-4 py-2 bg-primary-600 text-white rounded-xl text-sm font-semibold flex items-center gap-2 hover:bg-primary-700 shadow-sm">
             <Plus className="w-4 h-4" /> Thêm nhân viên mới
           </button>
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {kpis.map((kpi, index) => (
-          <div
-            key={index}
-            className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex items-center justify-between transition-all hover:shadow-md"
-          >
-            <div>
-              <p className="text-sm font-medium text-gray-500 mb-1">{kpi.title}</p>
-              <h3 className="text-2xl font-bold text-gray-900">
-                {statsLoading ? '...' : kpi.value}
-              </h3>
-            </div>
-            <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${kpi.bg}`}>
-              {kpi.icon}
-            </div>
+      <Notice notice={notice} onClose={() => setNotice(null)} />
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {kpis.map((kpi) => (
+          <div key={kpi.title} className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 flex items-center justify-between">
+            <div><p className="text-sm font-medium text-gray-500 mb-1">{kpi.title}</p><h3 className="text-2xl font-bold text-gray-900">{kpi.value ?? '—'}</h3></div>
+            <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${kpi.bg}`}>{kpi.icon}</div>
           </div>
         ))}
       </div>
 
-      {/* Search & Filters */}
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex flex-col md:flex-row justify-between gap-4">
-        <div className="relative w-full md:w-96">
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 flex flex-col xl:flex-row gap-3">
+        <div className="relative flex-1">
           <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Tìm theo mã, tên, email, SĐT..."
-            className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-200 transition-all"
-          />
+          <input type="search" value={keywordInput} onChange={(event) => setKeywordInput(event.target.value)} placeholder="Mã, họ tên, SĐT, email..."
+            aria-label="Tìm nhân viên" className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-200" />
         </div>
-
-        <div className="flex flex-wrap gap-3">
-          {/* Position Filter */}
-          <select
-            value={filterPosition}
-            onChange={(e) => {
-              setFilterPosition(e.target.value);
-              setPagination((p) => ({ ...p, page: 0 }));
-            }}
-            className="bg-white border border-gray-200 rounded-xl px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-200 text-gray-700"
-          >
-            <option value="">Chức vụ (Tất cả)</option>
-            {positions.map((pos, idx) => (
-              <option key={idx} value={pos}>
-                {pos}
-              </option>
-            ))}
+        <div className="flex flex-wrap gap-2">
+          <select value={params.status} onChange={(event) => setParams({ status: event.target.value })} className={selectClass} aria-label="Trạng thái">
+            <option value="">Mọi trạng thái</option><option value="active">Đang làm</option><option value="inactive">Nghỉ việc</option>
           </select>
-
-          {/* Store Filter */}
-          <select
-            value={filterStore}
-            onChange={(e) => {
-              setFilterStore(e.target.value);
-              setPagination((p) => ({ ...p, page: 0 }));
-            }}
-            className="bg-white border border-gray-200 rounded-xl px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-200 text-gray-700"
-          >
-            <option value="">Cửa hàng (Tất cả)</option>
-            {stores.map((s) => (
-              <option key={s.storeId} value={s.storeId}>
-                {s.storeName}
-              </option>
-            ))}
+          <select value={params.position} onChange={(event) => setParams({ position: event.target.value })} className={selectClass} aria-label="Chức vụ">
+            <option value="">Mọi chức vụ</option>{positions.map((position) => <option key={position} value={position}>{position}</option>)}
           </select>
-
-          {/* Status Filter */}
-          <select
-            value={filterStatus}
-            onChange={(e) => {
-              setFilterStatus(e.target.value);
-              setPagination((p) => ({ ...p, page: 0 }));
-            }}
-            className="bg-white border border-gray-200 rounded-xl px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-200 text-gray-700"
-          >
-            <option value="">Trạng thái (Tất cả)</option>
-            <option value="active">Đang hoạt động</option>
-            <option value="inactive">Ngừng hoạt động</option>
+          <select value={params.storeId} onChange={(event) => setParams({ storeId: event.target.value })} className={selectClass} aria-label="Cửa hàng">
+            <option value="">Mọi cửa hàng</option>{stores.filter((store) => !store.isWarehouse).map((store) => <option key={store.storeId} value={store.storeId}>{store.storeName}{store.isActive ? '' : ' (ngừng)'}</option>)}
           </select>
-
-          {/* Reset button */}
-          {(searchInput || filterStatus || filterPosition || filterStore) && (
-            <button
-              onClick={() => {
-                setSearchInput('');
-                setSearchKeyword('');
-                setFilterStatus('');
-                setFilterPosition('');
-                setFilterStore('');
-                setPagination((p) => ({ ...p, page: 0 }));
-              }}
-              className="p-2 text-gray-400 hover:text-gray-700 border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors"
-              title="Đặt lại bộ lọc"
-            >
-              <RefreshCw className="w-4 h-4" />
-            </button>
-          )}
         </div>
       </div>
 
-      {/* Table */}
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm whitespace-nowrap">
-            <thead className="bg-primary-50 text-gray-600 font-medium">
-              <tr>
-                <th className="px-6 py-4 rounded-tl-2xl w-12">
-                  <input
-                    type="checkbox"
-                    checked={isAllSelected}
-                    onChange={handleToggleSelectAll}
-                    className="rounded text-primary-500 focus:ring-primary-500"
-                  />
-                </th>
-                <th className="px-6 py-4">Nhân viên</th>
-                <th className="px-6 py-4">Mã nhân viên</th>
-                <th className="px-6 py-4">Email / SĐT</th>
-                <th className="px-6 py-4">Chức vụ</th>
-                <th className="px-6 py-4">Cửa hàng</th>
-                <th className="px-6 py-4">Trạng thái</th>
-                <th className="px-6 py-4">Ngày tạo</th>
-                <th className="px-6 py-4 rounded-tr-2xl text-center">Hành động</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {loading ? (
+        {loading && !result ? <Loading text="Đang tải nhân viên..." /> : error ? (
+          <div className="p-4"><ErrorState title="Không tải được nhân viên" message={error.message} onRetry={load} /></div>
+        ) : items.length === 0 ? (
+          <p className="text-sm text-gray-500 text-center py-16">Không có nhân viên phù hợp.</p>
+        ) : (
+          <div className={`overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
+            <table className="w-full text-left text-sm whitespace-nowrap">
+              <thead className="bg-gray-50 text-gray-500">
                 <tr>
-                  <td colSpan="9" className="px-6 py-12 text-center text-gray-500">
-                    <div className="flex items-center justify-center gap-3">
-                      <div className="w-6 h-6 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
-                      <span>Đang tải danh sách nhân viên...</span>
-                    </div>
-                  </td>
+                  <SortHeader field="code" label="Mã" sort={params.sort} onSort={(sort) => setParams({ sort })} />
+                  <SortHeader field="name" label="Họ tên" sort={params.sort} onSort={(sort) => setParams({ sort })} />
+                  <th className="px-4 py-3 font-medium">Liên hệ</th>
+                  <th className="px-4 py-3 font-medium">Chức vụ / vai trò</th>
+                  <th className="px-4 py-3 font-medium">Cửa hàng</th>
+                  <th className="px-4 py-3 font-medium">Trạng thái</th>
+                  <SortHeader field="createdAt" label="Ngày tạo" sort={params.sort} onSort={(sort) => setParams({ sort })} first="desc" />
+                  <th className="px-4 py-3 font-medium text-right">Thao tác</th>
                 </tr>
-              ) : staffList.length === 0 ? (
-                <tr>
-                  <td colSpan="9" className="px-6 py-12 text-center text-gray-500">
-                    <div className="flex flex-col items-center justify-center gap-2">
-                      <Users className="w-10 h-10 text-gray-300" />
-                      <p className="text-gray-600 font-medium">Không tìm thấy nhân viên nào</p>
-                      <p className="text-xs text-gray-400">
-                        Thử thay đổi từ khóa tìm kiếm hoặc đặt lại bộ lọc.
-                      </p>
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                staffList.map((staff) => (
-                  <tr key={staff.staffId} className="hover:bg-gray-50 transition-colors">
-                    <td className="px-6 py-4">
-                      <input
-                        type="checkbox"
-                        checked={selectedStaffIds.includes(staff.staffId)}
-                        onChange={() => handleToggleSelectRow(staff.staffId)}
-                        className="rounded text-primary-500 focus:ring-primary-500"
-                      />
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-primary-100 flex items-center justify-center text-primary-600 font-bold text-xs shrink-0">
-                          {staff.fullName ? staff.fullName.charAt(0).toUpperCase() : 'NV'}
-                        </div>
-                        <div>
-                          <span className="font-medium text-gray-900">{staff.fullName}</span>
-                          {staff.role && (
-                            <span className="ml-2 px-1.5 py-0.5 text-[10px] uppercase font-semibold bg-gray-100 text-gray-600 rounded">
-                              {ROLE_LABELS[staff.role] || staff.role}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className="font-semibold text-primary-700 bg-primary-50 px-2.5 py-1 rounded-lg text-xs">
-                        {staff.staffCode}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4">
-                      <p className="text-gray-900">{staff.email || '-'}</p>
-                      <p className="text-xs text-gray-500">{staff.phone || '-'}</p>
-                    </td>
-                    <td className="px-6 py-4 font-medium text-gray-700">
-                      {staff.positionName || 'Nhân viên'}
-                    </td>
-                    <td className="px-6 py-4 text-gray-600">
-                      {staff.storeName || (
-                        <span className="text-gray-400 italic">Toàn hệ thống</span>
-                      )}
-                    </td>
-                    <td className="px-6 py-4">
-                      <span
-                        className={`px-2.5 py-1 rounded-full text-xs font-semibold inline-flex items-center gap-1 ${
-                          staff.isActive
-                            ? 'bg-green-100 text-green-700'
-                            : 'bg-gray-100 text-gray-600'
-                        }`}
-                      >
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full ${
-                            staff.isActive ? 'bg-green-500' : 'bg-gray-400'
-                          }`}
-                        />
-                        {staff.isActive ? 'Đang hoạt động' : 'Ngừng hoạt động'}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 text-gray-500 text-xs">
-                      {staff.createdAt
-                        ? new Date(staff.createdAt).toLocaleDateString('vi-VN', {
-                            year: 'numeric',
-                            month: '2-digit',
-                            day: '2-digit',
-                          })
-                        : '-'}
-                    </td>
-                    <td className="px-6 py-4 text-center">
-                      <div className="flex justify-center gap-1.5 text-gray-400">
-                        <button
-                          onClick={() => handleOpenDetailModal(staff)}
-                          className="hover:text-primary-600 p-1.5 bg-white border border-gray-200 rounded-lg shadow-sm hover:border-primary-300 transition-colors"
-                          title="Xem chi tiết"
-                        >
-                          <Eye className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleOpenEditModal(staff)}
-                          className="hover:text-blue-600 p-1.5 bg-white border border-gray-200 rounded-lg shadow-sm hover:border-blue-300 transition-colors"
-                          title="Chỉnh sửa thông tin"
-                        >
-                          <Edit3 className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleOpenConfirmStatus(staff)}
-                          className={`p-1.5 bg-white border border-gray-200 rounded-lg shadow-sm transition-colors ${
-                            staff.isActive
-                              ? 'hover:text-red-600 hover:border-red-300'
-                              : 'hover:text-green-600 hover:border-green-300'
-                          }`}
-                          title={staff.isActive ? 'Ngừng hoạt động nhân viên' : 'Kích hoạt lại'}
-                        >
-                          {staff.isActive ? (
-                            <Lock className="w-4 h-4 text-red-500" />
-                          ) : (
-                            <Unlock className="w-4 h-4 text-green-600" />
-                          )}
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {items.map((staff) => (
+                  <tr key={staff.staffId} className={`hover:bg-gray-50 ${staff.isActive ? '' : 'bg-gray-50/60'}`}>
+                    <td className="px-4 py-3 font-mono text-xs">{staff.staffCode}</td>
+                    <td className="px-4 py-3"><button type="button" onClick={() => setViewing(staff.staffId)} className="font-medium text-gray-900 hover:text-primary-600">{staff.fullName}</button></td>
+                    <td className="px-4 py-3 text-xs text-gray-600"><p>{staff.email}</p><p className="font-mono">{staff.phone || '—'}</p></td>
+                    <td className="px-4 py-3 text-xs"><p>{staff.positionName || '—'}</p><p className="text-gray-500">{ROLE_LABELS[staff.role] || staff.role}</p></td>
+                    <td className="px-4 py-3 text-gray-600">{staff.storeName || '—'}</td>
+                    <td className="px-4 py-3"><StatusBadge active={staff.isActive} activeText="Đang làm" inactiveText="Nghỉ việc" /></td>
+                    <td className="px-4 py-3 text-xs text-gray-500">{formatDateTime(staff.createdAt, { seconds: false })}</td>
+                    <td className="px-4 py-3">
+                      <div className="flex justify-end gap-1 text-gray-400">
+                        <button type="button" onClick={() => setViewing(staff.staffId)} className="p-1.5 hover:text-primary-600" title="Chi tiết" aria-label={`Xem ${staff.fullName}`}><Eye className="w-4 h-4" /></button>
+                        <button type="button" onClick={() => setForm({ staff })} className="p-1.5 hover:text-primary-600" title="Sửa" aria-label={`Sửa ${staff.fullName}`}><Edit3 className="w-4 h-4" /></button>
+                        <button type="button" onClick={() => setResetting(staff)} className="p-1.5 hover:text-primary-600" title="Đặt lại mật khẩu" aria-label={`Đặt lại mật khẩu ${staff.fullName}`}><KeyRound className="w-4 h-4" /></button>
+                        <button type="button" onClick={() => setToggle(staff)} className={`p-1.5 ${staff.isActive ? 'hover:text-red-600' : 'hover:text-green-600'}`}
+                          title={staff.isActive ? 'Chuyển nghỉ việc' : 'Làm việc lại'} aria-label={staff.isActive ? `Cho ${staff.fullName} nghỉ việc` : `Mở lại ${staff.fullName}`}>
+                          {staff.isActive ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />}
                         </button>
                       </div>
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Pagination Footer */}
-        <div className="p-4 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between text-sm text-gray-500 bg-gray-50/50 gap-4">
-          <p>
-            Hiển thị{' '}
-            <span className="font-semibold text-gray-700">
-              {pagination.totalElements > 0 ? pagination.page * pagination.size + 1 : 0}
-            </span>{' '}
-            -{' '}
-            <span className="font-semibold text-gray-700">
-              {Math.min((pagination.page + 1) * pagination.size, pagination.totalElements)}
-            </span>{' '}
-            của <span className="font-semibold text-gray-700">{pagination.totalElements}</span>{' '}
-            nhân viên
-          </p>
-
-          <div className="flex items-center gap-1">
-            <button
-              disabled={pagination.page === 0}
-              onClick={() => setPagination((p) => ({ ...p, page: p.page - 1 }))}
-              className="px-3 py-1 border border-gray-200 rounded-lg bg-white hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-            >
-              Trước
-            </button>
-
-            {Array.from({ length: pagination.totalPages }, (_, i) => i)
-              .filter((i) => {
-                // Hiển thị các trang gần trang hiện tại
-                return (
-                  i === 0 ||
-                  i === pagination.totalPages - 1 ||
-                  Math.abs(i - pagination.page) <= 1
-                );
-              })
-              .map((pageNum, idx, arr) => {
-                const prev = arr[idx - 1];
-                const showEllipsis = prev !== undefined && pageNum - prev > 1;
-
-                return (
-                  <div key={pageNum} className="flex items-center">
-                    {showEllipsis && <span className="px-2 text-gray-400">...</span>}
-                    <button
-                      onClick={() => setPagination((p) => ({ ...p, page: pageNum }))}
-                      className={`px-3 py-1 rounded-lg text-sm font-medium transition-colors ${
-                        pagination.page === pageNum
-                          ? 'bg-primary-600 text-white shadow-sm'
-                          : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
-                      }`}
-                    >
-                      {pageNum + 1}
-                    </button>
-                  </div>
-                );
-              })}
-
-            <button
-              disabled={
-                pagination.totalPages === 0 || pagination.page >= pagination.totalPages - 1
-              }
-              onClick={() => setPagination((p) => ({ ...p, page: p.page + 1 }))}
-              className="px-3 py-1 border border-gray-200 rounded-lg bg-white hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-            >
-              Sau
-            </button>
+                ))}
+              </tbody>
+            </table>
           </div>
-        </div>
+        )}
+        {result && !error && <Pagination page={result.page} size={result.size} totalItems={result.totalItems} totalPages={result.totalPages} onPageChange={setPage} onSizeChange={setSize} />}
       </div>
 
-      {/* ================= MODAL: CREATE / EDIT STAFF ================= */}
-      {isFormModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl shadow-2xl border border-gray-100 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-            {/* Modal Header */}
-            <div className="p-6 border-b border-gray-100 flex items-center justify-between sticky top-0 bg-white z-10">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-primary-50 flex items-center justify-center text-primary-600">
-                  {isEditing ? <Edit3 className="w-5 h-5" /> : <UserPlus className="w-5 h-5" />}
-                </div>
-                <div>
-                  <h3 className="text-lg font-bold text-gray-900">
-                    {isEditing ? 'Chỉnh sửa thông tin nhân viên' : 'Thêm nhân viên mới'}
-                  </h3>
-                  <p className="text-xs text-gray-500">
-                    {isEditing
-                      ? `Cập nhật thông tin cho mã NV: ${formData.staffCode}`
-                      : 'Tạo tài khoản và hồ sơ nhân viên trong hệ thống LoveTee'}
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setIsFormModalOpen(false)}
-                className="p-2 text-gray-400 hover:text-gray-600 rounded-xl hover:bg-gray-100 transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Modal Body */}
-            <form onSubmit={handleFormSubmit} className="p-6 space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Staff Code */}
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">
-                    Mã nhân viên {isEditing ? '' : '(Tùy chọn)'}
-                  </label>
-                  <input
-                    type="text"
-                    disabled={isEditing}
-                    value={formData.staffCode}
-                    onChange={(e) => setFormData({ ...formData, staffCode: e.target.value })}
-                    placeholder={isEditing ? '' : 'Tự động tạo (ví dụ: NV003)'}
-                    className="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-200 bg-gray-50/50 disabled:bg-gray-100 disabled:text-gray-500"
-                  />
-                  {!isEditing && (
-                    <p className="text-[11px] text-gray-400 mt-1">Để trống để hệ thống tự sinh mã NV</p>
-                  )}
-                </div>
-
-                {/* Full Name */}
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">
-                    Họ và tên <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.fullName}
-                    onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-                    placeholder="Nguyễn Văn A"
-                    className={`w-full px-4 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2 focus:ring-primary-200 ${
-                      formErrors.fullName ? 'border-red-400 bg-red-50/20' : 'border-gray-200'
-                    }`}
-                  />
-                  {formErrors.fullName && (
-                    <p className="text-xs text-red-500 mt-1">{formErrors.fullName}</p>
-                  )}
-                </div>
-
-                {/* Email */}
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">
-                    Email tài khoản <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="email"
-                    value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    placeholder="nhanvien@lovetee.com"
-                    className={`w-full px-4 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2 focus:ring-primary-200 ${
-                      formErrors.email ? 'border-red-400 bg-red-50/20' : 'border-gray-200'
-                    }`}
-                  />
-                  {formErrors.email && (
-                    <p className="text-xs text-red-500 mt-1">{formErrors.email}</p>
-                  )}
-                </div>
-
-                {/* Phone */}
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">
-                    Số điện thoại
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.phone}
-                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    placeholder="0912345678"
-                    className={`w-full px-4 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2 focus:ring-primary-200 ${
-                      formErrors.phone ? 'border-red-400 bg-red-50/20' : 'border-gray-200'
-                    }`}
-                  />
-                  {formErrors.phone && (
-                    <p className="text-xs text-red-500 mt-1">{formErrors.phone}</p>
-                  )}
-                </div>
-
-                {/* Position Name */}
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">
-                    Chức danh / Vị trí
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.positionName}
-                    onChange={(e) => setFormData({ ...formData, positionName: e.target.value })}
-                    placeholder="Nhân viên bán hàng, Thu ngân..."
-                    className="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-200"
-                  />
-                </div>
-
-                {/* Store Select */}
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">
-                    Cửa hàng làm việc
-                  </label>
-                  <select
-                    value={formData.storeId}
-                    onChange={(e) => setFormData({ ...formData, storeId: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-200 text-gray-700"
-                  >
-                    <option value="">{formData.role === 'admin' ? 'Toàn hệ thống (không gắn cửa hàng)' : 'Chọn cửa hàng'}</option>
-                    {stores.map((s) => (
-                      <option key={s.storeId} value={s.storeId}>
-                        {s.storeName} ({s.storeCode})
-                      </option>
-                    ))}
-                  </select>
-                  {formErrors.storeId && <p className="text-xs text-red-600 mt-1">{formErrors.storeId}</p>}
-                </div>
-
-                {/* System Role */}
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">
-                    Vai trò phân quyền
-                  </label>
-                  <select
-                    value={formData.role}
-                    onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-200 text-gray-700"
-                  >
-                    <option value="staff">Nhân viên cửa hàng (staff)</option>
-                    <option value="admin">Quản trị viên (admin)</option>
-                  </select>
-                </div>
-
-                {/* Working Status */}
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">
-                    Trạng thái làm việc
-                  </label>
-                  <select
-                    value={formData.isActive ? 'true' : 'false'}
-                    onChange={(e) =>
-                      setFormData({ ...formData, isActive: e.target.value === 'true' })
-                    }
-                    className="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-200 text-gray-700"
-                  >
-                    <option value="true">Đang hoạt động</option>
-                    <option value="false">Ngừng hoạt động / Khóa</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Password section only on CREATE */}
-              {!isEditing && (
-                <div className="pt-2 border-t border-gray-100">
-                  <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider mb-3">
-                    Mật khẩu đăng nhập
-                  </h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-semibold text-gray-700 mb-1">
-                        Mật khẩu <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="password"
-                        value={formData.password}
-                        onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                        placeholder="Tối thiểu 6 ký tự"
-                        className={`w-full px-4 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2 focus:ring-primary-200 ${
-                          formErrors.password ? 'border-red-400 bg-red-50/20' : 'border-gray-200'
-                        }`}
-                      />
-                      {formErrors.password && (
-                        <p className="text-xs text-red-500 mt-1">{formErrors.password}</p>
-                      )}
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-gray-700 mb-1">
-                        Xác nhận mật khẩu <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="password"
-                        value={formData.confirmPassword}
-                        onChange={(e) =>
-                          setFormData({ ...formData, confirmPassword: e.target.value })
-                        }
-                        placeholder="Nhập lại mật khẩu"
-                        className={`w-full px-4 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2 focus:ring-primary-200 ${
-                          formErrors.confirmPassword
-                            ? 'border-red-400 bg-red-50/20'
-                            : 'border-gray-200'
-                        }`}
-                      />
-                      {formErrors.confirmPassword && (
-                        <p className="text-xs text-red-500 mt-1">{formErrors.confirmPassword}</p>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Action Buttons */}
-              <div className="pt-4 border-t border-gray-100 flex items-center justify-end gap-3">
-                <button
-                  type="button"
-                  disabled={formSubmitting}
-                  onClick={() => setIsFormModalOpen(false)}
-                  className="px-5 py-2.5 rounded-xl border border-gray-200 text-gray-600 text-sm font-medium hover:bg-gray-50 transition-colors"
-                >
-                  Hủy bỏ
-                </button>
-                <button
-                  type="submit"
-                  disabled={formSubmitting}
-                  className="px-6 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold shadow-sm transition-colors disabled:opacity-50 flex items-center gap-2"
-                >
-                  {formSubmitting && (
-                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  )}
-                  {isEditing ? 'Lưu thay đổi' : 'Xác nhận tạo'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+      {form && (
+        <StaffFormModal staff={form.staff} stores={stores} positions={positions} onClose={() => setForm(null)}
+          onSaved={(message) => { setForm(null); refresh(message); }} />
       )}
-
-      {/* ================= MODAL: DETAIL ================= */}
-      {isDetailModalOpen && currentStaff && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl shadow-2xl border border-gray-100 w-full max-w-lg overflow-hidden">
-            {/* Modal Header */}
-            <div className="p-6 bg-gradient-to-r from-primary-50 to-pink-50 border-b border-gray-100 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-white shadow-sm flex items-center justify-center text-primary-600 font-bold text-lg">
-                  {currentStaff.fullName ? currentStaff.fullName.charAt(0).toUpperCase() : 'NV'}
-                </div>
-                <div>
-                  <h3 className="text-lg font-bold text-gray-900">{currentStaff.fullName}</h3>
-                  <p className="text-xs text-primary-600 font-semibold">{currentStaff.staffCode}</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setIsDetailModalOpen(false)}
-                className="p-2 text-gray-400 hover:text-gray-600 rounded-xl hover:bg-white/80 transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Modal Body */}
-            <div className="p-6 space-y-4">
-              <div className="grid grid-cols-2 gap-4 text-sm">
-                <div className="bg-gray-50/80 p-3.5 rounded-2xl">
-                  <p className="text-xs text-gray-400 mb-1 flex items-center gap-1.5">
-                    <Mail className="w-3.5 h-3.5" /> Email
-                  </p>
-                  <p className="font-medium text-gray-900 break-all">{currentStaff.email || '-'}</p>
-                </div>
-
-                <div className="bg-gray-50/80 p-3.5 rounded-2xl">
-                  <p className="text-xs text-gray-400 mb-1 flex items-center gap-1.5">
-                    <Phone className="w-3.5 h-3.5" /> Số điện thoại
-                  </p>
-                  <p className="font-medium text-gray-900">{currentStaff.phone || '-'}</p>
-                </div>
-
-                <div className="bg-gray-50/80 p-3.5 rounded-2xl">
-                  <p className="text-xs text-gray-400 mb-1">Chức vụ</p>
-                  <p className="font-semibold text-gray-800">
-                    {currentStaff.positionName || 'Nhân viên'}
-                  </p>
-                </div>
-
-                <div className="bg-gray-50/80 p-3.5 rounded-2xl">
-                  <p className="text-xs text-gray-400 mb-1 flex items-center gap-1.5">
-                    <Building2 className="w-3.5 h-3.5" /> Cửa hàng
-                  </p>
-                  <p className="font-semibold text-gray-800">
-                    {currentStaff.storeName || 'Toàn hệ thống'}
-                  </p>
-                </div>
-
-                <div className="bg-gray-50/80 p-3.5 rounded-2xl">
-                  <p className="text-xs text-gray-400 mb-1 flex items-center gap-1.5">
-                    <ShieldCheck className="w-3.5 h-3.5" /> Vai trò tài khoản
-                  </p>
-                  <span className="inline-block px-2 py-0.5 rounded text-xs font-bold uppercase bg-primary-100 text-primary-700">
-                    {ROLE_LABELS[currentStaff.role] || currentStaff.role || ROLE_LABELS.staff}
-                  </span>
-                </div>
-
-                <div className="bg-gray-50/80 p-3.5 rounded-2xl">
-                  <p className="text-xs text-gray-400 mb-1">Trạng thái nhân viên</p>
-                  <span
-                    className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold ${
-                      currentStaff.isActive
-                        ? 'bg-green-100 text-green-700'
-                        : 'bg-gray-100 text-gray-600'
-                    }`}
-                  >
-                    {currentStaff.isActive ? 'Đang hoạt động' : 'Ngừng hoạt động'}
-                  </span>
-                </div>
-              </div>
-
-              <div className="pt-3 border-t border-gray-100 flex items-center justify-between text-xs text-gray-400">
-                <span>
-                  Ngày tham gia:{' '}
-                  {currentStaff.createdAt
-                    ? new Date(currentStaff.createdAt).toLocaleDateString('vi-VN', {
-                        year: 'numeric',
-                        month: '2-digit',
-                        day: '2-digit',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })
-                    : '-'}
-                </span>
-                <span>ID Hồ sơ: #{currentStaff.staffId}</span>
-              </div>
-            </div>
-
-            {/* Modal Footer */}
-            <div className="p-4 bg-gray-50 border-t border-gray-100 flex justify-end gap-2">
-              <button
-                onClick={() => {
-                  setIsDetailModalOpen(false);
-                  handleOpenEditModal(currentStaff);
-                }}
-                className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-xl text-sm font-semibold transition-colors"
-              >
-                Chỉnh sửa
-              </button>
-              <button
-                onClick={() => setIsDetailModalOpen(false)}
-                className="px-4 py-2 bg-white border border-gray-200 text-gray-600 rounded-xl text-sm font-medium hover:bg-gray-100 transition-colors"
-              >
-                Đóng
-              </button>
-            </div>
-          </div>
-        </div>
+      {resetting && <ResetPasswordModal staff={resetting} onClose={() => setResetting(null)} onDone={(message) => { setResetting(null); setNotice({ type: 'success', text: message }); }} />}
+      {viewing && (
+        <StaffDrawer key={viewing} staffId={viewing} onClose={() => setViewing(null)}
+          onEdit={(staff) => { setViewing(null); setForm({ staff }); }} onReset={(staff) => setResetting(staff)} />
       )}
+      <ConfirmDialog open={Boolean(toggle)}
+        title={toggle?.isActive ? `Chuyển ${toggle?.fullName} sang nghỉ việc?` : `${toggle?.fullName} làm việc lại?`}
+        message={toggle?.isActive
+          ? 'Tài khoản bị khoá, không đăng nhập và không mở ca được. Không thực hiện được nếu nhân viên đang có ca bán hàng mở. Dữ liệu, hoá đơn và lịch sử vẫn giữ nguyên.'
+          : 'Tài khoản được mở lại. Cửa hàng của nhân viên phải đang hoạt động.'}
+        confirmText={toggle?.isActive ? 'Cho nghỉ việc' : 'Làm việc lại'} danger={toggle?.isActive} loading={toggling}
+        onConfirm={confirmToggle} onCancel={() => setToggle(null)} />
 
-      {/* ================= MODAL: CONFIRM TOGGLE STATUS ================= */}
-      {isConfirmModalOpen && statusConfirmTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl shadow-2xl border border-gray-100 w-full max-w-md p-6 space-y-4">
-            <div className="flex items-center gap-3">
-              <div
-                className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
-                  statusConfirmTarget.isActive
-                    ? 'bg-red-50 text-red-600'
-                    : 'bg-green-50 text-green-600'
-                }`}
-              >
-                {statusConfirmTarget.isActive ? (
-                  <Lock className="w-6 h-6" />
-                ) : (
-                  <Unlock className="w-6 h-6" />
-                )}
-              </div>
-              <div>
-                <h3 className="text-lg font-bold text-gray-900">
-                  {statusConfirmTarget.isActive
-                    ? 'Xác nhận ngừng hoạt động?'
-                    : 'Xác nhận mở khóa nhân viên?'}
-                </h3>
-                <p className="text-xs text-gray-500">
-                  {statusConfirmTarget.fullName} ({statusConfirmTarget.staffCode})
-                </p>
-              </div>
-            </div>
-
-            <p className="text-sm text-gray-600 leading-relaxed">
-              {statusConfirmTarget.isActive ? (
-                <>
-                  Bạn có chắc muốn ngừng hoạt động nhân viên này? Tài khoản sẽ bị khóa đăng nhập và
-                  trạng thái chuyển thành <span className="font-bold text-red-600">Ngừng hoạt động</span>.
-                  Dữ liệu lịch sử vẫn được bảo toàn.
-                </>
-              ) : (
-                <>
-                  Bạn có chắc muốn kích hoạt lại nhân viên này? Tài khoản sẽ được phép đăng nhập lại
-                  bình thường.
-                </>
-              )}
-            </p>
-
-            <div className="flex justify-end gap-3 pt-2">
-              <button
-                onClick={() => {
-                  setIsConfirmModalOpen(false);
-                  setStatusConfirmTarget(null);
-                }}
-                className="px-4 py-2 rounded-xl border border-gray-200 text-gray-600 text-sm font-medium hover:bg-gray-50 transition-colors"
-              >
-                Hủy bỏ
-              </button>
-              <button
-                onClick={handleConfirmToggleStatus}
-                className={`px-5 py-2 rounded-xl text-white text-sm font-semibold transition-colors ${
-                  statusConfirmTarget.isActive
-                    ? 'bg-red-600 hover:bg-red-700 shadow-sm shadow-red-200'
-                    : 'bg-green-600 hover:bg-green-700 shadow-sm shadow-green-200'
-                }`}
-              >
-                {statusConfirmTarget.isActive ? 'Đồng ý ngừng hoạt động' : 'Kích hoạt lại'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ================= MODAL: IMPORT EXCEL ================= */}
-      {isImportModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl shadow-2xl border border-gray-100 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-            {/* Header */}
-            <div className="p-6 border-b border-gray-100 flex items-center justify-between sticky top-0 bg-white z-10">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-green-50 flex items-center justify-center text-green-600">
-                  <FileSpreadsheet className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-bold text-gray-900">Nhập danh sách từ Excel</h3>
-                  <p className="text-xs text-gray-500">
-                    Hỗ trợ định dạng file .xlsx / .xls với các cột theo mẫu
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setIsImportModalOpen(false)}
-                className="p-2 text-gray-400 hover:text-gray-600 rounded-xl hover:bg-gray-100 transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Content */}
-            <div className="p-6 space-y-5">
-              {/* Instructions and Download Template */}
-              <div className="bg-primary-50/60 rounded-2xl p-4 border border-primary-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-                <div>
-                  <p className="text-xs font-semibold text-primary-900 mb-1">
-                    Cấu trúc các cột trong file Excel:
-                  </p>
-                  <p className="text-[11px] text-primary-700 leading-relaxed">
-                    [1] STT | [2] Mã NV | [3] Họ tên (*) | [4] Email (*) | [5] SĐT | [6] Chức vụ | [7] Mã cửa hàng | [8] Mật khẩu
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleDownloadSampleTemplate}
-                  className="px-3 py-1.5 bg-white border border-primary-200 text-primary-700 rounded-xl text-xs font-semibold hover:bg-primary-50 transition-colors shrink-0 shadow-xs flex items-center gap-1.5"
-                >
-                  <Download className="w-3.5 h-3.5" /> Tải file mẫu
-                </button>
-              </div>
-
-              {/* File upload input */}
-              <form onSubmit={handleImportSubmit} className="space-y-4">
-                <div className="border-2 border-dashed border-gray-200 hover:border-primary-400 rounded-2xl p-6 text-center transition-colors">
-                  <input
-                    type="file"
-                    id="excelFileInput"
-                    accept=".xlsx, .xls, .csv"
-                    onChange={(e) => setImportFile(e.target.files[0] || null)}
-                    className="hidden"
-                  />
-                  <label
-                    htmlFor="excelFileInput"
-                    className="cursor-pointer flex flex-col items-center gap-2"
-                  >
-                    <Upload className="w-8 h-8 text-primary-500 mb-1" />
-                    <p className="text-sm font-semibold text-gray-700">
-                      {importFile ? importFile.name : 'Nhấp để chọn file Excel (.xlsx) từ máy'}
-                    </p>
-                    <p className="text-xs text-gray-400">
-                      Dung lượng tối đa 10MB. Kiểm tra dữ liệu trùng trước khi gửi.
-                    </p>
-                  </label>
-                </div>
-
-                <div className="flex justify-end gap-3">
-                  <button
-                    type="button"
-                    disabled={importLoading}
-                    onClick={() => setIsImportModalOpen(false)}
-                    className="px-4 py-2 border border-gray-200 text-gray-600 rounded-xl text-sm font-medium hover:bg-gray-50 transition-colors"
-                  >
-                    Đóng
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={!importFile || importLoading}
-                    className="px-6 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-xl text-sm font-semibold transition-colors disabled:opacity-50 flex items-center gap-2"
-                  >
-                    {importLoading && (
-                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                    )}
-                    Bắt đầu nhập dữ liệu
-                  </button>
-                </div>
-              </form>
-
-              {/* Import Results Box */}
-              {importResult && (
-                <div className="space-y-3 pt-3 border-t border-gray-100">
-                  <h4 className="text-sm font-bold text-gray-900">Kết quả xử lý:</h4>
-                  <div className="grid grid-cols-3 gap-3 text-center">
-                    <div className="bg-gray-50 p-3 rounded-xl border border-gray-100">
-                      <p className="text-xs text-gray-500 mb-1">Tổng số dòng</p>
-                      <p className="text-xl font-bold text-gray-800">{importResult.totalRows}</p>
-                    </div>
-                    <div className="bg-green-50 p-3 rounded-xl border border-green-100">
-                      <p className="text-xs text-green-700 mb-1">Thành công</p>
-                      <p className="text-xl font-bold text-green-700">{importResult.successCount}</p>
-                    </div>
-                    <div className="bg-red-50 p-3 rounded-xl border border-red-100">
-                      <p className="text-xs text-red-700 mb-1">Thất bại</p>
-                      <p className="text-xl font-bold text-red-700">{importResult.failureCount}</p>
-                    </div>
-                  </div>
-
-                  {/* List of errors if any */}
-                  {importResult.errors && importResult.errors.length > 0 && (
-                    <div className="mt-3">
-                      <p className="text-xs font-bold text-red-600 mb-2">
-                        Chi tiết các dòng bị lỗi:
-                      </p>
-                      <div className="max-h-48 overflow-y-auto border border-red-100 rounded-xl bg-red-50/30 divide-y divide-red-100 text-xs">
-                        {importResult.errors.map((err, i) => (
-                          <div key={i} className="p-2.5 flex items-start gap-2">
-                            <span className="font-semibold text-red-800 shrink-0">
-                              Dòng {err.rowNumber}:
-                            </span>
-                            <span className="text-gray-700">
-                              <span className="font-medium text-gray-900">[{err.field}]</span>{' '}
-                              {err.reason}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
+      <Modal open={importOpen} size="md" onClose={() => setImportOpen(false)} closeDisabled={importing} title="Nhập nhân viên từ Excel"
+        footer={(
+          <>
+            <button type="button" onClick={() => setImportOpen(false)} disabled={importing} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Đóng</button>
+            <button type="button" onClick={runImport} disabled={importing || !importFile} className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-medium inline-flex items-center gap-2 disabled:opacity-60">
+              {importing && <Loader2 className="w-4 h-4 animate-spin" />} Nhập
+            </button>
+          </>
+        )}>
+        <div className="space-y-3 text-sm">
+          <p className="text-gray-600">File .xlsx theo mẫu: họ tên, email, SĐT, chức vụ, mã cửa hàng (đang hoạt động), mật khẩu. Mã nhân viên tự sinh.</p>
+          <button type="button" onClick={() => staffApi.downloadTemplate().catch((err) => setImportResult({ error: err.message }))} className="text-primary-600 inline-flex items-center gap-1 hover:underline">
+            <FileSpreadsheet className="w-4 h-4" /> Tải file mẫu (.xlsx)
+          </button>
+          <input type="file" accept=".xlsx" onChange={(event) => { setImportFile(event.target.files?.[0] || null); setImportResult(null); }} className="block w-full text-sm" />
+          {importResult?.error && <p className="text-red-600">{importResult.error}</p>}
+          {importResult && !importResult.error && (
+            <div className="rounded-xl bg-gray-50 p-3">
+              <p>Tổng {importResult.totalRows} dòng: <strong className="text-emerald-600">{importResult.successCount} thành công</strong>, <strong className="text-red-600">{importResult.failureCount} lỗi</strong>.</p>
+              {importResult.errors?.length > 0 && (
+                <ul className="mt-2 max-h-40 overflow-y-auto text-xs text-red-600 space-y-0.5">
+                  {importResult.errors.map((item, index) => <li key={index}>Dòng {item.rowNumber} · {item.field}: {item.reason}</li>)}
+                </ul>
               )}
             </div>
-          </div>
+          )}
         </div>
-      )}
+      </Modal>
     </div>
   );
 };

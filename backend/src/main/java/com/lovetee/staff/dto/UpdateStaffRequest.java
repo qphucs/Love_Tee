@@ -18,14 +18,13 @@ public class UpdateStaffRequest {
     @Size(max = 100, message = "Họ và tên tối đa 100 ký tự")
     private String fullName;
 
+    /** Read only: a different email is refused (the sign-in email never changes). */
     @Email(message = "Email không đúng định dạng")
     private String email;
 
     private String phone;
 
     private String positionName;
-
-    private String role;
 
     private Integer storeId;
 

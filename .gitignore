@@ -30,3 +30,8 @@ Thumbs.db
 backend/uploads/
 uploads/
 .claude/
+
+# desktop POS (Windows app and installer) build output
+desktop-pos/out/
+desktop-pos/**/bin/
+desktop-pos/**/obj/

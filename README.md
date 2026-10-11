@@ -12,6 +12,7 @@ LoveTee la website ban ao cap doi, custom ao va Love Day reward, kem khu ban han
 
 - frontend: giao dien khach hang (/), khu nhan vien (/staff) va quan tri (/admin)
 - backend: REST API Spring Boot
+- desktop-pos: app bán hàng tại quầy cho Windows (bộ cài .msi, in hoá đơn máy in nhiệt), xem `desktop-pos/README.md`
 - database: SQL Server script, migrations va DBML ERD
 - docs: API contract va tai lieu lam viec nhom
 
@@ -31,7 +32,8 @@ Backend la lop chan that (SecurityConfig + kiem tra pham vi cua hang trong servi
 | Voucher, Love Milestone, Custom, nhân viên, cài đặt, tổng quan | không | KHÔNG | có |
 
 - API: `/api/v1/admin/**` chỉ ADMIN; `/api/v1/pos/**`, `/api/v1/staff/**` cho STAFF và ADMIN; cart, checkout, `me/**`,
-  couples, vouchers… chỉ CUSTOMER.
+  couples, vouchers… chỉ CUSTOMER. API v2 (`/api/v2`, chuẩn REST: không bọc envelope, 201/204, lỗi Problem Details)
+  chạy song song với cùng quyền; v1 giữ nguyên. Xem `docs/api/LoveTee_API_v2.md`.
 - Mỗi nhân viên (`staff`) bắt buộc có `staff_profiles.store_id`; cửa hàng luôn lấy từ hồ sơ, không tin `storeId` client gửi.
 - Đăng nhập xong: customer → `/`, staff → `/staff/pos`, admin → `/admin`. Mở trang của vai trò khác sẽ được chuyển về
   trang chủ của vai trò mình (customer kèm thông báo không có quyền).
@@ -46,7 +48,11 @@ Backend la lop chan that (SecurityConfig + kiem tra pham vi cua hang trong servi
     `discontinue`). "Kinh doanh lại" bật lại với tồn 0, phải nhập kho mới bán được. Biến thể ngừng tương tự cho SKU đó.
   - Danh mục không tắt được khi còn sản phẩm đang bán hoặc danh mục con đang hoạt động. Cửa hàng không tắt được khi còn
     nhân viên hoặc ca đang mở; luôn có đúng một kho tổng đang hoạt động (kho của đơn online).
-- **Mã tự sinh, không sửa được:** danh mục DM0001, sản phẩm SP000001 (cột tính toán trong SQL Server), SKU
+  - Khách hàng chỉ khoá / mở khoá (điểm không sửa tay). Nhân viên: "nghỉ việc" khoá tài khoản (không được khi đang có ca mở),
+    email đăng nhập không đổi, admin đặt lại được mật khẩu. Voucher, cột mốc: bật / tắt. Voucher đã dùng hoặc đã cấp chỉ
+    được gia hạn ngày kết thúc, tăng giới hạn lượt dùng hoặc bật / tắt.
+- **Mã tự sinh, không sửa được:** danh mục DM0001, sản phẩm SP000001, cột mốc CM001 (cột tính toán trong SQL Server), khách
+  hàng CUS000001, nhân viên NV001, voucher VC000001 (hoặc mã admin đặt khi tạo), SKU
   `{mã SP}-{MÀU}-{SIZE}` (thêm -NAM / -NU cho biến thể theo giới tính), phiếu kho PN / PK / PH + 6 số, cửa hàng mới CH + số.
 - **Kho là nguồn duy nhất của số lượng:** chỉ đổi qua phiếu nhập kho, phiếu kiểm kê, phiếu xuất huỷ, ngừng kinh doanh,
   bán tại quầy, đơn online (trừ khi xác nhận) và hoàn kho khi huỷ. Mọi thay đổi ghi `stock_movements` trong cùng
@@ -82,5 +88,6 @@ Cài mới: `database/LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql` (v5). DB cũ
 ## Important docs
 
 - docs/api/LoveTee_API_Contract_v1.md
+- docs/api/LoveTee_API_v2.md
 - database/LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql
 - database/migrations/README.md

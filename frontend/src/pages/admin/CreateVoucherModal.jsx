@@ -39,8 +39,9 @@ const MoneyInput = ({ id, value, onChange, disabled, placeholder }) => (
 );
 
 /**
- * Create / edit a voucher (admin). voucher = null to create. A voucher already used or issued keeps its
- * code, type, value, couple-only flag and start date (shown disabled with the reason).
+ * Create / edit a voucher (admin). voucher = null to create. The code is typed at the creation (empty = generated
+ * VC000001) and never changes. A voucher already used or issued only accepts a later end date, a higher usage limit
+ * and on/off (the other fields are shown disabled with the reason). A percent voucher needs a maximum discount.
  */
 const CreateVoucherModal = ({ open, voucher, readOnly = false, onClose, onSaved }) => {
   const [form, setForm] = useState(emptyForm);
@@ -73,16 +74,23 @@ const CreateVoucherModal = ({ open, voucher, readOnly = false, onClose, onSaved 
   const validate = () => {
     const found = {};
     const code = form.code.trim().toUpperCase();
-    if (!/^[A-Z0-9_-]{3,30}$/.test(code)) found.code = 'Mã gồm 3 - 30 ký tự chữ in hoa, số, dấu - hoặc _';
+    if (!voucher && code && !/^[A-Z0-9_-]{3,30}$/.test(code)) found.code = 'Mã gồm 3 - 30 ký tự chữ in hoa, số, dấu - hoặc _';
     if (!form.title.trim()) found.title = 'Vui lòng nhập tên voucher';
     const value = Number(form.discountValue || 0);
     if (form.discountType === 'percent' && (value < 1 || value > 100)) found.discountValue = 'Phần trăm giảm từ 1 đến 100';
     if ((form.discountType === 'fixed' || form.discountType === 'free_shipping') && value <= 0) found.discountValue = 'Giá trị giảm phải lớn hơn 0';
+    if (form.discountType === 'percent' && !(Number(form.maxDiscountAmount) > 0)) found.maxDiscountAmount = 'Voucher giảm theo % cần mức giảm tối đa';
     if (!form.startDate) found.startDate = 'Chọn ngày bắt đầu';
     if (!form.endDate) found.endDate = 'Chọn ngày kết thúc';
     else if (form.startDate && form.endDate <= form.startDate) found.endDate = 'Ngày kết thúc phải sau ngày bắt đầu';
     if (voucher && Number(form.usageLimit) > 0 && Number(form.usageLimit) < voucher.usedCount) {
       found.usageLimit = `Phải từ ${voucher.usedCount} (số lượt đã dùng) trở lên, hoặc 0`;
+    }
+    if (locked) {
+      if (form.endDate && form.endDate < toInput(voucher.endDate)) found.endDate = 'Voucher đã dùng / đã cấp: chỉ được gia hạn';
+      const oldLimit = Number(voucher.usageLimit || 0);
+      const newLimit = Number(form.usageLimit || 0);
+      if (oldLimit === 0 ? newLimit !== 0 : newLimit !== 0 && newLimit < oldLimit) found.usageLimit = 'Voucher đã dùng / đã cấp: chỉ được tăng giới hạn';
     }
     setErrors(found);
     return Object.keys(found).length === 0;
@@ -93,7 +101,7 @@ const CreateVoucherModal = ({ open, voucher, readOnly = false, onClose, onSaved 
     setSaving(true);
     setFormError('');
     const payload = {
-      code: form.code.trim().toUpperCase(),
+      code: voucher ? voucher.code : form.code.trim().toUpperCase() || null,
       title: form.title.trim(),
       discountType: form.discountType,
       discountValue: Number(form.discountValue || 0),
@@ -102,8 +110,9 @@ const CreateVoucherModal = ({ open, voucher, readOnly = false, onClose, onSaved 
       usageLimit: Number(form.usageLimit || 0),
       isCoupleOnly: form.isCoupleOnly,
       isPublic: form.isPublic,
-      // a locked voucher keeps its exact start date (the picker only shows minutes)
+      // a locked voucher keeps its exact start date and amounts (the inputs only show minutes / whole đồng)
       startDate: locked ? voucher.startDate : `${form.startDate}:00`,
+      ...(locked ? { discountValue: voucher.discountValue, maxDiscountAmount: voucher.maxDiscountAmount, minInvoiceValue: voucher.minInvoiceValue } : {}),
       endDate: `${form.endDate}:00`,
       isActive: form.isActive,
     };
@@ -145,14 +154,18 @@ const CreateVoucherModal = ({ open, voucher, readOnly = false, onClose, onSaved 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label htmlFor="voucherCode" className="block text-sm font-medium text-gray-700 mb-1">Mã voucher</label>
-          <input id="voucherCode" value={form.code} disabled={lockedField} maxLength={30}
-            onChange={(event) => set('code')(event.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''))}
-            className={`${fieldClass} font-mono uppercase`} placeholder="VD: LOVE365" />
+          {voucher ? (
+            <p className="py-2 font-mono font-semibold text-gray-900">{voucher.code} <span className="font-sans font-normal text-xs text-gray-400">(không đổi được)</span></p>
+          ) : (
+            <input id="voucherCode" value={form.code} disabled={readOnly} maxLength={30}
+              onChange={(event) => set('code')(event.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''))}
+              className={`${fieldClass} font-mono uppercase`} placeholder="Để trống để tự sinh VC000001" />
+          )}
           {error('code')}
         </div>
         <div>
           <label htmlFor="voucherTitle" className="block text-sm font-medium text-gray-700 mb-1">Tên voucher</label>
-          <input id="voucherTitle" value={form.title} disabled={readOnly} maxLength={200} onChange={(event) => set('title')(event.target.value)} className={fieldClass} />
+          <input id="voucherTitle" value={form.title} disabled={lockedField} maxLength={200} onChange={(event) => set('title')(event.target.value)} className={fieldClass} />
           {error('title')}
         </div>
         <div>
@@ -177,17 +190,15 @@ const CreateVoucherModal = ({ open, voucher, readOnly = false, onClose, onSaved 
         )}
         {showMax && (
           <div>
-            <label htmlFor="voucherMax" className="block text-sm font-medium text-gray-700 mb-1">Giảm tối đa (₫)</label>
-            <MoneyInput id="voucherMax" value={form.maxDiscountAmount} disabled={readOnly} onChange={set('maxDiscountAmount')} placeholder="Không giới hạn" />
-            {form.discountType === 'percent' && form.maxDiscountAmount === '' && !readOnly && (
-              <p className="text-xs text-amber-700 mt-1">Nên đặt mức giảm tối đa cho voucher %</p>
-            )}
+            <label htmlFor="voucherMax" className="block text-sm font-medium text-gray-700 mb-1">Giảm tối đa (₫){form.discountType === 'percent' ? ' *' : ''}</label>
+            <MoneyInput id="voucherMax" value={form.maxDiscountAmount} disabled={lockedField} onChange={set('maxDiscountAmount')}
+              placeholder={form.discountType === 'percent' ? 'Bắt buộc với voucher %' : 'Không giới hạn'} />
             {error('maxDiscountAmount')}
           </div>
         )}
         <div>
           <label htmlFor="voucherMin" className="block text-sm font-medium text-gray-700 mb-1">Đơn tối thiểu (₫)</label>
-          <MoneyInput id="voucherMin" value={form.minInvoiceValue} disabled={readOnly} onChange={set('minInvoiceValue')} />
+          <MoneyInput id="voucherMin" value={form.minInvoiceValue} disabled={lockedField} onChange={set('minInvoiceValue')} />
           {error('minInvoiceValue')}
         </div>
         <div>
@@ -211,7 +222,7 @@ const CreateVoucherModal = ({ open, voucher, readOnly = false, onClose, onSaved 
         </div>
         <div className="sm:col-span-2 flex flex-wrap gap-x-6 gap-y-2 text-sm">
           <label className="inline-flex items-center gap-2">
-            <input type="checkbox" checked={form.isPublic} disabled={readOnly} onChange={(event) => set('isPublic')(event.target.checked)} className="rounded text-primary-600" />
+            <input type="checkbox" checked={form.isPublic} disabled={lockedField} onChange={(event) => set('isPublic')(event.target.checked)} className="rounded text-primary-600" />
             Mã công khai (khách nào cũng nhập được, mỗi khách 1 lần)
           </label>
           <label className="inline-flex items-center gap-2">

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Boxes, Heart, LayoutDashboard, LogOut, Menu, ReceiptText, Store, Users, X } from 'lucide-react';
+import { Boxes, Heart, LayoutDashboard, LogOut, Menu, ReceiptText, Settings, Store, Users, X } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
+import desktop from '../services/desktop';
 import { posApi } from '../services/storeApi';
 import { ROLE_LABELS } from '../utils/constants';
 import { formatDateTime } from '../utils/formatDate';
@@ -121,6 +122,12 @@ const StaffLayout = () => {
               className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${shift ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-500'}`}>
               {shift === undefined ? 'Đang kiểm tra ca...' : shift ? `Ca #${shift.shiftId} đang mở` : 'Chưa mở ca'}
             </span>
+            {desktop.available && (
+              <button type="button" onClick={desktop.openSettings} title="Cài đặt máy bán hàng (Ctrl+Shift+S)" aria-label="Cài đặt máy bán hàng"
+                className="p-2 rounded-xl border border-gray-200 text-gray-500 hover:text-primary-600 hover:border-primary-200">
+                <Settings className="w-4 h-4" />
+              </button>
+            )}
             <button type="button" onClick={signOut} className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-gray-200 text-gray-600 hover:text-red-600 hover:border-red-200">
               <LogOut className="w-4 h-4" /> Đăng xuất
             </button>

@@ -24,12 +24,23 @@ const Pagination = ({ page = 0, size = 10, totalItems = 0, totalPages = 0, onPag
   if (!totalItems) return null;
   const from = page * size + 1;
   const to = Math.min((page + 1) * size, totalItems);
+  // a page past the end (old link, rows removed meanwhile): say so and offer the last page
+  const pastEnd = page >= totalPages;
   const button = 'min-w-8 h-8 px-2 rounded-lg text-sm inline-flex items-center justify-center';
 
   return (
     <div className={`px-4 py-3 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm text-gray-500 ${className}`}>
       <div className="flex items-center gap-3">
-        <span>Hiển thị {from.toLocaleString('vi-VN')}–{to.toLocaleString('vi-VN')} / {totalItems.toLocaleString('vi-VN')}</span>
+        {pastEnd ? (
+          <span>
+            Trang {page + 1} không có dòng nào ({totalItems.toLocaleString('vi-VN')} dòng).{' '}
+            <button type="button" onClick={() => onPageChange(totalPages - 1)} className="text-primary-600 font-medium hover:underline">
+              Về trang {totalPages}
+            </button>
+          </span>
+        ) : (
+          <span>Hiển thị {from.toLocaleString('vi-VN')}–{to.toLocaleString('vi-VN')} / {totalItems.toLocaleString('vi-VN')}</span>
+        )}
         {onSizeChange && (
           <label className="flex items-center gap-1.5">
             <span className="sr-only sm:not-sr-only">Số dòng</span>

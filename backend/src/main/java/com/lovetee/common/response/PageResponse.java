@@ -45,6 +45,15 @@ public class PageResponse<T> {
                 .build();
     }
 
+    /** One page of a list built in memory (rows computed by the service, e.g. effective voucher statuses). */
+    public static <T> PageResponse<T> slice(List<T> all, int page, int size) {
+        int pageSize = size <= 0 ? 10 : Math.min(size, 100);
+        int pageIndex = Math.max(page, 0);
+        int from = Math.min(pageIndex * pageSize, all.size());
+        int to = Math.min(from + pageSize, all.size());
+        return of(all.subList(from, to), pageIndex, pageSize, all.size());
+    }
+
     public static <E, T> PageResponse<T> from(Page<E> page, Function<E, T> mapper) {
         return PageResponse.<T>builder()
                 .items(page.getContent().stream().map(mapper).toList())

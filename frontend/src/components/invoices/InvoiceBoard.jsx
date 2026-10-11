@@ -63,7 +63,7 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, stores
     setError(null);
     try {
       const result = await api.getInvoices({
-        keyword, customerPhone: phone, invoiceStatus: status, paymentStatus: payment, invoiceChannel: channel,
+        keyword, customerPhone: phone, status, paymentStatus: payment, channel,
         storeId: storeId || undefined, fromDate, toDate, page, size: PAGE_SIZE,
       });
       if (requestId === requestCounter.current) setList(result);

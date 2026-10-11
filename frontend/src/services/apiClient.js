@@ -1,16 +1,25 @@
 import { authStorage, AUTH_EXPIRED_EVENT } from '../utils/authStorage';
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1';
+// The LoveTee POS desktop app sets window.__LOVETEE_CONFIG__.apiBaseUrl at runtime (it forwards /api to the server
+// chosen in its settings); the web build uses VITE_API_BASE_URL.
+const RUNTIME_BASE_URL = typeof window !== 'undefined' ? window.__LOVETEE_CONFIG__?.apiBaseUrl : undefined;
+const BASE_URL = RUNTIME_BASE_URL || import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1';
+/** API v2 (same backend): resources without the { success, message, data } envelope, errors as Problem Details. */
+const V2_BASE_URL = (!RUNTIME_BASE_URL && import.meta.env.VITE_API_V2_BASE_URL) || BASE_URL.replace(/\/v1\/?$/, '/v2');
 
 /** Error thrown for every failed request. `message` is the backend message when there is one. */
 export class ApiError extends Error {
-  /** fieldErrors: [{ field: 'items[1].textContent', message }] for validation errors (HTTP 400). */
-  constructor(message, status, errors = [], fieldErrors = []) {
+  /**
+   * fieldErrors: [{ field: 'items[1].textContent', message }] for validation errors (HTTP 400).
+   * code: stable error code of API v2 (VALIDATION_FAILED, CONFLICT, NOT_FOUND...), null for v1.
+   */
+  constructor(message, status, errors = [], fieldErrors = [], code = null) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.errors = errors;
     this.fieldErrors = fieldErrors;
+    this.code = code;
   }
 }
 
@@ -40,11 +49,12 @@ function buildQueryString(params) {
  *  - params: query string object
  *  - body: plain object (sent as JSON) or FormData (sent as multipart)
  *  - responseType: 'json' (default) or 'blob' (file download, returns { blob, fileName })
+ * version 1 resolves to the envelope { success, message, data }; version 2 to the resource itself (null for 204).
  */
-async function request(endpoint, options = {}) {
+async function request(version, endpoint, options = {}) {
   const { params, responseType = 'json', body, headers: extraHeaders, ...fetchOptions } = options;
   const path = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
-  const url = `${BASE_URL}${path}${buildQueryString(params)}`;
+  const url = `${version === 2 ? V2_BASE_URL : BASE_URL}${path}${buildQueryString(params)}`;
 
   const headers = { Accept: 'application/json', ...(extraHeaders || {}) };
   const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
@@ -80,19 +90,33 @@ async function request(endpoint, options = {}) {
       authStorage.clear();
       window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
     }
-    const message = data?.message || data?.errors?.[0] || `Yêu cầu thất bại (mã ${response.status})`;
+    const fallback = `Yêu cầu thất bại (mã ${response.status})`;
+    if (version === 2) {
+      // Problem Details: { type, title, status, detail, instance, code, errors: [{ field, message }] }
+      const fieldErrors = Array.isArray(data?.errors) ? data.errors : [];
+      const message = data?.detail || data?.title || fallback;
+      throw new ApiError(message, response.status, fieldErrors.length ? fieldErrors.map((e) => e.message) : [message],
+        fieldErrors, data?.code || null);
+    }
+    const message = data?.message || data?.errors?.[0] || fallback;
     throw new ApiError(message, response.status, data?.errors || [], data?.fieldErrors || []);
   }
 
   return data;
 }
 
-export const apiClient = {
-  get: (endpoint, options) => request(endpoint, { ...options, method: 'GET' }),
-  post: (endpoint, body, options) => request(endpoint, { ...options, method: 'POST', body }),
-  put: (endpoint, body, options) => request(endpoint, { ...options, method: 'PUT', body }),
-  patch: (endpoint, body, options) => request(endpoint, { ...options, method: 'PATCH', body }),
-  delete: (endpoint, options) => request(endpoint, { ...options, method: 'DELETE' }),
-};
+const clientOf = (version) => ({
+  get: (endpoint, options) => request(version, endpoint, { ...options, method: 'GET' }),
+  post: (endpoint, body, options) => request(version, endpoint, { ...options, method: 'POST', body }),
+  put: (endpoint, body, options) => request(version, endpoint, { ...options, method: 'PUT', body }),
+  patch: (endpoint, body, options) => request(version, endpoint, { ...options, method: 'PATCH', body }),
+  delete: (endpoint, options) => request(version, endpoint, { ...options, method: 'DELETE' }),
+});
+
+/** API v1: every call resolves to { success, message, data }. */
+export const apiClient = clientOf(1);
+
+/** API v2: every call resolves to the resource (or a page { items, page, size, totalItems, totalPages }), null for 204. */
+export const apiV2 = clientOf(2);
 
 export default apiClient;

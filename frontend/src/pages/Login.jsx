@@ -3,11 +3,15 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { Heart, Mail, Lock, Eye, EyeOff, AlertCircle, Loader2 } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
 import { postLoginRedirect } from '../routes/postLoginRedirect';
+import desktop from '../services/desktop';
+import { ROLES } from '../utils/constants';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const Login = () => {
-  const { login, isAuthenticated, user, initializing } = useAuth();
+  const { login, logout, isAuthenticated, user, initializing } = useAuth();
+  // inside the LoveTee POS app: staff sign-in only, no registration
+  const inApp = desktop.available;
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const redirect = searchParams.get('redirect');
@@ -18,7 +22,7 @@ const Login = () => {
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
-  if (!initializing && isAuthenticated) {
+  if (!initializing && isAuthenticated && !(inApp && user?.role === ROLES.CUSTOMER)) {
     return <Navigate to={postLoginRedirect(user, redirect)} replace />;
   }
 
@@ -45,6 +49,11 @@ const Login = () => {
     setFormError('');
     try {
       const signedInUser = await login(form.email.trim(), form.password);
+      if (inApp && signedInUser?.role === ROLES.CUSTOMER) {
+        logout();
+        setFormError('App LoveTee POS chỉ dành cho nhân viên bán hàng. Hãy đăng nhập bằng tài khoản nhân viên.');
+        return;
+      }
       navigate(postLoginRedirect(signedInUser, redirect), { replace: true });
     } catch (err) {
       setFormError(err.message || 'Đăng nhập không thành công, vui lòng thử lại.');
@@ -62,9 +71,9 @@ const Login = () => {
           <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-primary-50 flex items-center justify-center">
             <Heart className="w-7 h-7 text-primary-500 fill-primary-100" />
           </div>
-          <h1 className="text-2xl font-bold text-gray-900">Đăng nhập LoveTee</h1>
+          <h1 className="text-2xl font-bold text-gray-900">{inApp ? 'Đăng nhập LoveTee POS' : 'Đăng nhập LoveTee'}</h1>
           <p className="text-sm text-gray-500 mt-1">
-            {redirect ? 'Vui lòng đăng nhập để tiếp tục thao tác của bạn' : 'Chào mừng bạn quay trở lại'}
+            {inApp ? 'Dành cho nhân viên bán hàng' : redirect ? 'Vui lòng đăng nhập để tiếp tục thao tác của bạn' : 'Chào mừng bạn quay trở lại'}
           </p>
         </div>
 
@@ -126,12 +135,14 @@ const Login = () => {
           </button>
         </form>
 
-        <p className="mt-8 text-center text-sm text-gray-500">
-          Chưa có tài khoản?{' '}
-          <Link to={registerLink} className="font-semibold text-primary-600 hover:text-primary-700">
-            Đăng ký ngay
-          </Link>
-        </p>
+        {!inApp && (
+          <p className="mt-8 text-center text-sm text-gray-500">
+            Chưa có tài khoản?{' '}
+            <Link to={registerLink} className="font-semibold text-primary-600 hover:text-primary-700">
+              Đăng ký ngay
+            </Link>
+          </p>
+        )}
       </div>
     </div>
   );

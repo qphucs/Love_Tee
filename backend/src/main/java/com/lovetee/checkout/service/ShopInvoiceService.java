@@ -53,14 +53,34 @@ public class ShopInvoiceService {
 
     public PageResponse<AdminInvoiceSummaryResponse> search(AuthenticatedUser user, AdminInvoiceSearchCriteria criteria,
                                                             int page, int size) {
+        return search(user, criteria, page, size, null);
+    }
+
+    /** sort: createdAt | grandTotal | code with ,asc / ,desc (API v2); null = newest first. */
+    public PageResponse<AdminInvoiceSummaryResponse> search(AuthenticatedUser user, AdminInvoiceSearchCriteria criteria,
+                                                            int page, int size, String sort) {
         StoreTeamMember member = storeAccessService.memberOf(user);
         PageRequest pageRequest = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PAGE_SIZE),
-                Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "invoiceId")));
+                sortOf(sort).and(Sort.by(Sort.Direction.DESC, "invoiceId")));
         Page<Invoice> result = invoiceRepository.findAll(matching(criteria, member), pageRequest);
         Map<Integer, String> storeNames = storeRepository.findAllById(result.getContent().stream()
                         .map(Invoice::getStoreId).filter(Objects::nonNull).collect(Collectors.toSet()))
                 .stream().collect(Collectors.toMap(Store::getStoreId, Store::getStoreName));
         return PageResponse.from(result, invoice -> toSummary(invoice, storeNames));
+    }
+
+    private static Sort sortOf(String sort) {
+        if (sort == null || sort.isBlank()) {
+            return Sort.by(Sort.Direction.DESC, "createdAt");
+        }
+        String[] parts = sort.split(",");
+        Sort.Direction direction = parts.length > 1 && parts[1].trim().equalsIgnoreCase("asc") ? Sort.Direction.ASC : Sort.Direction.DESC;
+        String property = switch (parts[0].trim()) {
+            case "grandTotal" -> "grandTotal";
+            case "code" -> "invoiceCode";
+            default -> "createdAt";
+        };
+        return Sort.by(direction, property);
     }
 
     public AdminInvoiceDetailResponse getInvoice(AuthenticatedUser user, Long invoiceId) {
@@ -97,7 +117,7 @@ public class ShopInvoiceService {
         AdminInvoiceDetailResponse.Store store = invoice.getStoreId() == null ? null
                 : storeRepository.findById(invoice.getStoreId())
                         .map(found -> new AdminInvoiceDetailResponse.Store(found.getStoreId(), found.getStoreCode(),
-                                found.getStoreName()))
+                                found.getStoreName(), found.getAddress(), found.getPhone()))
                         .orElse(null);
         AdminInvoiceDetailResponse.Seller seller = invoice.getSellerStaffId() == null ? null
                 : staffProfileRepository.findById(invoice.getSellerStaffId())

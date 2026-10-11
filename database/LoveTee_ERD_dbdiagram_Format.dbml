@@ -620,6 +620,7 @@ Table milestones {
   reward_points int
   created_at datetime2 [not null, default: `sysdatetime()`]
   updated_at datetime2 [not null, default: `sysdatetime()`]
+  milestone_code varchar(5) [unique]
 
   indexes {
     required_days [unique, name: 'UX_milestones_required_days_active', note: 'WHERE ([is_active]=(1))']

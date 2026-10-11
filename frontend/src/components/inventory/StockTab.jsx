@@ -42,7 +42,7 @@ const StockTab = ({ storeId, isAdmin, reloadKey, onNewDocument, onHistory, onSto
       const result = await inventoryApi.getStock({ storeId, ...params, filter: params.filter === 'all' ? undefined : params.filter, page, size });
       if (requestId === counter.current) {
         setData(result);
-        onStoreLoaded?.({ storeId: result.storeId, storeName: result.storeName });
+        onStoreLoaded?.({ storeId: result.store?.storeId, storeName: result.store?.storeName });
       }
     } catch (err) {
       if (requestId === counter.current) setError(err);
@@ -56,7 +56,7 @@ const StockTab = ({ storeId, isAdmin, reloadKey, onNewDocument, onHistory, onSto
   }, [load, reloadKey]);
 
   const counts = data?.counts;
-  const rows = data?.page?.items || [];
+  const rows = data?.items || [];
   const onSort = (sort) => setParams({ sort });
 
   return (
@@ -135,8 +135,8 @@ const StockTab = ({ storeId, isAdmin, reloadKey, onNewDocument, onHistory, onSto
             </table>
           </div>
         )}
-        {data?.page && !error && (
-          <Pagination page={data.page.page} size={data.page.size} totalItems={data.page.totalItems} totalPages={data.page.totalPages}
+        {data && !error && (
+          <Pagination page={data.page} size={data.size} totalItems={data.totalItems} totalPages={data.totalPages}
             onPageChange={setPage} onSizeChange={setSize} />
         )}
       </div>

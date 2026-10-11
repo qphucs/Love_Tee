@@ -2,14 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CalendarHeart, Coins, Eye, Gift, Heart, Pencil, Plus, Power, Search, Ticket } from 'lucide-react';
 import { adminCoupleApi, adminMilestoneApi } from '../../services/adminApi';
-import useAuth from '../../hooks/useAuth';
-import { ROLES } from '../../utils/constants';
-import AdminPagination from '../../components/admin/AdminPagination';
 import ConfirmDialog from '../../components/admin/ConfirmDialog';
 import Notice from '../../components/admin/Notice';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
+import Pagination from '../../components/shared/Pagination';
+import useListParams, { useDebouncedSearch } from '../../hooks/useListParams';
 import { formatDateTime } from '../../utils/formatDate';
+import { REWARD_TYPES } from '../../utils/loveRewardOptions';
 import MilestoneFormModal from './milestone/MilestoneFormModal';
 import MilestoneCouplesModal from './milestone/MilestoneCouplesModal';
 import CoupleDrawer from './milestone/CoupleDrawer';
@@ -18,29 +18,34 @@ import LoveCounterText from './milestone/LoveCounterText';
 import { COUPLE_STATUS } from './milestone/coupleStatus';
 
 const REWARD_ICON = { voucher: Ticket, points: Coins, gift: Gift };
-const PAGE_SIZE = 10;
 
-/** Milestones tab: by number of days, with reward, counts and on/off. */
-const MilestonesTab = ({ canEdit, onNotice }) => {
-  const [milestones, setMilestones] = useState([]);
+/** Milestones tab: by number of days, with code, reward, counts and on/off; server paging and filters in the URL. */
+const MilestonesTab = ({ onNotice }) => {
+  const { params, page, size, setParams, setPage, setSize } = useListParams({ keyword: '', status: '', rewardType: '', sort: '' }, { prefix: 'ms' });
+  const applyKeyword = useCallback((keyword) => setParams({ keyword }), [setParams]);
+  const [keywordInput, setKeywordInput] = useDebouncedSearch(params.keyword, applyKeyword);
+  const [list, setList] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [editing, setEditing] = useState(null); // { milestone | null }
-  const [viewing, setViewing] = useState(null); // milestone whose couples are listed
+  const [viewing, setViewing] = useState(null); // milestone id of the detail
   const [toggling, setToggling] = useState(null);
   const [toggleBusy, setToggleBusy] = useState(false);
+  const requestId = useRef(0);
 
   const load = useCallback(async ({ silent = false } = {}) => {
+    const id = ++requestId.current;
     if (!silent) setLoading(true);
     setError(null);
     try {
-      setMilestones(await adminMilestoneApi.list());
+      const result = await adminMilestoneApi.list({ ...params, page, size });
+      if (id === requestId.current) setList(result);
     } catch (err) {
-      setError(err);
+      if (id === requestId.current) setError(err);
     } finally {
-      setLoading(false);
+      if (id === requestId.current) setLoading(false);
     }
-  }, []);
+  }, [params, page, size]);
 
   useEffect(() => {
     load();
@@ -50,7 +55,7 @@ const MilestonesTab = ({ canEdit, onNotice }) => {
     setToggleBusy(true);
     try {
       const updated = await adminMilestoneApi.setStatus(toggling.milestoneId, !toggling.isActive);
-      onNotice({ type: 'success', text: `${updated.milestoneName}: ${updated.isActive ? 'đã bật' : 'đã tắt'}` });
+      onNotice({ type: 'success', text: `${updated.milestoneCode} ${updated.milestoneName}: ${updated.isActive ? 'đã bật' : 'đã tắt'}` });
       load({ silent: true });
     } catch (err) {
       onNotice({ type: 'error', text: err.message });
@@ -60,22 +65,41 @@ const MilestonesTab = ({ canEdit, onNotice }) => {
     }
   };
 
-  if (loading) return <Loading text="Đang tải cột mốc..." />;
-  if (error) return <ErrorState title="Không tải được cột mốc" message={error.message} onRetry={() => load()} />;
-
+  const milestones = list?.items || [];
   return (
     <>
-      {canEdit && (
-        <div className="flex justify-end">
-          <button type="button" onClick={() => setEditing({ milestone: null })} className="btn-primary px-4 py-2.5 text-sm inline-flex items-center gap-2">
-            <Plus className="w-4 h-4" /> Tạo cột mốc
-          </button>
+      <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col lg:flex-row gap-3 text-sm">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input type="search" value={keywordInput} onChange={(event) => setKeywordInput(event.target.value)} placeholder="Mã hoặc tên cột mốc"
+            aria-label="Tìm cột mốc" className="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-100 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-200" />
         </div>
-      )}
-      {milestones.length === 0 ? (
-        <p className="text-center text-sm text-gray-500 py-16 bg-white rounded-2xl border border-gray-100">Chưa có cột mốc nào.</p>
+        <select value={params.rewardType} onChange={(event) => setParams({ rewardType: event.target.value })} aria-label="Loại phần thưởng" className="px-3 py-2 border border-gray-200 rounded-xl bg-white">
+          <option value="">Mọi phần thưởng</option>
+          {REWARD_TYPES.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
+        </select>
+        <select value={params.status} onChange={(event) => setParams({ status: event.target.value })} aria-label="Trạng thái" className="px-3 py-2 border border-gray-200 rounded-xl bg-white">
+          <option value="">Bật & tắt</option>
+          <option value="active">Đang bật</option>
+          <option value="inactive">Đã tắt</option>
+        </select>
+        <select value={params.sort} onChange={(event) => setParams({ sort: event.target.value })} aria-label="Sắp xếp" className="px-3 py-2 border border-gray-200 rounded-xl bg-white">
+          <option value="">Số ngày tăng dần</option>
+          <option value="days,desc">Số ngày giảm dần</option>
+          <option value="code,asc">Mã cột mốc</option>
+          <option value="name,asc">Tên A–Z</option>
+        </select>
+        <button type="button" onClick={() => setEditing({ milestone: null })} className="btn-primary px-4 py-2 text-sm inline-flex items-center gap-2 justify-center">
+          <Plus className="w-4 h-4" /> Tạo cột mốc
+        </button>
+      </div>
+
+      {loading && !list ? <Loading text="Đang tải cột mốc..." /> : error ? (
+        <ErrorState title="Không tải được cột mốc" message={error.message} onRetry={() => load()} />
+      ) : milestones.length === 0 ? (
+        <p className="text-center text-sm text-gray-500 py-16 bg-white rounded-2xl border border-gray-100">Không có cột mốc nào.</p>
       ) : (
-        <ol className="relative space-y-3 before:absolute before:left-[27px] before:top-6 before:bottom-6 before:w-0.5 before:bg-pinky-100">
+        <ol className={`relative space-y-3 before:absolute before:left-[27px] before:top-6 before:bottom-6 before:w-0.5 before:bg-pinky-100 ${loading ? 'opacity-60' : ''}`}>
           {milestones.map((milestone) => {
             const Icon = REWARD_ICON[milestone.rewardType] || Gift;
             return (
@@ -87,7 +111,8 @@ const MilestonesTab = ({ canEdit, onNotice }) => {
                 <div className={`flex-1 min-w-0 bg-white rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center gap-3 ${milestone.isActive ? 'border-gray-100' : 'border-dashed border-gray-200 opacity-70'}`}>
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-semibold text-gray-900">{milestone.milestoneName}</p>
+                      <span className="font-mono text-xs text-gray-500">{milestone.milestoneCode}</span>
+                      <button type="button" onClick={() => setViewing(milestone.milestoneId)} className="font-semibold text-gray-900 hover:text-primary-600 text-left">{milestone.milestoneName}</button>
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-pinky-50 text-xs text-primary-700"><Icon className="w-3 h-3" /> {milestone.rewardTypeLabel}</span>
                       {!milestone.isActive && <span className="px-2 py-0.5 rounded-full bg-gray-100 text-xs text-gray-500">Đã tắt</span>}
                     </div>
@@ -100,22 +125,18 @@ const MilestonesTab = ({ canEdit, onNotice }) => {
                     <span className="text-center"><span className="block text-lg font-bold text-gray-900">{milestone.achievedCount}</span>đã đạt</span>
                     <span className="text-center"><span className="block text-lg font-bold text-emerald-600">{milestone.claimedCount}</span>đã nhận</span>
                     <div className="flex gap-1">
-                      <button type="button" onClick={() => setViewing(milestone)} aria-label={`Cặp đôi đã đạt ${milestone.milestoneName}`}
-                        title="Cặp đôi đã đạt / đã nhận" className="p-2 rounded-lg text-gray-500 hover:text-primary-600 hover:bg-primary-50">
+                      <button type="button" onClick={() => setViewing(milestone.milestoneId)} aria-label={`Chi tiết ${milestone.milestoneName}`}
+                        title="Chi tiết, cặp đôi đã đạt / đã nhận" className="p-2 rounded-lg text-gray-500 hover:text-primary-600 hover:bg-primary-50">
                         <Eye className="w-4 h-4" />
                       </button>
-                      {canEdit && (
-                        <button type="button" onClick={() => setEditing({ milestone })} aria-label={`Sửa ${milestone.milestoneName}`}
-                          className="p-2 rounded-lg text-gray-500 hover:text-primary-600 hover:bg-primary-50">
-                          <Pencil className="w-4 h-4" />
-                        </button>
-                      )}
-                      {canEdit && (
-                        <button type="button" onClick={() => setToggling(milestone)} aria-label={milestone.isActive ? `Tắt ${milestone.milestoneName}` : `Bật ${milestone.milestoneName}`}
-                          className={`p-2 rounded-lg hover:bg-gray-100 ${milestone.isActive ? 'text-green-600' : 'text-gray-400'}`}>
-                          <Power className="w-4 h-4" />
-                        </button>
-                      )}
+                      <button type="button" onClick={() => setEditing({ milestone })} aria-label={`Sửa ${milestone.milestoneName}`}
+                        className="p-2 rounded-lg text-gray-500 hover:text-primary-600 hover:bg-primary-50">
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                      <button type="button" onClick={() => setToggling(milestone)} aria-label={milestone.isActive ? `Tắt ${milestone.milestoneName}` : `Bật ${milestone.milestoneName}`}
+                        className={`p-2 rounded-lg hover:bg-gray-100 ${milestone.isActive ? 'text-green-600' : 'text-gray-400'}`}>
+                        <Power className="w-4 h-4" />
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -124,16 +145,21 @@ const MilestonesTab = ({ canEdit, onNotice }) => {
           })}
         </ol>
       )}
+      {list && !error && (
+        <div className="bg-white rounded-2xl border border-gray-100">
+          <Pagination page={list.page} size={list.size} totalItems={list.totalItems} totalPages={list.totalPages} onPageChange={setPage} onSizeChange={setSize} className="border-t-0" />
+        </div>
+      )}
 
-      <MilestoneCouplesModal milestone={viewing} onClose={() => setViewing(null)} />
+      <MilestoneCouplesModal milestoneId={viewing} onClose={() => setViewing(null)}
+        onEdit={(milestone) => { setViewing(null); setEditing({ milestone }); }} />
       <MilestoneFormModal
         open={Boolean(editing)}
         milestone={editing?.milestone || null}
-        readOnly={!canEdit}
         onClose={() => setEditing(null)}
         onSaved={(saved, text) => {
           setEditing(null);
-          onNotice({ type: 'success', text: `${text}: ${saved.milestoneName}` });
+          onNotice({ type: 'success', text: `${text}: ${saved.milestoneCode} ${saved.milestoneName}` });
           load({ silent: true });
         }}
       />
@@ -155,35 +181,28 @@ const MilestonesTab = ({ canEdit, onNotice }) => {
 
 /** Couples tab: every couple with its love-day counter ticking in real time; detail in a drawer. */
 const CouplesTab = () => {
-  const [keywordInput, setKeywordInput] = useState('');
-  const [keyword, setKeyword] = useState('');
-  const [status, setStatus] = useState('');
-  const [page, setPage] = useState(0);
+  const { params, page, size, setParams, setPage, setSize } = useListParams({ keyword: '', status: '' }, { prefix: 'cp' });
+  const applyKeyword = useCallback((keyword) => setParams({ keyword }), [setParams]);
+  const [keywordInput, setKeywordInput] = useDebouncedSearch(params.keyword, applyKeyword);
   const [list, setList] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [selected, setSelected] = useState(null);
   const requestId = useRef(0);
 
-  useEffect(() => {
-    if (keywordInput.trim() === keyword) return undefined;
-    const timer = setTimeout(() => { setKeyword(keywordInput.trim()); setPage(0); }, 400);
-    return () => clearTimeout(timer);
-  }, [keywordInput, keyword]);
-
   const load = useCallback(async () => {
     const id = ++requestId.current;
     setLoading(true);
     setError(null);
     try {
-      const result = await adminCoupleApi.search({ keyword, status, page, size: PAGE_SIZE });
+      const result = await adminCoupleApi.search({ ...params, page, size });
       if (id === requestId.current) setList(result);
     } catch (err) {
       if (id === requestId.current) setError(err);
     } finally {
       if (id === requestId.current) setLoading(false);
     }
-  }, [keyword, status, page]);
+  }, [params, page, size]);
 
   useEffect(() => {
     load();
@@ -198,7 +217,7 @@ const CouplesTab = () => {
           <input type="search" value={keywordInput} onChange={(event) => setKeywordInput(event.target.value)} placeholder="Tên cặp đôi, tên / SĐT / mã khách"
             aria-label="Tìm cặp đôi" className="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-100 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-200" />
         </div>
-        <select value={status} onChange={(event) => { setStatus(event.target.value); setPage(0); }} aria-label="Trạng thái cặp đôi" className="px-3 py-2 border border-gray-200 rounded-xl bg-white">
+        <select value={params.status} onChange={(event) => setParams({ status: event.target.value })} aria-label="Trạng thái cặp đôi" className="px-3 py-2 border border-gray-200 rounded-xl bg-white">
           <option value="">Mọi trạng thái</option>
           {Object.entries(COUPLE_STATUS).map(([code, item]) => <option key={code} value={code}>{item.label}</option>)}
         </select>
@@ -253,7 +272,7 @@ const CouplesTab = () => {
             </table>
           </div>
         )}
-        {list && <AdminPagination page={list.page} pageSize={list.size} totalItems={list.totalItems} totalPages={list.totalPages} onPageChange={setPage} itemLabel="cặp đôi" />}
+        {list && !error && <Pagination page={list.page} size={list.size} totalItems={list.totalItems} totalPages={list.totalPages} onPageChange={setPage} onSizeChange={setSize} />}
       </div>
       {selected && <CoupleDrawer key={selected} coupleId={selected} onClose={() => setSelected(null)} />}
     </>
@@ -262,8 +281,6 @@ const CouplesTab = () => {
 
 /** /admin/milestones — Love Day milestones, couples and gifts to hand over (admin). */
 const LoveMilestone = () => {
-  const { user } = useAuth();
-  const canEdit = user?.role === ROLES.ADMIN;
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = ['couples', 'gifts'].includes(searchParams.get('tab')) ? searchParams.get('tab') : 'milestones';
   const [notice, setNotice] = useState(null);
@@ -272,7 +289,7 @@ const LoveMilestone = () => {
     <div className="space-y-5">
       <div>
         <h2 className="text-xl font-bold text-gray-900">Love Milestone</h2>
-        <p className="text-sm text-gray-500 mt-1">Quà tặng theo số ngày yêu. Ngày yêu tính từ lúc hai người ghép đôi (đến từng giây), không ai chỉnh sửa được.</p>
+        <p className="text-sm text-gray-500 mt-1">Quà tặng theo số ngày yêu. Ngày yêu tính từ lúc hai người ghép đôi (đến từng giây), không ai chỉnh sửa được. Mã cột mốc tự sinh; cột mốc không xoá, chỉ bật/tắt.</p>
       </div>
       <div role="tablist" className="flex gap-2">
         {[{ key: 'milestones', label: 'Cột mốc', icon: CalendarHeart }, { key: 'couples', label: 'Cặp đôi', icon: Heart },
@@ -285,8 +302,8 @@ const LoveMilestone = () => {
         ))}
       </div>
       <Notice notice={notice} onClose={() => setNotice(null)} />
-      {tab === 'milestones' ? <MilestonesTab canEdit={canEdit} onNotice={setNotice} />
-        : tab === 'couples' ? <CouplesTab /> : <GiftsTab canEdit={canEdit} onNotice={setNotice} />}
+      {tab === 'milestones' ? <MilestonesTab onNotice={setNotice} />
+        : tab === 'couples' ? <CouplesTab /> : <GiftsTab canEdit onNotice={setNotice} />}
     </div>
   );
 };

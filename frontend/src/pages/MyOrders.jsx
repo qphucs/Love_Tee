@@ -7,10 +7,14 @@ import { formatDateTime } from '../utils/formatDate';
 import Loading from '../components/shared/Loading';
 import EmptyState from '../components/shared/EmptyState';
 import ErrorState from '../components/shared/ErrorState';
+import Pagination from '../components/shared/Pagination';
+import useListParams from '../hooks/useListParams';
 import { INVOICE_STATUS } from '../utils/invoiceStatus';
 
 const MyOrders = () => {
-  const [orders, setOrders] = useState([]);
+  // page and size in the URL (F5 keeps the page); the server pages the orders (API v2)
+  const { page, size, setPage, setSize } = useListParams({});
+  const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
   const [cancellingId, setCancellingId] = useState(null);
   const [loadError, setLoadError] = useState('');
@@ -20,14 +24,14 @@ const MyOrders = () => {
     try {
       setLoading(true);
       setLoadError('');
-      const data = await invoiceApi.getMyInvoices();
-      setOrders(data || []);
+      setResult(await invoiceApi.getMyInvoices({ page, size }));
     } catch (err) {
       setLoadError(err.message);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [page, size]);
+  const orders = result?.items || [];
 
   useEffect(() => {
     fetchOrders();
@@ -71,7 +75,7 @@ const MyOrders = () => {
     );
   }
 
-  if (!orders || orders.length === 0) {
+  if (!result || result.totalItems === 0) {
     return (
       <div className="max-w-5xl mx-auto px-4 py-16">
         <EmptyState
@@ -199,6 +203,9 @@ const MyOrders = () => {
           );
         })}
       </div>
+
+      <Pagination page={result.page} size={result.size} totalItems={result.totalItems} totalPages={result.totalPages}
+        onPageChange={setPage} onSizeChange={setSize} className="mt-6 bg-white rounded-2xl border border-gray-100" />
     </div>
   );
 };

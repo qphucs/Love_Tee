@@ -44,6 +44,8 @@ public interface CustomerProfileRepository extends JpaRepository<CustomerProfile
 
     boolean existsByEmail(String email);
 
+    boolean existsByEmailAndCustomerIdNot(String email, Long customerId);
+
     /** The profile row locked until the transaction ends; serialises per-customer limits (e.g. open custom requests). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT c FROM CustomerProfile c WHERE c.customerId = :customerId")

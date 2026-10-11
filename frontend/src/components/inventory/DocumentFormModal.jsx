@@ -25,7 +25,7 @@ const SkuPicker = ({ storeId, onPick, excluded }) => {
     const requestId = ++counter.current;
     const timer = setTimeout(() => {
       inventoryApi.getStock({ storeId, keyword: text, size: 10 })
-        .then((data) => { if (requestId === counter.current) setRows(data.page.items); })
+        .then((data) => { if (requestId === counter.current) setRows(data.items); })
         .catch(() => { if (requestId === counter.current) setRows([]); });
     }, 300);
     return () => clearTimeout(timer);
@@ -123,14 +123,14 @@ const DocumentFormModal = ({ initial, stores, isAdmin, onClose, onSaved }) => {
     if (!validate()) return;
     setSaving(true);
     try {
-      const response = await inventoryApi.createDocument({
+      const created = await inventoryApi.createDocument({
         type,
         storeId: storeId ? Number(storeId) : undefined,
         supplierName: type === 'import' ? supplierName.trim() || null : null,
         note: note.trim() || null,
         lines: lines.map(({ row, quantity }) => ({ variantId: row.variantId, quantity: Number(quantity) })),
       });
-      onSaved(response.message, response.data);
+      onSaved(`Đã lập ${created.document.typeLabel.toLowerCase()} ${created.document.documentCode}`, created);
     } catch (err) {
       setErrors({ form: err.message });
     } finally {

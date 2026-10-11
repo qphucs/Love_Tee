@@ -13,7 +13,7 @@ Migrations (chay theo thu tu tren database da tao truoc do):
   (so kho), moi nhan vien chi 1 ca POS dang mo.
 - migrations/005_admin_crud.sql: ma tu sinh (category_code DM0001, product_code SP000001, ma phieu kho PN/PK/PH),
   anh danh muc, bang stock_documents (phieu nhap / kiem ke / xuat huy), loai so kho dispose + discontinue,
-  chi 1 kho tong dang hoat dong. He thong dung xoa mem (khong xoa cung du lieu nao).
+  chi 1 kho tong dang hoat dong, milestone_code (CM001). He thong dung xoa mem (khong xoa cung du lieu nao).
 Chi tiet va lenh chay: migrations/README.md. Cai moi thi chi can chay LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql (da la v5).
 
 Kiem tra (chi doc, khong sua gi):

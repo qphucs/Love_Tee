@@ -69,7 +69,10 @@ public class StaffInventoryController {
                 null, null, null, null, null, page, size));
     }
 
-    /** Stock history. type: import | adjust | dispose | discontinue | pos_sale | online_sale | cancel_restore. */
+    /**
+     * Stock history. type: import | adjust | dispose | discontinue | pos_sale | online_sale | cancel_restore, or
+     * adjust_down (stocktakes that lowered the stock); actorId: the person.
+     */
     @GetMapping("/movements")
     public ApiResponse<PageResponse<MovementRow>> searchMovements(
             @RequestParam(required = false) Integer storeId,

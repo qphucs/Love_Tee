@@ -22,6 +22,9 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class StockHistoryQuery {
 
+    /** Pseudo type of the history filter: stocktakes that lowered the stock ("Điều chỉnh giảm"). */
+    public static final String ADJUST_DOWN = "adjust_down";
+
     /** Filters of the history. storeId null = every store (admin). Dates are inclusive days. */
     public record MovementCriteria(Integer storeId, Integer variantId, Long productId, String keyword, String type,
                                    LocalDate fromDate, LocalDate toDate, Integer actorId) {
@@ -120,7 +123,9 @@ public class StockHistoryQuery {
             where.append("  AND (v.sku LIKE :keyword OR p.product_code LIKE :keyword OR p.product_name LIKE :keyword")
                     .append(" OR d.document_code LIKE :keyword OR inv.invoice_code LIKE :keyword)\n");
         }
-        if (hasText(criteria.type())) {
+        if (ADJUST_DOWN.equals(criteria.type())) {
+            where.append("  AND m.type = 'adjust' AND m.change_qty < 0\n");
+        } else if (hasText(criteria.type())) {
             where.append("  AND m.type = :type\n");
         }
         appendDates(where, "m.created_at", criteria.fromDate(), criteria.toDate());

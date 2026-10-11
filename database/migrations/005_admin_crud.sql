@@ -12,6 +12,7 @@
 --   3. stores: created_at, updated_at; at most one ACTIVE warehouse (UX_stores_active_warehouse)
 --   4. stock_documents: stock receipts / stocktake adjustments / disposals (PN / PK / PH + 6 digits)
 --   5. stock_movements: document_id, new types 'dispose' (xuất huỷ) and 'discontinue' (ngừng kinh doanh)
+--   6. milestones: milestone_code (CM001, computed from milestone_id)
 -- Generated codes are PERSISTED computed columns: they cannot be typed or changed, and never reused.
 -- =====================================================================
 
@@ -183,6 +184,24 @@ END
 ELSE
     PRINT N'    already up to date';
 COMMIT TRANSACTION;
+GO
+
+-- ---------------------------------------------------------------------
+-- 6. milestones
+-- ---------------------------------------------------------------------
+PRINT N'[6] milestones: milestone_code';
+IF COL_LENGTH('dbo.milestones', 'milestone_code') IS NULL
+BEGIN
+    ALTER TABLE dbo.milestones ADD milestone_code
+        AS ('CM' + RIGHT('000' + CAST(milestone_id AS VARCHAR(10)), 3)) PERSISTED;
+    PRINT N'    milestone_code added';
+END
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_milestones_milestone_code' AND object_id = OBJECT_ID('dbo.milestones'))
+BEGIN
+    CREATE UNIQUE INDEX UX_milestones_milestone_code ON dbo.milestones(milestone_code);
+    PRINT N'    UX_milestones_milestone_code created';
+END
 GO
 
 PRINT N'Migration 005 done. Check the stock with database/checks/stock_invariant.sql (expected: 0 rows).';

@@ -4,6 +4,12 @@ import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ConflictException;
 import com.lovetee.common.exception.ResourceNotFoundException;
 import com.lovetee.common.response.FieldErrorResponse;
+import com.lovetee.common.response.PageResponse;
+import com.lovetee.common.util.Paging;
+import jakarta.persistence.criteria.Predicate;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import com.lovetee.couple.dto.request.MilestoneUpsertRequest;
 import com.lovetee.couple.dto.response.*;
 import com.lovetee.couple.entity.*;
@@ -47,9 +53,51 @@ public class AdminMilestoneService {
         static final Counts NONE = new Counts(0, 0);
     }
 
+    /**
+     * keyword: code or name; status: active | inactive; rewardType: voucher | points | gift;
+     * sort: days | code | name with ,asc / ,desc (default: days ascending).
+     */
     @Transactional(readOnly = true)
-    public List<AdminMilestoneResponse> list() {
-        return toResponses(milestoneRepository.findAllByOrderByRequiredDaysAscMilestoneIdAsc());
+    public PageResponse<AdminMilestoneResponse> list(String keyword, String status, String rewardType, String sort,
+                                                     int page, int size) {
+        Specification<Milestone> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (keyword != null && !keyword.isBlank()) {
+                String pattern = "%" + keyword.trim().toLowerCase(Locale.ROOT) + "%";
+                predicates.add(cb.or(cb.like(cb.lower(root.get("milestoneCode")), pattern),
+                        cb.like(cb.lower(root.get("milestoneName")), pattern)));
+            }
+            if ("active".equalsIgnoreCase(status)) {
+                predicates.add(cb.isTrue(root.get("isActive")));
+            } else if ("inactive".equalsIgnoreCase(status)) {
+                predicates.add(cb.isFalse(root.get("isActive")));
+            }
+            if (rewardType != null && !rewardType.isBlank()) {
+                predicates.add(cb.equal(root.get("rewardType"), rewardType.trim()));
+            }
+            return cb.and(predicates.toArray(Predicate[]::new));
+        };
+        Page<Milestone> result = milestoneRepository.findAll(spec, Paging.of(page, size, sortOf(sort)));
+        return PageResponse.of(toResponses(result.getContent()), result.getNumber(), result.getSize(), result.getTotalElements());
+    }
+
+    @Transactional(readOnly = true)
+    public AdminMilestoneResponse get(Integer milestoneId) {
+        return toResponses(List.of(find(milestoneId))).get(0);
+    }
+
+    private static Sort sortOf(String sort) {
+        Map<String, String> fields = Map.of("days", "requiredDays", "code", "milestoneId", "name", "milestoneName");
+        if (sort == null || sort.isBlank()) {
+            return Sort.by(Sort.Order.asc("requiredDays"), Sort.Order.asc("milestoneId"));
+        }
+        String[] parts = sort.trim().toLowerCase(Locale.ROOT).split(",");
+        String field = fields.get(parts[0]);
+        if (field == null) {
+            throw new BadRequestException("Không sắp xếp được theo " + parts[0]);
+        }
+        Sort.Direction direction = parts.length > 1 && parts[1].equals("desc") ? Sort.Direction.DESC : Sort.Direction.ASC;
+        return field.equals("milestoneId") ? Sort.by(direction, field) : Sort.by(direction, field).and(Sort.by("milestoneId"));
     }
 
     public AdminMilestoneResponse create(MilestoneUpsertRequest request) {
@@ -106,9 +154,13 @@ public class AdminMilestoneService {
         return toResponses(List.of(milestone)).get(0);
     }
 
-    /** GET /admin/milestones/{id}/couples: couples that reached the milestone and the state of their reward. */
+    /** GET /admin/milestones/{id}/couples: couples that reached the milestone and the state of their reward, paged. */
     @Transactional(readOnly = true)
-    public List<MilestoneCoupleResponse> couplesOf(Integer milestoneId) {
+    public PageResponse<MilestoneCoupleResponse> couplesOf(Integer milestoneId, int page, int size) {
+        return PageResponse.slice(couplesOf(milestoneId), page, size);
+    }
+
+    private List<MilestoneCoupleResponse> couplesOf(Integer milestoneId) {
         find(milestoneId);
         List<CoupleMilestoneReward> rewards = rewardRepository.findByMilestoneIdWithMilestone(milestoneId);
         Map<Integer, Couple> couples = couplesById(rewards);
@@ -251,7 +303,7 @@ public class AdminMilestoneService {
         return milestones.stream().map(milestone -> {
             Counts count = counts.getOrDefault(milestone.getMilestoneId(), Counts.NONE);
             Voucher voucher = milestone.getVoucherId() == null ? null : vouchers.get(milestone.getVoucherId());
-            return new AdminMilestoneResponse(milestone.getMilestoneId(), milestone.getMilestoneName(),
+            return new AdminMilestoneResponse(milestone.getMilestoneId(), milestone.getMilestoneCode(), milestone.getMilestoneName(),
                     milestone.getRequiredDays(), milestone.getRewardType(),
                     MilestoneRewardType.isValid(milestone.getRewardType())
                             ? milestone.rewardTypeEnum().getLabel() : milestone.getRewardType(),

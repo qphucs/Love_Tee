@@ -656,11 +656,11 @@ Role: CUSTOMER
 Voucher APIs
 Bảng liên quan: vouchers, customer_vouchers, invoice_vouchers
 
-10.1. Voucher của tôi
+10.1. Voucher của tôi (phân trang ở server)
 GET /me/vouchers
 Role: CUSTOMER
 Query:
-?status=available
+?status=available|used|expired&page=0&size=10   → { items, page, size, totalItems, totalPages }
 
 10.2. Voucher có thể dùng
 GET /vouchers/available
@@ -903,7 +903,8 @@ POST /staff/inventory/documents
 GET /staff/inventory/documents?type=&keyword=&fromDate=&toDate=&actorId=&storeId=&page=&size=
 GET /staff/inventory/documents/{documentId}   → { document, lines: [{ sku, quantityBefore, changeQty, qtyAfter }] }
 GET /staff/inventory/movements?storeId=&variantId=&productId=&keyword=&type=&fromDate=&toDate=&actorId=&page=&size=
-  type: import | adjust | dispose | discontinue | pos_sale | online_sale | cancel_restore
+  type: import | adjust | dispose | discontinue | pos_sale | online_sale | cancel_restore, hoặc adjust_down
+  (kiểm kê làm giảm tồn: "Điều chỉnh giảm"); actorId: người thực hiện
 GET /staff/inventory/{variantId}/movements?storeId=&page=&size=
 GET /staff/inventory/actors?storeId=   (người đã thay đổi kho, cho bộ lọc)
 POST /staff/inventory/import và /adjust: phiếu một dòng (giữ cho màn hình cũ).
@@ -920,8 +921,8 @@ Mã cửa hàng mới: CH + số (CH004). Đúng một kho tổng đang hoạt �
 duy nhất thành cửa hàng). Không tắt cửa hàng còn nhân viên đang làm hoặc ca bán hàng đang mở (409 kèm số lượng).
 
 15.8. Khách hàng
-GET /staff/customers?keyword=   (tên, SĐT, mã khách)
-GET /staff/customers/{customerId}   (thông tin, điểm, hóa đơn trong phạm vi người xem)
+GET /staff/customers?keyword=&status=&type=&sort=&page=&size=   (mã, tên, SĐT, email; như 17.1)
+GET /staff/customers/{customerId}   (thông tin, địa chỉ, voucher, cặp đôi), /staff/customers/{id}/invoices (trong phạm vi người xem)
 POST /staff/customers   { "fullName": "Khách Mới", "phone": "0911222333", "email": null, "gender": null }   (account_id NULL)
 PUT /staff/customers/{customerId}   { "fullName": "...", "phone": "..." }   (SĐT không trùng)
 Role: STAFF, ADMIN. Không có khóa/xóa (chỉ ADMIN, mục 17.3).
@@ -946,61 +947,72 @@ JSON
   "staffNote": "Thiết kế hợp lệ"
 }
 Admin Customer APIs
+Khách hàng: mã CUS + 6 số tự sinh, không xoá (chỉ khoá / mở), điểm không sửa tay, SĐT và email không trùng.
 
-17.1. Danh sách khách hàng
-GET /admin/customers   (cùng service với /staff/customers, mục 15.8)
-Role: ADMIN
-Query:
-?keyword=nguyen&status=active&page=0&size=20
+17.1. Danh sách khách hàng (phân trang ở server, cùng service với /staff/customers, mục 15.8)
+GET /admin/customers?keyword=&status=active|blocked&type=online|counter&sort=code|name|createdAt|orders|spent|points,asc|desc&page=0&size=10
+Role: ADMIN (STAFF dùng /staff/customers). keyword: mã, tên, SĐT, email. Mỗi dòng: customerCode, fullName, phone, email,
+gender, dob, totalPoints, status, hasAccount (khách online), orderCount (hoá đơn không huỷ / hoàn), totalSpent (tổng
+grand_total hoá đơn completed + paid), createdAt, updatedAt. Nhân viên: số liệu tính trên đơn online + hoá đơn cửa hàng mình.
 
 17.2. Chi tiết khách hàng
-GET /admin/customers/{customerId}
-Role: ADMIN
+GET /admin/customers/{customerId}   → { customer, addresses, vouchers (còn dùng được), couple }
+GET /admin/customers/{customerId}/invoices?page=&size=   (hoá đơn của khách, mới nhất trước)
+Role: ADMIN (STAFF: /staff/customers/..., trong phạm vi cửa hàng)
 
-17.3. Khóa/mở khách hàng (đồng bộ accounts.status)
+17.3. Thêm / sửa khách hàng
+POST /admin/customers   { "fullName": "Lê Thị Quầy", "phone": "0912345678", "email": "", "gender": "female", "dob": "1999-05-20" }
+PUT /admin/customers/{customerId}   (admin: họ tên, SĐT, email, giới tính, ngày sinh; staff: chỉ họ tên + SĐT)
+Email của khách có tài khoản là email đăng nhập: không sửa ở đây (400).
+
+17.4. Khóa / mở khách hàng (đồng bộ accounts.status)
 PUT /admin/customers/{customerId}/status   { "status": "blocked" | "active" }
-PUT /admin/customers/{customerId}/status
-Role: ADMIN
-Request:
+Role: ADMIN. Khách bị khoá không đăng nhập được.
 
-JSON
-{
-  "status": "blocked"
-}
 Admin Staff APIs
-Bảng liên quan: accounts, staff_profiles
+Bảng liên quan: accounts, staff_profiles, pos_shifts, invoices
 
-18.1. Danh sách nhân viên
-GET /admin/staff
-Role: ADMIN
+18.1. Danh sách nhân viên (phân trang ở server)
+GET /admin/staff?keyword=&status=true|false&position=&storeId=&sort=staffCode|fullName|createdAt,asc|desc&page=0&size=10
+Role: ADMIN. Response: { items (= content), page, size, totalItems (= totalElements), totalPages }.
 
-18.2. Tạo tài khoản nhân viên
+18.2. Tạo nhân viên (tạo luôn tài khoản vai trò staff)
 POST /admin/staff
 Role: ADMIN
 Request:
 
 JSON
 {
-  "email": "staff@lovetee.vn",
-  "password": "12345678",
-  "role": "pos_staff",
+  "email": "nv.moi@lovetee.com",
+  "password": "123456",
+  "confirmPassword": "123456",
   "storeId": 1,
-  "fullName": "Trần Văn Staff",
-  "phone": "0900000000",
+  "fullName": "Ngô Văn Bán",
+  "phone": "0912345678",
   "positionName": "Nhân viên bán hàng"
 }
+Mã nhân viên tự sinh NV + số (gửi staffCode / role bị bỏ qua). Cửa hàng bắt buộc và phải đang hoạt động.
+
 18.3. Sửa nhân viên
-PUT /admin/staff/{staffId}
+PUT /admin/staff/{staffId}   (họ tên, SĐT, chức vụ, cửa hàng; email đăng nhập không đổi được → 400)
 Role: ADMIN
 
-18.4. Khóa/mở tài khoản nhân viên
-PUT /admin/staff/{staffId}/status
-Role: ADMIN
+18.4. Nghỉ việc / làm lại
+PUT /admin/staff/{staffId}/status   { "isActive": false }
+Role: ADMIN. Nghỉ việc khoá tài khoản (không đăng nhập, không mở ca). 409 khi nhân viên đang có ca mở hoặc admin tự khoá
+chính mình; làm lại cần cửa hàng đang hoạt động.
+
+18.5. Chi tiết, ca, mật khẩu, Excel
+GET /admin/staff/{staffId}   → { staff, sales { invoiceCount, revenue, monthInvoiceCount, monthRevenue }, openShift }
+GET /admin/staff/{staffId}/shifts?page=&size=   (ca: mở / đóng, tiền mặt dự kiến / thực tế / chênh lệch, số hoá đơn, doanh thu)
+POST /admin/staff/{staffId}/reset-password   { "newPassword": "abc123", "confirmPassword": "abc123" }
+GET /admin/staff/export?... (xlsx), GET /admin/staff/import-template (xlsx mẫu), POST /admin/staff/import (multipart file)
 
 Admin Voucher APIs
 
-19.1. Danh sách voucher
-GET /admin/vouchers
+19.1. Danh sách voucher (phân trang ở server)
+GET /admin/vouchers?keyword=&discountType=&isPublic=&isActive=&isCoupleOnly=&state=running|upcoming|expired&sort=code|startDate|endDate|usedCount,asc|desc&page=&size=
+GET /admin/vouchers/stats   → { total, running, expiringSoon, totalUsed }
 Role: ADMIN
 
 19.2. Tạo voucher
@@ -1010,7 +1022,7 @@ Request:
 
 JSON
 {
-  "code": "COUPLE10",
+  "code": "",
   "title": "Giảm 10% cho cặp đôi",
   "discountType": "percent",
   "discountValue": 10,
@@ -1018,30 +1030,37 @@ JSON
   "maxDiscountAmount": 100000,
   "usageLimit": 1000,
   "isCoupleOnly": true,
+  "isPublic": false,
   "startDate": "2026-09-01T00:00:00",
   "endDate": "2026-12-31T23:59:59",
   "isActive": true
 }
+code: admin đặt (khách gõ mã) hoặc để trống → tự sinh VC000001; không sửa được sau khi tạo. percent: 1–100 và bắt buộc
+maxDiscountAmount. endDate phải sau startDate.
+
 19.3. Sửa voucher
 PUT /admin/vouchers/{voucherId}
-Role: ADMIN
+Role: ADMIN. Voucher đã có lượt dùng hoặc đã cấp cho khách: chỉ được gia hạn ngày kết thúc (không sớm hơn), tăng giới hạn
+lượt dùng (0 = không giới hạn) hoặc bật/tắt; đổi bất kỳ trường nào khác → 409 kèm danh sách trường bị khoá.
 
 19.4. Bật/tắt voucher
-PUT /admin/vouchers/{voucherId}/status
-Role: ADMIN
-Request:
+PUT /admin/vouchers/{voucherId}/status   { "isActive": false }
+Role: ADMIN. Voucher đang là quà của cột mốc đang bật không tắt được (409).
 
-JSON
-{
-  "isActive": false
-}
+19.5. Chi tiết và hoá đơn đã dùng
+GET /admin/vouchers/{voucherId}   → { voucher, stats { issued, invoiceCount, totalDiscount } }
+GET /admin/vouchers/{voucherId}/invoices?page=&size=
+Role: ADMIN. invoiceCount / totalDiscount chỉ tính hoá đơn không huỷ / hoàn.
+
 Admin Milestone APIs
 
-20.1. Danh sách milestone
-GET /admin/milestones
-Role: ADMIN
+20.1. Danh sách cột mốc (phân trang ở server)
+GET /admin/milestones?keyword=&status=active|inactive&rewardType=voucher|points|gift&sort=days|code|name,asc|desc&page=&size=
+GET /admin/milestones/{milestoneId}
+GET /admin/milestones/{milestoneId}/couples?page=&size=   (cặp đôi đã đạt và trạng thái phần thưởng)
+Role: ADMIN. Mã cột mốc milestone_code CM001 sinh tự động.
 
-20.2. Tạo milestone
+20.2. Tạo cột mốc
 POST /admin/milestones
 Role: ADMIN
 Request:
@@ -1055,11 +1074,11 @@ JSON
   "description": "Tặng voucher kỷ niệm 1 năm",
   "isActive": true
 }
-20.3. Sửa milestone
+20.3. Sửa cột mốc
 PUT /admin/milestones/{milestoneId}
-Role: ADMIN
+Role: ADMIN. Cột mốc đã có cặp đôi đạt: không đổi được số ngày và phần thưởng (409), chỉ đổi tên / mô tả / bật tắt.
 
-20.4. Bật/tắt milestone
+20.4. Bật/tắt cột mốc
 PUT /admin/milestones/{milestoneId}/status
 Role: ADMIN
 
@@ -1170,7 +1189,7 @@ Frontend page   API cần dùng
 /admin/products GET/POST/PUT /admin/products, /discontinue-check, /status, /sales, variants, images, POST /admin/uploads/images
 /admin/orders   GET /admin/invoices, GET /admin/invoices/{id}, PUT /admin/invoices/{id}/status
 /admin/custom   GET /admin/custom-requests, PUT /admin/custom-requests/{id}/status
-/admin/customers    GET /admin/customers, GET /admin/customers/{id}, PUT /admin/customers/{id}/status
+/admin/customers    GET /admin/customers, GET /admin/customers/{id}, /{id}/invoices, POST, PUT, PUT /admin/customers/{id}/status
 /admin/inventory    GET /staff/inventory?storeId=, /staff/inventory/documents (GET, POST), /movements, /actors, /admin/stores (search, POST, PUT, status)
 /staff/pos  GET /pos/shifts/current, POST /pos/shifts/open, PUT /pos/shifts/{id}/close, GET /pos/products, GET /pos/variants/lookup, POST /pos/quote, POST /pos/invoices
 /staff/invoices GET /staff/invoices, GET /staff/invoices/{id}, PUT /staff/invoices/{id}/status

@@ -10,8 +10,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * Customers for the store team (/staff/customers: staff and admin) and the admin (/admin/customers). Same service;
- * locking a customer is only at /admin/customers/{id}/status ({@link AdminCustomerController}).
+ * Customers for the store team (/staff/customers: staff and admin) and the admin (/admin/customers). Same service:
+ * staff change name and phone only and see their store's scope; locking a customer is only at
+ * /admin/customers/{id}/status ({@link AdminCustomerController}). No DELETE.
  */
 @RestController
 @RequestMapping({"/api/v1/staff/customers", "/api/v1/admin/customers"})
@@ -21,12 +22,18 @@ public class CustomerController {
     private final CustomerManagementService customerService;
     private final SecurityUtils securityUtils;
 
-    /** keyword: name, phone or customer code. */
+    /**
+     * keyword: code, name, phone or email; status: active | blocked; type: online | counter;
+     * sort: code | name | createdAt | orders | spent | points with ,asc / ,desc. Paging: page (zero-based), size.
+     */
     @GetMapping
     public ApiResponse<PageResponse<CustomerSummary>> getCustomers(@RequestParam(required = false) String keyword,
+                                                                   @RequestParam(required = false) String status,
+                                                                   @RequestParam(required = false) String type,
+                                                                   @RequestParam(required = false) String sort,
                                                                    @RequestParam(defaultValue = "0") int page,
-                                                                   @RequestParam(defaultValue = "20") int size) {
-        return ApiResponse.success(customerService.search(securityUtils.getCurrentUser(), keyword, page, size));
+                                                                   @RequestParam(defaultValue = "10") int size) {
+        return ApiResponse.success(customerService.search(securityUtils.getCurrentUser(), keyword, status, type, sort, page, size));
     }
 
     @GetMapping("/{customerId}")
@@ -34,9 +41,17 @@ public class CustomerController {
         return ApiResponse.success(customerService.detail(securityUtils.getCurrentUser(), customerId));
     }
 
+    @GetMapping("/{customerId}/invoices")
+    public ApiResponse<PageResponse<CustomerInvoice>> getInvoices(@PathVariable Long customerId,
+                                                                  @RequestParam(defaultValue = "0") int page,
+                                                                  @RequestParam(defaultValue = "10") int size) {
+        return ApiResponse.success(customerService.invoices(securityUtils.getCurrentUser(), customerId, page, size));
+    }
+
     @PostMapping
     public ApiResponse<CustomerSummary> createCustomer(@Valid @RequestBody CreateRequest request) {
-        return new ApiResponse<>(true, "Đã tạo khách hàng", customerService.create(securityUtils.getCurrentUser(), request));
+        CustomerSummary customer = customerService.create(securityUtils.getCurrentUser(), request);
+        return new ApiResponse<>(true, "Đã tạo khách hàng " + customer.customerCode(), customer);
     }
 
     @PutMapping("/{customerId}")

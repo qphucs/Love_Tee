@@ -2,6 +2,15 @@ package com.lovetee.staff;
 
 import com.lovetee.account.Account;
 import com.lovetee.account.AccountRepository;
+import com.lovetee.common.exception.BadRequestException;
+import com.lovetee.common.exception.ConflictException;
+import com.lovetee.common.exception.ResourceNotFoundException;
+import com.lovetee.common.response.PageResponse;
+import com.lovetee.common.util.Paging;
+import com.lovetee.common.util.SecurityUtils;
+import com.lovetee.pos.entity.PosShift;
+import com.lovetee.pos.repository.PosShiftRepository;
+import com.lovetee.staff.dto.StaffDtos.*;
 import com.lovetee.staff.dto.*;
 import com.lovetee.security.Roles;
 import com.lovetee.store.Store;
@@ -11,6 +20,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -19,11 +29,18 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.regex.Pattern;
 
+/**
+ * Staff management (admin). Creating a staff member creates their sign-in account with the role staff. Every staff
+ * member works in an active store. "Nghỉ việc" (inactive) locks the account; it is refused while the person has an open
+ * POS shift. The code is generated (NV + id, older codes such as POS001 are kept) and the sign-in email never changes;
+ * the admin can set a new password. Nothing is deleted.
+ */
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -33,8 +50,13 @@ public class StaffService {
     private final AccountRepository accountRepository;
     private final StoreRepository storeRepository;
     private final PasswordEncoder passwordEncoder;
+    private final PosShiftRepository shiftRepository;
+    private final StaffQuery staffQuery;
+    private final SecurityUtils securityUtils;
+    private final Clock clock;
 
     private static final Pattern EMAIL_PATTERN = Pattern.compile("^[A-Za-z0-9+_.-]+@(.+)$");
+    private static final Pattern PHONE_PATTERN = Pattern.compile("^0[0-9]{9}$");
     private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
     @Transactional(readOnly = true)
@@ -43,7 +65,7 @@ public class StaffService {
         long activeStaff = staffRepository.countByIsActiveTrue();
         long inactiveStaff = staffRepository.countByIsActiveFalse();
 
-        LocalDateTime startOfMonth = LocalDateTime.now().withDayOfMonth(1).withHour(0).withMinute(0).withSecond(0);
+        LocalDateTime startOfMonth = LocalDateTime.now(clock).withDayOfMonth(1).withHour(0).withMinute(0).withSecond(0).withNano(0);
         long newThisMonth = staffRepository.countByCreatedAtGreaterThanEqual(startOfMonth);
 
         return StaffStatisticsResponse.builder()
@@ -54,20 +76,41 @@ public class StaffService {
                 .build();
     }
 
+    /** keyword: code, name, phone, email; sort (Pageable): staffCode, fullName, createdAt, store.storeName. */
     @Transactional(readOnly = true)
-    public Page<StaffResponse> getStaffPage(String keyword, Boolean isActive, String positionName, Integer storeId, Pageable pageable) {
+    public PageResponse<StaffResponse> getStaffPage(String keyword, Boolean isActive, String positionName, Integer storeId, Pageable pageable) {
         String cleanKeyword = (keyword != null && !keyword.trim().isEmpty()) ? keyword.trim() : null;
         String cleanPosition = (positionName != null && !positionName.trim().isEmpty() && !"Tất cả".equalsIgnoreCase(positionName.trim())) ? positionName.trim() : null;
-
-        Page<StaffProfile> staffPage = staffRepository.searchStaff(cleanKeyword, isActive, cleanPosition, storeId, pageable);
-        return staffPage.map(this::mapToResponse);
+        Pageable bounded = PageRequest.of(Paging.page(pageable.getPageNumber()), Paging.size(pageable.getPageSize()), pageable.getSort());
+        Page<StaffProfile> staffPage = staffRepository.searchStaff(cleanKeyword, isActive, cleanPosition, storeId, bounded);
+        return PageResponse.from(staffPage, this::mapToResponse);
     }
 
     @Transactional(readOnly = true)
     public StaffResponse getStaffById(Integer staffId) {
-        StaffProfile staff = staffRepository.findById(staffId)
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy nhân viên với ID: " + staffId));
-        return mapToResponse(staff);
+        return mapToResponse(find(staffId));
+    }
+
+    /** Information, store, POS sales (all time and this month) and the shift still open. */
+    @Transactional(readOnly = true)
+    public StaffDetail getStaffDetail(Integer staffId) {
+        StaffProfile staff = find(staffId);
+        LocalDateTime monthStart = LocalDateTime.now(clock).withDayOfMonth(1).toLocalDate().atStartOfDay();
+        OpenShift open = shiftRepository.findOpenByStaffId(staffId)
+                .map((PosShift shift) -> new OpenShift(shift.getShiftId(),
+                        storeRepository.findById(shift.getStoreId()).map(Store::getStoreName).orElse(null), shift.getOpenedAt()))
+                .orElse(null);
+        return new StaffDetail(mapToResponse(staff), staffQuery.sales(staffId, monthStart), open);
+    }
+
+    /** POS shifts of the staff member, newest first. */
+    @Transactional(readOnly = true)
+    public PageResponse<ShiftRow> getShifts(Integer staffId, int page, int size) {
+        find(staffId);
+        int pageSize = Paging.size(size);
+        int pageIndex = Paging.page(page);
+        return PageResponse.of(staffQuery.shifts(staffId, pageIndex * pageSize, pageSize), pageIndex, pageSize,
+                staffQuery.countShifts(staffId));
     }
 
     @Transactional(readOnly = true)
@@ -75,162 +118,133 @@ public class StaffService {
         return staffRepository.findDistinctPositionNames();
     }
 
+    /** New staff member and their account (role staff) in an active store. The code is generated. */
     @Transactional
     public StaffResponse createStaff(CreateStaffRequest request) {
-        // 1. Validate Password
         if (request.getPassword() == null || request.getPassword().trim().length() < 6) {
-            throw new IllegalArgumentException("Mật khẩu tối thiểu 6 ký tự");
+            throw new BadRequestException("Mật khẩu tối thiểu 6 ký tự");
         }
         if (request.getConfirmPassword() != null && !request.getPassword().equals(request.getConfirmPassword())) {
-            throw new IllegalArgumentException("Mật khẩu xác nhận không khớp");
+            throw new BadRequestException("Mật khẩu xác nhận không khớp");
         }
-
-        // 2. Validate Email
         String email = request.getEmail().trim().toLowerCase();
         if (!EMAIL_PATTERN.matcher(email).matches()) {
-            throw new IllegalArgumentException("Email không đúng định dạng");
+            throw new BadRequestException("Email không đúng định dạng");
         }
         if (accountRepository.existsByEmail(email)) {
-            throw new IllegalArgumentException("Email '" + email + "' đã tồn tại trong hệ thống");
+            throw new ConflictException("Email '" + email + "' đã tồn tại trong hệ thống");
         }
-
-        // 3. Validate Phone
-        String phone = (request.getPhone() != null && !request.getPhone().trim().isEmpty()) ? request.getPhone().trim() : null;
+        String phone = cleanPhone(request.getPhone());
         if (phone != null && staffRepository.existsByPhone(phone)) {
-            throw new IllegalArgumentException("Số điện thoại '" + phone + "' đã tồn tại trong hệ thống");
+            throw new ConflictException("Số điện thoại '" + phone + "' đã tồn tại trong hệ thống");
         }
+        Store store = activeStore(request.getStoreId());
 
-        // 4. Generate or Validate Staff Code
-        String staffCode = request.getStaffCode() != null && !request.getStaffCode().trim().isEmpty()
-                ? request.getStaffCode().trim().toUpperCase()
-                : generateStaffCode();
-
-        if (staffRepository.existsByStaffCode(staffCode)) {
-            throw new IllegalArgumentException("Mã nhân viên '" + staffCode + "' đã tồn tại");
-        }
-
-        // 5. Validate Store
-        Store store = null;
-        if (request.getStoreId() != null) {
-            store = storeRepository.findById(request.getStoreId())
-                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy cửa hàng với ID: " + request.getStoreId()));
-        }
-
-        // 6. Role check: a staff member always belongs to a store (POS, stock and invoices are per store)
-        String role = resolveRole(request.getRole());
-        requireStoreForStaff(role, store);
-
-        // 7. Create Account
         boolean active = request.getIsActive() == null || request.getIsActive();
         Account account = new Account();
         account.setEmail(email);
         account.setPasswordHash(passwordEncoder.encode(request.getPassword()));
-        account.setRole(role);
+        account.setRole(Roles.STAFF);
         account.setStatus(active ? "active" : "blocked");
         account = accountRepository.save(account);
 
-        // 8. Create StaffProfile
         StaffProfile staff = StaffProfile.builder()
                 .account(account)
                 .store(store)
-                .staffCode(staffCode)
+                // staff_code is NOT NULL UNIQUE: a placeholder until the id is known
+                .staffCode("TMP" + UUID.randomUUID().toString().replace("-", "").substring(0, 20))
                 .fullName(request.getFullName().trim())
                 .phone(phone)
-                .positionName(request.getPositionName() != null ? request.getPositionName().trim() : "Nhân viên")
+                .positionName(request.getPositionName() != null && !request.getPositionName().isBlank()
+                        ? request.getPositionName().trim() : "Nhân viên bán hàng")
                 .isActive(active)
                 .build();
-
-        staff = staffRepository.save(staff);
+        staff = staffRepository.saveAndFlush(staff);
+        staff.setStaffCode(codeFor(staff.getStaffId()));
+        staff = staffRepository.saveAndFlush(staff);
         log.info("Created staff: {} ({}) with account ID {}", staff.getFullName(), staff.getStaffCode(), account.getAccountId());
-
         return mapToResponse(staff);
     }
 
+    /** Name, phone, position and store; the sign-in email, the code and the role never change here. */
     @Transactional
     public StaffResponse updateStaff(Integer staffId, UpdateStaffRequest request) {
-        StaffProfile staff = staffRepository.findById(staffId)
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy nhân viên với ID: " + staffId));
-
+        StaffProfile staff = find(staffId);
         Account account = staff.getAccount();
-
-        // 1. Email check if changing
-        if (request.getEmail() != null && !request.getEmail().trim().isEmpty()) {
-            String newEmail = request.getEmail().trim().toLowerCase();
-            if (!EMAIL_PATTERN.matcher(newEmail).matches()) {
-                throw new IllegalArgumentException("Email không đúng định dạng");
-            }
-            if (!newEmail.equalsIgnoreCase(account.getEmail())) {
-                if (accountRepository.existsByEmailAndAccountIdNot(newEmail, account.getAccountId())) {
-                    throw new IllegalArgumentException("Email '" + newEmail + "' đã được tài khoản khác sử dụng");
-                }
-                account.setEmail(newEmail);
-            }
+        if (request.getEmail() != null && !request.getEmail().isBlank()
+                && !request.getEmail().trim().equalsIgnoreCase(account.getEmail())) {
+            throw new BadRequestException("Không sửa được email đăng nhập sau khi tạo nhân viên");
         }
-
-        // 2. Phone check if changing
-        if (request.getPhone() != null && !request.getPhone().trim().isEmpty()) {
-            String newPhone = request.getPhone().trim();
-            if (!newPhone.equalsIgnoreCase(staff.getPhone())) {
-                if (staffRepository.existsByPhoneAndStaffIdNot(newPhone, staffId)) {
-                    throw new IllegalArgumentException("Số điện thoại '" + newPhone + "' đã được nhân viên khác sử dụng");
-                }
-                staff.setPhone(newPhone);
-            }
-        } else {
-            staff.setPhone(null);
+        String phone = cleanPhone(request.getPhone());
+        if (phone != null && !phone.equals(staff.getPhone()) && staffRepository.existsByPhoneAndStaffIdNot(phone, staffId)) {
+            throw new ConflictException("Số điện thoại '" + phone + "' đã được nhân viên khác sử dụng");
         }
-
-        // 3. Store check
-        if (request.getStoreId() != null) {
-            Store store = storeRepository.findById(request.getStoreId())
-                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy cửa hàng với ID: " + request.getStoreId()));
-            staff.setStore(store);
-        } else {
+        staff.setPhone(phone);
+        Store current = staff.getStore();
+        if (request.getStoreId() == null) {
+            if (Roles.STAFF.equals(account.getRole())) {
+                throw new BadRequestException("Nhân viên bán hàng phải thuộc một cửa hàng đang hoạt động");
+            }
             staff.setStore(null);
+        } else if (current == null || !current.getStoreId().equals(request.getStoreId())) {
+            staff.setStore(activeStore(request.getStoreId()));
         }
-
-        // 4. Update basic fields
         if (request.getFullName() != null && !request.getFullName().trim().isEmpty()) {
             staff.setFullName(request.getFullName().trim());
         }
-
         if (request.getPositionName() != null) {
             staff.setPositionName(request.getPositionName().trim());
         }
-
-        if (request.getRole() != null && !request.getRole().trim().isEmpty()) {
-            account.setRole(resolveRole(request.getRole()));
-        }
-        requireStoreForStaff(account.getRole(), staff.getStore());
-
-        if (request.getIsActive() != null) {
-            staff.setIsActive(request.getIsActive());
-            account.setStatus(request.getIsActive() ? "active" : "blocked");
-        }
-
-        accountRepository.save(account);
         staff = staffRepository.save(staff);
-
+        if (request.getIsActive() != null && !request.getIsActive().equals(staff.getIsActive())) {
+            return updateStaffStatus(staffId, request.getIsActive());
+        }
         log.info("Updated staff: {} ({})", staff.getFullName(), staff.getStaffCode());
         return mapToResponse(staff);
     }
 
+    /**
+     * true = đang làm (account unlocked, the store must be active); false = nghỉ việc (account locked, sign-in refused).
+     * Refused while the person has an open POS shift, and for the signed-in admin themself.
+     */
     @Transactional
     public StaffResponse updateStaffStatus(Integer staffId, Boolean isActive) {
-        StaffProfile staff = staffRepository.findById(staffId)
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy nhân viên với ID: " + staffId));
-
-        boolean newStatus = Boolean.TRUE.equals(isActive);
-        staff.setIsActive(newStatus);
-
+        StaffProfile staff = find(staffId);
+        boolean active = Boolean.TRUE.equals(isActive);
         Account account = staff.getAccount();
+        if (!active) {
+            if (account != null && account.getAccountId().equals(securityUtils.getCurrentAccountId())) {
+                throw new ConflictException("Không thể tự chuyển tài khoản của chính mình sang nghỉ việc");
+            }
+            shiftRepository.findOpenByStaffId(staffId).ifPresent(shift -> {
+                throw new ConflictException(staff.getFullName() + " đang có ca bán hàng mở (ca #" + shift.getShiftId()
+                        + "). Hãy đóng ca trước khi chuyển sang nghỉ việc");
+            });
+        } else if (account != null && Roles.STAFF.equals(account.getRole())
+                && (staff.getStore() == null || !Boolean.TRUE.equals(staff.getStore().getIsActive()))) {
+            throw new ConflictException("Cửa hàng của nhân viên đang ngừng hoạt động. Hãy chọn một cửa hàng đang hoạt động trước");
+        }
+        staff.setIsActive(active);
         if (account != null) {
-            account.setStatus(newStatus ? "active" : "blocked");
+            account.setStatus(active ? "active" : "blocked");
             accountRepository.save(account);
         }
+        StaffProfile saved = staffRepository.save(staff);
+        log.info("Updated staff {} status to {}", saved.getStaffCode(), active);
+        return mapToResponse(saved);
+    }
 
-        staff = staffRepository.save(staff);
-        log.info("Updated staff {} status to {}", staff.getStaffCode(), newStatus);
+    /** The admin sets a new password (at least 6 characters, typed twice). */
+    @Transactional
+    public StaffResponse resetPassword(Integer staffId, ResetPasswordRequest request) {
+        if (!request.getNewPassword().equals(request.getConfirmPassword())) {
+            throw new BadRequestException("Mật khẩu xác nhận không khớp");
+        }
+        StaffProfile staff = find(staffId);
+        Account account = staff.getAccount();
+        account.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        accountRepository.save(account);
+        log.info("Password of staff {} reset by account {}", staff.getStaffCode(), securityUtils.getCurrentAccountId());
         return mapToResponse(staff);
     }
 
@@ -335,6 +349,26 @@ public class StaffService {
         }
     }
 
+    /** Import template (.xlsx): the columns read by importFromExcel and one example row. */
+    public byte[] importTemplate() throws IOException {
+        try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Sheet sheet = workbook.createSheet("Nhân viên");
+            String[] headers = {"STT", "Mã NV (tự sinh, để trống)", "Họ và tên", "Email", "Số điện thoại", "Chức vụ",
+                    "Mã cửa hàng", "Mật khẩu (≥ 6 ký tự, trống = 123456)"};
+            String[] example = {"1", "", "Nguyễn Văn Mẫu", "mau.nguyen@lovetee.com", "0987654321", "Nhân viên bán hàng",
+                    "ST-HN-01", "123456"};
+            Row header = sheet.createRow(0);
+            Row row = sheet.createRow(1);
+            for (int i = 0; i < headers.length; i++) {
+                header.createCell(i).setCellValue(headers[i]);
+                row.createCell(i).setCellValue(example[i]);
+                sheet.setColumnWidth(i, 6000);
+            }
+            workbook.write(out);
+            return out.toByteArray();
+        }
+    }
+
     @Transactional
     public ExcelImportResult importFromExcel(MultipartFile file) throws IOException {
         if (file.isEmpty()) {
@@ -361,7 +395,6 @@ public class StaffService {
                 totalRows++;
                 int displayRow = r + 1; // 1-based index in Excel
 
-                String staffCode = getCellValueAsString(row.getCell(1));
                 String fullName = getCellValueAsString(row.getCell(2));
                 String email = getCellValueAsString(row.getCell(3));
                 String phone = getCellValueAsString(row.getCell(4));
@@ -395,7 +428,10 @@ public class StaffService {
                 // Validate phone
                 if (phone != null && !phone.trim().isEmpty()) {
                     phone = phone.trim();
-                    if (staffRepository.existsByPhone(phone)) {
+                    if (!PHONE_PATTERN.matcher(phone).matches()) {
+                        rowFieldErrors.add("Số điện thoại không hợp lệ");
+                        errors.add(new ExcelImportRowError(displayRow, "Số điện thoại", "Số điện thoại gồm 10 chữ số và bắt đầu bằng 0"));
+                    } else if (staffRepository.existsByPhone(phone)) {
                         rowFieldErrors.add("Số điện thoại đã tồn tại");
                         errors.add(new ExcelImportRowError(displayRow, "Số điện thoại", "Số điện thoại '" + phone + "' đã tồn tại"));
                     }
@@ -403,16 +439,7 @@ public class StaffService {
                     phone = null;
                 }
 
-                // Validate staffCode
-                if (staffCode != null && !staffCode.trim().isEmpty()) {
-                    staffCode = staffCode.trim().toUpperCase();
-                    if (staffRepository.existsByStaffCode(staffCode)) {
-                        rowFieldErrors.add("Mã nhân viên đã tồn tại");
-                        errors.add(new ExcelImportRowError(displayRow, "Mã nhân viên", "Mã nhân viên '" + staffCode + "' đã tồn tại"));
-                    }
-                } else {
-                    staffCode = generateStaffCode();
-                }
+                // The code column of the file is ignored: codes are generated (NV + id)
 
                 // Validate store
                 Store store = null;
@@ -426,7 +453,10 @@ public class StaffService {
                             storeOpt = storeRepository.findById(storeId);
                         } catch (NumberFormatException ignored) {}
                     }
-                    if (storeOpt.isEmpty()) {
+                    if (storeOpt.isPresent() && !Boolean.TRUE.equals(storeOpt.get().getIsActive())) {
+                        rowFieldErrors.add("Cửa hàng đang ngừng hoạt động");
+                        errors.add(new ExcelImportRowError(displayRow, "Cửa hàng", "Cửa hàng '" + cleanStoreRef + "' đang ngừng hoạt động"));
+                    } else if (storeOpt.isEmpty()) {
                         rowFieldErrors.add("Không tìm thấy cửa hàng");
                         errors.add(new ExcelImportRowError(displayRow, "Cửa hàng", "Không tìm thấy cửa hàng '" + cleanStoreRef + "'"));
                     } else {
@@ -458,14 +488,16 @@ public class StaffService {
                     StaffProfile staff = StaffProfile.builder()
                             .account(account)
                             .store(store)
-                            .staffCode(staffCode)
+                            .staffCode("TMP" + UUID.randomUUID().toString().replace("-", "").substring(0, 20))
                             .fullName(fullName.trim())
                             .phone(phone)
                             .positionName(position != null && !position.trim().isEmpty() ? position.trim() : "Nhân viên")
                             .isActive(true)
                             .build();
 
-                    staffRepository.save(staff);
+                    staff = staffRepository.saveAndFlush(staff);
+                    staff.setStaffCode(codeFor(staff.getStaffId()));
+                    staffRepository.saveAndFlush(staff);
                     successCount++;
                 } catch (Exception ex) {
                     failureCount++;
@@ -482,28 +514,42 @@ public class StaffService {
                 .build();
     }
 
-    private String generateStaffCode() {
-        Optional<StaffProfile> lastStaff = staffRepository.findTopByOrderByStaffIdDesc();
-        int nextId = lastStaff.map(s -> s.getStaffId() + 1).orElse(1);
-        return String.format("NV%03d", nextId);
+    /** NV + id (NV007); a suffix in the rare case an older code already uses it. */
+    private String codeFor(Integer staffId) {
+        String code = String.format("NV%03d", staffId);
+        int suffix = 2;
+        while (staffRepository.existsByStaffCode(code)) {
+            code = String.format("NV%03d-%d", staffId, suffix++);
+        }
+        return code;
     }
 
-    /** Accounts managed here are staff (default) or admin. */
-    private String resolveRole(String role) {
-        if (role == null || role.trim().isEmpty()) {
-            return Roles.STAFF;
+    private Store activeStore(Integer storeId) {
+        if (storeId == null) {
+            throw new BadRequestException("Nhân viên bán hàng phải thuộc một cửa hàng đang hoạt động");
         }
-        String r = role.trim().toLowerCase();
-        if (Roles.STAFF.equals(r) || Roles.ADMIN.equals(r)) {
-            return r;
+        Store store = storeRepository.findById(storeId)
+                .orElseThrow(() -> new BadRequestException("Không tìm thấy cửa hàng với ID: " + storeId));
+        if (!Boolean.TRUE.equals(store.getIsActive())) {
+            throw new ConflictException("Cửa hàng " + store.getStoreName() + " đang ngừng hoạt động");
         }
-        throw new IllegalArgumentException("Vai trò không hợp lệ: chỉ có nhân viên (staff) hoặc quản trị (admin)");
+        return store;
     }
 
-    private static void requireStoreForStaff(String role, Store store) {
-        if (Roles.STAFF.equals(role) && store == null) {
-            throw new IllegalArgumentException("Nhân viên bán hàng phải thuộc một cửa hàng");
+    private static String cleanPhone(String phone) {
+        if (phone == null || phone.trim().isEmpty()) {
+            return null;
         }
+        String clean = phone.trim();
+        if (!PHONE_PATTERN.matcher(clean).matches()) {
+            throw new BadRequestException("Số điện thoại gồm 10 chữ số và bắt đầu bằng 0");
+        }
+        return clean;
+    }
+
+    private StaffProfile find(Integer staffId) {
+        return staffRepository.findById(staffId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy nhân viên #" + staffId));
     }
 
     private boolean isRowEmpty(Row row) {

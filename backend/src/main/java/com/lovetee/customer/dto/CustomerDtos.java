@@ -1,6 +1,7 @@
 package com.lovetee.customer.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Past;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -16,20 +17,40 @@ public final class CustomerDtos {
     private CustomerDtos() {
     }
 
+    /**
+     * One customer of the list. orderCount: invoices not cancelled / refunded; totalSpent: grand total of the completed and
+     * paid invoices (store staff: only the invoices they may see). hasAccount = online customer (can sign in).
+     */
     public record CustomerSummary(Long customerId, String customerCode, String fullName, String phone, String email,
-                                  Integer totalPoints, String status, boolean hasAccount, LocalDateTime createdAt) {
+                                  String gender, LocalDate dob, Integer totalPoints, String status, boolean hasAccount,
+                                  long orderCount, BigDecimal totalSpent, LocalDateTime createdAt,
+                                  LocalDateTime updatedAt) {
     }
 
     public record CustomerInvoice(Long invoiceId, String invoiceCode, String invoiceChannel, String invoiceStatus,
-                                  String paymentStatus, BigDecimal grandTotal, LocalDateTime createdAt) {
+                                  String paymentStatus, String storeName, BigDecimal grandTotal, LocalDateTime createdAt) {
     }
 
-    /** invoiceCount / totalSpent: invoices still in effect (not cancelled or refunded) visible to the viewer. */
-    public record CustomerDetail(CustomerSummary customer, String gender, LocalDate dob, long invoiceCount,
-                                 BigDecimal totalSpent, List<CustomerInvoice> invoices) {
+    public record CustomerAddressView(Integer addressId, String recipientName, String phone, String streetAddress,
+                                      boolean isDefault) {
     }
 
-    /** New customer at the counter (no account). */
+    /** The voucher of a customer (own or shared with the couple) still usable. */
+    public record CustomerVoucherView(Integer customerVoucherId, String code, String title, String summary,
+                                      String source, boolean sharedWithCouple, LocalDateTime expiresAt) {
+    }
+
+    /** The couple (active, or an invitation waiting) the customer is in. */
+    public record CustomerCoupleView(Integer coupleId, String coupleName, String status, String partnerName,
+                                     String partnerCode, Integer sharedPoints, LocalDateTime pairedAt) {
+    }
+
+    /** Detail; the invoices are read page by page with GET .../{id}/invoices. */
+    public record CustomerDetail(CustomerSummary customer, List<CustomerAddressView> addresses,
+                                 List<CustomerVoucherView> vouchers, CustomerCoupleView couple) {
+    }
+
+    /** New customer without an account (counter or admin). The code is generated (CUS000001). */
     @Data
     public static class CreateRequest {
         @NotBlank(message = "Vui lòng nhập họ tên khách hàng")
@@ -46,9 +67,16 @@ public final class CustomerDtos {
 
         @Pattern(regexp = "^$|^(male|female|other)$", message = "Giới tính không hợp lệ")
         private String gender;
+
+        @Past(message = "Ngày sinh phải trước hôm nay")
+        private LocalDate dob;
     }
 
-    /** The store team may correct the name and the phone only. */
+    /**
+     * Correction of a customer. Store staff change the name and the phone only; the admin also the email (customers
+     * without an account: the email of an online customer is the sign-in email), the gender and the date of birth.
+     * Points are never edited by hand.
+     */
     @Data
     public static class UpdateRequest {
         @NotBlank(message = "Vui lòng nhập họ tên khách hàng")
@@ -58,6 +86,16 @@ public final class CustomerDtos {
         @NotBlank(message = "Vui lòng nhập số điện thoại")
         @Pattern(regexp = "^0[0-9]{9}$", message = "Số điện thoại gồm 10 chữ số và bắt đầu bằng 0")
         private String phone;
+
+        @Size(max = 255, message = "Email tối đa 255 ký tự")
+        @Pattern(regexp = "^$|^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", message = "Email không hợp lệ")
+        private String email;
+
+        @Pattern(regexp = "^$|^(male|female|other)$", message = "Giới tính không hợp lệ")
+        private String gender;
+
+        @Past(message = "Ngày sinh phải trước hôm nay")
+        private LocalDate dob;
     }
 
     /** Admin: lock (blocked) or unlock (active) a customer. */

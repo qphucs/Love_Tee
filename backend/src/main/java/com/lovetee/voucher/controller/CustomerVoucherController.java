@@ -1,6 +1,7 @@
 package com.lovetee.voucher.controller;
 
 import com.lovetee.common.response.ApiResponse;
+import com.lovetee.common.response.PageResponse;
 import com.lovetee.common.util.SecurityUtils;
 import com.lovetee.voucher.dto.request.VoucherValidateRequest;
 import com.lovetee.voucher.dto.response.MyVoucherResponse;
@@ -9,8 +10,6 @@ import com.lovetee.voucher.service.VoucherService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1")
@@ -25,10 +24,12 @@ public class CustomerVoucherController {
         return securityUtils.getCurrentCustomerId().intValue();
     }
 
-    /** status: available | used | expired (empty = all). Own vouchers and those of the active couple. */
+    /** status: available | used | expired (empty = all). Own vouchers and those of the active couple. Paged. */
     @GetMapping("/me/vouchers")
-    public ApiResponse<List<MyVoucherResponse>> getMyVouchers(@RequestParam(required = false) String status) {
-        return ApiResponse.success(voucherService.getMyVouchers(currentCustomerId(), status));
+    public ApiResponse<PageResponse<MyVoucherResponse>> getMyVouchers(@RequestParam(required = false) String status,
+                                                                      @RequestParam(defaultValue = "0") int page,
+                                                                      @RequestParam(defaultValue = "10") int size) {
+        return ApiResponse.success(PageResponse.slice(voucherService.getMyVouchers(currentCustomerId(), status), page, size));
     }
 
     @PostMapping("/vouchers/validate")

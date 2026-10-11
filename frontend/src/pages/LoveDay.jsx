@@ -171,7 +171,7 @@ const LoveDay = () => {
         ) : (
           <>
             <CoupleSetup invitations={invitations} busy={busy} ownPhone={user?.phone}
-              onCreate={(name, phone) => run('create', () => coupleApi.create(name, phone), 'Đã gửi lời mời')}
+              onCreate={(name, phone) => run('create', () => coupleApi.create(name, phone), 'Đã gửi lời mời nếu số điện thoại hợp lệ')}
               onAccept={(invitation) => run(`accept-${invitation.coupleId}`, () => coupleApi.accept(invitation.coupleId), 'Hai bạn đã chính thức thành cặp đôi')}
               onDecline={(invitation) => run(`decline-${invitation.coupleId}`, () => coupleApi.decline(invitation.coupleId), 'Đã từ chối lời mời')} />
             <MilestoneList milestones={milestones} />

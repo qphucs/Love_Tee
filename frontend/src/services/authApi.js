@@ -1,18 +1,20 @@
-import apiClient from './apiClient';
+import { apiV2 } from './apiClient';
 
-// Every function returns the `data` part of the backend ApiResponse.
+// API v2: each function returns the resource itself (no envelope).
 export const authApi = {
-  login: async (email, password) => (await apiClient.post('/auth/login', { email, password })).data,
+  /** { accessToken, refreshToken, tokenType, expiresIn, user } */
+  login: (email, password) => apiV2.post('/auth/login', { email, password }),
 
-  register: async (payload) => (await apiClient.post('/auth/register', payload)).data,
+  /** 201, same shape as login: the new customer is signed in. */
+  register: (payload) => apiV2.post('/auth/register', payload),
 
-  logout: () => apiClient.post('/auth/logout'),
+  logout: () => apiV2.post('/auth/logout'),
 
-  getMe: async () => (await apiClient.get('/me')).data,
+  getMe: () => apiV2.get('/me'),
 
-  updateProfile: async (payload) => (await apiClient.put('/me/profile', payload)).data,
+  updateProfile: (payload) => apiV2.put('/me/profile', payload),
 
-  changePassword: (oldPassword, newPassword) => apiClient.put('/me/password', { oldPassword, newPassword }),
+  changePassword: (oldPassword, newPassword) => apiV2.put('/me/password', { oldPassword, newPassword }),
 };
 
 export default authApi;

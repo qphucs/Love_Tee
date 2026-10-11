@@ -5,6 +5,7 @@ import voucherApi from '../services/voucherApi';
 import Loading from '../components/shared/Loading';
 import ErrorState from '../components/shared/ErrorState';
 import EmptyState from '../components/shared/EmptyState';
+import Pagination, { PAGE_SIZES } from '../components/shared/Pagination';
 import { formatDate, formatDateTime } from '../utils/formatDate';
 
 const TABS = [
@@ -76,7 +77,9 @@ const VoucherCard = ({ voucher, tab }) => {
 const MyVouchers = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = TABS.some((item) => item.key === searchParams.get('tab')) ? searchParams.get('tab') : 'available';
-  const [vouchers, setVouchers] = useState([]);
+  const page = Math.max(0, (Number(searchParams.get('page')) || 1) - 1);
+  const size = PAGE_SIZES.includes(Number(searchParams.get('size'))) ? Number(searchParams.get('size')) : 10;
+  const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -84,13 +87,21 @@ const MyVouchers = () => {
     setLoading(true);
     setError(null);
     try {
-      setVouchers(await voucherApi.getMine(tab));
+      setResult(await voucherApi.getMine(tab, page, size));
     } catch (err) {
       setError(err);
     } finally {
       setLoading(false);
     }
-  }, [tab]);
+  }, [tab, page, size]);
+
+  // page and size stay in the URL (F5 keeps the page); a new tab starts at page 1
+  const goTo = (changes) => setSearchParams((current) => {
+    const next = new URLSearchParams(current);
+    Object.entries(changes).forEach(([key, value]) => (value ? next.set(key, value) : next.delete(key)));
+    return next;
+  });
+  const vouchers = result?.items || [];
 
   useEffect(() => {
     load();
@@ -114,13 +125,18 @@ const MyVouchers = () => {
       <div className="mt-6">
         {loading ? <Loading text="Đang tải voucher..." /> : error ? (
           <ErrorState title="Không tải được voucher" message={error.message} onRetry={load} />
-        ) : vouchers.length === 0 ? (
+        ) : !result || vouchers.length === 0 ? (
           <EmptyState icon={Ticket} title="Chưa có voucher" description={EMPTY_TEXT[tab]}
             actionText={tab === 'available' ? 'Đến Love Day' : undefined} actionLink={tab === 'available' ? '/loveday' : undefined} />
         ) : (
-          <div className="space-y-3">
-            {vouchers.map((voucher) => <VoucherCard key={voucher.customerVoucherId} voucher={voucher} tab={tab} />)}
-          </div>
+          <>
+            <div className="space-y-3">
+              {vouchers.map((voucher) => <VoucherCard key={voucher.customerVoucherId} voucher={voucher} tab={tab} />)}
+            </div>
+            <Pagination page={result.page} size={result.size} totalItems={result.totalItems} totalPages={result.totalPages}
+              onPageChange={(next) => goTo({ page: next ? String(next + 1) : '' })}
+              onSizeChange={(value) => goTo({ size: value === 10 ? '' : String(value), page: '' })} className="mt-4 bg-white rounded-2xl border border-gray-100" />
+          </>
         )}
       </div>
     </div>
