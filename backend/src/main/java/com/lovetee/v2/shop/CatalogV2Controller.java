@@ -18,6 +18,9 @@ import org.springframework.web.bind.annotation.*;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import com.lovetee.common.apidoc.ApiDocGroups;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 /** API v2, public catalogue: active categories, products for sale and the Love Day milestones. */
 @RestController
@@ -37,6 +40,9 @@ public class CatalogV2Controller {
     private final MilestoneService milestoneService;
 
     /** Reference list (not paged). */
+    @Tag(name = ApiDocGroups.CATALOG)
+    @Operation(summary = "Danh mục đang hoạt động",
+            description = "Mảng, không phân trang. v1: GET /categories")
     @GetMapping("/categories")
     public List<CategoryResponse> categories() {
         return categoryService.getActiveCategories();
@@ -46,6 +52,9 @@ public class CatalogV2Controller {
      * Products for sale. categoryId includes its sub-categories; clothingSize / color / gender match an active variant.
      * sort: createdAt,desc (default) | price,asc | price,desc | name,asc. size = page size (12 by default).
      */
+    @Tag(name = ApiDocGroups.CATALOG)
+    @Operation(summary = "Tìm sản phẩm",
+            description = "size = cỡ trang (mặc định 12), clothingSize = size áo. sort: createdAt,desc (mặc định) | price,asc | price,desc | name,asc; giá trị khác → 400. v1: GET /products (pageSize, sort=newest|price_asc…)")
     @GetMapping("/products")
     public V2Page<ProductSummaryResponse> products(@RequestParam(required = false) String keyword,
                                                    @RequestParam(required = false) Integer categoryId,
@@ -74,12 +83,18 @@ public class CatalogV2Controller {
     }
 
     /** 404 when the product is not for sale (discontinued or unknown). */
+    @Tag(name = ApiDocGroups.CATALOG)
+    @Operation(summary = "Chi tiết sản phẩm",
+            description = "404 Problem Details khi ngừng bán. v1: GET /products/{id}")
     @GetMapping("/products/{productId}")
     public ProductDetailResponse product(@PathVariable Long productId) {
         return productService.getProduct(productId);
     }
 
     /** Active Love Day milestones with their reward text. */
+    @Tag(name = ApiDocGroups.COUPLE)
+    @Operation(summary = "Các cột mốc Love Day đang bật",
+            description = "Công khai, mảng. v1: GET /milestones")
     @GetMapping("/milestones")
     public List<MilestoneResponse> milestones() {
         return milestoneService.listPublic();

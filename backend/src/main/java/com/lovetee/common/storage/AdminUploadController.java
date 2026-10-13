@@ -12,12 +12,16 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.util.Map;
 import java.util.Set;
+import com.lovetee.common.apidoc.ApiDocGroups;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
  * Image upload of the admin catalogue (categories, products). Same checks and storage as the custom request images:
  * JPG / PNG / WEBP detected from the content, at most MAX_MB, at least MIN_PX × MIN_PX; the file name is generated.
  * Returns the public path (/uploads/{folder}/yyyy/MM/uuid.ext) to save on the category or product image.
  */
+@Tag(name = ApiDocGroups.ADMIN_MISC, description = ApiDocGroups.ADMIN_MISC_DESC)
 @RestController
 @RequestMapping("/api/v1/admin/uploads")
 @RequiredArgsConstructor
@@ -29,6 +33,8 @@ public class AdminUploadController {
 
     private final StorageService storageService;
 
+    @Operation(summary = "Tải ảnh lên",
+            description = "multipart: file (ảnh thật, kiểm tra nội dung) + folder (categories | products). Trả đường dẫn /uploads/... để lưu vào image_url.")
     @PostMapping(value = "/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<Map<String, String>> uploadImage(@RequestParam("file") MultipartFile file,
                                                         @RequestParam(defaultValue = "products") String folder) throws IOException {

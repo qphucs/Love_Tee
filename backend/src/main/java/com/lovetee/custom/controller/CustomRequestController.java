@@ -22,11 +22,15 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import com.lovetee.common.apidoc.ApiDocGroups;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
  * Custom Couple T-shirt — customer endpoints, plus the detail/timeline shared with staff
  * (access is checked in the service: other customers' requests answer 404).
  */
+@Tag(name = ApiDocGroups.CUSTOM, description = ApiDocGroups.CUSTOM_DESC)
 @RestController
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor
@@ -37,11 +41,15 @@ public class CustomRequestController {
     private final SecurityUtils securityUtils;
 
     /** Public: types, placements, fonts, text colours, active fees and limits. */
+    @Operation(summary = "Tuỳ chọn thiết kế",
+            description = "Công khai: kiểu in, vị trí, font, màu chữ, phí và giới hạn đang áp dụng.")
     @GetMapping("/custom-requests/options")
     public ApiResponse<CustomOptionsResponse> getOptions() {
         return ApiResponse.success(customRequestService.getOptions());
     }
 
+    @Operation(summary = "Gửi yêu cầu custom",
+            description = "multipart/form-data: phần data (JSON) + ảnh thiết kế và ảnh xem trước của từng áo.")
     @PostMapping(value = "/custom-requests", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<CustomRequestCreatedResponse> create(
             @Valid @RequestPart("data") CustomRequestPayload data,
@@ -55,6 +63,8 @@ public class CustomRequestController {
     }
 
     /** Same format as POST; items without a new file keep their image unless removeImage = true. */
+    @Operation(summary = "Sửa yêu cầu custom",
+            description = "Cùng định dạng với lúc tạo; áo không gửi ảnh mới thì giữ ảnh cũ (trừ khi removeImage = true).")
     @PutMapping(value = "/custom-requests/{customRequestId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<CustomRequestCreatedResponse> update(
             @PathVariable Long customRequestId,
@@ -68,6 +78,7 @@ public class CustomRequestController {
         return new ApiResponse<>(true, "Đã cập nhật yêu cầu custom", updated);
     }
 
+    @Operation(summary = "Khách huỷ yêu cầu custom")
     @PutMapping("/custom-requests/{customRequestId}/cancel")
     public ApiResponse<CustomRequestDetailResponse> cancel(
             @PathVariable Long customRequestId,
@@ -78,6 +89,8 @@ public class CustomRequestController {
     }
 
     /** status: one or more codes separated by commas; sorted by updatedAt desc. */
+    @Operation(summary = "Yêu cầu custom của tôi",
+            description = "status: một hoặc nhiều mã, cách nhau dấu phẩy. Mới cập nhật trước.")
     @GetMapping("/me/custom-requests")
     public ApiResponse<PageResponse<CustomRequestSummaryResponse>> getMyRequests(
             @RequestParam(required = false) List<String> status,
@@ -86,16 +99,22 @@ public class CustomRequestController {
         return ApiResponse.success(customRequestService.getMyRequests(securityUtils.getCurrentUser(), status, page, size));
     }
 
+    @Operation(summary = "Chi tiết yêu cầu custom",
+            description = "Chủ yêu cầu hoặc admin.")
     @GetMapping("/custom-requests/{customRequestId}")
     public ApiResponse<CustomRequestDetailResponse> getDetail(@PathVariable Long customRequestId) {
         return ApiResponse.success(customRequestService.getDetail(securityUtils.getCurrentUser(), customRequestId));
     }
 
+    @Operation(summary = "Lịch sử trạng thái yêu cầu custom",
+            description = "Chủ yêu cầu hoặc admin.")
     @GetMapping("/custom-requests/{customRequestId}/histories")
     public ApiResponse<List<CustomRequestHistoryResponse>> getHistories(@PathVariable Long customRequestId) {
         return ApiResponse.success(customRequestService.getHistories(securityUtils.getCurrentUser(), customRequestId));
     }
 
+    @Operation(summary = "Xem trước đơn custom",
+            description = "Tạm tính, phí custom, phí ship, giảm giá.")
     @PostMapping("/custom-requests/{customRequestId}/checkout-preview")
     public ApiResponse<CustomCheckoutPreviewResponse> checkoutPreview(
             @PathVariable Long customRequestId,
@@ -104,11 +123,14 @@ public class CustomRequestController {
     }
 
     /** Voucher picker of the custom order (one code): discount for its goods or the reason a voucher cannot be used. */
+    @Operation(summary = "Voucher dùng được cho đơn custom",
+            description = "Một mã cho mỗi đơn custom; kèm số tiền giảm hoặc lý do chưa dùng được.")
     @GetMapping("/custom-requests/{customRequestId}/vouchers")
     public ApiResponse<List<AvailableVoucherResponse>> getVouchers(@PathVariable Long customRequestId) {
         return ApiResponse.success(customInvoiceService.voucherOptions(securityUtils.getCurrentUser(), customRequestId));
     }
 
+    @Operation(summary = "Đặt đơn từ yêu cầu custom đã duyệt")
     @PostMapping("/custom-requests/{customRequestId}/invoice")
     public ApiResponse<CustomInvoiceCreatedResponse> createInvoice(
             @PathVariable Long customRequestId,

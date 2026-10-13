@@ -29,6 +29,8 @@ import CustomCheckout from '../pages/custom/CustomCheckout';
 import Dashboard from '../pages/admin/Dashboard';
 import ProductManagement from '../pages/admin/ProductManagement';
 import ProductForm from '../pages/admin/ProductForm';
+import RouteErrorPage from '../components/shared/RouteErrorPage';
+import ApiDocs from '../pages/admin/ApiDocs';
 import Categories from '../pages/admin/Categories';
 import Invoices from '../pages/admin/Invoices';
 import CustomRequests from '../pages/admin/CustomRequests';
@@ -48,9 +50,13 @@ import StaffCustomers from '../pages/staff/StaffCustomers';
 // Data router (createBrowserRouter) so pages can use useBlocker, e.g. the custom designer's unsaved-changes guard.
 // Areas by role (RequireRole sends other roles to their own home): shop "/" (guests, customers, admin as before),
 // store counter "/staff" (staff, admin), administration "/admin" (admin).
+// A page that crashes shows RouteErrorPage inside its layout (pathless route with errorElement); a crash of the layout
+// itself shows it as a full page (errorElement of the area).
 const routes = createRoutesFromElements(
   <>
-    <Route path="/" element={<RequireRole roles={[ROLES.CUSTOMER, ROLES.ADMIN]} allowGuest><MainLayout /></RequireRole>}>
+    <Route path="/" element={<RequireRole roles={[ROLES.CUSTOMER, ROLES.ADMIN]} allowGuest><MainLayout /></RequireRole>}
+      errorElement={<RouteErrorPage />}>
+      <Route errorElement={<RouteErrorPage inLayout />}>
       {/* Public: guests can browse */}
       <Route index element={<Home />} />
       <Route path="products" element={<ProductList />} />
@@ -75,20 +81,26 @@ const routes = createRoutesFromElements(
       </Route>
 
       <Route path="*" element={<NotFound />} />
+      </Route>
     </Route>
 
     {/* Store counter: staff (their own store) and admin */}
-    <Route path="/staff" element={<RequireRole roles={[ROLES.STAFF, ROLES.ADMIN]}><StaffLayout /></RequireRole>}>
+    <Route path="/staff" element={<RequireRole roles={[ROLES.STAFF, ROLES.ADMIN]}><StaffLayout /></RequireRole>}
+      errorElement={<RouteErrorPage />}>
+      <Route errorElement={<RouteErrorPage inLayout />}>
       <Route index element={<Navigate to="/staff/pos" replace />} />
       <Route path="pos" element={<StaffPos />} />
       <Route path="invoices" element={<StaffInvoices />} />
       <Route path="inventory" element={<StaffInventory />} />
       <Route path="customers" element={<StaffCustomers />} />
       <Route path="*" element={<Navigate to="/staff/pos" replace />} />
+      </Route>
     </Route>
 
     {/* Administration: admin only */}
-    <Route path="/admin" element={<RequireRole roles={[ROLES.ADMIN]}><AdminLayout /></RequireRole>}>
+    <Route path="/admin" element={<RequireRole roles={[ROLES.ADMIN]}><AdminLayout /></RequireRole>}
+      errorElement={<RouteErrorPage />}>
+      <Route errorElement={<RouteErrorPage inLayout />}>
       <Route index element={<Dashboard />} />
       <Route path="products">
         <Route index element={<ProductManagement />} />
@@ -105,8 +117,10 @@ const routes = createRoutesFromElements(
       <Route path="inventory" element={<Inventory />} />
       <Route path="vouchers" element={<Vouchers />} />
       <Route path="milestones" element={<LoveMilestone />} />
+      <Route path="api-docs" element={<ApiDocs />} />
       <Route path="settings" element={<Settings />} />
       <Route path="*" element={<NotFound />} />
+      </Route>
     </Route>
   </>,
 );

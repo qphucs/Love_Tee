@@ -10,7 +10,11 @@ import com.lovetee.voucher.service.VoucherService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
+import com.lovetee.common.apidoc.ApiDocGroups;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
+@Tag(name = ApiDocGroups.WALLET, description = ApiDocGroups.WALLET_DESC)
 @RestController
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor
@@ -25,6 +29,8 @@ public class CustomerVoucherController {
     }
 
     /** status: available | used | expired (empty = all). Own vouchers and those of the active couple. Paged. */
+    @Operation(summary = "Ví voucher của tôi",
+            description = "status: available | used | expired (trống = tất cả). Gồm voucher của mình và của cặp đôi đang hoạt động. Phân trang.")
     @GetMapping("/me/vouchers")
     public ApiResponse<PageResponse<MyVoucherResponse>> getMyVouchers(@RequestParam(required = false) String status,
                                                                       @RequestParam(defaultValue = "0") int page,
@@ -32,6 +38,8 @@ public class CustomerVoucherController {
         return ApiResponse.success(PageResponse.slice(voucherService.getMyVouchers(currentCustomerId(), status), page, size));
     }
 
+    @Operation(summary = "Kiểm tra mã voucher",
+            description = "Cho biết mã có dùng được với số tiền đơn hay không, và giảm bao nhiêu.")
     @PostMapping("/vouchers/validate")
     public ApiResponse<VoucherValidateResponse> validateVoucher(@Valid @RequestBody VoucherValidateRequest request) {
         return ApiResponse.success(voucherService.validate(currentCustomerId(), request));

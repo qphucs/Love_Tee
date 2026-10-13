@@ -21,11 +21,15 @@ import org.springframework.web.bind.annotation.*;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
+import com.lovetee.common.apidoc.ApiDocGroups;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
  * API v2, invoices of the shop for the store team and the admin: staff see online orders and the counter invoices of
  * their own store, the admin sees everything (and may refund). One path for both; the server applies the scope.
  */
+@Tag(name = ApiDocGroups.INVOICE, description = ApiDocGroups.INVOICE_DESC)
 @RestController
 @RequestMapping(ApiVersion.V2 + "/staff/invoices")
 @RequiredArgsConstructor
@@ -48,6 +52,8 @@ public class StoreInvoiceV2Controller {
      * keyword: invoice code; customerPhone: buyer or receiver phone; status, paymentStatus, channel (online | pos);
      * storeId (admin); fromDate / toDate (yyyy-MM-dd); sort: createdAt (default, desc) | grandTotal | code.
      */
+    @Operation(summary = "Danh sách hoá đơn",
+            description = "Một đường dẫn cho nhân viên và admin. status, paymentStatus, channel (online | pos), storeId (admin), fromDate, toDate; sort: createdAt | grandTotal | code. v1: GET /admin/invoices, /staff/invoices")
     @GetMapping
     public V2Page<AdminInvoiceSummaryResponse> list(@RequestParam(required = false) String keyword,
                                                     @RequestParam(required = false) String customerPhone,
@@ -75,6 +81,8 @@ public class StoreInvoiceV2Controller {
     }
 
     /** Lines, vouchers, payments, history and the statuses it may move to now. */
+    @Operation(summary = "Chi tiết hoá đơn",
+            description = "Ngoài phạm vi → 404. v1: GET /admin|staff/invoices/{id}")
     @GetMapping("/{invoiceId}")
     public AdminInvoiceDetailResponse get(@PathVariable Long invoiceId) {
         return shopInvoiceService.getInvoice(securityUtils.getCurrentUser(), invoiceId);
@@ -84,6 +92,8 @@ public class StoreInvoiceV2Controller {
      * Moves the invoice to the next status: confirming takes the stock, shipping needs carrier and tracking code,
      * cancelling (note required) puts the stock and vouchers back, refunding is admin only. 409 when not allowed now.
      */
+    @Operation(summary = "Đổi trạng thái hoá đơn",
+            description = "PATCH { status, note, carrierName, trackingCode }; sai bước → 409, hoàn tiền chỉ admin. v1: PUT …/{id}/status { invoiceStatus }")
     @PatchMapping("/{invoiceId}")
     public AdminInvoiceDetailResponse changeStatus(@PathVariable Long invoiceId, @Valid @RequestBody InvoicePatch patch) {
         InvoiceStatusUpdateRequest request = new InvoiceStatusUpdateRequest();

@@ -30,7 +30,7 @@ const TABS = [
  * /admin/products/:id/edit is the product page: information, variants with the stock of each store, images,
  * recent sales and the stock history of every SKU. The product code and the SKUs are generated.
  */
-const ProductForm = () => {
+const ProductFormContent = () => {
   const { id } = useParams();
   const isEdit = Boolean(id);
   const navigate = useNavigate();
@@ -229,15 +229,24 @@ const ProductForm = () => {
     }
   };
 
-  if (loading) return <Loading text="Đang tải dữ liệu sản phẩm..." />;
   if (loadError) {
+    const notFound = loadError.status === 404;
     return (
       <ErrorState
-        title={loadError.status === 404 ? 'Không tìm thấy sản phẩm' : 'Không tải được dữ liệu'}
-        message={loadError.message}
-        onRetry={loadError.status === 404 ? undefined : loadPage}
-      />
+        title={notFound ? 'Không tìm thấy sản phẩm' : 'Không tải được dữ liệu sản phẩm'}
+        message={notFound ? `Sản phẩm #${id} không tồn tại.` : loadError.message}
+        onRetry={notFound ? undefined : loadPage}
+      >
+        <button type="button" onClick={() => navigate('/admin/products')}
+          className="inline-flex items-center gap-2 px-5 py-2.5 border border-gray-200 hover:bg-gray-50 text-gray-700 text-sm font-semibold rounded-xl">
+          <ArrowLeft className="w-4 h-4" /> Quay lại danh sách
+        </button>
+      </ErrorState>
     );
+  }
+  // edit mode renders only once this product is loaded (never the empty state of another page)
+  if (loading || (isEdit && String(product?.productId) !== String(id))) {
+    return <Loading text="Đang tải dữ liệu sản phẩm..." />;
   }
 
   return (
@@ -249,26 +258,26 @@ const ProductForm = () => {
         </button>
         <div className="flex-1 min-w-0">
           <h2 className="text-xl font-bold text-gray-900 flex flex-wrap items-center gap-3">
-            {isEdit && <span className="font-mono text-base text-gray-500">{product.productCode}</span>}
-            <span className="truncate">{isEdit ? product.productName : 'Thêm sản phẩm mới'}</span>
-            {isEdit && <StatusBadge active={product.isActive} activeText="Đang kinh doanh" inactiveText="Ngừng kinh doanh" />}
+            {isEdit && <span className="font-mono text-base text-gray-500">{product?.productCode}</span>}
+            <span className="truncate">{isEdit ? product?.productName : 'Thêm sản phẩm mới'}</span>
+            {isEdit && <StatusBadge active={product?.isActive} activeText="Đang kinh doanh" inactiveText="Ngừng kinh doanh" />}
           </h2>
           <div className="text-sm text-gray-500 mt-1">
             <Link to="/admin/products" className="hover:text-primary-600">Sản phẩm</Link>
             <span className="mx-1">/</span>
             <span className="text-gray-900">{isEdit ? 'Chi tiết sản phẩm' : 'Thêm sản phẩm'}</span>
             {isEdit && (
-              <span className="ml-3 text-xs">Tạo {formatDateTime(product.createdAt, { seconds: false })} · Cập nhật {formatDateTime(product.updatedAt, { seconds: false })}</span>
+              <span className="ml-3 text-xs">Tạo {formatDateTime(product?.createdAt, { seconds: false })} · Cập nhật {formatDateTime(product?.updatedAt, { seconds: false })}</span>
             )}
           </div>
         </div>
-        {isEdit && (product.isActive ? (
-          <button type="button" onClick={() => setStatusTarget({ kind: 'product', id: product.productId, code: product.productCode, name: product.productName, isActive: true })}
+        {isEdit && (product?.isActive ? (
+          <button type="button" onClick={() => setStatusTarget({ kind: 'product', id: product?.productId, code: product?.productCode, name: product?.productName, isActive: true })}
             className="px-4 py-2 rounded-xl border border-red-200 text-red-600 text-sm font-medium hover:bg-red-50 flex items-center gap-2">
             <Trash2 className="w-4 h-4" /> Xoá (ngừng kinh doanh)
           </button>
         ) : (
-          <button type="button" onClick={() => setStatusTarget({ kind: 'product', id: product.productId, code: product.productCode, name: product.productName, isActive: false })}
+          <button type="button" onClick={() => setStatusTarget({ kind: 'product', id: product?.productId, code: product?.productCode, name: product?.productName, isActive: false })}
             className="px-4 py-2 rounded-xl border border-green-200 text-green-700 text-sm font-medium hover:bg-green-50 flex items-center gap-2">
             <RotateCcw className="w-4 h-4" /> Kinh doanh lại
           </button>
@@ -284,7 +293,7 @@ const ProductForm = () => {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
               <div>
                 <span className="block text-sm font-medium text-gray-700 mb-1.5">Mã sản phẩm</span>
-                <p className="py-2.5 font-mono text-sm text-gray-900">{isEdit ? product.productCode : 'Tự sinh khi lưu'}</p>
+                <p className="py-2.5 font-mono text-sm text-gray-900">{isEdit ? product?.productCode || '—' : 'Tự sinh sau khi lưu'}</p>
               </div>
               <div className="md:col-span-2">
                 <label htmlFor="productName" className="block text-sm font-medium text-gray-700 mb-1.5">Tên sản phẩm <span className="text-red-500">*</span></label>
@@ -335,18 +344,18 @@ const ProductForm = () => {
                   onShowHistory={(variantId) => setTab('stock', { sku: String(variantId) })} />
               )}
               {tab === 'images' && (
-                <ProductImagesSection productId={product.productId} images={product.images || []} onChanged={reloadProduct} onNotice={setNotice} />
+                <ProductImagesSection productId={product?.productId} images={product?.images || []} onChanged={reloadProduct} onNotice={setNotice} />
               )}
               {tab === 'sales' && (
                 <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
                   <h3 className="text-lg font-semibold text-gray-900 mb-4">Lịch sử bán gần đây</h3>
-                  <ProductSalesSection productId={product.productId} />
+                  <ProductSalesSection productId={product?.productId} />
                 </div>
               )}
               {tab === 'stock' && (
                 <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
                   <h3 className="text-lg font-semibold text-gray-900 mb-4">Lịch sử kho</h3>
-                  <ProductStockHistorySection productId={product.productId} variants={product.variants || []} stores={stores}
+                  <ProductStockHistorySection productId={product?.productId} variants={product?.variants || []} stores={stores}
                     variantId={historyVariantId} onVariantChange={(value) => setTab('stock', { sku: value })} />
                 </div>
               )}
@@ -480,8 +489,8 @@ const ProductForm = () => {
             </label>
             {isEdit && (
               <div className="rounded-xl bg-gray-50 p-3 text-sm space-y-1">
-                <p className="flex justify-between"><span className="text-gray-500">Tổng tồn (biến thể đang bán)</span><strong>{product.totalStock}</strong></p>
-                <p className="flex justify-between"><span className="text-gray-500">Số biến thể</span><strong>{product.variants?.length || 0}</strong></p>
+                <p className="flex justify-between"><span className="text-gray-500">Tổng tồn (biến thể đang bán)</span><strong>{product?.totalStock}</strong></p>
+                <p className="flex justify-between"><span className="text-gray-500">Số biến thể</span><strong>{product?.variants?.length || 0}</strong></p>
                 <Link to="/admin/inventory?tab=documents&new=import" className="text-primary-600 text-xs hover:underline">Lập phiếu nhập kho →</Link>
               </div>
             )}
@@ -499,6 +508,15 @@ const ProductForm = () => {
         onDone={async (message) => { setStatusTarget(null); setNotice({ type: 'success', text: message }); await reloadProduct(); }} />
     </div>
   );
+};
+
+/**
+ * /admin/products/add and /admin/products/:id/edit render the same component. A key per product gives each page its own
+ * state: after "Thêm" navigates to the new product, the edit page starts loading instead of reusing the add page's state.
+ */
+const ProductForm = () => {
+  const { id } = useParams();
+  return <ProductFormContent key={id || 'new'} />;
 };
 
 export default ProductForm;

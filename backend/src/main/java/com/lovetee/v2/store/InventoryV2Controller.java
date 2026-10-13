@@ -18,12 +18,17 @@ import org.springframework.web.bind.annotation.*;
 import java.net.URI;
 import java.time.LocalDate;
 import java.util.List;
+import com.lovetee.common.apidoc.ApiDocGroups;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 
 /**
  * API v2, stock of the stores. Staff: their own store (another storeId is 403), receipts and stocktakes; admin: storeId
  * chooses the store (history and documents without storeId cover every store), disposals too. Stock only changes
  * through documents, sales, cancellations and discontinuing; every change is a line of the stock history.
  */
+@Tag(name = ApiDocGroups.STOCK, description = ApiDocGroups.STOCK_DESC)
 @RestController
 @RequestMapping(ApiVersion.V2 + "/staff/inventory")
 @RequiredArgsConstructor
@@ -46,6 +51,8 @@ public class InventoryV2Controller {
     }
 
     /** filter: all | low (1-5 left) | out (0); keyword: product name / code, SKU, barcode; sort: code | sku | name | stock. */
+    @Operation(summary = "Tồn kho theo cửa hàng",
+            description = "Trang v2 kèm store và counts; filter: all | low | out; sort: code | sku | name | stock. v1: GET /staff/inventory ({ storeId, page, counts })")
     @GetMapping
     public StockPage stock(@RequestParam(required = false) Integer storeId,
                            @RequestParam(required = false) String keyword,
@@ -65,6 +72,8 @@ public class InventoryV2Controller {
     }
 
     /** One SKU of the store (stock 0 when the store never had it). */
+    @Operation(summary = "Tồn của một SKU tại cửa hàng",
+            description = "v1: GET /staff/inventory/sku/{id}")
     @GetMapping("/{variantId}")
     public StockRow sku(@PathVariable Integer variantId, @RequestParam(required = false) Integer storeId) {
         return stockQueryService.row(securityUtils.getCurrentUser(), storeId, variantId);
@@ -75,6 +84,8 @@ public class InventoryV2Controller {
      * discontinue | pos_sale | online_sale | cancel_restore; actorId: the person; keyword: SKU, product code, document or
      * invoice code.
      */
+    @Operation(summary = "Lịch sử kho",
+            description = "type có adjust_down (\"Điều chỉnh giảm\"), actorId; giá trị lạ → 400. v1: GET /staff/inventory/movements")
     @GetMapping("/movements")
     public V2Page<MovementRow> movements(@RequestParam(required = false) Integer storeId,
                                          @RequestParam(required = false) Integer variantId,
@@ -92,12 +103,16 @@ public class InventoryV2Controller {
     }
 
     /** People who changed stock (filter "Người thực hiện" of the history). */
+    @Operation(summary = "Người đã thay đổi tồn kho",
+            description = "Mảng. v1: GET /staff/inventory/actors")
     @GetMapping("/actors")
     public List<Actor> actors(@RequestParam(required = false) Integer storeId) {
         return stockQueryService.actors(securityUtils.getCurrentUser(), storeId);
     }
 
     /** Stock documents, newest first. type: import | adjust | dispose; keyword: document code, supplier, note. */
+    @Operation(summary = "Danh sách phiếu kho",
+            description = "type: import | adjust | dispose. v1: GET /staff/inventory/documents")
     @GetMapping("/documents")
     public V2Page<DocumentSummary> documents(@RequestParam(required = false) Integer storeId,
                                              @RequestParam(required = false) String type,
@@ -113,6 +128,8 @@ public class InventoryV2Controller {
     }
 
     /** The document and its lines (stock before, change, stock after). */
+    @Operation(summary = "Chi tiết phiếu kho",
+            description = "v1: GET /staff/inventory/documents/{id}")
     @GetMapping("/documents/{documentId}")
     public DocumentDetail document(@PathVariable Integer documentId) {
         return documentService.get(securityUtils.getCurrentUser(), documentId);
@@ -123,6 +140,9 @@ public class InventoryV2Controller {
      * written) or disposal (dispose, admin only: not above the stock, reason). One transaction: a wrong line writes
      * nothing. 201 with the document (code PN / PK / PH + 6 digits).
      */
+    @Operation(summary = "Lập phiếu kho nhiều dòng",
+            description = "201 + Location; xuất huỷ chỉ admin. v1: POST /staff/inventory/documents",
+            responses = {@ApiResponse(responseCode = "201", description = "Đã tạo (header Location trỏ tới tài nguyên mới)")})
     @PostMapping("/documents")
     public ResponseEntity<DocumentDetail> createDocument(@Valid @RequestBody DocumentRequest request) {
         DocumentDetail created = documentService.create(securityUtils.getCurrentUser(), request);

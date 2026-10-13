@@ -15,8 +15,12 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
+import com.lovetee.common.apidoc.ApiDocGroups;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 /** API v2: notifications of the signed-in account (any role). */
+@Tag(name = ApiDocGroups.NOTIFY, description = ApiDocGroups.NOTIFY_DESC)
 @RestController
 @RequestMapping(ApiVersion.V2 + "/me/notifications")
 @RequiredArgsConstructor
@@ -30,6 +34,8 @@ public class NotificationV2Controller {
     }
 
     /** Newest first. */
+    @Operation(summary = "Thông báo của tôi",
+            description = "Phân trang, mới nhất trước. v1: GET /me/notifications")
     @GetMapping
     public V2Page<NotificationResponse> list(@RequestParam(defaultValue = "0") int page,
                                              @RequestParam(defaultValue = "10") int size) {
@@ -37,11 +43,15 @@ public class NotificationV2Controller {
         return V2Page.of(notificationService.getMyNotifications(securityUtils.getCurrentAccountId(), paging.page(), paging.size()));
     }
 
+    @Operation(summary = "Số thông báo chưa đọc",
+            description = "v1: GET /me/notifications/unread-count")
     @GetMapping("/unread-count")
     public Map<String, Long> unreadCount() {
         return Map.of("unreadCount", notificationService.countUnread(securityUtils.getCurrentAccountId()));
     }
 
+    @Operation(summary = "Đánh dấu đã đọc một thông báo",
+            description = "PATCH { read: true }; read = false → 400. v1: PUT /me/notifications/{id}/read")
     @PatchMapping("/{notificationId}")
     public NotificationResponse markRead(@PathVariable Long notificationId, @Valid @RequestBody NotificationPatch patch) {
         if (!patch.read()) {
@@ -51,6 +61,8 @@ public class NotificationV2Controller {
         return notificationService.markAsRead(securityUtils.getCurrentAccountId(), notificationId);
     }
 
+    @Operation(summary = "Đánh dấu đã đọc tất cả",
+            description = "{ updatedCount }. v1: PUT /me/notifications/read-all")
     @PostMapping("/actions/mark-all-read")
     public Map<String, Integer> markAllRead() {
         return Map.of("updatedCount", notificationService.markAllAsRead(securityUtils.getCurrentAccountId()));

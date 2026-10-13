@@ -21,8 +21,13 @@ import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import com.lovetee.common.apidoc.ApiDocGroups;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 
 /** API v2: online orders of the signed-in customer (an order is an invoice of channel online). */
+@Tag(name = ApiDocGroups.CART, description = ApiDocGroups.CART_DESC)
 @RestController
 @RequestMapping(ApiVersion.V2 + "/me/invoices")
 @RequiredArgsConstructor
@@ -34,6 +39,9 @@ public class MyInvoiceV2Controller {
     private final SecurityUtils securityUtils;
 
     /** Places an order from the cart: 201 with the new invoice (status pending). */
+    @Operation(summary = "Đặt đơn online",
+            description = "201 + Location /api/v2/me/invoices/{id}, đơn ở trạng thái pending. v1: POST /invoices",
+            responses = {@ApiResponse(responseCode = "201", description = "Đã tạo (header Location trỏ tới tài nguyên mới)")})
     @PostMapping
     public ResponseEntity<CreateInvoiceResponse> create(@RequestBody(required = false) CreateInvoiceRequest request) {
         CreateInvoiceResponse invoice = invoiceService.createInvoice(securityUtils.getCurrentCustomerId(), request);
@@ -41,6 +49,8 @@ public class MyInvoiceV2Controller {
     }
 
     /** status: one invoice status (pending, confirmed...); sort: createdAt,desc (default) | createdAt,asc. */
+    @Operation(summary = "Đơn hàng của tôi",
+            description = "Phân trang; status: pending | confirmed | … ; sort: createdAt,desc (mặc định) | createdAt,asc. v1: GET /me/invoices (mảng, không phân trang)")
     @GetMapping
     public V2Page<InvoiceDetailResponse> list(@RequestParam(required = false) String status,
                                               @RequestParam(required = false) String sort,
@@ -59,12 +69,16 @@ public class MyInvoiceV2Controller {
         return V2Page.slice(mine, paging);
     }
 
+    @Operation(summary = "Chi tiết một đơn của tôi",
+            description = "Đơn của người khác → 404. v1: GET /me/invoices/{id}")
     @GetMapping("/{invoiceId}")
     public InvoiceDetailResponse get(@PathVariable Long invoiceId) {
         return invoiceService.getMyInvoice(securityUtils.getCurrentCustomerId(), invoiceId);
     }
 
     /** Only while pending or confirmed (409 otherwise): stock and vouchers go back, the history keeps the reason. */
+    @Operation(summary = "Khách huỷ đơn",
+            description = "Hành động: POST …/actions/cancel { reason }. Chỉ khi pending / confirmed; huỷ lần hai → 409. v1: PUT /me/invoices/{id}/cancel")
     @PostMapping("/{invoiceId}/actions/cancel")
     public InvoiceDetailResponse cancel(@PathVariable Long invoiceId, @RequestBody(required = false) CancelInvoiceRequest request) {
         return invoiceService.cancelMyInvoice(securityUtils.getCurrentCustomerId(), securityUtils.getCurrentAccountId(),

@@ -19,8 +19,13 @@ import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
 import java.util.List;
+import com.lovetee.common.apidoc.ApiDocGroups;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 
 /** API v2, Love Day: invitations, the couple, its milestones and rewards. Actions are POST .../actions/{name}. */
+@Tag(name = ApiDocGroups.COUPLE, description = ApiDocGroups.COUPLE_DESC)
 @RestController
 @RequestMapping(ApiVersion.V2)
 @RequiredArgsConstructor
@@ -36,6 +41,9 @@ public class CoupleV2Controller {
     }
 
     /** The active couple, or the invitation the customer sent; 204 when there is none. */
+    @Operation(summary = "Cặp đôi của tôi",
+            description = "204 khi chưa có cặp đôi (v1 trả data = null). v1: GET /me/couple",
+            responses = {@ApiResponse(responseCode = "200", description = "Thành công"), @ApiResponse(responseCode = "204", description = "Không có nội dung")})
     @GetMapping("/me/couple")
     public ResponseEntity<MyCoupleResponse> myCouple() {
         MyCoupleResponse couple = coupleService.getMyCouple(customerId());
@@ -43,6 +51,8 @@ public class CoupleV2Controller {
     }
 
     /** Invitations sent to the customer and still open. */
+    @Operation(summary = "Lời mời ghép đôi gửi đến tôi",
+            description = "Mảng lời mời. v1: GET /me/couple-invitations ({ invitations, serverNow })")
     @GetMapping("/me/couple-invitations")
     public List<ReceivedInvitationResponse> invitations() {
         return invitationService.received(customerId()).invitations();
@@ -52,22 +62,31 @@ public class CoupleV2Controller {
      * Invites a partner by phone: 201 with the pending couple. The answer is the same whether the phone has an account
      * or not, so it never tells who uses the shop.
      */
+    @Operation(summary = "Gửi lời mời ghép đôi",
+            description = "201. Phản hồi như nhau dù SĐT có tài khoản hay không. v1: POST /couples",
+            responses = {@ApiResponse(responseCode = "201", description = "Đã tạo (header Location trỏ tới tài nguyên mới)")})
     @PostMapping("/couples")
     public ResponseEntity<MyCoupleResponse> invite(@Valid @RequestBody CreateCoupleRequest request) {
         return ResponseEntity.created(URI.create(ApiVersion.V2 + "/me/couple")).body(invitationService.invite(customerId(), request));
     }
 
     /** Renames the couple (coupleName). */
+    @Operation(summary = "Đặt tên cặp đôi",
+            description = "PATCH { coupleName }. v1: PUT /couples/{id}/name")
     @PatchMapping("/couples/{coupleId}")
     public MyCoupleResponse rename(@PathVariable Integer coupleId, @Valid @RequestBody UpdateCoupleRequest request) {
         return coupleService.rename(customerId(), coupleId, request);
     }
 
+    @Operation(summary = "Chấp nhận lời mời",
+            description = "v1: POST /couples/{id}/accept")
     @PostMapping("/couples/{coupleId}/actions/accept")
     public MyCoupleResponse accept(@PathVariable Integer coupleId) {
         return invitationService.accept(customerId(), coupleId);
     }
 
+    @Operation(summary = "Từ chối lời mời",
+            description = "204. v1: POST /couples/{id}/decline")
     @PostMapping("/couples/{coupleId}/actions/decline")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void decline(@PathVariable Integer coupleId) {
@@ -75,6 +94,8 @@ public class CoupleV2Controller {
     }
 
     /** The inviter withdraws the pending invitation. */
+    @Operation(summary = "Huỷ lời mời mình đã gửi",
+            description = "204. v1: POST /couples/{id}/cancel")
     @PostMapping("/couples/{coupleId}/actions/cancel")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void cancel(@PathVariable Integer coupleId) {
@@ -82,6 +103,8 @@ public class CoupleV2Controller {
     }
 
     /** The couple is archived (the counter stops, nothing is deleted). */
+    @Operation(summary = "Rời cặp đôi",
+            description = "204, cặp đôi chuyển sang lưu trữ. v1: POST /couples/{id}/leave")
     @PostMapping("/couples/{coupleId}/actions/leave")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void leave(@PathVariable Integer coupleId) {
@@ -89,12 +112,16 @@ public class CoupleV2Controller {
     }
 
     /** Grants the milestones the couple has reached and returns the new rewards. */
+    @Operation(summary = "Kiểm tra cột mốc vừa đạt",
+            description = "v1: POST /couples/{id}/check-milestones")
     @PostMapping("/couples/{coupleId}/actions/check-milestones")
     public CheckMilestonesResponse checkMilestones(@PathVariable Integer coupleId) {
         return milestoneService.checkForCustomer(customerId(), coupleId);
     }
 
     /** Once per reward (a second claim is 409): voucher for both, couple points or a gift handed over by the shop. */
+    @Operation(summary = "Nhận quà cột mốc",
+            description = "Mỗi phần thưởng một lần (lần hai → 409). v1: POST /couple-milestone-rewards/{id}/claim")
     @PostMapping("/couple-rewards/{rewardId}/actions/claim")
     public ClaimRewardResponse claim(@PathVariable Integer rewardId) {
         return milestoneService.claim(customerId(), rewardId);

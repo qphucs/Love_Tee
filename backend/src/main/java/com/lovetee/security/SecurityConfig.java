@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AuthorizeHttpRequestsConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -46,61 +47,30 @@ public class SecurityConfig {
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint(securityErrorHandler)
                         .accessDeniedHandler(securityErrorHandler))
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .requestMatchers("/error").permitAll()
+                .authorizeHttpRequests(auth -> {
+                    auth.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                            .requestMatchers("/error").permitAll();
 
-                        // Guest: authentication and catalogue browsing
-                        .requestMatchers("/api/v1/auth/**", "/api/v2/auth/**").permitAll()
-                        .requestMatchers(HttpMethod.GET,
-                                "/api/v1/products/**",
-                                "/api/v1/categories/**",
-                                "/api/v1/product-bundles/**",
-                                "/api/v1/milestones",
-                                "/api/v1/custom-requests/options",
-                                "/api/v2/products/**",
-                                "/api/v2/categories/**",
-                                "/api/v2/milestones").permitAll()
-                        // Uploaded custom images/previews: random UUID names; uploading itself requires login
-                        .requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()
-
-                        // Admin area: the whole system, admin only
-                        .requestMatchers("/api/v1/admin/**", "/api/v2/admin/**").hasRole(ADMIN)
-                        // Store counter: POS, invoices, stock and customers. Staff are limited to their own store
-                        // by the services (the store always comes from staff_profiles, never from the request).
-                        .requestMatchers("/api/v1/pos/**", "/api/v1/staff/**", "/api/v2/pos/**", "/api/v2/staff/**")
-                        .hasAnyRole(STAFF, ADMIN)
-
-                        // Any signed-in account: own account information
-                        .requestMatchers("/api/v1/me", "/api/v1/me/profile", "/api/v1/me/password").authenticated()
-                        .requestMatchers("/api/v1/me/notifications/**").authenticated()
-                        .requestMatchers("/api/v2/me", "/api/v2/me/profile", "/api/v2/me/password",
-                                "/api/v2/me/notifications/**").authenticated()
-                        // Custom request detail/timeline: owner customer or admin (checked in the service)
-                        .requestMatchers(HttpMethod.GET, "/api/v1/custom-requests/*", "/api/v1/custom-requests/*/histories").authenticated()
-
-                        // Customer only: shopping, orders, vouchers, couple features
-                        .requestMatchers(
-                                "/api/v1/cart/**",
-                                "/api/v1/checkout/**",
-                                "/api/v1/invoices/**",
-                                "/api/v1/me/**",
-                                "/api/v1/vouchers/**",
-                                "/api/v1/couples/**",
-                                "/api/v1/couple-milestone-rewards/**",
-                                "/api/v1/custom-requests/**",
-                                "/api/v1/payment-transactions/**",
-                                "/api/v2/cart/**",
-                                "/api/v2/checkout/**",
-                                "/api/v2/me/**",
-                                "/api/v2/vouchers/**",
-                                "/api/v2/couples/**",
-                                "/api/v2/couple-rewards/**").hasRole(CUSTOMER)
-
-                        .anyRequest().authenticated())
+                    // every API rule, in order: ApiAccessRules (the API documentation reads the same list)
+                    ApiAccessRules.RULES.forEach(rule -> apply(rule, auth));
+                    auth.anyRequest().authenticated();
+                })
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
+    }
+
+    private static void apply(ApiAccessRules.Rule rule,
+                              AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry auth) {
+        String[] patterns = rule.patterns().toArray(String[]::new);
+        var matched = rule.method() == null ? auth.requestMatchers(patterns) : auth.requestMatchers(rule.method(), patterns);
+        switch (rule.access()) {
+            case PUBLIC -> matched.permitAll();
+            case AUTHENTICATED -> matched.authenticated();
+            case CUSTOMER -> matched.hasRole(CUSTOMER);
+            case STORE_TEAM -> matched.hasAnyRole(STAFF, ADMIN);
+            case ADMIN -> matched.hasRole(ADMIN);
+        }
     }
 
     @Bean

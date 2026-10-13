@@ -34,3 +34,17 @@ lovetee:
       flat-fee: 30000
       free-threshold: 499000
     upload-dir: uploads
+
+# OpenAPI spec of the API (admin page "Tài liệu API"). Only this admin-only path serves it: /v3/api-docs does not
+# exist, there is no Swagger UI, and /api/v1/admin/** requires the role ADMIN.
+springdoc:
+  api-docs:
+    path: /api/v1/admin/api-docs
+  swagger-ui:
+    enabled: false
+  paths-to-match: /api/**
+  packages-to-scan: com.lovetee
+  # the errors of GlobalExceptionHandler are described once in the conventions, not repeated on every operation
+  override-with-generic-response: false
+  writer-with-order-by-keys: true
+  default-produces-media-type: application/json

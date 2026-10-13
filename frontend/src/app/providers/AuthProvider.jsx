@@ -33,10 +33,14 @@ export function AuthProvider({ children }) {
         authStorage.saveUser(me);
         setUser(me);
       })
-      .catch(() => {
+      .catch((err) => {
         if (cancelled) return;
-        authStorage.clear();
-        setUser(null);
+        // only a refused token ends the session; with the server down or failing (status 0 / 5xx) the user stays
+        // signed in and each page shows its own error with "Thử lại"
+        if (err?.status === 401 || err?.status === 403) {
+          authStorage.clear();
+          setUser(null);
+        }
       })
       .finally(() => {
         if (!cancelled) setInitializing(false);
