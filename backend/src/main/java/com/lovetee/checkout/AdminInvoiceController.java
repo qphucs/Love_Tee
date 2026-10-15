@@ -31,7 +31,7 @@ public class AdminInvoiceController {
 
     /** Filters: keyword, customerPhone, invoiceStatus, paymentStatus, invoiceChannel, storeId (admin), fromDate, toDate (yyyy-MM-dd). */
     @Operation(summary = "Danh sách hoá đơn",
-            description = "Lọc: keyword, customerPhone, invoiceStatus, paymentStatus, invoiceChannel, storeId (admin), fromDate, toDate (yyyy-MM-dd). Phân trang page + size (mặc định 20).")
+            description = "Lọc: keyword (mã đơn, tên hoặc SĐT người mua/nhận, mã khách; không dấu), customerPhone, invoiceStatus, paymentStatus, invoiceChannel, storeId (admin), fromDate, toDate (yyyy-MM-dd). Phân trang page + size (mặc định 20).")
     @GetMapping
     public ApiResponse<PageResponse<AdminInvoiceSummaryResponse>> getInvoices(
             @ModelAttribute AdminInvoiceSearchCriteria criteria,

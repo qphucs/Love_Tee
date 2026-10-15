@@ -1,5 +1,6 @@
 package com.lovetee.voucher.service;
 
+import com.lovetee.common.search.KeywordSearch;
 import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ConflictException;
 import com.lovetee.common.exception.ResourceNotFoundException;
@@ -77,8 +78,7 @@ public class AdminVoucherService {
         Specification<Voucher> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (keyword != null && !keyword.isBlank()) {
-                String like = "%" + keyword.trim().toLowerCase(Locale.ROOT) + "%";
-                predicates.add(cb.or(cb.like(cb.lower(root.get("code")), like), cb.like(cb.lower(root.get("title")), like)));
+                predicates.add(KeywordSearch.anyContains(cb, keyword, root.get("code"), root.get("title")));
             }
             if (isActive != null) {
                 predicates.add(cb.equal(root.get("isActive"), isActive));

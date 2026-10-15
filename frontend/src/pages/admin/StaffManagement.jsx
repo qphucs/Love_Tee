@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Users, UserCheck, UserX, UserPlus, Search, Download, Upload, Plus, Eye, Edit3, Lock, Unlock, KeyRound,
-  FileSpreadsheet, Loader2,
+  Users, UserCheck, UserX, UserPlus, Download, Upload, Plus, Eye, Edit3, Lock, Unlock, KeyRound,
+  FileSpreadsheet, Loader2, UserSearch,
 } from 'lucide-react';
 import staffApi from '../../services/staffApi';
 import { ROLE_LABELS } from '../../utils/constants';
 import Modal from '../../components/ui/Modal';
-import Notice from '../../components/admin/Notice';
-import ConfirmDialog from '../../components/admin/ConfirmDialog';
 import Drawer, { DetailGrid } from '../../components/admin/Drawer';
 import StatusBadge from '../../components/admin/StatusBadge';
 import Loading from '../../components/shared/Loading';
@@ -15,7 +13,14 @@ import ErrorState from '../../components/shared/ErrorState';
 import MoneyText from '../../components/shared/MoneyText';
 import Pagination from '../../components/shared/Pagination';
 import SortHeader from '../../components/shared/SortHeader';
-import useListParams, { useDebouncedSearch } from '../../hooks/useListParams';
+import useListQuery from '../../hooks/useListQuery';
+import useConfirm from '../../hooks/useConfirm';
+import useToast from '../../hooks/useToast';
+import useUnsavedChanges, { isDirty } from '../../hooks/useUnsavedChanges';
+import SearchBox from '../../components/shared/SearchBox';
+import Highlight from '../../components/shared/Highlight';
+import NoResults from '../../components/shared/NoResults';
+import { CHECK_FIELDS_MESSAGE } from '../../services/apiClient';
 import usePaged from '../../hooks/usePaged';
 import { formatDateTime } from '../../utils/formatDate';
 
@@ -26,13 +31,31 @@ const selectClass = 'bg-white border border-gray-200 rounded-xl px-3 py-2 text-s
 // Spring sort fields of the staff list
 const SORT_FIELDS = { code: 'staffCode', name: 'fullName', createdAt: 'createdAt' };
 
+/** URL filters → parameters of GET /admin/staff. */
+const toApiQuery = ({ keyword, status, position, storeId, sort, page, size }) => {
+  const [field, direction] = (sort || '').split(',');
+  return {
+    keyword: keyword || undefined,
+    status: status === '' || status === undefined ? undefined : status === 'active',
+    position: position || undefined,
+    storeId: storeId || undefined,
+    sort: SORT_FIELDS[field] ? `${SORT_FIELDS[field]},${direction || 'asc'}` : 'staffId,desc',
+    page,
+    size,
+  };
+};
+
 /** Add (account role staff, active store, password) or edit (name, phone, position, store; the email is fixed). */
 const StaffFormModal = ({ staff, stores, positions, onClose, onSaved }) => {
-  const [form, setForm] = useState(staff
+  const [initial] = useState(() => (staff
     ? { ...EMPTY, fullName: staff.fullName, email: staff.email || '', phone: staff.phone || '', positionName: staff.positionName || '', storeId: staff.storeId ? String(staff.storeId) : '' }
-    : EMPTY);
+    : EMPTY));
+  const [form, setForm] = useState(initial);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  const toast = useToast();
+  const { guardClose, release } = useUnsavedChanges(isDirty(form, initial));
+  const close = guardClose(onClose);
   const set = (field) => (event) => {
     setForm((current) => ({ ...current, [field]: event.target.value }));
     setErrors((current) => ({ ...current, [field]: undefined, form: undefined }));
@@ -50,7 +73,10 @@ const StaffFormModal = ({ staff, stores, positions, onClose, onSaved }) => {
       if (form.password !== form.confirmPassword) found.confirmPassword = 'Mật khẩu xác nhận không khớp';
     }
     setErrors(found);
-    if (Object.keys(found).length) return;
+    if (Object.keys(found).length) {
+      toast.error(CHECK_FIELDS_MESSAGE);
+      return;
+    }
     setSaving(true);
     try {
       const payload = { fullName: form.fullName.trim(), phone: form.phone.trim() || null, positionName: form.positionName.trim() || null,
@@ -58,7 +84,8 @@ const StaffFormModal = ({ staff, stores, positions, onClose, onSaved }) => {
       const response = staff
         ? await staffApi.updateStaff(staff.staffId, payload)
         : await staffApi.createStaff({ ...payload, email: form.email.trim().toLowerCase(), password: form.password, confirmPassword: form.confirmPassword });
-      onSaved(response.message || 'Đã lưu nhân viên', response.data);
+      release();
+      onSaved(response.message || `Đã lưu nhân viên ${response.data?.staffCode || ''}`.trim(), response.data);
     } catch (err) {
       setErrors({ form: err.message });
     } finally {
@@ -67,10 +94,10 @@ const StaffFormModal = ({ staff, stores, positions, onClose, onSaved }) => {
   };
 
   return (
-    <Modal open size="md" onClose={onClose} closeDisabled={saving} title={staff ? `Sửa nhân viên ${staff.staffCode}` : 'Thêm nhân viên mới'}
+    <Modal open size="md" onClose={close} closeDisabled={saving} title={staff ? `Sửa nhân viên ${staff.staffCode}` : 'Thêm nhân viên mới'}
       footer={(
         <>
-          <button type="button" onClick={onClose} disabled={saving} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Hủy</button>
+          <button type="button" onClick={close} disabled={saving} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Hủy</button>
           <button type="button" onClick={save} disabled={saving} className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-medium inline-flex items-center gap-2 disabled:opacity-60">
             {saving && <Loader2 className="w-4 h-4 animate-spin" />} Lưu
           </button>
@@ -119,25 +146,29 @@ const StaffFormModal = ({ staff, stores, positions, onClose, onSaved }) => {
 const ResetPasswordModal = ({ staff, onClose, onDone }) => {
   const [form, setForm] = useState({ newPassword: '', confirmPassword: '' });
   const [error, setError] = useState('');
-  const [saving, setSaving] = useState(false);
+  const confirm = useConfirm();
+  const { guardClose, release } = useUnsavedChanges(Boolean(form.newPassword || form.confirmPassword));
+  const close = guardClose(onClose);
+  const saving = false;
   const save = async () => {
     if (form.newPassword.length < 6) { setError('Mật khẩu tối thiểu 6 ký tự'); return; }
     if (form.newPassword !== form.confirmPassword) { setError('Mật khẩu xác nhận không khớp'); return; }
-    setSaving(true);
-    try {
-      await staffApi.resetPassword(staff.staffId, form);
-      onDone(`Đã đặt lại mật khẩu cho ${staff.fullName}`);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setSaving(false);
-    }
+    const ok = await confirm({
+      title: `Đặt lại mật khẩu ${staff.staffCode}?`,
+      message: `${staff.fullName} (${staff.email}) sẽ phải đăng nhập bằng mật khẩu mới; mật khẩu cũ không dùng được nữa.`,
+      confirmText: 'Đặt lại mật khẩu',
+      tone: 'warning',
+      onConfirm: () => staffApi.resetPassword(staff.staffId, form),
+    });
+    if (!ok) return;
+    release();
+    onDone(`Đã đặt lại mật khẩu cho ${staff.staffCode} · ${staff.fullName}`);
   };
   return (
-    <Modal open size="sm" onClose={onClose} closeDisabled={saving} title={`Đặt lại mật khẩu ${staff.staffCode}`}
+    <Modal open size="sm" onClose={close} closeDisabled={saving} title={`Đặt lại mật khẩu ${staff.staffCode}`}
       footer={(
         <>
-          <button type="button" onClick={onClose} disabled={saving} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Hủy</button>
+          <button type="button" onClick={close} disabled={saving} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Hủy</button>
           <button type="button" onClick={save} disabled={saving} className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-medium inline-flex items-center gap-2 disabled:opacity-60">
             {saving && <Loader2 className="w-4 h-4 animate-spin" />} Đặt lại
           </button>
@@ -246,50 +277,24 @@ const StaffDrawer = ({ staffId, onClose, onEdit, onReset }) => {
  * the account. Codes are generated; the sign-in email never changes; the admin can reset a password.
  */
 const StaffManagement = () => {
-  const { params, page, size, setParams, setPage, setSize } = useListParams({ keyword: '', status: '', position: '', storeId: '', sort: '' });
-  const applyKeyword = useCallback((keyword) => setParams({ keyword }), [setParams]);
-  const [keywordInput, setKeywordInput] = useDebouncedSearch(params.keyword, applyKeyword);
-  const [result, setResult] = useState(null);
+  const list = useListQuery({
+    defaults: { status: '', position: '', storeId: '', sort: '' },
+    fetcher: async (query, options) => (await staffApi.getStaffList(toApiQuery(query), options)).data,
+  });
+  const { params, setParams, setPage, setSize, result, loading, error, keyword, reload: load } = list;
+  const toast = useToast();
+  const confirm = useConfirm();
   const [statistics, setStatistics] = useState(null);
   const [positions, setPositions] = useState([]);
   const [stores, setStores] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [notice, setNotice] = useState(null);
   const [form, setForm] = useState(null); // { staff? }
   const [viewing, setViewing] = useState(null);
   const [resetting, setResetting] = useState(null);
-  const [toggle, setToggle] = useState(null);
-  const [toggling, setToggling] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [importFile, setImportFile] = useState(null);
   const [importResult, setImportResult] = useState(null);
   const [importing, setImporting] = useState(false);
 
-  const query = useCallback(() => {
-    const [field, direction] = (params.sort || '').split(',');
-    return {
-      keyword: params.keyword || undefined,
-      status: params.status === '' ? undefined : params.status === 'active',
-      position: params.position || undefined,
-      storeId: params.storeId || undefined,
-      sort: SORT_FIELDS[field] ? `${SORT_FIELDS[field]},${direction || 'asc'}` : 'staffId,desc',
-      page,
-      size,
-    };
-  }, [params, page, size]);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      setResult((await staffApi.getStaffList(query())).data);
-    } catch (err) {
-      setError(err);
-    } finally {
-      setLoading(false);
-    }
-  }, [query]);
 
   const loadMeta = useCallback(() => {
     staffApi.getStatistics().then((response) => setStatistics(response.data)).catch(() => setStatistics(null));
@@ -298,30 +303,31 @@ const StaffManagement = () => {
   }, []);
 
   useEffect(() => {
-    load();
-  }, [load]);
-
-  useEffect(() => {
     loadMeta();
   }, [loadMeta]);
 
   const refresh = (message) => {
-    setNotice({ type: 'success', text: message });
+    toast.success(message);
     load();
     loadMeta();
   };
 
-  const confirmToggle = async () => {
-    setToggling(true);
-    try {
-      await staffApi.updateStaffStatus(toggle.staffId, !toggle.isActive);
-      refresh(toggle.isActive ? `${toggle.fullName} đã chuyển sang nghỉ việc, tài khoản bị khoá.` : `${toggle.fullName} làm việc lại, tài khoản đã mở.`);
-    } catch (err) {
-      setNotice({ type: 'error', text: err.message });
-    } finally {
-      setToggling(false);
-      setToggle(null);
-    }
+  const toggleStaff = async (staff) => {
+    const ok = await confirm(staff.isActive ? {
+      title: `Cho ${staff.staffCode} · ${staff.fullName} nghỉ việc?`,
+      message: 'Tài khoản bị khoá, không đăng nhập và không mở ca được. Dữ liệu, hoá đơn và lịch sử vẫn giữ nguyên.',
+      details: ['Không thực hiện được nếu nhân viên đang có ca bán hàng mở.'],
+      confirmText: 'Cho nghỉ việc',
+      tone: 'danger',
+      onConfirm: () => staffApi.updateStaffStatus(staff.staffId, false),
+    } : {
+      title: `${staff.staffCode} · ${staff.fullName} làm việc lại?`,
+      message: 'Tài khoản được mở lại. Cửa hàng của nhân viên phải đang hoạt động.',
+      confirmText: 'Làm việc lại',
+      onConfirm: () => staffApi.updateStaffStatus(staff.staffId, true),
+    });
+    if (!ok) return;
+    refresh(staff.isActive ? `${staff.staffCode} đã nghỉ việc, tài khoản bị khoá` : `${staff.staffCode} làm việc lại, tài khoản đã mở`);
   };
 
   const runImport = async () => {
@@ -341,10 +347,11 @@ const StaffManagement = () => {
 
   const exportExcel = async () => {
     try {
-      const { keyword, status, position, storeId } = query();
-      await staffApi.exportExcel({ keyword, status, position, storeId });
-    } catch (err) {
-      setNotice({ type: 'error', text: err.message });
+      const { keyword: exportKeyword, status, position, storeId } = toApiQuery(params);
+      await staffApi.exportExcel({ keyword: exportKeyword, status, position, storeId });
+      toast.success('Đã xuất danh sách nhân viên ra Excel');
+    } catch {
+      // apiClient already showed the error
     }
   };
 
@@ -377,8 +384,6 @@ const StaffManagement = () => {
         </div>
       </div>
 
-      <Notice notice={notice} onClose={() => setNotice(null)} />
-
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {kpis.map((kpi) => (
           <div key={kpi.title} className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 flex items-center justify-between">
@@ -389,11 +394,7 @@ const StaffManagement = () => {
       </div>
 
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 flex flex-col xl:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input type="search" value={keywordInput} onChange={(event) => setKeywordInput(event.target.value)} placeholder="Mã, họ tên, SĐT, email..."
-            aria-label="Tìm nhân viên" className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-200" />
-        </div>
+        <SearchBox {...list.search} className="flex-1" placeholder="Tìm theo mã, họ tên, SĐT, email, cửa hàng…" ariaLabel="Tìm nhân viên" />
         <div className="flex flex-wrap gap-2">
           <select value={params.status} onChange={(event) => setParams({ status: event.target.value })} className={selectClass} aria-label="Trạng thái">
             <option value="">Mọi trạng thái</option><option value="active">Đang làm</option><option value="inactive">Nghỉ việc</option>
@@ -411,7 +412,7 @@ const StaffManagement = () => {
         {loading && !result ? <Loading text="Đang tải nhân viên..." /> : error ? (
           <div className="p-4"><ErrorState title="Không tải được nhân viên" message={error.message} onRetry={load} /></div>
         ) : items.length === 0 ? (
-          <p className="text-sm text-gray-500 text-center py-16">Không có nhân viên phù hợp.</p>
+          <NoResults keyword={keyword} emptyText="Không có nhân viên phù hợp" icon={UserSearch} onClear={list.search.onClear} />
         ) : (
           <div className={`overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
             <table className="w-full text-left text-sm whitespace-nowrap">
@@ -430,11 +431,11 @@ const StaffManagement = () => {
               <tbody className="divide-y divide-gray-100">
                 {items.map((staff) => (
                   <tr key={staff.staffId} className={`hover:bg-gray-50 ${staff.isActive ? '' : 'bg-gray-50/60'}`}>
-                    <td className="px-4 py-3 font-mono text-xs">{staff.staffCode}</td>
-                    <td className="px-4 py-3"><button type="button" onClick={() => setViewing(staff.staffId)} className="font-medium text-gray-900 hover:text-primary-600">{staff.fullName}</button></td>
-                    <td className="px-4 py-3 text-xs text-gray-600"><p>{staff.email}</p><p className="font-mono">{staff.phone || '—'}</p></td>
+                    <td className="px-4 py-3 font-mono text-xs"><Highlight text={staff.staffCode} keyword={keyword} /></td>
+                    <td className="px-4 py-3"><button type="button" onClick={() => setViewing(staff.staffId)} className="font-medium text-gray-900 hover:text-primary-600"><Highlight text={staff.fullName} keyword={keyword} /></button></td>
+                    <td className="px-4 py-3 text-xs text-gray-600"><p><Highlight text={staff.email} keyword={keyword} /></p><p className="font-mono">{staff.phone ? <Highlight text={staff.phone} keyword={keyword} /> : '—'}</p></td>
                     <td className="px-4 py-3 text-xs"><p>{staff.positionName || '—'}</p><p className="text-gray-500">{ROLE_LABELS[staff.role] || staff.role}</p></td>
-                    <td className="px-4 py-3 text-gray-600">{staff.storeName || '—'}</td>
+                    <td className="px-4 py-3 text-gray-600">{staff.storeName ? <Highlight text={staff.storeName} keyword={keyword} /> : '—'}</td>
                     <td className="px-4 py-3"><StatusBadge active={staff.isActive} activeText="Đang làm" inactiveText="Nghỉ việc" /></td>
                     <td className="px-4 py-3 text-xs text-gray-500">{formatDateTime(staff.createdAt, { seconds: false })}</td>
                     <td className="px-4 py-3">
@@ -442,7 +443,7 @@ const StaffManagement = () => {
                         <button type="button" onClick={() => setViewing(staff.staffId)} className="p-1.5 hover:text-primary-600" title="Chi tiết" aria-label={`Xem ${staff.fullName}`}><Eye className="w-4 h-4" /></button>
                         <button type="button" onClick={() => setForm({ staff })} className="p-1.5 hover:text-primary-600" title="Sửa" aria-label={`Sửa ${staff.fullName}`}><Edit3 className="w-4 h-4" /></button>
                         <button type="button" onClick={() => setResetting(staff)} className="p-1.5 hover:text-primary-600" title="Đặt lại mật khẩu" aria-label={`Đặt lại mật khẩu ${staff.fullName}`}><KeyRound className="w-4 h-4" /></button>
-                        <button type="button" onClick={() => setToggle(staff)} className={`p-1.5 ${staff.isActive ? 'hover:text-red-600' : 'hover:text-green-600'}`}
+                        <button type="button" onClick={() => toggleStaff(staff)} className={`p-1.5 ${staff.isActive ? 'hover:text-red-600' : 'hover:text-green-600'}`}
                           title={staff.isActive ? 'Chuyển nghỉ việc' : 'Làm việc lại'} aria-label={staff.isActive ? `Cho ${staff.fullName} nghỉ việc` : `Mở lại ${staff.fullName}`}>
                           {staff.isActive ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />}
                         </button>
@@ -461,18 +462,11 @@ const StaffManagement = () => {
         <StaffFormModal staff={form.staff} stores={stores} positions={positions} onClose={() => setForm(null)}
           onSaved={(message) => { setForm(null); refresh(message); }} />
       )}
-      {resetting && <ResetPasswordModal staff={resetting} onClose={() => setResetting(null)} onDone={(message) => { setResetting(null); setNotice({ type: 'success', text: message }); }} />}
+      {resetting && <ResetPasswordModal staff={resetting} onClose={() => setResetting(null)} onDone={(message) => { setResetting(null); toast.success(message); }} />}
       {viewing && (
         <StaffDrawer key={viewing} staffId={viewing} onClose={() => setViewing(null)}
           onEdit={(staff) => { setViewing(null); setForm({ staff }); }} onReset={(staff) => setResetting(staff)} />
       )}
-      <ConfirmDialog open={Boolean(toggle)}
-        title={toggle?.isActive ? `Chuyển ${toggle?.fullName} sang nghỉ việc?` : `${toggle?.fullName} làm việc lại?`}
-        message={toggle?.isActive
-          ? 'Tài khoản bị khoá, không đăng nhập và không mở ca được. Không thực hiện được nếu nhân viên đang có ca bán hàng mở. Dữ liệu, hoá đơn và lịch sử vẫn giữ nguyên.'
-          : 'Tài khoản được mở lại. Cửa hàng của nhân viên phải đang hoạt động.'}
-        confirmText={toggle?.isActive ? 'Cho nghỉ việc' : 'Làm việc lại'} danger={toggle?.isActive} loading={toggling}
-        onConfirm={confirmToggle} onCancel={() => setToggle(null)} />
 
       <Modal open={importOpen} size="md" onClose={() => setImportOpen(false)} closeDisabled={importing} title="Nhập nhân viên từ Excel"
         footer={(

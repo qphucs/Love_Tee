@@ -32,7 +32,7 @@ export const customRequestApi = {
 
 export const adminCustomRequestApi = {
   /** params: status, keyword, fromDate, toDate, queue (awaiting_invoice | ready_to_print), page, size */
-  search: (params) => data(apiClient.get('/admin/custom-requests', { params })),
+  search: (params, options) => data(apiClient.get('/admin/custom-requests', { params, ...options })),
   getStats: () => data(apiClient.get('/admin/custom-requests/stats')),
   /** body: { status, extraFee?, staffNote? } */
   changeStatus: (id, body) => data(apiClient.put(`/admin/custom-requests/${id}/status`, body)),

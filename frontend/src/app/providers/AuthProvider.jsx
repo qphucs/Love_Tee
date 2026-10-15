@@ -3,6 +3,8 @@ import { AuthContext } from './authContext';
 import authApi from '../../services/authApi';
 import { authStorage, AUTH_EXPIRED_EVENT } from '../../utils/authStorage';
 import { ROLES } from '../../utils/constants';
+import { SESSION_EXPIRED_MESSAGE } from '../../services/apiClient';
+import toast from '../../components/feedback/toastStore';
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => (authStorage.getAccessToken() ? authStorage.getUser() : null));
@@ -52,7 +54,10 @@ export function AuthProvider({ children }) {
 
   // apiClient fires this event on any 401 so the UI drops the expired session.
   useEffect(() => {
-    const handleExpired = () => setUser(null);
+    const handleExpired = () => {
+      toast.error(SESSION_EXPIRED_MESSAGE);
+      setUser(null);
+    };
     window.addEventListener(AUTH_EXPIRED_EVENT, handleExpired);
     return () => window.removeEventListener(AUTH_EXPIRED_EVENT, handleExpired);
   }, []);

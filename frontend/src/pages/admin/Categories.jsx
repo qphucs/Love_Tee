@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Search, Edit, Eye, Power, FolderTree, ImageOff, Loader2 } from 'lucide-react';
+import { Plus, Edit, Eye, Power, FolderTree, ImageOff, Loader2 } from 'lucide-react';
 import { adminCategoryApi, adminProductApi } from '../../services/adminApi';
 import { assetUrl } from '../../services/apiClient';
 import StatusBadge from '../../components/admin/StatusBadge';
-import ConfirmDialog from '../../components/admin/ConfirmDialog';
-import Notice from '../../components/admin/Notice';
 import Drawer, { DetailGrid } from '../../components/admin/Drawer';
 import ImageUploadField from '../../components/admin/ImageUploadField';
 import Modal from '../../components/ui/Modal';
@@ -13,7 +11,14 @@ import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
 import Pagination from '../../components/shared/Pagination';
 import SortHeader from '../../components/shared/SortHeader';
-import useListParams, { useDebouncedSearch } from '../../hooks/useListParams';
+import useListQuery from '../../hooks/useListQuery';
+import useConfirm from '../../hooks/useConfirm';
+import useToast from '../../hooks/useToast';
+import useUnsavedChanges, { isDirty } from '../../hooks/useUnsavedChanges';
+import SearchBox from '../../components/shared/SearchBox';
+import Highlight from '../../components/shared/Highlight';
+import NoResults from '../../components/shared/NoResults';
+import { slugify } from '../../utils/searchText';
 import formatCurrency from '../../utils/formatCurrency';
 import { formatDateTime } from '../../utils/formatDate';
 
@@ -88,41 +93,31 @@ const CategoryProducts = ({ categoryId }) => {
 };
 
 const Categories = () => {
-  const { params, page, size, setParams, setPage, setSize } = useListParams({ keyword: '', status: '', parentId: '', sort: '' });
-  const applyKeyword = useCallback((keyword) => setParams({ keyword }), [setParams]);
-  const [keywordInput, setKeywordInput] = useDebouncedSearch(params.keyword, applyKeyword);
-  const [result, setResult] = useState(null);
+  const list = useListQuery({
+    defaults: { status: '', parentId: '', sort: '' },
+    fetcher: (query, options) => adminCategoryApi.getCategories(query, options),
+  });
+  const { params, setParams, setPage, setSize, result, loading, error, keyword, reload } = list;
+  const toast = useToast();
+  const confirm = useConfirm();
   const [options, setOptions] = useState([]); // every category, for the parent drop-downs
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [notice, setNotice] = useState(null);
-  const [editing, setEditing] = useState(null); // { category?, form }
+  const [editing, setEditing] = useState(null); // { category?, form, initial }
   const [formErrors, setFormErrors] = useState({});
   const [saving, setSaving] = useState(false);
-  const [pendingToggle, setPendingToggle] = useState(null);
-  const [toggling, setToggling] = useState(false);
   const [detail, setDetail] = useState(null); // { category, children } | { loading }
+  const { guardClose, release } = useUnsavedChanges(isDirty(editing?.form, editing?.initial));
+  const closeForm = guardClose(() => setEditing(null));
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [list, all] = await Promise.all([
-        adminCategoryApi.getCategories({ ...params, page, size }),
-        adminCategoryApi.getOptions(),
-      ]);
-      setResult(list);
-      setOptions(all || []);
-    } catch (err) {
-      setError(err);
-    } finally {
-      setLoading(false);
-    }
-  }, [params, page, size]);
-
+  const loadOptions = useCallback(() => {
+    adminCategoryApi.getOptions().then((all) => setOptions(all || [])).catch(() => {});
+  }, []);
   useEffect(() => {
-    load();
-  }, [load]);
+    loadOptions();
+  }, [loadOptions]);
+  const load = useCallback(() => {
+    reload();
+    loadOptions();
+  }, [reload, loadOptions]);
 
   const openDetail = async (categoryId) => {
     setDetail({ loading: true });
@@ -130,15 +125,16 @@ const Categories = () => {
       setDetail(await adminCategoryApi.getCategory(categoryId));
     } catch (err) {
       setDetail(null);
-      setNotice({ type: 'error', text: err.message });
+      toast.error(err.message);
     }
   };
 
   const openForm = (category) => {
     setFormErrors({});
-    setEditing(category
-      ? { category, form: { categoryName: category.categoryName, slug: category.slug, parentId: category.parentId ? String(category.parentId) : '', imageUrl: category.imageUrl || '' } }
-      : { form: { ...EMPTY_FORM } });
+    const form = category
+      ? { categoryName: category.categoryName, slug: category.slug, parentId: category.parentId ? String(category.parentId) : '', imageUrl: category.imageUrl || '' }
+      : { ...EMPTY_FORM };
+    setEditing({ category, form, initial: form });
   };
 
   const updateForm = (name, value) => {
@@ -152,13 +148,16 @@ const Categories = () => {
     const errors = {};
     if (!form.categoryName.trim()) errors.categoryName = 'Vui lòng nhập tên danh mục';
     else if (form.categoryName.trim().length > 100) errors.categoryName = 'Tên danh mục tối đa 100 ký tự';
-    if (form.slug && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(form.slug)) errors.slug = 'Slug chỉ gồm chữ thường không dấu, số và dấu gạch ngang';
+    if (form.slug.trim() && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(form.slug.trim())) errors.slug = 'Slug chỉ gồm chữ thường không dấu, số và dấu gạch ngang';
     if (!category && !form.imageUrl) errors.imageUrl = 'Vui lòng chọn ảnh cho danh mục';
     const duplicate = options.find((option) => option.categoryName.trim().toLowerCase() === form.categoryName.trim().toLowerCase()
       && option.categoryId !== category?.categoryId);
     if (duplicate) errors.categoryName = `Danh mục "${duplicate.categoryName}" đã tồn tại`;
     setFormErrors(errors);
-    if (Object.keys(errors).length) return;
+    if (Object.keys(errors).length) {
+      toast.error('Vui lòng kiểm tra lại các trường được đánh dấu');
+      return;
+    }
 
     const payload = {
       categoryName: form.categoryName.trim(),
@@ -171,8 +170,9 @@ const Categories = () => {
       const saved = category
         ? await adminCategoryApi.updateCategory(category.categoryId, payload)
         : await adminCategoryApi.createCategory(payload);
+      release();
       setEditing(null);
-      setNotice({ type: 'success', text: category ? `Đã cập nhật danh mục ${saved.categoryCode}.` : `Đã thêm danh mục ${saved.categoryCode} "${saved.categoryName}".` });
+      toast.success(category ? `Đã lưu danh mục ${saved.categoryCode}` : `Đã thêm danh mục ${saved.categoryCode} "${saved.categoryName}"`);
       load();
       if (detail?.category?.categoryId === saved.categoryId) openDetail(saved.categoryId);
     } catch (err) {
@@ -182,20 +182,38 @@ const Categories = () => {
     }
   };
 
-  const confirmToggle = async () => {
-    const nextActive = !pendingToggle.isActive;
-    setToggling(true);
-    try {
-      await adminCategoryApi.updateCategoryStatus(pendingToggle.categoryId, nextActive);
-      setNotice({ type: 'success', text: `${nextActive ? 'Đã bật' : 'Đã tắt'} danh mục ${pendingToggle.categoryCode} "${pendingToggle.categoryName}".` });
-      load();
-      if (detail?.category?.categoryId === pendingToggle.categoryId) openDetail(pendingToggle.categoryId);
-    } catch (err) {
-      setNotice({ type: 'error', text: err.message });
-    } finally {
-      setToggling(false);
-      setPendingToggle(null);
+  /** Why a category cannot be turned off (or on) now; shown in the box instead of the confirm button. */
+  const toggleBlockedReason = (category) => {
+    if (category.isActive) {
+      const reasons = [];
+      if (category.activeProductCount > 0) reasons.push(`${category.activeProductCount} sản phẩm đang bán`);
+      if (category.activeChildCount > 0) reasons.push(`${category.activeChildCount} danh mục con đang hoạt động`);
+      return reasons.length ? `Chưa tắt được: còn ${reasons.join(' và ')}. Hãy chuyển hoặc ngừng chúng trước.` : null;
     }
+    const parent = options.find((option) => option.categoryId === category.parentId);
+    return parent && !parent.isActive ? `Hãy bật danh mục cha "${parent.categoryName}" trước.` : null;
+  };
+
+  const toggleCategory = async (category) => {
+    const nextActive = !category.isActive;
+    const ok = await confirm({
+      title: category.isActive ? `Tắt danh mục ${category.categoryCode}?` : `Bật danh mục ${category.categoryCode}?`,
+      message: category.isActive
+        ? `Danh mục "${category.categoryName}" sẽ bị ẩn khỏi cửa hàng. Chỉ tắt được khi không còn sản phẩm đang bán và không còn danh mục con đang hoạt động.`
+        : `Danh mục "${category.categoryName}" sẽ hiển thị lại trên cửa hàng.`,
+      details: category.isActive ? [
+        `Sản phẩm đang bán: ${category.activeProductCount ?? 0}`,
+        `Danh mục con đang hoạt động: ${category.activeChildCount ?? 0}`,
+      ] : [],
+      blocked: toggleBlockedReason(category),
+      confirmText: category.isActive ? 'Tắt danh mục' : 'Bật danh mục',
+      tone: category.isActive ? 'danger' : 'default',
+      onConfirm: () => adminCategoryApi.updateCategoryStatus(category.categoryId, nextActive),
+    });
+    if (!ok) return;
+    toast.success(`${nextActive ? 'Đã bật' : 'Đã tắt'} danh mục ${category.categoryCode}`);
+    load();
+    if (detail?.category?.categoryId === category.categoryId) openDetail(category.categoryId);
   };
 
   const parentOptions = useMemo(() => {
@@ -204,21 +222,7 @@ const Categories = () => {
     return options.filter((option) => !excluded.has(option.categoryId));
   }, [editing, options]);
 
-  const toggleBlocked = (() => {
-    if (!pendingToggle) return null;
-    if (pendingToggle.isActive) {
-      const reasons = [];
-      if (pendingToggle.activeProductCount > 0) reasons.push(`${pendingToggle.activeProductCount} sản phẩm đang bán`);
-      if (pendingToggle.activeChildCount > 0) reasons.push(`${pendingToggle.activeChildCount} danh mục con đang hoạt động`);
-      return reasons.length ? `Chưa tắt được: còn ${reasons.join(' và ')}. Hãy chuyển hoặc ngừng chúng trước.` : null;
-    }
-    const parent = options.find((option) => option.categoryId === pendingToggle.parentId);
-    return parent && !parent.isActive ? `Hãy bật danh mục cha "${parent.categoryName}" trước.` : null;
-  })();
   const items = result?.items || [];
-  const toggleMessage = pendingToggle && (pendingToggle.isActive
-    ? `Danh mục "${pendingToggle.categoryName}" sẽ bị ẩn khỏi cửa hàng. Chỉ tắt được khi không còn sản phẩm đang bán (hiện có ${pendingToggle.activeProductCount ?? 0}) và không còn danh mục con đang hoạt động (hiện có ${pendingToggle.activeChildCount ?? 0}).`
-    : `Danh mục "${pendingToggle.categoryName}" sẽ hiển thị lại trên cửa hàng.`);
 
   return (
     <div className="space-y-6">
@@ -233,14 +237,8 @@ const Categories = () => {
         </button>
       </div>
 
-      <Notice notice={notice} onClose={() => setNotice(null)} />
-
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 flex flex-col lg:flex-row gap-3 justify-between">
-        <div className="relative w-full lg:w-96">
-          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input type="search" value={keywordInput} onChange={(event) => setKeywordInput(event.target.value)} placeholder="Tìm theo mã, tên hoặc slug..."
-            aria-label="Tìm danh mục" className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-200" />
-        </div>
+        <SearchBox {...list.search} className="lg:w-96" placeholder="Tìm theo mã, tên, slug…" ariaLabel="Tìm danh mục" />
         <div className="flex flex-wrap gap-3">
           <select value={params.parentId} onChange={(event) => setParams({ parentId: event.target.value })} className={selectClass} aria-label="Lọc theo danh mục cha">
             <option value="">Mọi danh mục cha</option>
@@ -261,10 +259,7 @@ const Categories = () => {
         {loading && !result ? <Loading text="Đang tải danh mục..." /> : error ? (
           <div className="p-4"><ErrorState title="Không tải được danh mục" message={error.message} onRetry={load} /></div>
         ) : items.length === 0 ? (
-          <div className="p-12 text-center text-gray-500">
-            <FolderTree className="w-10 h-10 mx-auto mb-3 text-gray-300" />
-            <p className="font-medium text-gray-700">Không có danh mục phù hợp</p>
-          </div>
+          <NoResults keyword={keyword} emptyText="Không có danh mục phù hợp" icon={FolderTree} onClear={list.search.onClear} />
         ) : (
           <div className={`overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
             <table className="w-full text-left text-sm whitespace-nowrap">
@@ -285,10 +280,10 @@ const Categories = () => {
                 {items.map((category) => (
                   <tr key={category.categoryId} className="hover:bg-gray-50">
                     <td className="px-4 py-3"><Thumb url={category.imageUrl} name={category.categoryName} /></td>
-                    <td className="px-4 py-3 font-mono text-xs text-gray-700">{category.categoryCode}</td>
+                    <td className="px-4 py-3 font-mono text-xs text-gray-700"><Highlight text={category.categoryCode} keyword={keyword} /></td>
                     <td className="px-4 py-3">
-                      <button type="button" onClick={() => openDetail(category.categoryId)} className="font-medium text-gray-900 hover:text-primary-600 text-left">{category.categoryName}</button>
-                      <p className="text-xs text-gray-400">{category.slug}</p>
+                      <button type="button" onClick={() => openDetail(category.categoryId)} className="font-medium text-gray-900 hover:text-primary-600 text-left"><Highlight text={category.categoryName} keyword={keyword} /></button>
+                      <p className="text-xs text-gray-400"><Highlight text={category.slug} keyword={keyword} /></p>
                     </td>
                     <td className="px-4 py-3 text-gray-600">{category.parentName || '—'}</td>
                     <td className="px-4 py-3 text-right font-medium text-gray-900">{category.activeProductCount ?? 0}<span className="text-xs text-gray-400"> / {category.productCount ?? 0}</span></td>
@@ -299,7 +294,7 @@ const Categories = () => {
                       <div className="flex justify-end gap-1 text-gray-400">
                         <button type="button" onClick={() => openDetail(category.categoryId)} className="p-1.5 hover:text-primary-600" title="Xem chi tiết" aria-label={`Xem ${category.categoryName}`}><Eye className="w-4 h-4" /></button>
                         <button type="button" onClick={() => openForm(category)} className="p-1.5 hover:text-primary-600" title="Sửa" aria-label={`Sửa ${category.categoryName}`}><Edit className="w-4 h-4" /></button>
-                        <button type="button" onClick={() => setPendingToggle(category)}
+                        <button type="button" onClick={() => toggleCategory(category)}
                           className={`p-1.5 ${category.isActive ? 'hover:text-red-600' : 'hover:text-green-600'}`}
                           title={category.isActive ? 'Tắt danh mục' : 'Bật danh mục'} aria-label={category.isActive ? `Tắt ${category.categoryName}` : `Bật ${category.categoryName}`}>
                           <Power className="w-4 h-4" />
@@ -318,11 +313,11 @@ const Categories = () => {
         )}
       </div>
 
-      <Modal open={Boolean(editing)} size="md" onClose={() => setEditing(null)} closeDisabled={saving}
+      <Modal open={Boolean(editing)} size="md" onClose={closeForm} closeDisabled={saving}
         title={editing?.category ? `Sửa danh mục ${editing.category.categoryCode}` : 'Thêm danh mục'}
         footer={(
           <>
-            <button type="button" onClick={() => setEditing(null)} disabled={saving} className="px-4 py-2 rounded-xl border border-gray-200 text-sm text-gray-600">Hủy</button>
+            <button type="button" onClick={closeForm} disabled={saving} className="px-4 py-2 rounded-xl border border-gray-200 text-sm text-gray-600">Hủy</button>
             <button type="submit" form="category-form" disabled={saving} className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-medium flex items-center gap-2 disabled:opacity-60">
               {saving && <Loader2 className="w-4 h-4 animate-spin" />} Lưu
             </button>
@@ -342,7 +337,9 @@ const Categories = () => {
             </label>
             <label className="block">
               <span className="font-medium text-gray-700">Slug</span>
-              <input value={editing.form.slug} maxLength={100} onChange={(event) => updateForm('slug', event.target.value)} className={`${inputClass} mt-1`} placeholder="Để trống để tự tạo từ tên" />
+              <input value={editing.form.slug} maxLength={100} onChange={(event) => updateForm('slug', event.target.value)} className={`${inputClass} mt-1`}
+                placeholder={slugify(editing.form.categoryName) || 'Để trống để tự tạo từ tên'} />
+              {!editing.form.slug && <span className="text-xs text-gray-400">Để trống: hệ thống tạo slug từ tên khi lưu.</span>}
               {formErrors.slug && <span className="text-xs text-red-600">{formErrors.slug}</span>}
             </label>
             <label className="block">
@@ -405,18 +402,6 @@ const Categories = () => {
           </>
         )}
       </Drawer>
-
-      <ConfirmDialog
-        open={Boolean(pendingToggle)}
-        title={pendingToggle?.isActive ? 'Tắt danh mục?' : 'Bật danh mục?'}
-        message={toggleMessage}
-        confirmText={pendingToggle?.isActive ? 'Tắt danh mục' : 'Bật danh mục'}
-        danger={pendingToggle?.isActive}
-        blocked={toggleBlocked}
-        loading={toggling}
-        onConfirm={confirmToggle}
-        onCancel={() => setPendingToggle(null)}
-      />
     </div>
   );
 };

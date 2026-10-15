@@ -1,5 +1,6 @@
 package com.lovetee.product.repository;
 
+import com.lovetee.common.search.KeywordSearch;
 import com.lovetee.product.dto.ProductSearchCriteria;
 import com.lovetee.product.entity.Product;
 import com.lovetee.product.entity.ProductVariant;
@@ -40,11 +41,8 @@ public final class ProductSpecifications {
             }
 
             if (hasText(criteria.getKeyword())) {
-                String pattern = "%" + criteria.getKeyword().trim().toLowerCase(Locale.ROOT) + "%";
-                predicates.add(cb.or(
-                        cb.like(cb.lower(root.get("productName")), pattern),
-                        cb.like(cb.lower(root.get("slug")), pattern),
-                        cb.like(cb.lower(root.get("productCode")), pattern)));
+                predicates.add(KeywordSearch.anyContains(cb, criteria.getKeyword(),
+                        root.get("productName"), root.get("slug"), root.get("productCode")));
             }
             if (criteria.getCategoryIds() != null) {
                 // a category also shows the products of its sub-categories

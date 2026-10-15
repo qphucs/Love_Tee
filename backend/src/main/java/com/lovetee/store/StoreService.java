@@ -1,5 +1,6 @@
 package com.lovetee.store;
 
+import com.lovetee.common.search.KeywordSearch;
 import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ConflictException;
 import com.lovetee.common.exception.ResourceNotFoundException;
@@ -52,11 +53,8 @@ public class StoreService {
         Specification<Store> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (keyword != null && !keyword.isBlank()) {
-                String pattern = "%" + keyword.trim().toLowerCase(Locale.ROOT) + "%";
-                predicates.add(cb.or(cb.like(cb.lower(root.get("storeCode")), pattern),
-                        cb.like(cb.lower(root.get("storeName")), pattern),
-                        cb.like(cb.lower(root.get("address")), pattern),
-                        cb.like(root.get("phone"), pattern)));
+                predicates.add(KeywordSearch.anyContains(cb, keyword,
+                        root.get("storeCode"), root.get("storeName"), root.get("phone"), root.get("address")));
             }
             if ("active".equalsIgnoreCase(status)) {
                 predicates.add(cb.isTrue(root.get("isActive")));

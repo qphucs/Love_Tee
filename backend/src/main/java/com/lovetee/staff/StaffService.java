@@ -1,5 +1,6 @@
 package com.lovetee.staff;
 
+import com.lovetee.common.search.KeywordSearch;
 import com.lovetee.account.Account;
 import com.lovetee.account.AccountRepository;
 import com.lovetee.common.exception.BadRequestException;
@@ -79,7 +80,7 @@ public class StaffService {
     /** keyword: code, name, phone, email; sort (Pageable): staffCode, fullName, createdAt, store.storeName. */
     @Transactional(readOnly = true)
     public PageResponse<StaffResponse> getStaffPage(String keyword, Boolean isActive, String positionName, Integer storeId, Pageable pageable) {
-        String cleanKeyword = (keyword != null && !keyword.trim().isEmpty()) ? keyword.trim() : null;
+        String cleanKeyword = KeywordSearch.pattern(keyword); // %code / name / phone / email / store%, null = all
         String cleanPosition = (positionName != null && !positionName.trim().isEmpty() && !"Tất cả".equalsIgnoreCase(positionName.trim())) ? positionName.trim() : null;
         Pageable bounded = PageRequest.of(Paging.page(pageable.getPageNumber()), Paging.size(pageable.getPageSize()), pageable.getSort());
         Page<StaffProfile> staffPage = staffRepository.searchStaff(cleanKeyword, isActive, cleanPosition, storeId, bounded);
@@ -250,7 +251,7 @@ public class StaffService {
 
     @Transactional(readOnly = true)
     public byte[] exportToExcel(String keyword, Boolean isActive, String positionName, Integer storeId) throws IOException {
-        String cleanKeyword = (keyword != null && !keyword.trim().isEmpty()) ? keyword.trim() : null;
+        String cleanKeyword = KeywordSearch.pattern(keyword); // %code / name / phone / email / store%, null = all
         String cleanPosition = (positionName != null && !positionName.trim().isEmpty() && !"Tất cả".equalsIgnoreCase(positionName.trim())) ? positionName.trim() : null;
 
         List<StaffProfile> list = staffRepository.searchStaffList(cleanKeyword, isActive, cleanPosition, storeId);

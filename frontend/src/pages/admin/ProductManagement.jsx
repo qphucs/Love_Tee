@@ -1,66 +1,47 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Search, Edit, Trash2, RotateCcw, ImageOff, PackageSearch } from 'lucide-react';
+import { Plus, Edit, Trash2, RotateCcw, ImageOff, PackageSearch } from 'lucide-react';
 import { adminCategoryApi, adminProductApi } from '../../services/adminApi';
 import { assetUrl } from '../../services/apiClient';
 import formatCurrency from '../../utils/formatCurrency';
 import { formatDateTime } from '../../utils/formatDate';
 import StatusBadge from '../../components/admin/StatusBadge';
-import Notice from '../../components/admin/Notice';
-import DiscontinueDialog from '../../components/admin/DiscontinueDialog';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
 import Pagination from '../../components/shared/Pagination';
 import SortHeader from '../../components/shared/SortHeader';
-import useListParams, { useDebouncedSearch } from '../../hooks/useListParams';
+import useListQuery from '../../hooks/useListQuery';
+import useProductStatusChange from '../../hooks/useProductStatusChange';
+import SearchBox from '../../components/shared/SearchBox';
+import Highlight from '../../components/shared/Highlight';
+import NoResults from '../../components/shared/NoResults';
 
 const selectClass = 'bg-white border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-200';
 
 const stockClass = (stock) => (stock === 0 ? 'text-red-600' : stock <= 5 ? 'text-amber-600' : 'text-gray-900');
 
 const ProductManagement = () => {
-  const { params, page, size, setParams, setPage, setSize } = useListParams({
-    keyword: '', categoryId: '', status: '', stock: '', custom: '', sort: '',
+  const list = useListQuery({
+    defaults: { categoryId: '', status: '', stock: '', custom: '', sort: '' },
+    fetcher: ({ custom, ...query }, options) => adminProductApi.getProducts({ ...query, allowCustomization: custom || undefined }, options),
   });
-  const applyKeyword = useCallback((keyword) => setParams({ keyword }), [setParams]);
-  const [keywordInput, setKeywordInput] = useDebouncedSearch(params.keyword, applyKeyword);
-  const [result, setResult] = useState(null);
+  const { params, setParams, setPage, setSize, result, loading, error, keyword, reload: load } = list;
+  const changeStatus = useProductStatusChange();
   const [statistics, setStatistics] = useState(null);
   const [categories, setCategories] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [notice, setNotice] = useState(null);
-  const [statusTarget, setStatusTarget] = useState(null);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const { custom, ...filters } = params;
-      setResult(await adminProductApi.getProducts({ ...filters, allowCustomization: custom || undefined, page, size }));
-    } catch (err) {
-      setError(err);
-    } finally {
-      setLoading(false);
-    }
-  }, [params, page, size]);
 
   const loadStatistics = useCallback(() => {
     adminProductApi.getStatistics().then(setStatistics).catch(() => setStatistics(null));
   }, []);
 
   useEffect(() => {
-    load();
-  }, [load]);
-
-  useEffect(() => {
     loadStatistics();
     adminCategoryApi.getOptions().then(setCategories).catch(() => setCategories([]));
   }, [loadStatistics]);
 
-  const statusDone = (message) => {
-    setStatusTarget(null);
-    setNotice({ type: 'success', text: message });
+  const toggleStatus = async (product) => {
+    const changed = await changeStatus({ kind: 'product', id: product.productId, code: product.productCode, name: product.productName, isActive: product.isActive });
+    if (!changed) return;
     load();
     loadStatistics();
   };
@@ -83,8 +64,6 @@ const ProductManagement = () => {
         </div>
       </div>
 
-      <Notice notice={notice} onClose={() => setNotice(null)} />
-
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mb-6 pb-6 border-b border-gray-100">
           <div><p className="text-sm text-gray-500 mb-1">Tổng sản phẩm</p><p className="text-2xl font-bold text-gray-900">{statistics?.totalProducts ?? '—'}</p></div>
@@ -94,12 +73,7 @@ const ProductManagement = () => {
         </div>
 
         <div className="flex flex-col xl:flex-row justify-between gap-4">
-          <div className="relative w-full xl:w-96">
-            <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input type="search" value={keywordInput} onChange={(event) => setKeywordInput(event.target.value)}
-              placeholder="Tìm theo mã SP, tên, SKU, mã vạch..." aria-label="Tìm sản phẩm"
-              className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-200" />
-          </div>
+          <SearchBox {...list.search} className="xl:w-96" placeholder="Tìm theo mã SP, tên, SKU, mã vạch…" ariaLabel="Tìm sản phẩm" />
           <div className="flex flex-wrap gap-2">
             <select value={params.categoryId} onChange={(event) => setParams({ categoryId: event.target.value })} className={selectClass} aria-label="Lọc theo danh mục">
               <option value="">Tất cả danh mục</option>
@@ -131,11 +105,9 @@ const ProductManagement = () => {
         {loading && !result ? <Loading text="Đang tải sản phẩm..." /> : error ? (
           <div className="p-4"><ErrorState title="Không tải được sản phẩm" message={error.message} onRetry={load} /></div>
         ) : items.length === 0 ? (
-          <div className="p-12 text-center text-gray-500">
-            <PackageSearch className="w-10 h-10 mx-auto mb-3 text-gray-300" />
-            <p className="font-medium text-gray-700">Không có sản phẩm phù hợp</p>
-            <p className="text-sm mt-1">Thử đổi từ khóa/bộ lọc hoặc thêm sản phẩm mới.</p>
-          </div>
+          <NoResults keyword={keyword} emptyText="Không có sản phẩm phù hợp" icon={PackageSearch} onClear={list.search.onClear}>
+            {!keyword && <p className="text-sm mt-1">Thử đổi bộ lọc hoặc thêm sản phẩm mới.</p>}
+          </NoResults>
         ) : (
           <div className={`overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
             <table className="w-full text-left text-sm whitespace-nowrap">
@@ -162,9 +134,9 @@ const ProductManagement = () => {
                           : <ImageOff className="w-4 h-4 text-gray-300" />}
                       </div>
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs text-gray-700">{product.productCode}</td>
+                    <td className="px-4 py-3 font-mono text-xs text-gray-700"><Highlight text={product.productCode} keyword={keyword} /></td>
                     <td className="px-4 py-3">
-                      <Link to={`/admin/products/${product.productId}/edit`} className="font-medium text-gray-900 hover:text-primary-600 max-w-[240px] truncate block">{product.productName}</Link>
+                      <Link to={`/admin/products/${product.productId}/edit`} className="font-medium text-gray-900 hover:text-primary-600 max-w-[240px] truncate block"><Highlight text={product.productName} keyword={keyword} /></Link>
                       {product.allowCustomization && <span className="text-[11px] text-purple-600">Cho phép custom</span>}
                     </td>
                     <td className="px-4 py-3 text-gray-600">{product.categoryName || '—'}</td>
@@ -182,12 +154,12 @@ const ProductManagement = () => {
                           <Edit className="w-4 h-4" />
                         </Link>
                         {product.isActive ? (
-                          <button type="button" onClick={() => setStatusTarget({ kind: 'product', id: product.productId, code: product.productCode, name: product.productName, isActive: true })}
+                          <button type="button" onClick={() => toggleStatus(product)}
                             className="p-1.5 hover:text-red-600" title="Xoá (ngừng kinh doanh)" aria-label={`Ngừng kinh doanh ${product.productName}`}>
                             <Trash2 className="w-4 h-4" />
                           </button>
                         ) : (
-                          <button type="button" onClick={() => setStatusTarget({ kind: 'product', id: product.productId, code: product.productCode, name: product.productName, isActive: false })}
+                          <button type="button" onClick={() => toggleStatus(product)}
                             className="p-1.5 hover:text-green-600" title="Kinh doanh lại" aria-label={`Kinh doanh lại ${product.productName}`}>
                             <RotateCcw className="w-4 h-4" />
                           </button>
@@ -205,8 +177,6 @@ const ProductManagement = () => {
             onPageChange={setPage} onSizeChange={setSize} />
         )}
       </div>
-
-      <DiscontinueDialog target={statusTarget} onDone={statusDone} onCancel={() => setStatusTarget(null)} />
     </div>
   );
 };

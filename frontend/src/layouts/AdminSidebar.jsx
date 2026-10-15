@@ -1,17 +1,14 @@
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
 import { Heart, X, LogOut } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
+import useLogout from '../hooks/useLogout';
 import { ROLE_LABELS } from '../utils/constants';
 import { ADMIN_MENU } from './adminMenu';
 
 const AdminSidebar = ({ onClose }) => {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
-
-  const handleLogout = () => {
-    logout();
-    navigate('/login', { replace: true });
-  };
+  const { user } = useAuth();
+  const signOut = useLogout();
+  const handleLogout = () => signOut();
 
   return (
     <aside className="w-64 bg-white border-r border-gray-100 flex flex-col h-full shrink-0 shadow-lg lg:shadow-none">

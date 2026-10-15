@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Gift, PackageCheck } from 'lucide-react';
 import { adminMilestoneApi } from '../../../services/adminApi';
-import ConfirmDialog from '../../../components/admin/ConfirmDialog';
+import useConfirm from '../../../hooks/useConfirm';
+import useToast from '../../../hooks/useToast';
 import Loading from '../../../components/shared/Loading';
 import ErrorState from '../../../components/shared/ErrorState';
 import { formatDateTime } from '../../../utils/formatDate';
@@ -11,12 +12,12 @@ const Member = ({ member }) => member && (
 );
 
 /** "Quà cần trao": gifts claimed by couples and not handed over yet; the admin marks them "Đã trao". */
-const GiftsTab = ({ canEdit, onNotice }) => {
+const GiftsTab = ({ canEdit }) => {
   const [gifts, setGifts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [handing, setHanding] = useState(null);
-  const [busy, setBusy] = useState(false);
+  const confirm = useConfirm();
+  const toast = useToast();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -34,18 +35,16 @@ const GiftsTab = ({ canEdit, onNotice }) => {
     load();
   }, [load]);
 
-  const fulfill = async () => {
-    setBusy(true);
-    try {
-      await adminMilestoneApi.fulfill(handing.rewardId);
-      onNotice({ type: 'success', text: `Đã trao quà ${handing.milestoneName} cho ${handing.coupleName}` });
-      await load();
-    } catch (err) {
-      onNotice({ type: 'error', text: err.message });
-    } finally {
-      setBusy(false);
-      setHanding(null);
-    }
+  const fulfill = async (gift) => {
+    const ok = await confirm({
+      title: 'Xác nhận đã trao quà?',
+      message: `Quà ${gift.milestoneName} của ${gift.coupleName || `cặp đôi #${gift.coupleId}`} sẽ được ghi nhận đã trao lúc này và hai bạn nhận được thông báo.`,
+      confirmText: 'Đã trao',
+      onConfirm: () => adminMilestoneApi.fulfill(gift.rewardId),
+    });
+    if (!ok) return;
+    toast.success(`Đã trao quà ${gift.milestoneName} cho ${gift.coupleName || `cặp đôi #${gift.coupleId}`}`);
+    await load();
   };
 
   if (loading) return <Loading text="Đang tải quà cần trao..." />;
@@ -68,7 +67,7 @@ const GiftsTab = ({ canEdit, onNotice }) => {
                 <p className="text-xs text-gray-400 mt-1">Nhận quà lúc {formatDateTime(gift.claimedAt)}</p>
               </div>
               {canEdit && (
-                <button type="button" onClick={() => setHanding(gift)}
+                <button type="button" onClick={() => fulfill(gift)}
                   className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold inline-flex items-center gap-2 hover:bg-emerald-700">
                   <PackageCheck className="w-4 h-4" /> Đã trao
                 </button>
@@ -77,15 +76,6 @@ const GiftsTab = ({ canEdit, onNotice }) => {
           ))}
         </ul>
       )}
-      <ConfirmDialog
-        open={Boolean(handing)}
-        title="Xác nhận đã trao quà?"
-        message={handing ? `Quà ${handing.milestoneName} của ${handing.coupleName} sẽ được ghi nhận đã trao lúc này và hai bạn nhận được thông báo.` : ''}
-        confirmText="Đã trao"
-        loading={busy}
-        onCancel={() => setHanding(null)}
-        onConfirm={fulfill}
-      />
     </>
   );
 };

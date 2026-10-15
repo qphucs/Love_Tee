@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useBlocker, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, Download, Eye, Heart, Loader2, RotateCw, Shirt, Users } from 'lucide-react';
 import useCustomRequestForm from '../../hooks/useCustomRequestForm';
 import CustomShirtPreview from '../../components/custom/CustomShirtPreview';
@@ -9,6 +9,9 @@ import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
 import MoneyText from '../../components/shared/MoneyText';
 import { formatDate } from '../../utils/formatDate';
+import useUnsavedChanges from '../../hooks/useUnsavedChanges';
+import { CHECK_FIELDS_MESSAGE } from '../../services/apiClient';
+import toast from '../../components/feedback/toastStore';
 
 /** Design page of a custom couple set: /custom/:productId (new) or /custom/:productId?edit={requestId}. */
 const CustomDesigner = () => {
@@ -30,18 +33,8 @@ const CustomDesigner = () => {
     }
   }, [form.editRequest, navigate]);
 
-  // Unsaved changes: browser close/reload and in-app navigation are both confirmed.
-  const blocker = useBlocker(({ currentLocation, nextLocation }) =>
-    form.dirty && !form.result && currentLocation.pathname !== nextLocation.pathname);
-  useEffect(() => {
-    if (!form.dirty || form.result) return undefined;
-    const handler = (event) => {
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', handler);
-    return () => window.removeEventListener('beforeunload', handler);
-  }, [form.dirty, form.result]);
+  // Unsaved design: leaving the page or closing the tab is confirmed (shared guard of the layout).
+  const { release } = useUnsavedChanges(form.dirty && !form.result);
 
   const previewItems = useMemo(() => form.visibleItems.map((item) => ({
     color: item.color,
@@ -59,7 +52,9 @@ const CustomDesigner = () => {
 
   const handleSubmit = async () => {
     const outcome = await form.submit(previewRefs);
+    if (outcome.result) release();
     if (outcome.errorIndex >= 0) {
+      toast.error(CHECK_FIELDS_MESSAGE);
       setActiveTab(outcome.errorIndex);
       const firstField = Object.keys(outcome.errors || {}).find((key) => key.startsWith(`items[${outcome.errorIndex}]`));
       if (firstField) {
@@ -326,22 +321,6 @@ const CustomDesigner = () => {
         {form.editRequest?.quoteExpiresAt && (
           <p className="text-xs text-gray-500 mt-4">Báo giá cũ hết hạn ngày {formatDate(form.editRequest.quoteExpiresAt)}.</p>
         )}
-      </Modal>
-
-      {/* leave confirmation */}
-      <Modal
-        open={blocker.state === 'blocked'}
-        title="Rời trang thiết kế?"
-        size="sm"
-        onClose={() => blocker.reset?.()}
-        footer={(
-          <>
-            <button type="button" onClick={() => blocker.reset?.()} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Ở lại</button>
-            <button type="button" onClick={() => blocker.proceed?.()} className="px-4 py-2 rounded-xl bg-red-600 text-white text-sm font-medium">Rời trang</button>
-          </>
-        )}
-      >
-        <p className="text-sm text-gray-600">Thiết kế của bạn chưa được gửi và sẽ bị mất nếu rời trang.</p>
       </Modal>
 
       {form.submitting && (

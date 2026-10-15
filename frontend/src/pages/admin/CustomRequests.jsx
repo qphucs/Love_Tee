@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, ReceiptText, RotateCcw, Search } from 'lucide-react';
+import { AlertTriangle, ClipboardList, ReceiptText, RotateCcw } from 'lucide-react';
 import { adminCustomRequestApi, customRequestApi } from '../../services/customRequestApi';
 import useAuth from '../../hooks/useAuth';
 import useCustomRequest from '../../hooks/useCustomRequest';
@@ -8,8 +8,12 @@ import CustomShirtPreview from '../../components/custom/CustomShirtPreview';
 import CustomStatusBadge from '../../components/custom/CustomStatusBadge';
 import { toPreviewItem } from '../../components/custom/previewItem';
 import AdminPagination from '../../components/admin/AdminPagination';
-import ConfirmDialog from '../../components/admin/ConfirmDialog';
-import Notice from '../../components/admin/Notice';
+import SearchBox from '../../components/shared/SearchBox';
+import Highlight from '../../components/shared/Highlight';
+import NoResults from '../../components/shared/NoResults';
+import useListQuery from '../../hooks/useListQuery';
+import useConfirm from '../../hooks/useConfirm';
+import useToast from '../../hooks/useToast';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
 import CustomRequestPanel from './custom/CustomRequestPanel';
@@ -28,6 +32,8 @@ const STAT_CARDS = [
   { key: 'readyToPrint', label: 'Sẵn sàng in', queue: 'ready_to_print', tone: 'text-violet-700 bg-violet-50' },
   { key: 'printing', label: 'Đang in', tab: 'printing', tone: 'text-indigo-700 bg-indigo-50' },
 ];
+
+const statusesOf = (tab) => (ADMIN_TABS.find((item) => item.key === tab) || ADMIN_TABS[0]).statuses;
 
 const QUEUE_LABELS = { awaiting_invoice: 'Đã duyệt, chờ khách đặt hàng', ready_to_print: 'Sẵn sàng in (đơn đã xác nhận)' };
 
@@ -54,72 +60,37 @@ const RowThumbs = ({ items }) => {
 const CustomRequests = () => {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab = searchParams.get('tab') || 'all';
-  const queue = searchParams.get('queue') || '';
-  const keyword = searchParams.get('q') || '';
-  const fromDate = searchParams.get('from') || '';
-  const toDate = searchParams.get('to') || '';
-  const page = Math.max(0, Number(searchParams.get('page')) || 0);
   const selectedId = searchParams.get('id');
+  const requestList = useListQuery({
+    defaults: { tab: 'all', queue: '', from: '', to: '' },
+    defaultSize: PAGE_SIZE,
+    fetcher: ({ tab: listTab, queue: listQueue, from, to, keyword: listKeyword, page, size }, options) => adminCustomRequestApi.search({
+      status: statusesOf(listTab), keyword: listKeyword, fromDate: from, toDate: to, queue: listQueue, page, size,
+    }, options),
+  });
+  const { params, setParams, setPage, result: list, loading: listLoading, error: listError, keyword, reload: reloadList } = requestList;
+  const { tab, queue, from: fromDate, to: toDate } = params;
+  const toast = useToast();
+  const confirm = useConfirm();
 
-  const [keywordInput, setKeywordInput] = useState(keyword);
-  const [syncedKeyword, setSyncedKeyword] = useState(keyword);
-  const [list, setList] = useState(null);
-  const [listLoading, setListLoading] = useState(true);
-  const [listError, setListError] = useState(null);
   const [stats, setStats] = useState(null);
   const [quoteValidDays, setQuoteValidDays] = useState(14);
-  const [notice, setNotice] = useState(null);
-  const [modal, setModal] = useState(null); // APPROVE | REQUEST_REVISION | REJECT | START_PRINTING | COMPLETE
+  const [modal, setModal] = useState(null); // APPROVE | REQUEST_REVISION | REJECT
   const [modalError, setModalError] = useState('');
   const [busyAction, setBusyAction] = useState(null);
-  const listRequestId = useRef(0);
 
   const detail = useCustomRequest(selectedId);
   const { request, setRequest, reload: reloadDetail } = detail;
 
-  const updateQuery = useCallback((changes, { keepPage = false, replace = false } = {}) => {
+  /** The selected request (?id=) does not change the list query. */
+  const selectRequest = useCallback((id) => {
     setSearchParams((current) => {
       const next = new URLSearchParams(current);
-      Object.entries(changes).forEach(([key, value]) => {
-        if (value === undefined || value === null || value === '' || (key === 'tab' && value === 'all')) next.delete(key);
-        else next.set(key, String(value));
-      });
-      if (!keepPage) next.delete('page');
+      if (id) next.set('id', String(id)); else next.delete('id');
       return next;
-    }, { replace });
+    });
   }, [setSearchParams]);
-
-  // Back/forward navigation changes q: show it in the search box.
-  if (keyword !== syncedKeyword) {
-    setSyncedKeyword(keyword);
-    if (keywordInput.trim() !== keyword) setKeywordInput(keyword);
-  }
-
-  // Search box: the URL follows the typed keyword 400 ms after the last key stroke.
-  useEffect(() => {
-    if (keywordInput.trim() === keyword) return undefined;
-    const timer = setTimeout(() => updateQuery({ q: keywordInput.trim() }, { replace: true }), 400);
-    return () => clearTimeout(timer);
-  }, [keywordInput, keyword, updateQuery]);
-
-  const statuses = useMemo(() => (ADMIN_TABS.find((item) => item.key === tab) || ADMIN_TABS[0]).statuses, [tab]);
-
-  const loadList = useCallback(async ({ silent = false } = {}) => {
-    const requestId = ++listRequestId.current;
-    if (!silent) setListLoading(true);
-    setListError(null);
-    try {
-      const result = await adminCustomRequestApi.search({
-        status: statuses, keyword, fromDate, toDate, queue, page, size: PAGE_SIZE,
-      });
-      if (requestId === listRequestId.current) setList(result);
-    } catch (err) {
-      if (requestId === listRequestId.current) setListError(err);
-    } finally {
-      if (requestId === listRequestId.current) setListLoading(false);
-    }
-  }, [statuses, keyword, fromDate, toDate, queue, page]);
+  const loadList = () => reloadList();
 
   const loadStats = useCallback(async () => {
     try {
@@ -128,10 +99,6 @@ const CustomRequests = () => {
       // the cards simply keep "—" when statistics cannot be loaded
     }
   }, []);
-
-  useEffect(() => {
-    loadList();
-  }, [loadList]);
 
   useEffect(() => {
     loadStats();
@@ -152,22 +119,18 @@ const CustomRequests = () => {
       const updated = await adminCustomRequestApi.changeStatus(request.customRequestId, body);
       setRequest(updated);
       setModal(null);
-      setNotice({ type: 'success', text: `${request.requestCode}: ${updated.statusLabel}` });
+      toast.success(`${request.requestCode}: ${updated.statusLabel}`);
       reloadDetail({ silent: true });
-      loadList({ silent: true });
+      loadList();
       loadStats();
     } catch (err) {
-      const inFormModal = modal && modal !== 'START_PRINTING' && modal !== 'COMPLETE';
-      if (inFormModal && err.status !== 409) {
-        setModalError(err.message);
-      } else {
-        setModal(null);
-        setNotice({ type: 'error', text: err.message });
-      }
+      // apiClient already showed the error as a toast; a form modal also keeps it under its fields
+      if (modal && err.status !== 409) setModalError(err.message);
+      else setModal(null);
       // 409: the request changed meanwhile (another staff member, the customer, expiry) — show its current state.
       if (err.status === 409) {
         reloadDetail({ silent: true });
-        loadList({ silent: true });
+        loadList();
         loadStats();
       }
     } finally {
@@ -175,20 +138,42 @@ const CustomRequests = () => {
     }
   };
 
+  /** "Bắt đầu in" / "Hoàn thành in": the shared confirmation box runs the change. */
+  const confirmPrintStep = async (action) => {
+    const complete = action === 'COMPLETE';
+    let updated = null;
+    const ok = await confirm({
+      title: complete ? `Hoàn thành in ${request?.requestCode || ''}?` : `Bắt đầu in ${request?.requestCode || ''}?`,
+      message: complete
+        ? `Xác nhận đã in xong ${request?.requestCode || ''}. Khách sẽ nhận được thông báo.`
+        : `Chuyển ${request?.requestCode || ''} sang Đang in. Khách sẽ nhận được thông báo.`,
+      confirmText: complete ? 'Hoàn thành' : 'Bắt đầu in',
+      onConfirm: async () => {
+        updated = await adminCustomRequestApi.changeStatus(request.customRequestId, { status: STAFF_ACTIONS[action].status });
+      },
+    });
+    if (!ok) {
+      return;
+    }
+    setRequest(updated);
+    toast.success(`${request.requestCode}: ${updated.statusLabel}`);
+    reloadDetail({ silent: true });
+    loadList();
+    loadStats();
+  };
+
   const handleAction = (action) => {
-    setNotice(null);
     if (action === 'START_REVIEW') {
       changeStatus(action, { status: STAFF_ACTIONS.START_REVIEW.status });
+    } else if (action === 'START_PRINTING' || action === 'COMPLETE') {
+      confirmPrintStep(action);
     } else {
       setModalError('');
       setModal(action);
     }
   };
 
-  const resetFilters = () => {
-    setKeywordInput('');
-    setSearchParams(selectedId ? { id: selectedId } : {});
-  };
+  const resetFilters = () => setParams({ tab: 'all', queue: '', from: '', to: '', keyword: '' });
 
   const hasFilters = keyword || fromDate || toDate || queue || tab !== 'all';
   const canEditFees = user?.role === ROLES.ADMIN;
@@ -213,7 +198,7 @@ const CustomRequests = () => {
           const active = card.queue ? queue === card.queue : !queue && tab === card.tab;
           return (
             <button key={card.key} type="button"
-              onClick={() => updateQuery(card.queue ? { queue: card.queue, tab: 'all' } : { tab: card.tab, queue: '' })}
+              onClick={() => setParams(card.queue ? { queue: card.queue, tab: 'all' } : { tab: card.tab, queue: '' })}
               className={`text-left bg-white rounded-2xl p-4 border transition-colors ${active ? 'border-primary-300 ring-2 ring-primary-100' : 'border-gray-100 hover:border-gray-200'}`}>
               <p className="text-xs text-gray-500 font-medium">{card.label}</p>
               <p className={`mt-2 inline-block text-xl font-bold px-2.5 py-0.5 rounded-lg ${card.tone}`}>{statValue(stats, card)}</p>
@@ -222,33 +207,26 @@ const CustomRequests = () => {
         })}
       </div>
 
-      <Notice notice={notice} onClose={() => setNotice(null)} />
-
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 items-start">
         <section className={`lg:col-span-2 bg-white rounded-2xl border border-gray-100 overflow-hidden ${selectedId ? 'hidden lg:block' : ''}`}>
           <div className="p-4 border-b border-gray-100 space-y-3">
             <div className="flex gap-2 overflow-x-auto pb-1">
               {ADMIN_TABS.map((item) => (
-                <button key={item.key} type="button" onClick={() => updateQuery({ tab: item.key, queue: '' })}
+                <button key={item.key} type="button" onClick={() => setParams({ tab: item.key, queue: '' })}
                   className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap ${!queue && tab === item.key
                     ? 'bg-primary-600 text-white' : 'bg-gray-50 text-gray-600 hover:bg-gray-100'}`}>
                   {item.label}
                 </button>
               ))}
             </div>
-            <div className="relative">
-              <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input type="search" value={keywordInput} onChange={(event) => setKeywordInput(event.target.value)}
-                placeholder="Mã yêu cầu, tên/SĐT khách, tên cặp đôi..." aria-label="Tìm yêu cầu custom"
-                className="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-100 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-200" />
-            </div>
+            <SearchBox {...requestList.search} placeholder="Tìm theo mã yêu cầu, tên / SĐT khách…" ariaLabel="Tìm yêu cầu custom" />
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <label className="flex items-center gap-1 text-gray-500">Từ
-                <input type="date" value={fromDate} max={toDate || undefined} onChange={(event) => updateQuery({ from: event.target.value })}
+                <input type="date" value={fromDate} max={toDate || undefined} onChange={(event) => setParams({ from: event.target.value })}
                   className="px-2 py-1 border border-gray-200 rounded-lg text-gray-700" />
               </label>
               <label className="flex items-center gap-1 text-gray-500">đến
-                <input type="date" value={toDate} min={fromDate || undefined} onChange={(event) => updateQuery({ to: event.target.value })}
+                <input type="date" value={toDate} min={fromDate || undefined} onChange={(event) => setParams({ to: event.target.value })}
                   className="px-2 py-1 border border-gray-200 rounded-lg text-gray-700" />
               </label>
               {hasFilters && (
@@ -267,20 +245,20 @@ const CustomRequests = () => {
           ) : listError ? (
             <div className="p-4"><ErrorState title="Không tải được danh sách" message={listError.message} onRetry={() => loadList()} /></div>
           ) : items.length === 0 ? (
-            <p className="text-sm text-gray-500 text-center py-16 px-4">Không có yêu cầu nào{hasFilters ? ' khớp bộ lọc' : ''}.</p>
+            <NoResults keyword={keyword} emptyText={`Không có yêu cầu nào${hasFilters ? ' khớp bộ lọc' : ''}`} icon={ClipboardList} onClear={requestList.search.onClear} />
           ) : (
             <ul className={`divide-y divide-gray-50 ${listLoading ? 'opacity-60' : ''}`}>
               {items.map((row) => {
                 const selected = String(row.customRequestId) === selectedId;
                 return (
                   <li key={row.customRequestId}>
-                    <button type="button" onClick={() => updateQuery({ id: row.customRequestId }, { keepPage: true })}
+                    <button type="button" onClick={() => selectRequest(row.customRequestId)}
                       aria-current={selected ? 'true' : undefined}
                       className={`w-full text-left p-4 flex gap-3 transition-colors ${selected ? 'bg-primary-50/70' : 'hover:bg-gray-50'}`}>
                       <RowThumbs items={row.items} />
                       <div className="flex-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-sm font-semibold text-gray-900">{row.requestCode}</span>
+                          <span className="font-mono text-sm font-semibold text-gray-900"><Highlight text={row.requestCode} keyword={keyword} /></span>
                           <CustomStatusBadge status={row.status} label={row.statusLabel} />
                           {row.isOverdue && (
                             <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-600 bg-red-50 px-2 py-0.5 rounded-full">
@@ -288,7 +266,7 @@ const CustomRequests = () => {
                             </span>
                           )}
                         </div>
-                        <p className="text-sm text-gray-700 truncate mt-0.5">{row.customerName} · {row.customerPhone}</p>
+                        <p className="text-sm text-gray-700 truncate mt-0.5"><Highlight text={row.customerName} keyword={keyword} /> · <Highlight text={row.customerPhone} keyword={keyword} /></p>
                         <p className="text-xs text-gray-500 truncate">
                           {row.product?.productName}{row.coupleName ? ` · ${row.coupleName}` : ''}
                         </p>
@@ -304,7 +282,7 @@ const CustomRequests = () => {
           )}
           {list && (
             <AdminPagination page={list.page} pageSize={list.size} totalItems={list.totalItems} totalPages={list.totalPages}
-              onPageChange={(next) => updateQuery({ page: next || '' }, { keepPage: true })} itemLabel="yêu cầu" />
+              onPageChange={setPage} itemLabel="yêu cầu" />
           )}
         </section>
 
@@ -315,7 +293,7 @@ const CustomRequests = () => {
             loading={Boolean(selectedId) && detail.loading}
             error={selectedId ? detail.error : null}
             onRetry={() => reloadDetail()}
-            onClose={() => updateQuery({ id: '' }, { keepPage: true })}
+            onClose={() => selectRequest(null)}
             onAction={handleAction}
             actionBusy={busyAction}
           />
@@ -328,17 +306,6 @@ const CustomRequests = () => {
       <ReasonModal open={modal === 'REQUEST_REVISION' || modal === 'REJECT'} request={request}
         kind={modal === 'REJECT' ? 'reject' : 'revision'} saving={busyAction === modal} error={modalError}
         onCancel={closeModal} onConfirm={(body) => changeStatus(modal, body)} />
-      <ConfirmDialog
-        open={modal === 'START_PRINTING' || modal === 'COMPLETE'}
-        title={modal === 'COMPLETE' ? 'Hoàn thành in?' : 'Bắt đầu in?'}
-        message={modal === 'COMPLETE'
-          ? `Xác nhận đã in xong ${request?.requestCode || ''}. Khách sẽ nhận được thông báo.`
-          : `Chuyển ${request?.requestCode || ''} sang Đang in. Khách sẽ nhận được thông báo.`}
-        confirmText={modal === 'COMPLETE' ? 'Hoàn thành' : 'Bắt đầu in'}
-        loading={busyAction === modal}
-        onCancel={closeModal}
-        onConfirm={() => changeStatus(modal, { status: STAFF_ACTIONS[modal].status })}
-      />
     </div>
   );
 };

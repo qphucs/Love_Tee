@@ -1,15 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Heart, Loader2, Lock, MapPin, Pencil, Search, Ticket, Unlock, UserPlus } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Heart, Loader2, Lock, MapPin, Pencil, Ticket, Unlock, UserPlus, UserSearch } from 'lucide-react';
 import Modal from '../ui/Modal';
-import Notice from '../admin/Notice';
-import ConfirmDialog from '../admin/ConfirmDialog';
 import Drawer, { DetailGrid } from '../admin/Drawer';
 import Loading from '../shared/Loading';
 import ErrorState from '../shared/ErrorState';
 import MoneyText from '../shared/MoneyText';
 import Pagination from '../shared/Pagination';
 import SortHeader from '../shared/SortHeader';
-import useListParams, { useDebouncedSearch } from '../../hooks/useListParams';
+import useListQuery from '../../hooks/useListQuery';
+import useConfirm from '../../hooks/useConfirm';
+import useToast from '../../hooks/useToast';
+import useUnsavedChanges, { isDirty } from '../../hooks/useUnsavedChanges';
+import SearchBox from '../shared/SearchBox';
+import Highlight from '../shared/Highlight';
+import NoResults from '../shared/NoResults';
+import { CHECK_FIELDS_MESSAGE } from '../../services/apiClient';
 import usePaged from '../../hooks/usePaged';
 import { formatDate, formatDateTime } from '../../utils/formatDate';
 import { INVOICE_STATUS } from '../../utils/invoiceStatus';
@@ -28,15 +33,21 @@ const today = () => new Date().toISOString().slice(0, 10);
  */
 export const CustomerFormModal = ({ open, customer, api, onClose, onSaved, initialPhone = '', isAdmin = false }) => {
   const [form, setForm] = useState({ fullName: '', phone: '', email: '', gender: '', dob: '' });
+  const [initial, setInitial] = useState(null);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const full = !customer || isAdmin;
+  const toast = useToast();
+  const { guardClose, release } = useUnsavedChanges(open && isDirty(form, initial));
+  const close = guardClose(onClose);
 
   useEffect(() => {
     if (!open) return;
-    setForm(customer
+    const next = customer
       ? { fullName: customer.fullName, phone: customer.phone || '', email: customer.email || '', gender: customer.gender || '', dob: customer.dob || '' }
-      : { fullName: '', phone: initialPhone, email: '', gender: '', dob: '' });
+      : { fullName: '', phone: initialPhone, email: '', gender: '', dob: '' };
+    setForm(next);
+    setInitial(next);
     setErrors({});
   }, [open, customer, initialPhone]);
 
@@ -52,12 +63,16 @@ export const CustomerFormModal = ({ open, customer, api, onClose, onSaved, initi
     if (full && form.email.trim() && !EMAIL.test(form.email.trim())) found.email = 'Email không hợp lệ';
     if (full && form.dob && form.dob >= today()) found.dob = 'Ngày sinh phải trước hôm nay';
     setErrors(found);
-    if (Object.keys(found).length) return;
+    if (Object.keys(found).length) {
+      toast.error(CHECK_FIELDS_MESSAGE);
+      return;
+    }
     const payload = { fullName: form.fullName.trim(), phone: form.phone.trim() };
     if (full) Object.assign(payload, { email: form.email.trim() || null, gender: form.gender || null, dob: form.dob || null });
     setSaving(true);
     try {
       const saved = customer ? await api.updateCustomer(customer.customerId, payload) : await api.createCustomer(payload);
+      release();
       onSaved(saved);
     } catch (err) {
       const fieldErrors = Object.fromEntries((err.fieldErrors || []).map((item) => [item.field, item.message]));
@@ -69,10 +84,10 @@ export const CustomerFormModal = ({ open, customer, api, onClose, onSaved, initi
 
   const emailLocked = Boolean(customer?.hasAccount);
   return (
-    <Modal open={open} size="sm" title={customer ? `Sửa ${customer.customerCode}` : 'Thêm khách hàng'} onClose={onClose} closeDisabled={saving}
+    <Modal open={open} size="sm" title={customer ? `Sửa ${customer.customerCode}` : 'Thêm khách hàng'} onClose={close} closeDisabled={saving}
       footer={(
         <>
-          <button type="button" onClick={onClose} disabled={saving} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Hủy</button>
+          <button type="button" onClick={close} disabled={saving} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Hủy</button>
           <button type="button" onClick={save} disabled={saving}
             className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-medium inline-flex items-center gap-2 disabled:opacity-60">
             {saving && <Loader2 className="w-4 h-4 animate-spin" />} Lưu
@@ -159,10 +174,9 @@ const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged }) => {
   const [detail, setDetail] = useState(null);
   const [error, setError] = useState(null);
   const [editing, setEditing] = useState(false);
-  const [confirmLock, setConfirmLock] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const confirm = useConfirm();
+  const toast = useToast();
 
   const load = useCallback(async () => {
     setError(null);
@@ -178,19 +192,24 @@ const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged }) => {
   }, [load]);
 
   const toggleLock = async () => {
-    setBusy(true);
-    try {
-      const next = detail.customer.status === 'blocked' ? 'active' : 'blocked';
-      await api.setStatus(customerId, next);
-      setNotice({ type: 'success', text: next === 'blocked' ? 'Đã khóa khách hàng (tài khoản không đăng nhập được)' : 'Đã mở khóa khách hàng' });
-      await load();
-      onChanged();
-    } catch (err) {
-      setNotice({ type: 'error', text: err.message });
-    } finally {
-      setBusy(false);
-      setConfirmLock(false);
-    }
+    const current = detail.customer;
+    const next = current.status === 'blocked' ? 'active' : 'blocked';
+    const ok = await confirm(next === 'blocked' ? {
+      title: `Khoá khách hàng ${current.customerCode}?`,
+      message: `${current.fullName} sẽ không đăng nhập được. Dữ liệu, điểm và hoá đơn vẫn giữ nguyên.`,
+      confirmText: 'Khoá khách hàng',
+      tone: 'danger',
+      onConfirm: () => api.setStatus(customerId, next),
+    } : {
+      title: `Mở khoá khách hàng ${current.customerCode}?`,
+      message: `${current.fullName} sẽ đăng nhập và mua hàng lại được.`,
+      confirmText: 'Mở khoá',
+      onConfirm: () => api.setStatus(customerId, next),
+    });
+    if (!ok) return;
+    toast.success(next === 'blocked' ? `Đã khoá khách hàng ${current.customerCode}` : `Đã mở khoá khách hàng ${current.customerCode}`);
+    await load();
+    onChanged();
   };
 
   const customer = detail?.customer;
@@ -204,7 +223,7 @@ const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged }) => {
             <Pencil className="w-4 h-4" /> {isAdmin ? 'Sửa' : 'Sửa tên / SĐT'}
           </button>
           {isAdmin && (
-            <button type="button" onClick={() => setConfirmLock(true)}
+            <button type="button" onClick={toggleLock}
               className={`px-3 py-1.5 rounded-lg text-sm inline-flex items-center gap-1 ${blocked ? 'bg-emerald-600 text-white' : 'border border-red-200 text-red-600 hover:bg-red-50'}`}>
               {blocked ? <Unlock className="w-4 h-4" /> : <Lock className="w-4 h-4" />} {blocked ? 'Mở khóa' : 'Khóa'}
             </button>
@@ -213,7 +232,6 @@ const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged }) => {
       )}>
       {error ? <ErrorState title="Không tải được khách hàng" message={error.message} onRetry={load} /> : !detail ? <Loading text="Đang tải..." /> : (
         <div className="space-y-6 text-sm">
-          <Notice notice={notice} onClose={() => setNotice(null)} />
           <DetailGrid rows={[
             ['Mã khách', <span key="code" className="font-mono">{customer.customerCode}</span>],
             ['Số điện thoại', <span key="phone" className="font-mono">{customer.phone || '—'}</span>],
@@ -278,10 +296,7 @@ const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged }) => {
         </div>
       )}
       <CustomerFormModal open={editing} customer={customer} api={api} isAdmin={isAdmin} onClose={() => setEditing(false)}
-        onSaved={() => { setEditing(false); setNotice({ type: 'success', text: 'Đã cập nhật khách hàng' }); load(); setReloadKey((key) => key + 1); onChanged(); }} />
-      <ConfirmDialog open={confirmLock} title={blocked ? 'Mở khóa khách hàng?' : 'Khóa khách hàng?'}
-        message={blocked ? `${customer?.fullName} sẽ đăng nhập và mua hàng lại được.` : `${customer?.fullName} sẽ không đăng nhập được. Dữ liệu, điểm và hoá đơn vẫn giữ nguyên.`}
-        confirmText={blocked ? 'Mở khóa' : 'Khóa'} danger={!blocked} loading={busy} onConfirm={toggleLock} onCancel={() => setConfirmLock(false)} />
+        onSaved={(saved) => { setEditing(false); toast.success(`Đã lưu khách hàng ${saved?.customerCode || customer?.customerCode || ''}`.trim()); load(); setReloadKey((key) => key + 1); onChanged(); }} />
     </Drawer>
   );
 };
@@ -291,34 +306,14 @@ const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged }) => {
  * Staff create counter customers and correct name / phone; the admin also edits email, gender, birthday and locks.
  */
 const CustomerBoard = ({ api, isAdmin = false }) => {
-  const { params, page, size, setParams, setPage, setSize } = useListParams({ keyword: '', status: '', type: '', sort: '' });
-  const applyKeyword = useCallback((keyword) => setParams({ keyword }), [setParams]);
-  const [keywordInput, setKeywordInput] = useDebouncedSearch(params.keyword, applyKeyword);
-  const [list, setList] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const customerList = useListQuery({
+    defaults: { status: '', type: '', sort: '' },
+    fetcher: (query, options) => api.getCustomers(query, options),
+  });
+  const { params, setParams, setPage, setSize, result: list, loading, error, keyword, reload: load } = customerList;
+  const toast = useToast();
   const [creating, setCreating] = useState(false);
   const [selected, setSelected] = useState(null);
-  const [notice, setNotice] = useState(null);
-  const requestCounter = useRef(0);
-
-  const load = useCallback(async ({ silent = false } = {}) => {
-    const requestId = ++requestCounter.current;
-    if (!silent) setLoading(true);
-    setError(null);
-    try {
-      const result = await api.getCustomers({ ...params, page, size });
-      if (requestId === requestCounter.current) setList(result);
-    } catch (err) {
-      if (requestId === requestCounter.current) setError(err);
-    } finally {
-      if (requestId === requestCounter.current) setLoading(false);
-    }
-  }, [api, params, page, size]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
 
   const items = list?.items || [];
   const onSort = (sort) => setParams({ sort });
@@ -333,13 +328,8 @@ const CustomerBoard = ({ api, isAdmin = false }) => {
           <UserPlus className="w-4 h-4" /> Thêm khách hàng
         </button>
       </div>
-      <Notice notice={notice} onClose={() => setNotice(null)} />
       <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col md:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input type="search" value={keywordInput} onChange={(event) => setKeywordInput(event.target.value)} placeholder="Mã, tên, SĐT hoặc email"
-            aria-label="Tìm khách hàng" className="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-100 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-200" />
-        </div>
+        <SearchBox {...customerList.search} className="flex-1" placeholder="Tìm theo mã, họ tên, SĐT, email…" ariaLabel="Tìm khách hàng" />
         <select value={params.type} onChange={(event) => setParams({ type: event.target.value })} aria-label="Loại khách" className="px-3 py-2 border border-gray-200 rounded-xl bg-white text-sm">
           <option value="">Mọi loại khách</option>
           <option value="online">Có tài khoản online</option>
@@ -355,7 +345,7 @@ const CustomerBoard = ({ api, isAdmin = false }) => {
         {loading && !list ? <Loading text="Đang tải khách hàng..." /> : error ? (
           <div className="p-4"><ErrorState title="Không tải được khách hàng" message={error.message} onRetry={() => load()} /></div>
         ) : items.length === 0 ? (
-          <p className="text-sm text-gray-500 text-center py-16">Không có khách hàng nào.</p>
+          <NoResults keyword={keyword} emptyText="Không có khách hàng nào" icon={UserSearch} onClear={customerList.search.onClear} />
         ) : (
           <div className={`overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
             <table className="w-full text-sm min-w-[980px]">
@@ -375,10 +365,10 @@ const CustomerBoard = ({ api, isAdmin = false }) => {
               <tbody className="divide-y divide-gray-50">
                 {items.map((customer) => (
                   <tr key={customer.customerId} onClick={() => setSelected(customer.customerId)} className="cursor-pointer hover:bg-gray-50">
-                    <td className="px-4 py-3 font-mono text-xs">{customer.customerCode}</td>
-                    <td className="px-4 py-3 font-medium text-gray-900">{customer.fullName}</td>
-                    <td className="px-4 py-3 font-mono">{customer.phone || '—'}</td>
-                    <td className="px-4 py-3 text-gray-600 max-w-[200px] truncate">{customer.email || '—'}</td>
+                    <td className="px-4 py-3 font-mono text-xs"><Highlight text={customer.customerCode} keyword={keyword} /></td>
+                    <td className="px-4 py-3 font-medium text-gray-900"><Highlight text={customer.fullName} keyword={keyword} /></td>
+                    <td className="px-4 py-3 font-mono">{customer.phone ? <Highlight text={customer.phone} keyword={keyword} /> : '—'}</td>
+                    <td className="px-4 py-3 text-gray-600 max-w-[200px] truncate">{customer.email ? <Highlight text={customer.email} keyword={keyword} /> : '—'}</td>
                     <td className="px-4 py-3 text-xs text-gray-600">{customer.hasAccount ? 'Online' : 'Tại quầy'}</td>
                     <td className="px-4 py-3 text-right">{customer.orderCount}</td>
                     <td className="px-4 py-3 text-right"><MoneyText value={customer.totalSpent} /></td>
@@ -399,8 +389,8 @@ const CustomerBoard = ({ api, isAdmin = false }) => {
         )}
       </div>
       <CustomerFormModal open={creating} api={api} isAdmin={isAdmin} onClose={() => setCreating(false)}
-        onSaved={(saved) => { setCreating(false); setNotice({ type: 'success', text: `Đã thêm ${saved.fullName} (${saved.customerCode})` }); load({ silent: true }); }} />
-      {selected && <CustomerDrawer key={selected} api={api} customerId={selected} isAdmin={isAdmin} onClose={() => setSelected(null)} onChanged={() => load({ silent: true })} />}
+        onSaved={(saved) => { setCreating(false); toast.success(`Đã thêm khách hàng ${saved.customerCode} · ${saved.fullName}`); load(); }} />
+      {selected && <CustomerDrawer key={selected} api={api} customerId={selected} isAdmin={isAdmin} onClose={() => setSelected(null)} onChanged={load} />}
     </div>
   );
 };

@@ -26,7 +26,8 @@ public interface CustomerProfileRepository extends JpaRepository<CustomerProfile
     /** Ids of customers whose name, phone or customer code contains the keyword (admin searches). */
     @Query("""
             SELECT c.customerId FROM CustomerProfile c
-            WHERE LOWER(c.fullName) LIKE :pattern OR c.phone LIKE :pattern OR LOWER(c.customerCode) LIKE :pattern
+            WHERE ci_ai(c.fullName) LIKE :pattern OR c.phone LIKE :pattern
+               OR ci_ai(c.customerCode) LIKE :pattern
             """)
     List<Long> findIdsMatching(@Param("pattern") String pattern);
 
@@ -34,8 +35,8 @@ public interface CustomerProfileRepository extends JpaRepository<CustomerProfile
     @Query("""
             SELECT c FROM CustomerProfile c
             WHERE c.deletedAt IS NULL
-              AND (:pattern IS NULL OR LOWER(c.fullName) LIKE :pattern OR c.phone LIKE :pattern
-                   OR LOWER(c.customerCode) LIKE :pattern)
+              AND (:pattern IS NULL OR ci_ai(c.fullName) LIKE :pattern OR c.phone LIKE :pattern
+                   OR ci_ai(c.customerCode) LIKE :pattern)
             """)
     org.springframework.data.domain.Page<CustomerProfile> search(@Param("pattern") String pattern,
                                                                  org.springframework.data.domain.Pageable pageable);

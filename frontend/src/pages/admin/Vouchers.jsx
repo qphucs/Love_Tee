@@ -1,8 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Eye, Pencil, Plus, Power, RotateCcw, Search } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Eye, Pencil, Plus, Power, RotateCcw, Ticket } from 'lucide-react';
 import { adminVoucherApi } from '../../services/adminApi';
-import ConfirmDialog from '../../components/admin/ConfirmDialog';
-import Notice from '../../components/admin/Notice';
 import Drawer, { DetailGrid } from '../../components/admin/Drawer';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
@@ -11,7 +9,12 @@ import Pagination from '../../components/shared/Pagination';
 import SortHeader from '../../components/shared/SortHeader';
 import { StatusBadge as InvoiceStatusBadge } from '../../components/invoices/InvoiceDrawer';
 import { CHANNEL_LABELS } from '../../components/invoices/invoiceLabels';
-import useListParams, { useDebouncedSearch } from '../../hooks/useListParams';
+import useListQuery from '../../hooks/useListQuery';
+import useConfirm from '../../hooks/useConfirm';
+import useToast from '../../hooks/useToast';
+import SearchBox from '../../components/shared/SearchBox';
+import Highlight from '../../components/shared/Highlight';
+import NoResults from '../../components/shared/NoResults';
 import usePaged from '../../hooks/usePaged';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDate, formatDateTime } from '../../utils/formatDate';
@@ -24,7 +27,7 @@ const TYPE_BADGE = {
   free_shipping: 'bg-emerald-100 text-emerald-700',
   gift: 'bg-amber-100 text-amber-700',
 };
-const FILTER_DEFAULTS = { keyword: '', discountType: '', isPublic: '', isActive: '', state: '', couple: '', sort: '' };
+const FILTER_DEFAULTS = { discountType: '', isPublic: '', isActive: '', state: '', couple: '', sort: '' };
 
 const valueText = (voucher) => {
   switch (voucher.discountType) {
@@ -131,57 +134,46 @@ const VoucherDrawer = ({ voucherId, onClose, onEdit }) => {
  * only extend their end date, raise their limit or turn on / off. Nothing is deleted. Server paging kept in the URL.
  */
 const Vouchers = () => {
-  const { params, page, size, setParams, setPage, setSize } = useListParams(FILTER_DEFAULTS);
-  const applyKeyword = useCallback((keyword) => setParams({ keyword }), [setParams]);
-  const [keywordInput, setKeywordInput] = useDebouncedSearch(params.keyword, applyKeyword);
-  const [list, setList] = useState(null);
+  const voucherList = useListQuery({
+    defaults: FILTER_DEFAULTS,
+    fetcher: ({ couple, ...query }, options) => adminVoucherApi.search({ ...query, isCoupleOnly: couple || undefined }, options),
+  });
+  const { params, setParams, setPage, setSize, result: list, loading, error, keyword, reload } = voucherList;
+  const toast = useToast();
+  const confirm = useConfirm();
   const [stats, setStats] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [notice, setNotice] = useState(null);
   const [editing, setEditing] = useState(null); // { voucher | null }
   const [viewing, setViewing] = useState(null);
-  const [toggling, setToggling] = useState(null);
-  const [toggleBusy, setToggleBusy] = useState(false);
-  const requestId = useRef(0);
 
-  const load = useCallback(async ({ silent = false } = {}) => {
-    const id = ++requestId.current;
-    if (!silent) setLoading(true);
-    setError(null);
-    try {
-      const { couple, ...filters } = params;
-      const [result, statistics] = await Promise.all([
-        adminVoucherApi.search({ ...filters, isCoupleOnly: couple || undefined, page, size }),
-        adminVoucherApi.getStats(),
-      ]);
-      if (id === requestId.current) {
-        setList(result);
-        setStats(statistics);
-      }
-    } catch (err) {
-      if (id === requestId.current) setError(err);
-    } finally {
-      if (id === requestId.current) setLoading(false);
-    }
-  }, [params, page, size]);
-
+  const loadStats = useCallback(() => {
+    adminVoucherApi.getStats().then(setStats).catch(() => setStats(null));
+  }, []);
   useEffect(() => {
-    load();
-  }, [load]);
+    loadStats();
+  }, [loadStats]);
+  const load = () => {
+    reload();
+    loadStats();
+  };
 
-  const confirmToggle = async () => {
-    setToggleBusy(true);
-    try {
-      const updated = await adminVoucherApi.setStatus(toggling.voucherId, !toggling.isActive);
-      setNotice({ type: 'success', text: `${updated.code}: ${updated.isActive ? 'đã bật' : 'đã tắt'}` });
-      load({ silent: true });
-    } catch (err) {
-      setNotice({ type: 'error', text: err.message });
-    } finally {
-      setToggleBusy(false);
-      setToggling(null);
-    }
+  const toggleVoucher = async (voucher) => {
+    const linked = voucher.linkedMilestones?.filter((milestone) => milestone.isActive) || [];
+    let updated = null;
+    const ok = await confirm({
+      title: voucher.isActive ? `Tắt voucher ${voucher.code}?` : `Bật voucher ${voucher.code}?`,
+      message: voucher.isActive
+        ? `"${voucher.title}": khách sẽ không dùng được voucher này nữa. Voucher đã cấp vẫn được giữ.`
+        : `"${voucher.title}" sẽ dùng được trong khoảng thời gian đã đặt.`,
+      blocked: voucher.isActive && linked.length
+        ? `Voucher đang là quà của cột mốc đang bật: ${linked.map((milestone) => milestone.milestoneName).join(', ')}. Hãy đổi voucher của cột mốc hoặc tắt cột mốc trước.`
+        : null,
+      confirmText: voucher.isActive ? 'Tắt voucher' : 'Bật voucher',
+      tone: voucher.isActive ? 'danger' : 'default',
+      onConfirm: async () => { updated = await adminVoucherApi.setStatus(voucher.voucherId, !voucher.isActive); },
+    });
+    if (!ok) return;
+    toast.success(`${updated?.isActive ? 'Đã bật' : 'Đã tắt'} voucher ${updated?.code || voucher.code}`);
+    load();
   };
 
   const cards = [
@@ -193,10 +185,6 @@ const Vouchers = () => {
   const items = list?.items || [];
   const hasFilters = Object.entries(params).some(([key, value]) => key !== 'sort' && value);
   const onSort = (sort) => setParams({ sort });
-  const linked = toggling?.linkedMilestones?.filter((milestone) => milestone.isActive) || [];
-  const toggleBlocked = toggling?.isActive && linked.length
-    ? `Voucher đang là quà của cột mốc đang bật: ${linked.map((milestone) => milestone.milestoneName).join(', ')}. Hãy đổi voucher của cột mốc hoặc tắt cột mốc trước.`
-    : null;
 
   return (
     <div className="space-y-5">
@@ -219,14 +207,8 @@ const Vouchers = () => {
         ))}
       </div>
 
-      <Notice notice={notice} onClose={() => setNotice(null)} />
-
       <div className="bg-white rounded-2xl border border-gray-100 p-4 grid grid-cols-1 md:grid-cols-3 xl:grid-cols-6 gap-3 text-sm">
-        <div className="relative md:col-span-3 xl:col-span-2">
-          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input type="search" value={keywordInput} onChange={(event) => setKeywordInput(event.target.value)} placeholder="Mã hoặc tên voucher"
-            aria-label="Tìm voucher" className="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-100 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-200" />
-        </div>
+        <SearchBox {...voucherList.search} className="md:col-span-3 xl:col-span-2" placeholder="Tìm theo mã, tên voucher…" ariaLabel="Tìm voucher" />
         <select value={params.discountType} onChange={(event) => setParams({ discountType: event.target.value })} aria-label="Loại giảm" className="px-3 py-2 border border-gray-200 rounded-xl bg-white">
           <option value="">Mọi loại giảm</option>
           {DISCOUNT_TYPES.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
@@ -253,7 +235,7 @@ const Vouchers = () => {
             <option value="true">Chỉ cặp đôi</option>
           </select>
           {hasFilters && (
-            <button type="button" title="Xóa bộ lọc" aria-label="Xóa bộ lọc" onClick={() => { setKeywordInput(''); setParams({ ...FILTER_DEFAULTS, sort: params.sort }); }}
+            <button type="button" title="Xóa bộ lọc" aria-label="Xóa bộ lọc" onClick={() => setParams({ ...FILTER_DEFAULTS, keyword: '', sort: params.sort })}
               className="px-2 rounded-xl border border-gray-200 text-gray-500 hover:text-primary-600"><RotateCcw className="w-4 h-4" /></button>
           )}
         </div>
@@ -263,7 +245,7 @@ const Vouchers = () => {
         {loading && !list ? <Loading text="Đang tải voucher..." /> : error ? (
           <div className="p-4"><ErrorState title="Không tải được voucher" message={error.message} onRetry={() => load()} /></div>
         ) : items.length === 0 ? (
-          <p className="text-center text-sm text-gray-500 py-16">Không có voucher nào{hasFilters ? ' khớp bộ lọc' : ''}.</p>
+          <NoResults keyword={keyword} emptyText={`Không có voucher nào${hasFilters ? ' khớp bộ lọc' : ''}`} icon={Ticket} onClear={voucherList.search.onClear} />
         ) : (
           <div className={`overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
             <table className="w-full min-w-[1080px] text-sm">
@@ -286,8 +268,8 @@ const Vouchers = () => {
                   return (
                     <tr key={voucher.voucherId} className="align-top">
                       <td className="px-4 py-3">
-                        <button type="button" onClick={() => setViewing(voucher.voucherId)} className="font-mono font-semibold text-gray-900 hover:text-primary-600">{voucher.code}</button>
-                        <p className="text-xs text-gray-500 w-48">{voucher.title}</p>
+                        <button type="button" onClick={() => setViewing(voucher.voucherId)} className="font-mono font-semibold text-gray-900 hover:text-primary-600"><Highlight text={voucher.code} keyword={keyword} /></button>
+                        <p className="text-xs text-gray-500 w-48"><Highlight text={voucher.title} keyword={keyword} /></p>
                         {voucher.linkedMilestones.length > 0 && (
                           <p className="text-[11px] text-pink-600 mt-0.5">Quà cột mốc: {voucher.linkedMilestones.map((m) => m.milestoneName).join(', ')}</p>
                         )}
@@ -316,7 +298,7 @@ const Vouchers = () => {
                             className="p-2 rounded-lg text-gray-500 hover:text-primary-600 hover:bg-primary-50"><Eye className="w-4 h-4" /></button>
                           <button type="button" onClick={() => setEditing({ voucher })} title="Sửa" aria-label={`Sửa ${voucher.code}`}
                             className="p-2 rounded-lg text-gray-500 hover:text-primary-600 hover:bg-primary-50"><Pencil className="w-4 h-4" /></button>
-                          <button type="button" onClick={() => setToggling(voucher)} title={voucher.isActive ? 'Tắt' : 'Bật'} aria-label={voucher.isActive ? `Tắt ${voucher.code}` : `Bật ${voucher.code}`}
+                          <button type="button" onClick={() => toggleVoucher(voucher)} title={voucher.isActive ? 'Tắt' : 'Bật'} aria-label={voucher.isActive ? `Tắt ${voucher.code}` : `Bật ${voucher.code}`}
                             className={`p-2 rounded-lg hover:bg-gray-100 ${voucher.isActive ? 'text-green-600' : 'text-gray-400'}`}><Power className="w-4 h-4" /></button>
                         </div>
                       </td>
@@ -338,27 +320,14 @@ const Vouchers = () => {
         onClose={() => setEditing(null)}
         onSaved={(saved, text) => {
           setEditing(null);
-          setNotice({ type: 'success', text: `${text} ${saved.code}` });
-          load({ silent: true });
+          toast.success(text);
+          load();
         }}
       />
       {viewing && (
         <VoucherDrawer key={viewing} voucherId={viewing} onClose={() => setViewing(null)}
           onEdit={(voucher) => { setViewing(null); setEditing({ voucher }); }} />
       )}
-      <ConfirmDialog
-        open={Boolean(toggling)}
-        title={toggling?.isActive ? `Tắt voucher ${toggling?.code}?` : `Bật voucher ${toggling?.code}?`}
-        message={toggling?.isActive
-          ? 'Khách sẽ không dùng được voucher này nữa. Voucher đã cấp vẫn được giữ.'
-          : 'Voucher sẽ dùng được trong khoảng thời gian đã đặt.'}
-        blocked={toggleBlocked}
-        confirmText={toggling?.isActive ? 'Tắt voucher' : 'Bật voucher'}
-        danger={toggling?.isActive}
-        loading={toggleBusy}
-        onCancel={() => setToggling(null)}
-        onConfirm={confirmToggle}
-      />
     </div>
   );
 };

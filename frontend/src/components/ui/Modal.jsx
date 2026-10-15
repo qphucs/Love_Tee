@@ -9,20 +9,31 @@ const FOCUSABLE = 'a[href], button:not([disabled]), textarea:not([disabled]), in
  */
 const Modal = ({ open, title, onClose, children, footer, size = 'md', closeDisabled = false }) => {
   const dialogRef = useRef(null);
+  const bodyRef = useRef(null);
   const titleId = useId();
   const widths = { sm: 'max-w-md', md: 'max-w-lg', lg: 'max-w-3xl', xl: 'max-w-5xl' };
+  // Pages pass a new onClose function on every render (onClose={() => setEditing(null)}). The effect below must not
+  // depend on it: it used to run again after each key typed in the form and move the focus to the first button,
+  // so a text field lost the focus after every character.
+  const onCloseRef = useRef(onClose);
+  const closeDisabledRef = useRef(closeDisabled);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+    closeDisabledRef.current = closeDisabled;
+  });
 
   useEffect(() => {
     if (!open) return undefined;
     const previouslyFocused = document.activeElement;
     const dialog = dialogRef.current;
-    const first = dialog?.querySelector(FOCUSABLE);
+    // first field of the form (not the X button of the header), else the dialog itself
+    const first = bodyRef.current?.querySelector(FOCUSABLE) || dialog?.querySelector(FOCUSABLE);
     (first || dialog)?.focus();
 
     const handleKey = (event) => {
-      if (event.key === 'Escape' && !closeDisabled) {
+      if (event.key === 'Escape' && !closeDisabledRef.current) {
         event.stopPropagation();
-        onClose?.();
+        onCloseRef.current?.();
         return;
       }
       if (event.key !== 'Tab' || !dialog) return;
@@ -44,9 +55,9 @@ const Modal = ({ open, title, onClose, children, footer, size = 'md', closeDisab
     return () => {
       document.removeEventListener('keydown', handleKey);
       document.body.style.overflow = overflow;
-      previouslyFocused?.focus?.();
+      if (previouslyFocused && document.contains(previouslyFocused)) previouslyFocused.focus?.();
     };
-  }, [open, onClose, closeDisabled]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -73,7 +84,7 @@ const Modal = ({ open, title, onClose, children, footer, size = 'md', closeDisab
             <X className="w-5 h-5" />
           </button>
         </div>
-        <div className="px-5 py-4 overflow-y-auto">{children}</div>
+        <div ref={bodyRef} className="px-5 py-4 overflow-y-auto">{children}</div>
         {footer && <div className="px-5 py-4 border-t border-gray-100 flex flex-wrap justify-end gap-3">{footer}</div>}
       </div>
     </div>

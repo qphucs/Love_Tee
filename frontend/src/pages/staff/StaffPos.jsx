@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Banknote, CreditCard, Landmark, Loader2, Minus, PackageX, Plus, Printer, ScanLine, Search, ShoppingCart, Ticket,
+  Banknote, CreditCard, Landmark, Loader2, PackageX, Printer, ShoppingCart, Ticket,
   Trash2, UserPlus, UserRound, X,
 } from 'lucide-react';
 import Modal from '../../components/ui/Modal';
-import Notice from '../../components/admin/Notice';
+import { MoneyInput, QuantityStepper } from '../../components/ui/NumberInput';
+import SearchBox from '../../components/shared/SearchBox';
+import Highlight from '../../components/shared/Highlight';
+import useConfirm from '../../hooks/useConfirm';
+import useToast from '../../hooks/useToast';
+import { SEARCH_DEBOUNCE_MS } from '../../hooks/useListQuery';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
 import MoneyText from '../../components/shared/MoneyText';
@@ -17,8 +22,6 @@ import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDateTime } from '../../utils/formatDate';
 import { useStaffShift } from '../../layouts/staffShiftContext';
 
-const digits = (value) => String(value ?? '').replace(/\D/g, '');
-const money = (value) => (value === '' || value == null ? '' : Number(value).toLocaleString('vi-VN'));
 const PAY_METHODS = [
   { code: 'cash', label: 'Tiền mặt', icon: Banknote },
   { code: 'bank_transfer', label: 'Chuyển khoản', icon: Landmark },
@@ -27,19 +30,22 @@ const PAY_METHODS = [
 
 /** No open shift: the cash in the drawer at the start opens one. */
 const OpenShift = ({ onOpened }) => {
-  const [cash, setCash] = useState('');
+  const [cash, setCash] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const toast = useToast();
 
   const open = async (event) => {
     event.preventDefault();
-    if (cash === '') {
+    if (cash === null) {
       setError('Vui lòng nhập tiền mặt đầu ca (có thể là 0)');
       return;
     }
     setBusy(true);
     try {
-      onOpened(await posApi.openShift(Number(cash)));
+      const opened = await posApi.openShift(cash);
+      toast.success(`Đã mở ca #${opened.shiftId} với ${formatCurrency(cash)} tiền đầu ca`);
+      onOpened(opened);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -54,9 +60,8 @@ const OpenShift = ({ onOpened }) => {
       <p className="text-sm text-gray-500">Đếm tiền mặt trong két và nhập số tiền đầu ca. Mỗi nhân viên chỉ có một ca đang mở.</p>
       <div className="text-left">
         <label htmlFor="initialCash" className="block text-sm font-medium text-gray-700 mb-1">Tiền mặt đầu ca (₫)</label>
-        <input id="initialCash" inputMode="numeric" value={money(cash)} autoFocus placeholder="VD: 1.000.000"
-          onChange={(event) => { setCash(digits(event.target.value)); setError(''); }} className="input-field py-2.5 text-lg font-semibold" />
-        {error && <p className="text-xs text-red-600 mt-1">{error}</p>}
+        <MoneyInput id="initialCash" value={cash} autoFocus placeholder="VD: 1.000.000" min={0} label="Tiền đầu ca"
+          onValueChange={(value) => { setCash(value); setError(''); }} error={error} className="input-field py-2.5 text-lg font-semibold" />
       </div>
       <button type="submit" disabled={busy} className="btn-primary w-full py-3 inline-flex items-center justify-center gap-2 disabled:opacity-60">
         {busy && <Loader2 className="w-4 h-4 animate-spin" />} Mở ca
@@ -68,15 +73,16 @@ const OpenShift = ({ onOpened }) => {
 /** Closing: expected cash from the server, counted cash and a note; the difference is shown before and after. */
 const CloseShiftModal = ({ open, shift, onClose, onClosed }) => {
   const [current, setCurrent] = useState(shift);
-  const [actual, setActual] = useState('');
+  const [actual, setActual] = useState(null);
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
+  const confirm = useConfirm();
 
   useEffect(() => {
     if (!open) return;
-    setActual('');
+    setActual(null);
     setNote('');
     setError('');
     setResult(null);
@@ -85,21 +91,30 @@ const CloseShiftModal = ({ open, shift, onClose, onClosed }) => {
 
   const expected = Number(current?.expectedCash ?? 0);
   const close = async () => {
-    if (actual === '') {
+    if (actual === null) {
       setError('Vui lòng nhập tiền mặt thực tế');
       return;
     }
+    const difference = actual - expected;
     setBusy(true);
-    try {
-      setResult(await posApi.closeShift(shift.shiftId, Number(actual), note.trim() || null));
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
+    let closed = null;
+    const ok = await confirm({
+      title: `Đóng ca #${shift.shiftId}?`,
+      message: 'Sau khi đóng ca không bán thêm được trong ca này.',
+      details: [
+        `Tiền mặt dự kiến: ${formatCurrency(expected)}`,
+        `Tiền mặt thực tế: ${formatCurrency(actual)}`,
+        `Chênh lệch: ${difference > 0 ? '+' : ''}${formatCurrency(difference)}`,
+      ],
+      confirmText: 'Đóng ca',
+      tone: difference === 0 ? 'warning' : 'danger',
+      onConfirm: async () => { closed = await posApi.closeShift(shift.shiftId, actual, note.trim() || null); },
+    });
+    setBusy(false);
+    if (ok) setResult(closed);
   };
 
-  const diff = (result ? Number(result.difference) : actual === '' ? null : Number(actual) - expected);
+  const diff = (result ? Number(result.difference) : actual === null ? null : actual - expected);
   return (
     <Modal open={open} size="sm" title={result ? `Đã đóng ca #${result.shiftId}` : `Đóng ca #${shift?.shiftId}`}
       onClose={result ? () => onClosed(result) : onClose} closeDisabled={busy}
@@ -131,8 +146,8 @@ const CloseShiftModal = ({ open, shift, onClose, onClosed }) => {
         <div className="mt-4 space-y-3 text-sm">
           <div>
             <label htmlFor="actualCash" className="block text-gray-700 mb-1">Tiền mặt thực tế trong két *</label>
-            <input id="actualCash" inputMode="numeric" value={money(actual)} autoFocus
-              onChange={(event) => { setActual(digits(event.target.value)); setError(''); }} className="input-field py-2 text-lg font-semibold" />
+            <MoneyInput id="actualCash" value={actual} autoFocus min={0} label="Tiền mặt thực tế"
+              onValueChange={(value) => { setActual(value); setError(''); }} className="input-field py-2 text-lg font-semibold" />
             {diff !== null && (
               <p className={`text-xs mt-1 ${diff === 0 ? 'text-emerald-600' : 'text-red-600'}`}>Chênh lệch: {diff > 0 ? '+' : ''}{formatCurrency(diff)}</p>
             )}
@@ -150,28 +165,43 @@ const CloseShiftModal = ({ open, shift, onClose, onClosed }) => {
 
 /** Payment: several methods may be combined; the total must be exactly the amount due. Cash: change computed. */
 const PaymentModal = ({ open, total, onClose, onPay, busy, error }) => {
-  const [amounts, setAmounts] = useState({ cash: '', bank_transfer: '', card_pos: '' });
-  const [cashGiven, setCashGiven] = useState('');
+  // amounts are numbers (null = empty); <MoneyInput> shows them with thousand dots and keeps the caret in place
+  const [amounts, setAmounts] = useState({ cash: null, bank_transfer: null, card_pos: null });
+  const [cashGiven, setCashGiven] = useState(null);
+  const confirm = useConfirm();
 
   useEffect(() => {
     if (!open) return;
-    setAmounts({ cash: String(total), bank_transfer: '', card_pos: '' });
-    setCashGiven('');
+    setAmounts({ cash: total, bank_transfer: null, card_pos: null });
+    setCashGiven(null);
   }, [open, total]);
 
-  const paid = PAY_METHODS.reduce((sum, method) => sum + Number(amounts[method.code] || 0), 0);
+  const paid = PAY_METHODS.reduce((sum, method) => sum + (amounts[method.code] || 0), 0);
   const remaining = total - paid;
-  const cash = Number(amounts.cash || 0);
-  const given = cashGiven === '' ? cash : Number(cashGiven);
+  const cash = amounts.cash || 0;
+  const given = cashGiven === null ? cash : cashGiven;
   const change = given - cash;
   const valid = remaining === 0 && (cash === 0 || given >= cash);
 
-  const setAmount = (code, value) => setAmounts((current) => ({ ...current, [code]: digits(value) }));
-  const fillRest = (code) => setAmounts((current) => ({ ...current, [code]: String(Number(current[code] || 0) + remaining) }));
+  const setAmount = (code, value) => setAmounts((current) => ({ ...current, [code]: value }));
+  const fillRest = (code) => setAmounts((current) => ({ ...current, [code]: (current[code] || 0) + remaining }));
 
-  const pay = () => onPay(PAY_METHODS
-    .filter((method) => Number(amounts[method.code] || 0) > 0)
-    .map((method) => ({ method: method.code, amount: Number(amounts[method.code]), cashGiven: method.code === 'cash' ? given : null })));
+  /** "Xác nhận thanh toán": the box repeats the total, the methods and the change; the sale runs inside it. */
+  const pay = async () => {
+    const payments = PAY_METHODS
+      .filter((method) => (amounts[method.code] || 0) > 0)
+      .map((method) => ({ method: method.code, label: method.label, amount: amounts[method.code], cashGiven: method.code === 'cash' ? given : null }));
+    await confirm({
+      title: 'Xác nhận thanh toán?',
+      message: `Khách cần trả ${formatCurrency(total)}.`,
+      details: [
+        ...payments.map((payment) => `${payment.label}: ${formatCurrency(payment.amount)}`),
+        cash > 0 && `Khách đưa ${formatCurrency(given)}, tiền thừa trả khách ${formatCurrency(change)}`,
+      ].filter(Boolean),
+      confirmText: 'Xác nhận thanh toán',
+      onConfirm: () => onPay(payments.map(({ method, amount, cashGiven: givenCash }) => ({ method, amount, cashGiven: givenCash }))),
+    });
+  };
 
   return (
     <Modal open={open} size="md" title="Thanh toán" onClose={onClose} closeDisabled={busy}
@@ -192,8 +222,8 @@ const PaymentModal = ({ open, total, onClose, onPay, busy, error }) => {
         {PAY_METHODS.map(({ code, label, icon: Icon }) => (
           <div key={code} className="flex items-center gap-3">
             <span className="w-36 shrink-0 inline-flex items-center gap-2 text-sm text-gray-700"><Icon className="w-4 h-4 text-primary-500" /> {label}</span>
-            <input inputMode="numeric" value={money(amounts[code])} aria-label={`Số tiền ${label}`}
-              onChange={(event) => setAmount(code, event.target.value)} className="input-field py-2 flex-1 text-right font-semibold" />
+            <MoneyInput value={amounts[code]} aria-label={`Số tiền ${label}`} min={0} label={`Số tiền ${label.toLowerCase()}`}
+              onValueChange={(value) => setAmount(code, value)} wrapperClassName="flex-1 min-w-0" className="input-field py-2 text-right font-semibold" />
             <button type="button" onClick={() => fillRest(code)} disabled={remaining <= 0}
               className="text-xs px-2 py-1 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40 whitespace-nowrap">Phần còn lại</button>
           </div>
@@ -202,14 +232,14 @@ const PaymentModal = ({ open, total, onClose, onPay, busy, error }) => {
           <div className="rounded-2xl bg-gray-50 p-3 space-y-2">
             <div className="flex items-center gap-3">
               <span className="w-36 shrink-0 text-sm text-gray-700">Khách đưa</span>
-              <input inputMode="numeric" value={money(cashGiven)} placeholder={money(cash)} aria-label="Tiền khách đưa"
-                onChange={(event) => setCashGiven(digits(event.target.value))} className="input-field py-2 flex-1 text-right font-semibold" />
+              <MoneyInput value={cashGiven} placeholder={formatCurrency(cash)} aria-label="Tiền khách đưa" min={0} label="Tiền khách đưa"
+                onValueChange={setCashGiven} wrapperClassName="flex-1 min-w-0" className="input-field py-2 text-right font-semibold" />
             </div>
             <div className="flex flex-wrap gap-2">
               {[cash, Math.ceil(cash / 50000) * 50000, Math.ceil(cash / 100000) * 100000, Math.ceil(cash / 500000) * 500000]
                 .filter((value, index, all) => all.indexOf(value) === index)
                 .map((value) => (
-                  <button key={value} type="button" onClick={() => setCashGiven(String(value))}
+                  <button key={value} type="button" onClick={() => setCashGiven(value)}
                     className="text-xs px-2.5 py-1 rounded-full bg-white border border-gray-200 hover:border-primary-300">{formatCurrency(value)}</button>
                 ))}
             </div>
@@ -230,10 +260,15 @@ const PaymentModal = ({ open, total, onClose, onPay, busy, error }) => {
 /** /staff/pos — the counter: products and stock of the store on the left, the cart, customer, vouchers and payment on the right. */
 const StaffPos = () => {
   const { print: printReceipt, status: printStatus, reset: resetPrint } = useReceiptPrinter();
-  const { shift, shiftError, setShift, refreshShift } = useStaffShift();
+  const { shift, shiftError, setShift, refreshShift, setPosCartCount } = useStaffShift();
+  const toast = useToast();
+  const confirm = useConfirm();
   const [keyword, setKeyword] = useState('');
+  const [composing, setComposing] = useState(false);
+  const [searchedKeyword, setSearchedKeyword] = useState('');
   const [products, setProducts] = useState([]);
   const [productsLoading, setProductsLoading] = useState(false);
+  const [reloadProductsKey, setReloadProductsKey] = useState(0);
   const [picked, setPicked] = useState(null); // product whose variants are shown
   const [cart, setCart] = useState([]);
   const [customer, setCustomer] = useState(null);
@@ -247,7 +282,6 @@ const StaffPos = () => {
   const [voucherCodes, setVoucherCodes] = useState([]);
   const [quote, setQuote] = useState(null);
   const [quoteError, setQuoteError] = useState('');
-  const [notice, setNotice] = useState(null);
   const [paying, setPaying] = useState(false);
   const [payBusy, setPayBusy] = useState(false);
   const [payError, setPayError] = useState('');
@@ -255,22 +289,32 @@ const StaffPos = () => {
   const [closing, setClosing] = useState(false);
   const searchRef = useRef(null);
 
-  const loadProducts = useCallback(async (search) => {
-    setProductsLoading(true);
-    try {
-      setProducts(await posApi.getProducts(search || undefined));
-    } catch (err) {
-      setNotice({ type: 'error', text: err.message });
-    } finally {
-      setProductsLoading(false);
-    }
-  }, []);
+  const loadProducts = useCallback(() => setReloadProductsKey((key) => key + 1), []);
 
+  // products: 300 ms after the last key (never during an IME composition), the previous request cancelled
+  const hasShift = Boolean(shift);
   useEffect(() => {
-    if (!shift) return undefined;
-    const timer = setTimeout(() => loadProducts(keyword.trim()), 300);
-    return () => clearTimeout(timer);
-  }, [keyword, shift, loadProducts]);
+    if (!hasShift || composing) return undefined;
+    const search = keyword.trim();
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      setProductsLoading(true);
+      posApi.getProducts(search || undefined, { signal: controller.signal })
+        .then((items) => { setProducts(items); setSearchedKeyword(search); })
+        .catch(() => {})
+        .finally(() => { if (!controller.signal.aborted) setProductsLoading(false); });
+    }, SEARCH_DEBOUNCE_MS);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [keyword, hasShift, composing, reloadProductsKey]);
+
+  // the logout box of the staff layout warns about the items not paid yet
+  useEffect(() => {
+    setPosCartCount(cart.reduce((sum, item) => sum + item.quantity, 0));
+  }, [cart, setPosCartCount]);
+  useEffect(() => () => setPosCartCount(0), [setPosCartCount]);
 
   // prices, vouchers and totals always come from the backend
   useEffect(() => {
@@ -289,63 +333,79 @@ const StaffPos = () => {
   }, [cart, customer, voucherCodes]);
 
   const addVariant = (variant, productName) => {
-    setNotice(null);
     if (variant.stock <= 0) {
-      setNotice({ type: 'error', text: `${variant.sku} đã hết hàng tại cửa hàng` });
+      toast.warning(`${variant.sku} đã hết hàng tại cửa hàng`);
       return;
     }
-    setCart((current) => {
-      const line = current.find((item) => item.variantId === variant.variantId);
-      if (line) {
-        if (line.quantity >= variant.stock) {
-          setNotice({ type: 'error', text: `${variant.sku} chỉ còn ${variant.stock} sản phẩm` });
-          return current;
-        }
-        return current.map((item) => (item.variantId === variant.variantId ? { ...item, quantity: item.quantity + 1 } : item));
-      }
-      return [...current, { ...variant, productName, quantity: 1 }];
-    });
+    const line = cart.find((item) => item.variantId === variant.variantId);
+    if (line && line.quantity >= variant.stock) {
+      toast.warning(`${variant.sku} chỉ còn ${variant.stock} sản phẩm`);
+      return;
+    }
+    setCart((current) => (current.some((item) => item.variantId === variant.variantId)
+      ? current.map((item) => (item.variantId === variant.variantId ? { ...item, quantity: item.quantity + 1 } : item))
+      : [...current, { ...variant, productName, quantity: 1 }]));
   };
 
   // Scanner: the code arrives followed by Enter
-  const scan = async (event) => {
-    if (event.key !== 'Enter' || !keyword.trim()) return;
-    event.preventDefault();
+  const scan = async () => {
+    const code = keyword.trim();
+    if (!code) return;
     try {
-      const variant = await posApi.lookup(keyword.trim());
+      const variant = await posApi.lookup(code, { silent: true });
       const product = products.find((item) => item.variants.some((v) => v.variantId === variant.variantId));
       addVariant(variant, product?.productName || variant.sku);
       setKeyword('');
     } catch (err) {
-      setNotice({ type: 'error', text: err.message });
+      // not a barcode / SKU: the list below already shows the products matching the text
+      if (err.status !== 404) toast.error(err.message);
     }
   };
 
-  const changeQuantity = (variantId, delta) => setCart((current) => current
-    .map((item) => (item.variantId === variantId ? { ...item, quantity: Math.min(item.stock, item.quantity + delta) } : item))
+  /** Typed or +/- quantity of a cart line (at most the stock of the store). */
+  const setQuantity = (variantId, quantity) => setCart((current) => current
+    .map((item) => (item.variantId === variantId ? { ...item, quantity: Math.min(item.stock, quantity) } : item))
     .filter((item) => item.quantity > 0));
+  const removeLine = (variantId) => setCart((current) => current.filter((item) => item.variantId !== variantId));
+
+  const clearCart = async () => {
+    const units = cart.reduce((sum, item) => sum + item.quantity, 0);
+    const ok = await confirm({
+      title: 'Xoá cả giỏ đang bán?',
+      message: `${cart.length} dòng, ${units} sản phẩm sẽ bị bỏ khỏi giỏ. Voucher đã nhập cũng bị gỡ.`,
+      confirmText: 'Xoá giỏ hàng',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    setCart([]);
+    setVoucherCodes([]);
+    toast.info('Đã xoá giỏ hàng đang bán');
+  };
 
   // Tự động tìm kiếm & nhận diện thông tin khách hàng khi nhập số điện thoại
   useEffect(() => {
     const trimmed = phone.trim();
+    const digitsOnly = /^[\d\s.-]+$/.test(trimmed);
+    const phoneDigits = digitsOnly ? trimmed.replace(/\D/g, '') : '';
     if (!trimmed || trimmed.length < 3) {
       setCustomerSuggestions([]);
       setShowSuggestions(false);
       if (!trimmed) setPhoneMessage('');
       return undefined;
     }
-    if (customer && customer.phone === trimmed) {
+    if (customer && customer.phone === phoneDigits) {
       return undefined;
     }
     let cancelled = false;
+    const controller = new AbortController();
     setSearchingCustomer(true);
     const timer = setTimeout(async () => {
       try {
-        const result = await staffCustomerApi.getCustomers({ keyword: trimmed, size: 5 });
+        const result = await staffCustomerApi.getCustomers({ keyword: trimmed, size: 5 }, { signal: controller.signal });
         if (cancelled) return;
         const items = result.items || [];
-        // Nếu khớp chính xác số điện thoại, tự động chọn khách ngay lập tức
-        const exact = items.find((item) => item.phone === trimmed);
+        // the exact phone number selects the customer at once
+        const exact = phoneDigits.length >= 10 ? items.find((item) => item.phone === phoneDigits) : null;
         if (exact) {
           setCustomer(exact);
           setPhone('');
@@ -359,20 +419,19 @@ const StaffPos = () => {
         } else {
           setCustomerSuggestions([]);
           setShowSuggestions(false);
-          if (trimmed.length >= 10) {
-            setPhoneMessage('Chưa có khách hàng với số này.');
-          }
+          setPhoneMessage(phoneDigits.length >= 10 ? 'Chưa có khách hàng với số này.' : `Không tìm thấy kết quả cho "${trimmed}"`);
         }
       } catch (err) {
-        if (!cancelled) setPhoneMessage(err.message || 'Lỗi khi tìm khách hàng');
+        if (!cancelled && !err?.aborted) setPhoneMessage(err.message || 'Lỗi khi tìm khách hàng');
       } finally {
         if (!cancelled) setSearchingCustomer(false);
       }
-    }, 200);
+    }, SEARCH_DEBOUNCE_MS);
 
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      controller.abort();
     };
   }, [phone, customer]);
 
@@ -381,7 +440,7 @@ const StaffPos = () => {
     const code = voucherInput.trim().toUpperCase();
     if (!code || voucherCodes.includes(code)) return;
     if (!customer) {
-      setNotice({ type: 'error', text: 'Chọn khách hàng (theo số điện thoại) để áp dụng voucher' });
+      toast.warning('Chọn khách hàng (theo số điện thoại) để áp dụng voucher');
       return;
     }
     setVoucherCodes((current) => [...current, code]);
@@ -397,7 +456,7 @@ const StaffPos = () => {
     setVoucherCodes([]);
     setQuote(null);
     setReceipt(null);
-    loadProducts(keyword.trim());
+    loadProducts();
     refreshShift();
     searchRef.current?.focus();
   };
@@ -414,12 +473,15 @@ const StaffPos = () => {
       });
       setPaying(false);
       setReceipt(detail);
+      toast.success(`Thanh toán thành công ${detail?.invoice?.invoiceCode || ''}`.trim());
       refreshShift();
       // in the desktop app the receipt goes straight to the thermal printer when "Tự in" is on
       printReceipt(detail, 'paid');
     } catch (err) {
       setPayError(err.message);
-      if (err.status === 409) loadProducts(keyword.trim());
+      if (err.status === 409) loadProducts();
+      // the confirmation box stays open with the error
+      throw err;
     } finally {
       setPayBusy(false);
     }
@@ -444,20 +506,18 @@ const StaffPos = () => {
         </div>
         <button type="button" onClick={() => setClosing(true)} className="px-4 py-2 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 font-medium">Đóng ca</button>
       </div>
-      <Notice notice={notice} onClose={() => setNotice(null)} />
-
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
         <section className="lg:col-span-3 space-y-3">
-          <div className="relative">
-            <ScanLine className="w-5 h-5 text-primary-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input ref={searchRef} type="search" value={keyword} autoFocus onChange={(event) => setKeyword(event.target.value)} onKeyDown={scan}
-              placeholder="Tìm tên / SKU, hoặc quét mã vạch rồi Enter" aria-label="Tìm sản phẩm hoặc quét mã"
-              className="w-full pl-11 pr-3 py-3 bg-white border border-gray-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-primary-200" />
-          </div>
+          <SearchBox ref={searchRef} value={keyword} autoFocus onChange={setKeyword} onSubmit={scan}
+            onClear={() => setKeyword('')} pending={productsLoading || keyword.trim() !== searchedKeyword}
+            onCompositionStart={() => setComposing(true)} onCompositionEnd={(event) => { setComposing(false); setKeyword(event.currentTarget.value); }}
+            placeholder="Tìm theo tên, SKU, mã vạch… (quét mã rồi Enter)" ariaLabel="Tìm sản phẩm hoặc quét mã" />
           {productsLoading && !products.length ? <Loading text="Đang tải sản phẩm..." /> : products.length === 0 ? (
-            <p className="text-center text-sm text-gray-500 py-12 bg-white rounded-2xl border border-gray-100">Không tìm thấy sản phẩm.</p>
+            <p className="text-center text-sm text-gray-500 py-12 bg-white rounded-2xl border border-gray-100">
+              {searchedKeyword ? `Không tìm thấy kết quả cho "${searchedKeyword}"` : 'Không tìm thấy sản phẩm.'}
+            </p>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3">
+            <div className={`grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 ${productsLoading ? 'opacity-60' : ''}`}>
               {products.map((product) => (
                 <button key={product.productId} type="button" onClick={() => setPicked(product)}
                   className={`text-left bg-white rounded-2xl border p-2 hover:border-primary-300 hover:shadow-sm transition ${product.totalStock === 0 ? 'opacity-60' : 'border-gray-100'}`}>
@@ -465,7 +525,7 @@ const StaffPos = () => {
                     {product.thumbnailUrl ? <img src={assetUrl(product.thumbnailUrl)} alt="" className="w-full h-full object-cover" loading="lazy" />
                       : <ShoppingCart className="w-8 h-8 text-primary-200" />}
                   </div>
-                  <p className="mt-2 text-sm font-medium text-gray-900 line-clamp-2">{product.productName}</p>
+                  <p className="mt-2 text-sm font-medium text-gray-900 line-clamp-2"><Highlight text={product.productName} keyword={searchedKeyword} /></p>
                   <p className="text-xs text-primary-600 font-semibold">
                     {formatCurrency(product.minPrice)}{Number(product.maxPrice) !== Number(product.minPrice) ? ` – ${formatCurrency(product.maxPrice)}` : ''}
                   </p>
@@ -490,46 +550,11 @@ const StaffPos = () => {
                 <button type="button" onClick={() => { setCustomer(null); setPhone(''); setPhoneMessage(''); setCustomerSuggestions([]); setVoucherCodes([]); }} className="p-1 text-gray-400 hover:text-red-600" aria-label="Bỏ chọn khách"><X className="w-4 h-4" /></button>
               </div>
             ) : (
-              <div className="space-y-1.5 relative">
-                <div className="relative flex items-center">
-                  <Search className="w-4 h-4 text-gray-400 absolute left-3 pointer-events-none" />
-                  <input
-                    value={phone}
-                    inputMode="tel"
-                    maxLength={11}
-                    placeholder="SĐT khách (tự động nhận diện)"
-                    aria-label="Số điện thoại khách"
-                    onChange={(event) => {
-                      const val = digits(event.target.value);
-                      setPhone(val);
-                      if (val.length < 10) setPhoneMessage('');
-                    }}
-                    onFocus={() => {
-                      if (customerSuggestions.length > 0) setShowSuggestions(true);
-                    }}
-                    className="input-field py-2 pl-9 pr-9 font-mono w-full"
-                  />
-                  {searchingCustomer && (
-                    <span className="absolute right-3 text-primary-500 pointer-events-none">
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    </span>
-                  )}
-                  {!searchingCustomer && phone && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPhone('');
-                        setPhoneMessage('');
-                        setCustomerSuggestions([]);
-                        setShowSuggestions(false);
-                      }}
-                      className="absolute right-3 text-gray-400 hover:text-gray-600"
-                      aria-label="Xóa số điện thoại"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
+              <div className="space-y-1.5 relative" onFocus={() => { if (customerSuggestions.length > 0) setShowSuggestions(true); }}>
+                <SearchBox value={phone} size="sm" pending={searchingCustomer}
+                  onChange={(value) => { setPhone(value); setPhoneMessage(''); }} onSubmit={() => {}}
+                  onClear={() => { setPhone(''); setPhoneMessage(''); setCustomerSuggestions([]); setShowSuggestions(false); }}
+                  placeholder="Tìm khách theo SĐT, tên, mã khách…" ariaLabel="Tìm khách hàng" />
 
                 {showSuggestions && customerSuggestions.length > 0 && (
                   <div className="absolute z-30 left-0 right-0 top-10 bg-white rounded-xl shadow-lg border border-gray-100 py-1 max-h-48 overflow-y-auto">
@@ -547,8 +572,8 @@ const StaffPos = () => {
                         className="w-full text-left px-3 py-2 hover:bg-pinky-50 flex items-center justify-between text-xs transition-colors border-b border-gray-50 last:border-0"
                       >
                         <div>
-                          <p className="font-semibold text-gray-900">{item.fullName}</p>
-                          <p className="text-gray-500 font-mono">{item.phone}</p>
+                          <p className="font-semibold text-gray-900"><Highlight text={item.fullName} keyword={phone} /></p>
+                          <p className="text-gray-500 font-mono"><Highlight text={item.phone} keyword={phone} /> · <Highlight text={item.customerCode} keyword={phone} /></p>
                         </div>
                         <span className="text-primary-600 font-semibold">{item.totalPoints ?? 0} điểm</span>
                       </button>
@@ -576,7 +601,14 @@ const StaffPos = () => {
           </div>
 
           <div>
-            <h2 className="font-semibold text-gray-900 mb-2 inline-flex items-center gap-2"><ShoppingCart className="w-4 h-4 text-primary-500" /> Giỏ hàng</h2>
+            <div className="flex items-center justify-between mb-2">
+              <h2 className="font-semibold text-gray-900 inline-flex items-center gap-2"><ShoppingCart className="w-4 h-4 text-primary-500" /> Giỏ hàng</h2>
+              {cart.length > 0 && (
+                <button type="button" onClick={clearCart} className="text-xs text-gray-500 hover:text-red-600 inline-flex items-center gap-1">
+                  <Trash2 className="w-3.5 h-3.5" /> Xoá giỏ
+                </button>
+              )}
+            </div>
             {cart.length === 0 ? <p className="text-sm text-gray-500 py-6 text-center">Chọn sản phẩm hoặc quét mã vạch để thêm.</p> : (
               <ul className="divide-y divide-gray-100 max-h-72 overflow-y-auto">
                 {cart.map((item) => {
@@ -587,14 +619,10 @@ const StaffPos = () => {
                         <p className="font-medium text-gray-900 truncate">{item.productName}</p>
                         <p className="text-xs text-gray-500">{item.size} / {item.color} · <span className="font-mono">{item.sku}</span> · còn {item.stock}</p>
                       </div>
-                      <div className="flex items-center gap-1">
-                        <button type="button" onClick={() => changeQuantity(item.variantId, -1)} className="p-1 rounded-lg border border-gray-200" aria-label="Giảm"><Minus className="w-3.5 h-3.5" /></button>
-                        <span className="w-7 text-center font-semibold">{item.quantity}</span>
-                        <button type="button" onClick={() => changeQuantity(item.variantId, 1)} disabled={item.quantity >= item.stock}
-                          className="p-1 rounded-lg border border-gray-200 disabled:opacity-40" aria-label="Tăng"><Plus className="w-3.5 h-3.5" /></button>
-                      </div>
+                      <QuantityStepper value={item.quantity} min={1} max={item.stock} size="sm" label={`Số lượng ${item.sku}`}
+                        onCommit={(quantity) => setQuantity(item.variantId, quantity)} />
                       <MoneyText value={line?.lineTotal ?? item.price * item.quantity} className="w-24 text-right font-semibold" />
-                      <button type="button" onClick={() => changeQuantity(item.variantId, -item.quantity)} className="p-1 text-gray-400 hover:text-red-600" aria-label="Xóa"><Trash2 className="w-4 h-4" /></button>
+                      <button type="button" onClick={() => removeLine(item.variantId)} className="p-1 text-gray-400 hover:text-red-600" aria-label={`Bỏ ${item.sku} khỏi giỏ`}><Trash2 className="w-4 h-4" /></button>
                     </li>
                   );
                 })}
@@ -674,10 +702,10 @@ const StaffPos = () => {
       </Modal>
 
       <CustomerFormModal open={creatingCustomer} api={staffCustomerApi} initialPhone={phone} onClose={() => setCreatingCustomer(false)}
-        onSaved={(saved) => { setCreatingCustomer(false); setCustomer(saved); setPhoneMessage(''); }} />
+        onSaved={(saved) => { setCreatingCustomer(false); setCustomer(saved); setPhoneMessage(''); toast.success(`Đã thêm khách hàng ${saved.customerCode} · ${saved.fullName}`); }} />
 
       <CloseShiftModal open={closing} shift={shift} onClose={() => setClosing(false)}
-        onClosed={(closed) => { setClosing(false); setShift(null); setNotice({ type: 'success', text: `Đã đóng ca #${closed.shiftId}` }); resetSale(); }} />
+        onClosed={(closed) => { setClosing(false); setShift(null); toast.success(`Đã đóng ca #${closed.shiftId}`); resetSale(); }} />
     </div>
   );
 };

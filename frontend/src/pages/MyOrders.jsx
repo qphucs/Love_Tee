@@ -9,6 +9,8 @@ import EmptyState from '../components/shared/EmptyState';
 import ErrorState from '../components/shared/ErrorState';
 import Pagination from '../components/shared/Pagination';
 import useListParams from '../hooks/useListParams';
+import useConfirm from '../hooks/useConfirm';
+import useToast from '../hooks/useToast';
 import { INVOICE_STATUS } from '../utils/invoiceStatus';
 
 const MyOrders = () => {
@@ -16,9 +18,9 @@ const MyOrders = () => {
   const { page, size, setPage, setSize } = useListParams({});
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [cancellingId, setCancellingId] = useState(null);
   const [loadError, setLoadError] = useState('');
-  const [notice, setNotice] = useState(null); // { type: 'success' | 'error', text }
+  const confirm = useConfirm();
+  const toast = useToast();
 
   const fetchOrders = useCallback(async () => {
     try {
@@ -37,21 +39,20 @@ const MyOrders = () => {
     fetchOrders();
   }, [fetchOrders]);
 
+  /** "Huỷ đơn": the reason is typed in the confirmation box (required); the box stays open if the request fails. */
   const handleCancelOrder = async (order) => {
-    const reason = window.prompt('Vui lòng nhập lý do hủy đơn hàng:');
-    if (!reason || !reason.trim()) return;
-
-    try {
-      setCancellingId(order.invoiceId);
-      setNotice(null);
-      await invoiceApi.cancelInvoice(order.invoiceId, reason.trim());
-      await fetchOrders();
-      setNotice({ type: 'success', text: `Đã hủy đơn hàng ${order.invoiceCode}.` });
-    } catch (err) {
-      setNotice({ type: 'error', text: `Không thể hủy đơn: ${err.message}` });
-    } finally {
-      setCancellingId(null);
-    }
+    const ok = await confirm({
+      title: `Huỷ đơn hàng ${order.invoiceCode}?`,
+      message: 'Đơn đã huỷ không khôi phục được. Voucher còn hạn sẽ được trả lại.',
+      input: { label: 'Lý do huỷ', required: true, requiredMessage: 'Vui lòng nhập lý do huỷ đơn', placeholder: 'VD: Đặt nhầm size' },
+      confirmText: 'Huỷ đơn',
+      cancelText: 'Không huỷ',
+      tone: 'danger',
+      onConfirm: (reason) => invoiceApi.cancelInvoice(order.invoiceId, reason),
+    });
+    if (!ok) return;
+    toast.success(`Đã huỷ đơn hàng ${order.invoiceCode}`);
+    await fetchOrders();
   };
 
   const getStatusBadge = (status) => {
@@ -104,11 +105,6 @@ const MyOrders = () => {
         </Link>
       </div>
 
-      {notice && (
-        <div className={`mb-6 p-3 rounded-xl text-sm border ${notice.type === 'success' ? 'bg-green-50 border-green-200 text-green-700' : 'bg-red-50 border-red-200 text-red-700'}`}>
-          {notice.text}
-        </div>
-      )}
 
       <div className="space-y-6">
         {orders.map((order) => {
@@ -191,10 +187,9 @@ const MyOrders = () => {
                   {isCancellable && (
                     <button
                       onClick={() => handleCancelOrder(order)}
-                      disabled={cancellingId === order.invoiceId}
                       className="px-4 py-2 border border-red-200 text-red-600 hover:bg-red-50 text-xs font-semibold rounded-xl transition cursor-pointer disabled:opacity-50"
                     >
-                      {cancellingId === order.invoiceId ? 'Đang hủy...' : 'Hủy đơn'}
+                      Hủy đơn
                     </button>
                   )}
                 </div>

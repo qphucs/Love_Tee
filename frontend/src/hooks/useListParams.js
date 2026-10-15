@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { PAGE_SIZES } from '../components/shared/Pagination';
 
@@ -51,20 +51,6 @@ const useListParams = (defaults, { prefix = '', defaultSize = PAGE_SIZES[0] } = 
     setPage: useCallback((index) => update({ page: index + 1 }, { resetPage: false }), [update]),
     setSize: useCallback((value) => update({ size: value }), [update]),
   };
-};
-
-/** Text typed in a search box, applied to the list 350 ms after the last key. */
-export const useDebouncedSearch = (value, onApply, delay = 350) => {
-  const [text, setText] = useState(value || '');
-  useEffect(() => {
-    setText(value || '');
-  }, [value]);
-  useEffect(() => {
-    if (text.trim() === (value || '')) return undefined;
-    const timer = setTimeout(() => onApply(text.trim()), delay);
-    return () => clearTimeout(timer);
-  }, [text, value, onApply, delay]);
-  return [text, setText];
 };
 
 export default useListParams;

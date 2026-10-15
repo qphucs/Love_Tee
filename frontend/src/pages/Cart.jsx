@@ -1,6 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { Trash2, Ticket, ChevronRight, Truck, ShoppingBag, AlertCircle, X } from 'lucide-react';
+import { QuantityStepper } from '../components/ui/NumberInput';
+import useConfirm from '../hooks/useConfirm';
+import useToast from '../hooks/useToast';
 import { cartApi } from '../services/cartApi';
 import { assetUrl } from '../services/apiClient';
 import voucherApi from '../services/voucherApi';
@@ -13,7 +16,9 @@ import useCart from '../hooks/useCart';
 const Cart = () => {
   const { refreshCart } = useCart();
   const [items, setItems] = useState([]);
-  const [actionError, setActionError] = useState('');
+  const [quantitySync, setQuantitySync] = useState(0); // bumped when a quantity change fails: the steppers show the saved value again
+  const confirm = useConfirm();
+  const toast = useToast();
   const [voucherMessage, setVoucherMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState(null);
@@ -42,10 +47,10 @@ const Cart = () => {
       setAppliedVouchers(preview?.appliedVouchers || []);
       return preview;
     } catch (err) {
-      setActionError(`Không tính được tổng tiền: ${err.message}`);
+      toast.error(`Không tính được tổng tiền: ${err.message}`);
       return null;
     }
-  }, []);
+  }, [toast]);
 
   const fetchCart = useCallback(async () => {
     try {
@@ -68,58 +73,58 @@ const Cart = () => {
     fetchCart();
   }, [fetchCart]);
 
+  /** One request per settled quantity (the stepper waits 400 ms after the last key or click, or the blur). */
   const handleUpdateQuantity = async (cartItemId, newQty) => {
     if (newQty < 1) return;
     try {
       setUpdatingId(cartItemId);
-      setActionError('');
       const updatedItem = await cartApi.updateCartItem(cartItemId, newQty);
       setItems((current) => current.map((item) => (item.cartItemId === cartItemId ? updatedItem : item)));
       await refreshPreview(appliedVouchers.map((v) => v.code));
       refreshCart();
-    } catch (err) {
-      setActionError(`Không thể cập nhật số lượng: ${err.message}`);
+    } catch {
+      // apiClient showed the reason (e.g. not enough stock); the stepper goes back to the saved quantity
+      setQuantitySync((key) => key + 1);
     } finally {
       setUpdatingId(null);
     }
   };
 
-  const handleRemoveItem = async (cartItemId) => {
-    if (!window.confirm('Bạn có chắc muốn xóa sản phẩm này khỏi giỏ hàng?')) return;
-    try {
-      setUpdatingId(cartItemId);
-      setActionError('');
-      await cartApi.removeCartItem(cartItemId);
-      const remaining = items.filter((item) => item.cartItemId !== cartItemId);
-      setItems(remaining);
-      if (remaining.length && remaining.every((item) => item.available !== false)) {
-        await refreshPreview(appliedVouchers.map((v) => v.code));
-      }
-      refreshCart();
-    } catch (err) {
-      setActionError(`Không thể xóa sản phẩm: ${err.message}`);
-    } finally {
-      setUpdatingId(null);
+  const handleRemoveItem = async (item) => {
+    const ok = await confirm({
+      title: 'Xoá sản phẩm khỏi giỏ?',
+      message: `${item.productName}${item.size || item.color ? ` (${[item.color, item.size].filter(Boolean).join(' / ')})` : ''} × ${item.quantity} sẽ bị xoá khỏi giỏ hàng.`,
+      confirmText: 'Xoá khỏi giỏ',
+      tone: 'danger',
+      onConfirm: () => cartApi.removeCartItem(item.cartItemId),
+    });
+    if (!ok) return;
+    const remaining = items.filter((current) => current.cartItemId !== item.cartItemId);
+    setItems(remaining);
+    toast.success(`Đã xoá ${item.productName} khỏi giỏ hàng`);
+    if (remaining.length && remaining.every((current) => current.available !== false)) {
+      await refreshPreview(appliedVouchers.map((v) => v.code));
     }
+    refreshCart();
   };
 
   const handleClearCart = async () => {
-    if (!window.confirm('Bạn có chắc muốn xóa toàn bộ giỏ hàng?')) return;
-    try {
-      setLoading(true);
-      setActionError('');
-      await cartApi.clearCart();
-      setItems([]);
-      setSubtotal(0);
-      setDiscount(0);
-      setGrandTotal(0);
-      setAppliedVouchers([]);
-      refreshCart();
-    } catch (err) {
-      setActionError(`Không thể làm rỗng giỏ hàng: ${err.message}`);
-    } finally {
-      setLoading(false);
-    }
+    const units = items.reduce((sum, item) => sum + item.quantity, 0);
+    const ok = await confirm({
+      title: 'Xoá toàn bộ giỏ hàng?',
+      message: `${items.length} sản phẩm (${units} cái) sẽ bị xoá khỏi giỏ. Voucher đã áp dụng cũng được gỡ.`,
+      confirmText: 'Xoá giỏ hàng',
+      tone: 'danger',
+      onConfirm: () => cartApi.clearCart(),
+    });
+    if (!ok) return;
+    setItems([]);
+    setSubtotal(0);
+    setDiscount(0);
+    setGrandTotal(0);
+    setAppliedVouchers([]);
+    toast.success('Đã xoá toàn bộ giỏ hàng');
+    refreshCart();
   };
 
   /** Checks the code first (exact reason from the backend), then re-prices with every applied code. */
@@ -263,11 +268,6 @@ const Cart = () => {
 
       <div className="flex flex-col lg:flex-row gap-8">
         <div className="flex-1 space-y-6">
-          {actionError && (
-            <div className="bg-red-50 border border-red-100 text-red-700 text-sm p-3 rounded-xl flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" /> {actionError}
-            </div>
-          )}
           {/* Free Ship Progress */}
           <div className="bg-green-50 border border-green-100 p-4 rounded-2xl flex items-center gap-4">
             <div className="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center text-green-600 flex-shrink-0">
@@ -358,32 +358,16 @@ const Cart = () => {
                         </div>
 
                         <div className="flex items-center justify-between">
-                          <div className="flex items-center border border-gray-200 rounded-lg overflow-hidden bg-white">
-                            <button
-                              onClick={() => handleUpdateQuantity(item.cartItemId, item.quantity - 1)}
-                              disabled={updatingId === item.cartItemId || item.quantity <= 1}
-                              className="w-8 h-8 flex items-center justify-center text-gray-500 hover:bg-gray-50 hover:text-pink-600 transition-colors disabled:opacity-40"
-                            >
-                              -
-                            </button>
-                            <span className="w-10 text-center text-sm font-semibold text-gray-900">
-                              {item.quantity}
-                            </span>
-                            <button
-                              onClick={() => handleUpdateQuantity(item.cartItemId, item.quantity + 1)}
-                              disabled={updatingId === item.cartItemId}
-                              className="w-8 h-8 flex items-center justify-center text-gray-500 hover:bg-gray-50 hover:text-pink-600 transition-colors"
-                            >
-                              +
-                            </button>
-                          </div>
+                          <QuantityStepper key={`${item.cartItemId}-${quantitySync}`} value={item.quantity} min={1} max={999}
+                            disabled={item.available === false} label={`Số lượng ${item.productName}`}
+                            onCommit={(quantity) => handleUpdateQuantity(item.cartItemId, quantity)} />
 
                           <div className="flex items-center gap-4">
                             <span className="text-sm font-semibold text-pink-600">
                               {formatCurrency(item.lineTotal)}
                             </span>
                             <button
-                              onClick={() => handleRemoveItem(item.cartItemId)}
+                              onClick={() => handleRemoveItem(item)}
                               disabled={updatingId === item.cartItemId}
                               className="text-gray-400 hover:text-red-500 transition-colors p-1"
                               title="Xóa sản phẩm"

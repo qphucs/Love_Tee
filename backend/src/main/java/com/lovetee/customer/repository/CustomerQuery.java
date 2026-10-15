@@ -1,5 +1,6 @@
 package com.lovetee.customer.repository;
 
+import com.lovetee.common.search.KeywordSearch;
 import com.lovetee.customer.dto.CustomerDtos.CustomerInvoice;
 import com.lovetee.customer.dto.CustomerDtos.CustomerSummary;
 import lombok.RequiredArgsConstructor;
@@ -113,8 +114,8 @@ public class CustomerQuery {
     private static String where(Criteria criteria) {
         StringBuilder where = new StringBuilder();
         if (criteria.keyword() != null && !criteria.keyword().isBlank()) {
-            where.append("  AND (c.customer_code LIKE :keyword OR c.full_name LIKE :keyword OR c.phone LIKE :keyword")
-                    .append(" OR c.email LIKE :keyword)\n");
+            where.append("  AND ").append(KeywordSearch.sqlAnyContains("keyword", "c.customer_code", "c.full_name", "c.phone", "c.email"))
+                    .append('\n');
         }
         if ("active".equalsIgnoreCase(criteria.status()) || "blocked".equalsIgnoreCase(criteria.status())) {
             where.append("  AND c.status = :status\n");
@@ -142,8 +143,7 @@ public class CustomerQuery {
     private static MapSqlParameterSource params(Criteria criteria) {
         MapSqlParameterSource params = new MapSqlParameterSource("scopeStoreId", criteria.scopeStoreId());
         if (criteria.keyword() != null && !criteria.keyword().isBlank()) {
-            String escaped = criteria.keyword().trim().replace("[", "[[]").replace("%", "[%]").replace("_", "[_]");
-            params.addValue("keyword", "%" + escaped + "%");
+            params.addValue("keyword", KeywordSearch.pattern(criteria.keyword()));
         }
         if (criteria.status() != null) {
             params.addValue("status", criteria.status().trim().toLowerCase(Locale.ROOT));

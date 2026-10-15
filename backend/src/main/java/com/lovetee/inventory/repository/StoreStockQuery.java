@@ -1,5 +1,6 @@
 package com.lovetee.inventory.repository;
 
+import com.lovetee.common.search.KeywordSearch;
 import com.lovetee.inventory.dto.StockDtos.StockCounts;
 import com.lovetee.inventory.dto.StockDtos.StockRow;
 import lombok.RequiredArgsConstructor;
@@ -109,8 +110,8 @@ public class StoreStockQuery {
             where.append("  AND v.is_active = 1 AND p.is_active = 1\n");
         }
         if (criteria.keyword() != null && !criteria.keyword().isBlank()) {
-            where.append("  AND (p.product_name LIKE :keyword OR p.product_code LIKE :keyword OR v.sku LIKE :keyword")
-                    .append(" OR v.barcode LIKE :keyword)\n");
+            where.append("  AND ").append(KeywordSearch.sqlAnyContains("keyword", "p.product_code", "v.sku", "p.product_name", "v.barcode"))
+                    .append('\n');
         }
         if (criteria.categoryIds() != null) {
             where.append("  AND p.category_id IN (:categoryIds)\n");
@@ -154,7 +155,6 @@ public class StoreStockQuery {
 
     /** %keyword% with the LIKE wildcards typed by the user taken literally. */
     public static String likePattern(String keyword) {
-        String escaped = keyword.trim().replace("[", "[[]").replace("%", "[%]").replace("_", "[_]");
-        return "%" + escaped + "%";
+        return KeywordSearch.pattern(keyword);
     }
 }

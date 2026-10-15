@@ -10,6 +10,8 @@ import ErrorState from '../components/shared/ErrorState';
 import EmptyState from '../components/shared/EmptyState';
 import useAuth from '../hooks/useAuth';
 import useCart from '../hooks/useCart';
+import useToast from '../hooks/useToast';
+import { CHECK_FIELDS_MESSAGE } from '../services/apiClient';
 
 const PHONE_PATTERN = /^0\d{9}$/;
 
@@ -17,6 +19,7 @@ const Checkout = () => {
   const location = useLocation();
   const { user } = useAuth();
   const { refreshCart } = useCart();
+  const toast = useToast();
   // Vouchers the customer applied on the cart page.
   const [voucherCodes] = useState(() => location.state?.voucherCodes || []);
 
@@ -71,10 +74,12 @@ const Checkout = () => {
   const handlePlaceOrder = async () => {
     if (!recipientName.trim() || !phone.trim() || !address.trim()) {
       setSubmitError('Vui lòng điền đầy đủ họ tên, số điện thoại và địa chỉ giao hàng.');
+      toast.error(CHECK_FIELDS_MESSAGE);
       return;
     }
     if (!PHONE_PATTERN.test(phone.trim())) {
       setSubmitError('Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0.');
+      toast.error(CHECK_FIELDS_MESSAGE);
       return;
     }
 
@@ -91,6 +96,7 @@ const Checkout = () => {
         voucherCodes: appliedVouchers.map((voucher) => voucher.code),
       });
       setOrderData(invoice);
+      toast.success(`Đặt hàng thành công ${invoice.invoiceCode}`);
       refreshCart(); // the backend empties the cart after creating the invoice
     } catch (err) {
       setSubmitError(`Không thể tạo đơn hàng: ${err.message}`);

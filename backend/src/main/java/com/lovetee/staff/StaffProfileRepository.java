@@ -48,11 +48,9 @@ public interface StaffProfileRepository extends JpaRepository<StaffProfile, Inte
     @Query("SELECT s FROM StaffProfile s " +
            "LEFT JOIN FETCH s.account a " +
            "LEFT JOIN FETCH s.store st " +
-           "WHERE (:keyword IS NULL OR TRIM(:keyword) = '' OR " +
-           "   LOWER(s.staffCode) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
-           "   LOWER(s.fullName) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
-           "   LOWER(s.phone) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
-           "   LOWER(a.email) LIKE LOWER(CONCAT('%', :keyword, '%'))) " +
+           "WHERE (:keyword IS NULL OR ci_ai(s.staffCode) LIKE :keyword " +
+           "   OR ci_ai(s.fullName) LIKE :keyword OR s.phone LIKE :keyword " +
+           "   OR ci_ai(a.email) LIKE :keyword OR ci_ai(st.storeName) LIKE :keyword) " +
            "AND (:isActive IS NULL OR s.isActive = :isActive) " +
            "AND (:positionName IS NULL OR TRIM(:positionName) = '' OR s.positionName = :positionName) " +
            "AND (:storeId IS NULL OR st.storeId = :storeId)")
@@ -67,11 +65,9 @@ public interface StaffProfileRepository extends JpaRepository<StaffProfile, Inte
     @Query("SELECT s FROM StaffProfile s " +
            "LEFT JOIN FETCH s.account a " +
            "LEFT JOIN FETCH s.store st " +
-           "WHERE (:keyword IS NULL OR TRIM(:keyword) = '' OR " +
-           "   LOWER(s.staffCode) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
-           "   LOWER(s.fullName) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
-           "   LOWER(s.phone) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
-           "   LOWER(a.email) LIKE LOWER(CONCAT('%', :keyword, '%'))) " +
+           "WHERE (:keyword IS NULL OR ci_ai(s.staffCode) LIKE :keyword " +
+           "   OR ci_ai(s.fullName) LIKE :keyword OR s.phone LIKE :keyword " +
+           "   OR ci_ai(a.email) LIKE :keyword OR ci_ai(st.storeName) LIKE :keyword) " +
            "AND (:isActive IS NULL OR s.isActive = :isActive) " +
            "AND (:positionName IS NULL OR TRIM(:positionName) = '' OR s.positionName = :positionName) " +
            "AND (:storeId IS NULL OR st.storeId = :storeId) " +

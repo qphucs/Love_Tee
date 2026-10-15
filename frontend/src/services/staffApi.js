@@ -17,7 +17,7 @@ export const staffApi = {
   getStatistics: () => apiClient.get('/admin/staff/statistics'),
 
   // 2. Danh sách nhân viên + phân trang + tìm kiếm/lọc
-  getStaffList: (params) => apiClient.get('/admin/staff', { params }),
+  getStaffList: (params, options) => apiClient.get('/admin/staff', { params, ...options }),
 
   // 3. Chi tiết nhân viên: { staff, sales, openShift }
   getStaffById: (id) => apiClient.get(`/admin/staff/${id}`),

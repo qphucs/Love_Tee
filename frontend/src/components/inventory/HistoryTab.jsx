@@ -1,60 +1,42 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Search } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { History } from 'lucide-react';
 import Loading from '../shared/Loading';
 import ErrorState from '../shared/ErrorState';
 import Pagination from '../shared/Pagination';
 import MovementTable, { MOVEMENT_TYPES } from './MovementTable';
 import { DocumentDetailModal } from './DocumentsTab';
 import { inventoryApi } from '../../services/storeApi';
-import useListParams, { useDebouncedSearch } from '../../hooks/useListParams';
+import useListQuery from '../../hooks/useListQuery';
+import SearchBox from '../shared/SearchBox';
+import NoResults from '../shared/NoResults';
 
 /**
  * "Lịch sử": every stock movement, newest first. Filters: SKU / product / document code, type (with "Ngừng kinh
  * doanh"), date range and the person; the store comes from the board (admin: one store or all of them).
  */
 const HistoryTab = ({ storeId, showStore, reloadKey }) => {
-  const { params, page, size, setParams, setPage, setSize } = useListParams({ keyword: '', type: '', from: '', to: '', actor: '' }, { prefix: 'his' });
-  const applyKeyword = useCallback((keyword) => setParams({ keyword }), [setParams]);
-  const [keywordInput, setKeywordInput] = useDebouncedSearch(params.keyword, applyKeyword);
+  const movementList = useListQuery({
+    defaults: { type: '', from: '', to: '', actor: '' },
+    prefix: 'his',
+    deps: [storeId, reloadKey],
+    fetcher: ({ keyword: listKeyword, type, from, to, actor, page, size }, options) => inventoryApi.searchMovements({
+      storeId, keyword: listKeyword, type, fromDate: from, toDate: to, actorId: actor, page, size,
+    }, options),
+  });
+  const { params, setParams, setPage, setSize, result, loading, error, keyword, reload: load } = movementList;
   const [actors, setActors] = useState([]);
-  const [result, setResult] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
   const [openDocument, setOpenDocument] = useState(null);
-  const counter = useRef(0);
 
   useEffect(() => {
     inventoryApi.getActors(storeId).then(setActors).catch(() => setActors([]));
   }, [storeId]);
 
-  const load = useCallback(async () => {
-    const requestId = ++counter.current;
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await inventoryApi.searchMovements({ storeId, keyword: params.keyword, type: params.type, fromDate: params.from,
-        toDate: params.to, actorId: params.actor, page, size });
-      if (requestId === counter.current) setResult(data);
-    } catch (err) {
-      if (requestId === counter.current) setError(err);
-    } finally {
-      if (requestId === counter.current) setLoading(false);
-    }
-  }, [storeId, params, page, size]);
-
-  useEffect(() => {
-    load();
-  }, [load, reloadKey]);
 
   const items = result?.items || [];
   return (
     <div className="space-y-4">
       <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col xl:flex-row gap-3 xl:items-center">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input type="search" value={keywordInput} onChange={(event) => setKeywordInput(event.target.value)} placeholder="SKU, mã SP, tên, mã phiếu, mã hoá đơn"
-            aria-label="Tìm trong lịch sử kho" className="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-100 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-200" />
-        </div>
+        <SearchBox {...movementList.search} className="flex-1" placeholder="Tìm theo SKU, mã SP, tên, mã phiếu, mã hoá đơn…" ariaLabel="Tìm trong lịch sử kho" />
         <select value={params.type} onChange={(event) => setParams({ type: event.target.value })} aria-label="Loại biến động" className="px-3 py-2 border border-gray-200 rounded-xl bg-white text-sm">
           <option value="">Mọi loại</option>
           {MOVEMENT_TYPES.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
@@ -75,10 +57,10 @@ const HistoryTab = ({ storeId, showStore, reloadKey }) => {
         {loading && !result ? <Loading text="Đang tải lịch sử kho..." /> : error ? (
           <div className="p-4"><ErrorState title="Không tải được lịch sử kho" message={error.message} onRetry={load} /></div>
         ) : items.length === 0 ? (
-          <p className="text-sm text-gray-500 text-center py-16">Không có biến động nào khớp bộ lọc.</p>
+          <NoResults keyword={keyword} emptyText="Không có biến động nào khớp bộ lọc" icon={History} onClear={movementList.search.onClear} />
         ) : (
           <div className={loading ? 'opacity-60' : ''}>
-            <MovementTable rows={items} showStore={showStore} showProduct onOpenDocument={setOpenDocument} />
+            <MovementTable rows={items} showStore={showStore} showProduct onOpenDocument={setOpenDocument} keyword={keyword} />
           </div>
         )}
         {result && !error && (

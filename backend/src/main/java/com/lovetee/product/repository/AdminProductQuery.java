@@ -1,5 +1,6 @@
 package com.lovetee.product.repository;
 
+import com.lovetee.common.search.KeywordSearch;
 import com.lovetee.product.dto.admin.AdminProductDtos.ProductSaleRow;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -113,9 +114,10 @@ public class AdminProductQuery {
     private static String where(Criteria criteria) {
         StringBuilder where = new StringBuilder();
         if (criteria.keyword() != null && !criteria.keyword().isBlank()) {
-            where.append("  AND (p.product_name LIKE :keyword OR p.slug LIKE :keyword OR p.product_code LIKE :keyword")
-                    .append(" OR EXISTS (SELECT 1 FROM product_variants kv WHERE kv.product_id = p.product_id")
-                    .append(" AND (kv.sku LIKE :keyword OR kv.barcode LIKE :keyword)))\n");
+            // product code, name, slug, or the SKU / barcode of one of its variants (no case, no marks)
+            where.append("  AND (").append(KeywordSearch.sqlAnyContains("keyword", "p.product_code", "p.product_name", "p.slug"))
+                    .append(" OR EXISTS (SELECT 1 FROM product_variants kv WHERE kv.product_id = p.product_id AND ")
+                    .append(KeywordSearch.sqlAnyContains("keyword", "kv.sku", "kv.barcode")).append("))\n");
         }
         if (criteria.categoryIds() != null) {
             where.append("  AND p.category_id IN (:categoryIds)\n");
@@ -156,8 +158,7 @@ public class AdminProductQuery {
     private static MapSqlParameterSource params(Criteria criteria) {
         MapSqlParameterSource params = new MapSqlParameterSource();
         if (criteria.keyword() != null && !criteria.keyword().isBlank()) {
-            String escaped = criteria.keyword().trim().replace("[", "[[]").replace("%", "[%]").replace("_", "[_]");
-            params.addValue("keyword", "%" + escaped + "%");
+            params.addValue("keyword", KeywordSearch.pattern(criteria.keyword()));
         }
         if (criteria.categoryIds() != null) {
             params.addValue("categoryIds", criteria.categoryIds().isEmpty() ? List.of(-1) : criteria.categoryIds());

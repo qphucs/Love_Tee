@@ -22,6 +22,8 @@ public class AdminInvoiceSummaryResponse {
     private String storeName;
     private String customerName;
     private String customerPhone;
+    /** CUS000123 when the invoice belongs to a customer profile. */
+    private String customerCode;
     private Integer itemCount;
     /** true when at least one line comes from a custom request. */
     private Boolean hasCustomItems;

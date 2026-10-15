@@ -49,11 +49,12 @@ public class StoreInvoiceV2Controller {
     }
 
     /**
-     * keyword: invoice code; customerPhone: buyer or receiver phone; status, paymentStatus, channel (online | pos);
+     * keyword: invoice code, buyer / receiver name or phone, customer code (no case, no marks); customerPhone: buyer or
+     * receiver phone; status, paymentStatus, channel (online | pos);
      * storeId (admin); fromDate / toDate (yyyy-MM-dd); sort: createdAt (default, desc) | grandTotal | code.
      */
     @Operation(summary = "Danh sách hoá đơn",
-            description = "Một đường dẫn cho nhân viên và admin. status, paymentStatus, channel (online | pos), storeId (admin), fromDate, toDate; sort: createdAt | grandTotal | code. v1: GET /admin/invoices, /staff/invoices")
+            description = "Một đường dẫn cho nhân viên và admin. keyword: mã đơn, tên hoặc SĐT người mua/nhận, mã khách (không phân biệt hoa thường, không dấu). status, paymentStatus, channel (online | pos), storeId (admin), fromDate, toDate; sort: createdAt | grandTotal | code. v1: GET /admin/invoices, /staff/invoices")
     @GetMapping
     public V2Page<AdminInvoiceSummaryResponse> list(@RequestParam(required = false) String keyword,
                                                     @RequestParam(required = false) String customerPhone,

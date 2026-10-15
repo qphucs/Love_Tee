@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
+import UnsavedChangesGuard from '../components/feedback/UnsavedChangesGuard';
 import AdminSidebar from './AdminSidebar';
 import { Home, Menu } from 'lucide-react';
 import { adminPageTitle } from './adminMenu';
@@ -48,6 +49,7 @@ const AdminLayout = () => {
           </div>
         </header>
         <main className="flex-1 overflow-x-hidden overflow-y-auto bg-gray-50 p-4 sm:p-6">
+          <UnsavedChangesGuard />
           <Outlet />
         </main>
       </div>

@@ -7,6 +7,7 @@ import ErrorState from '../components/shared/ErrorState';
 import EmptyState from '../components/shared/EmptyState';
 import Pagination, { PAGE_SIZES } from '../components/shared/Pagination';
 import { formatDate, formatDateTime } from '../utils/formatDate';
+import toast from '../components/feedback/toastStore';
 
 const TABS = [
   { key: 'available', label: 'Có thể dùng' },
@@ -28,6 +29,7 @@ const VoucherCard = ({ voucher, tab }) => {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(voucher.code);
+      toast.success(`Đã sao chép mã ${voucher.code}`);
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {

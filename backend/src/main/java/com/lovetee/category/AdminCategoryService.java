@@ -1,5 +1,6 @@
 package com.lovetee.category;
 
+import com.lovetee.common.search.KeywordSearch;
 import com.lovetee.category.dto.CategoryDetailResponse;
 import com.lovetee.category.dto.CategoryResponse;
 import com.lovetee.category.dto.CategoryUpsertRequest;
@@ -43,10 +44,8 @@ public class AdminCategoryService {
         Specification<Category> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (keyword != null && !keyword.isBlank()) {
-                String pattern = "%" + keyword.trim().toLowerCase(Locale.ROOT) + "%";
-                predicates.add(cb.or(cb.like(cb.lower(root.get("categoryName")), pattern),
-                        cb.like(cb.lower(root.get("slug")), pattern),
-                        cb.like(cb.lower(root.get("categoryCode")), pattern)));
+                predicates.add(KeywordSearch.anyContains(cb, keyword,
+                        root.get("categoryCode"), root.get("categoryName"), root.get("slug")));
             }
             if ("active".equalsIgnoreCase(status)) {
                 predicates.add(cb.isTrue(root.get("isActive")));

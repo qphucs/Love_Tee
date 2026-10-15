@@ -1,5 +1,6 @@
 package com.lovetee.custom.service;
 
+import com.lovetee.common.search.KeywordSearch;
 import com.lovetee.checkout.entity.Invoice;
 import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ForbiddenException;
@@ -186,22 +187,20 @@ public class AdminCustomRequestService {
                 predicates.add(cb.lessThan(root.get("createdAt"), criteria.toDate().plusDays(1).atStartOfDay()));
             }
             if (criteria.keyword() != null && !criteria.keyword().isBlank()) {
-                String pattern = "%" + criteria.keyword().trim().toLowerCase(Locale.ROOT) + "%";
+                String keyword = criteria.keyword();
                 Subquery<Long> customers = query.subquery(Long.class);
                 Root<CustomerProfile> customer = customers.from(CustomerProfile.class);
-                customers.select(customer.get("customerId")).where(cb.or(
-                        cb.like(cb.lower(customer.get("fullName")), pattern),
-                        cb.like(customer.get("phone"), pattern),
-                        cb.like(cb.lower(customer.get("email")), pattern)));
+                customers.select(customer.get("customerId")).where(KeywordSearch.anyContains(cb, keyword,
+                        customer.get("fullName"), customer.get("phone"), customer.get("email"), customer.get("customerCode")));
                 Subquery<Integer> couples = query.subquery(Integer.class);
                 Root<Couple> couple = couples.from(Couple.class);
-                couples.select(couple.get("coupleId")).where(cb.like(cb.lower(couple.get("coupleName")), pattern));
+                couples.select(couple.get("coupleId")).where(KeywordSearch.anyContains(cb, keyword, couple.get("coupleName")));
                 Subquery<Long> products = query.subquery(Long.class);
                 Root<Product> product = products.from(Product.class);
-                products.select(product.get("productId")).where(cb.like(cb.lower(product.get("productName")), pattern));
+                products.select(product.get("productId")).where(KeywordSearch.anyContains(cb, keyword, product.get("productName")));
 
                 predicates.add(cb.or(
-                        cb.like(cb.lower(root.get("requestCode")), pattern),
+                        KeywordSearch.anyContains(cb, keyword, root.get("requestCode")),
                         root.get("customerId").in(customers),
                         root.get("coupleId").in(couples),
                         root.get("productId").in(products)));

@@ -2,7 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Loader2, Paintbrush, Printer, X } from 'lucide-react';
 import Modal from '../ui/Modal';
-import Notice from '../admin/Notice';
+import useConfirm from '../../hooks/useConfirm';
+import useToast from '../../hooks/useToast';
+import useUnsavedChanges from '../../hooks/useUnsavedChanges';
+import { formatCurrency } from '../../utils/formatCurrency';
 import Loading from '../shared/Loading';
 import ErrorState from '../shared/ErrorState';
 import MoneyText from '../shared/MoneyText';
@@ -27,17 +30,22 @@ const STATUS_HINTS = {
 /**
  * Invoice detail drawer: buyer / receiver, lines, vouchers, payments, the next statuses allowed for the signed-in
  * account (the backend decides: staff never get the refund button) and the timeline. POS invoices can be reprinted.
+ * Every status change goes through a confirmation box naming the old and the new status; cancelling asks for the
+ * reason inside the box, refunding names the amount. "Đang giao" keeps its small form (carrier and tracking code).
  */
 const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = false }) => {
   const [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [target, setTarget] = useState(null); // StatusOption
+  const [target, setTarget] = useState(null); // StatusOption that needs the shipment form
   const [form, setForm] = useState({ note: '', carrierName: '', trackingCode: '' });
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState(null);
   const [printing, setPrinting] = useState(false);
+  const confirm = useConfirm();
+  const toast = useToast();
+  const { guardClose, release } = useUnsavedChanges(Boolean(target) && Boolean(form.note || form.carrierName || form.trackingCode));
+  const closeShipment = guardClose(() => setTarget(null));
   const { print: printReceipt, status: printStatus, reset: resetPrint, direct: printDirect } = useReceiptPrinter();
 
   const load = useCallback(async () => {
@@ -64,44 +72,85 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
     return () => document.removeEventListener('keydown', handleKey);
   }, [onClose, target, printing]);
 
-  const openChange = (option) => {
-    setTarget(option);
-    setForm({ note: '', carrierName: '', trackingCode: '' });
-    setFormError('');
-    setNotice(null);
+  /** Sends the change; on 409 / 403 (stock shortage, changed meanwhile, no permission) the current state is reloaded. */
+  const sendChange = async (body) => {
+    try {
+      const updated = await api.updateStatus(invoiceId, body);
+      setDetail(updated);
+      onChanged();
+      return updated;
+    } catch (err) {
+      if (err.status === 409 || err.status === 403) {
+        load();
+        onChanged();
+      }
+      throw err;
+    }
   };
 
-  const submitChange = async () => {
-    if (target.needsReason && !form.note.trim()) {
-      setFormError(target.code === 'refunded' ? 'Vui lòng nhập lý do hoàn tiền' : 'Vui lòng nhập lý do hủy đơn');
+  const successText = (option) => {
+    const code = detail.invoice.invoiceCode;
+    if (option.code === 'cancelled') return `Đã huỷ đơn ${code}`;
+    if (option.code === 'refunded') return `Đã hoàn tiền đơn ${code}`;
+    return `Đã chuyển đơn ${code} sang "${option.label}"`;
+  };
+
+  const openChange = async (option) => {
+    if (option.needsShipment) {
+      setTarget(option);
+      setForm({ note: '', carrierName: '', trackingCode: '' });
+      setFormError('');
       return;
     }
-    if (target.needsShipment && (!form.carrierName.trim() || !form.trackingCode.trim())) {
+    const current = detail.invoice;
+    const from = INVOICE_STATUS[current.invoiceStatus]?.label || current.invoiceStatus;
+    const cancelling = option.code === 'cancelled';
+    const refunding = option.code === 'refunded';
+    const paid = (detail.payments || []).filter((payment) => payment.status === 'success')
+      .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+    const ok = await confirm({
+      title: cancelling ? `Huỷ đơn ${current.invoiceCode}?` : refunding ? `Hoàn tiền đơn ${current.invoiceCode}?`
+        : `Chuyển đơn ${current.invoiceCode} sang "${option.label}"?`,
+      message: refunding
+        ? `Hoàn ${formatCurrency(paid || current.grandTotal)} cho khách. Trạng thái: ${from} → ${option.label}.`
+        : `Trạng thái: ${from} → ${option.label}.`,
+      details: [
+        STATUS_HINTS[option.code],
+        cancelling && 'Đơn đã xác nhận sẽ được hoàn kho; voucher còn hạn được trả lại cho khách.',
+        option.code === 'completed' && current.paymentMethod === 'cod' && 'Đơn COD sẽ được ghi nhận là đã thanh toán.',
+      ].filter(Boolean),
+      input: option.needsReason
+        ? { label: cancelling ? 'Lý do huỷ' : 'Lý do hoàn tiền', required: true,
+          requiredMessage: cancelling ? 'Vui lòng nhập lý do huỷ đơn' : 'Vui lòng nhập lý do hoàn tiền' }
+        : { label: 'Ghi chú (không bắt buộc)' },
+      confirmText: cancelling ? 'Huỷ đơn' : refunding ? 'Hoàn tiền' : `Chuyển sang "${option.label}"`,
+      cancelText: cancelling ? 'Không huỷ' : 'Đóng',
+      tone: cancelling || refunding ? 'danger' : 'default',
+      onConfirm: (note) => sendChange({ status: option.code, note: note || null, carrierName: null, trackingCode: null }),
+    });
+    if (ok !== false) toast.success(successText(option));
+  };
+
+  /** "Đang giao": carrier and tracking code are required; the form itself is the confirmation. */
+  const submitShipment = async () => {
+    if (!form.carrierName.trim() || !form.trackingCode.trim()) {
       setFormError('Vui lòng nhập đơn vị vận chuyển và mã vận đơn');
       return;
     }
     setSaving(true);
     try {
-      const updated = await api.updateStatus(invoiceId, {
+      await sendChange({
         status: target.code,
         note: form.note.trim() || null,
-        carrierName: target.needsShipment ? form.carrierName.trim() : null,
-        trackingCode: target.needsShipment ? form.trackingCode.trim() : null,
+        carrierName: form.carrierName.trim(),
+        trackingCode: form.trackingCode.trim(),
       });
-      setDetail(updated);
+      toast.success(successText(target));
+      release();
       setTarget(null);
-      setNotice({ type: 'success', text: `Đã chuyển sang "${target.label}".` });
-      onChanged();
     } catch (err) {
-      if (err.status === 409 || err.status === 403) {
-        // stock shortage, the invoice changed meanwhile, or no permission: show it and the current state
-        setTarget(null);
-        setNotice({ type: 'error', text: err.message });
-        load();
-        onChanged();
-      } else {
-        setFormError(err.message);
-      }
+      if (err.status === 409 || err.status === 403) setTarget(null);
+      else setFormError(err.message);
     } finally {
       setSaving(false);
     }
@@ -110,7 +159,6 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
   const invoice = detail?.invoice;
   const isPos = invoice?.invoiceChannel === 'pos';
   const customRequestIds = invoice ? [...new Set(invoice.items.map((item) => item.customRequestId).filter(Boolean))] : [];
-  const danger = target?.code === 'cancelled' || target?.code === 'refunded';
 
   return (
     <div className="fixed inset-0 z-40 flex justify-end">
@@ -131,8 +179,6 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
             <ErrorState title="Không tải được hóa đơn" message={error.message} onRetry={load} />
           ) : invoice && (
             <>
-              <Notice notice={notice} onClose={() => setNotice(null)} />
-
               <div className="flex flex-wrap gap-2">
                 {detail.allowedNextStatuses.map((option) => (
                   <button key={option.code} type="button" onClick={() => openChange(option)}
@@ -252,7 +298,7 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
                           <p className="font-medium text-gray-900">{PAYMENT_METHOD_LABELS[payment.method] || payment.method}</p>
                           <p className="text-xs text-gray-500">
                             {PAYMENT_TX_STATUS[payment.status] || payment.status}{payment.paidAt ? ` · ${formatDateTime(payment.paidAt)}` : ''}
-                            {payment.cashGiven != null && ` · khách đưa ${Number(payment.cashGiven).toLocaleString('vi-VN')} ₫, thừa ${Number(payment.changeAmount).toLocaleString('vi-VN')} ₫`}
+                            {payment.cashGiven != null && ` · khách đưa ${formatCurrency(payment.cashGiven)}, thừa ${formatCurrency(payment.changeAmount)}`}
                           </p>
                           {payment.note && <p className="text-xs text-gray-500">{payment.note}</p>}
                         </div>
@@ -274,28 +320,24 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
 
       <Modal
         open={Boolean(target)}
-        title={target?.code === 'cancelled' ? `Hủy đơn ${invoice?.invoiceCode || ''}` : target?.code === 'refunded'
-          ? `Hoàn tiền ${invoice?.invoiceCode || ''}` : `Chuyển sang "${target?.label || ''}"`}
+        title={`Chuyển đơn ${invoice?.invoiceCode || ''} sang "${target?.label || ''}"`}
         size="sm"
-        onClose={() => setTarget(null)}
+        onClose={closeShipment}
         closeDisabled={saving}
         footer={(
           <>
-            <button type="button" onClick={() => setTarget(null)} disabled={saving} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Đóng</button>
-            <button type="button" onClick={submitChange} disabled={saving}
-              className={`px-4 py-2 rounded-xl text-white text-sm font-medium inline-flex items-center gap-2 disabled:opacity-60 ${danger ? 'bg-red-600 hover:bg-red-700' : 'bg-primary-600 hover:bg-primary-700'}`}>
-              {saving && <Loader2 className="w-4 h-4 animate-spin" />} Xác nhận
+            <button type="button" onClick={closeShipment} disabled={saving} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Đóng</button>
+            <button type="button" onClick={submitShipment} disabled={saving}
+              className="px-4 py-2 rounded-xl text-white text-sm font-medium inline-flex items-center gap-2 disabled:opacity-60 bg-primary-600 hover:bg-primary-700">
+              {saving && <Loader2 className="w-4 h-4 animate-spin" />} Chuyển sang "{target?.label}"
             </button>
           </>
         )}
       >
+        <p className="text-sm text-gray-700 mb-3">
+          Trạng thái: <strong>{INVOICE_STATUS[invoice?.invoiceStatus]?.label || invoice?.invoiceStatus}</strong> → <strong>{target?.label}</strong>
+        </p>
         {STATUS_HINTS[target?.code] && <p className="text-sm text-sky-800 bg-sky-50 rounded-xl px-3 py-2 mb-3">{STATUS_HINTS[target.code]}</p>}
-        {target?.code === 'cancelled' && (
-          <p className="text-sm text-sky-800 bg-sky-50 rounded-xl px-3 py-2 mb-3">Đơn đã xác nhận sẽ được hoàn kho; voucher còn hạn được trả lại cho khách.</p>
-        )}
-        {target?.code === 'completed' && invoice?.paymentMethod === 'cod' && (
-          <p className="text-sm text-sky-800 bg-sky-50 rounded-xl px-3 py-2 mb-3">Đơn COD sẽ được ghi nhận là đã thanh toán.</p>
-        )}
         {target?.needsShipment && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
             <div>
@@ -310,9 +352,7 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
             </div>
           </div>
         )}
-        <label htmlFor="invoiceStatusNote" className="block text-sm text-gray-600 mb-2">
-          {target?.code === 'cancelled' ? 'Lý do hủy *' : target?.code === 'refunded' ? 'Lý do hoàn tiền *' : 'Ghi chú (không bắt buộc)'}
-        </label>
+        <label htmlFor="invoiceStatusNote" className="block text-sm text-gray-600 mb-2">Ghi chú (không bắt buộc)</label>
         <textarea id="invoiceStatusNote" rows={3} maxLength={500} value={form.note}
           onChange={(event) => { setForm((current) => ({ ...current, note: event.target.value })); setFormError(''); }} className="input-field resize-y" />
         {formError && <p className="text-xs text-red-600 mt-1">{formError}</p>}

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Boxes, Heart, LayoutDashboard, LogOut, Menu, ReceiptText, Settings, Store, Users, X } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
+import useLogout from '../hooks/useLogout';
+import UnsavedChangesGuard from '../components/feedback/UnsavedChangesGuard';
 import desktop from '../services/desktop';
 import { posApi } from '../services/storeApi';
 import { ROLE_LABELS } from '../utils/constants';
@@ -20,8 +22,9 @@ const STAFF_MENU = [
  * status and sign out. On phones the sidebar becomes a menu. The open shift is shared with the pages (POS).
  */
 const StaffLayout = () => {
-  const { user, isAdmin, logout } = useAuth();
-  const navigate = useNavigate();
+  const { user, isAdmin } = useAuth();
+  const logoutWithConfirm = useLogout();
+  const [posCartCount, setPosCartCount] = useState(0);
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [shift, setShift] = useState(undefined); // undefined = loading, null = no open shift
@@ -45,12 +48,15 @@ const StaffLayout = () => {
     setMenuOpen(false);
   }, [location.pathname]);
 
-  const signOut = () => {
-    logout();
-    navigate('/login', { replace: true });
-  };
+  // what signing out leaves behind at the counter is said in the box
+  const signOut = () => logoutWithConfirm({
+    details: [
+      posCartCount > 0 && `Giỏ hàng đang bán có ${posCartCount} sản phẩm chưa thanh toán sẽ bị bỏ.`,
+      shift && `Ca #${shift.shiftId} vẫn đang mở: đăng xuất không đóng ca. Hãy đóng ca nếu đã hết giờ làm.`,
+    ].filter(Boolean),
+  });
 
-  const shiftContext = useMemo(() => ({ shift, shiftError, setShift, refreshShift }), [shift, shiftError, refreshShift]);
+  const shiftContext = useMemo(() => ({ shift, shiftError, setShift, refreshShift, setPosCartCount }), [shift, shiftError, refreshShift]);
   const current = STAFF_MENU.find((item) => location.pathname.startsWith(item.path));
 
   const sidebar = (
@@ -135,6 +141,7 @@ const StaffLayout = () => {
         </header>
         <main className="flex-1 overflow-x-hidden overflow-y-auto bg-gray-50 p-4 sm:p-6">
           <StaffShiftContext.Provider value={shiftContext}>
+            <UnsavedChangesGuard />
             <Outlet />
           </StaffShiftContext.Provider>
         </main>

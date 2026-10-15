@@ -1,3 +1,4 @@
+import Highlight from '../shared/Highlight';
 import { formatDateTime } from '../../utils/formatDate';
 
 /** Labels of stock_movements.type. */
@@ -30,7 +31,7 @@ export const MovementTypeBadge = ({ type, label }) => (
  * Rows of the stock history (MovementRow of the API). showStore / showProduct add the store and SKU columns
  * (history over several stores or products). onOpenDocument(documentId) makes the document code clickable.
  */
-const MovementTable = ({ rows, showStore = false, showProduct = false, onOpenDocument }) => (
+const MovementTable = ({ rows, showStore = false, showProduct = false, onOpenDocument, keyword = '' }) => (
   <div className="overflow-x-auto">
     <table className="w-full text-sm min-w-[640px]">
       <thead className="bg-gray-50 text-gray-500 text-left">
@@ -52,8 +53,8 @@ const MovementTable = ({ rows, showStore = false, showProduct = false, onOpenDoc
             {showStore && <td className="px-3 py-2 whitespace-nowrap">{row.storeName}<p className="text-xs text-gray-400 font-mono">{row.storeCode}</p></td>}
             {showProduct && (
               <td className="px-3 py-2">
-                <p className="font-mono text-xs">{row.sku}</p>
-                <p className="text-xs text-gray-500 max-w-[200px] truncate">{row.productName} · {row.size}/{row.color}</p>
+                <p className="font-mono text-xs"><Highlight text={row.sku} keyword={keyword} /></p>
+                <p className="text-xs text-gray-500 max-w-[200px] truncate"><Highlight text={row.productName} keyword={keyword} /> · {row.size}/{row.color}</p>
               </td>
             )}
             <td className="px-3 py-2"><MovementTypeBadge type={row.type} label={row.typeLabel} /></td>
@@ -63,9 +64,9 @@ const MovementTable = ({ rows, showStore = false, showProduct = false, onOpenDoc
             <td className="px-3 py-2 text-right">{row.qtyAfter}</td>
             <td className="px-3 py-2 font-mono text-xs whitespace-nowrap">
               {row.documentCode && (onOpenDocument
-                ? <button type="button" onClick={() => onOpenDocument(row.documentId)} className="text-primary-600 hover:underline">{row.documentCode}</button>
+                ? <button type="button" onClick={() => onOpenDocument(row.documentId)} className="text-primary-600 hover:underline"><Highlight text={row.documentCode} keyword={keyword} /></button>
                 : row.documentCode)}
-              {row.invoiceCode && <span className="block text-gray-500">{row.invoiceCode}</span>}
+              {row.invoiceCode && <span className="block text-gray-500"><Highlight text={row.invoiceCode} keyword={keyword} /></span>}
               {!row.documentCode && !row.invoiceCode && '—'}
             </td>
             <td className="px-3 py-2 text-xs text-gray-600 max-w-[260px]">

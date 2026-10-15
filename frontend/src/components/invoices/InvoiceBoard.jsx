@@ -1,7 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { RotateCcw, Search } from 'lucide-react';
+import { ReceiptText, RotateCcw } from 'lucide-react';
 import AdminPagination from '../admin/AdminPagination';
+import SearchBox from '../shared/SearchBox';
+import Highlight from '../shared/Highlight';
+import NoResults from '../shared/NoResults';
+import useListQuery from '../../hooks/useListQuery';
 import Loading from '../shared/Loading';
 import ErrorState from '../shared/ErrorState';
 import MoneyText from '../shared/MoneyText';
@@ -12,82 +16,42 @@ import { CHANNEL_LABELS } from './invoiceLabels';
 
 const PAGE_SIZE = 20;
 const STATUS_FILTERS = ['pending', 'confirmed', 'processing', 'shipping', 'completed', 'cancelled', 'refunded'];
+const FILTERS = { status: '', channel: '', store: '', payment: '', from: '', to: '' };
 
 /**
- * Invoice list with filters (channel, status, payment, dates, code, phone), pagination in the URL and the detail
- * drawer. `api` decides the scope: /admin/invoices (everything) or /staff/invoices (online + own store POS).
+ * Invoice list: one search box (code, buyer / receiver name or phone, customer code) AND the status tabs, channel,
+ * store / payment and dates; everything in the URL, with the detail drawer. `api` decides the scope: /admin/invoices (everything) or /staff/invoices (online + own store POS).
  * `stores`: admin only, adds a store filter for POS invoices.
  */
 const InvoiceBoard = ({ api, title, description, showCustomLinks = false, stores = null }) => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const status = searchParams.get('status') || '';
-  const channel = searchParams.get('channel') || '';
-  const storeId = searchParams.get('store') || '';
-  const payment = searchParams.get('payment') || '';
-  const keyword = searchParams.get('q') || '';
-  const phone = searchParams.get('phone') || '';
-  const fromDate = searchParams.get('from') || '';
-  const toDate = searchParams.get('to') || '';
-  const page = Math.max(0, Number(searchParams.get('page')) || 0);
   const selectedId = searchParams.get('id');
+  const invoiceList = useListQuery({
+    defaults: FILTERS,
+    defaultSize: PAGE_SIZE,
+    fetcher: ({ keyword: listKeyword, status: listStatus, payment: listPayment, channel: listChannel, store, from, to, page, size }, options) =>
+      api.getInvoices({
+        keyword: listKeyword, status: listStatus, paymentStatus: listPayment, channel: listChannel,
+        storeId: store || undefined, fromDate: from, toDate: to, page, size,
+      }, options),
+  });
+  const { params, setParams, setPage, result: list, loading, error, keyword, reload } = invoiceList;
+  const { status, channel, store: storeId, payment, from: fromDate, to: toDate } = params;
 
-  const [keywordInput, setKeywordInput] = useState(keyword);
-  const [phoneInput, setPhoneInput] = useState(phone);
-  const [list, setList] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const requestCounter = useRef(0);
-
-  const updateQuery = useCallback((changes, { keepPage = false, replace = false } = {}) => {
+  /** The drawer (?id=) does not change the list query. */
+  const selectInvoice = useCallback((id) => {
     setSearchParams((current) => {
       const next = new URLSearchParams(current);
-      Object.entries(changes).forEach(([key, value]) => {
-        if (value === undefined || value === null || value === '') next.delete(key);
-        else next.set(key, String(value));
-      });
-      if (!keepPage) next.delete('page');
+      if (id) next.set('id', String(id)); else next.delete('id');
       return next;
-    }, { replace });
+    });
   }, [setSearchParams]);
+  const closeDrawer = useCallback(() => selectInvoice(null), [selectInvoice]);
+  const load = () => reload();
 
-  // Text filters reach the URL 400 ms after the last key stroke.
-  useEffect(() => {
-    if (keywordInput.trim() === keyword && phoneInput.trim() === phone) return undefined;
-    const timer = setTimeout(() => updateQuery({ q: keywordInput.trim(), phone: phoneInput.trim() }, { replace: true }), 400);
-    return () => clearTimeout(timer);
-  }, [keywordInput, phoneInput, keyword, phone, updateQuery]);
+  const resetFilters = () => setParams({ ...FILTERS, keyword: '' });
 
-  const load = useCallback(async ({ silent = false } = {}) => {
-    const requestId = ++requestCounter.current;
-    if (!silent) setLoading(true);
-    setError(null);
-    try {
-      const result = await api.getInvoices({
-        keyword, customerPhone: phone, status, paymentStatus: payment, channel,
-        storeId: storeId || undefined, fromDate, toDate, page, size: PAGE_SIZE,
-      });
-      if (requestId === requestCounter.current) setList(result);
-    } catch (err) {
-      if (requestId === requestCounter.current) setError(err);
-    } finally {
-      if (requestId === requestCounter.current) setLoading(false);
-    }
-  }, [api, keyword, phone, status, payment, channel, storeId, fromDate, toDate, page]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const closeDrawer = useCallback(() => updateQuery({ id: '' }, { keepPage: true }), [updateQuery]);
-  const refreshSilently = useCallback(() => load({ silent: true }), [load]);
-
-  const resetFilters = () => {
-    setKeywordInput('');
-    setPhoneInput('');
-    setSearchParams({});
-  };
-
-  const hasFilters = status || channel || storeId || payment || keyword || phone || fromDate || toDate;
+  const hasFilters = status || channel || storeId || payment || keyword || fromDate || toDate;
   const items = list?.items || [];
 
   return (
@@ -100,43 +64,37 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, stores
       <div className="bg-white rounded-2xl border border-gray-100 p-4 space-y-3">
         <div className="flex gap-2 overflow-x-auto pb-1">
           {['', ...STATUS_FILTERS].map((code) => (
-            <button key={code || 'all'} type="button" onClick={() => updateQuery({ status: code })}
+            <button key={code || 'all'} type="button" onClick={() => setParams({ status: code })}
               className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap ${status === code ? 'bg-primary-600 text-white' : 'bg-gray-50 text-gray-600 hover:bg-gray-100'}`}>
               {code ? INVOICE_STATUS[code].label : 'Tất cả'}
             </button>
           ))}
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-6 gap-3 text-sm">
-          <div className="relative xl:col-span-2">
-            <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input type="search" value={keywordInput} onChange={(event) => setKeywordInput(event.target.value)} placeholder="Mã hóa đơn"
-              aria-label="Tìm theo mã hóa đơn" className="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-100 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-200" />
-          </div>
-          <input type="search" value={phoneInput} onChange={(event) => setPhoneInput(event.target.value)} placeholder="SĐT khách"
-            aria-label="Tìm theo số điện thoại" className="w-full px-3 py-2 bg-gray-50 border border-gray-100 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-200" />
-          <select value={channel} onChange={(event) => updateQuery({ channel: event.target.value, store: '' })} aria-label="Kênh bán"
+          <SearchBox {...invoiceList.search} className="md:col-span-2 xl:col-span-3" placeholder="Tìm theo mã đơn, tên khách, SĐT, mã khách…" ariaLabel="Tìm hoá đơn" />
+          <select value={channel} onChange={(event) => setParams({ channel: event.target.value, store: '' })} aria-label="Kênh bán"
             className="px-3 py-2 bg-white border border-gray-200 rounded-xl">
             <option value="">Mọi kênh</option>
             <option value="online">Online</option>
             <option value="pos">Tại quầy</option>
           </select>
           {stores ? (
-            <select value={storeId} onChange={(event) => updateQuery({ store: event.target.value })} aria-label="Cửa hàng"
+            <select value={storeId} onChange={(event) => setParams({ store: event.target.value })} aria-label="Cửa hàng"
               className="px-3 py-2 bg-white border border-gray-200 rounded-xl">
               <option value="">Mọi cửa hàng</option>
               {stores.map((store) => <option key={store.storeId} value={store.storeId}>{store.storeName}</option>)}
             </select>
           ) : (
-            <select value={payment} onChange={(event) => updateQuery({ payment: event.target.value })} aria-label="Trạng thái thanh toán"
+            <select value={payment} onChange={(event) => setParams({ payment: event.target.value })} aria-label="Trạng thái thanh toán"
               className="px-3 py-2 bg-white border border-gray-200 rounded-xl">
               <option value="">Mọi thanh toán</option>
               {Object.entries(PAYMENT_STATUS).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
             </select>
           )}
-          <div className="flex items-center gap-2">
-            <input type="date" value={fromDate} max={toDate || undefined} onChange={(event) => updateQuery({ from: event.target.value })}
+          <div className="flex items-center gap-2 md:col-span-2 xl:col-span-1">
+            <input type="date" value={fromDate} max={toDate || undefined} onChange={(event) => setParams({ from: event.target.value })}
               aria-label="Từ ngày" className="flex-1 min-w-0 px-2 py-2 border border-gray-200 rounded-xl" />
-            <input type="date" value={toDate} min={fromDate || undefined} onChange={(event) => updateQuery({ to: event.target.value })}
+            <input type="date" value={toDate} min={fromDate || undefined} onChange={(event) => setParams({ to: event.target.value })}
               aria-label="Đến ngày" className="flex-1 min-w-0 px-2 py-2 border border-gray-200 rounded-xl" />
           </div>
         </div>
@@ -151,7 +109,7 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, stores
         {loading && !list ? <Loading text="Đang tải hóa đơn..." /> : error ? (
           <div className="p-4"><ErrorState title="Không tải được hóa đơn" message={error.message} onRetry={() => load()} /></div>
         ) : items.length === 0 ? (
-          <p className="text-sm text-gray-500 text-center py-16">Không có hóa đơn nào{hasFilters ? ' khớp bộ lọc' : ''}.</p>
+          <NoResults keyword={keyword} emptyText={`Không có hóa đơn nào${hasFilters ? ' khớp bộ lọc' : ''}`} icon={ReceiptText} onClear={invoiceList.search.onClear} />
         ) : (
           <div className={`overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
             <table className="w-full text-sm min-w-[720px]">
@@ -167,12 +125,12 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, stores
               </thead>
               <tbody className="divide-y divide-gray-50">
                 {items.map((row) => (
-                  <tr key={row.invoiceId} onClick={() => updateQuery({ id: row.invoiceId }, { keepPage: true })}
+                  <tr key={row.invoiceId} onClick={() => selectInvoice(row.invoiceId)}
                     className={`cursor-pointer hover:bg-gray-50 ${String(row.invoiceId) === selectedId ? 'bg-primary-50/60' : ''}`}>
                     <td className="px-4 py-3">
                       <button type="button" className="font-mono font-semibold text-gray-900 hover:text-primary-600"
-                        onClick={(event) => { event.stopPropagation(); updateQuery({ id: row.invoiceId }, { keepPage: true }); }}>
-                        {row.invoiceCode}
+                        onClick={(event) => { event.stopPropagation(); selectInvoice(row.invoiceId); }}>
+                        <Highlight text={row.invoiceCode} keyword={keyword} />
                       </button>
                       <p className="text-[11px] text-gray-400">
                         {CHANNEL_LABELS[row.invoiceChannel] || row.invoiceChannel}{row.storeName ? ` · ${row.storeName}` : ''} · {row.itemCount} SP
@@ -180,8 +138,8 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, stores
                       </p>
                     </td>
                     <td className="px-4 py-3">
-                      <p className="text-gray-900">{row.customerName || 'Khách lẻ'}</p>
-                      <p className="text-xs text-gray-500">{row.customerPhone}</p>
+                      <p className="text-gray-900">{row.customerName ? <Highlight text={row.customerName} keyword={keyword} /> : 'Khách lẻ'}</p>
+                      <p className="text-xs text-gray-500"><Highlight text={row.customerPhone} keyword={keyword} />{row.customerCode ? <> · <Highlight text={row.customerCode} keyword={keyword} /></> : null}</p>
                     </td>
                     <td className="px-4 py-3 text-right"><MoneyText value={row.grandTotal} className="font-semibold text-gray-900" /></td>
                     <td className="px-4 py-3"><StatusBadge status={row.invoiceStatus} label={row.invoiceStatusLabel} /></td>
@@ -195,12 +153,12 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, stores
         )}
         {list && (
           <AdminPagination page={list.page} pageSize={list.size} totalItems={list.totalItems} totalPages={list.totalPages}
-            onPageChange={(next) => updateQuery({ page: next || '' }, { keepPage: true })} itemLabel="hóa đơn" />
+            onPageChange={setPage} itemLabel="hóa đơn" />
         )}
       </div>
 
       {selectedId && (
-        <InvoiceDrawer key={selectedId} api={api} invoiceId={selectedId} onClose={closeDrawer} onChanged={refreshSilently}
+        <InvoiceDrawer key={selectedId} api={api} invoiceId={selectedId} onClose={closeDrawer} onChanged={load}
           showCustomLinks={showCustomLinks} />
       )}
     </div>

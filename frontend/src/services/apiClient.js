@@ -1,4 +1,5 @@
 import { authStorage, AUTH_EXPIRED_EVENT } from '../utils/authStorage';
+import toast from '../components/feedback/toastStore';
 
 // The LoveTee POS desktop app sets window.__LOVETEE_CONFIG__.apiBaseUrl at runtime (it forwards /api to the server
 // chosen in its settings); the web build uses VITE_API_BASE_URL.
@@ -21,6 +22,27 @@ export class ApiError extends Error {
     this.fieldErrors = fieldErrors;
     this.code = code;
   }
+
+  /** The request was cancelled (AbortController): nothing to show. */
+  get aborted() {
+    return this.code === 'ABORTED';
+  }
+}
+
+export const SESSION_EXPIRED_MESSAGE = 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
+const FORBIDDEN_MESSAGE = 'Bạn không có quyền thực hiện thao tác này.';
+export const CHECK_FIELDS_MESSAGE = 'Vui lòng kiểm tra lại các trường được đánh dấu';
+
+/**
+ * One toast for every failed request, unless the call passes { silent: true } because the page reports it itself.
+ * A GET answered 4xx (not found, bad filter...) is left to the page, which shows its own empty / error state.
+ */
+function reportError(error, method) {
+  if (error.status === 0 || error.status >= 500) toast.error(error.message);
+  else if (error.status === 403) toast.error(error.message || FORBIDDEN_MESSAGE);
+  else if (method === 'GET') return;
+  else if (error.fieldErrors?.length) toast.error(CHECK_FIELDS_MESSAGE);
+  else toast.error(error.message);
 }
 
 /** Origin of the backend, e.g. http://localhost:8080, used for uploaded files (/uploads/...). */
@@ -49,10 +71,12 @@ function buildQueryString(params) {
  *  - params: query string object
  *  - body: plain object (sent as JSON) or FormData (sent as multipart)
  *  - responseType: 'json' (default) or 'blob' (file download, returns { blob, fileName })
+ *  - silent: true = no error toast (the page shows the error itself)
+ *  - signal: AbortSignal; a cancelled request throws an ApiError with `aborted` true and shows nothing
  * version 1 resolves to the envelope { success, message, data }; version 2 to the resource itself (null for 204).
  */
 async function request(version, endpoint, options = {}) {
-  const { params, responseType = 'json', body, headers: extraHeaders, ...fetchOptions } = options;
+  const { params, responseType = 'json', body, headers: extraHeaders, silent = false, ...fetchOptions } = options;
   const path = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
   const url = `${version === 2 ? V2_BASE_URL : BASE_URL}${path}${buildQueryString(params)}`;
 
@@ -70,11 +94,17 @@ async function request(version, endpoint, options = {}) {
     headers.Authorization = `Bearer ${token}`;
   }
 
+  const fail = (error) => {
+    if (!silent && !error.aborted) reportError(error, fetchOptions.method);
+    return error;
+  };
+
   let response;
   try {
     response = await fetch(url, { ...fetchOptions, headers, body: requestBody });
-  } catch {
-    throw new ApiError('Không thể kết nối tới máy chủ. Vui lòng kiểm tra kết nối và thử lại.', 0);
+  } catch (err) {
+    if (err?.name === 'AbortError') throw new ApiError('Đã huỷ yêu cầu', -1, [], [], 'ABORTED');
+    throw fail(new ApiError('Không thể kết nối tới máy chủ. Vui lòng kiểm tra kết nối và thử lại.', 0));
   }
 
   if (response.ok && responseType === 'blob') {
@@ -83,23 +113,28 @@ async function request(version, endpoint, options = {}) {
     return { blob: await response.blob(), fileName: match ? decodeURIComponent(match[1]) : null };
   }
 
-  const data = await response.json().catch(() => null);
+  const data = await response.json().catch((err) => {
+    if (err?.name === 'AbortError') throw new ApiError('Đã huỷ yêu cầu', -1, [], [], 'ABORTED');
+    return null;
+  });
 
   if (!response.ok) {
     if (response.status === 401 && token) {
       authStorage.clear();
       window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+      // AuthProvider shows "Phiên đăng nhập đã hết hạn" once and the guards send the user to the login page
+      throw new ApiError(SESSION_EXPIRED_MESSAGE, 401);
     }
     const fallback = `Yêu cầu thất bại (mã ${response.status})`;
     if (version === 2) {
       // Problem Details: { type, title, status, detail, instance, code, errors: [{ field, message }] }
       const fieldErrors = Array.isArray(data?.errors) ? data.errors : [];
       const message = data?.detail || data?.title || fallback;
-      throw new ApiError(message, response.status, fieldErrors.length ? fieldErrors.map((e) => e.message) : [message],
-        fieldErrors, data?.code || null);
+      throw fail(new ApiError(message, response.status, fieldErrors.length ? fieldErrors.map((e) => e.message) : [message],
+        fieldErrors, data?.code || null));
     }
     const message = data?.message || data?.errors?.[0] || fallback;
-    throw new ApiError(message, response.status, data?.errors || [], data?.fieldErrors || []);
+    throw fail(new ApiError(message, response.status, data?.errors || [], data?.fieldErrors || []));
   }
 
   return data;

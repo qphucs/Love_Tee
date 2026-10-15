@@ -1,6 +1,10 @@
+import { useState } from 'react';
 import { Store, Truck, CreditCard, Bell, UserCircle, Save } from 'lucide-react';
+import { MoneyInput } from '../../components/ui/NumberInput';
 
 const Settings = () => {
+  const [shippingFee, setShippingFee] = useState(30000);
+  const [freeShippingFrom, setFreeShippingFrom] = useState(499000);
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
       {/* Header */}
@@ -73,11 +77,13 @@ const Settings = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Phí vận chuyển mặc định (VNĐ)</label>
-                  <input type="number" className="w-full border border-gray-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary-200 bg-gray-50 text-gray-900 font-medium" defaultValue="30000" />
+                  <MoneyInput value={shippingFee} onValueChange={setShippingFee} min={0} label="Phí vận chuyển"
+                    className="w-full border border-gray-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary-200 bg-gray-50 text-gray-900 font-medium" />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Miễn phí vận chuyển từ (VNĐ)</label>
-                  <input type="number" className="w-full border border-gray-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary-200 bg-gray-50 text-gray-900 font-medium text-primary-600" defaultValue="499000" />
+                  <MoneyInput value={freeShippingFrom} onValueChange={setFreeShippingFrom} min={0} label="Mức miễn phí vận chuyển"
+                    className="w-full border border-gray-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary-200 bg-gray-50 font-medium text-primary-600" />
                 </div>
               </div>
               <div className="pt-4 flex items-center justify-between">

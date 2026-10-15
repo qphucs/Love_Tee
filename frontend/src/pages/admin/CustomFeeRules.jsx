@@ -2,7 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Info, Loader2, Pencil } from 'lucide-react';
 import { adminCustomRequestApi } from '../../services/customRequestApi';
-import Notice from '../../components/admin/Notice';
+import { MoneyInput } from '../../components/ui/NumberInput';
+import useToast from '../../hooks/useToast';
+import useUnsavedChanges, { isDirty } from '../../hooks/useUnsavedChanges';
+import { CHECK_FIELDS_MESSAGE } from '../../services/apiClient';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
 import MoneyText from '../../components/shared/MoneyText';
@@ -12,7 +15,7 @@ const MAX_FEE = 10000000;
 
 const toDraft = (rule) => ({
   ruleName: rule.ruleName,
-  digits: String(Math.round(Number(rule.feeAmount || 0))),
+  feeAmount: Math.round(Number(rule.feeAmount || 0)),
   isActive: Boolean(rule.isActive),
 });
 
@@ -20,8 +23,8 @@ const validate = (draft) => {
   const errors = {};
   if (!draft.ruleName.trim()) errors.ruleName = 'Vui lòng nhập tên loại phí';
   else if (draft.ruleName.trim().length > 100) errors.ruleName = 'Tên loại phí tối đa 100 ký tự';
-  const fee = Number(draft.digits);
-  if (draft.digits === '' || Number.isNaN(fee)) errors.feeAmount = 'Vui lòng nhập mức phí';
+  const fee = draft.feeAmount;
+  if (fee === null || fee === undefined) errors.feeAmount = 'Vui lòng nhập mức phí';
   else if (fee < 0) errors.feeAmount = 'Mức phí không được âm';
   else if (fee > MAX_FEE) errors.feeAmount = 'Mức phí tối đa 10.000.000 ₫';
   return errors;
@@ -36,7 +39,9 @@ const CustomFeeRules = () => {
   const [draft, setDraft] = useState(null);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState(null);
+  const toast = useToast();
+  const editedRule = rules.find((rule) => rule.ruleId === editingId);
+  const { guardClose, release } = useUnsavedChanges(Boolean(editedRule) && isDirty(draft, toDraft(editedRule)));
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -58,33 +63,36 @@ const CustomFeeRules = () => {
     setEditingId(rule.ruleId);
     setDraft(toDraft(rule));
     setErrors({});
-    setNotice(null);
   };
 
-  const cancelEdit = () => {
+  const closeEdit = () => {
     setEditingId(null);
     setDraft(null);
     setErrors({});
   };
+  const cancelEdit = guardClose(closeEdit);
 
   const save = async (rule) => {
     const found = validate(draft);
     setErrors(found);
-    if (Object.keys(found).length) return;
+    if (Object.keys(found).length) {
+      toast.error(CHECK_FIELDS_MESSAGE);
+      return;
+    }
     setSaving(true);
     try {
       const updated = await adminCustomRequestApi.updateFeeRule(rule.ruleId, {
         ruleName: draft.ruleName.trim(),
-        feeAmount: Number(draft.digits),
+        feeAmount: draft.feeAmount,
         isActive: draft.isActive,
       });
       setRules((current) => current.map((item) => (item.ruleId === updated.ruleId ? updated : item)));
-      setNotice({ type: 'success', text: `Đã cập nhật "${updated.ruleName}".` });
-      cancelEdit();
+      toast.success(`Đã lưu loại phí ${updated.ruleKey} "${updated.ruleName}"`);
+      release();
+      closeEdit();
     } catch (err) {
-      const fieldErrors = Object.fromEntries((err.fieldErrors || []).map((item) => [item.field, item.message]));
-      setErrors(fieldErrors);
-      if (!Object.keys(fieldErrors).length) setNotice({ type: 'error', text: err.message });
+      // apiClient showed the error; field errors also go under their fields
+      setErrors(Object.fromEntries((err.fieldErrors || []).map((item) => [item.field, item.message])));
     } finally {
       setSaving(false);
     }
@@ -105,8 +113,6 @@ const CustomFeeRules = () => {
           Thay đổi chỉ áp dụng cho yêu cầu mới hoặc yêu cầu được gửi lại. Các yêu cầu đã gửi giữ nguyên phí dự kiến; phí chốt do nhân viên nhập khi duyệt.
         </p>
       </div>
-
-      <Notice notice={notice} onClose={() => setNotice(null)} />
 
       <div className="bg-white rounded-2xl border border-gray-100 overflow-x-auto">
         <table className="w-full text-sm">
@@ -139,11 +145,10 @@ const CustomFeeRules = () => {
                   <td className="px-4 py-3 text-right">
                     {editing ? (
                       <>
-                        <input inputMode="numeric" aria-label="Mức phí"
-                          value={draft.digits === '' ? '' : Number(draft.digits).toLocaleString('vi-VN')}
-                          onChange={(event) => setDraft({ ...draft, digits: event.target.value.replace(/\D/g, '').slice(0, 9) })}
-                          className="w-36 px-3 py-1.5 border border-gray-200 rounded-lg text-right" />
-                        {errors.feeAmount && <p className="text-xs text-red-600 mt-1">{errors.feeAmount}</p>}
+                        <MoneyInput aria-label="Mức phí" value={draft.feeAmount} onValueChange={(value) => setDraft({ ...draft, feeAmount: value })}
+                          min={0} max={MAX_FEE} allowEmpty={false} label="Mức phí" messages={{ max: 'Mức phí tối đa 10.000.000 ₫' }}
+                          error={errors.feeAmount} wrapperClassName="inline-block text-left"
+                          className="w-40 px-3 py-1.5 border border-gray-200 rounded-lg text-right" />
                       </>
                     ) : <MoneyText value={rule.feeAmount} className="font-semibold text-gray-900" />}
                   </td>

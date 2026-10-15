@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, Clock, Loader2, PackageCheck, Pencil, ShoppingBag, XCircle } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Clock, PackageCheck, Pencil, ShoppingBag, XCircle } from 'lucide-react';
 import useCustomRequest from '../../hooks/useCustomRequest';
 import customRequestApi from '../../services/customRequestApi';
 import CustomShirtPreview from '../../components/custom/CustomShirtPreview';
@@ -8,7 +8,8 @@ import CustomStatusBadge from '../../components/custom/CustomStatusBadge';
 import CustomStatusTimeline from '../../components/custom/CustomStatusTimeline';
 import { toPreviewItem } from '../../components/custom/previewItem';
 import { fontDefinition } from '../../components/custom/shirtRendering';
-import Modal from '../../components/ui/Modal';
+import useConfirm from '../../hooks/useConfirm';
+import useToast from '../../hooks/useToast';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
 import EmptyState from '../../components/shared/EmptyState';
@@ -20,10 +21,8 @@ const CustomRequestDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { request, histories, loading, error, reload } = useCustomRequest(id);
-  const [cancelOpen, setCancelOpen] = useState(false);
-  const [cancelReason, setCancelReason] = useState('');
-  const [cancelling, setCancelling] = useState(false);
-  const [actionError, setActionError] = useState('');
+  const confirm = useConfirm();
+  const toast = useToast();
   const [now, setNow] = useState(() => Date.now());
 
   // refresh the countdown every minute
@@ -50,18 +49,18 @@ const CustomRequestDetail = () => {
   const countdown = request.status === 'approved' ? formatCountdown(request.quoteExpiresAt, now) : null;
 
   const confirmCancel = async () => {
-    setCancelling(true);
-    setActionError('');
-    try {
-      await customRequestApi.cancel(request.customRequestId, cancelReason.trim() || null);
-      setCancelOpen(false);
-      await reload();
-    } catch (err) {
-      setActionError(err.message);
-      setCancelOpen(false);
-    } finally {
-      setCancelling(false);
-    }
+    const ok = await confirm({
+      title: `Huỷ yêu cầu custom ${request.requestCode}?`,
+      message: 'Yêu cầu đã huỷ không gửi lại được; muốn đặt lại hãy tạo thiết kế mới.',
+      input: { label: 'Lý do (không bắt buộc)' },
+      confirmText: 'Huỷ yêu cầu',
+      cancelText: 'Không huỷ',
+      tone: 'danger',
+      onConfirm: (reason) => customRequestApi.cancel(request.customRequestId, reason || null),
+    });
+    if (ok === false) return;
+    toast.success(`Đã huỷ yêu cầu ${request.requestCode}`);
+    await reload();
   };
 
   return (
@@ -89,7 +88,7 @@ const CustomRequestDetail = () => {
             </button>
           )}
           {can('CANCEL') && (
-            <button type="button" onClick={() => setCancelOpen(true)}
+            <button type="button" onClick={confirmCancel}
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-red-200 text-red-600 bg-white text-sm font-semibold hover:bg-red-50">
               <XCircle className="w-4 h-4" /> Hủy yêu cầu
             </button>
@@ -103,7 +102,6 @@ const CustomRequestDetail = () => {
         </div>
       </div>
 
-      {actionError && <div role="alert" className="mb-6 rounded-2xl bg-red-50 border border-red-200 p-4 text-sm text-red-700">{actionError}</div>}
       {request.status === 'revision_required' && request.staffNote && (
         <div className="mb-6 rounded-2xl border border-orange-200 bg-orange-50 p-4 flex gap-3">
           <AlertTriangle className="w-5 h-5 text-orange-600 shrink-0 mt-0.5" />
@@ -201,25 +199,6 @@ const CustomRequestDetail = () => {
           </section>
         </aside>
       </div>
-
-      <Modal
-        open={cancelOpen}
-        title="Hủy yêu cầu custom?"
-        size="sm"
-        onClose={() => setCancelOpen(false)}
-        closeDisabled={cancelling}
-        footer={(
-          <>
-            <button type="button" onClick={() => setCancelOpen(false)} disabled={cancelling} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Không hủy</button>
-            <button type="button" onClick={confirmCancel} disabled={cancelling} className="px-4 py-2 rounded-xl bg-red-600 text-white text-sm font-medium inline-flex items-center gap-2 disabled:opacity-60">
-              {cancelling && <Loader2 className="w-4 h-4 animate-spin" />} Xác nhận hủy
-            </button>
-          </>
-        )}
-      >
-        <label htmlFor="cancelReason" className="block text-sm text-gray-600 mb-2">Lý do (không bắt buộc)</label>
-        <textarea id="cancelReason" rows={3} maxLength={1000} value={cancelReason} onChange={(event) => setCancelReason(event.target.value)} className="input-field resize-y" />
-      </Modal>
     </div>
   );
 };

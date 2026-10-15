@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Loader2, Paintbrush } from 'lucide-react';
+import { Link, useParams } from 'react-router-dom';
+import { ArrowLeft, Paintbrush } from 'lucide-react';
 import invoiceApi from '../services/invoiceApi';
-import Modal from '../components/ui/Modal';
+import useConfirm from '../hooks/useConfirm';
+import useToast from '../hooks/useToast';
 import Loading from '../components/shared/Loading';
 import ErrorState from '../components/shared/ErrorState';
 import EmptyState from '../components/shared/EmptyState';
@@ -14,15 +15,11 @@ import { formatDateTime } from '../utils/formatDate';
 /** /orders/:invoiceId — one order of the signed-in customer. */
 const InvoiceDetail = () => {
   const { invoiceId } = useParams();
-  const location = useLocation();
   const [invoice, setInvoice] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [cancelOpen, setCancelOpen] = useState(false);
-  const [reason, setReason] = useState('');
-  const [reasonError, setReasonError] = useState('');
-  const [cancelling, setCancelling] = useState(false);
-  const [notice, setNotice] = useState(location.state?.justOrdered ? 'Đặt hàng thành công! Shop sẽ sớm xác nhận đơn của bạn.' : '');
+  const confirm = useConfirm();
+  const toast = useToast();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -41,20 +38,19 @@ const InvoiceDetail = () => {
   }, [load]);
 
   const cancel = async () => {
-    if (!reason.trim()) {
-      setReasonError('Vui lòng nhập lý do hủy');
-      return;
-    }
-    setCancelling(true);
-    try {
-      setInvoice(await invoiceApi.cancelInvoice(invoiceId, reason.trim()));
-      setCancelOpen(false);
-      setNotice('Đã hủy đơn hàng.');
-    } catch (err) {
-      setReasonError(err.message);
-    } finally {
-      setCancelling(false);
-    }
+    let cancelled = null;
+    const ok = await confirm({
+      title: `Huỷ đơn hàng ${invoice.invoiceCode}?`,
+      message: 'Đơn đã huỷ không khôi phục được. Voucher còn hạn sẽ được trả lại.',
+      input: { label: 'Lý do huỷ', required: true, requiredMessage: 'Vui lòng nhập lý do huỷ đơn', placeholder: 'VD: Đặt nhầm size' },
+      confirmText: 'Huỷ đơn',
+      cancelText: 'Không huỷ',
+      tone: 'danger',
+      onConfirm: async (reason) => { cancelled = await invoiceApi.cancelInvoice(invoiceId, reason); },
+    });
+    if (!ok) return;
+    if (cancelled) setInvoice(cancelled);
+    toast.success(`Đã huỷ đơn hàng ${invoice.invoiceCode}`);
   };
 
   if (loading) return <Loading text="Đang tải đơn hàng..." />;
@@ -77,11 +73,6 @@ const InvoiceDetail = () => {
       <Link to="/orders" className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-primary-600 mb-4">
         <ArrowLeft className="w-4 h-4" /> Đơn hàng của tôi
       </Link>
-      {notice && (
-        <div role="status" className="mb-6 rounded-2xl bg-green-50 border border-green-200 p-4 text-sm text-green-700 flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4" /> {notice}
-        </div>
-      )}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
           <div className="flex items-center gap-3">
@@ -91,7 +82,7 @@ const InvoiceDetail = () => {
           <p className="text-sm text-gray-500 mt-1">Đặt lúc {formatDateTime(invoice.createdAt)} · {PAYMENT_STATUS[invoice.paymentStatus] || invoice.paymentStatus}</p>
         </div>
         {cancellable && (
-          <button type="button" onClick={() => setCancelOpen(true)} className="px-4 py-2.5 rounded-xl border border-red-200 text-red-600 text-sm font-semibold bg-white hover:bg-red-50">
+          <button type="button" onClick={cancel} className="px-4 py-2.5 rounded-xl border border-red-200 text-red-600 text-sm font-semibold bg-white hover:bg-red-50">
             Hủy đơn hàng
           </button>
         )}
@@ -143,27 +134,6 @@ const InvoiceDetail = () => {
           </section>
         </aside>
       </div>
-
-      <Modal
-        open={cancelOpen}
-        title="Hủy đơn hàng?"
-        size="sm"
-        onClose={() => setCancelOpen(false)}
-        closeDisabled={cancelling}
-        footer={(
-          <>
-            <button type="button" onClick={() => setCancelOpen(false)} disabled={cancelling} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Không hủy</button>
-            <button type="button" onClick={cancel} disabled={cancelling} className="px-4 py-2 rounded-xl bg-red-600 text-white text-sm font-medium inline-flex items-center gap-2 disabled:opacity-60">
-              {cancelling && <Loader2 className="w-4 h-4 animate-spin" />} Xác nhận hủy
-            </button>
-          </>
-        )}
-      >
-        <label htmlFor="cancelInvoiceReason" className="block text-sm text-gray-600 mb-2">Lý do hủy *</label>
-        <textarea id="cancelInvoiceReason" rows={3} maxLength={1000} value={reason}
-          onChange={(event) => { setReason(event.target.value); setReasonError(''); }} className="input-field resize-y" />
-        {reasonError && <p className="text-xs text-red-600 mt-1">{reasonError}</p>}
-      </Modal>
     </div>
   );
 };

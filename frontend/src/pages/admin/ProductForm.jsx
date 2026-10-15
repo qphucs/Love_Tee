@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Plus, Trash2, Loader2, Wand2, ImagePlus, RotateCcw } from 'lucide-react';
 import { adminCategoryApi, adminProductApi, adminStoreApi, adminUploadApi } from '../../services/adminApi';
 import { assetUrl } from '../../services/apiClient';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
-import Notice from '../../components/admin/Notice';
 import StatusBadge from '../../components/admin/StatusBadge';
-import DiscontinueDialog from '../../components/admin/DiscontinueDialog';
+import { MoneyInput } from '../../components/ui/NumberInput';
+import useProductStatusChange from '../../hooks/useProductStatusChange';
+import useToast from '../../hooks/useToast';
+import useUnsavedChanges, { isDirty } from '../../hooks/useUnsavedChanges';
+import { CHECK_FIELDS_MESSAGE } from '../../services/apiClient';
+import { slugify } from '../../utils/searchText';
 import ProductVariantsSection from './product/ProductVariantsSection';
 import ProductImagesSection from './product/ProductImagesSection';
 import { ProductSalesSection, ProductStockHistorySection } from './product/ProductHistorySections';
@@ -16,7 +20,8 @@ import {
   COLOR_PRESETS, GENDER_LABELS, GENDER_OPTIONS, SIZE_PRESETS, inputClass, toNumberOrNull,
 } from './product/productFormOptions';
 
-const EMPTY_INFO = { categoryId: '', productName: '', slug: '', description: '', priceBase: '', allowCustomization: false };
+// priceBase is a number (null while empty)
+const EMPTY_INFO = { categoryId: '', productName: '', slug: '', description: '', priceBase: null, allowCustomization: false };
 
 const TABS = [
   { key: 'variants', label: 'Biến thể & tồn kho' },
@@ -34,7 +39,6 @@ const ProductFormContent = () => {
   const { id } = useParams();
   const isEdit = Boolean(id);
   const navigate = useNavigate();
-  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = TABS.some((item) => item.key === searchParams.get('tab')) ? searchParams.get('tab') : 'variants';
   const historyVariantId = searchParams.get('sku') || '';
@@ -43,12 +47,14 @@ const ProductFormContent = () => {
   const [stores, setStores] = useState([]);
   const [product, setProduct] = useState(null);
   const [info, setInfo] = useState(EMPTY_INFO);
+  const [savedInfo, setSavedInfo] = useState(EMPTY_INFO); // what the server has: the form is "dirty" when it differs
   const [fieldErrors, setFieldErrors] = useState({});
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState(location.state?.notice || null);
-  const [statusTarget, setStatusTarget] = useState(null);
+  const toast = useToast();
+  const changeStatus = useProductStatusChange();
+  const notify = useCallback(({ type, text }) => (type === 'error' ? toast.error(text) : toast.success(text)), [toast]);
 
   // Create mode only: generated variants and images sent together with the product.
   const [selectedSizes, setSelectedSizes] = useState([]);
@@ -72,14 +78,16 @@ const ProductFormContent = () => {
     if (!isEdit) return;
     const data = await adminProductApi.getProduct(id);
     setProduct(data);
-    setInfo({
+    const loaded = {
       categoryId: data.category ? String(data.category.categoryId) : '',
       productName: data.productName || '',
       slug: data.slug || '',
       description: data.description || '',
-      priceBase: data.priceBase ?? '',
+      priceBase: data.priceBase == null ? null : Number(data.priceBase),
       allowCustomization: Boolean(data.allowCustomization),
-    });
+    };
+    setInfo(loaded);
+    setSavedInfo(loaded);
   }, [id, isEdit]);
 
   const loadPage = useCallback(async () => {
@@ -104,10 +112,14 @@ const ProductFormContent = () => {
   const reloadProduct = async () => {
     try {
       await loadProduct();
-    } catch (err) {
-      setNotice({ type: 'error', text: err.message });
+    } catch {
+      // apiClient showed the error
     }
   };
+
+  // unsaved information (and, when creating, variants or images not sent yet)
+  const dirty = isDirty(info, savedInfo) || (!isEdit && (newVariants.length > 0 || imageUrls.length > 0));
+  const { release } = useUnsavedChanges(dirty);
 
   const changeInfo = (event) => {
     const { name, value, type, checked } = event.target;
@@ -120,9 +132,10 @@ const ProductFormContent = () => {
     if (!info.productName.trim()) errors.productName = 'Vui lòng nhập tên sản phẩm';
     else if (info.productName.trim().length > 200) errors.productName = 'Tên sản phẩm tối đa 200 ký tự';
     if (!info.categoryId) errors.categoryId = 'Vui lòng chọn danh mục';
-    if (info.priceBase === '' || Number(info.priceBase) < 0) errors.priceBase = 'Giá bán phải lớn hơn hoặc bằng 0';
-    if (info.slug && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(info.slug)) errors.slug = 'Slug chỉ gồm chữ thường không dấu, số và dấu gạch ngang';
+    if (info.priceBase === null || info.priceBase < 0) errors.priceBase = 'Giá bán phải lớn hơn hoặc bằng 0';
+    if (info.slug.trim() && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(info.slug.trim())) errors.slug = 'Slug chỉ gồm chữ thường không dấu, số và dấu gạch ngang';
     setFieldErrors(errors);
+    if (Object.keys(errors).length) toast.error(CHECK_FIELDS_MESSAGE);
     return Object.keys(errors).length === 0;
   };
 
@@ -131,7 +144,7 @@ const ProductFormContent = () => {
     productName: info.productName.trim(),
     slug: info.slug.trim() || null,
     description: info.description.trim() || null,
-    priceBase: Number(info.priceBase),
+    priceBase: info.priceBase,
     allowCustomization: info.allowCustomization,
   });
 
@@ -151,7 +164,7 @@ const ProductFormContent = () => {
     selectedSizes.forEach((size) => {
       selectedColors.forEach((color) => {
         const key = `${generatorGender}|${size}|${color}`.toLowerCase();
-        if (!existing.has(key)) generated.push({ key, gender: generatorGender, size, color, barcode: '', priceOverride: '' });
+        if (!existing.has(key)) generated.push({ key, gender: generatorGender, size, color, barcode: '', priceOverride: null });
       });
     });
     setNewVariants([...newVariants, ...generated]);
@@ -163,7 +176,7 @@ const ProductFormContent = () => {
   const addImageUrl = () => {
     const url = imageUrlInput.trim();
     if (!/^https?:\/\/.+/.test(url)) {
-      setNotice({ type: 'error', text: 'Đường dẫn ảnh phải bắt đầu bằng http:// hoặc https://' });
+      toast.error('Đường dẫn ảnh phải bắt đầu bằng http:// hoặc https://');
       return;
     }
     if (!imageUrls.includes(url)) setImageUrls([...imageUrls, url]);
@@ -176,12 +189,17 @@ const ProductFormContent = () => {
     try {
       const { url } = await adminUploadApi.uploadImage(file, 'products');
       setImageUrls((current) => [...current, url]);
-    } catch (err) {
-      setNotice({ type: 'error', text: err.message });
+    } catch {
+      // apiClient showed the error
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = '';
     }
+  };
+
+  const toggleProductStatus = async () => {
+    const changed = await changeStatus({ kind: 'product', id: product?.productId, code: product?.productCode, name: product?.productName, isActive: product?.isActive });
+    if (changed) await reloadProduct();
   };
 
   // ------------------------------------------------------------ submit
@@ -190,21 +208,20 @@ const ProductFormContent = () => {
     if (!validateInfo()) return;
     const badBarcode = newVariants.find((variant) => variant.barcode && !/^[0-9A-Za-z-]+$/.test(variant.barcode.trim()));
     if (badBarcode) {
-      setNotice({ type: 'error', text: `Mã vạch của ${badBarcode.size} / ${badBarcode.color} chỉ gồm chữ, số và dấu gạch ngang.` });
+      toast.error(`Mã vạch của ${badBarcode.size} / ${badBarcode.color} chỉ gồm chữ, số và dấu gạch ngang.`);
       return;
     }
     const barcodes = newVariants.map((variant) => variant.barcode.trim()).filter(Boolean);
     if (new Set(barcodes).size !== barcodes.length) {
-      setNotice({ type: 'error', text: 'Hai biến thể không được trùng mã vạch.' });
+      toast.error('Hai biến thể không được trùng mã vạch.');
       return;
     }
     setSaving(true);
-    setNotice(null);
     try {
       if (isEdit) {
         await adminProductApi.updateProduct(id, buildInfoPayload());
         await loadProduct();
-        setNotice({ type: 'success', text: 'Đã lưu thông tin sản phẩm. Giá mới không làm thay đổi hoá đơn cũ.' });
+        toast.success(`Đã lưu sản phẩm ${product?.productCode || ''}. Giá mới không làm thay đổi hoá đơn cũ.`);
       } else {
         const created = await adminProductApi.createProduct({
           ...buildInfoPayload(),
@@ -217,13 +234,13 @@ const ProductFormContent = () => {
           })),
           imageUrls,
         });
-        navigate(`/admin/products/${created.productId}/edit`, {
-          replace: true,
-          state: { notice: { type: 'success', text: `Đã thêm sản phẩm ${created.productCode} "${created.productName}". Tồn kho đang là 0, hãy lập phiếu nhập kho để bán.` } },
-        });
+        release();
+        // the toast stays while the page changes
+        toast.success(`Đã tạo sản phẩm ${created.productCode} "${created.productName}". Tồn kho đang là 0, hãy lập phiếu nhập kho để bán.`);
+        navigate(`/admin/products/${created.productId}/edit`, { replace: true });
       }
-    } catch (err) {
-      setNotice({ type: 'error', text: err.message });
+    } catch {
+      // apiClient showed the error; the form keeps what was typed
     } finally {
       setSaving(false);
     }
@@ -272,19 +289,17 @@ const ProductFormContent = () => {
           </div>
         </div>
         {isEdit && (product?.isActive ? (
-          <button type="button" onClick={() => setStatusTarget({ kind: 'product', id: product?.productId, code: product?.productCode, name: product?.productName, isActive: true })}
+          <button type="button" onClick={toggleProductStatus}
             className="px-4 py-2 rounded-xl border border-red-200 text-red-600 text-sm font-medium hover:bg-red-50 flex items-center gap-2">
             <Trash2 className="w-4 h-4" /> Xoá (ngừng kinh doanh)
           </button>
         ) : (
-          <button type="button" onClick={() => setStatusTarget({ kind: 'product', id: product?.productId, code: product?.productCode, name: product?.productName, isActive: false })}
+          <button type="button" onClick={toggleProductStatus}
             className="px-4 py-2 rounded-xl border border-green-200 text-green-700 text-sm font-medium hover:bg-green-50 flex items-center gap-2">
             <RotateCcw className="w-4 h-4" /> Kinh doanh lại
           </button>
         ))}
       </div>
-
-      <Notice notice={notice} onClose={() => setNotice(null)} />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
@@ -319,7 +334,8 @@ const ProductFormContent = () => {
               </div>
               <div>
                 <label htmlFor="slug" className="block text-sm font-medium text-gray-700 mb-1.5">Slug (đường dẫn)</label>
-                <input id="slug" name="slug" value={info.slug} maxLength={200} onChange={changeInfo} className={inputClass} placeholder="Để trống để tự tạo từ tên" />
+                <input id="slug" name="slug" value={info.slug} maxLength={200} onChange={changeInfo} className={inputClass}
+                  placeholder={slugify(info.productName) || 'Để trống để tự tạo từ tên'} />
                 {fieldErrors.slug && <p className="text-xs text-red-500 mt-1">{fieldErrors.slug}</p>}
               </div>
             </div>
@@ -340,11 +356,11 @@ const ProductFormContent = () => {
                 ))}
               </div>
               {tab === 'variants' && (
-                <ProductVariantsSection product={product} onChanged={reloadProduct} onNotice={setNotice}
+                <ProductVariantsSection product={product} onChanged={reloadProduct}
                   onShowHistory={(variantId) => setTab('stock', { sku: String(variantId) })} />
               )}
               {tab === 'images' && (
-                <ProductImagesSection productId={product?.productId} images={product?.images || []} onChanged={reloadProduct} onNotice={setNotice} />
+                <ProductImagesSection productId={product?.productId} images={product?.images || []} onChanged={reloadProduct} onNotice={notify} />
               )}
               {tab === 'sales' && (
                 <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
@@ -427,7 +443,7 @@ const ProductFormContent = () => {
                               <input value={variant.barcode} maxLength={50} onChange={(e) => updateNewVariant(variant.key, 'barcode', e.target.value)} className="w-36 px-2 py-1.5 border border-gray-200 rounded-lg" placeholder="Không bắt buộc" />
                             </td>
                             <td className="px-3 py-2">
-                              <input type="number" min="0" value={variant.priceOverride} onChange={(e) => updateNewVariant(variant.key, 'priceOverride', e.target.value)} className="w-28 px-2 py-1.5 border border-gray-200 rounded-lg" placeholder="Giá gốc" />
+                              <MoneyInput value={variant.priceOverride} onValueChange={(value) => updateNewVariant(variant.key, 'priceOverride', value)} min={0} label="Giá riêng" aria-label={`Giá riêng ${variant.size} / ${variant.color}`} className="w-28 px-2 py-1.5 border border-gray-200 rounded-lg" placeholder="Giá gốc" />
                             </td>
                             <td className="px-3 py-2 text-right">
                               <button type="button" onClick={() => setNewVariants(newVariants.filter((item) => item.key !== variant.key))}
@@ -480,8 +496,9 @@ const ProductFormContent = () => {
             <h3 className="text-lg font-semibold text-gray-900">Giá & tuỳ chọn</h3>
             <div>
               <label htmlFor="priceBase" className="block text-sm font-medium text-gray-700 mb-1.5">Giá bán gốc (₫) <span className="text-red-500">*</span></label>
-              <input id="priceBase" form="product-info-form" name="priceBase" type="number" min="0" value={info.priceBase} onChange={changeInfo} className={inputClass} placeholder="250000" />
-              {fieldErrors.priceBase && <p className="text-xs text-red-500 mt-1">{fieldErrors.priceBase}</p>}
+              <MoneyInput id="priceBase" value={info.priceBase} min={0} allowEmpty={false} label="Giá bán" className={inputClass} placeholder="250.000"
+                error={fieldErrors.priceBase}
+                onValueChange={(value) => { setInfo((previous) => ({ ...previous, priceBase: value })); setFieldErrors((previous) => ({ ...previous, priceBase: undefined })); }} />
             </div>
             <label className="flex items-center gap-3 text-sm text-gray-700">
               <input type="checkbox" name="allowCustomization" checked={info.allowCustomization} onChange={changeInfo} className="rounded text-primary-500" />
@@ -503,9 +520,6 @@ const ProductFormContent = () => {
           </div>
         </div>
       </div>
-
-      <DiscontinueDialog target={statusTarget} onCancel={() => setStatusTarget(null)}
-        onDone={async (message) => { setStatusTarget(null); setNotice({ type: 'success', text: message }); await reloadProduct(); }} />
     </div>
   );
 };

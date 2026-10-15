@@ -1,5 +1,6 @@
 package com.lovetee.couple.service;
 
+import com.lovetee.common.search.KeywordSearch;
 import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ResourceNotFoundException;
 import com.lovetee.common.response.PageResponse;
@@ -49,7 +50,7 @@ public class AdminCoupleService {
             throw new BadRequestException("Trạng thái cặp đôi không hợp lệ: " + status);
         }
         List<Integer> memberIds = keyword == null || keyword.isBlank() ? null
-                : customerProfileRepository.findIdsMatching("%" + keyword.trim().toLowerCase(Locale.ROOT) + "%").stream()
+                : customerProfileRepository.findIdsMatching(KeywordSearch.pattern(keyword)).stream()
                 .map(Long::intValue).toList();
         Specification<Couple> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
@@ -58,7 +59,7 @@ public class AdminCoupleService {
             }
             if (memberIds != null) {
                 List<Predicate> matches = new ArrayList<>();
-                matches.add(cb.like(cb.lower(root.get("coupleName")), "%" + keyword.trim().toLowerCase(Locale.ROOT) + "%"));
+                matches.add(KeywordSearch.anyContains(cb, keyword, root.get("coupleName")));
                 if (!memberIds.isEmpty()) {
                     matches.add(root.get("ownerCustomerId").in(memberIds));
                     matches.add(root.get("partnerCustomerId").in(memberIds));

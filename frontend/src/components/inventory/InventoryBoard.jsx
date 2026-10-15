@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import Notice from '../admin/Notice';
+import toast from '../feedback/toastStore';
 import StockTab from './StockTab';
 import DocumentsTab from './DocumentsTab';
 import HistoryTab from './HistoryTab';
@@ -32,7 +32,6 @@ const InventoryBoard = ({ stores = null, isAdmin = false, onStoresChanged }) => 
   const stockStoreId = isAdmin ? (selected === 'all' ? String(defaultStore?.storeId || '') : selected) || undefined : undefined;
   const [staffStore, setStaffStore] = useState(null);
   const [form, setForm] = useState(null); // DocumentFormModal initial
-  const [notice, setNotice] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
   const handledLink = useRef(false);
 
@@ -65,7 +64,7 @@ const InventoryBoard = ({ stores = null, isAdmin = false, onStoresChanged }) => 
 
   const saved = (message) => {
     setForm(null);
-    setNotice({ type: 'success', text: message });
+    toast.success(message);
     setReloadKey((key) => key + 1);
   };
 
@@ -102,7 +101,6 @@ const InventoryBoard = ({ stores = null, isAdmin = false, onStoresChanged }) => 
         ))}
       </div>
 
-      <Notice notice={notice} onClose={() => setNotice(null)} />
 
       {tab === 'stock' && (
         <StockTab storeId={stockStoreId} isAdmin={isAdmin} reloadKey={reloadKey} onNewDocument={openDocument} onStoreLoaded={onStoreLoaded}

@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
-import { ShoppingCart, CheckCircle2, AlertCircle, ImageOff, Info, PackageX, Paintbrush } from 'lucide-react';
+import { ShoppingCart, CheckCircle2, ImageOff, Info, PackageX, Paintbrush } from 'lucide-react';
 import { getProductById } from '../services/productApi';
 import { assetUrl } from '../services/apiClient';
 import cartApi from '../services/cartApi';
 import useAuth from '../hooks/useAuth';
 import useCart from '../hooks/useCart';
+import useToast from '../hooks/useToast';
+import { QuantityStepper } from '../components/ui/NumberInput';
 import Loading from '../components/shared/Loading';
 import ErrorState from '../components/shared/ErrorState';
 import EmptyState from '../components/shared/EmptyState';
@@ -30,8 +32,8 @@ const ProductDetail = () => {
   const [selectedColor, setSelectedColor] = useState('');
   const [selectedVariantId, setSelectedVariantId] = useState(null);
   const [quantity, setQuantity] = useState(1);
+  const toast = useToast();
   const [adding, setAdding] = useState(false);
-  const [feedback, setFeedback] = useState(null); // { type: 'success' | 'error', text }
   const pendingHandled = useRef(false);
 
   const loadProduct = useCallback(async () => {
@@ -66,7 +68,6 @@ const ProductDetail = () => {
   const addToCart = useCallback(
     async ({ variantId, quantity: amount, buyNow }) => {
       setAdding(true);
-      setFeedback(null);
       try {
         await cartApi.addToCart({ variantId, quantity: amount });
         await refreshCart();
@@ -74,14 +75,14 @@ const ProductDetail = () => {
           navigate('/checkout');
           return;
         }
-        setFeedback({ type: 'success', text: 'Đã thêm sản phẩm vào giỏ hàng!' });
-      } catch (err) {
-        setFeedback({ type: 'error', text: err.message });
+        toast.success(`Đã thêm ${amount} sản phẩm vào giỏ hàng`);
+      } catch {
+        // apiClient showed the reason (out of stock, discontinued...)
       } finally {
         setAdding(false);
       }
     },
-    [navigate, refreshCart]
+    [navigate, refreshCart, toast]
   );
 
   // Finish the "add to cart" a guest started before being sent to the login page.
@@ -104,12 +105,11 @@ const ProductDetail = () => {
     const next = sameColor.find((variant) => variant.stockQuantity > 0) || sameColor[0];
     setSelectedVariantId(next?.variantId ?? null);
     setQuantity(1);
-    setFeedback(null);
   };
 
   const handleAddToCart = (buyNow) => {
     if (!selectedVariant) {
-      setFeedback({ type: 'error', text: 'Vui lòng chọn màu và size.' });
+      toast.warning('Vui lòng chọn màu và size.');
       return;
     }
     if (!isAuthenticated) {
@@ -123,7 +123,7 @@ const ProductDetail = () => {
       return;
     }
     if (!isCustomer) {
-      setFeedback({ type: 'error', text: 'Tài khoản quản trị không thể mua hàng. Vui lòng dùng tài khoản khách hàng.' });
+      toast.warning('Tài khoản quản trị không thể mua hàng. Vui lòng dùng tài khoản khách hàng.');
       return;
     }
     addToCart({ variantId: selectedVariant.variantId, quantity, buyNow });
@@ -263,7 +263,6 @@ const ProductDetail = () => {
                         onClick={() => {
                           setSelectedVariantId(variant.variantId);
                           setQuantity(1);
-                          setFeedback(null);
                         }}
                         className={`min-w-14 h-12 px-3 rounded-xl border text-sm font-medium transition-colors ${selected
                           ? 'border-primary-500 bg-primary-50 text-primary-600'
@@ -282,25 +281,7 @@ const ProductDetail = () => {
 
             <div>
               <h4 className="font-semibold text-gray-900 mb-3 text-sm">Số lượng</h4>
-              <div className="flex items-center border border-gray-200 rounded-xl overflow-hidden bg-white w-max">
-                <button
-                  type="button"
-                  onClick={() => setQuantity((value) => Math.max(1, value - 1))}
-                  className="w-10 h-10 flex items-center justify-center text-gray-500 hover:bg-gray-50 hover:text-primary-600"
-                  aria-label="Giảm số lượng"
-                >
-                  -
-                </button>
-                <span className="w-12 text-center font-medium text-gray-900">{quantity}</span>
-                <button
-                  type="button"
-                  onClick={() => setQuantity((value) => Math.min(Math.max(stock, 1), value + 1))}
-                  className="w-10 h-10 flex items-center justify-center text-gray-500 hover:bg-gray-50 hover:text-primary-600"
-                  aria-label="Tăng số lượng"
-                >
-                  +
-                </button>
-              </div>
+              <QuantityStepper value={quantity} min={1} max={Math.max(stock, 1)} delay={0} onCommit={setQuantity} />
             </div>
 
             {product.allowCustomization && (
@@ -311,19 +292,6 @@ const ProductDetail = () => {
             )}
           </div>
 
-          {feedback && (
-            <div
-              className={`mb-4 p-3 border text-sm font-medium rounded-xl flex items-center gap-2 ${feedback.type === 'success'
-                ? 'bg-green-50 border-green-200 text-green-700'
-                : 'bg-red-50 border-red-200 text-red-700'}`}
-            >
-              {feedback.type === 'success' ? <CheckCircle2 className="w-5 h-5 shrink-0" /> : <AlertCircle className="w-5 h-5 shrink-0" />}
-              <span>{feedback.text}</span>
-              {feedback.type === 'success' && (
-                <Link to="/cart" className="ml-auto underline font-semibold text-green-800">Xem giỏ hàng</Link>
-              )}
-            </div>
-          )}
 
           {!isAuthenticated && (
             <p className="text-xs text-gray-500 mb-3">Bạn cần đăng nhập để thêm vào giỏ hàng và đặt mua.</p>

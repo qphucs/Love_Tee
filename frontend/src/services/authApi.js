@@ -3,12 +3,13 @@ import { apiV2 } from './apiClient';
 // API v2: each function returns the resource itself (no envelope).
 export const authApi = {
   /** { accessToken, refreshToken, tokenType, expiresIn, user } */
-  login: (email, password) => apiV2.post('/auth/login', { email, password }),
+  // the sign-in / sign-up pages show the error next to the form (no toast)
+  login: (email, password) => apiV2.post('/auth/login', { email, password }, { silent: true }),
 
   /** 201, same shape as login: the new customer is signed in. */
-  register: (payload) => apiV2.post('/auth/register', payload),
+  register: (payload) => apiV2.post('/auth/register', payload, { silent: true }),
 
-  logout: () => apiV2.post('/auth/logout'),
+  logout: () => apiV2.post('/auth/logout', undefined, { silent: true }),
 
   getMe: () => apiV2.get('/me'),
 

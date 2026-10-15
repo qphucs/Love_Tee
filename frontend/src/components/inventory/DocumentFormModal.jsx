@@ -1,7 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
-import { Loader2, Search, Trash2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Loader2, Trash2 } from 'lucide-react';
 import Modal from '../ui/Modal';
+import { QuantityInput } from '../ui/NumberInput';
+import SearchBox from '../shared/SearchBox';
+import Highlight from '../shared/Highlight';
 import { inventoryApi } from '../../services/storeApi';
+import useConfirm from '../../hooks/useConfirm';
+import useToast from '../../hooks/useToast';
+import useUnsavedChanges from '../../hooks/useUnsavedChanges';
+import { CHECK_FIELDS_MESSAGE } from '../../services/apiClient';
+import { formatNumber } from '../../utils/numberFormat';
 
 export const DOCUMENT_TYPES = {
   import: { label: 'Phiếu nhập kho', short: 'Nhập kho', quantity: 'Số lượng nhập', reason: 'Ghi chú', reasonRequired: false },
@@ -9,34 +17,56 @@ export const DOCUMENT_TYPES = {
   dispose: { label: 'Phiếu xuất huỷ', short: 'Xuất huỷ', quantity: 'Số lượng huỷ', reason: 'Lý do xuất huỷ', reasonRequired: true },
 };
 
-/** Search box that adds SKUs of the store to the document (product name, code, SKU or barcode). */
+/**
+ * Search box that adds SKUs of the store to the document (product code, name, SKU or barcode): 300 ms after the last
+ * key, the previous request cancelled, nothing sent during an IME composition.
+ */
 const SkuPicker = ({ storeId, onPick, excluded }) => {
   const [keyword, setKeyword] = useState('');
+  const [composing, setComposing] = useState(false);
   const [rows, setRows] = useState([]);
   const [open, setOpen] = useState(false);
-  const counter = useRef(0);
+  const [searching, setSearching] = useState(false);
+  const [searched, setSearched] = useState('');
 
   useEffect(() => {
     const text = keyword.trim();
+    if (composing) return undefined;
     if (text.length < 2) {
       setRows([]);
+      setSearched('');
       return undefined;
     }
-    const requestId = ++counter.current;
+    const controller = new AbortController();
     const timer = setTimeout(() => {
-      inventoryApi.getStock({ storeId, keyword: text, size: 10 })
-        .then((data) => { if (requestId === counter.current) setRows(data.items); })
-        .catch(() => { if (requestId === counter.current) setRows([]); });
+      setSearching(true);
+      inventoryApi.getStock({ storeId, keyword: text, size: 10 }, { signal: controller.signal })
+        .then((data) => { setRows(data.items); setSearched(text); })
+        .catch((err) => { if (!err?.aborted) setRows([]); })
+        .finally(() => { if (!controller.signal.aborted) setSearching(false); });
     }, 300);
-    return () => clearTimeout(timer);
-  }, [keyword, storeId]);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [keyword, storeId, composing]);
+
+  const clear = () => {
+    setKeyword('');
+    setRows([]);
+  };
 
   return (
-    <div className="relative">
-      <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-      <input value={keyword} onChange={(event) => { setKeyword(event.target.value); setOpen(true); }} onFocus={() => setOpen(true)}
-        placeholder="Thêm sản phẩm: gõ tên, mã SP, SKU hoặc mã vạch..." aria-label="Tìm sản phẩm để thêm vào phiếu"
-        className="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-200" />
+    <div className="relative" onFocus={() => setOpen(true)}>
+      <SearchBox value={keyword} onChange={(value) => { setKeyword(value); setOpen(true); }} onClear={clear} onSubmit={() => {}}
+        pending={searching || (keyword.trim().length >= 2 && keyword.trim() !== searched)}
+        onCompositionStart={() => setComposing(true)} onCompositionEnd={(event) => { setComposing(false); setKeyword(event.currentTarget.value); }}
+        placeholder="Thêm sản phẩm: gõ mã SP, tên, SKU hoặc mã vạch…" ariaLabel="Tìm sản phẩm để thêm vào phiếu" />
+      {open && searched && rows.length === 0 && !searching && (
+        <p className="absolute z-10 mt-1 w-full bg-white border border-gray-200 rounded-xl shadow-lg text-sm text-gray-500 px-3 py-2">
+          Không tìm thấy kết quả cho "{searched}"
+        </p>
+      )}
       {open && rows.length > 0 && (
         <ul className="absolute z-10 mt-1 w-full max-h-64 overflow-y-auto bg-white border border-gray-200 rounded-xl shadow-lg text-sm">
           {rows.map((row) => {
@@ -46,8 +76,8 @@ const SkuPicker = ({ storeId, onPick, excluded }) => {
                 <button type="button" disabled={taken} onClick={() => { onPick(row); setKeyword(''); setRows([]); setOpen(false); }}
                   className="w-full text-left px-3 py-2 hover:bg-gray-50 disabled:opacity-40 flex justify-between gap-3">
                   <span className="min-w-0">
-                    <span className="font-mono text-xs">{row.sku}</span>
-                    <span className="block text-gray-600 truncate">{row.productName} · {row.size}/{row.color}{row.active ? '' : ' · ngừng KD'}</span>
+                    <span className="font-mono text-xs"><Highlight text={row.sku} keyword={searched} /></span>
+                    <span className="block text-gray-600 truncate"><Highlight text={row.productName} keyword={searched} /> · {row.size}/{row.color}{row.active ? '' : ' · ngừng KD'}</span>
                   </span>
                   <span className="shrink-0 text-gray-500">Tồn {row.stock}</span>
                 </button>
@@ -70,11 +100,19 @@ const DocumentFormModal = ({ initial, stores, isAdmin, onClose, onSaved }) => {
   const [storeId, setStoreId] = useState(initial.storeId ? String(initial.storeId) : '');
   const [supplierName, setSupplierName] = useState('');
   const [note, setNote] = useState('');
-  const [lines, setLines] = useState(() => (initial.rows || []).map((row) => ({ row, quantity: initial.type === 'adjust' ? String(row.stock) : '' })));
+  // quantity: number, null while the field is empty
+  const [lines, setLines] = useState(() => (initial.rows || []).map((row) => ({ row, quantity: initial.type === 'adjust' ? row.stock : null })));
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const config = DOCUMENT_TYPES[type];
   const activeStores = (stores || []).filter((store) => store.isActive);
+  const confirm = useConfirm();
+  const toast = useToast();
+  const initialIds = (initial.rows || []).map((row) => row.variantId).join(',');
+  const dirty = Boolean(supplierName.trim() || note.trim()) || lines.map((line) => line.row.variantId).join(',') !== initialIds
+    || lines.some((line) => line.quantity !== (initial.type === 'adjust' ? line.row.stock : null));
+  const { guardClose, release } = useUnsavedChanges(dirty);
+  const close = guardClose(onClose);
 
   const changeStore = async (value) => {
     setStoreId(value);
@@ -91,12 +129,12 @@ const DocumentFormModal = ({ initial, stores, isAdmin, onClose, onSaved }) => {
   };
 
   const addLine = (row) => {
-    setLines((current) => [...current, { row, quantity: type === 'adjust' ? String(row.stock) : '' }]);
+    setLines((current) => [...current, { row, quantity: type === 'adjust' ? row.stock : null }]);
     setErrors((current) => ({ ...current, lines: undefined }));
   };
 
   const updateQuantity = (variantId, value) => {
-    setLines((current) => current.map((line) => (line.row.variantId === variantId ? { ...line, quantity: value.replace(/\D/g, '').slice(0, 6) } : line)));
+    setLines((current) => current.map((line) => (line.row.variantId === variantId ? { ...line, quantity: value } : line)));
     setErrors((current) => ({ ...current, [variantId]: undefined }));
   };
 
@@ -105,44 +143,71 @@ const DocumentFormModal = ({ initial, stores, isAdmin, onClose, onSaved }) => {
     if (isAdmin && !storeId) next.store = 'Vui lòng chọn cửa hàng/kho';
     if (!lines.length) next.lines = 'Phiếu cần ít nhất một sản phẩm';
     lines.forEach(({ row, quantity }) => {
-      const value = Number(quantity);
-      if (quantity === '' || !Number.isInteger(value)) next[row.variantId] = 'Nhập số lượng';
-      else if (type !== 'adjust' && value < 1) next[row.variantId] = 'Phải lớn hơn 0';
-      else if (type === 'dispose' && value > row.stock) next[row.variantId] = `Vượt tồn (${row.stock})`;
+      const value = quantity;
+      if (value === null || !Number.isInteger(value)) next[row.variantId] = 'Nhập số lượng';
+      else if (type !== 'adjust' && value < 1) next[row.variantId] = 'Số lượng phải lớn hơn 0';
+      else if (type === 'dispose' && value > row.stock) next[row.variantId] = `Không vượt quá tồn kho ${row.stock}`;
       else if (type !== 'dispose' && !row.active) next[row.variantId] = 'Sản phẩm đang ngừng kinh doanh';
     });
-    if (type === 'adjust' && lines.length && lines.every(({ row, quantity }) => Number(quantity) === row.stock)) {
+    if (type === 'adjust' && lines.length && lines.every(({ row, quantity }) => quantity === row.stock)) {
       next.lines = 'Số lượng thực tế bằng tồn hiện tại ở mọi dòng, không có gì để điều chỉnh';
     }
     if (config.reasonRequired && !note.trim()) next.note = `Vui lòng nhập ${config.reason.toLowerCase()}`;
     setErrors(next);
+    if (Object.keys(next).length) toast.error(CHECK_FIELDS_MESSAGE);
     return Object.keys(next).length === 0;
+  };
+
+  /** Summary of the document in the confirmation box (lines and total quantity). */
+  const summary = () => {
+    const store = activeStores.find((item) => String(item.storeId) === storeId);
+    const where = store?.storeName || initial.storeName || 'cửa hàng của bạn';
+    if (type === 'adjust') {
+      const changed = lines.filter(({ row, quantity }) => quantity !== row.stock);
+      const delta = changed.reduce((sum, { row, quantity }) => sum + (quantity - row.stock), 0);
+      return [
+        `${where}: ${lines.length} dòng, ${changed.length} dòng thay đổi tồn.`,
+        `Chênh lệch tổng: ${delta > 0 ? '+' : ''}${formatNumber(delta)} sản phẩm.`,
+      ];
+    }
+    const total = lines.reduce((sum, { quantity }) => sum + (quantity || 0), 0);
+    return [
+      `${where}: ${lines.length} dòng, tổng ${formatNumber(total)} sản phẩm ${type === 'import' ? 'nhập vào' : 'xuất huỷ'}.`,
+      type === 'import' && supplierName.trim() && `Nhà cung cấp: ${supplierName.trim()}`,
+    ];
   };
 
   const submit = async () => {
     if (!validate()) return;
+    let created = null;
     setSaving(true);
-    try {
-      const created = await inventoryApi.createDocument({
-        type,
-        storeId: storeId ? Number(storeId) : undefined,
-        supplierName: type === 'import' ? supplierName.trim() || null : null,
-        note: note.trim() || null,
-        lines: lines.map(({ row, quantity }) => ({ variantId: row.variantId, quantity: Number(quantity) })),
-      });
-      onSaved(`Đã lập ${created.document.typeLabel.toLowerCase()} ${created.document.documentCode}`, created);
-    } catch (err) {
-      setErrors({ form: err.message });
-    } finally {
-      setSaving(false);
-    }
+    const ok = await confirm({
+      title: `Lưu ${config.label.toLowerCase()}?`,
+      message: 'Phiếu đã lưu không sửa được; sai sót thì lập phiếu kiểm kê.',
+      details: summary().filter(Boolean),
+      confirmText: 'Lưu phiếu',
+      tone: type === 'dispose' ? 'danger' : 'default',
+      onConfirm: async () => {
+        created = await inventoryApi.createDocument({
+          type,
+          storeId: storeId ? Number(storeId) : undefined,
+          supplierName: type === 'import' ? supplierName.trim() || null : null,
+          note: note.trim() || null,
+          lines: lines.map(({ row, quantity }) => ({ variantId: row.variantId, quantity })),
+        });
+      },
+    });
+    setSaving(false);
+    if (!ok) return;
+    release();
+    onSaved(`Đã lưu ${created.document.typeLabel.toLowerCase()} ${created.document.documentCode}`, created);
   };
 
   return (
-    <Modal open size="lg" onClose={onClose} closeDisabled={saving} title={`Lập ${config.label.toLowerCase()}`}
+    <Modal open size="lg" onClose={close} closeDisabled={saving} title={`Lập ${config.label.toLowerCase()}`}
       footer={(
         <>
-          <button type="button" onClick={onClose} disabled={saving} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Hủy</button>
+          <button type="button" onClick={close} disabled={saving} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Hủy</button>
           <button type="button" onClick={submit} disabled={saving}
             className={`px-4 py-2 rounded-xl text-white text-sm font-medium inline-flex items-center gap-2 disabled:opacity-60 ${type === 'dispose' ? 'bg-red-600 hover:bg-red-700' : 'bg-primary-600 hover:bg-primary-700'}`}>
             {saving && <Loader2 className="w-4 h-4 animate-spin" />} Lưu phiếu
@@ -194,7 +259,7 @@ const DocumentFormModal = ({ initial, stores, isAdmin, onClose, onSaved }) => {
               </thead>
               <tbody className="divide-y divide-gray-50">
                 {lines.map(({ row, quantity }) => {
-                  const value = quantity === '' ? null : Number(quantity);
+                  const value = quantity;
                   const after = value === null ? null : type === 'import' ? row.stock + value : type === 'dispose' ? row.stock - value : value;
                   return (
                     <tr key={row.variantId}>
@@ -204,9 +269,11 @@ const DocumentFormModal = ({ initial, stores, isAdmin, onClose, onSaved }) => {
                       </td>
                       <td className="px-3 py-2 text-right">{row.stock}</td>
                       <td className="px-3 py-2">
-                        <input inputMode="numeric" value={quantity} onChange={(event) => updateQuantity(row.variantId, event.target.value)}
-                          aria-label={`${config.quantity} ${row.sku}`} className="w-24 px-2 py-1.5 border border-gray-200 rounded-lg" />
-                        {errors[row.variantId] && <p className="text-xs text-red-600">{errors[row.variantId]}</p>}
+                        <QuantityInput value={quantity} onValueChange={(next) => updateQuantity(row.variantId, next)}
+                          min={type === 'adjust' ? 0 : 1} max={type === 'dispose' ? row.stock : 999999}
+                          messages={type === 'dispose' ? { max: `Không vượt quá tồn kho ${row.stock}` } : undefined}
+                          aria-label={`${config.quantity} ${row.sku}`} error={errors[row.variantId]}
+                          className="w-28 px-2 py-1.5 border border-gray-200 rounded-lg" />
                       </td>
                       <td className="px-3 py-2 text-right">
                         {after === null ? '—' : (

@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { PackageMinus, PackagePlus, Search, SlidersHorizontal } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { FileSearch, PackageMinus, PackagePlus, SlidersHorizontal } from 'lucide-react';
 import Modal from '../ui/Modal';
 import Loading from '../shared/Loading';
 import ErrorState from '../shared/ErrorState';
 import Pagination from '../shared/Pagination';
 import { DetailGrid } from '../admin/Drawer';
 import { inventoryApi } from '../../services/storeApi';
-import useListParams, { useDebouncedSearch } from '../../hooks/useListParams';
+import useListQuery from '../../hooks/useListQuery';
+import SearchBox from '../shared/SearchBox';
+import Highlight from '../shared/Highlight';
+import NoResults from '../shared/NoResults';
 import { formatDateTime } from '../../utils/formatDate';
 import { DOCUMENT_TYPES } from './DocumentFormModal';
 
@@ -70,32 +73,16 @@ export const DocumentDetailModal = ({ documentId, onClose }) => {
 
 /** "Phiếu kho": receipts, stocktakes and disposals (admin) of the store(s), newest first. */
 const DocumentsTab = ({ storeId, isAdmin, reloadKey, onNewDocument }) => {
-  const { params, page, size, setParams, setPage, setSize } = useListParams({ keyword: '', type: '', from: '', to: '' }, { prefix: 'doc' });
-  const applyKeyword = useCallback((keyword) => setParams({ keyword }), [setParams]);
-  const [keywordInput, setKeywordInput] = useDebouncedSearch(params.keyword, applyKeyword);
-  const [result, setResult] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const documentList = useListQuery({
+    defaults: { type: '', from: '', to: '' },
+    prefix: 'doc',
+    deps: [storeId, reloadKey],
+    fetcher: ({ keyword: listKeyword, type, from, to, page, size }, options) => inventoryApi.getDocuments({
+      storeId, keyword: listKeyword, type, fromDate: from, toDate: to, page, size,
+    }, options),
+  });
+  const { params, setParams, setPage, setSize, result, loading, error, keyword, reload: load } = documentList;
   const [openId, setOpenId] = useState(null);
-  const counter = useRef(0);
-
-  const load = useCallback(async () => {
-    const requestId = ++counter.current;
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await inventoryApi.getDocuments({ storeId, keyword: params.keyword, type: params.type, fromDate: params.from, toDate: params.to, page, size });
-      if (requestId === counter.current) setResult(data);
-    } catch (err) {
-      if (requestId === counter.current) setError(err);
-    } finally {
-      if (requestId === counter.current) setLoading(false);
-    }
-  }, [storeId, params, page, size]);
-
-  useEffect(() => {
-    load();
-  }, [load, reloadKey]);
 
   const items = result?.items || [];
   return (
@@ -115,11 +102,7 @@ const DocumentsTab = ({ storeId, isAdmin, reloadKey, onNewDocument }) => {
       </div>
 
       <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col lg:flex-row gap-3 lg:items-center">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input type="search" value={keywordInput} onChange={(event) => setKeywordInput(event.target.value)} placeholder="Mã phiếu, nhà cung cấp, ghi chú"
-            aria-label="Tìm phiếu kho" className="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-100 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-200" />
-        </div>
+        <SearchBox {...documentList.search} className="flex-1" placeholder="Tìm theo mã phiếu, nhà cung cấp, ghi chú…" ariaLabel="Tìm phiếu kho" />
         <select value={params.type} onChange={(event) => setParams({ type: event.target.value })} aria-label="Loại phiếu" className="px-3 py-2 border border-gray-200 rounded-xl bg-white text-sm">
           <option value="">Mọi loại phiếu</option>
           {Object.entries(DOCUMENT_TYPES).map(([key, value]) => <option key={key} value={key}>{value.label}</option>)}
@@ -136,7 +119,7 @@ const DocumentsTab = ({ storeId, isAdmin, reloadKey, onNewDocument }) => {
         {loading && !result ? <Loading text="Đang tải phiếu kho..." /> : error ? (
           <div className="p-4"><ErrorState title="Không tải được phiếu kho" message={error.message} onRetry={load} /></div>
         ) : items.length === 0 ? (
-          <p className="text-sm text-gray-500 text-center py-16">Chưa có phiếu kho nào.</p>
+          <NoResults keyword={keyword} emptyText="Chưa có phiếu kho nào" icon={FileSearch} onClear={documentList.search.onClear} />
         ) : (
           <div className={`overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
             <table className="w-full text-sm min-w-[820px]">
@@ -156,15 +139,15 @@ const DocumentsTab = ({ storeId, isAdmin, reloadKey, onNewDocument }) => {
                 {items.map((document) => (
                   <tr key={document.documentId} className="hover:bg-gray-50">
                     <td className="px-4 py-3">
-                      <button type="button" onClick={() => setOpenId(document.documentId)} className="font-mono text-xs text-primary-600 hover:underline">{document.documentCode}</button>
+                      <button type="button" onClick={() => setOpenId(document.documentId)} className="font-mono text-xs text-primary-600 hover:underline"><Highlight text={document.documentCode} keyword={keyword} /></button>
                     </td>
                     <td className="px-4 py-3"><span className={`px-2 py-0.5 rounded-full text-xs font-medium ${TYPE_BADGES[document.documentType]}`}>{DOCUMENT_TYPES[document.documentType]?.short}</span></td>
                     <td className="px-4 py-3">{document.storeName}</td>
                     <td className="px-4 py-3 text-right">{document.lineCount}</td>
                     <td className="px-4 py-3 text-right font-medium">{document.totalQuantity}</td>
                     <td className="px-4 py-3 text-xs text-gray-600 max-w-[240px]">
-                      {document.supplierName && <p className="font-medium text-gray-800">{document.supplierName}</p>}
-                      <p className="truncate">{document.note || '—'}</p>
+                      {document.supplierName && <p className="font-medium text-gray-800"><Highlight text={document.supplierName} keyword={keyword} /></p>}
+                      <p className="truncate">{document.note ? <Highlight text={document.note} keyword={keyword} /> : '—'}</p>
                     </td>
                     <td className="px-4 py-3 text-gray-600">{document.createdByName}</td>
                     <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{formatDateTime(document.createdAt, { seconds: false })}</td>

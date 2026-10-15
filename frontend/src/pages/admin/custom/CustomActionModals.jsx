@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import Modal from '../../../components/ui/Modal';
+import { MoneyInput } from '../../../components/ui/NumberInput';
+import useUnsavedChanges from '../../../hooks/useUnsavedChanges';
+import { formatNumber } from '../../../utils/numberFormat';
 import { REVISION_SUGGESTIONS } from '../../../utils/customRequestConstants';
 import { formatDate } from '../../../utils/formatDate';
 
 const MAX_FEE = 2000000;
 const MIN_NOTE = 5;
-
-const formatDigits = (value) => (value === '' ? '' : Number(value).toLocaleString('vi-VN'));
 
 const ModalButtons = ({ onCancel, onConfirm, saving, confirmText, danger }) => (
   <>
@@ -21,14 +22,17 @@ const ModalButtons = ({ onCancel, onConfirm, saving, confirmText, danger }) => (
 
 /** Approve: final fee (VN money format, 0 - 2.000.000, pre-filled with the estimate) and an optional note. */
 export const ApproveModal = ({ open, request, quoteValidDays = 14, saving, error, onCancel, onConfirm }) => {
-  const [digits, setDigits] = useState('');
+  const estimate = Math.round(Number(request?.estimatedFee || 0));
+  const [fee, setFee] = useState(null);
   const [note, setNote] = useState('');
   const [localError, setLocalError] = useState('');
   const [expiresOn, setExpiresOn] = useState(null);
+  const { guardClose } = useUnsavedChanges(open && !saving && (fee !== estimate || Boolean(note.trim())));
+  const cancel = guardClose(onCancel);
 
   useEffect(() => {
     if (open) {
-      setDigits(String(Math.round(Number(request?.estimatedFee || 0))));
+      setFee(Math.round(Number(request?.estimatedFee || 0)));
       setNote('');
       setLocalError('');
       setExpiresOn(new Date(Date.now() + quoteValidDays * 86400000));
@@ -36,8 +40,7 @@ export const ApproveModal = ({ open, request, quoteValidDays = 14, saving, error
   }, [open, request, quoteValidDays]);
 
   const confirm = () => {
-    const fee = Number(digits);
-    if (digits === '' || Number.isNaN(fee) || fee < 0 || fee > MAX_FEE) {
+    if (fee === null || fee < 0 || fee > MAX_FEE) {
       setLocalError('Phí custom chốt phải từ 0 đến 2.000.000 ₫');
       return;
     }
@@ -45,13 +48,13 @@ export const ApproveModal = ({ open, request, quoteValidDays = 14, saving, error
   };
 
   return (
-    <Modal open={open} title={`Duyệt mẫu ${request?.requestCode || ''}`} size="sm" onClose={onCancel} closeDisabled={saving}
-      footer={<ModalButtons onCancel={onCancel} onConfirm={confirm} saving={saving} confirmText="Duyệt mẫu" />}>
+    <Modal open={open} title={`Duyệt mẫu ${request?.requestCode || ''}`} size="sm" onClose={cancel} closeDisabled={saving}
+      footer={<ModalButtons onCancel={cancel} onConfirm={confirm} saving={saving} confirmText="Duyệt mẫu" />}>
       <label htmlFor="approveFee" className="block text-sm font-medium text-gray-700 mb-1">Phí custom chốt (₫)</label>
-      <input id="approveFee" inputMode="numeric" value={formatDigits(digits)}
-        onChange={(event) => { setDigits(event.target.value.replace(/\D/g, '').slice(0, 9)); setLocalError(''); }}
+      <MoneyInput id="approveFee" value={fee} onValueChange={(value) => { setFee(value); setLocalError(''); }}
+        min={0} max={MAX_FEE} allowEmpty={false} label="Phí custom chốt" messages={{ range: 'Phí custom chốt phải từ 0 đến 2.000.000 ₫' }}
         className="input-field py-2 text-lg font-semibold" />
-      <p className="text-xs text-gray-500 mt-1">Phí dự kiến của hệ thống: {Number(request?.estimatedFee || 0).toLocaleString('vi-VN')} ₫</p>
+      <p className="text-xs text-gray-500 mt-1">Phí dự kiến của hệ thống: {formatNumber(request?.estimatedFee || 0)} ₫</p>
       <label htmlFor="approveNote" className="block text-sm font-medium text-gray-700 mt-4 mb-1">Ghi chú cho khách (không bắt buộc)</label>
       <textarea id="approveNote" rows={2} maxLength={1000} value={note} onChange={(event) => setNote(event.target.value)} className="input-field resize-y" />
       <p className="text-sm text-emerald-700 bg-emerald-50 rounded-xl px-3 py-2 mt-4">Báo giá hiệu lực tới {expiresOn ? formatDate(expiresOn) : '—'}</p>
@@ -66,6 +69,8 @@ export const ReasonModal = ({ open, request, kind, saving, error, onCancel, onCo
   const [confirmed, setConfirmed] = useState(false);
   const [localError, setLocalError] = useState('');
   const reject = kind === 'reject';
+  const { guardClose } = useUnsavedChanges(open && !saving && Boolean(reason.trim()));
+  const cancel = guardClose(onCancel);
 
   useEffect(() => {
     if (open) {
@@ -89,8 +94,8 @@ export const ReasonModal = ({ open, request, kind, saving, error, onCancel, onCo
 
   return (
     <Modal open={open} title={`${reject ? 'Từ chối' : 'Yêu cầu chỉnh sửa'} ${request?.requestCode || ''}`} size="sm"
-      onClose={onCancel} closeDisabled={saving}
-      footer={<ModalButtons onCancel={onCancel} onConfirm={confirm} saving={saving} danger={reject}
+      onClose={cancel} closeDisabled={saving}
+      footer={<ModalButtons onCancel={cancel} onConfirm={confirm} saving={saving} danger={reject}
         confirmText={reject ? 'Từ chối' : 'Gửi yêu cầu chỉnh sửa'} />}>
       {!reject && (
         <div className="flex flex-wrap gap-2 mb-3">

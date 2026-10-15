@@ -1,5 +1,6 @@
 package com.lovetee.couple.service;
 
+import com.lovetee.common.search.KeywordSearch;
 import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ConflictException;
 import com.lovetee.common.exception.ResourceNotFoundException;
@@ -63,9 +64,7 @@ public class AdminMilestoneService {
         Specification<Milestone> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (keyword != null && !keyword.isBlank()) {
-                String pattern = "%" + keyword.trim().toLowerCase(Locale.ROOT) + "%";
-                predicates.add(cb.or(cb.like(cb.lower(root.get("milestoneCode")), pattern),
-                        cb.like(cb.lower(root.get("milestoneName")), pattern)));
+                predicates.add(KeywordSearch.anyContains(cb, keyword, root.get("milestoneCode"), root.get("milestoneName")));
             }
             if ("active".equalsIgnoreCase(status)) {
                 predicates.add(cb.isTrue(root.get("isActive")));

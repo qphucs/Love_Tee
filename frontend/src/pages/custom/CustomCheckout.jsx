@@ -4,6 +4,8 @@ import { ArrowLeft, Loader2, MapPin, Truck } from 'lucide-react';
 import customRequestApi from '../../services/customRequestApi';
 import voucherApi from '../../services/voucherApi';
 import useAuth from '../../hooks/useAuth';
+import toast from '../../components/feedback/toastStore';
+import { CHECK_FIELDS_MESSAGE } from '../../services/apiClient';
 import CustomShirtPreview from '../../components/custom/CustomShirtPreview';
 import { toPreviewItem } from '../../components/custom/previewItem';
 import Loading from '../../components/shared/Loading';
@@ -33,7 +35,6 @@ const CustomCheckout = () => {
   const [note, setNote] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
-  const [toast, setToast] = useState('');
   const previewTimer = useRef(null);
 
   const loadPreview = useCallback(async (code) => {
@@ -44,7 +45,7 @@ const CustomCheckout = () => {
       return result;
     } catch (err) {
       if (err.status === 409) {
-        setToast(err.message);
+        toast.warning(err.message);
         setTimeout(() => navigate(`/me/custom-requests/${id}`, { replace: true }), 2500);
         return;
       }
@@ -97,7 +98,10 @@ const CustomCheckout = () => {
     if (!PHONE_PATTERN.test(receiver.receiverPhone.trim())) errors.receiverPhone = 'Số điện thoại gồm 10 chữ số, bắt đầu bằng 0';
     if (!receiver.receiverFullAddress.trim()) errors.receiverFullAddress = 'Vui lòng nhập địa chỉ giao hàng';
     setFieldErrors(errors);
-    if (Object.keys(errors).length) return;
+    if (Object.keys(errors).length) {
+      toast.error(CHECK_FIELDS_MESSAGE);
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -109,9 +113,9 @@ const CustomCheckout = () => {
         voucherCode: voucherCode || null,
         note: note.trim() || null,
       });
-      navigate(`/orders/${invoice.invoiceId}`, { replace: true, state: { justOrdered: true } });
+      toast.success(`Đặt hàng thành công ${invoice.invoiceCode}. Shop sẽ sớm xác nhận đơn của bạn.`);
+      navigate(`/orders/${invoice.invoiceId}`, { replace: true });
     } catch (err) {
-      setToast(err.message);
       if (err.status === 409) {
         setTimeout(() => navigate(`/me/custom-requests/${id}`, { replace: true }), 2500);
       }
@@ -141,7 +145,6 @@ const CustomCheckout = () => {
         Báo giá hiệu lực tới {formatDateTime(request.quoteExpiresAt)}{countdown ? ` (${countdown})` : ''}.
       </p>
 
-      {toast && <div role="alert" className="mb-6 rounded-2xl bg-red-50 border border-red-200 p-4 text-sm text-red-700">{toast}</div>}
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
         <div className="lg:col-span-3 space-y-6">

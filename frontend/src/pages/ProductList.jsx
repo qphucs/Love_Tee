@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Filter, LayoutGrid, List, X, PackageSearch, ChevronLeft, ChevronRight } from 'lucide-react';
 import ProductCard from '../components/ui/ProductCard';
+import { MoneyInput } from '../components/ui/NumberInput';
+import { formatNumber } from '../utils/numberFormat';
 import Loading from '../components/shared/Loading';
 import ErrorState from '../components/shared/ErrorState';
 import EmptyState from '../components/shared/EmptyState';
@@ -27,10 +29,12 @@ const ProductList = () => {
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [priceInput, setPriceInput] = useState({
-    minPrice: searchParams.get('minPrice') || '',
-    maxPrice: searchParams.get('maxPrice') || '',
-  });
+  // numbers (null = no limit); the URL keeps plain digits
+  const [priceInput, setPriceInput] = useState(() => ({
+    minPrice: searchParams.get('minPrice') ? Number(searchParams.get('minPrice')) : null,
+    maxPrice: searchParams.get('maxPrice') ? Number(searchParams.get('maxPrice')) : null,
+  }));
+  const [priceError, setPriceError] = useState('');
 
   const filters = Object.fromEntries(FILTER_KEYS.map((key) => [key, searchParams.get(key) || '']));
   const page = Number(filters.page) || 0;
@@ -81,11 +85,16 @@ const ProductList = () => {
 
   const applyPrice = (event) => {
     event.preventDefault();
-    updateFilters({ minPrice: priceInput.minPrice, maxPrice: priceInput.maxPrice });
+    if (priceInput.minPrice != null && priceInput.maxPrice != null && priceInput.minPrice > priceInput.maxPrice) {
+      setPriceError('Giá "Từ" phải nhỏ hơn hoặc bằng giá "Đến"');
+      return;
+    }
+    setPriceError('');
+    updateFilters({ minPrice: priceInput.minPrice ?? '', maxPrice: priceInput.maxPrice ?? '' });
   };
 
   const clearFilters = () => {
-    setPriceInput({ minPrice: '', maxPrice: '' });
+    setPriceInput({ minPrice: null, maxPrice: null });
     setSearchParams(new URLSearchParams());
   };
 
@@ -97,13 +106,13 @@ const ProductList = () => {
     filters.allowCustomization === 'true' && { key: 'allowCustomization', label: 'Áo custom' },
     (filters.minPrice || filters.maxPrice) && {
       key: 'price',
-      label: `Giá: ${filters.minPrice || 0} - ${filters.maxPrice || '∞'}`,
+      label: `Giá: ${formatNumber(filters.minPrice || 0)} - ${filters.maxPrice ? formatNumber(filters.maxPrice) : '∞'} ₫`,
     },
   ].filter(Boolean);
 
   const removeChip = (key) => {
     if (key === 'price') {
-      setPriceInput({ minPrice: '', maxPrice: '' });
+      setPriceInput({ minPrice: null, maxPrice: null });
       updateFilters({ minPrice: '', maxPrice: '' });
     } else {
       updateFilters({ [key]: '' });
@@ -186,24 +195,15 @@ const ProductList = () => {
               <form onSubmit={applyPrice}>
                 <h4 className="font-semibold text-gray-900 mb-3 text-sm">Khoảng giá (₫)</h4>
                 <div className="flex items-center gap-2">
-                  <input
-                    type="number"
-                    min="0"
-                    placeholder="Từ"
-                    value={priceInput.minPrice}
-                    onChange={(event) => setPriceInput((p) => ({ ...p, minPrice: event.target.value }))}
-                    className="w-full border border-gray-200 rounded-lg px-2 py-2 text-sm"
-                  />
+                  <MoneyInput placeholder="Từ" aria-label="Giá từ" value={priceInput.minPrice} min={0} suffix={null} label="Giá từ"
+                    onValueChange={(value) => { setPriceInput((p) => ({ ...p, minPrice: value })); setPriceError(''); }}
+                    wrapperClassName="flex-1 min-w-0" className="w-full border border-gray-200 rounded-lg px-2 py-2 text-sm" />
                   <span className="text-gray-400">-</span>
-                  <input
-                    type="number"
-                    min="0"
-                    placeholder="Đến"
-                    value={priceInput.maxPrice}
-                    onChange={(event) => setPriceInput((p) => ({ ...p, maxPrice: event.target.value }))}
-                    className="w-full border border-gray-200 rounded-lg px-2 py-2 text-sm"
-                  />
+                  <MoneyInput placeholder="Đến" aria-label="Giá đến" value={priceInput.maxPrice} min={0} suffix={null} label="Giá đến"
+                    onValueChange={(value) => { setPriceInput((p) => ({ ...p, maxPrice: value })); setPriceError(''); }}
+                    wrapperClassName="flex-1 min-w-0" className="w-full border border-gray-200 rounded-lg px-2 py-2 text-sm" />
                 </div>
+                {priceError && <p className="text-xs text-red-600 mt-1">{priceError}</p>}
                 <button type="submit" className="mt-3 w-full text-sm font-medium py-2 rounded-lg bg-pinky-100 text-primary-600 hover:bg-pinky-200">
                   Áp dụng
                 </button>

@@ -17,7 +17,11 @@ import com.lovetee.staff.StoreAccessService.StoreTeamMember;
 import com.lovetee.store.Store;
 import com.lovetee.store.StoreRepository;
 import com.lovetee.voucher.repository.InvoiceVoucherRepository;
+import com.lovetee.common.search.KeywordSearch;
+import com.lovetee.customer.entity.CustomerProfile;
 import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -66,7 +70,10 @@ public class ShopInvoiceService {
         Map<Integer, String> storeNames = storeRepository.findAllById(result.getContent().stream()
                         .map(Invoice::getStoreId).filter(Objects::nonNull).collect(Collectors.toSet()))
                 .stream().collect(Collectors.toMap(Store::getStoreId, Store::getStoreName));
-        return PageResponse.from(result, invoice -> toSummary(invoice, storeNames));
+        Map<Long, String> customerCodes = customerProfileRepository.findAllById(result.getContent().stream()
+                        .map(Invoice::getCustomerId).filter(Objects::nonNull).collect(Collectors.toSet()))
+                .stream().collect(Collectors.toMap(CustomerProfile::getCustomerId, CustomerProfile::getCustomerCode));
+        return PageResponse.from(result, invoice -> toSummary(invoice, storeNames, customerCodes));
     }
 
     private static Sort sortOf(String sort) {
@@ -154,7 +161,8 @@ public class ShopInvoiceService {
                 .build();
     }
 
-    private static AdminInvoiceSummaryResponse toSummary(Invoice invoice, Map<Integer, String> storeNames) {
+    private static AdminInvoiceSummaryResponse toSummary(Invoice invoice, Map<Integer, String> storeNames,
+                                                         Map<Long, String> customerCodes) {
         String name = invoice.getReceiverName() != null ? invoice.getReceiverName() : invoice.getBuyerName();
         String phone = invoice.getReceiverPhone() != null ? invoice.getReceiverPhone() : invoice.getBuyerPhone();
         return AdminInvoiceSummaryResponse.builder()
@@ -165,6 +173,7 @@ public class ShopInvoiceService {
                 .storeName(invoice.getStoreId() == null ? null : storeNames.get(invoice.getStoreId()))
                 .customerName(name)
                 .customerPhone(phone)
+                .customerCode(invoice.getCustomerId() == null ? null : customerCodes.get(invoice.getCustomerId()))
                 .itemCount(invoice.getDetails().stream().mapToInt(detail -> detail.getQuantity()).sum())
                 .hasCustomItems(invoice.getDetails().stream().anyMatch(detail -> detail.getCustomRequestId() != null))
                 .grandTotal(invoice.getGrandTotal())
@@ -189,12 +198,19 @@ public class ShopInvoiceService {
                         cb.and(cb.equal(root.get("invoiceChannel"), "pos"), cb.equal(root.get("storeId"), member.storeId()))));
             }
             if (hasText(criteria.getKeyword())) {
-                predicates.add(cb.like(cb.lower(root.get("invoiceCode")),
-                        "%" + criteria.getKeyword().trim().toLowerCase(Locale.ROOT) + "%"));
+                // invoice code, buyer / receiver name and phone, customer code
+                Subquery<Long> customers = query.subquery(Long.class);
+                Root<CustomerProfile> customer = customers.from(CustomerProfile.class);
+                customers.select(customer.get("customerId"))
+                        .where(KeywordSearch.anyContains(cb, criteria.getKeyword(), customer.get("customerCode")));
+                predicates.add(cb.or(
+                        KeywordSearch.anyContains(cb, criteria.getKeyword(), root.get("invoiceCode"), root.get("buyerName"),
+                                root.get("buyerPhone"), root.get("receiverName"), root.get("receiverPhone")),
+                        root.get("customerId").in(customers)));
             }
             if (hasText(criteria.getCustomerPhone())) {
-                String phone = "%" + criteria.getCustomerPhone().trim() + "%";
-                predicates.add(cb.or(cb.like(root.get("receiverPhone"), phone), cb.like(root.get("buyerPhone"), phone)));
+                predicates.add(KeywordSearch.anyContains(cb, criteria.getCustomerPhone(),
+                        root.get("receiverPhone"), root.get("buyerPhone")));
             }
             if (hasText(criteria.getInvoiceStatus())) {
                 predicates.add(cb.equal(root.get("invoiceStatus"), criteria.getInvoiceStatus().trim()));

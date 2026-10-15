@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Search, ShoppingCart, User, Heart, LogOut, Package, LayoutDashboard, ChevronDown, Paintbrush, Bell, Ticket } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
+import useLogout from '../hooks/useLogout';
 import useCart from '../hooks/useCart';
 import { ROLE_LABELS } from '../utils/constants';
 import NotificationBell from '../components/shared/NotificationBell';
 
 const Header = () => {
-  const { user, isAuthenticated, isCustomer, isAdmin, logout } = useAuth();
+  const { user, isAuthenticated, isCustomer, isAdmin } = useAuth();
+  const signOut = useLogout();
   const { itemCount } = useCart();
   const navigate = useNavigate();
   const location = useLocation();
@@ -36,9 +38,8 @@ const Header = () => {
   };
 
   const handleLogout = () => {
-    logout();
     setMenuOpen(false);
-    navigate('/');
+    signOut({ to: '/' });
   };
 
   return (

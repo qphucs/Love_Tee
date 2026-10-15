@@ -1,15 +1,20 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Edit, Loader2, Plus, Power, Search, Warehouse, Store as StoreIcon } from 'lucide-react';
+import { useState } from 'react';
+import { Edit, Loader2, Plus, Power, Warehouse, Store as StoreIcon } from 'lucide-react';
 import Modal from '../ui/Modal';
-import Notice from '../admin/Notice';
 import StatusBadge from '../admin/StatusBadge';
-import ConfirmDialog from '../admin/ConfirmDialog';
 import Loading from '../shared/Loading';
 import ErrorState from '../shared/ErrorState';
 import Pagination from '../shared/Pagination';
 import SortHeader from '../shared/SortHeader';
 import { adminStoreApi } from '../../services/adminApi';
-import useListParams, { useDebouncedSearch } from '../../hooks/useListParams';
+import useListQuery from '../../hooks/useListQuery';
+import useConfirm from '../../hooks/useConfirm';
+import useToast from '../../hooks/useToast';
+import useUnsavedChanges, { isDirty } from '../../hooks/useUnsavedChanges';
+import SearchBox from '../shared/SearchBox';
+import Highlight from '../shared/Highlight';
+import NoResults from '../shared/NoResults';
+import { CHECK_FIELDS_MESSAGE } from '../../services/apiClient';
 import { formatDateTime } from '../../utils/formatDate';
 
 const EMPTY = { storeName: '', phone: '', address: '', isWarehouse: false };
@@ -19,53 +24,40 @@ const EMPTY = { storeName: '', phone: '', address: '', isWarehouse: false };
  * warehouse (the stock of the online shop); a store with active staff or an open shift cannot be turned off.
  */
 const StoresTab = ({ onStoresChanged }) => {
-  const { params, page, size, setParams, setPage, setSize } = useListParams({ keyword: '', status: '', type: '', sort: '' }, { prefix: 'st' });
-  const applyKeyword = useCallback((keyword) => setParams({ keyword }), [setParams]);
-  const [keywordInput, setKeywordInput] = useDebouncedSearch(params.keyword, applyKeyword);
-  const [result, setResult] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [notice, setNotice] = useState(null);
-  const [editing, setEditing] = useState(null); // { store?, form }
+  const storeList = useListQuery({
+    defaults: { status: '', type: '', sort: '' },
+    prefix: 'st',
+    fetcher: (query, options) => adminStoreApi.search(query, options),
+  });
+  const { params, setParams, setPage, setSize, result, loading, error, keyword, reload: load } = storeList;
+  const toast = useToast();
+  const confirm = useConfirm();
+  const [editing, setEditing] = useState(null); // { store?, form, initial }
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [toggle, setToggle] = useState(null);
-  const [toggling, setToggling] = useState(false);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      setResult(await adminStoreApi.search({ ...params, page, size }));
-    } catch (err) {
-      setError(err);
-    } finally {
-      setLoading(false);
-    }
-  }, [params, page, size]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  const { guardClose, release } = useUnsavedChanges(isDirty(editing?.form, editing?.initial));
+  const closeForm = guardClose(() => setEditing(null));
 
   const openForm = (store) => {
     setFormError('');
-    setEditing(store ? { store, form: { storeName: store.storeName, phone: store.phone || '', address: store.address, isWarehouse: store.isWarehouse } }
-      : { form: { ...EMPTY } });
+    const form = store ? { storeName: store.storeName, phone: store.phone || '', address: store.address, isWarehouse: store.isWarehouse } : { ...EMPTY };
+    setEditing({ store, form, initial: form });
   };
 
   const save = async (event) => {
     event.preventDefault();
     const { form, store } = editing;
-    if (!form.storeName.trim()) { setFormError('Vui lòng nhập tên cửa hàng/kho'); return; }
-    if (!form.address.trim()) { setFormError('Vui lòng nhập địa chỉ'); return; }
-    if (form.phone && !/^0\d{9,10}$/.test(form.phone.trim())) { setFormError('Số điện thoại gồm 10–11 chữ số và bắt đầu bằng 0'); return; }
+    const invalid = (message) => { setFormError(message); toast.error(CHECK_FIELDS_MESSAGE); };
+    if (!form.storeName.trim()) { invalid('Vui lòng nhập tên cửa hàng/kho'); return; }
+    if (!form.address.trim()) { invalid('Vui lòng nhập địa chỉ'); return; }
+    if (form.phone && !/^0\d{9,10}$/.test(form.phone.trim())) { invalid('Số điện thoại gồm 10–11 chữ số và bắt đầu bằng 0'); return; }
     setSaving(true);
     try {
       const payload = { storeName: form.storeName.trim(), phone: form.phone.trim() || null, address: form.address.trim(), isWarehouse: form.isWarehouse };
       const saved = store ? await adminStoreApi.update(store.storeId, payload) : await adminStoreApi.create(payload);
+      release();
       setEditing(null);
-      setNotice({ type: 'success', text: store ? `Đã cập nhật ${saved.storeName}.` : `Đã thêm ${saved.storeName} (${saved.storeCode}).` });
+      toast.success(store ? `Đã lưu cửa hàng ${saved.storeCode} · ${saved.storeName}` : `Đã thêm ${saved.storeCode} · ${saved.storeName}`);
       load();
       onStoresChanged?.();
     } catch (err) {
@@ -75,42 +67,41 @@ const StoresTab = ({ onStoresChanged }) => {
     }
   };
 
-  const confirmToggle = async () => {
-    setToggling(true);
-    try {
-      const saved = await adminStoreApi.setStatus(toggle.storeId, !toggle.isActive);
-      setNotice({ type: 'success', text: `${saved.isActive ? 'Đã bật' : 'Đã tắt'} ${saved.storeName}.` });
-      load();
-      onStoresChanged?.();
-    } catch (err) {
-      setNotice({ type: 'error', text: err.message });
-    } finally {
-      setToggling(false);
-      setToggle(null);
-    }
+  const blockedReason = (store) => {
+    if (!store.isActive) return null;
+    if (store.isWarehouse) return 'Đây là kho tổng đang hoạt động duy nhất (đơn online lấy hàng từ kho này) nên không tắt được.';
+    const reasons = [];
+    if (store.activeStaff > 0) reasons.push(`${store.activeStaff} nhân viên đang làm việc`);
+    if (store.openShifts > 0) reasons.push(`${store.openShifts} ca bán hàng đang mở`);
+    return reasons.length ? `Chưa tắt được: còn ${reasons.join(' và ')}. Hãy chuyển nhân viên / đóng ca trước.` : null;
   };
 
-  const toggleBlocked = (() => {
-    if (!toggle?.isActive) return null;
-    if (toggle.isWarehouse) return 'Đây là kho tổng đang hoạt động duy nhất (đơn online lấy hàng từ kho này) nên không tắt được.';
-    const reasons = [];
-    if (toggle.activeStaff > 0) reasons.push(`${toggle.activeStaff} nhân viên đang làm việc`);
-    if (toggle.openShifts > 0) reasons.push(`${toggle.openShifts} ca bán hàng đang mở`);
-    return reasons.length ? `Chưa tắt được: còn ${reasons.join(' và ')}. Hãy chuyển nhân viên / đóng ca trước.` : null;
-  })();
+  const toggleStore = async (store) => {
+    let saved = null;
+    const ok = await confirm({
+      title: store.isActive ? `Tắt ${store.storeCode} · ${store.storeName}?` : `Bật ${store.storeCode} · ${store.storeName}?`,
+      message: store.isActive
+        ? 'Chỉ tắt được khi không còn nhân viên đang làm và không còn ca bán hàng đang mở. Tồn kho vẫn được giữ.'
+        : 'Cửa hàng/kho sẽ hoạt động lại: nhận nhân viên, mở ca và lập phiếu kho.',
+      details: store.isActive ? [`Nhân viên đang làm: ${store.activeStaff}`, `Ca đang mở: ${store.openShifts}`] : [],
+      blocked: blockedReason(store),
+      confirmText: store.isActive ? 'Tắt cửa hàng' : 'Bật cửa hàng',
+      tone: store.isActive ? 'danger' : 'default',
+      onConfirm: async () => { saved = await adminStoreApi.setStatus(store.storeId, !store.isActive); },
+    });
+    if (!ok) return;
+    toast.success(`${saved?.isActive ? 'Đã bật' : 'Đã tắt'} ${store.storeCode} · ${store.storeName}`);
+    load();
+    onStoresChanged?.();
+  };
   const items = result?.items || [];
   const onSort = (sort) => setParams({ sort });
   const updateForm = (name, value) => { setEditing((current) => ({ ...current, form: { ...current.form, [name]: value } })); setFormError(''); };
 
   return (
     <div className="space-y-4">
-      <Notice notice={notice} onClose={() => setNotice(null)} />
       <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col lg:flex-row gap-3 lg:items-center">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input type="search" value={keywordInput} onChange={(event) => setKeywordInput(event.target.value)} placeholder="Mã, tên, địa chỉ, SĐT"
-            aria-label="Tìm cửa hàng" className="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-100 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-200" />
-        </div>
+        <SearchBox {...storeList.search} className="flex-1" placeholder="Tìm theo mã, tên, SĐT, địa chỉ…" ariaLabel="Tìm cửa hàng" />
         <select value={params.type} onChange={(event) => setParams({ type: event.target.value })} aria-label="Loại" className="px-3 py-2 border border-gray-200 rounded-xl bg-white text-sm">
           <option value="">Cửa hàng và kho</option>
           <option value="store">Cửa hàng</option>
@@ -130,7 +121,7 @@ const StoresTab = ({ onStoresChanged }) => {
         {loading && !result ? <Loading text="Đang tải cửa hàng..." /> : error ? (
           <div className="p-4"><ErrorState title="Không tải được cửa hàng" message={error.message} onRetry={load} /></div>
         ) : items.length === 0 ? (
-          <p className="text-sm text-gray-500 text-center py-16">Không có cửa hàng nào khớp bộ lọc.</p>
+          <NoResults keyword={keyword} emptyText="Không có cửa hàng nào khớp bộ lọc" icon={StoreIcon} onClear={storeList.search.onClear} />
         ) : (
           <div className={`overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
             <table className="w-full text-sm min-w-[900px]">
@@ -151,14 +142,14 @@ const StoresTab = ({ onStoresChanged }) => {
               <tbody className="divide-y divide-gray-50">
                 {items.map((store) => (
                   <tr key={store.storeId} className={store.isActive ? '' : 'opacity-60'}>
-                    <td className="px-4 py-3 font-mono text-xs">{store.storeCode}</td>
-                    <td className="px-4 py-3 font-medium text-gray-900">{store.storeName}</td>
+                    <td className="px-4 py-3 font-mono text-xs"><Highlight text={store.storeCode} keyword={keyword} /></td>
+                    <td className="px-4 py-3 font-medium text-gray-900"><Highlight text={store.storeName} keyword={keyword} /></td>
                     <td className="px-4 py-3">
                       {store.isWarehouse
                         ? <span className="inline-flex items-center gap-1 text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full text-xs font-medium"><Warehouse className="w-3.5 h-3.5" /> Kho tổng</span>
                         : <span className="inline-flex items-center gap-1 text-gray-700 bg-gray-100 px-2 py-0.5 rounded-full text-xs font-medium"><StoreIcon className="w-3.5 h-3.5" /> Cửa hàng</span>}
                     </td>
-                    <td className="px-4 py-3 text-xs text-gray-600 max-w-[260px]"><p>{store.phone || '—'}</p><p className="truncate">{store.address}</p></td>
+                    <td className="px-4 py-3 text-xs text-gray-600 max-w-[260px]"><p>{store.phone ? <Highlight text={store.phone} keyword={keyword} /> : '—'}</p><p className="truncate"><Highlight text={store.address} keyword={keyword} /></p></td>
                     <td className="px-4 py-3 text-right">{store.activeStaff}</td>
                     <td className="px-4 py-3 text-right">{store.openShifts}</td>
                     <td className="px-4 py-3 text-right">{store.skuInStock} / {store.units}</td>
@@ -167,7 +158,7 @@ const StoresTab = ({ onStoresChanged }) => {
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-1 text-gray-400">
                         <button type="button" onClick={() => openForm(store)} className="p-1.5 hover:text-primary-600" title="Sửa" aria-label={`Sửa ${store.storeName}`}><Edit className="w-4 h-4" /></button>
-                        <button type="button" onClick={() => setToggle(store)} className={`p-1.5 ${store.isActive ? 'hover:text-red-600' : 'hover:text-green-600'}`}
+                        <button type="button" onClick={() => toggleStore(store)} className={`p-1.5 ${store.isActive ? 'hover:text-red-600' : 'hover:text-green-600'}`}
                           title={store.isActive ? 'Tắt' : 'Bật'} aria-label={store.isActive ? `Tắt ${store.storeName}` : `Bật ${store.storeName}`}><Power className="w-4 h-4" /></button>
                       </div>
                     </td>
@@ -183,11 +174,11 @@ const StoresTab = ({ onStoresChanged }) => {
         )}
       </div>
 
-      <Modal open={Boolean(editing)} size="md" onClose={() => setEditing(null)} closeDisabled={saving}
+      <Modal open={Boolean(editing)} size="md" onClose={closeForm} closeDisabled={saving}
         title={editing?.store ? `Sửa ${editing.store.storeCode}` : 'Thêm cửa hàng / kho'}
         footer={(
           <>
-            <button type="button" onClick={() => setEditing(null)} disabled={saving} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Hủy</button>
+            <button type="button" onClick={closeForm} disabled={saving} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Hủy</button>
             <button type="submit" form="store-form" disabled={saving} className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-medium inline-flex items-center gap-2 disabled:opacity-60">
               {saving && <Loader2 className="w-4 h-4 animate-spin" />} Lưu
             </button>
@@ -210,13 +201,6 @@ const StoresTab = ({ onStoresChanged }) => {
           </form>
         )}
       </Modal>
-
-      <ConfirmDialog open={Boolean(toggle)} title={toggle?.isActive ? `Tắt ${toggle?.storeName}?` : `Bật ${toggle?.storeName}?`}
-        message={toggle?.isActive
-          ? `Chỉ tắt được khi không còn nhân viên đang làm (${toggle?.activeStaff}) và không còn ca bán hàng đang mở (${toggle?.openShifts}). Kho tổng duy nhất không tắt được. Tồn kho vẫn được giữ.`
-          : 'Cửa hàng/kho sẽ hoạt động lại: nhận nhân viên, mở ca và lập phiếu kho.'}
-        confirmText={toggle?.isActive ? 'Tắt' : 'Bật'} danger={toggle?.isActive} loading={toggling} blocked={toggleBlocked}
-        onConfirm={confirmToggle} onCancel={() => setToggle(null)} />
     </div>
   );
 };

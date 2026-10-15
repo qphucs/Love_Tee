@@ -8,7 +8,7 @@ export const storeInvoiceApi = {
    * params: keyword (code), customerPhone, status, paymentStatus, channel (online | pos), storeId (admin), fromDate,
    * toDate, sort (createdAt | grandTotal | code, asc | desc), page, size → { items, page, size, totalItems, totalPages }
    */
-  getInvoices: (params) => apiV2.get('/staff/invoices', { params }),
+  getInvoices: (params, options) => apiV2.get('/staff/invoices', { params, ...options }),
   /** { invoice, customer, store, seller, vouchers, payments, allowedNextStatuses } */
   getInvoice: (invoiceId) => apiV2.get(`/staff/invoices/${invoiceId}`),
   /** payload: { status, note, carrierName, trackingCode } → the updated detail */
@@ -24,9 +24,9 @@ export const posApi = {
   openShift: (initialCash) => apiV2.post('/pos/shifts', { initialCash }),
   closeShift: (shiftId, actualCash, note) => apiV2.post(`/pos/shifts/${shiftId}/actions/close`, { actualCash, note }),
   /** Products with variants and the stock of the store. */
-  getProducts: async (keyword) => (await apiV2.get('/pos/products', { params: { keyword } })) || [],
+  getProducts: async (keyword, options) => (await apiV2.get('/pos/products', { params: { keyword }, ...options })) || [],
   /** Exact SKU or barcode (scanner + Enter); 404 when unknown. */
-  lookup: (code) => apiV2.get(`/pos/variants/by-code/${encodeURIComponent(code)}`),
+  lookup: (code, options) => apiV2.get(`/pos/variants/by-code/${encodeURIComponent(code)}`, options),
   /** order: { customerId, items: [{ variantId, quantity }], voucherCodes } → prices computed by the backend */
   quote: (order) => apiV2.post('/pos/quote', order),
   /** order + payments: [{ method, amount, cashGiven, note }] → invoice detail for the receipt (201) */
@@ -42,15 +42,15 @@ export const inventoryApi = {
    * params: storeId, keyword, filter (all | low | out), categoryId, sort (code | sku | name | stock, asc | desc), page, size
    * → { items, page, size, totalItems, totalPages, store: { storeId, storeCode, storeName }, counts: { total, low, out } }
    */
-  getStock: (params) => apiV2.get('/staff/inventory', { params }),
+  getStock: (params, options) => apiV2.get('/staff/inventory', { params, ...options }),
   /** One SKU of the store: { variantId, productCode, productName, sku, size, color, stock, active } */
   getSku: (variantId, storeId) => apiV2.get(`/staff/inventory/${variantId}`, { params: { storeId } }),
   /** History: params storeId, variantId, productId, keyword, type, fromDate, toDate, actorId, page, size */
-  searchMovements: (params) => apiV2.get('/staff/inventory/movements', { params }),
+  searchMovements: (params, options) => apiV2.get('/staff/inventory/movements', { params, ...options }),
   /** [{ accountId, name }] who changed stock */
   getActors: (storeId) => apiV2.get('/staff/inventory/actors', { params: { storeId } }),
   /** Documents: params storeId, type (import | adjust | dispose), keyword, fromDate, toDate, actorId, page, size */
-  getDocuments: (params) => apiV2.get('/staff/inventory/documents', { params }),
+  getDocuments: (params, options) => apiV2.get('/staff/inventory/documents', { params, ...options }),
   /** { document, lines } */
   getDocument: (documentId) => apiV2.get(`/staff/inventory/documents/${documentId}`),
   /** { type, storeId, supplierName, note, lines: [{ variantId, quantity }] } (adjust: quantity = counted) → { document, lines } (201) */
@@ -60,7 +60,7 @@ export const inventoryApi = {
 /** Customers: staff change name and phone and see their store's numbers; the admin edits everything and locks. */
 export const storeCustomerApi = {
   /** params: keyword, status (active | blocked), type (online | counter), sort (code | name | createdAt | orders | spent | points, asc | desc), page, size */
-  getCustomers: (params) => apiV2.get('/staff/customers', { params }),
+  getCustomers: (params, options) => apiV2.get('/staff/customers', { params, ...options }),
   /** { customer, addresses, vouchers, couple } */
   getCustomer: (customerId) => apiV2.get(`/staff/customers/${customerId}`),
   getInvoices: (customerId, params) => apiV2.get(`/staff/customers/${customerId}/invoices`, { params }),

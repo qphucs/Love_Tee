@@ -19,7 +19,7 @@ export const adminProductApi = {
    * params: keyword (name, code, SKU, barcode), categoryId (with sub-categories), status (active|inactive),
    * stock (in|low|out), allowCustomization, sort (createdAt|price|stock|name|code,asc|desc), page (zero-based), size
    */
-  getProducts: (params) => data(apiClient.get('/admin/products', { params })),
+  getProducts: (params, options) => data(apiClient.get('/admin/products', { params, ...options })),
   getStatistics: () => data(apiClient.get('/admin/products/statistics')),
   getProduct: (productId) => data(apiClient.get(`/admin/products/${productId}`)),
   createProduct: (payload) => data(apiClient.post('/admin/products', payload)),
@@ -43,7 +43,7 @@ export const adminProductApi = {
 
 export const adminCategoryApi = {
   /** Paged: params keyword (code, name, slug), status (active|inactive), parentId (0 = top level), sort, page, size */
-  getCategories: (params) => data(apiClient.get('/admin/categories', { params })),
+  getCategories: (params, options) => data(apiClient.get('/admin/categories', { params, ...options })),
   /** Every category for the drop-down lists. */
   getOptions: () => data(apiClient.get('/admin/categories/options')),
   /** { category, children } */
@@ -62,7 +62,7 @@ export const adminStoreApi = {
   getActiveStores: () => data(apiClient.get('/admin/stores')),
   getAllStores: () => data(apiClient.get('/admin/stores', { params: { includeInactive: true } })),
   /** params: keyword, status (active|inactive), type (warehouse|store), sort, page, size */
-  search: (params) => data(apiClient.get('/admin/stores/search', { params })),
+  search: (params, options) => data(apiClient.get('/admin/stores/search', { params, ...options })),
   create: (payload) => data(apiClient.post('/admin/stores', payload)),
   update: (storeId, payload) => data(apiClient.put(`/admin/stores/${storeId}`, payload)),
   setStatus: (storeId, isActive) => data(apiClient.put(`/admin/stores/${storeId}/status`, { isActive })),
@@ -74,7 +74,7 @@ export const adminVoucherApi = {
    * params: keyword, isActive, discountType, isPublic, isCoupleOnly, state (running|upcoming|expired),
    * sort (code|startDate|endDate|usedCount,asc|desc), page, size -> PageResponse with issuedCount, activeCount, linkedMilestones
    */
-  search: (params) => data(apiClient.get('/admin/vouchers', { params })),
+  search: (params, options) => data(apiClient.get('/admin/vouchers', { params, ...options })),
   /** { voucher, stats: { issued, invoiceCount, totalDiscount } } */
   get: (voucherId) => data(apiClient.get(`/admin/vouchers/${voucherId}`)),
   /** Invoices that used the voucher (paged). */
@@ -88,7 +88,7 @@ export const adminVoucherApi = {
 
 export const adminMilestoneApi = {
   /** Paged: params keyword (code, name), status (active|inactive), rewardType, sort (days|code|name,asc|desc), page, size */
-  list: (params) => data(apiClient.get('/admin/milestones', { params })),
+  list: (params, options) => data(apiClient.get('/admin/milestones', { params, ...options })),
   get: (milestoneId) => data(apiClient.get(`/admin/milestones/${milestoneId}`)),
   create: (payload) => data(apiClient.post('/admin/milestones', payload)),
   update: (milestoneId, payload) => data(apiClient.put(`/admin/milestones/${milestoneId}`, payload)),
@@ -103,7 +103,7 @@ export const adminMilestoneApi = {
 
 export const adminCoupleApi = {
   /** params: keyword, status (pending|active|declined|cancelled|expired|archived), page, size. Rows carry serverNow. */
-  search: (params) => data(apiClient.get('/admin/couples', { params })),
+  search: (params, options) => data(apiClient.get('/admin/couples', { params, ...options })),
   /** { couple, rewards, vouchers, pointLogs, serverNow } */
   get: (coupleId) => data(apiClient.get(`/admin/couples/${coupleId}`)),
 };

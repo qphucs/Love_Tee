@@ -4,11 +4,16 @@ import { Plus, Edit, Trash2, RotateCcw, History, PackagePlus, Loader2 } from 'lu
 import { adminProductApi } from '../../../services/adminApi';
 import formatCurrency from '../../../utils/formatCurrency';
 import StatusBadge from '../../../components/admin/StatusBadge';
-import DiscontinueDialog from '../../../components/admin/DiscontinueDialog';
 import Modal from '../../../components/ui/Modal';
-import { GENDER_LABELS, GENDER_OPTIONS, inputClass, toNumberOrNull } from './productFormOptions';
+import NumberInput, { MoneyInput } from '../../../components/ui/NumberInput';
+import useProductStatusChange from '../../../hooks/useProductStatusChange';
+import useToast from '../../../hooks/useToast';
+import useUnsavedChanges, { isDirty } from '../../../hooks/useUnsavedChanges';
+import { CHECK_FIELDS_MESSAGE } from '../../../services/apiClient';
+import { GENDER_LABELS, GENDER_OPTIONS, inputClass } from './productFormOptions';
 
-const EMPTY_VARIANT = { barcode: '', gender: 'unisex', size: '', color: '', priceOverride: '', weightG: '300' };
+// priceOverride / weightG are numbers (null = empty)
+const EMPTY_VARIANT = { barcode: '', gender: 'unisex', size: '', color: '', priceOverride: null, weightG: 300 };
 
 const stockClass = (stock) => (stock === 0 ? 'text-red-600' : stock <= 5 ? 'text-amber-600' : 'text-gray-900');
 
@@ -17,21 +22,24 @@ const stockClass = (stock) => (stock === 0 ? 'text-red-600' : stock <= 5 ? 'text
  * The SKU is generated and never changes; gender, size and color are fixed after the creation. Stock is read only
  * here: "Nhập kho" opens a stock receipt in the Kho hàng page with the SKU chosen.
  */
-const ProductVariantsSection = ({ product, onChanged, onNotice, onShowHistory }) => {
+const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
   const { productId, priceBase, isActive: productActive } = product;
   const variants = product.variants || [];
-  const [editing, setEditing] = useState(null); // { variant?, form }
+  const [editing, setEditing] = useState(null); // { variant?, form, initial }
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
-  const [statusTarget, setStatusTarget] = useState(null);
+  const toast = useToast();
+  const changeStatus = useProductStatusChange();
+  const { guardClose, release } = useUnsavedChanges(isDirty(editing?.form, editing?.initial));
+  const closeForm = guardClose(() => setEditing(null));
 
   const openForm = (variant) => {
     setFormError('');
-    setEditing(variant ? {
-      variant,
-      form: { barcode: variant.barcode || '', gender: variant.gender, size: variant.size, color: variant.color,
-        priceOverride: variant.priceOverride ?? '', weightG: String(variant.weightG ?? 300) },
-    } : { form: { ...EMPTY_VARIANT } });
+    const form = variant
+      ? { barcode: variant.barcode || '', gender: variant.gender, size: variant.size, color: variant.color,
+        priceOverride: variant.priceOverride == null ? null : Number(variant.priceOverride), weightG: variant.weightG ?? 300 }
+      : { ...EMPTY_VARIANT };
+    setEditing({ variant, form, initial: form });
   };
 
   const updateForm = (name, value) => {
@@ -42,43 +50,36 @@ const ProductVariantsSection = ({ product, onChanged, onNotice, onShowHistory })
   const saveVariant = async (event) => {
     event.preventDefault();
     const { form, variant } = editing;
-    if (!form.size.trim() || !form.color.trim()) {
-      setFormError('Vui lòng nhập size và màu.');
-      return;
-    }
-    if (form.size.trim().length > 10) {
-      setFormError('Size tối đa 10 ký tự.');
-      return;
-    }
-    if (form.barcode && !/^[0-9A-Za-z-]+$/.test(form.barcode.trim())) {
-      setFormError('Mã vạch chỉ gồm chữ, số và dấu gạch ngang.');
-      return;
-    }
-    if (form.priceOverride !== '' && Number(form.priceOverride) < 0) {
-      setFormError('Giá riêng không được âm.');
-      return;
-    }
+    const invalid = (message) => {
+      setFormError(message);
+      toast.error(CHECK_FIELDS_MESSAGE);
+    };
+    if (!form.size.trim() || !form.color.trim()) return invalid('Vui lòng nhập size và màu.');
+    if (form.size.trim().length > 10) return invalid('Size tối đa 10 ký tự.');
+    if (form.barcode && !/^[0-9A-Za-z-]+$/.test(form.barcode.trim())) return invalid('Mã vạch chỉ gồm chữ, số và dấu gạch ngang.');
+    if (form.priceOverride != null && form.priceOverride < 0) return invalid('Giá riêng không được âm.');
+    if (form.weightG != null && form.weightG < 1) return invalid('Khối lượng phải lớn hơn 0.');
     if (!variant && variants.some((existing) => existing.gender === form.gender
       && existing.size.toLowerCase() === form.size.trim().toLowerCase()
       && existing.color.toLowerCase() === form.color.trim().toLowerCase())) {
-      setFormError('Sản phẩm đã có biến thể cùng size, màu và giới tính.');
-      return;
+      return invalid('Sản phẩm đã có biến thể cùng size, màu và giới tính.');
     }
     const payload = {
       barcode: form.barcode.trim() || null,
       gender: form.gender,
       size: form.size.trim(),
       color: form.color.trim(),
-      priceOverride: toNumberOrNull(form.priceOverride),
-      weightG: toNumberOrNull(form.weightG),
+      priceOverride: form.priceOverride,
+      weightG: form.weightG,
     };
     setSaving(true);
     try {
       const saved = variant
         ? await adminProductApi.updateVariant(variant.variantId, payload)
         : await adminProductApi.addVariant(productId, payload);
+      release();
       setEditing(null);
-      onNotice({ type: 'success', text: variant ? `Đã cập nhật biến thể ${saved.sku}.` : `Đã thêm biến thể ${saved.sku} (tồn 0, hãy nhập kho để bán).` });
+      toast.success(variant ? `Đã lưu biến thể ${saved.sku}` : `Đã thêm biến thể ${saved.sku} (tồn 0, hãy nhập kho để bán)`);
       await onChanged();
     } catch (err) {
       setFormError(err.message);
@@ -87,10 +88,10 @@ const ProductVariantsSection = ({ product, onChanged, onNotice, onShowHistory })
     }
   };
 
-  const statusDone = async (message) => {
-    setStatusTarget(null);
-    onNotice({ type: 'success', text: message });
-    await onChanged();
+  const toggleStatus = async (variant) => {
+    const changed = await changeStatus({ kind: 'variant', id: variant.variantId, code: variant.sku,
+      name: `${variant.size} / ${variant.color} / ${GENDER_LABELS[variant.gender]}`, isActive: variant.isActive });
+    if (changed) await onChanged();
   };
 
   return (
@@ -161,13 +162,13 @@ const ProductVariantsSection = ({ product, onChanged, onNotice, onShowHistory })
                           <Edit className="w-4 h-4" />
                         </button>
                         {variant.isActive ? (
-                          <button type="button" onClick={() => setStatusTarget({ kind: 'variant', id: variant.variantId, code: variant.sku, name: `${variant.size} / ${variant.color} / ${GENDER_LABELS[variant.gender]}`, isActive: true })}
+                          <button type="button" onClick={() => toggleStatus(variant)}
                             className="p-1.5 hover:text-red-600" title="Ngừng kinh doanh biến thể" aria-label={`Ngừng kinh doanh ${variant.sku}`}>
                             <Trash2 className="w-4 h-4" />
                           </button>
                         ) : (
                           <button type="button" disabled={!productActive}
-                            onClick={() => setStatusTarget({ kind: 'variant', id: variant.variantId, code: variant.sku, name: `${variant.size} / ${variant.color} / ${GENDER_LABELS[variant.gender]}`, isActive: false })}
+                            onClick={() => toggleStatus(variant)}
                             className="p-1.5 hover:text-green-600 disabled:opacity-30" title={productActive ? 'Mở bán lại' : 'Sản phẩm đang ngừng kinh doanh'} aria-label={`Mở bán lại ${variant.sku}`}>
                             <RotateCcw className="w-4 h-4" />
                           </button>
@@ -182,11 +183,11 @@ const ProductVariantsSection = ({ product, onChanged, onNotice, onShowHistory })
         </div>
       )}
 
-      <Modal open={Boolean(editing)} size="md" onClose={() => setEditing(null)} closeDisabled={saving}
+      <Modal open={Boolean(editing)} size="md" onClose={closeForm} closeDisabled={saving}
         title={editing?.variant ? `Sửa biến thể ${editing.variant.sku}` : 'Thêm biến thể'}
         footer={(
           <>
-            <button type="button" onClick={() => setEditing(null)} disabled={saving} className="px-4 py-2 rounded-xl border border-gray-200 text-sm text-gray-600">Hủy</button>
+            <button type="button" onClick={closeForm} disabled={saving} className="px-4 py-2 rounded-xl border border-gray-200 text-sm text-gray-600">Hủy</button>
             <button type="submit" form="variant-form" disabled={saving} className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-medium flex items-center gap-2 disabled:opacity-60">
               {saving && <Loader2 className="w-4 h-4 animate-spin" />} Lưu biến thể
             </button>
@@ -229,12 +230,13 @@ const ProductVariantsSection = ({ product, onChanged, onNotice, onShowHistory })
               </label>
               <label className="block">
                 <span className="text-gray-700 font-medium">Khối lượng (g)</span>
-                <input type="number" min="1" value={editing.form.weightG} onChange={(e) => updateForm('weightG', e.target.value)} className={`${inputClass} mt-1`} />
+                <NumberInput value={editing.form.weightG} onValueChange={(value) => updateForm('weightG', value)} min={1} max={100000}
+                  suffix="g" label="Khối lượng" className={`${inputClass} mt-1`} />
               </label>
               <label className="block col-span-2">
                 <span className="text-gray-700 font-medium">Giá riêng (₫)</span>
-                <input type="number" min="0" value={editing.form.priceOverride} onChange={(e) => updateForm('priceOverride', e.target.value)}
-                  className={`${inputClass} mt-1`} placeholder={`Để trống = giá gốc ${formatCurrency(priceBase)}`} />
+                <MoneyInput value={editing.form.priceOverride} onValueChange={(value) => updateForm('priceOverride', value)} min={0}
+                  label="Giá riêng" className={`${inputClass} mt-1`} placeholder={`Để trống = giá gốc ${formatCurrency(priceBase)}`} />
                 <span className="text-xs text-gray-400">Đổi giá không ảnh hưởng hoá đơn cũ.</span>
               </label>
             </div>
@@ -242,8 +244,6 @@ const ProductVariantsSection = ({ product, onChanged, onNotice, onShowHistory })
           </form>
         )}
       </Modal>
-
-      <DiscontinueDialog target={statusTarget} onDone={statusDone} onCancel={() => setStatusTarget(null)} />
     </div>
   );
 };

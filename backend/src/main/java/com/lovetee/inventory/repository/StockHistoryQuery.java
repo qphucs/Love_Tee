@@ -1,5 +1,6 @@
 package com.lovetee.inventory.repository;
 
+import com.lovetee.common.search.KeywordSearch;
 import com.lovetee.inventory.entity.StockDocumentType;
 import com.lovetee.inventory.entity.StockMovementType;
 import com.lovetee.inventory.dto.StockDtos.DocumentLine;
@@ -120,8 +121,8 @@ public class StockHistoryQuery {
             where.append("  AND p.product_id = :productId\n");
         }
         if (hasText(criteria.keyword())) {
-            where.append("  AND (v.sku LIKE :keyword OR p.product_code LIKE :keyword OR p.product_name LIKE :keyword")
-                    .append(" OR d.document_code LIKE :keyword OR inv.invoice_code LIKE :keyword)\n");
+            where.append("  AND ").append(KeywordSearch.sqlAnyContains("keyword",
+                    "v.sku", "p.product_code", "p.product_name", "d.document_code", "inv.invoice_code")).append('\n');
         }
         if (ADJUST_DOWN.equals(criteria.type())) {
             where.append("  AND m.type = 'adjust' AND m.change_qty < 0\n");
@@ -196,7 +197,8 @@ public class StockHistoryQuery {
             where.append("  AND d.document_type = :type\n");
         }
         if (hasText(criteria.keyword())) {
-            where.append("  AND (d.document_code LIKE :keyword OR d.supplier_name LIKE :keyword OR d.note LIKE :keyword)\n");
+            where.append("  AND ").append(KeywordSearch.sqlAnyContains("keyword", "d.document_code", "d.supplier_name", "d.note"))
+                    .append('\n');
         }
         appendDates(where, "d.created_at", criteria.fromDate(), criteria.toDate());
         if (criteria.actorId() != null) {
