@@ -11,14 +11,13 @@ import com.lovetee.inventory.entity.StockDocument;
 import com.lovetee.inventory.entity.StockMovement;
 import com.lovetee.inventory.repository.StockDocumentRepository;
 import com.lovetee.inventory.repository.StockHistoryQuery;
-import com.lovetee.inventory.repository.StoreStockQuery;
+import com.lovetee.inventory.repository.StockQuery;
 import com.lovetee.product.entity.Product;
 import com.lovetee.product.entity.ProductVariant;
 import com.lovetee.security.AuthenticatedUser;
-import com.lovetee.staff.StoreAccessService;
-import com.lovetee.staff.StoreAccessService.StoreTeamMember;
-import com.lovetee.store.Store;
-import com.lovetee.store.StoreInventoryRepository;
+import com.lovetee.inventory.repository.InventoryRepository;
+import com.lovetee.staff.StaffAccessService;
+import com.lovetee.staff.StaffAccessService.StaffMember;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -33,23 +32,20 @@ import static org.mockito.Mockito.*;
 /** Receipts, stocktakes and disposals: quantities by type, reasons, discontinued SKUs, permissions. */
 class StockDocumentServiceTest {
 
-    private static final int STORE = 1;
     private static final AuthenticatedUser ADMIN = new AuthenticatedUser(1, "admin@lovetee.com", "admin", null);
     private static final AuthenticatedUser STAFF = new AuthenticatedUser(3, "pos1@lovetee.com", "staff", null);
 
     private InMemoryStock stock;
     private StockDocumentService service;
     private final StockDocumentRepository documentRepository = mock(StockDocumentRepository.class);
-    private final StoreAccessService access = mock(StoreAccessService.class);
+    private final StaffAccessService access = mock(StaffAccessService.class);
     private final Map<Long, ProductVariant> variants = new HashMap<>();
 
     @BeforeEach
     void setUp() {
-        stock = new InMemoryStock().stock(STORE, 10, 5).stock(STORE, 11, 2);
-        Store store = Store.builder().storeId(STORE).storeCode("ST-HN-01").storeName("LoveTee Flagship").isActive(true).build();
-        when(access.storeFor(any(), any())).thenReturn(store);
-        when(access.memberOf(ADMIN)).thenReturn(new StoreTeamMember(1, "admin", null, null, null));
-        when(access.memberOf(STAFF)).thenReturn(new StoreTeamMember(3, "staff", 2, "Lê Thu Ngân", store));
+        stock = new InMemoryStock().stock(10, 5).stock(11, 2);
+        when(access.memberOf(ADMIN)).thenReturn(new StaffMember(1, "admin", 1, "Quản trị viên"));
+        when(access.memberOf(STAFF)).thenReturn(new StaffMember(3, "staff", 2, "Lê Thu Ngân"));
         when(documentRepository.saveAndFlush(any(StockDocument.class))).thenAnswer(call -> {
             StockDocument document = call.getArgument(0);
             document.setDocumentId(41);
@@ -69,11 +65,11 @@ class StockDocumentServiceTest {
         });
         StockHistoryQuery history = mock(StockHistoryQuery.class);
         when(history.findDocument(anyInt())).thenReturn(Optional.of(new DocumentSummary(41, "PN000041", "import", "Phiếu nhập kho",
-                STORE, "ST-HN-01", "LoveTee Flagship", null, null, 1, 1, 1, null, InMemoryStock.NOW)));
+                null, null, 1, 1, 1, null, InMemoryStock.NOW)));
         AccountDirectory directory = mock(AccountDirectory.class);
         when(directory.displayNames(any())).thenReturn(new HashMap<>());
         service = new StockDocumentService(stock.service, documentRepository, access, stock.variantRepository, history,
-                mock(StoreStockQuery.class), mock(StoreInventoryRepository.class), directory,
+                mock(StockQuery.class), mock(InventoryRepository.class), directory,
                 Clock.fixed(InMemoryStock.NOW.atZone(InMemoryStock.VN).toInstant(), InMemoryStock.VN));
     }
 
@@ -81,8 +77,8 @@ class StockDocumentServiceTest {
     void aReceiptOfSeveralSkusAddsEveryQuantityWithTheDocumentOnEachLine() {
         service.create(ADMIN, request("import", "Hàng về đợt 2", line(10, 10), line(11, 3)));
 
-        assertThat(stock.quantity(STORE, 10)).isEqualTo(15);
-        assertThat(stock.quantity(STORE, 11)).isEqualTo(5);
+        assertThat(stock.quantity(10)).isEqualTo(15);
+        assertThat(stock.quantity(11)).isEqualTo(5);
         assertThat(stock.movements).hasSize(2).allSatisfy(movement -> {
             assertThat(movement.getType()).isEqualTo("import");
             assertThat(movement.getDocumentId()).isEqualTo(41);
@@ -104,7 +100,7 @@ class StockDocumentServiceTest {
 
         service.create(ADMIN, request("adjust", "Kiểm kê cuối tháng", line(10, 4), line(11, 2)));
 
-        assertThat(stock.quantity(STORE, 10)).isEqualTo(4);
+        assertThat(stock.quantity(10)).isEqualTo(4);
         assertThat(stock.movements).singleElement().satisfies(movement -> {
             assertThat(movement.getChangeQty()).isEqualTo(-1);
             assertThat(movement.getType()).isEqualTo("adjust");
@@ -121,10 +117,10 @@ class StockDocumentServiceTest {
     void aDisposalCannotExceedTheStock() {
         assertThatThrownBy(() -> service.create(ADMIN, request("dispose", "Áo lỗi in", line(10, 6))))
                 .isInstanceOf(ConflictException.class).hasMessageContaining("còn 5, cần 6");
-        assertThat(stock.quantity(STORE, 10)).isEqualTo(5);
+        assertThat(stock.quantity(10)).isEqualTo(5);
 
         service.create(ADMIN, request("dispose", "Áo lỗi in", line(10, 2)));
-        assertThat(stock.quantity(STORE, 10)).isEqualTo(3);
+        assertThat(stock.quantity(10)).isEqualTo(3);
         assertThat(stock.movements).extracting(StockMovement::getType).containsExactly("dispose");
     }
 

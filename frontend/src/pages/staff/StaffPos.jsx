@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Banknote, CreditCard, Landmark, Loader2, PackageX, Printer, ShoppingCart, Ticket,
+  AlertTriangle, Banknote, CreditCard, Landmark, Loader2, PackageX, Printer, ShoppingCart, Ticket,
   Trash2, UserPlus, UserRound, X,
 } from 'lucide-react';
 import Modal from '../../components/ui/Modal';
@@ -21,6 +21,9 @@ import { assetUrl } from '../../services/apiClient';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDateTime } from '../../utils/formatDate';
 import { useStaffShift } from '../../layouts/staffShiftContext';
+
+/** "SKU (M / Đen): tồn 6, đang giữ 6, bán 1 sẽ còn 5" (a quote warning of the backend). */
+const reservedText = (warning) => `${warning.sku} (${warning.size} / ${warning.color}): tồn ${warning.stock}, đang giữ cho đơn online ${warning.reserved}, bán ${warning.quantity} sẽ còn ${warning.stock - warning.quantity}`;
 
 const PAY_METHODS = [
   { code: 'cash', label: 'Tiền mặt', icon: Banknote },
@@ -164,7 +167,7 @@ const CloseShiftModal = ({ open, shift, onClose, onClosed }) => {
 };
 
 /** Payment: several methods may be combined; the total must be exactly the amount due. Cash: change computed. */
-const PaymentModal = ({ open, total, onClose, onPay, busy, error }) => {
+const PaymentModal = ({ open, total, onClose, onPay, busy, error, reservedWarnings = [] }) => {
   // amounts are numbers (null = empty); <MoneyInput> shows them with thousand dots and keeps the caret in place
   const [amounts, setAmounts] = useState({ cash: null, bank_transfer: null, card_pos: null });
   const [cashGiven, setCashGiven] = useState(null);
@@ -191,15 +194,20 @@ const PaymentModal = ({ open, total, onClose, onPay, busy, error }) => {
     const payments = PAY_METHODS
       .filter((method) => (amounts[method.code] || 0) > 0)
       .map((method) => ({ method: method.code, label: method.label, amount: amounts[method.code], cashGiven: method.code === 'cash' ? given : null }));
+    const lendsReserved = reservedWarnings.length > 0;
     await confirm({
-      title: 'Xác nhận thanh toán?',
-      message: `Khách cần trả ${formatCurrency(total)}.`,
+      title: lendsReserved ? 'Bán cả hàng đang giữ cho đơn online?' : 'Xác nhận thanh toán?',
+      message: lendsReserved
+        ? `Khách cần trả ${formatCurrency(total)}. Sau khi bán, tồn kho sẽ ít hơn số đang giữ cho đơn online chờ xác nhận.`
+        : `Khách cần trả ${formatCurrency(total)}.`,
       details: [
+        ...reservedWarnings.map(reservedText),
         ...payments.map((payment) => `${payment.label}: ${formatCurrency(payment.amount)}`),
         cash > 0 && `Khách đưa ${formatCurrency(given)}, tiền thừa trả khách ${formatCurrency(change)}`,
       ].filter(Boolean),
-      confirmText: 'Xác nhận thanh toán',
-      onConfirm: () => onPay(payments.map(({ method, amount, cashGiven: givenCash }) => ({ method, amount, cashGiven: givenCash }))),
+      confirmText: lendsReserved ? 'Vẫn bán và thanh toán' : 'Xác nhận thanh toán',
+      tone: lendsReserved ? 'warning' : 'default',
+      onConfirm: () => onPay(payments.map(({ method, amount, cashGiven: givenCash }) => ({ method, amount, cashGiven: givenCash })), lendsReserved),
     });
   };
 
@@ -257,7 +265,7 @@ const PaymentModal = ({ open, total, onClose, onPay, busy, error }) => {
   );
 };
 
-/** /staff/pos — the counter: products and stock of the store on the left, the cart, customer, vouchers and payment on the right. */
+/** /staff/pos — the counter: products and the shop stock on the left, the cart, customer, vouchers and payment on the right. */
 const StaffPos = () => {
   const { print: printReceipt, status: printStatus, reset: resetPrint } = useReceiptPrinter();
   const { shift, shiftError, setShift, refreshShift, setPosCartCount } = useStaffShift();
@@ -334,7 +342,7 @@ const StaffPos = () => {
 
   const addVariant = (variant, productName) => {
     if (variant.stock <= 0) {
-      toast.warning(`${variant.sku} đã hết hàng tại cửa hàng`);
+      toast.warning(`${variant.sku} đã hết hàng`);
       return;
     }
     const line = cart.find((item) => item.variantId === variant.variantId);
@@ -362,7 +370,7 @@ const StaffPos = () => {
     }
   };
 
-  /** Typed or +/- quantity of a cart line (at most the stock of the store). */
+  /** Typed or +/- quantity of a cart line (at most the stock on hand). */
   const setQuantity = (variantId, quantity) => setCart((current) => current
     .map((item) => (item.variantId === variantId ? { ...item, quantity: Math.min(item.stock, quantity) } : item))
     .filter((item) => item.quantity > 0));
@@ -461,7 +469,8 @@ const StaffPos = () => {
     searchRef.current?.focus();
   };
 
-  const pay = async (payments) => {
+  /** confirmReserved: the seller confirmed selling goods held for pending online orders. */
+  const pay = async (payments, confirmReserved = false) => {
     setPayBusy(true);
     setPayError('');
     try {
@@ -470,6 +479,7 @@ const StaffPos = () => {
         items: cart.map(({ variantId, quantity }) => ({ variantId, quantity })),
         voucherCodes: quote?.appliedVouchers.map((voucher) => voucher.code) || [],
         payments,
+        confirmReserved,
       });
       setPaying(false);
       setReceipt(detail);
@@ -492,6 +502,7 @@ const StaffPos = () => {
   if (!shift) return <OpenShift onOpened={setShift} />;
 
   const rejected = quote?.rejectedVouchers || [];
+  const reservedWarnings = quote?.reservedWarnings || [];
   const total = Number(quote?.total ?? 0);
 
   return (
@@ -530,7 +541,7 @@ const StaffPos = () => {
                     {formatCurrency(product.minPrice)}{Number(product.maxPrice) !== Number(product.minPrice) ? ` – ${formatCurrency(product.maxPrice)}` : ''}
                   </p>
                   <p className={`text-[11px] ${product.totalStock === 0 ? 'text-red-600' : 'text-gray-500'}`}>
-                    {product.totalStock === 0 ? 'Hết hàng tại cửa hàng' : `Còn ${product.totalStock} · ${product.variants.length} biến thể`}
+                    {product.totalStock === 0 ? 'Hết hàng' : `Còn ${product.totalStock} · ${product.variants.length} biến thể`}
                   </p>
                 </button>
               ))}
@@ -657,6 +668,13 @@ const StaffPos = () => {
             <div className="flex justify-between text-lg font-bold"><dt>Khách cần trả</dt><dd className="text-primary-600"><MoneyText value={total} /></dd></div>
           </dl>
           {quoteError && <p className="text-sm text-red-600">{quoteError}</p>}
+          {reservedWarnings.length > 0 && (
+            <div className="text-xs rounded-xl bg-amber-50 text-amber-800 p-3 space-y-1" role="status">
+              <p className="font-semibold inline-flex items-center gap-1"><AlertTriangle className="w-3.5 h-3.5" /> Bán lấn vào hàng đang giữ cho đơn online</p>
+              {reservedWarnings.map((warning) => <p key={warning.variantId}>{reservedText(warning)}</p>)}
+              <p>Đơn online chờ xác nhận có thể không đủ hàng. Khi thanh toán bạn cần xác nhận lại.</p>
+            </div>
+          )}
           <button type="button" disabled={!cart.length || !quote || Boolean(quoteError) || rejected.length > 0}
             onClick={() => { setPayError(''); setPaying(true); }}
             className="btn-primary w-full py-3 text-base disabled:opacity-50">
@@ -679,13 +697,17 @@ const StaffPos = () => {
                 <p className={`text-xs ${variant.stock === 0 ? 'text-red-600 inline-flex items-center gap-1' : 'text-gray-500'}`}>
                   {variant.stock === 0 ? <><PackageX className="w-3.5 h-3.5" /> Hết hàng</> : `Còn ${variant.stock}`}
                 </p>
+                {variant.reserved > 0 && (
+                  <p className="text-[11px] text-amber-700" title="Đang giữ cho đơn online chờ xác nhận">Đang giữ {variant.reserved} cho đơn online</p>
+                )}
               </button>
             ))}
           </div>
         )}
       </Modal>
 
-      <PaymentModal open={paying} total={total} busy={payBusy} error={payError} onClose={() => setPaying(false)} onPay={pay} />
+      <PaymentModal open={paying} total={total} busy={payBusy} error={payError} onClose={() => setPaying(false)} onPay={pay}
+        reservedWarnings={reservedWarnings} />
 
       <Modal open={Boolean(receipt)} size="sm" title="Thanh toán thành công" onClose={resetSale}
         footer={(

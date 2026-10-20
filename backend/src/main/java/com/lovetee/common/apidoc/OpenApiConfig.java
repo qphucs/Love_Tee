@@ -43,7 +43,6 @@ public class OpenApiConfig {
             "pageSize", "Số dòng mỗi trang",
             "sort", "Sắp xếp: trường,asc hoặc trường,desc",
             "keyword", "Từ khoá tìm kiếm",
-            "storeId", "Cửa hàng / kho (admin chọn; nhân viên luôn là cửa hàng của mình)",
             "fromDate", "Từ ngày (yyyy-MM-dd)",
             "toDate", "Đến ngày (yyyy-MM-dd)");
 
@@ -126,7 +125,7 @@ public class OpenApiConfig {
         Map<ApiAccessRules.Access, String> labels = Map.of(
                 ApiAccessRules.Access.PUBLIC, "Công khai",
                 ApiAccessRules.Access.AUTHENTICATED, "Mọi tài khoản đã đăng nhập",
-                ApiAccessRules.Access.CUSTOMER, "Khách hàng",
+                ApiAccessRules.Access.CUSTOMER, "Khách hàng và admin",
                 ApiAccessRules.Access.STORE_TEAM, "Nhân viên và admin",
                 ApiAccessRules.Access.ADMIN, "Admin");
         StringBuilder table = new StringBuilder("| Phương thức | Đường dẫn | Ai được gọi |\n|---|---|---|\n");

@@ -13,13 +13,12 @@ import com.lovetee.inventory.entity.StockDocumentType;
 import com.lovetee.inventory.repository.StockDocumentRepository;
 import com.lovetee.inventory.repository.StockHistoryQuery;
 import com.lovetee.inventory.repository.StockHistoryQuery.DocumentCriteria;
-import com.lovetee.inventory.repository.StoreStockQuery;
+import com.lovetee.inventory.repository.StockQuery;
 import com.lovetee.product.entity.ProductVariant;
 import com.lovetee.product.repository.ProductVariantRepository;
 import com.lovetee.security.AuthenticatedUser;
-import com.lovetee.staff.StoreAccessService;
-import com.lovetee.store.Store;
-import com.lovetee.store.StoreInventoryRepository;
+import com.lovetee.inventory.repository.InventoryRepository;
+import com.lovetee.staff.StaffAccessService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -47,24 +46,21 @@ public class StockDocumentService {
 
     private final InventoryService inventoryService;
     private final StockDocumentRepository documentRepository;
-    private final StoreAccessService storeAccessService;
+    private final StaffAccessService staffAccessService;
     private final ProductVariantRepository variantRepository;
     private final StockHistoryQuery historyQuery;
-    private final StoreStockQuery stockQuery;
-    private final StoreInventoryRepository inventoryRepository;
+    private final StockQuery stockQuery;
+    private final InventoryRepository inventoryRepository;
     private final AccountDirectory accountDirectory;
     private final Clock clock;
 
     public DocumentDetail create(AuthenticatedUser user, DocumentRequest request) {
         StockDocumentType type = StockDocumentType.fromCode(request.getType())
                 .orElseThrow(() -> new BadRequestException("Loại phiếu không hợp lệ: " + request.getType()));
-        if (type == StockDocumentType.DISPOSE && !storeAccessService.memberOf(user).isAdmin()) {
+        if (type == StockDocumentType.DISPOSE && !staffAccessService.memberOf(user).isAdmin()) {
             throw new ForbiddenException("Chỉ quản trị viên được lập phiếu xuất huỷ");
         }
-        Store store = storeAccessService.storeFor(user, request.getStoreId());
-        if (!Boolean.TRUE.equals(store.getIsActive())) {
-            throw new ConflictException("Cửa hàng/kho " + store.getStoreName() + " đang ngừng hoạt động, không lập phiếu được");
-        }
+        staffAccessService.memberOf(user);
         String note = trimToNull(request.getNote());
         String supplier = type == StockDocumentType.IMPORT ? trimToNull(request.getSupplierName()) : null;
         if (type != StockDocumentType.IMPORT && note == null) {
@@ -75,7 +71,6 @@ public class StockDocumentService {
 
         StockDocument document = documentRepository.saveAndFlush(StockDocument.builder()
                 .documentType(type.getCode())
-                .storeId(store.getStoreId())
                 .supplierName(supplier)
                 .note(note)
                 .createdByAccountId(user.accountId())
@@ -90,12 +85,12 @@ public class StockDocumentService {
                 .sorted(Comparator.comparing(DocumentLineRequest::getVariantId)).toList();
         for (DocumentLineRequest line : lines) {
             switch (type) {
-                case IMPORT -> inventoryService.change(store.getStoreId(), line.getVariantId(), line.getQuantity(),
+                case IMPORT -> inventoryService.change(line.getVariantId(), line.getQuantity(),
                         type.getMovementType(), reason, null, document.getDocumentId(), user.accountId());
-                case DISPOSE -> inventoryService.change(store.getStoreId(), line.getVariantId(), -line.getQuantity(),
+                case DISPOSE -> inventoryService.change(line.getVariantId(), -line.getQuantity(),
                         type.getMovementType(), reason, null, document.getDocumentId(), user.accountId());
                 case ADJUST -> {
-                    int before = inventoryService.setQuantity(store.getStoreId(), line.getVariantId(), line.getQuantity(),
+                    int before = inventoryService.setQuantity(line.getVariantId(), line.getQuantity(),
                             type.getMovementType(), reason, user.accountId(), document.getDocumentId(), false);
                     if (before == line.getQuantity()) {
                         unchangedStock = before;
@@ -111,8 +106,7 @@ public class StockDocumentService {
                     ? "Số lượng thực tế bằng tồn hiện tại (" + unchangedStock + "), không cần điều chỉnh"
                     : "Số lượng thực tế bằng tồn hiện tại ở mọi dòng, không có gì để điều chỉnh");
         }
-        log.info("Account {} wrote {} {} ({} line(s)) in store {}", user.accountId(), type.getLabel(),
-                document.getDocumentCode(), changed, store.getStoreCode());
+        log.info("Account {} wrote {} {} ({} line(s))", user.accountId(), type.getLabel(), document.getDocumentCode(), changed);
         inventoryRepository.flush();
         return detail(document.getDocumentId());
     }
@@ -121,29 +115,27 @@ public class StockDocumentService {
     public StockRow importOne(AuthenticatedUser user, ImportRequest request) {
         DocumentRequest document = new DocumentRequest();
         document.setType(StockDocumentType.IMPORT.getCode());
-        document.setStoreId(request.getStoreId());
         document.setNote(request.getReason());
         document.setLines(List.of(line(request.getVariantId(), request.getQuantity())));
         DocumentDetail created = create(user, document);
         if (request.getShelfLocation() != null) {
-            inventoryService.updateShelf(created.document().storeId(), request.getVariantId(), request.getShelfLocation());
+            inventoryService.updateShelf(request.getVariantId(), request.getShelfLocation());
         }
-        return row(created.document().storeId(), request.getVariantId());
+        return row(request.getVariantId());
     }
 
     /** "Điều chỉnh" of one SKU from the stock list: a one-line stocktake. */
     public StockRow adjustOne(AuthenticatedUser user, AdjustRequest request) {
         DocumentRequest document = new DocumentRequest();
         document.setType(StockDocumentType.ADJUST.getCode());
-        document.setStoreId(request.getStoreId());
         document.setNote(request.getReason());
         document.setLines(List.of(line(request.getVariantId(), request.getActualQuantity())));
-        DocumentDetail created = create(user, document);
-        return row(created.document().storeId(), request.getVariantId());
+        create(user, document);
+        return row(request.getVariantId());
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<DocumentSummary> list(AuthenticatedUser user, Integer storeId, String type, String keyword,
+    public PageResponse<DocumentSummary> list(AuthenticatedUser user, String type, String keyword,
                                               LocalDate fromDate, LocalDate toDate, Integer actorId, int page, int size) {
         if (type != null && !type.isBlank() && StockDocumentType.fromCode(type).isEmpty()) {
             throw new BadRequestException("Loại phiếu không hợp lệ: " + type);
@@ -151,8 +143,8 @@ public class StockDocumentService {
         if (fromDate != null && toDate != null && toDate.isBefore(fromDate)) {
             throw new BadRequestException("Ngày kết thúc phải sau ngày bắt đầu");
         }
-        DocumentCriteria criteria = new DocumentCriteria(storeAccessService.storeFilterFor(user, storeId), type, keyword,
-                fromDate, toDate, actorId);
+        staffAccessService.memberOf(user);
+        DocumentCriteria criteria = new DocumentCriteria(type, keyword, fromDate, toDate, actorId);
         int pageSize = Paging.size(size);
         int pageIndex = Paging.page(page);
         List<DocumentSummary> rows = historyQuery.searchDocuments(criteria, pageIndex * pageSize, pageSize);
@@ -161,15 +153,10 @@ public class StockDocumentService {
                 pageIndex, pageSize, historyQuery.countDocuments(criteria));
     }
 
-    /** A document of another store answers 404 for staff (it is outside their scope). */
     @Transactional(readOnly = true)
     public DocumentDetail get(AuthenticatedUser user, Integer documentId) {
-        Integer scope = storeAccessService.storeFilterFor(user, null);
-        DocumentDetail detail = detail(documentId);
-        if (scope != null && !scope.equals(detail.document().storeId())) {
-            throw new ResourceNotFoundException("Không tìm thấy phiếu kho #" + documentId);
-        }
-        return detail;
+        staffAccessService.memberOf(user);
+        return detail(documentId);
     }
 
     // ---------------------------------------------------------------- helpers
@@ -209,10 +196,10 @@ public class StockDocumentService {
         return new DocumentDetail(summary.withCreatedByName(name), historyQuery.documentLines(documentId));
     }
 
-    private StockRow row(Integer storeId, Integer variantId) {
+    private StockRow row(Integer variantId) {
         // the stock is read with plain SQL: write the pending JPA changes first
         inventoryRepository.flush();
-        return stockQuery.findOne(storeId, variantId)
+        return stockQuery.findOne(variantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm #" + variantId));
     }
 

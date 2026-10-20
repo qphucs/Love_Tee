@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
-import { Outlet, Link, useLocation } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import UnsavedChangesGuard from '../components/feedback/UnsavedChangesGuard';
 import AdminSidebar from './AdminSidebar';
-import { Home, Menu } from 'lucide-react';
+import { Menu } from 'lucide-react';
+import AreaSwitcher from './AreaSwitcher';
 import { adminPageTitle } from './adminMenu';
 import NotificationBell from '../components/shared/NotificationBell';
 
@@ -43,9 +44,7 @@ const AdminLayout = () => {
           </div>
           <div className="flex items-center gap-3">
             <NotificationBell />
-            <Link to="/" className="text-gray-500 hover:text-primary-500 transition-colors" title="Trở về trang chủ">
-              <Home size={20} />
-            </Link>
+            <AreaSwitcher current="admin" />
           </div>
         </header>
         <main className="flex-1 overflow-x-hidden overflow-y-auto bg-gray-50 p-4 sm:p-6">

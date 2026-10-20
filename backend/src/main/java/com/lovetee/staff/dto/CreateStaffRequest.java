@@ -26,9 +26,6 @@ public class CreateStaffRequest {
 
     private String positionName;
 
-    /** Required: an active store. The account is always created with the role staff; the code is generated. */
-    private Integer storeId;
-
     @NotBlank(message = "Mật khẩu không được để trống")
     @Size(min = 6, message = "Mật khẩu tối thiểu 6 ký tự")
     private String password;

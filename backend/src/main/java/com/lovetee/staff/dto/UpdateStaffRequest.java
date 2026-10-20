@@ -26,7 +26,5 @@ public class UpdateStaffRequest {
 
     private String positionName;
 
-    private Integer storeId;
-
     private Boolean isActive;
 }

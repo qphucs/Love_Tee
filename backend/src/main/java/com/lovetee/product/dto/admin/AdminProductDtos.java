@@ -25,7 +25,7 @@ public final class AdminProductDtos {
 
     /** One sold line of the product ("lịch sử bán gần đây"); prices are the invoice snapshot. */
     public record ProductSaleRow(Long invoiceId, String invoiceCode, String channel, String invoiceStatus,
-                                 String paymentStatus, String storeName, String buyerName, String sku, String option,
+                                 String paymentStatus, String buyerName, String sku, String option,
                                  int quantity, BigDecimal unitPrice, BigDecimal lineTotal, LocalDateTime createdAt) {
     }
 }

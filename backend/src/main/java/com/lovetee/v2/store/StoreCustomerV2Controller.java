@@ -25,8 +25,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 
 /**
- * API v2, customers for the store team and the admin. Staff change name and phone only and see numbers of their store;
- * the admin edits email, gender, birthday and locks / unlocks. No DELETE (soft delete: status).
+ * API v2, customers for the staff and the admin. Staff change name and phone only; the admin edits email, gender, birthday and locks / unlocks. No DELETE (soft delete: status).
  */
 @Tag(name = ApiDocGroups.CUSTOMER, description = ApiDocGroups.CUSTOMER_DESC)
 @RestController
@@ -72,7 +71,7 @@ public class StoreCustomerV2Controller {
         return customerService.detail(securityUtils.getCurrentUser(), customerId);
     }
 
-    /** Invoices of the customer, newest first (staff: within their store). */
+    /** Invoices of the customer (online and counter), newest first. */
     @Operation(summary = "Hoá đơn của khách",
             description = "Phân trang. v1: GET …/customers/{id}/invoices")
     @GetMapping("/{customerId}/invoices")

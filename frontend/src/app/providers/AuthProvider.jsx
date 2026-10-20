@@ -85,6 +85,8 @@ export function AuthProvider({ children }) {
       initializing,
       isAuthenticated: Boolean(user),
       isCustomer: user?.role === ROLES.CUSTOMER,
+      // shopping (cart, orders, vouchers, Love Day): customers and the admin, who also has a customer profile
+      canShop: user?.role === ROLES.CUSTOMER || user?.role === ROLES.ADMIN,
       isStaff: user?.role === ROLES.STAFF,
       isAdmin: user?.role === ROLES.ADMIN,
       login,

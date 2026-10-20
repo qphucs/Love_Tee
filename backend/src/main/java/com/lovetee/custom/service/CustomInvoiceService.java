@@ -145,7 +145,7 @@ public class CustomInvoiceService {
         CustomRequestStatusPolicy.requireAllowed(workflow.contextOf(request), CustomRequestStatusPolicy.Actor.CUSTOMER,
                 CustomRequestStatusPolicy.Action.CREATE_INVOICE);
         List<ProductVariant> variants = request.getItems().stream().map(CustomRequestItem::getVariant).toList();
-        Map<Long, Integer> stock = productMapper.stockByVariantId(variants);
+        Map<Long, Integer> stock = productMapper.availableByVariantId(variants);
         for (CustomRequestItem item : sortedItems(request)) {
             ProductVariant variant = item.getVariant();
             if (!Boolean.TRUE.equals(variant.getIsActive())) {

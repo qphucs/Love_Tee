@@ -16,7 +16,7 @@ public final class AdminVoucherDtos {
     public record VoucherDetail(AdminVoucherResponse voucher, VoucherUsageStats stats) {
     }
 
-    public record VoucherInvoice(Long invoiceId, String invoiceCode, String channel, String invoiceStatus, String storeName,
+    public record VoucherInvoice(Long invoiceId, String invoiceCode, String channel, String invoiceStatus,
                                  String buyerName, String customerCode, BigDecimal discountAmount, BigDecimal grandTotal,
                                  LocalDateTime createdAt) {
     }

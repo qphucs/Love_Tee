@@ -5,7 +5,7 @@ import lombok.*;
 
 import java.time.LocalDateTime;
 
-/** stock_movements: one row per change of store_inventories.stock_quantity (written in the same transaction). */
+/** stock_movements: one row per change of inventories.stock_quantity (written in the same transaction). */
 @Entity
 @Table(name = "stock_movements")
 @Getter
@@ -19,9 +19,6 @@ public class StockMovement {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "movement_id")
     private Integer movementId;
-
-    @Column(name = "store_id", nullable = false)
-    private Integer storeId;
 
     @Column(name = "variant_id", nullable = false)
     private Integer variantId;

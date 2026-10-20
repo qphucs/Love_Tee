@@ -16,7 +16,7 @@ export const SEARCH_DEBOUNCE_MS = 300;
  * const list = useListQuery({
  *   defaults: { status: '', sort: '' }, prefix: 'doc',
  *   fetcher: (query, { signal }) => api.search(query, { signal }),   // query = { keyword, ...filters, page, size }
- *   deps: [storeId],                                                  // other values the request depends on
+ *   deps: [categoryId],                                               // other values the request depends on
  * });
  * <SearchBox {...list.search} placeholder="Tìm theo mã đơn, tên khách, SĐT…" />
  */

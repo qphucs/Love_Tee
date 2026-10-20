@@ -1,6 +1,9 @@
-import { Heart, Globe, Camera, MessageCircle } from 'lucide-react';
+import { Heart, Globe, Camera, MessageCircle, MapPin, Phone, Mail } from 'lucide-react';
+import useStoreInfo from '../hooks/useStoreInfo';
 
+/** Footer of the shop; the contact block is the shop information (/store-info, edited in the admin settings). */
 const Footer = () => {
+  const shop = useStoreInfo();
   return (
     <footer className="bg-white border-t border-gray-100 pt-16 pb-8">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -16,6 +19,12 @@ const Footer = () => {
             <p className="text-gray-500 text-sm leading-relaxed">
               Gắn kết yêu thương qua từng sợi vải. Chúng tôi mang đến những thiết kế áo đôi độc đáo, lưu giữ kỷ niệm tình yêu của bạn.
             </p>
+            <address className="not-italic text-sm text-gray-600 space-y-1.5">
+              <p className="font-semibold text-gray-900">{shop.storeName}</p>
+              {shop.address && <p className="flex gap-2"><MapPin className="w-4 h-4 mt-0.5 shrink-0 text-primary-500" />{shop.address}</p>}
+              {shop.phone && <p className="flex gap-2"><Phone className="w-4 h-4 mt-0.5 shrink-0 text-primary-500" /><a href={`tel:${shop.phone}`} className="hover:text-primary-500">{shop.phone}</a></p>}
+              {shop.email && <p className="flex gap-2"><Mail className="w-4 h-4 mt-0.5 shrink-0 text-primary-500" /><a href={`mailto:${shop.email}`} className="hover:text-primary-500 break-all">{shop.email}</a></p>}
+            </address>
             <div className="flex gap-4 pt-2">
               <a href="#" className="w-10 h-10 rounded-full bg-primary-50 flex items-center justify-center text-primary-500 hover:bg-primary-500 hover:text-white transition-colors">
                 <Globe className="w-5 h-5" />
@@ -67,7 +76,7 @@ const Footer = () => {
         </div>
 
         <div className="border-t border-gray-100 pt-8 flex flex-col md:flex-row items-center justify-between gap-4">
-          <p className="text-sm text-gray-400">© 2023 LoveTee. All rights reserved.</p>
+          <p className="text-sm text-gray-400">© {new Date().getFullYear()} {shop.storeName}. All rights reserved.</p>
           <div className="flex items-center gap-2 text-sm text-gray-400">
             Made with <Heart className="w-4 h-4 text-primary-500 fill-primary-500" /> for couples
           </div>

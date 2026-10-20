@@ -7,7 +7,7 @@ import org.hibernate.annotations.Generated;
 import java.time.LocalDateTime;
 
 /**
- * stock_documents: one stock receipt, stocktake or disposal of a store. Its lines are the stock_movements rows
+ * stock_documents: one stock receipt, stocktake or disposal of the stock. Its lines are the stock_movements rows
  * carrying its document_id (written in the same transaction).
  */
 @Entity
@@ -32,9 +32,6 @@ public class StockDocument {
     /** import | adjust | dispose (StockDocumentType). */
     @Column(name = "document_type", nullable = false, length = 20, updatable = false)
     private String documentType;
-
-    @Column(name = "store_id", nullable = false, updatable = false)
-    private Integer storeId;
 
     @Column(name = "supplier_name", length = 150)
     private String supplierName;

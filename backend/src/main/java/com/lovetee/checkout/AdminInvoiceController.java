@@ -17,8 +17,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
  * Invoices of the shop (API contract 14.1 - 14.3). /admin/invoices: admin, every invoice, refunds.
- * /staff/invoices: store staff (and admin) — online orders and the POS invoices of the own store, no refund.
- * Who may call which path is set in SecurityConfig; the data scope is applied by {@link ShopInvoiceService}.
+ * /staff/invoices: staff (and admin) — every online order and counter invoice, no refund.
+ * Who may call which path is set in SecurityConfig; the refund rule is in InvoiceStatusPolicy.
  */
 @Tag(name = ApiDocGroups.INVOICE, description = ApiDocGroups.INVOICE_DESC)
 @RestController
@@ -29,9 +29,9 @@ public class AdminInvoiceController {
     private final ShopInvoiceService shopInvoiceService;
     private final SecurityUtils securityUtils;
 
-    /** Filters: keyword, customerPhone, invoiceStatus, paymentStatus, invoiceChannel, storeId (admin), fromDate, toDate (yyyy-MM-dd). */
+    /** Filters: keyword, customerPhone, invoiceStatus, paymentStatus, invoiceChannel, fromDate, toDate (yyyy-MM-dd). */
     @Operation(summary = "Danh sách hoá đơn",
-            description = "Lọc: keyword (mã đơn, tên hoặc SĐT người mua/nhận, mã khách; không dấu), customerPhone, invoiceStatus, paymentStatus, invoiceChannel, storeId (admin), fromDate, toDate (yyyy-MM-dd). Phân trang page + size (mặc định 20).")
+            description = "Lọc: keyword (mã đơn, tên hoặc SĐT người mua/nhận, mã khách; không dấu), customerPhone, invoiceStatus, paymentStatus, invoiceChannel, fromDate, toDate (yyyy-MM-dd). Phân trang page + size (mặc định 20).")
     @GetMapping
     public ApiResponse<PageResponse<AdminInvoiceSummaryResponse>> getInvoices(
             @ModelAttribute AdminInvoiceSearchCriteria criteria,

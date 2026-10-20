@@ -26,29 +26,28 @@ import { formatDateTime } from '../../utils/formatDate';
 
 const PHONE = /^0\d{9}$/;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-const EMPTY = { fullName: '', email: '', phone: '', positionName: 'Nhân viên bán hàng', storeId: '', password: '', confirmPassword: '' };
+const EMPTY = { fullName: '', email: '', phone: '', positionName: 'Nhân viên bán hàng', password: '', confirmPassword: '' };
 const selectClass = 'bg-white border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-200';
 // Spring sort fields of the staff list
 const SORT_FIELDS = { code: 'staffCode', name: 'fullName', createdAt: 'createdAt' };
 
 /** URL filters → parameters of GET /admin/staff. */
-const toApiQuery = ({ keyword, status, position, storeId, sort, page, size }) => {
+const toApiQuery = ({ keyword, status, position, sort, page, size }) => {
   const [field, direction] = (sort || '').split(',');
   return {
     keyword: keyword || undefined,
     status: status === '' || status === undefined ? undefined : status === 'active',
     position: position || undefined,
-    storeId: storeId || undefined,
     sort: SORT_FIELDS[field] ? `${SORT_FIELDS[field]},${direction || 'asc'}` : 'staffId,desc',
     page,
     size,
   };
 };
 
-/** Add (account role staff, active store, password) or edit (name, phone, position, store; the email is fixed). */
-const StaffFormModal = ({ staff, stores, positions, onClose, onSaved }) => {
+/** Add (account role staff, password) or edit (name, phone, position; the email is fixed). */
+const StaffFormModal = ({ staff, positions, onClose, onSaved }) => {
   const [initial] = useState(() => (staff
-    ? { ...EMPTY, fullName: staff.fullName, email: staff.email || '', phone: staff.phone || '', positionName: staff.positionName || '', storeId: staff.storeId ? String(staff.storeId) : '' }
+    ? { ...EMPTY, fullName: staff.fullName, email: staff.email || '', phone: staff.phone || '', positionName: staff.positionName || '' }
     : EMPTY));
   const [form, setForm] = useState(initial);
   const [errors, setErrors] = useState({});
@@ -60,14 +59,12 @@ const StaffFormModal = ({ staff, stores, positions, onClose, onSaved }) => {
     setForm((current) => ({ ...current, [field]: event.target.value }));
     setErrors((current) => ({ ...current, [field]: undefined, form: undefined }));
   };
-  const isAdminProfile = staff?.role === 'admin';
 
   const save = async () => {
     const found = {};
     if (!form.fullName.trim()) found.fullName = 'Vui lòng nhập họ tên';
     if (!staff && !EMAIL.test(form.email.trim())) found.email = 'Email không đúng định dạng';
     if (form.phone && !PHONE.test(form.phone.trim())) found.phone = 'Số điện thoại gồm 10 chữ số, bắt đầu bằng 0';
-    if (!form.storeId && !isAdminProfile) found.storeId = 'Vui lòng chọn cửa hàng đang hoạt động';
     if (!staff) {
       if (form.password.length < 6) found.password = 'Mật khẩu tối thiểu 6 ký tự';
       if (form.password !== form.confirmPassword) found.confirmPassword = 'Mật khẩu xác nhận không khớp';
@@ -79,8 +76,7 @@ const StaffFormModal = ({ staff, stores, positions, onClose, onSaved }) => {
     }
     setSaving(true);
     try {
-      const payload = { fullName: form.fullName.trim(), phone: form.phone.trim() || null, positionName: form.positionName.trim() || null,
-        storeId: form.storeId ? Number(form.storeId) : null };
+      const payload = { fullName: form.fullName.trim(), phone: form.phone.trim() || null, positionName: form.positionName.trim() || null };
       const response = staff
         ? await staffApi.updateStaff(staff.staffId, payload)
         : await staffApi.createStaff({ ...payload, email: form.email.trim().toLowerCase(), password: form.password, confirmPassword: form.confirmPassword });
@@ -120,12 +116,6 @@ const StaffFormModal = ({ staff, stores, positions, onClose, onSaved }) => {
         <label className="block"><span className="text-gray-700">Chức vụ</span>
           <input value={form.positionName} list="staff-positions" maxLength={100} onChange={set('positionName')} className="input-field py-2 mt-1" />
           <datalist id="staff-positions">{positions.map((position) => <option key={position} value={position} />)}</datalist></label>
-        <label className="block sm:col-span-2"><span className="text-gray-700">Cửa hàng làm việc {isAdminProfile ? '' : '*'}</span>
-          <select value={form.storeId} onChange={set('storeId')} className="input-field py-2 mt-1">
-            <option value="">-- Chọn cửa hàng đang hoạt động --</option>
-            {stores.filter((store) => store.isActive && !store.isWarehouse).map((store) => <option key={store.storeId} value={store.storeId}>{store.storeName} ({store.storeCode})</option>)}
-          </select>
-          {errors.storeId && <span className="text-xs text-red-600">{errors.storeId}</span>}</label>
         {!staff && (
           <>
             <label className="block"><span className="text-gray-700">Mật khẩu *</span>
@@ -203,7 +193,7 @@ const ShiftList = ({ staffId }) => {
           <tbody className="divide-y divide-gray-50">
             {result.items.map((shift) => (
               <tr key={shift.shiftId}>
-                <td className="px-3 py-2">#{shift.shiftId}<p className="text-xs text-gray-500">{shift.storeName}</p></td>
+                <td className="px-3 py-2">#{shift.shiftId}</td>
                 <td className="px-3 py-2 text-xs text-gray-600">{formatDateTime(shift.openedAt, { seconds: false })}<br />{shift.closedAt ? formatDateTime(shift.closedAt, { seconds: false }) : <span className="text-emerald-600 font-medium">Đang mở</span>}</td>
                 <td className="px-3 py-2 text-right">{shift.invoiceCount}</td>
                 <td className="px-3 py-2 text-right"><MoneyText value={shift.revenue} /></td>
@@ -223,7 +213,7 @@ const ShiftList = ({ staffId }) => {
   );
 };
 
-/** Detail: information, store, POS sales and the recent shifts. */
+/** Detail: information, POS sales and the recent shifts. */
 const StaffDrawer = ({ staffId, onClose, onEdit, onReset }) => {
   const [detail, setDetail] = useState(null);
   const [error, setError] = useState(null);
@@ -250,12 +240,11 @@ const StaffDrawer = ({ staffId, onClose, onEdit, onReset }) => {
             ['Email đăng nhập', staff.email],
             ['Số điện thoại', staff.phone],
             ['Chức vụ', staff.positionName],
-            ['Cửa hàng', staff.storeName ? `${staff.storeName} (${staff.storeCode})` : '—'],
             ['Tài khoản', staff.accountStatus === 'active' ? 'Đăng nhập được' : 'Đã khoá'],
             ['Ngày tạo', formatDateTime(staff.createdAt, { seconds: false })],
           ]} />
           {detail.openShift && (
-            <p className="rounded-xl bg-emerald-50 text-emerald-700 p-3">Đang mở ca #{detail.openShift.shiftId} tại {detail.openShift.storeName} từ {formatDateTime(detail.openShift.openedAt, { seconds: false })}.</p>
+            <p className="rounded-xl bg-emerald-50 text-emerald-700 p-3">Đang mở ca #{detail.openShift.shiftId} từ {formatDateTime(detail.openShift.openedAt, { seconds: false })}.</p>
           )}
           <section className="grid grid-cols-2 gap-3">
             <div className="rounded-xl bg-gray-50 p-3"><p className="text-gray-500">Doanh số tại quầy (tháng này)</p><MoneyText value={detail.sales.monthRevenue} className="text-lg font-bold text-gray-900" /><p className="text-xs text-gray-500">{detail.sales.monthInvoiceCount} hoá đơn</p></div>
@@ -273,12 +262,12 @@ const StaffDrawer = ({ staffId, onClose, onEdit, onReset }) => {
 
 /**
  * Staff management: KPIs, search (code, name, phone, email), filters, sort, server paging kept in the URL, Excel
- * import / export. Creating a staff member creates their account (role staff) in an active store; "nghỉ việc" locks
+ * import / export. Creating a staff member creates their account (role staff); "nghỉ việc" locks
  * the account. Codes are generated; the sign-in email never changes; the admin can reset a password.
  */
 const StaffManagement = () => {
   const list = useListQuery({
-    defaults: { status: '', position: '', storeId: '', sort: '' },
+    defaults: { status: '', position: '', sort: '' },
     fetcher: async (query, options) => (await staffApi.getStaffList(toApiQuery(query), options)).data,
   });
   const { params, setParams, setPage, setSize, result, loading, error, keyword, reload: load } = list;
@@ -286,7 +275,6 @@ const StaffManagement = () => {
   const confirm = useConfirm();
   const [statistics, setStatistics] = useState(null);
   const [positions, setPositions] = useState([]);
-  const [stores, setStores] = useState([]);
   const [form, setForm] = useState(null); // { staff? }
   const [viewing, setViewing] = useState(null);
   const [resetting, setResetting] = useState(null);
@@ -299,7 +287,6 @@ const StaffManagement = () => {
   const loadMeta = useCallback(() => {
     staffApi.getStatistics().then((response) => setStatistics(response.data)).catch(() => setStatistics(null));
     staffApi.getPositions().then((response) => setPositions(response.data || [])).catch(() => setPositions([]));
-    staffApi.getStores(true).then((response) => setStores(response.data || [])).catch(() => setStores([]));
   }, []);
 
   useEffect(() => {
@@ -347,8 +334,8 @@ const StaffManagement = () => {
 
   const exportExcel = async () => {
     try {
-      const { keyword: exportKeyword, status, position, storeId } = toApiQuery(params);
-      await staffApi.exportExcel({ keyword: exportKeyword, status, position, storeId });
+      const { keyword: exportKeyword, status, position } = toApiQuery(params);
+      await staffApi.exportExcel({ keyword: exportKeyword, status, position });
       toast.success('Đã xuất danh sách nhân viên ra Excel');
     } catch {
       // apiClient already showed the error
@@ -402,9 +389,6 @@ const StaffManagement = () => {
           <select value={params.position} onChange={(event) => setParams({ position: event.target.value })} className={selectClass} aria-label="Chức vụ">
             <option value="">Mọi chức vụ</option>{positions.map((position) => <option key={position} value={position}>{position}</option>)}
           </select>
-          <select value={params.storeId} onChange={(event) => setParams({ storeId: event.target.value })} className={selectClass} aria-label="Cửa hàng">
-            <option value="">Mọi cửa hàng</option>{stores.filter((store) => !store.isWarehouse).map((store) => <option key={store.storeId} value={store.storeId}>{store.storeName}{store.isActive ? '' : ' (ngừng)'}</option>)}
-          </select>
         </div>
       </div>
 
@@ -422,7 +406,6 @@ const StaffManagement = () => {
                   <SortHeader field="name" label="Họ tên" sort={params.sort} onSort={(sort) => setParams({ sort })} />
                   <th className="px-4 py-3 font-medium">Liên hệ</th>
                   <th className="px-4 py-3 font-medium">Chức vụ / vai trò</th>
-                  <th className="px-4 py-3 font-medium">Cửa hàng</th>
                   <th className="px-4 py-3 font-medium">Trạng thái</th>
                   <SortHeader field="createdAt" label="Ngày tạo" sort={params.sort} onSort={(sort) => setParams({ sort })} first="desc" />
                   <th className="px-4 py-3 font-medium text-right">Thao tác</th>
@@ -435,7 +418,6 @@ const StaffManagement = () => {
                     <td className="px-4 py-3"><button type="button" onClick={() => setViewing(staff.staffId)} className="font-medium text-gray-900 hover:text-primary-600"><Highlight text={staff.fullName} keyword={keyword} /></button></td>
                     <td className="px-4 py-3 text-xs text-gray-600"><p><Highlight text={staff.email} keyword={keyword} /></p><p className="font-mono">{staff.phone ? <Highlight text={staff.phone} keyword={keyword} /> : '—'}</p></td>
                     <td className="px-4 py-3 text-xs"><p>{staff.positionName || '—'}</p><p className="text-gray-500">{ROLE_LABELS[staff.role] || staff.role}</p></td>
-                    <td className="px-4 py-3 text-gray-600">{staff.storeName ? <Highlight text={staff.storeName} keyword={keyword} /> : '—'}</td>
                     <td className="px-4 py-3"><StatusBadge active={staff.isActive} activeText="Đang làm" inactiveText="Nghỉ việc" /></td>
                     <td className="px-4 py-3 text-xs text-gray-500">{formatDateTime(staff.createdAt, { seconds: false })}</td>
                     <td className="px-4 py-3">
@@ -459,7 +441,7 @@ const StaffManagement = () => {
       </div>
 
       {form && (
-        <StaffFormModal staff={form.staff} stores={stores} positions={positions} onClose={() => setForm(null)}
+        <StaffFormModal staff={form.staff} positions={positions} onClose={() => setForm(null)}
           onSaved={(message) => { setForm(null); refresh(message); }} />
       )}
       {resetting && <ResetPasswordModal staff={resetting} onClose={() => setResetting(null)} onDone={(message) => { setResetting(null); toast.success(message); }} />}
@@ -478,7 +460,7 @@ const StaffManagement = () => {
           </>
         )}>
         <div className="space-y-3 text-sm">
-          <p className="text-gray-600">File .xlsx theo mẫu: họ tên, email, SĐT, chức vụ, mã cửa hàng (đang hoạt động), mật khẩu. Mã nhân viên tự sinh.</p>
+          <p className="text-gray-600">File .xlsx theo mẫu: họ tên, email, SĐT, chức vụ, mật khẩu. Mã nhân viên tự sinh.</p>
           <button type="button" onClick={() => staffApi.downloadTemplate().catch((err) => setImportResult({ error: err.message }))} className="text-primary-600 inline-flex items-center gap-1 hover:underline">
             <FileSpreadsheet className="w-4 h-4" /> Tải file mẫu (.xlsx)
           </button>

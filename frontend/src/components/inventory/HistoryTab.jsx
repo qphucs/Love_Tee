@@ -12,15 +12,15 @@ import NoResults from '../shared/NoResults';
 
 /**
  * "Lịch sử": every stock movement, newest first. Filters: SKU / product / document code, type (with "Ngừng kinh
- * doanh"), date range and the person; the store comes from the board (admin: one store or all of them).
+ * doanh"), date range and the person.
  */
-const HistoryTab = ({ storeId, showStore, reloadKey }) => {
+const HistoryTab = ({ reloadKey }) => {
   const movementList = useListQuery({
     defaults: { type: '', from: '', to: '', actor: '' },
     prefix: 'his',
-    deps: [storeId, reloadKey],
+    deps: [reloadKey],
     fetcher: ({ keyword: listKeyword, type, from, to, actor, page, size }, options) => inventoryApi.searchMovements({
-      storeId, keyword: listKeyword, type, fromDate: from, toDate: to, actorId: actor, page, size,
+      keyword: listKeyword, type, fromDate: from, toDate: to, actorId: actor, page, size,
     }, options),
   });
   const { params, setParams, setPage, setSize, result, loading, error, keyword, reload: load } = movementList;
@@ -28,8 +28,8 @@ const HistoryTab = ({ storeId, showStore, reloadKey }) => {
   const [openDocument, setOpenDocument] = useState(null);
 
   useEffect(() => {
-    inventoryApi.getActors(storeId).then(setActors).catch(() => setActors([]));
-  }, [storeId]);
+    inventoryApi.getActors().then(setActors).catch(() => setActors([]));
+  }, []);
 
 
   const items = result?.items || [];
@@ -60,7 +60,7 @@ const HistoryTab = ({ storeId, showStore, reloadKey }) => {
           <NoResults keyword={keyword} emptyText="Không có biến động nào khớp bộ lọc" icon={History} onClear={movementList.search.onClear} />
         ) : (
           <div className={loading ? 'opacity-60' : ''}>
-            <MovementTable rows={items} showStore={showStore} showProduct onOpenDocument={setOpenDocument} keyword={keyword} />
+            <MovementTable rows={items} showProduct onOpenDocument={setOpenDocument} keyword={keyword} />
           </div>
         )}
         {result && !error && (

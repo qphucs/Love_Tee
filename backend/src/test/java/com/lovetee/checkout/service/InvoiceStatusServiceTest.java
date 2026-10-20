@@ -13,8 +13,6 @@ import com.lovetee.inventory.service.InMemoryStock;
 import com.lovetee.notification.service.NotificationService;
 import com.lovetee.product.entity.ProductVariant;
 import com.lovetee.checkout.entity.InvoiceDetail;
-import com.lovetee.store.Store;
-import com.lovetee.store.StoreRepository;
 import com.lovetee.voucher.service.VoucherService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,7 +20,6 @@ import org.mockito.ArgumentCaptor;
 
 import java.math.BigDecimal;
 import java.time.Clock;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -32,7 +29,6 @@ import static org.mockito.Mockito.*;
 /** Shop status changes: cancel restores stock and vouchers, shipping needs a tracking code, only the admin refunds. */
 class InvoiceStatusServiceTest {
 
-    private static final int WAREHOUSE = 2;
     private InMemoryStock stock;
     private InvoiceHistoryRepository historyRepository;
     private VoucherService voucherService;
@@ -40,16 +36,13 @@ class InvoiceStatusServiceTest {
 
     @BeforeEach
     void setUp() {
-        stock = new InMemoryStock().stock(WAREHOUSE, 5, 10);
-        StoreRepository storeRepository = mock(StoreRepository.class);
-        when(storeRepository.findFirstByIsWarehouseTrueAndIsActiveTrueOrderByStoreIdAsc())
-                .thenReturn(Optional.of(Store.builder().storeId(WAREHOUSE).storeCode("WH").storeName("Kho").build()));
+        stock = new InMemoryStock().stock(5, 10);
         historyRepository = mock(InvoiceHistoryRepository.class);
         voucherService = mock(VoucherService.class);
         InvoiceRepository invoiceRepository = mock(InvoiceRepository.class);
         when(invoiceRepository.save(any(Invoice.class))).thenAnswer(call -> call.getArgument(0));
         service = new InvoiceStatusService(invoiceRepository, historyRepository,
-                new InvoiceStockService(storeRepository, stock.service), mock(CustomerProfileRepository.class),
+                new InvoiceStockService(stock.service), mock(CustomerProfileRepository.class),
                 mock(NotificationService.class), voucherService,
                 Clock.fixed(InMemoryStock.NOW.atZone(InMemoryStock.VN).toInstant(), InMemoryStock.VN));
     }
@@ -69,12 +62,12 @@ class InvoiceStatusServiceTest {
     void cancellingAConfirmedOrderRestoresTheStockAndGivesTheVoucherBack() {
         Invoice invoice = online("pending");
         service.changeStatusByShop(invoice, change("confirmed", null), 9, false);
-        assertThat(stock.quantity(WAREHOUSE, 5)).isEqualTo(8);
+        assertThat(stock.quantity(5)).isEqualTo(8);
 
         service.changeStatusByShop(invoice, change("cancelled", "Khách đổi ý"), 9, false);
 
         assertThat(invoice.getInvoiceStatus()).isEqualTo("cancelled");
-        assertThat(stock.quantity(WAREHOUSE, 5)).isEqualTo(10);
+        assertThat(stock.quantity(5)).isEqualTo(10);
         assertThat(stock.movements).extracting(movement -> movement.getType()).containsExactly("online_sale", "cancel_restore");
         verify(voucherService).releaseVouchersOfInvoice(40);
         ArgumentCaptor<InvoiceHistory> history = ArgumentCaptor.forClass(InvoiceHistory.class);

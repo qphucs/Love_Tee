@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Boxes, Heart, LayoutDashboard, LogOut, Menu, ReceiptText, Settings, Store, Users, X } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
 import useLogout from '../hooks/useLogout';
+import useStoreInfo from '../hooks/useStoreInfo';
 import UnsavedChangesGuard from '../components/feedback/UnsavedChangesGuard';
 import desktop from '../services/desktop';
 import { posApi } from '../services/storeApi';
@@ -18,12 +19,13 @@ const STAFF_MENU = [
 ];
 
 /**
- * Layout of the store counter (/staff): sidebar with the 4 areas, header with the staff member, the store, the shift
- * status and sign out. On phones the sidebar becomes a menu. The open shift is shared with the pages (POS).
+ * Layout of the counter (/staff): sidebar with the 4 areas, header with the staff member, the shop name (/store-info),
+ * the shift status, "Về trang quản trị" for an admin and sign out. On phones the sidebar becomes a menu. The open shift is shared with the pages (POS).
  */
 const StaffLayout = () => {
   const { user, isAdmin } = useAuth();
   const logoutWithConfirm = useLogout();
+  const storeInfo = useStoreInfo();
   const [posCartCount, setPosCartCount] = useState(0);
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -66,7 +68,7 @@ const StaffLayout = () => {
           <Heart className="w-8 h-8 text-primary-500 fill-primary-100" />
           <div>
             <span className="text-2xl font-bold bg-gradient-to-r from-primary-600 to-pinky-300 bg-clip-text text-transparent">LoveTee</span>
-            <p className="text-[11px] text-gray-400 -mt-1">Khu bán hàng</p>
+            <p className="text-[11px] text-gray-400 -mt-1 truncate max-w-[150px]" title={storeInfo.storeName}>Khu bán hàng · {storeInfo.storeName}</p>
           </div>
         </div>
         <button type="button" className="lg:hidden text-gray-400 hover:text-gray-600" onClick={() => setMenuOpen(false)} aria-label="Đóng menu">
@@ -122,12 +124,17 @@ const StaffLayout = () => {
           <div className="flex items-center gap-3 text-sm min-w-0">
             <div className="hidden md:block text-right min-w-0">
               <p className="font-medium text-gray-900 truncate">{user?.fullName}</p>
-              <p className="text-xs text-gray-500 truncate">{user?.storeName || (isAdmin ? 'Quản trị viên' : 'Chưa gán cửa hàng')}</p>
+              <p className="text-xs text-gray-500 truncate">{storeInfo.storeName}{isAdmin ? ' · Quản trị viên' : ''}</p>
             </div>
             <span title={shift ? `Mở lúc ${formatDateTime(shift.openedAt)}` : shiftError || ''}
               className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${shift ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-500'}`}>
               {shift === undefined ? 'Đang kiểm tra ca...' : shift ? `Ca #${shift.shiftId} đang mở` : 'Chưa mở ca'}
             </span>
+            {isAdmin && (
+              <Link to="/admin" className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-primary-200 text-primary-600 hover:bg-primary-50 whitespace-nowrap">
+                <LayoutDashboard className="w-4 h-4" /> Về trang quản trị
+              </Link>
+            )}
             {desktop.available && (
               <button type="button" onClick={desktop.openSettings} title="Cài đặt máy bán hàng (Ctrl+Shift+S)" aria-label="Cài đặt máy bán hàng"
                 className="p-2 rounded-xl border border-gray-200 text-gray-500 hover:text-primary-600 hover:border-primary-200">

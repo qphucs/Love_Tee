@@ -10,38 +10,39 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Requests and responses of the stock screens (/api/v1/staff/inventory, admin and store staff). */
+/** Requests and responses of the stock screens (/api/v1/staff/inventory, admin and staff). */
 public final class StockDtos {
 
     private StockDtos() {
     }
 
-    /** One SKU of a store: stock 0 when the store never had it. active = the SKU can be sold. */
+    /**
+     * One SKU: stock 0 when it was never stocked. reserved = quantity in online orders waiting for confirmation;
+     * available = stock - reserved (what customers can still order, never below 0). active = the SKU can be sold.
+     */
     public record StockRow(Integer variantId, Long productId, String productCode, String productName, String sku,
-                           String barcode, String size, String color, BigDecimal price, int stock,
-                           String shelfLocation, boolean active) {
+                           String barcode, String size, String color, BigDecimal price, int stock, int reserved,
+                           int available, String shelfLocation, boolean active) {
     }
 
-    /** Counts of the whole store (not only the current page) for the filter chips. */
+    /** Counts of the whole catalogue (not only the current page) for the filter chips. */
     public record StockCounts(long total, long low, long out) {
     }
 
-    public record StockList(Integer storeId, String storeCode, String storeName, PageResponse<StockRow> page,
-                            StockCounts counts) {
+    public record StockList(PageResponse<StockRow> page, StockCounts counts) {
     }
 
     /** One line of the stock history ("Lịch sử" tab, history of a SKU, product detail). */
     public record MovementRow(Integer movementId, LocalDateTime createdAt, String type, String typeLabel, int changeQty,
-                              int qtyAfter, String reason, Integer storeId, String storeCode, String storeName,
-                              Integer variantId, String sku, String size, String color, Long productId,
-                              String productCode, String productName, Integer invoiceId, String invoiceCode,
-                              Integer documentId, String documentCode, Integer createdByAccountId,
+                              int qtyAfter, String reason, Integer variantId, String sku, String size, String color,
+                              Long productId, String productCode, String productName, Integer invoiceId,
+                              String invoiceCode, Integer documentId, String documentCode, Integer createdByAccountId,
                               String createdByName) {
 
         public MovementRow withCreatedByName(String name) {
-            return new MovementRow(movementId, createdAt, type, typeLabel, changeQty, qtyAfter, reason, storeId, storeCode,
-                    storeName, variantId, sku, size, color, productId, productCode, productName, invoiceId, invoiceCode,
-                    documentId, documentCode, createdByAccountId, name);
+            return new MovementRow(movementId, createdAt, type, typeLabel, changeQty, qtyAfter, reason, variantId, sku,
+                    size, color, productId, productCode, productName, invoiceId, invoiceCode, documentId, documentCode,
+                    createdByAccountId, name);
         }
     }
 
@@ -51,13 +52,12 @@ public final class StockDtos {
 
     /** A stock document in the "Phiếu kho" list. totalQuantity = sum of |change| of its lines. */
     public record DocumentSummary(Integer documentId, String documentCode, String documentType, String typeLabel,
-                                  Integer storeId, String storeCode, String storeName, String supplierName,
-                                  String note, int lineCount, int totalQuantity, Integer createdByAccountId,
-                                  String createdByName, LocalDateTime createdAt) {
+                                  String supplierName, String note, int lineCount, int totalQuantity,
+                                  Integer createdByAccountId, String createdByName, LocalDateTime createdAt) {
 
         public DocumentSummary withCreatedByName(String name) {
-            return new DocumentSummary(documentId, documentCode, documentType, typeLabel, storeId, storeCode, storeName,
-                    supplierName, note, lineCount, totalQuantity, createdByAccountId, name, createdAt);
+            return new DocumentSummary(documentId, documentCode, documentType, typeLabel, supplierName, note, lineCount,
+                    totalQuantity, createdByAccountId, name, createdAt);
         }
     }
 
@@ -79,9 +79,6 @@ public final class StockDtos {
         @NotBlank(message = "Vui lòng chọn loại phiếu")
         @Pattern(regexp = "^(import|adjust|dispose)$", message = "Loại phiếu phải là nhập kho, kiểm kê hoặc xuất huỷ")
         private String type;
-
-        /** Admin: the store or warehouse; staff: ignored (their own store), another store is refused. */
-        private Integer storeId;
 
         @Size(max = 150, message = "Nhà cung cấp tối đa 150 ký tự")
         private String supplierName;
@@ -111,8 +108,6 @@ public final class StockDtos {
     /** "Nhập hàng" of one SKU from the stock list (a one-line receipt). */
     @Data
     public static class ImportRequest {
-        private Integer storeId;
-
         @NotNull(message = "Vui lòng chọn sản phẩm")
         private Integer variantId;
 
@@ -131,8 +126,6 @@ public final class StockDtos {
     /** "Điều chỉnh" of one SKU from the stock list (a one-line stocktake), with the reason of the difference. */
     @Data
     public static class AdjustRequest {
-        private Integer storeId;
-
         @NotNull(message = "Vui lòng chọn sản phẩm")
         private Integer variantId;
 

@@ -16,7 +16,7 @@
     <RootNamespace>LoveTee.Pos</RootNamespace>
     <ApplicationIcon>..\assets\lovetee.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>LoveTee POS</Product>
     <Company>LoveTee</Company>

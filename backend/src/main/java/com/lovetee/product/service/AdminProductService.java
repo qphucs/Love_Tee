@@ -41,8 +41,8 @@ import java.util.stream.Collectors;
 /**
  * Admin management of products, variants and images. Nothing is deleted:
  * - "Xoá" / "Ngừng kinh doanh" a product: refused while pending online orders contain it; otherwise, in one
- *   transaction, the product and all its variants are turned off and their whole stock goes to 0 in every store and
- *   warehouse ('discontinue' movements). "Kinh doanh lại" turns them on again with stock 0: stock comes back only
+ *   transaction, the product and all its variants are turned off and their whole stock goes to 0 ('discontinue'
+ *   movements). "Kinh doanh lại" turns them on again with stock 0: stock comes back only
  *   through a stock receipt. A variant is discontinued the same way, for its SKU only.
  * - Stock is never edited here: it changes only through stock documents, sales and cancellations (InventoryService).
  * - Codes are generated: product_code by the database (SP000001), SKU {product code}-{màu}-{size} by SkuGenerator;
@@ -82,7 +82,7 @@ public class AdminProductService {
         List<Product> ordered = ids.stream().map(products::get).filter(Objects::nonNull).toList();
         List<ProductVariant> variants = ordered.stream()
                 .flatMap(product -> productMapper.variantsOf(product, true).stream()).toList();
-        Map<Long, Integer> stockByVariant = productMapper.stockByVariantId(variants);
+        Map<Long, Integer> stockByVariant = productMapper.stockOnHandByVariantId(variants);
         return PageResponse.of(ordered.stream().map(product -> productMapper.toSummary(product, false, stockByVariant)).toList(),
                 pageIndex, pageSize, productQuery.count(criteria));
     }
@@ -434,8 +434,8 @@ public class AdminProductService {
     }
 
     private ProductVariantResponse toVariantResponse(ProductVariant variant) {
-        int stock = productMapper.stockByVariantId(List.of(variant)).getOrDefault(variant.getVariantId(), 0);
-        return productMapper.toVariant(variant, stock, null);
+        return productMapper.toVariant(variant, productMapper.levelsByVariantId(List.of(variant))
+                .getOrDefault(variant.getVariantId(), InventoryService.StockLevel.NONE), false);
     }
 
     private Product findProduct(Long productId) {

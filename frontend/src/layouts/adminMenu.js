@@ -23,7 +23,10 @@ export const ADMIN_MENU = [
 ];
 
 // Pages reachable from the header rather than the menu.
-const EXTRA_TITLES = { '/admin/notifications': 'Thông báo' };
+const EXTRA_TITLES = {
+  '/admin/notifications': 'Thông báo',
+  '/admin/ui-kit': 'UI Kit & Design System',
+};
 
 /** Title of the current admin page, taken from the longest matching menu path. */
 export const adminPageTitle = (pathname) => {

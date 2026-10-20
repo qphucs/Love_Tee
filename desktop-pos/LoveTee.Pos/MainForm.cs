@@ -86,6 +86,8 @@ namespace LoveTee.Pos
                 }
                 await ConfigureAsync(_web.CoreWebView2);
                 _web.CoreWebView2.Navigate(StartUrl);
+                // shop information for receipts printed while the server is briefly unreachable
+                _ = StoreInfo.LoadAsync(_settings.ServerBase);
             }
             catch (WebView2RuntimeNotFoundException)
             {
@@ -315,6 +317,7 @@ namespace LoveTee.Pos
             core.PostWebMessageAsJson(_json.Serialize(new Dictionary<string, object> { ["type"] = "config", ["desktop"] = DesktopInfo() }));
             if (serverChanged)
             {
+                _ = StoreInfo.LoadAsync(_settings.ServerBase);
                 // another server: the session of the old one is not valid there, the page asks to sign in again
                 core.Navigate(StartUrl);
             }

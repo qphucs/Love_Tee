@@ -22,18 +22,15 @@ public class CurrentUserResponse {
     private String fullName;
     private String phone;
 
-    /** Filled for customer accounts. */
+    /** Filled for customer accounts and for admins (who also shop as a customer). */
     private Long customerId;
     private String customerCode;
     private String gender;
     private LocalDate dob;
     private Integer totalPoints;
 
-    /** Filled for staff / admin accounts that have a staff profile; the store is where they sell and manage stock. */
+    /** Filled for staff and admin accounts (the staff profile is the seller at the counter). */
     private Integer staffId;
     private String staffCode;
     private String positionName;
-    private Integer storeId;
-    private String storeCode;
-    private String storeName;
 }

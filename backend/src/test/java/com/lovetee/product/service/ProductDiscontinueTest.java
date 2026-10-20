@@ -34,7 +34,7 @@ import static org.mockito.Mockito.*;
 class ProductDiscontinueTest {
 
     private final InMemoryStock stock = new InMemoryStock()
-            .stock(1, 10, 4).stock(2, 10, 3).stock(1, 11, 0);
+            .stock(10, 7).stock(11, 0);
     private final ProductRepository productRepository = mock(ProductRepository.class);
     private final ProductVariantRepository variantRepository = mock(ProductVariantRepository.class);
     private final AdminProductQuery productQuery = mock(AdminProductQuery.class);
@@ -76,7 +76,7 @@ class ProductDiscontinueTest {
                 .isInstanceOf(ConflictException.class)
                 .hasMessageContaining("INV202610090003, INV202610090007");
         assertThat(product.getIsActive()).isTrue();
-        assertThat(stock.quantity(1, 10)).isEqualTo(4);
+        assertThat(stock.quantity(10)).isEqualTo(7);
         assertThat(stock.movements).isEmpty();
     }
 
@@ -88,9 +88,8 @@ class ProductDiscontinueTest {
         assertThat(product.getVariants()).allSatisfy(variant -> assertThat(variant.getIsActive()).isFalse());
         assertThat(result.skuWrittenOff()).isEqualTo(1);
         assertThat(result.unitsWrittenOff()).isEqualTo(7);
-        assertThat(stock.quantity(1, 10)).isZero();
-        assertThat(stock.quantity(2, 10)).isZero();
-        assertThat(stock.movements).extracting(StockMovement::getChangeQty).containsExactly(-4, -3);
+        assertThat(stock.quantity(10)).isZero();
+        assertThat(stock.movements).extracting(StockMovement::getChangeQty).containsExactly(-7);
         assertThat(stock.movements).allSatisfy(movement -> {
             assertThat(movement.getType()).isEqualTo("discontinue");
             assertThat(movement.getReason()).isEqualTo("Ngừng kinh doanh sản phẩm SP000005");
@@ -106,7 +105,7 @@ class ProductDiscontinueTest {
         assertThat(result.active()).isTrue();
         assertThat(product.getIsActive()).isTrue();
         assertThat(product.getVariants()).allSatisfy(variant -> assertThat(variant.getIsActive()).isTrue());
-        assertThat(stock.quantity(1, 10)).isZero();
+        assertThat(stock.quantity(10)).isZero();
     }
 
     @Test

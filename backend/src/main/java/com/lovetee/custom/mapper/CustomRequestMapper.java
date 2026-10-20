@@ -46,7 +46,7 @@ public class CustomRequestMapper {
     public CustomRequestDetailResponse toDetail(CustomRequest request, CustomRequestStatusPolicy.Context context,
                                                 CustomRequestStatusPolicy.Actor actor) {
         Invoice invoice = request.getInvoiceId() == null ? null : invoiceRepository.findById(request.getInvoiceId()).orElse(null);
-        Map<Long, Integer> stock = productMapper.stockByVariantId(
+        Map<Long, Integer> stock = productMapper.availableByVariantId(
                 request.getItems().stream().map(CustomRequestItem::getVariant).toList());
 
         List<CustomRequestDetailResponse.Item> items = request.getItems().stream()

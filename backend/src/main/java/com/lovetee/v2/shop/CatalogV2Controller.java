@@ -9,6 +9,8 @@ import com.lovetee.product.dto.ProductDetailResponse;
 import com.lovetee.product.dto.ProductSearchCriteria;
 import com.lovetee.product.dto.ProductSummaryResponse;
 import com.lovetee.product.service.ProductService;
+import com.lovetee.shop.StoreInfo;
+import com.lovetee.shop.StoreSettingsService;
 import com.lovetee.v2.common.SortParam;
 import com.lovetee.v2.common.V2Page;
 import com.lovetee.v2.common.V2Paging;
@@ -22,7 +24,7 @@ import com.lovetee.common.apidoc.ApiDocGroups;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
-/** API v2, public catalogue: active categories, products for sale and the Love Day milestones. */
+/** API v2, public catalogue: shop information, active categories, products for sale and the Love Day milestones. */
 @RestController
 @RequestMapping(ApiVersion.V2)
 @RequiredArgsConstructor
@@ -38,6 +40,15 @@ public class CatalogV2Controller {
     private final ProductService productService;
     private final CategoryService categoryService;
     private final MilestoneService milestoneService;
+    private final StoreSettingsService storeSettingsService;
+
+    @Tag(name = ApiDocGroups.CATALOG)
+    @Operation(summary = "Thông tin cửa hàng",
+            description = "Tên, SĐT, email, địa chỉ, lời cảm ơn in trên hoá đơn. Công khai. v1: GET /store-info")
+    @GetMapping("/store-info")
+    public StoreInfo storeInfo() {
+        return storeSettingsService.info();
+    }
 
     /** Reference list (not paged). */
     @Tag(name = ApiDocGroups.CATALOG)

@@ -1,5 +1,6 @@
 package com.lovetee.couple.service;
 
+import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ConflictException;
 import com.lovetee.common.exception.ResourceNotFoundException;
 import com.lovetee.couple.dto.request.CreateCoupleRequest;
@@ -51,6 +52,10 @@ public class CoupleInvitationService {
     public MyCoupleResponse invite(Integer customerId, CreateCoupleRequest request) {
         CustomerProfile me = customerProfileRepository.findForUpdate(customerId.longValue())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ khách hàng"));
+        // Couples are matched by phone. Customers register with one; an admin's customer profile may have none yet.
+        if (me.getPhone() == null || me.getPhone().isBlank()) {
+            throw new BadRequestException("Vui lòng cập nhật số điện thoại trong hồ sơ trước khi dùng Love Day");
+        }
         LocalDateTime now = loveDayCalculator.now();
         expireDue(now);
         if (coupleRepository.findActiveCoupleOfCustomer(customerId).isPresent()) {

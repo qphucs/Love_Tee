@@ -31,8 +31,8 @@ public class AdminInvoiceDetailResponse {
     public record Customer(Long customerId, String customerCode, String fullName, String phone, String email) {
     }
 
-    /** address and phone are printed on the counter receipt. */
-    public record Store(Integer storeId, String storeCode, String storeName, String address, String phone) {
+    /** The one shop (store_settings), printed on the counter receipt. */
+    public record Store(String storeName, String address, String phone, String email, String receiptFooter) {
     }
 
     public record Seller(Integer staffId, String staffCode, String fullName) {

@@ -40,7 +40,8 @@ public class AccountService {
         Account account = findAccount(accountId);
         String phone = blankToNull(request.getPhone());
 
-        if (Roles.CUSTOMER.equals(account.getRole())) {
+        // the admin has both profiles (shopping and the counter): name and phone go to both
+        if (!Roles.STAFF.equals(account.getRole())) {
             CustomerProfile profile = ensureCustomerProfile(account);
             if (phone != null && customerProfileRepository.existsByPhoneAndCustomerIdNot(phone, profile.getCustomerId())) {
                 throw new BadRequestException("Số điện thoại đã được sử dụng");
@@ -50,7 +51,8 @@ public class AccountService {
             profile.setGender(blankToNull(request.getGender()));
             profile.setDob(request.getDob());
             customerProfileRepository.save(profile);
-        } else {
+        }
+        if (!Roles.CUSTOMER.equals(account.getRole())) {
             StaffProfile staff = staffProfileRepository.findByAccount_AccountId(accountId)
                     .orElseThrow(() -> new BadRequestException("Tài khoản quản trị này chưa có hồ sơ nhân viên"));
             if (phone != null && staffProfileRepository.existsByPhoneAndStaffIdNot(phone, staff.getStaffId())) {
@@ -109,7 +111,7 @@ public class AccountService {
                 .status(account.getStatus())
                 .fullName(account.getEmail());
 
-        if (Roles.CUSTOMER.equals(account.getRole())) {
+        if (!Roles.STAFF.equals(account.getRole())) {
             customerProfileRepository.findByAccountId(account.getAccountId()).ifPresent(profile -> builder
                     .customerId(profile.getCustomerId())
                     .customerCode(profile.getCustomerCode())
@@ -118,17 +120,16 @@ public class AccountService {
                     .gender(profile.getGender())
                     .dob(profile.getDob())
                     .totalPoints(profile.getTotalPoints()));
-        } else {
+        }
+        if (!Roles.CUSTOMER.equals(account.getRole())) {
+            // admin: the staff profile name wins (it is the name shown in the back office)
             Optional<StaffProfile> staff = staffProfileRepository.findByAccount_AccountId(account.getAccountId());
             staff.ifPresent(profile -> builder
                     .staffId(profile.getStaffId())
                     .staffCode(profile.getStaffCode())
                     .fullName(profile.getFullName())
                     .phone(profile.getPhone())
-                    .positionName(profile.getPositionName())
-                    .storeId(profile.getStore() == null ? null : profile.getStore().getStoreId())
-                    .storeCode(profile.getStore() == null ? null : profile.getStore().getStoreCode())
-                    .storeName(profile.getStore() == null ? null : profile.getStore().getStoreName()));
+                    .positionName(profile.getPositionName()));
         }
         return builder.build();
     }

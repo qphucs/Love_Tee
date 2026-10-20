@@ -14,7 +14,7 @@ import com.lovetee.common.apidoc.ApiDocGroups;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
-/** Selling at the counter (staff and admins with a staff profile; the store is the seller's store). */
+/** Selling at the counter (staff and admins; every admin has a staff profile). One stock shared with online orders. */
 @Tag(name = ApiDocGroups.POS, description = ApiDocGroups.POS_DESC)
 @RestController
 @RequestMapping("/api/v1/pos")
@@ -48,7 +48,7 @@ public class PosController {
 
     /** keyword: product name, SKU or barcode. */
     @Operation(summary = "Tìm sản phẩm bán tại quầy",
-            description = "keyword: tên, SKU hoặc mã vạch. Tồn theo cửa hàng của nhân viên; không có sản phẩm đã ngừng bán.")
+            description = "keyword: tên, SKU hoặc mã vạch. stock = tồn kho, reserved = đang giữ cho đơn online chờ xác nhận; không có sản phẩm đã ngừng bán.")
     @GetMapping("/products")
     public ApiResponse<List<PosProduct>> getProducts(@RequestParam(required = false) String keyword) {
         return ApiResponse.success(posService.products(securityUtils.getCurrentUser(), keyword));

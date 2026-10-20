@@ -15,7 +15,8 @@ public final class ApiAccessRules {
     public enum Access {
         PUBLIC(List.of("public")),
         AUTHENTICATED(List.of("auth")),
-        CUSTOMER(List.of("customer")),
+        /** Shopping as a customer. The admin may use every area, so the admin passes too (staff do not). */
+        CUSTOMER(List.of("customer", "admin")),
         STORE_TEAM(List.of("staff", "admin")),
         ADMIN(List.of("admin"));
 
@@ -42,17 +43,19 @@ public final class ApiAccessRules {
                     "/api/v1/categories/**",
                     "/api/v1/product-bundles/**",
                     "/api/v1/milestones",
+                    "/api/v1/store-info",
                     "/api/v1/custom-requests/options",
                     "/api/v2/products/**",
                     "/api/v2/categories/**",
-                    "/api/v2/milestones"), Access.PUBLIC),
+                    "/api/v2/milestones",
+                    "/api/v2/store-info"), Access.PUBLIC),
             // Uploaded images and previews: random UUID names; uploading itself requires login
             new Rule(HttpMethod.GET, List.of("/uploads/**"), Access.PUBLIC),
 
             // Admin area: the whole system, admin only (the API documentation /api/v1/admin/api-docs included)
             new Rule(null, List.of("/api/v1/admin/**", "/api/v2/admin/**"), Access.ADMIN),
-            // Store counter: POS, invoices, stock and customers. Staff are limited to their own store by the services
-            // (the store always comes from staff_profiles, never from the request).
+            // Counter and back office of the one shop: POS, invoices, stock and customers. Staff limits (no refund, no
+            // disposal, customers: name and phone only) are checked in the services.
             new Rule(null, List.of("/api/v1/pos/**", "/api/v1/staff/**", "/api/v2/pos/**", "/api/v2/staff/**"), Access.STORE_TEAM),
 
             // Any signed-in account: own account information and notifications
@@ -61,7 +64,7 @@ public final class ApiAccessRules {
             // Custom request detail / timeline: owner customer or admin (checked in the service)
             new Rule(HttpMethod.GET, List.of("/api/v1/custom-requests/*", "/api/v1/custom-requests/*/histories"), Access.AUTHENTICATED),
 
-            // Customer only: shopping, orders, vouchers, couple features
+            // Customer (and admin, who also shops as a customer): shopping, orders, vouchers, couple features
             new Rule(null, List.of(
                     "/api/v1/cart/**",
                     "/api/v1/checkout/**",

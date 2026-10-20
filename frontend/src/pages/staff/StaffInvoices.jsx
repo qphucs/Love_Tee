@@ -6,7 +6,7 @@ const StaffInvoices = () => (
   <InvoiceBoard
     api={staffInvoiceApi}
     title="Hóa đơn"
-    description="Xử lý đơn online theo thứ tự: chờ xác nhận → đã xác nhận → đang xử lý → đang giao → hoàn thành. Hóa đơn tại quầy chỉ của cửa hàng bạn."
+    description="Xử lý đơn online theo thứ tự: chờ xác nhận → đã xác nhận → đang xử lý → đang giao → hoàn thành. Bạn xem được mọi hóa đơn tại quầy; hoàn tiền chỉ quản trị viên làm."
   />
 );
 

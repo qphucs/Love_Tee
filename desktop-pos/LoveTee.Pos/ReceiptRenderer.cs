@@ -27,8 +27,8 @@ namespace LoveTee.Pos
             using (var pen = new Pen(Color.Black, 0.2f) { DashStyle = System.Drawing.Drawing2D.DashStyle.Dash })
             {
                 var layout = new Layout(g, width, draw);
-                layout.Center("LoveTee", title);
-                layout.Center(r.StoreName, bold);
+                // the shop name of the settings (/store-info) is the title of the receipt
+                layout.Center(string.IsNullOrWhiteSpace(r.StoreName) ? "LoveTee" : r.StoreName, title);
                 layout.Center(r.StoreAddress, body);
                 if (r.StorePhone != null)
                 {

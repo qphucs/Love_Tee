@@ -24,8 +24,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 
 /**
- * API v2, stock of the stores. Staff: their own store (another storeId is 403), receipts and stocktakes; admin: storeId
- * chooses the store (history and documents without storeId cover every store), disposals too. Stock only changes
+ * API v2, stock of the shop (one stock). Staff: receipts and stocktakes; admin: disposals too. Stock only changes
  * through documents, sales, cancellations and discontinuing; every change is a line of the stock history.
  */
 @Tag(name = ApiDocGroups.STOCK, description = ApiDocGroups.STOCK_DESC)
@@ -42,20 +41,16 @@ public class InventoryV2Controller {
     private final StockDocumentService documentService;
     private final SecurityUtils securityUtils;
 
-    /** A page of stock rows with the store shown and the counts of the whole store (filter chips). */
+    /** A page of stock rows and the counts of the whole catalogue (filter chips). */
     public record StockPage(List<StockRow> items, int page, int size, long totalItems, int totalPages,
-                            StoreRef store, StockCounts counts) {
-    }
-
-    public record StoreRef(Integer storeId, String storeCode, String storeName) {
+                            StockCounts counts) {
     }
 
     /** filter: all | low (1-5 left) | out (0); keyword: product name / code, SKU, barcode; sort: code | sku | name | stock. */
-    @Operation(summary = "Tồn kho theo cửa hàng",
-            description = "Trang v2 kèm store và counts; filter: all | low | out; sort: code | sku | name | stock. v1: GET /staff/inventory ({ storeId, page, counts })")
+    @Operation(summary = "Tồn kho",
+            description = "Trang v2 kèm counts; mỗi dòng có stock, reserved (giữ cho đơn online chờ xác nhận), available = stock − reserved. filter: all | low | out; sort: code | sku | name | stock. v1: GET /staff/inventory ({ page, counts })")
     @GetMapping
-    public StockPage stock(@RequestParam(required = false) Integer storeId,
-                           @RequestParam(required = false) String keyword,
+    public StockPage stock(@RequestParam(required = false) String keyword,
                            @RequestParam(required = false) String filter,
                            @RequestParam(required = false) Integer categoryId,
                            @RequestParam(required = false) String sort,
@@ -63,20 +58,20 @@ public class InventoryV2Controller {
                            @RequestParam(defaultValue = "10") int size) {
         V2Paging paging = V2Paging.of(page, size);
         String chosen = V2Params.oneOf("filter", filter, List.of("all", "low", "out"));
-        StockList list = stockQueryService.list(securityUtils.getCurrentUser(), storeId, keyword,
+        StockList list = stockQueryService.list(securityUtils.getCurrentUser(), keyword,
                 "all".equals(chosen) ? null : chosen, categoryId, V2Params.sort(sort, List.of("code", "sku", "name", "stock")),
                 paging.page(), paging.size());
         PageResponse<StockRow> rows = list.page();
         return new StockPage(rows.getItems(), rows.getPage(), rows.getSize(), rows.getTotalItems(), rows.getTotalPages(),
-                new StoreRef(list.storeId(), list.storeCode(), list.storeName()), list.counts());
+                list.counts());
     }
 
-    /** One SKU of the store (stock 0 when the store never had it). */
-    @Operation(summary = "Tồn của một SKU tại cửa hàng",
+    /** One SKU (stock 0 when it was never stocked). */
+    @Operation(summary = "Tồn của một SKU",
             description = "v1: GET /staff/inventory/sku/{id}")
     @GetMapping("/{variantId}")
-    public StockRow sku(@PathVariable Integer variantId, @RequestParam(required = false) Integer storeId) {
-        return stockQueryService.row(securityUtils.getCurrentUser(), storeId, variantId);
+    public StockRow sku(@PathVariable Integer variantId) {
+        return stockQueryService.row(securityUtils.getCurrentUser(), variantId);
     }
 
     /**
@@ -87,8 +82,7 @@ public class InventoryV2Controller {
     @Operation(summary = "Lịch sử kho",
             description = "type có adjust_down (\"Điều chỉnh giảm\"), actorId; giá trị lạ → 400. v1: GET /staff/inventory/movements")
     @GetMapping("/movements")
-    public V2Page<MovementRow> movements(@RequestParam(required = false) Integer storeId,
-                                         @RequestParam(required = false) Integer variantId,
+    public V2Page<MovementRow> movements(@RequestParam(required = false) Integer variantId,
                                          @RequestParam(required = false) Long productId,
                                          @RequestParam(required = false) String keyword,
                                          @RequestParam(required = false) String type,
@@ -98,7 +92,7 @@ public class InventoryV2Controller {
                                          @RequestParam(defaultValue = "0") int page,
                                          @RequestParam(defaultValue = "10") int size) {
         V2Paging paging = V2Paging.of(page, size);
-        return V2Page.of(stockQueryService.movements(securityUtils.getCurrentUser(), storeId, variantId, productId, keyword,
+        return V2Page.of(stockQueryService.movements(securityUtils.getCurrentUser(), variantId, productId, keyword,
                 V2Params.oneOf("type", type, MOVEMENT_TYPES), fromDate, toDate, actorId, paging.page(), paging.size()));
     }
 
@@ -106,16 +100,15 @@ public class InventoryV2Controller {
     @Operation(summary = "Người đã thay đổi tồn kho",
             description = "Mảng. v1: GET /staff/inventory/actors")
     @GetMapping("/actors")
-    public List<Actor> actors(@RequestParam(required = false) Integer storeId) {
-        return stockQueryService.actors(securityUtils.getCurrentUser(), storeId);
+    public List<Actor> actors() {
+        return stockQueryService.actors(securityUtils.getCurrentUser());
     }
 
     /** Stock documents, newest first. type: import | adjust | dispose; keyword: document code, supplier, note. */
     @Operation(summary = "Danh sách phiếu kho",
             description = "type: import | adjust | dispose. v1: GET /staff/inventory/documents")
     @GetMapping("/documents")
-    public V2Page<DocumentSummary> documents(@RequestParam(required = false) Integer storeId,
-                                             @RequestParam(required = false) String type,
+    public V2Page<DocumentSummary> documents(@RequestParam(required = false) String type,
                                              @RequestParam(required = false) String keyword,
                                              @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
                                              @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
@@ -123,7 +116,7 @@ public class InventoryV2Controller {
                                              @RequestParam(defaultValue = "0") int page,
                                              @RequestParam(defaultValue = "10") int size) {
         V2Paging paging = V2Paging.of(page, size);
-        return V2Page.of(documentService.list(securityUtils.getCurrentUser(), storeId, V2Params.oneOf("type", type, DOCUMENT_TYPES),
+        return V2Page.of(documentService.list(securityUtils.getCurrentUser(), V2Params.oneOf("type", type, DOCUMENT_TYPES),
                 keyword, fromDate, toDate, actorId, paging.page(), paging.size()));
     }
 

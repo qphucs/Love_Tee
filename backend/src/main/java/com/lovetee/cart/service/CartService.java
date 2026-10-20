@@ -22,6 +22,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -36,12 +37,14 @@ public class CartService {
     @Transactional(readOnly = true)
     public CartResponse getCart(Long customerId) {
         List<CartItem> cartItems = cartItemRepository.findByCustomerIdOrderByUpdatedAtDesc(customerId);
+        Map<Long, Integer> available = productMapper.availableByVariantId(
+                cartItems.stream().map(CartItem::getVariant).filter(Objects::nonNull).toList());
         List<CartItemResponse> responses = new ArrayList<>();
         BigDecimal subtotal = BigDecimal.ZERO;
 
         boolean unavailable = false;
         for (CartItem item : cartItems) {
-            CartItemResponse response = toResponse(item);
+            CartItemResponse response = toResponse(item, available);
             responses.add(response);
             if (!Boolean.TRUE.equals(response.getAvailable())) {
                 unavailable = true;
@@ -147,18 +150,29 @@ public class CartService {
     }
 
     private void ensureEnoughStock(ProductVariant variant, int requestedQuantity) {
-        Map<Long, Integer> stock = productMapper.stockByVariantId(List.of(variant));
-        int available = stock.getOrDefault(variant.getVariantId(), 0);
+        // what can still be ordered: stock minus the quantity held for pending online orders
+        int available = productMapper.availableByVariantId(List.of(variant)).getOrDefault(variant.getVariantId(), 0);
         if (requestedQuantity > available) {
             throw new BadRequestException(available == 0
                     ? "Sản phẩm đã hết hàng"
-                    : "Chỉ còn " + available + " sản phẩm trong kho");
+                    : "Chỉ còn " + available + " sản phẩm có thể đặt");
         }
     }
 
     private CartItemResponse toResponse(CartItem item) {
+        return toResponse(item, item.getVariant() == null ? Map.of()
+                : productMapper.availableByVariantId(List.of(item.getVariant())));
+    }
+
+    /** available: what can still be ordered per variant id (stock minus pending online orders). */
+    private CartItemResponse toResponse(CartItem item, Map<Long, Integer> available) {
         if (item.getVariant() != null) {
             ProductVariant variant = item.getVariant();
+            int left = available.getOrDefault(variant.getVariantId(), 0);
+            String reason = !isSellable(variant) ? "Sản phẩm đã ngừng bán"
+                    : left == 0 ? "Sản phẩm đã hết hàng"
+                    : item.getQuantity() > left ? "Chỉ còn " + left + " sản phẩm có thể đặt, vui lòng giảm số lượng"
+                    : null;
             BigDecimal unitPrice = variant.getEffectivePrice();
             BigDecimal lineTotal = unitPrice.multiply(BigDecimal.valueOf(item.getQuantity()));
 
@@ -182,8 +196,9 @@ public class CartService {
                     .unitPrice(unitPrice)
                     .lineTotal(lineTotal)
                     .imageUrl(imageUrl)
-                    .available(isSellable(variant))
-                    .unavailableReason(isSellable(variant) ? null : "Sản phẩm đã ngừng bán")
+                    .available(reason == null)
+                    .unavailableReason(reason)
+                    .availableQuantity(left)
                     .build();
         } else if (item.getBundle() != null) {
             ProductBundle bundle = item.getBundle();

@@ -15,7 +15,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Admin product list (plain SQL: filters and sort on the total stock of the active variants over every store) and the
+ * Admin product list (plain SQL: filters and sort on the total stock on hand of the active variants) and the
  * sales of a product. The search returns the product ids of one page; the service loads the products.
  */
 @Repository
@@ -38,7 +38,7 @@ public class AdminProductQuery {
             OUTER APPLY (
                 SELECT COALESCE(SUM(i.stock_quantity), 0) AS total_stock
                 FROM product_variants v
-                JOIN store_inventories i ON i.variant_id = v.variant_id
+                JOIN inventories i ON i.variant_id = v.variant_id
                 WHERE v.product_id = p.product_id AND v.is_active = 1
             ) s
             WHERE p.deleted_at IS NULL
@@ -48,7 +48,6 @@ public class AdminProductQuery {
             FROM invoice_details d
             JOIN invoices i ON i.invoice_id = d.invoice_id
             JOIN product_variants v ON v.variant_id = d.variant_id
-            LEFT JOIN stores st ON st.store_id = i.store_id
             LEFT JOIN customer_profiles c ON c.customer_id = i.customer_id
             WHERE v.product_id = :productId
             """;
@@ -89,7 +88,7 @@ public class AdminProductQuery {
 
     public List<ProductSaleRow> sales(long productId, int offset, int limit) {
         String sql = """
-                SELECT i.invoice_id, i.invoice_code, i.invoice_channel, i.invoice_status, i.payment_status, st.store_name,
+                SELECT i.invoice_id, i.invoice_code, i.invoice_channel, i.invoice_status, i.payment_status,
                        COALESCE(i.buyer_name, i.receiver_name, c.full_name) AS buyer_name,
                        d.sku_snapshot, d.option_snapshot, d.quantity, d.unit_price, d.line_total, i.created_at
                 """ + SALES_FROM + """
@@ -100,7 +99,7 @@ public class AdminProductQuery {
                         .addValue("limit", limit),
                 (rs, n) -> new ProductSaleRow(rs.getLong("invoice_id"), rs.getString("invoice_code"),
                         rs.getString("invoice_channel"), rs.getString("invoice_status"), rs.getString("payment_status"),
-                        rs.getString("store_name"), rs.getString("buyer_name"), rs.getString("sku_snapshot"),
+                        rs.getString("buyer_name"), rs.getString("sku_snapshot"),
                         rs.getString("option_snapshot"), rs.getInt("quantity"), rs.getBigDecimal("unit_price"),
                         rs.getBigDecimal("line_total"), toLocal(rs.getTimestamp("created_at"))));
     }

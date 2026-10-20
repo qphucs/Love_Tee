@@ -4,7 +4,6 @@ import toast from '../feedback/toastStore';
 import StockTab from './StockTab';
 import DocumentsTab from './DocumentsTab';
 import HistoryTab from './HistoryTab';
-import StoresTab from './StoresTab';
 import DocumentFormModal from './DocumentFormModal';
 import { inventoryApi } from '../../services/storeApi';
 
@@ -12,25 +11,16 @@ const TABS = [
   { key: 'stock', label: 'Tồn kho' },
   { key: 'documents', label: 'Phiếu kho' },
   { key: 'history', label: 'Lịch sử' },
-  { key: 'stores', label: 'Cửa hàng & kho', adminOnly: true },
 ];
 
 /**
- * Stock of the stores: "Tồn kho", "Phiếu kho" (receipts, stocktakes, disposals), "Lịch sử" and, for the admin,
- * "Cửa hàng & kho". Staff always work on their own store (the backend refuses another one) and cannot dispose;
- * the admin chooses the store (lists can show every store). Tab, store and filters stay in the URL.
+ * The one stock of the shop (online orders and the counter sell from it): "Tồn kho", "Phiếu kho" (receipts,
+ * stocktakes, disposals) and "Lịch sử". Staff cannot dispose. Tab and filters stay in the URL.
  * ?tab=documents&new=import&variantId=12 opens a receipt with that SKU (link "Nhập kho" of the product page).
  */
-const InventoryBoard = ({ stores = null, isAdmin = false, onStoresChanged }) => {
+const InventoryBoard = ({ isAdmin = false }) => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab = TABS.some((item) => item.key === searchParams.get('tab') && (isAdmin || !item.adminOnly)) ? searchParams.get('tab') : 'stock';
-  const defaultStore = stores?.find((store) => store.isWarehouse && store.isActive) || stores?.find((store) => store.isActive);
-  const storeParam = searchParams.get('store');
-  // stock list: one store; documents / history (admin): one store or every store ('all')
-  const selected = isAdmin ? (storeParam || String(defaultStore?.storeId || '')) : '';
-  const listStoreId = isAdmin && selected !== 'all' ? selected || undefined : undefined;
-  const stockStoreId = isAdmin ? (selected === 'all' ? String(defaultStore?.storeId || '') : selected) || undefined : undefined;
-  const [staffStore, setStaffStore] = useState(null);
+  const tab = TABS.some((item) => item.key === searchParams.get('tab')) ? searchParams.get('tab') : 'stock';
   const [form, setForm] = useState(null); // DocumentFormModal initial
   const [reloadKey, setReloadKey] = useState(0);
   const handledLink = useRef(false);
@@ -41,9 +31,7 @@ const InventoryBoard = ({ stores = null, isAdmin = false, onStoresChanged }) => 
     return next;
   }, { replace: true }), [setSearchParams]);
 
-  const openDocument = useCallback((type, rows) => {
-    setForm({ type, rows, storeId: isAdmin ? stockStoreId : undefined, storeName: staffStore?.storeName });
-  }, [isAdmin, stockStoreId, staffStore]);
+  const openDocument = useCallback((type, rows) => setForm({ type, rows }), []);
 
   // "Nhập kho" link of the product page: open the receipt once with the SKU chosen
   useEffect(() => {
@@ -56,11 +44,11 @@ const InventoryBoard = ({ stores = null, isAdmin = false, onStoresChanged }) => 
       update({ new: '', variantId: '' });
     };
     if (variantId) {
-      inventoryApi.getSku(variantId, stockStoreId).then((row) => done([row])).catch(() => done([]));
+      inventoryApi.getSku(variantId).then((row) => done([row])).catch(() => done([]));
     } else {
       done([]);
     }
-  }, [searchParams, openDocument, update, stockStoreId]);
+  }, [searchParams, openDocument, update]);
 
   const saved = (message) => {
     setForm(null);
@@ -68,31 +56,18 @@ const InventoryBoard = ({ stores = null, isAdmin = false, onStoresChanged }) => 
     setReloadKey((key) => key + 1);
   };
 
-  const onStoreLoaded = useCallback((store) => setStaffStore(store), []);
-  const headerStore = isAdmin ? stores?.find((store) => String(store.storeId) === selected)?.storeName : staffStore?.storeName;
-
   return (
     <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-bold text-gray-900">Kho hàng</h2>
-          <p className="text-sm text-gray-500 mt-1">
-            {selected === 'all' ? 'Mọi cửa hàng và kho' : <>Tồn kho tại <strong>{headerStore || 'cửa hàng'}</strong></>}. Số lượng chỉ thay đổi qua phiếu kho, bán hàng và huỷ đơn; mọi thay đổi đều được ghi lịch sử.
-          </p>
-        </div>
-        {isAdmin && tab !== 'stores' && (
-          <select value={selected} onChange={(event) => update({ store: event.target.value })} aria-label="Cửa hàng / kho"
-            className="px-3 py-2 border border-gray-200 rounded-xl bg-white text-sm">
-            {tab !== 'stock' && <option value="all">Tất cả cửa hàng & kho</option>}
-            {stores.map((store) => (
-              <option key={store.storeId} value={store.storeId}>{store.storeName}{store.isWarehouse ? ' (kho tổng)' : ''}{store.isActive ? '' : ' (ngừng)'}</option>
-            ))}
-          </select>
-        )}
+      <div>
+        <h2 className="text-xl font-bold text-gray-900">Kho hàng</h2>
+        <p className="text-sm text-gray-500 mt-1">
+          Một kho chung cho đơn online và bán tại quầy. Số lượng chỉ thay đổi qua phiếu kho, bán hàng và huỷ đơn; mọi
+          thay đổi đều được ghi lịch sử.
+        </p>
       </div>
 
       <div className="flex gap-1 overflow-x-auto border-b border-gray-200" role="tablist">
-        {TABS.filter((item) => isAdmin || !item.adminOnly).map((item) => (
+        {TABS.map((item) => (
           <button key={item.key} type="button" role="tab" aria-selected={tab === item.key}
             onClick={() => update({ tab: item.key === 'stock' ? '' : item.key })}
             className={`px-4 py-2 text-sm font-medium whitespace-nowrap border-b-2 -mb-px ${tab === item.key ? 'border-primary-600 text-primary-600' : 'border-transparent text-gray-500 hover:text-gray-800'}`}>
@@ -101,16 +76,14 @@ const InventoryBoard = ({ stores = null, isAdmin = false, onStoresChanged }) => 
         ))}
       </div>
 
-
       {tab === 'stock' && (
-        <StockTab storeId={stockStoreId} isAdmin={isAdmin} reloadKey={reloadKey} onNewDocument={openDocument} onStoreLoaded={onStoreLoaded}
+        <StockTab isAdmin={isAdmin} reloadKey={reloadKey} onNewDocument={openDocument}
           onHistory={(row) => update({ tab: 'history', hisKeyword: row.sku, hisPage: '' })} />
       )}
-      {tab === 'documents' && <DocumentsTab storeId={listStoreId} isAdmin={isAdmin} reloadKey={reloadKey} onNewDocument={openDocument} />}
-      {tab === 'history' && <HistoryTab storeId={listStoreId} showStore={isAdmin && selected === 'all'} reloadKey={reloadKey} />}
-      {tab === 'stores' && isAdmin && <StoresTab onStoresChanged={onStoresChanged} />}
+      {tab === 'documents' && <DocumentsTab isAdmin={isAdmin} reloadKey={reloadKey} onNewDocument={openDocument} />}
+      {tab === 'history' && <HistoryTab reloadKey={reloadKey} />}
 
-      {form && <DocumentFormModal initial={form} stores={stores} isAdmin={isAdmin} onClose={() => setForm(null)} onSaved={saved} />}
+      {form && <DocumentFormModal initial={form} isAdmin={isAdmin} onClose={() => setForm(null)} onSaved={saved} />}
     </div>
   );
 };

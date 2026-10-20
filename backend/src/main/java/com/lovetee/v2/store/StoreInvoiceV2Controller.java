@@ -26,8 +26,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
- * API v2, invoices of the shop for the store team and the admin: staff see online orders and the counter invoices of
- * their own store, the admin sees everything (and may refund). One path for both; the server applies the scope.
+ * API v2, invoices of the shop for the staff and the admin: both see every online order and counter invoice; only the
+ * admin may refund. One path for both.
  */
 @Tag(name = ApiDocGroups.INVOICE, description = ApiDocGroups.INVOICE_DESC)
 @RestController
@@ -51,17 +51,16 @@ public class StoreInvoiceV2Controller {
     /**
      * keyword: invoice code, buyer / receiver name or phone, customer code (no case, no marks); customerPhone: buyer or
      * receiver phone; status, paymentStatus, channel (online | pos);
-     * storeId (admin); fromDate / toDate (yyyy-MM-dd); sort: createdAt (default, desc) | grandTotal | code.
+     * fromDate / toDate (yyyy-MM-dd); sort: createdAt (default, desc) | grandTotal | code.
      */
     @Operation(summary = "Danh sách hoá đơn",
-            description = "Một đường dẫn cho nhân viên và admin. keyword: mã đơn, tên hoặc SĐT người mua/nhận, mã khách (không phân biệt hoa thường, không dấu). status, paymentStatus, channel (online | pos), storeId (admin), fromDate, toDate; sort: createdAt | grandTotal | code. v1: GET /admin/invoices, /staff/invoices")
+            description = "Một đường dẫn cho nhân viên và admin. keyword: mã đơn, tên hoặc SĐT người mua/nhận, mã khách (không phân biệt hoa thường, không dấu). status, paymentStatus, channel (online | pos), fromDate, toDate; sort: createdAt | grandTotal | code. v1: GET /admin/invoices, /staff/invoices")
     @GetMapping
     public V2Page<AdminInvoiceSummaryResponse> list(@RequestParam(required = false) String keyword,
                                                     @RequestParam(required = false) String customerPhone,
                                                     @RequestParam(required = false) String status,
                                                     @RequestParam(required = false) String paymentStatus,
                                                     @RequestParam(required = false) String channel,
-                                                    @RequestParam(required = false) Integer storeId,
                                                     @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
                                                     @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
                                                     @RequestParam(required = false) String sort,
@@ -74,7 +73,6 @@ public class StoreInvoiceV2Controller {
         criteria.setInvoiceStatus(V2Params.oneOf("status", status, STATUSES));
         criteria.setPaymentStatus(V2Params.oneOf("paymentStatus", paymentStatus, List.of("unpaid", "partial", "paid", "refunded")));
         criteria.setInvoiceChannel(V2Params.oneOf("channel", channel, List.of("online", "pos")));
-        criteria.setStoreId(storeId);
         criteria.setFromDate(fromDate);
         criteria.setToDate(toDate);
         String order = V2Params.sort(sort, List.of("createdAt", "grandTotal", "code"));

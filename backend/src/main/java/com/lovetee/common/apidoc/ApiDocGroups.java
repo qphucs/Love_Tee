@@ -4,7 +4,7 @@ import java.util.List;
 
 /**
  * Groups (OpenAPI tags) of the API documentation, in display order, each in one area: shop = customers and guests,
- * store = store counter (staff and admin), admin = administration. Controllers name their group with these constants.
+ * store = the counter and back office of the one shop (staff and admin), admin = administration. Controllers name their group with these constants.
  */
 public final class ApiDocGroups {
 
@@ -22,7 +22,7 @@ public final class ApiDocGroups {
     public static final String AUTH = "Đăng nhập & tài khoản";
     public static final String AUTH_DESC = "Đăng ký, đăng nhập, làm mới token, hồ sơ và mật khẩu của chính mình.";
     public static final String CATALOG = "Sản phẩm & danh mục";
-    public static final String CATALOG_DESC = "Dữ liệu công khai của shop: chỉ sản phẩm, biến thể và danh mục đang bán.";
+    public static final String CATALOG_DESC = "Dữ liệu công khai của shop: thông tin cửa hàng, sản phẩm, biến thể và danh mục đang bán. Tồn hiển thị cho khách là số có thể bán (tồn − hàng đang giữ cho đơn online chờ xác nhận).";
     public static final String CART = "Giỏ hàng & đặt hàng";
     public static final String CART_DESC = "Giỏ hàng, xem trước đơn, đặt đơn online, đơn của tôi.";
     public static final String WALLET = "Voucher của khách";
@@ -36,17 +36,17 @@ public final class ApiDocGroups {
     public static final String POS = "Bán tại quầy (POS)";
     public static final String POS_DESC = "Ca làm, tìm sản phẩm / quét mã, tính tiền và lập hoá đơn tại quầy.";
     public static final String INVOICE = "Hoá đơn";
-    public static final String INVOICE_DESC = "Cùng API cho /admin và /staff: nhân viên chỉ thấy đơn online và hoá đơn cửa hàng mình.";
+    public static final String INVOICE_DESC = "Cùng API cho /admin và /staff: một cửa hàng, nhân viên thấy mọi đơn online và mọi hoá đơn tại quầy; chỉ admin hoàn tiền.";
     public static final String CUSTOMER = "Khách hàng";
-    public static final String CUSTOMER_DESC = "Cùng API cho /admin và /staff: nhân viên chỉ sửa tên + SĐT, số liệu trong phạm vi cửa hàng mình.";
+    public static final String CUSTOMER_DESC = "Cùng API cho /admin và /staff: nhân viên chỉ sửa tên + SĐT; hồ sơ khách của tài khoản quản trị không khoá được ở đây.";
     public static final String STOCK = "Kho hàng";
-    public static final String STOCK_DESC = "Tồn kho, phiếu nhập / kiểm kê / xuất huỷ và lịch sử kho. Nhân viên chỉ thao tác trên cửa hàng của mình; xuất huỷ chỉ admin.";
+    public static final String STOCK_DESC = "Một kho chung cho đơn online và bán tại quầy: tồn, hàng giữ cho đơn online, phiếu nhập / kiểm kê / xuất huỷ và lịch sử kho. Xuất huỷ chỉ admin.";
     public static final String ADMIN_CATEGORY = "Danh mục";
     public static final String ADMIN_CATEGORY_DESC = "Mã DM0001 tự sinh. Không tắt được khi còn sản phẩm đang bán hoặc danh mục con đang hoạt động.";
     public static final String ADMIN_PRODUCT = "Sản phẩm & biến thể";
     public static final String ADMIN_PRODUCT_DESC = "Mã SP000001 và SKU tự sinh. \"Xoá\" là ngừng kinh doanh: tồn của mọi SKU về 0 và ghi sổ kho.";
-    public static final String ADMIN_STORE = "Cửa hàng & kho";
-    public static final String ADMIN_STORE_DESC = "Luôn có đúng một kho tổng đang hoạt động (kho của đơn online).";
+    public static final String ADMIN_STORE = "Thông tin cửa hàng";
+    public static final String ADMIN_STORE_DESC = "Tên, SĐT, email, địa chỉ và lời cảm ơn in trên hoá đơn của cửa hàng duy nhất.";
     public static final String ADMIN_STAFF = "Nhân viên";
     public static final String ADMIN_STAFF_DESC = "Mã NV tự sinh, tạo kèm tài khoản vai trò staff. Nghỉ việc khoá tài khoản.";
     public static final String ADMIN_VOUCHER = "Voucher";

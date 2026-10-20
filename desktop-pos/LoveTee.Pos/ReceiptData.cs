@@ -59,16 +59,21 @@ namespace LoveTee.Pos
             return FromInvoiceDetail(detail, footer);
         }
 
-        public static ReceiptData FromInvoiceDetail(IDictionary<string, object> detail, string footer)
+        /**
+         * The header and the thank-you line are the shop information: the "store" of the invoice detail (the server's
+         * shop settings), else the last /store-info read; fallbackFooter (settings of this machine) only when the shop
+         * has none.
+         */
+        public static ReceiptData FromInvoiceDetail(IDictionary<string, object> detail, string fallbackFooter)
         {
             var invoice = Map(detail, "invoice") ?? throw new ArgumentException("Thiếu dữ liệu hoá đơn");
-            var store = Map(detail, "store");
+            var shop = StoreInfo.FromMap(Map(detail, "store")) ?? StoreInfo.Last;
             var seller = Map(detail, "seller");
             var receipt = new ReceiptData
             {
-                StoreName = Text(store, "storeName"),
-                StoreAddress = Text(store, "address"),
-                StorePhone = Text(store, "phone"),
+                StoreName = shop?.StoreName,
+                StoreAddress = shop?.Address,
+                StorePhone = shop?.Phone,
                 InvoiceCode = Text(invoice, "invoiceCode"),
                 CreatedAt = Date(invoice, "createdAt"),
                 Cashier = Text(seller, "fullName"),
@@ -77,7 +82,7 @@ namespace LoveTee.Pos
                 Subtotal = Money(invoice, "subtotalAmount"),
                 Discount = Money(invoice, "discountAmount"),
                 Total = Money(invoice, "grandTotal"),
-                Footer = footer,
+                Footer = shop?.ReceiptFooter ?? fallbackFooter,
             };
             foreach (var item in List(invoice, "items"))
             {
@@ -107,14 +112,14 @@ namespace LoveTee.Pos
             return receipt;
         }
 
-        /** The receipt of "In thử" in the settings. */
-        public static ReceiptData Sample(string footer)
+        /** The receipt of "In thử" in the settings: the shop information of the server (shop null = not reachable). */
+        public static ReceiptData Sample(StoreInfo shop, string fallbackFooter)
         {
             var receipt = new ReceiptData
             {
-                StoreName = "LoveTee Flagship Store",
-                StoreAddress = "12 Tràng Tiền, Hoàn Kiếm, Hà Nội",
-                StorePhone = "024 3825 1234",
+                StoreName = shop?.StoreName ?? "LoveTee",
+                StoreAddress = shop == null ? "(chưa đọc được thông tin cửa hàng từ máy chủ)" : shop.Address,
+                StorePhone = shop?.Phone,
                 InvoiceCode = "IN-THU",
                 CreatedAt = DateTime.Now,
                 Cashier = "Nhân viên bán hàng",
@@ -123,7 +128,7 @@ namespace LoveTee.Pos
                 Discount = 65000,
                 DiscountCodes = "LOVE10",
                 Total = 585000,
-                Footer = footer,
+                Footer = shop?.ReceiptFooter ?? fallbackFooter,
             };
             receipt.Lines.Add(new ReceiptLine { Name = "Áo thun đôi Tình Yêu", Option = "M / Hồng pastel", Quantity = 2, UnitPrice = 250000, LineTotal = 500000 });
             receipt.Lines.Add(new ReceiptLine { Name = "Móc khoá đôi khắc tên", Option = "Free / Gỗ", Quantity = 1, UnitPrice = 150000, LineTotal = 150000 });

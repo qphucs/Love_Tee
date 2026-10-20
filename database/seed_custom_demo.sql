@@ -2,13 +2,14 @@
 -- LoveTee - demo data for Custom Couple T-shirt (structure v2)
 --
 -- Inserts only missing rows (safe to run more than once). Do NOT run on production data.
--- Requires the v4 structure (new install script, or migrations 002, 003 and 004: roles admin / staff).
+-- Requires the v6 structure (new install script, or migrations 002 to 006: roles admin / staff, one shop and one stock).
 --
 -- Accounts (password 123456):
 --   custom.anh@lovetee.demo  (customer)   custom.hai@lovetee.demo (customer) -> couple "Anh & Hải"
---   custom.manager@lovetee.demo (admin)   custom.pos@lovetee.demo  (staff of the first store)
--- 3 customisable products (T-shirt, hoodie, polo), colours Đen/Trắng/Hồng/Navy, sizes S-XL, 30 in stock each
--- (minus the shirts of the demo invoices that are already confirmed or later).
+--   custom.manager@lovetee.demo (admin)   custom.pos@lovetee.demo  (staff)
+-- 3 customisable products (T-shirt, hoodie, polo), colours Đen/Trắng/Hồng/Navy, sizes S-XL, 30 in stock each from one
+-- stock receipt (minus the shirts of the demo invoices that are already confirmed or later), written in the stock
+-- ledger like the backend does (database/checks/stock_invariant.sql stays at 0 rows).
 -- 10 custom requests (mostly couple sets) covering every status, with histories and linked invoices.
 -- =====================================================================
 
@@ -36,15 +37,8 @@ FROM (VALUES
 ) AS v(email, role)
 WHERE NOT EXISTS (SELECT 1 FROM accounts a WHERE a.email = v.email);
 
-IF NOT EXISTS (SELECT 1 FROM stores WHERE is_warehouse = 1 AND is_active = 1)
-    INSERT INTO stores (store_name, store_code, phone, address, is_warehouse)
-    VALUES (N'Kho Demo Custom', 'WH-DEMO-01', '0123456700', N'Kho demo', 1);
-
-DECLARE @warehouseId INT = (SELECT TOP 1 store_id FROM stores WHERE is_warehouse = 1 AND is_active = 1 ORDER BY store_id);
-DECLARE @storeId INT = (SELECT TOP 1 store_id FROM stores WHERE is_active = 1 ORDER BY is_warehouse, store_id);
-
-INSERT INTO staff_profiles (account_id, store_id, staff_code, full_name, phone, position_name)
-SELECT a.account_id, @storeId, v.staff_code, v.full_name, v.phone, v.position_name
+INSERT INTO staff_profiles (account_id, staff_code, full_name, phone, position_name)
+SELECT a.account_id, v.staff_code, v.full_name, v.phone, v.position_name
 FROM (VALUES
     ('custom.manager@lovetee.demo', 'DEMO-MGR', N'Võ Quản Lý Custom', '0988000001', N'Quản lý xưởng in'),
     ('custom.pos@lovetee.demo', 'DEMO-POS', N'Đỗ Thu Ngân', '0988000002', N'Nhân viên bán hàng')
@@ -115,11 +109,24 @@ CROSS JOIN (VALUES ('BLK', N'Đen'), ('WHT', N'Trắng'), ('PNK', N'Hồng'), ('
 CROSS JOIN (VALUES ('S'), ('M'), ('L'), ('XL')) AS s(size)
 WHERE NOT EXISTS (SELECT 1 FROM product_variants v WHERE v.sku = CONCAT(pr.prefix, '-', c.code, '-', s.size));
 
-INSERT INTO store_inventories (store_id, variant_id, stock_quantity, shelf_location)
-SELECT @warehouseId, v.variant_id, 30, N'Kệ Custom'
+-- stock: one receipt (PN) of 30 for every demo SKU that has no stock row yet
+DECLARE @newSkus TABLE (variant_id INT PRIMARY KEY);
+INSERT INTO @newSkus (variant_id)
+SELECT v.variant_id
 FROM product_variants v
 WHERE (v.sku LIKE 'CTEE-%' OR v.sku LIKE 'CHOOD-%' OR v.sku LIKE 'CPOLO-%')
-  AND NOT EXISTS (SELECT 1 FROM store_inventories i WHERE i.store_id = @warehouseId AND i.variant_id = v.variant_id);
+  AND NOT EXISTS (SELECT 1 FROM inventories i WHERE i.variant_id = v.variant_id);
+
+IF EXISTS (SELECT 1 FROM @newSkus)
+BEGIN
+    INSERT INTO stock_documents (document_type, supplier_name, note, created_by_account_id)
+    VALUES ('import', N'Xưởng demo', N'Nhập hàng demo custom', @adminAccount);
+    DECLARE @receiptId INT = SCOPE_IDENTITY();
+    INSERT INTO inventories (variant_id, stock_quantity, shelf_location)
+    SELECT variant_id, 30, N'Kệ Custom' FROM @newSkus;
+    INSERT INTO stock_movements (variant_id, change_qty, qty_after, type, reason, created_by_account_id, document_id)
+    SELECT variant_id, 30, 30, 'import', N'Nhập hàng demo custom', @adminAccount, @receiptId FROM @newSkus;
+END
 
 -- ---------------------------------------------------------------- custom requests
 -- quote dates of the "approved" demos are relative to today so they stay orderable for a while
@@ -261,16 +268,26 @@ JOIN products p ON p.product_id = c.product_id
 WHERE c.request_code IN ('REQ202610030001', 'REQ202610030002', 'REQ202610040001')
   AND NOT EXISTS (SELECT 1 FROM invoice_details d WHERE d.custom_request_item_id = it.item_id);
 
--- Confirmed (and later) invoices have taken their shirts from the warehouse, as the backend does on confirmation.
--- Only lines inserted by this run are counted, so running the script again does not deduct twice.
-UPDATE si SET si.stock_quantity = si.stock_quantity - n.quantity
-FROM store_inventories si
-JOIN (SELECT l.variant_id, SUM(l.quantity) AS quantity
-      FROM @newLines l
-      JOIN invoices i ON i.invoice_id = l.invoice_id
-      WHERE i.invoice_status IN ('confirmed', 'processing', 'shipping', 'completed')
-      GROUP BY l.variant_id) n ON n.variant_id = si.variant_id
-WHERE si.store_id = @warehouseId;
+-- Confirmed (and later) invoices have taken their shirts from the stock, as the backend does on confirmation: one
+-- online_sale movement per invoice and SKU. Only lines inserted by this run are counted (no double deduction).
+DECLARE @sold TABLE (invoice_id INT, variant_id INT, quantity INT);
+INSERT INTO @sold (invoice_id, variant_id, quantity)
+SELECT l.invoice_id, l.variant_id, SUM(l.quantity)
+FROM @newLines l
+JOIN invoices i ON i.invoice_id = l.invoice_id
+WHERE i.invoice_status IN ('confirmed', 'processing', 'shipping', 'completed')
+GROUP BY l.invoice_id, l.variant_id;
+
+INSERT INTO stock_movements (variant_id, change_qty, qty_after, type, reason, invoice_id, created_by_account_id)
+SELECT s.variant_id, -s.quantity,
+       inv.stock_quantity - SUM(s.quantity) OVER (PARTITION BY s.variant_id ORDER BY s.invoice_id ROWS UNBOUNDED PRECEDING),
+       'online_sale', N'Đơn demo đã xác nhận', s.invoice_id, @adminAccount
+FROM @sold s
+JOIN inventories inv ON inv.variant_id = s.variant_id;
+
+UPDATE inv SET inv.stock_quantity = inv.stock_quantity - n.quantity, inv.updated_at = GETDATE()
+FROM inventories inv
+JOIN (SELECT variant_id, SUM(quantity) AS quantity FROM @sold GROUP BY variant_id) n ON n.variant_id = inv.variant_id;
 
 INSERT INTO payment_transactions (invoice_id, payment_method, amount, status, paid_at, created_at)
 SELECT i.invoice_id, 'cod', i.grand_total, CASE i.payment_status WHEN 'paid' THEN 'success' ELSE 'pending' END,

@@ -18,14 +18,14 @@ public final class StaffDtos {
     }
 
     /** The shift still open, if any (the staff member cannot leave while it is open). */
-    public record OpenShift(Integer shiftId, String storeName, LocalDateTime openedAt) {
+    public record OpenShift(Integer shiftId, LocalDateTime openedAt) {
     }
 
     public record StaffDetail(StaffResponse staff, StaffSales sales, OpenShift openShift) {
     }
 
     /** One POS shift: cash counted at closing vs expected, and what was sold during the shift. */
-    public record ShiftRow(Integer shiftId, String storeName, LocalDateTime openedAt, LocalDateTime closedAt,
+    public record ShiftRow(Integer shiftId, LocalDateTime openedAt, LocalDateTime closedAt,
                            BigDecimal initialCash, BigDecimal expectedCash, BigDecimal actualCash, BigDecimal difference,
                            long invoiceCount, BigDecimal revenue) {
     }

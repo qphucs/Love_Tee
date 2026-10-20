@@ -11,7 +11,7 @@ import com.lovetee.common.apidoc.ApiDocGroups;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
-/** Admin only: lock / unlock a customer (store staff cannot). */
+/** Admin only: lock / unlock a customer (staff cannot; the customer profile of an admin account cannot be locked). */
 @Tag(name = ApiDocGroups.CUSTOMER, description = ApiDocGroups.CUSTOMER_DESC)
 @RestController
 @RequestMapping("/api/v1/admin/customers")

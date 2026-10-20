@@ -5,11 +5,11 @@ import useAuth from '../../hooks/useAuth';
 
 /** Keeps the header cart badge in sync. Only customers have a cart. */
 export function CartProvider({ children }) {
-  const { isCustomer } = useAuth();
+  const { canShop } = useAuth();
   const [itemCount, setItemCount] = useState(0);
 
   const refreshCart = useCallback(async () => {
-    if (!isCustomer) {
+    if (!canShop) {
       setItemCount(0);
       return;
     }
@@ -20,7 +20,7 @@ export function CartProvider({ children }) {
     } catch {
       // The badge is informational; pages show their own errors.
     }
-  }, [isCustomer]);
+  }, [canShop]);
 
   useEffect(() => {
     refreshCart();

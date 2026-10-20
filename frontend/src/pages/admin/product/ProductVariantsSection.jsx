@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Edit, Trash2, RotateCcw, History, PackagePlus, Loader2 } from 'lucide-react';
+import { Plus, Edit, Trash2, RotateCcw, History, PackagePlus, Loader2, Info } from 'lucide-react';
 import { adminProductApi } from '../../../services/adminApi';
 import formatCurrency from '../../../utils/formatCurrency';
 import StatusBadge from '../../../components/admin/StatusBadge';
@@ -15,6 +15,8 @@ import { GENDER_LABELS, GENDER_OPTIONS, inputClass } from './productFormOptions'
 // priceOverride / weightG are numbers (null = empty)
 const EMPTY_VARIANT = { barcode: '', gender: 'unisex', size: '', color: '', priceOverride: null, weightG: 300 };
 
+const RESERVED_HELP = 'Đang giữ cho các đơn online chờ xác nhận. Kho chỉ bị trừ khi đơn được xác nhận.';
+const AVAILABLE_HELP = 'Có thể bán = Tồn kho − Đang giữ: số khách còn đặt online được.';
 const stockClass = (stock) => (stock === 0 ? 'text-red-600' : stock <= 5 ? 'text-amber-600' : 'text-gray-900');
 
 /**
@@ -120,15 +122,19 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
                 <th className="px-3 py-3 font-medium">SKU</th>
                 <th className="px-3 py-3 font-medium">Size / Màu / Giới tính</th>
                 <th className="px-3 py-3 font-medium">Giá bán</th>
-                <th className="px-3 py-3 font-medium">Tồn theo nơi</th>
-                <th className="px-3 py-3 font-medium text-right">Tổng</th>
+                <th className="px-3 py-3 font-medium text-right">Tồn kho</th>
+                <th className="px-3 py-3 font-medium text-right" title={RESERVED_HELP}>
+                  <span className="inline-flex items-center gap-1 cursor-help">Đang giữ <Info className="w-3.5 h-3.5" aria-hidden="true" /></span>
+                </th>
+                <th className="px-3 py-3 font-medium text-right" title={AVAILABLE_HELP}>
+                  <span className="inline-flex items-center gap-1 cursor-help">Có thể bán <Info className="w-3.5 h-3.5" aria-hidden="true" /></span>
+                </th>
                 <th className="px-3 py-3 font-medium">Trạng thái</th>
                 <th className="px-3 py-3" />
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {variants.map((variant) => {
-                const places = (variant.inventories || []).filter((row) => row.stockQuantity > 0);
                 return (
                   <tr key={variant.variantId} className={variant.isActive ? '' : 'bg-gray-50/60'}>
                     <td className="px-3 py-3 font-mono text-xs text-gray-700 whitespace-nowrap">
@@ -140,12 +146,9 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
                       {formatCurrency(variant.price)}
                       {variant.priceOverride == null && <span className="text-xs text-gray-400"> (giá gốc)</span>}
                     </td>
-                    <td className="px-3 py-3 text-xs text-gray-600">
-                      {places.length === 0 ? <span className="text-gray-400">Chưa có hàng</span> : places.map((row) => (
-                        <p key={row.inventoryId} className="whitespace-nowrap">{row.storeName}: <strong className="text-gray-900">{row.stockQuantity}</strong></p>
-                      ))}
-                    </td>
                     <td className={`px-3 py-3 text-right font-semibold ${stockClass(variant.stockQuantity)}`}>{variant.stockQuantity}</td>
+                    <td className="px-3 py-3 text-right text-gray-600">{variant.reservedQuantity > 0 ? variant.reservedQuantity : '—'}</td>
+                    <td className="px-3 py-3 text-right font-semibold text-gray-900">{variant.availableQuantity ?? variant.stockQuantity}</td>
                     <td className="px-3 py-3"><StatusBadge active={variant.isActive} activeText="Đang bán" inactiveText="Ngừng KD" /></td>
                     <td className="px-3 py-3">
                       <div className="flex justify-end gap-1 text-gray-400">

@@ -19,32 +19,33 @@ import java.util.Optional;
 
 /**
  * Customer list with the order count and the money spent of each customer (plain SQL: filters and sort on these
- * totals). scopeStoreId: null = every invoice (admin); a store = online orders + POS invoices of that store (staff).
+ * totals). One shop: staff and admin see the same totals (online orders and counter invoices).
  */
 @Repository
 @RequiredArgsConstructor
 public class CustomerQuery {
 
     /** status: active | blocked; type: online (has an account) | counter (no account). sort: field,asc|desc. */
-    public record Criteria(String keyword, String status, String type, String sort, Integer scopeStoreId) {
+    public record Criteria(String keyword, String status, String type, String sort) {
     }
 
     private static final String FROM = """
             FROM customer_profiles c
+            LEFT JOIN accounts a ON a.account_id = c.account_id
             OUTER APPLY (
                 SELECT COUNT(CASE WHEN i.invoice_status NOT IN ('cancelled', 'refunded') THEN 1 END) AS order_count,
                        COALESCE(SUM(CASE WHEN i.invoice_status = 'completed' AND i.payment_status = 'paid'
                                          THEN i.grand_total END), 0) AS total_spent
                 FROM invoices i
                 WHERE i.customer_id = c.customer_id
-                  AND (:scopeStoreId IS NULL OR i.invoice_channel = 'online' OR i.store_id = :scopeStoreId)
             ) s
             WHERE c.deleted_at IS NULL
             """;
 
     private static final String COLUMNS = """
             SELECT c.customer_id, c.customer_code, c.full_name, c.phone, c.email, c.gender, c.dob, c.total_points,
-                   c.status, c.account_id, c.created_at, c.updated_at, s.order_count, s.total_spent
+                   c.status, c.account_id, CASE WHEN a.role = 'admin' THEN 1 ELSE 0 END AS admin_account,
+                   c.created_at, c.updated_at, s.order_count, s.total_spent
             """;
 
     private static final Map<String, String> SORTS = Map.of(
@@ -60,6 +61,7 @@ public class CustomerQuery {
         return new CustomerSummary(rs.getLong("customer_id"), rs.getString("customer_code"), rs.getString("full_name"),
                 rs.getString("phone"), rs.getString("email"), rs.getString("gender"), dob == null ? null : dob.toLocalDate(),
                 rs.getInt("total_points"), rs.getString("status"), rs.getObject("account_id") != null,
+                rs.getInt("admin_account") == 1,
                 rs.getLong("order_count"), rs.getBigDecimal("total_spent"), toLocal(rs.getTimestamp("created_at")),
                 toLocal(rs.getTimestamp("updated_at")));
     };
@@ -76,40 +78,35 @@ public class CustomerQuery {
         return total == null ? 0 : total;
     }
 
-    public Optional<CustomerSummary> findOne(long customerId, Integer scopeStoreId) {
+    public Optional<CustomerSummary> findOne(long customerId) {
         return jdbc.query(COLUMNS + FROM + "  AND c.customer_id = :customerId\n",
-                new MapSqlParameterSource("customerId", customerId).addValue("scopeStoreId", scopeStoreId), ROW).stream().findFirst();
+                new MapSqlParameterSource("customerId", customerId), ROW).stream().findFirst();
     }
 
-    /** Invoices of a customer the viewer may see, newest first. */
-    public List<CustomerInvoice> invoices(long customerId, Integer scopeStoreId, int offset, int limit) {
+    /** Invoices of a customer, newest first. */
+    public List<CustomerInvoice> invoices(long customerId, int offset, int limit) {
         return jdbc.query("""
-                SELECT i.invoice_id, i.invoice_code, i.invoice_channel, i.invoice_status, i.payment_status, st.store_name,
+                SELECT i.invoice_id, i.invoice_code, i.invoice_channel, i.invoice_status, i.payment_status,
                        i.grand_total, i.created_at
                 """ + INVOICES_FROM + """
                 ORDER BY i.created_at DESC, i.invoice_id DESC
                 OFFSET :offset ROWS FETCH NEXT :limit ROWS ONLY
-                """, invoiceParams(customerId, scopeStoreId).addValue("offset", offset).addValue("limit", limit),
+                """, new MapSqlParameterSource("customerId", customerId).addValue("offset", offset).addValue("limit", limit),
                 (rs, n) -> new CustomerInvoice(rs.getLong("invoice_id"), rs.getString("invoice_code"),
                         rs.getString("invoice_channel"), rs.getString("invoice_status"), rs.getString("payment_status"),
-                        rs.getString("store_name"), rs.getBigDecimal("grand_total"), toLocal(rs.getTimestamp("created_at"))));
+                        rs.getBigDecimal("grand_total"), toLocal(rs.getTimestamp("created_at"))));
     }
 
-    public long countInvoices(long customerId, Integer scopeStoreId) {
-        Long total = jdbc.queryForObject("SELECT COUNT(*) " + INVOICES_FROM, invoiceParams(customerId, scopeStoreId), Long.class);
+    public long countInvoices(long customerId) {
+        Long total = jdbc.queryForObject("SELECT COUNT(*) " + INVOICES_FROM, new MapSqlParameterSource("customerId", customerId),
+                Long.class);
         return total == null ? 0 : total;
     }
 
     private static final String INVOICES_FROM = """
             FROM invoices i
-            LEFT JOIN stores st ON st.store_id = i.store_id
             WHERE i.customer_id = :customerId
-              AND (:scopeStoreId IS NULL OR i.invoice_channel = 'online' OR i.store_id = :scopeStoreId)
             """;
-
-    private static MapSqlParameterSource invoiceParams(long customerId, Integer scopeStoreId) {
-        return new MapSqlParameterSource("customerId", customerId).addValue("scopeStoreId", scopeStoreId);
-    }
 
     private static String where(Criteria criteria) {
         StringBuilder where = new StringBuilder();
@@ -141,7 +138,7 @@ public class CustomerQuery {
     }
 
     private static MapSqlParameterSource params(Criteria criteria) {
-        MapSqlParameterSource params = new MapSqlParameterSource("scopeStoreId", criteria.scopeStoreId());
+        MapSqlParameterSource params = new MapSqlParameterSource();
         if (criteria.keyword() != null && !criteria.keyword().isBlank()) {
             params.addValue("keyword", KeywordSearch.pattern(criteria.keyword()));
         }

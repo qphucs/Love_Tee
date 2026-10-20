@@ -83,7 +83,14 @@ namespace LoveTee.Pos
             AddRow(grid, "Máy in hoá đơn", Flow(_printer, testPrint));
             AddRow(grid, "Khổ giấy", Flow(_paper, new Label { Text = "Số bản in", AutoSize = true, Margin = new Padding(16, 6, 3, 3) }, _copies));
             AddRow(grid, "", _autoPrint);
-            AddRow(grid, "Lời chào cuối hoá đơn", _footer);
+            AddRow(grid, "Lời chào dự phòng", _footer);
+            AddRow(grid, "", new Label
+            {
+                Text = "Tên, địa chỉ, SĐT và lời chào in trên hoá đơn lấy từ Cài đặt > Thông tin cửa hàng của web quản trị.\n" +
+                       "Lời chào dự phòng chỉ dùng khi cửa hàng chưa đặt lời chào.",
+                AutoSize = true,
+                ForeColor = SystemColors.GrayText,
+            });
             AddRow(grid, "", _printStatus);
             AddSection(grid, "Màn hình");
             AddRow(grid, "", _fullscreen);
@@ -165,7 +172,9 @@ namespace LoveTee.Pos
             Show(_printStatus, "Đang in thử...", true);
             try
             {
-                await MainForm.RunOnStaThread(() => ReceiptPrinter.Print(ReceiptData.Sample(settings.ReceiptFooter), settings, _options.PrintToFileDir));
+                // the sample shows the shop information of the server being set up (name, address, thank-you line)
+                StoreInfo shop = await StoreInfo.LoadAsync(settings.ServerBase);
+                await MainForm.RunOnStaThread(() => ReceiptPrinter.Print(ReceiptData.Sample(shop, settings.ReceiptFooter), settings, _options.PrintToFileDir));
                 Show(_printStatus, "Đã gửi bản in thử ra " + settings.PrinterName + ".", true);
             }
             catch (Exception e)

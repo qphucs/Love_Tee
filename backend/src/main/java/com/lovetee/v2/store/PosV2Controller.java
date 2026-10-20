@@ -17,7 +17,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 
-/** API v2, selling at the counter (staff and admin). The store is always the seller's store, never sent by the client. */
+/** API v2, selling at the counter (staff and admin). One shop, one stock shared with online orders. */
 @Tag(name = ApiDocGroups.POS, description = ApiDocGroups.POS_DESC)
 @RestController
 @RequestMapping(ApiVersion.V2 + "/pos")
@@ -55,7 +55,7 @@ public class PosV2Controller {
         return posService.closeShift(securityUtils.getCurrentUser(), shiftId, request);
     }
 
-    /** keyword: product name, SKU or barcode; products for sale with the stock of the store. */
+    /** keyword: product name, SKU or barcode; products for sale with their stock and the quantity held for online orders. */
     @Operation(summary = "Tìm sản phẩm bán tại quầy",
             description = "Mảng; keyword: tên, SKU, mã vạch. v1: GET /pos/products")
     @GetMapping("/products")
@@ -79,7 +79,7 @@ public class PosV2Controller {
         return posService.quote(securityUtils.getCurrentUser(), request);
     }
 
-    /** Pays the counter cart: 201 with the invoice detail (receipt), stock of the store taken in the same transaction. */
+    /** Pays the counter cart: 201 with the invoice detail (receipt), stock taken in the same transaction. */
     @Operation(summary = "Lập hoá đơn tại quầy",
             description = "201 + Location /api/v2/staff/invoices/{id}; trả chi tiết để in bill. v1: POST /pos/invoices",
             responses = {@ApiResponse(responseCode = "201", description = "Đã tạo (header Location trỏ tới tài nguyên mới)")})

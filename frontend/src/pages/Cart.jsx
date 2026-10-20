@@ -23,7 +23,8 @@ const Cart = () => {
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState(null);
   const [error, setError] = useState(null);
-  // a discontinued product in the cart blocks the checkout until it is removed
+  // a discontinued product, or more than what can still be ordered (stock minus pending online orders), blocks the
+  // checkout until it is removed or reduced
   const unavailableCount = items.filter((item) => item.available === false).length;
 
   // Voucher and summary states
@@ -358,8 +359,9 @@ const Cart = () => {
                         </div>
 
                         <div className="flex items-center justify-between">
-                          <QuantityStepper key={`${item.cartItemId}-${quantitySync}`} value={item.quantity} min={1} max={999}
-                            disabled={item.available === false} label={`Số lượng ${item.productName}`}
+                          <QuantityStepper key={`${item.cartItemId}-${quantitySync}`} value={item.quantity} min={1}
+                            max={item.availableQuantity > 0 ? Math.max(item.availableQuantity, item.quantity) : 999}
+                            disabled={item.available === false && !(item.availableQuantity > 0)} label={`Số lượng ${item.productName}`}
                             onCommit={(quantity) => handleUpdateQuantity(item.cartItemId, quantity)} />
 
                           <div className="flex items-center gap-4">
@@ -469,7 +471,7 @@ const Cart = () => {
               <div className="space-y-2">
                 <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl p-3 flex gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                  Giỏ hàng có {unavailableCount} sản phẩm đã ngừng bán. Vui lòng xoá trước khi thanh toán.
+                  Giỏ hàng có {unavailableCount} sản phẩm không đặt được (ngừng bán, hết hàng hoặc vượt số lượng còn lại). Vui lòng xoá hoặc giảm số lượng trước khi thanh toán.
                 </p>
                 <button type="button" disabled className="w-full py-4 bg-gray-300 text-white font-semibold rounded-2xl flex items-center justify-center gap-2 text-lg cursor-not-allowed">
                   Tiến hành đặt hàng <ChevronRight className="w-5 h-5" />

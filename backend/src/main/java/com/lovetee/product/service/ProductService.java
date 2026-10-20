@@ -41,7 +41,7 @@ public class ProductService {
         List<ProductVariant> pageVariants = products.getContent().stream()
                 .flatMap(product -> productMapper.variantsOf(product, true).stream())
                 .toList();
-        Map<Long, Integer> stock = productMapper.stockByVariantId(pageVariants);
+        Map<Long, Integer> stock = productMapper.availableByVariantId(pageVariants);
 
         return PageResponse.from(products, product -> productMapper.toSummary(product, true, stock));
     }

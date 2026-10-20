@@ -22,7 +22,7 @@ const ProductDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { isAuthenticated, isCustomer, initializing } = useAuth();
+  const { isAuthenticated, canShop, initializing } = useAuth();
   const { refreshCart } = useCart();
 
   const [product, setProduct] = useState(null);
@@ -87,7 +87,7 @@ const ProductDetail = () => {
 
   // Finish the "add to cart" a guest started before being sent to the login page.
   useEffect(() => {
-    if (!product || initializing || !isCustomer || pendingHandled.current) return;
+    if (!product || initializing || !canShop || pendingHandled.current) return;
     pendingHandled.current = true;
     const pending = pendingCartAction.takeFor(product.productId);
     if (!pending) return;
@@ -97,7 +97,7 @@ const ProductDetail = () => {
     setSelectedVariantId(variant.variantId);
     setQuantity(pending.quantity);
     addToCart({ variantId: variant.variantId, quantity: pending.quantity, buyNow: pending.buyNow });
-  }, [product, initializing, isCustomer, addToCart]);
+  }, [product, initializing, canShop, addToCart]);
 
   const handleSelectColor = (color) => {
     setSelectedColor(color);
@@ -122,8 +122,8 @@ const ProductDetail = () => {
       navigate(loginPathFor(location));
       return;
     }
-    if (!isCustomer) {
-      toast.warning('Tài khoản quản trị không thể mua hàng. Vui lòng dùng tài khoản khách hàng.');
+    if (!canShop) {
+      toast.warning('Tài khoản nhân viên không mua hàng được. Vui lòng dùng tài khoản khách hàng.');
       return;
     }
     addToCart({ variantId: selectedVariant.variantId, quantity, buyNow });

@@ -6,7 +6,7 @@ import lombok.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-/** pos_shifts: a cash-desk shift of one staff member in one store (closed_at NULL = open, at most one per staff). */
+/** pos_shifts: a cash-desk shift of one staff member (closed_at NULL = open, at most one per staff; several counters). */
 @Entity
 @Table(name = "pos_shifts")
 @Getter
@@ -20,9 +20,6 @@ public class PosShift {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "shift_id")
     private Integer shiftId;
-
-    @Column(name = "store_id", nullable = false)
-    private Integer storeId;
 
     @Column(name = "staff_id", nullable = false)
     private Integer staffId;

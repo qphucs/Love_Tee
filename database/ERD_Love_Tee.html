@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>LoveTee / CouplesClothing — Sơ Đồ Cơ Sở Dữ Liệu ERD Tương Tác (34 Bảng)</title>
+  <title>LoveTee / CouplesClothing — Sơ Đồ Cơ Sở Dữ Liệu ERD Tương Tác (36 Bảng)</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <style>
     :root {
@@ -391,32 +391,30 @@
 
         // ---------------- STAFF CLUSTER ----------------
         {
-          "name": "stores",
+          "name": "store_settings",
           "cluster": "STAFF",
           "x": 550, "y": 100,
-          "desc": "Danh sách cửa hàng vật lý và kho hàng của LoveTee.<br><br><b>Luồng hoạt động:</b> Định nghĩa chi nhánh hoạt động. Nhân viên được phân bổ về đây để bán hàng (qua POS) và số lượng tồn kho (`store_inventories`) sẽ được ghim vào từng Store cụ thể.",
+          "desc": "Thông tin của cửa hàng duy nhất (bán online và tại quầy dùng chung một kho). Đúng một dòng, store_settings_id = 1.<br><br><b>Luồng hoạt động:</b> Admin sửa ở Cài đặt > Thông tin cửa hàng; tên, địa chỉ, SĐT và lời cảm ơn được in trên hoá đơn, hiện ở chân trang và trên app POS (GET /api/v1/store-info).",
           "columns": [
-            { "name": "store_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "store_settings_id", "type": "INT", "pk": true, "notNull": true, "default": "1" },
             { "name": "store_name", "type": "NVARCHAR(100)", "notNull": true },
-            { "name": "store_code", "type": "VARCHAR(20)", "uq": true, "notNull": true },
             { "name": "phone", "type": "VARCHAR(20)" },
-            { "name": "address", "type": "NVARCHAR(MAX)", "notNull": true },
-            { "name": "is_warehouse", "type": "BIT", "notNull": true, "default": "0" },
-            { "name": "is_active", "type": "BIT", "notNull": true, "default": "1" },
-            { "name": "created_at", "type": "DATETIME2", "notNull": true },
-            { "name": "updated_at", "type": "DATETIME2", "notNull": true }
+            { "name": "email", "type": "VARCHAR(255)" },
+            { "name": "address", "type": "NVARCHAR(500)" },
+            { "name": "receipt_footer", "type": "NVARCHAR(255)" },
+            { "name": "updated_at", "type": "DATETIME2", "notNull": true },
+            { "name": "updated_by_account_id", "type": "INT", "fk": "accounts.account_id" }
           ],
-          "uiLocation": "Admin: Kho hàng > Cửa hàng & kho (mã CH tự sinh, đúng 1 kho tổng đang hoạt động)"
+          "uiLocation": "Admin: Cài đặt > Thông tin cửa hàng"
         },
         {
           "name": "staff_profiles",
           "cluster": "STAFF",
           "x": 1000, "y": 100,
-          "desc": "Hồ sơ nhân viên, có quan hệ 1-1 bắt buộc với accounts. Có thể gán vào một cửa hàng cụ thể (store_id).<br><br><b>Luồng hoạt động:</b> Khi nhân viên thao tác (duyệt đơn, in áo, mở ca bán hàng), `staff_id` này sẽ được gắn vào Log lịch sử để dễ dàng truy vết trách nhiệm.",
+          "desc": "Hồ sơ nhân viên, có quan hệ 1-1 bắt buộc với accounts. Mọi nhân viên làm ở cửa hàng duy nhất; admin cũng có hồ sơ nhân viên để mở ca và bán tại quầy.<br><br><b>Luồng hoạt động:</b> Khi nhân viên thao tác (duyệt đơn, in áo, mở ca bán hàng), `staff_id` này sẽ được gắn vào Log lịch sử để dễ dàng truy vết trách nhiệm.",
           "columns": [
             { "name": "staff_id", "type": "INT", "pk": true, "notNull": true },
             { "name": "account_id", "type": "INT", "fk": "accounts.account_id", "uq": true, "notNull": true },
-            { "name": "store_id", "type": "INT", "fk": "stores.store_id" },
             { "name": "staff_code", "type": "VARCHAR(50)", "uq": true, "notNull": true },
             { "name": "full_name", "type": "NVARCHAR(100)", "notNull": true },
             { "name": "phone", "type": "VARCHAR(20)", "uq": true },
@@ -430,10 +428,9 @@
           "name": "pos_shifts",
           "cluster": "STAFF",
           "x": 1000, "y": 450,
-          "desc": "Ca làm việc tại cửa hàng POS. Ghi nhận tiền đầu ca, kết ca để đối soát doanh thu thực tế.<br><br><b>Luồng hoạt động:</b> Đầu ca, NV thu ngân đăng nhập và nhập số tiền mặt có sẵn trong két (initial_cash). Trong ca, mọi hóa đơn Offline bán ra sẽ gắn liền với `shift_id` này. Cuối ca, hệ thống tính toán (expected_cash) để đối chiếu với tiền đếm tay thực tế (actual_cash).",
+          "desc": "Ca làm việc tại quầy POS (mỗi nhân viên tối đa một ca đang mở; nhiều quầy mở ca cùng lúc). Ghi nhận tiền đầu ca, kết ca để đối soát doanh thu thực tế.<br><br><b>Luồng hoạt động:</b> Đầu ca, NV thu ngân đăng nhập và nhập số tiền mặt có sẵn trong két (initial_cash). Trong ca, mọi hóa đơn Offline bán ra sẽ gắn liền với `shift_id` này. Cuối ca, hệ thống tính toán (expected_cash) để đối chiếu với tiền đếm tay thực tế (actual_cash).",
           "columns": [
             { "name": "shift_id", "type": "INT", "pk": true, "notNull": true },
-            { "name": "store_id", "type": "INT", "fk": "stores.store_id", "notNull": true },
             { "name": "staff_id", "type": "INT", "fk": "staff_profiles.staff_id", "notNull": true },
             { "name": "opened_at", "type": "DATETIME2", "notNull": true },
             { "name": "closed_at", "type": "DATETIME2" },
@@ -519,16 +516,16 @@
           "uiLocation": "Bộ lọc chọn Size / Màu sắc khi mua hàng"
         },
         {
-          "name": "store_inventories",
+          "name": "inventories",
           "cluster": "CATALOG",
           "x": 1900, "y": 750,
-          "desc": "Số lượng tồn kho thực tế của từng Biến thể (SKU) tại từng Cửa hàng (Store).<br><br><b>Luồng hoạt động:</b> Ngăn chặn bán vượt kho (Overselling). Khi đơn hàng chuyển trạng thái hoàn tất (hoặc xác nhận), hệ thống tự động trừ `stock_quantity` tại cửa hàng tương ứng.",
+          "desc": "Tồn kho của từng biến thể (SKU): một kho chung cho đơn online và bán tại quầy, một dòng mỗi biến thể.<br><br><b>Luồng hoạt động:</b> Bán tại quầy trừ ngay khi thanh toán; đơn online trừ khi shop xác nhận và hoàn lại khi huỷ. Có thể bán online = stock_quantity − số lượng trong các đơn online đang chờ xác nhận.",
           "columns": [
             { "name": "inventory_id", "type": "INT", "pk": true, "notNull": true },
-            { "name": "store_id", "type": "INT", "fk": "stores.store_id", "uq": true, "notNull": true },
             { "name": "variant_id", "type": "INT", "fk": "product_variants.variant_id", "uq": true, "notNull": true },
             { "name": "stock_quantity", "type": "INT", "notNull": true, "default": "0" },
-            { "name": "shelf_location", "type": "NVARCHAR(50)" }
+            { "name": "shelf_location", "type": "NVARCHAR(50)" },
+            { "name": "updated_at", "type": "DATETIME2", "notNull": true }
           ],
           "uiLocation": "Admin: Quản lý tồn kho"
         },
@@ -536,12 +533,11 @@
           "name": "stock_documents",
           "cluster": "CATALOG",
           "x": 1450, "y": 1250,
-          "desc": "Phiếu kho của một cửa hàng/kho: nhập kho (PN), kiểm kê điều chỉnh (PK), xuất huỷ (PH). Mã phiếu là cột tính toán.<br><br><b>Luồng hoạt động:</b> Lập phiếu ở Kho hàng > Phiếu kho; phiếu và mọi dòng (stock_movements mang document_id) được ghi trong cùng một transaction.",
+          "desc": "Phiếu kho: nhập kho (PN), kiểm kê điều chỉnh (PK), xuất huỷ (PH). Mã phiếu là cột tính toán.<br><br><b>Luồng hoạt động:</b> Lập phiếu ở Kho hàng > Phiếu kho; phiếu và mọi dòng (stock_movements mang document_id) được ghi trong cùng một transaction.",
           "columns": [
             { "name": "document_id", "type": "INT", "pk": true, "notNull": true },
             { "name": "document_code", "type": "VARCHAR(8) — tính toán PN/PK/PH", "uq": true },
             { "name": "document_type", "type": "VARCHAR(20)", "notNull": true },
-            { "name": "store_id", "type": "INT", "fk": "stores.store_id", "notNull": true },
             { "name": "supplier_name", "type": "NVARCHAR(150)" },
             { "name": "note", "type": "NVARCHAR(255)" },
             { "name": "created_by_account_id", "type": "INT", "fk": "accounts.account_id", "notNull": true },
@@ -553,10 +549,9 @@
           "name": "stock_movements",
           "cluster": "CATALOG",
           "x": 1900, "y": 1100,
-          "desc": "Sổ kho: mỗi lần store_inventories.stock_quantity thay đổi ghi đúng một dòng trong cùng transaction (nhập kho, kiểm kê, xuất huỷ, ngừng kinh doanh, bán tại quầy, đơn online, hoàn kho khi huỷ).<br><br><b>Bất biến:</b> stock_quantity = SUM(change_qty) theo (store_id, variant_id) — kiểm tra bằng database/checks/stock_invariant.sql.",
+          "desc": "Sổ kho: mỗi lần inventories.stock_quantity thay đổi ghi đúng một dòng trong cùng transaction (nhập kho, kiểm kê, xuất huỷ, ngừng kinh doanh, bán tại quầy, đơn online, hoàn kho khi huỷ).<br><br><b>Bất biến:</b> stock_quantity = SUM(change_qty) theo variant_id — kiểm tra bằng database/checks/stock_invariant.sql.",
           "columns": [
             { "name": "movement_id", "type": "INT", "pk": true, "notNull": true },
-            { "name": "store_id", "type": "INT", "fk": "stores.store_id", "notNull": true },
             { "name": "variant_id", "type": "INT", "fk": "product_variants.variant_id", "notNull": true },
             { "name": "change_qty", "type": "INT", "notNull": true },
             { "name": "qty_after", "type": "INT", "notNull": true },
@@ -798,7 +793,6 @@
             { "name": "invoice_id", "type": "INT", "pk": true, "notNull": true },
             { "name": "invoice_code", "type": "VARCHAR(50)", "uq": true, "notNull": true },
             { "name": "invoice_channel", "type": "VARCHAR(20)", "notNull": true, "default": "'online'" },
-            { "name": "store_id", "type": "INT", "fk": "stores.store_id" },
             { "name": "seller_staff_id", "type": "INT", "fk": "staff_profiles.staff_id" },
             { "name": "shift_id", "type": "INT", "fk": "pos_shifts.shift_id" },
             { "name": "customer_id", "type": "INT", "fk": "customer_profiles.customer_id" },

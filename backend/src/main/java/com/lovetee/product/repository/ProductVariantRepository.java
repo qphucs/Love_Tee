@@ -16,14 +16,14 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
 
     boolean existsByBarcodeAndVariantIdNot(String barcode, Long variantId);
 
-    /** Active variants of non-deleted products whose total stock over all stores is 0. */
+    /** Active variants of non-deleted products with no stock on hand. */
     @Query(value = """
             SELECT COUNT(*)
             FROM product_variants v
             JOIN products p ON p.product_id = v.product_id
             WHERE v.is_active = 1
               AND p.deleted_at IS NULL
-              AND COALESCE((SELECT SUM(i.stock_quantity) FROM store_inventories i WHERE i.variant_id = v.variant_id), 0) = 0
+              AND COALESCE((SELECT i.stock_quantity FROM inventories i WHERE i.variant_id = v.variant_id), 0) = 0
             """, nativeQuery = true)
     long countActiveVariantsOutOfStock();
 }

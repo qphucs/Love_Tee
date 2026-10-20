@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Search, ShoppingCart, User, Heart, LogOut, Package, LayoutDashboard, ChevronDown, Paintbrush, Bell, Ticket } from 'lucide-react';
+import { Search, ShoppingCart, User, Heart, LogOut, Package, LayoutDashboard, ChevronDown, Paintbrush, Bell, Ticket, Store } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
 import useLogout from '../hooks/useLogout';
 import useCart from '../hooks/useCart';
@@ -8,7 +8,7 @@ import { ROLE_LABELS } from '../utils/constants';
 import NotificationBell from '../components/shared/NotificationBell';
 
 const Header = () => {
-  const { user, isAuthenticated, isCustomer, isAdmin } = useAuth();
+  const { user, isAuthenticated, canShop, isAdmin } = useAuth();
   const signOut = useLogout();
   const { itemCount } = useCart();
   const navigate = useNavigate();
@@ -62,7 +62,7 @@ const Header = () => {
             <Link to="/products" className="hover:text-primary-500 transition-colors">Bộ sưu tập</Link>
             <Link to="/products?allowCustomization=true" className="hover:text-primary-500 transition-colors">Áo Custom</Link>
             <Link to="/loveday" className="hover:text-primary-500 transition-colors">Love Day</Link>
-            {isCustomer && <Link to="/orders" className="hover:text-primary-500 transition-colors">Đơn hàng</Link>}
+            {canShop && <Link to="/orders" className="hover:text-primary-500 transition-colors">Đơn hàng</Link>}
           </nav>
 
           <div className="flex items-center gap-4 sm:gap-5">
@@ -77,7 +77,13 @@ const Header = () => {
               <Search className="w-4 h-4 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2" />
             </form>
 
-            {!isAdmin && (
+            {isAdmin && (
+              <Link to="/admin" className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-primary-200 text-sm text-primary-600 hover:bg-primary-50 whitespace-nowrap">
+                <LayoutDashboard className="w-4 h-4" /> Về trang quản trị
+              </Link>
+            )}
+
+            {(!isAuthenticated || canShop) && (
               <Link
                 to="/cart"
                 className="text-gray-600 hover:text-primary-500 transition-colors relative group"
@@ -119,10 +125,15 @@ const Header = () => {
                     </div>
                     {isAdmin && (
                       <Link to="/admin" className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">
-                        <LayoutDashboard className="w-4 h-4" /> Trang quản trị
+                        <LayoutDashboard className="w-4 h-4" /> Về trang quản trị
                       </Link>
                     )}
-                    {isCustomer && (
+                    {isAdmin && (
+                      <Link to="/staff/pos" className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">
+                        <Store className="w-4 h-4" /> Bán tại quầy
+                      </Link>
+                    )}
+                    {canShop && (
                       <>
                         <Link to="/orders" className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">
                           <Package className="w-4 h-4" /> Đơn hàng của tôi

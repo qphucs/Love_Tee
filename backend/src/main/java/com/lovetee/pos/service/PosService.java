@@ -16,7 +16,7 @@ import com.lovetee.common.exception.ResourceNotFoundException;
 import com.lovetee.customer.entity.CustomerProfile;
 import com.lovetee.customer.repository.CustomerProfileRepository;
 import com.lovetee.inventory.dto.StockDtos.StockRow;
-import com.lovetee.inventory.repository.StoreStockQuery;
+import com.lovetee.inventory.repository.StockQuery;
 import com.lovetee.pos.dto.PosDtos.*;
 import com.lovetee.pos.entity.PosShift;
 import com.lovetee.pos.repository.PosShiftRepository;
@@ -26,8 +26,8 @@ import com.lovetee.product.repository.ProductRepository;
 import com.lovetee.product.repository.ProductVariantRepository;
 import com.lovetee.product.service.ProductMapper;
 import com.lovetee.security.AuthenticatedUser;
-import com.lovetee.staff.StoreAccessService;
-import com.lovetee.staff.StoreAccessService.StoreTeamMember;
+import com.lovetee.staff.StaffAccessService;
+import com.lovetee.staff.StaffAccessService.StaffMember;
 import com.lovetee.voucher.service.AppliedVoucher;
 import com.lovetee.voucher.service.VoucherApplication;
 import com.lovetee.voucher.service.VoucherService;
@@ -45,9 +45,10 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Selling at the counter (staff, and admins with a staff profile). The store is always the seller's store from
- * staff_profiles. A sale is one transaction: invoice (pos, completed, paid) + lines + payments + vouchers + stock
- * (pos_sale movements, rows locked, any shortage cancels everything) + history.
+ * Selling at the counter (staff, and admins: every admin has a staff profile). One shop, one stock: the counter sells
+ * the stock on hand; goods held by online orders waiting for confirmation are sold only after the seller confirms
+ * (Quote.reservedWarnings, OrderRequest.confirmReserved). A sale is one transaction: invoice (pos, completed, paid)
+ * + lines + payments + vouchers + stock (pos_sale movements, rows locked, any shortage cancels everything) + history.
  */
 @Slf4j
 @Service
@@ -61,8 +62,8 @@ public class PosService {
     private static final int PRODUCT_LIMIT = 300;
 
     private final PosShiftRepository shiftRepository;
-    private final StoreAccessService storeAccessService;
-    private final StoreStockQuery stockQuery;
+    private final StaffAccessService staffAccessService;
+    private final StockQuery stockQuery;
     private final ProductRepository productRepository;
     private final ProductVariantRepository variantRepository;
     private final ProductMapper productMapper;
@@ -80,30 +81,28 @@ public class PosService {
     /** The open shift of the signed-in seller, or null. */
     @Transactional(readOnly = true)
     public ShiftView currentShift(AuthenticatedUser user) {
-        StoreTeamMember seller = storeAccessService.sellerOf(user);
+        StaffMember seller = staffAccessService.sellerOf(user);
         return shiftRepository.findOpenByStaffId(seller.staffId()).map(shift -> view(shift, seller)).orElse(null);
     }
 
     public ShiftView openShift(AuthenticatedUser user, OpenShiftRequest request) {
-        StoreTeamMember seller = storeAccessService.sellerOf(user);
+        StaffMember seller = staffAccessService.sellerOf(user);
         if (shiftRepository.findOpenByStaffId(seller.staffId()).isPresent()) {
             throw new ConflictException("Bạn đang có một ca chưa đóng. Hãy đóng ca đó trước khi mở ca mới.");
         }
         // UX_pos_shifts_staff_open is the last guard against a double click
         PosShift shift = shiftRepository.saveAndFlush(PosShift.builder()
-                .storeId(seller.storeId())
                 .staffId(seller.staffId())
                 .openedAt(now())
                 .initialCash(request.getInitialCash())
                 .build());
-        log.info("Staff {} opened shift {} in store {} with {}", seller.staffId(), shift.getShiftId(), seller.storeId(),
-                request.getInitialCash());
+        log.info("Staff {} opened shift {} with {}", seller.staffId(), shift.getShiftId(), request.getInitialCash());
         return view(shift, seller);
     }
 
     /** Closes the seller's own shift: expected cash is computed, the counted cash and the note are recorded. */
     public ShiftView closeShift(AuthenticatedUser user, Integer shiftId, CloseShiftRequest request) {
-        StoreTeamMember seller = storeAccessService.sellerOf(user);
+        StaffMember seller = staffAccessService.sellerOf(user);
         PosShift shift = shiftRepository.findForUpdate(shiftId)
                 .filter(found -> Objects.equals(found.getStaffId(), seller.staffId()))
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy ca #" + shiftId));
@@ -122,11 +121,11 @@ public class PosService {
 
     // ---------------------------------------------------------------- catalogue
 
-    /** Sellable products with their variants and the stock of the seller's store. keyword: name, SKU or barcode. */
+    /** Sellable products with their variants and stock. keyword: name, SKU or barcode. */
     @Transactional(readOnly = true)
     public List<PosProduct> products(AuthenticatedUser user, String keyword) {
-        StoreTeamMember seller = storeAccessService.sellerOf(user);
-        List<StockRow> rows = stockQuery.search(seller.storeId(), StoreStockQuery.Criteria.pos(keyword), 0, PRODUCT_LIMIT);
+        StaffMember seller = staffAccessService.sellerOf(user);
+        List<StockRow> rows = stockQuery.search(StockQuery.Criteria.pos(keyword), 0, PRODUCT_LIMIT);
         Map<Long, List<StockRow>> byProduct = rows.stream()
                 .collect(Collectors.groupingBy(StockRow::productId, LinkedHashMap::new, Collectors.toList()));
         Map<Long, Product> products = productRepository.findAllById(byProduct.keySet()).stream()
@@ -143,14 +142,14 @@ public class PosService {
         }).toList();
     }
 
-    /** Scanner / exact code: SKU or barcode of a sellable variant, with the stock of the seller's store. */
+    /** Scanner / exact code: SKU or barcode of a sellable variant, with its stock. */
     @Transactional(readOnly = true)
     public PosVariant lookup(AuthenticatedUser user, String code) {
-        StoreTeamMember seller = storeAccessService.sellerOf(user);
+        StaffMember seller = staffAccessService.sellerOf(user);
         if (code == null || code.isBlank()) {
             throw new BadRequestException("Vui lòng nhập mã SKU hoặc mã vạch");
         }
-        return stockQuery.findByCode(seller.storeId(), code).map(PosService::toVariant)
+        return stockQuery.findByCode(code).map(PosService::toVariant)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm có mã \"" + code.trim() + "\""));
     }
 
@@ -159,7 +158,7 @@ public class PosService {
     /** Prices, vouchers (refused codes with their reason) and totals of the counter cart, nothing saved. */
     @Transactional(readOnly = true)
     public Quote quote(AuthenticatedUser user, OrderRequest request) {
-        StoreTeamMember seller = storeAccessService.sellerOf(user);
+        StaffMember seller = staffAccessService.sellerOf(user);
         return price(seller, request, false).quote();
     }
 
@@ -168,12 +167,16 @@ public class PosService {
      * payments leave nothing behind. Returns the invoice (for the receipt).
      */
     public AdminInvoiceDetailResponse checkout(AuthenticatedUser user, OrderRequest request) {
-        StoreTeamMember seller = storeAccessService.sellerOf(user);
+        StaffMember seller = staffAccessService.sellerOf(user);
         PosShift shift = shiftRepository.findOpenByStaffId(seller.staffId())
                 .flatMap(open -> shiftRepository.findForUpdate(open.getShiftId()))
                 .filter(PosShift::isOpen)
                 .orElseThrow(() -> new ConflictException("Chưa mở ca: hãy mở ca trước khi bán hàng"));
         Priced priced = price(seller, request, true);
+        if (!priced.quote().reservedWarnings().isEmpty() && !request.isConfirmReserved()) {
+            throw new ConflictException("Bán lấn vào hàng đang giữ cho đơn online chờ xác nhận, cần nhân viên xác nhận: "
+                    + String.join("; ", priced.quote().reservedWarnings().stream().map(ReservedWarning::message).toList()));
+        }
         BigDecimal total = priced.quote().total();
         List<PaymentTransaction> payments = payments(request.getPayments(), total);
         LocalDateTime now = now();
@@ -181,7 +184,6 @@ public class PosService {
         Invoice invoice = Invoice.builder()
                 .invoiceCode(invoiceCodeGenerator.nextCode())
                 .invoiceChannel("pos")
-                .storeId(seller.storeId())
                 .sellerStaffId(seller.staffId())
                 .shiftId(shift.getShiftId())
                 .customerId(priced.customer() == null ? null : priced.customer().getCustomerId())
@@ -209,14 +211,14 @@ public class PosService {
             voucherService.consume(priced.customer().getCustomerId().intValue(), saved.getInvoiceId().intValue(),
                     priced.quote().subtotal(), BigDecimal.ZERO, priced.applied());
         }
-        invoiceStockService.deductForPosSale(saved, seller.storeId(), user.accountId());
+        invoiceStockService.deductForPosSale(saved, user.accountId());
         invoiceStatusService.recordCreation(saved, user.accountId(), "Bán tại quầy");
-        log.info("POS invoice {} by staff {} in store {}: {}", saved.getInvoiceCode(), seller.staffId(), seller.storeId(), total);
-        return shopInvoiceService.toDetail(saved, storeAccessService.memberOf(user));
+        log.info("POS invoice {} by staff {}: {}", saved.getInvoiceCode(), seller.staffId(), total);
+        return shopInvoiceService.toDetail(saved, seller.isAdmin());
     }
 
     /** Lines priced from the database (never from the client), merged per variant, and vouchers applied. */
-    private Priced price(StoreTeamMember seller, OrderRequest request, boolean strict) {
+    private Priced price(StaffMember seller, OrderRequest request, boolean strict) {
         CustomerProfile customer = request.getCustomerId() == null ? null
                 : customerProfileRepository.findById(request.getCustomerId())
                         .filter(profile -> profile.getDeletedAt() == null)
@@ -229,6 +231,7 @@ public class PosService {
             throw new BadRequestException("Giỏ hàng đang trống");
         }
         List<QuoteLine> lines = new ArrayList<>();
+        List<ReservedWarning> warnings = new ArrayList<>();
         List<InvoiceDetail> details = new ArrayList<>();
         BigDecimal subtotal = BigDecimal.ZERO;
         for (Map.Entry<Integer, Integer> entry : quantities.entrySet()) {
@@ -240,9 +243,15 @@ public class PosService {
             BigDecimal unitPrice = variant.getEffectivePrice();
             BigDecimal lineTotal = unitPrice.multiply(BigDecimal.valueOf(quantity));
             subtotal = subtotal.add(lineTotal);
-            int stock = stockQuery.findOne(seller.storeId(), entry.getKey()).map(StockRow::stock).orElse(0);
+            StockRow row = stockQuery.findOne(entry.getKey()).orElse(null);
+            int stock = row == null ? 0 : row.stock();
+            int reserved = row == null ? 0 : row.reserved();
             lines.add(new QuoteLine(entry.getKey(), variant.getSku(), variant.getProduct().getProductName(), variant.getSize(),
-                    variant.getColor(), unitPrice, quantity, lineTotal, stock));
+                    variant.getColor(), unitPrice, quantity, lineTotal, stock, reserved));
+            if (reserved > 0 && stock - quantity < reserved) {
+                warnings.add(new ReservedWarning(entry.getKey(), variant.getSku(), variant.getProduct().getProductName(),
+                        variant.getSize(), variant.getColor(), stock, reserved, quantity));
+            }
             details.add(InvoiceDetail.builder()
                     .variant(variant)
                     .productNameSnapshot(variant.getProduct().getProductName())
@@ -268,7 +277,7 @@ public class PosService {
                 vouchers.rejected().stream().map(rejected -> new QuoteRejected(rejected.code(), rejected.message())).toList(),
                 customer == null ? null : customer.getCustomerId(),
                 customer == null ? WALK_IN : customer.getFullName(),
-                customer == null ? null : customer.getPhone());
+                customer == null ? null : customer.getPhone(), warnings);
         return new Priced(quote, details, vouchers.applied(), customer);
     }
 
@@ -322,7 +331,7 @@ public class PosService {
         return payments;
     }
 
-    private ShiftView view(PosShift shift, StoreTeamMember seller) {
+    private ShiftView view(PosShift shift, StaffMember seller) {
         Map<String, BigDecimal> payments = new TreeMap<>();
         for (Object[] row : shiftRepository.paymentsByMethod(shift.getShiftId())) {
             payments.put((String) row[0], (BigDecimal) row[1]);
@@ -332,14 +341,14 @@ public class PosService {
         BigDecimal expected = shift.isOpen() ? shift.getInitialCash().add(cash) : shift.getExpectedCash();
         BigDecimal difference = shift.isOpen() || shift.getActualCash() == null ? null
                 : shift.getActualCash().subtract(shift.getExpectedCash());
-        return new ShiftView(shift.getShiftId(), shift.getStoreId(), seller.store() == null ? null : seller.store().getStoreName(),
-                shift.getStaffId(), seller.staffName(), shift.getOpenedAt(), shift.getClosedAt(), shift.getInitialCash(), cash,
+        return new ShiftView(shift.getShiftId(), shift.getStaffId(), seller.staffName(), shift.getOpenedAt(), shift.getClosedAt(), shift.getInitialCash(), cash,
                 expected, shift.getActualCash(), difference, ((Number) sales[0]).longValue(),
                 sales[1] == null ? BigDecimal.ZERO : (BigDecimal) sales[1], payments, shift.getNote(), shift.isOpen());
     }
 
     private static PosVariant toVariant(StockRow row) {
-        return new PosVariant(row.variantId(), row.sku(), row.barcode(), row.size(), row.color(), row.price(), row.stock());
+        return new PosVariant(row.variantId(), row.sku(), row.barcode(), row.size(), row.color(), row.price(), row.stock(),
+                row.reserved());
     }
 
     private LocalDateTime now() {

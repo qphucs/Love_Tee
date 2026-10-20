@@ -3,6 +3,7 @@ package com.lovetee.auth.service;
 import com.lovetee.account.Account;
 import com.lovetee.account.AccountRepository;
 import com.lovetee.account.service.AccountService;
+import com.lovetee.account.service.AdminProfileService;
 import com.lovetee.auth.dto.AuthResponse;
 import com.lovetee.auth.dto.LoginRequest;
 import com.lovetee.auth.dto.RefreshTokenRequest;
@@ -32,6 +33,7 @@ public class AuthService {
     private final AccountRepository accountRepository;
     private final CustomerProfileRepository customerProfileRepository;
     private final AccountService accountService;
+    private final AdminProfileService adminProfileService;
     private final JwtService jwtService;
     private final PasswordEncoder passwordEncoder;
 
@@ -72,6 +74,8 @@ public class AuthService {
 
         if (Roles.CUSTOMER.equals(account.getRole())) {
             accountService.ensureCustomerProfile(account);
+        } else if (Roles.ADMIN.equals(account.getRole())) {
+            adminProfileService.ensureProfiles(account);
         }
         return buildAuthResponse(account);
     }

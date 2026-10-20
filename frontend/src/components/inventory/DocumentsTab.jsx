@@ -37,7 +37,6 @@ export const DocumentDetailModal = ({ documentId, onClose }) => {
         <div className="space-y-4">
           <DetailGrid rows={[
             ['Mã phiếu', <span key="code" className="font-mono">{document.documentCode}</span>],
-            ['Cửa hàng / kho', `${document.storeName} (${document.storeCode})`],
             document.supplierName && ['Nhà cung cấp', document.supplierName],
             ['Ghi chú / lý do', document.note],
             ['Người lập', document.createdByName],
@@ -71,14 +70,14 @@ export const DocumentDetailModal = ({ documentId, onClose }) => {
   );
 };
 
-/** "Phiếu kho": receipts, stocktakes and disposals (admin) of the store(s), newest first. */
-const DocumentsTab = ({ storeId, isAdmin, reloadKey, onNewDocument }) => {
+/** "Phiếu kho": receipts, stocktakes and disposals (admin) of the shop, newest first. */
+const DocumentsTab = ({ isAdmin, reloadKey, onNewDocument }) => {
   const documentList = useListQuery({
     defaults: { type: '', from: '', to: '' },
     prefix: 'doc',
-    deps: [storeId, reloadKey],
+    deps: [reloadKey],
     fetcher: ({ keyword: listKeyword, type, from, to, page, size }, options) => inventoryApi.getDocuments({
-      storeId, keyword: listKeyword, type, fromDate: from, toDate: to, page, size,
+      keyword: listKeyword, type, fromDate: from, toDate: to, page, size,
     }, options),
   });
   const { params, setParams, setPage, setSize, result, loading, error, keyword, reload: load } = documentList;
@@ -127,7 +126,6 @@ const DocumentsTab = ({ storeId, isAdmin, reloadKey, onNewDocument }) => {
                 <tr>
                   <th className="px-4 py-3 font-medium">Mã phiếu</th>
                   <th className="px-4 py-3 font-medium">Loại</th>
-                  <th className="px-4 py-3 font-medium">Cửa hàng / kho</th>
                   <th className="px-4 py-3 font-medium text-right">Số dòng</th>
                   <th className="px-4 py-3 font-medium text-right">Số lượng</th>
                   <th className="px-4 py-3 font-medium">Nhà cung cấp / lý do</th>
@@ -142,7 +140,6 @@ const DocumentsTab = ({ storeId, isAdmin, reloadKey, onNewDocument }) => {
                       <button type="button" onClick={() => setOpenId(document.documentId)} className="font-mono text-xs text-primary-600 hover:underline"><Highlight text={document.documentCode} keyword={keyword} /></button>
                     </td>
                     <td className="px-4 py-3"><span className={`px-2 py-0.5 rounded-full text-xs font-medium ${TYPE_BADGES[document.documentType]}`}>{DOCUMENT_TYPES[document.documentType]?.short}</span></td>
-                    <td className="px-4 py-3">{document.storeName}</td>
                     <td className="px-4 py-3 text-right">{document.lineCount}</td>
                     <td className="px-4 py-3 text-right font-medium">{document.totalQuantity}</td>
                     <td className="px-4 py-3 text-xs text-gray-600 max-w-[240px]">

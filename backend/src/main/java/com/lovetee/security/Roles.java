@@ -4,7 +4,7 @@ import java.util.Set;
 
 /**
  * Role values stored in accounts.role (see CK_accounts_role). Exactly three roles:
- * customer: shop customer. staff: store counter (POS, invoices, stock and customers of the own store).
+ * customer: shop customer. staff: counter of the one shop (POS, invoices, stock and customers).
  * admin: the whole system.
  */
 public final class Roles {

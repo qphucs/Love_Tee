@@ -65,7 +65,7 @@ const VoucherInvoices = ({ voucherId }) => {
             {result.items.map((invoice) => (
               <tr key={invoice.invoiceId}>
                 <td className="px-3 py-2"><p className="font-mono text-xs">{invoice.invoiceCode}</p>
-                  <p className="text-xs text-gray-500">{CHANNEL_LABELS[invoice.channel]}{invoice.storeName ? ` · ${invoice.storeName}` : ''} · {formatDateTime(invoice.createdAt, { seconds: false })}</p></td>
+                  <p className="text-xs text-gray-500">{CHANNEL_LABELS[invoice.channel]} · {formatDateTime(invoice.createdAt, { seconds: false })}</p></td>
                 <td className="px-3 py-2 text-xs">{invoice.buyerName || '—'}{invoice.customerCode && <p className="font-mono text-gray-500">{invoice.customerCode}</p>}</td>
                 <td className="px-3 py-2 text-right text-pink-600"><MoneyText value={invoice.discountAmount} /></td>
                 <td className="px-3 py-2 text-right"><MoneyText value={invoice.grandTotal} /></td>

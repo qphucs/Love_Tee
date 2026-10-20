@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Plus, Trash2, Loader2, Wand2, ImagePlus, RotateCcw } from 'lucide-react';
-import { adminCategoryApi, adminProductApi, adminStoreApi, adminUploadApi } from '../../services/adminApi';
+import { adminCategoryApi, adminProductApi, adminUploadApi } from '../../services/adminApi';
 import { assetUrl } from '../../services/apiClient';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
@@ -44,7 +44,6 @@ const ProductFormContent = () => {
   const historyVariantId = searchParams.get('sku') || '';
 
   const [categories, setCategories] = useState([]);
-  const [stores, setStores] = useState([]);
   const [product, setProduct] = useState(null);
   const [info, setInfo] = useState(EMPTY_INFO);
   const [savedInfo, setSavedInfo] = useState(EMPTY_INFO); // what the server has: the form is "dirty" when it differs
@@ -94,9 +93,8 @@ const ProductFormContent = () => {
     setLoading(true);
     setLoadError(null);
     try {
-      const [categoryList, storeList] = await Promise.all([adminCategoryApi.getOptions(), adminStoreApi.getAllStores()]);
+      const categoryList = await adminCategoryApi.getOptions();
       setCategories(categoryList || []);
-      setStores(storeList || []);
       await loadProduct();
     } catch (err) {
       setLoadError(err);
@@ -371,7 +369,7 @@ const ProductFormContent = () => {
               {tab === 'stock' && (
                 <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
                   <h3 className="text-lg font-semibold text-gray-900 mb-4">Lịch sử kho</h3>
-                  <ProductStockHistorySection productId={product?.productId} variants={product?.variants || []} stores={stores}
+                  <ProductStockHistorySection productId={product?.productId} variants={product?.variants || []}
                     variantId={historyVariantId} onVariantChange={(value) => setTab('stock', { sku: value })} />
                 </div>
               )}

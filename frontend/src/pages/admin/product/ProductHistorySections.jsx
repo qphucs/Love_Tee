@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import usePaged from '../../../hooks/usePaged';
 import { inventoryApi } from '../../../services/storeApi';
@@ -39,7 +38,7 @@ export const ProductSalesSection = ({ productId }) => {
                 <td className="px-3 py-2 text-xs text-gray-500 whitespace-nowrap">{formatDateTime(row.createdAt, { seconds: false })}</td>
                 <td className="px-3 py-2">
                   <Link to={`/admin/invoices?keyword=${encodeURIComponent(row.invoiceCode)}`} className="font-mono text-xs text-primary-600 hover:underline">{row.invoiceCode}</Link>
-                  <p className="text-xs text-gray-500">{CHANNEL_LABELS[row.channel] || row.channel}{row.storeName ? ` · ${row.storeName}` : ''}{row.buyerName ? ` · ${row.buyerName}` : ''}</p>
+                  <p className="text-xs text-gray-500">{CHANNEL_LABELS[row.channel] || row.channel}{row.buyerName ? ` · ${row.buyerName}` : ''}</p>
                 </td>
                 <td className="px-3 py-2"><p className="font-mono text-xs">{row.sku}</p><p className="text-xs text-gray-500">{row.option}</p></td>
                 <td className="px-3 py-2 text-right">{row.quantity}</td>
@@ -57,12 +56,11 @@ export const ProductSalesSection = ({ productId }) => {
   );
 };
 
-/** "Lịch sử kho" of the product: every movement of its SKUs in every store, filter by SKU and store. */
-export const ProductStockHistorySection = ({ productId, variants, stores, variantId, onVariantChange }) => {
-  const [storeId, setStoreId] = useState('');
+/** "Lịch sử kho" of the product: every movement of its SKUs, filter by SKU. */
+export const ProductStockHistorySection = ({ productId, variants, variantId, onVariantChange }) => {
   const { result, error, setPage, setSize } = usePaged(
-    (page, size) => inventoryApi.searchMovements({ productId, variantId: variantId || undefined, storeId: storeId || undefined, page, size }),
-    `${productId}|${variantId || ''}|${storeId}`,
+    (page, size) => inventoryApi.searchMovements({ productId, variantId: variantId || undefined, page, size }),
+    `${productId}|${variantId || ''}`,
   );
   return (
     <div className="space-y-3">
@@ -72,16 +70,11 @@ export const ProductStockHistorySection = ({ productId, variants, stores, varian
           <option value="">Mọi SKU</option>
           {variants.map((variant) => <option key={variant.variantId} value={variant.variantId}>{variant.sku}</option>)}
         </select>
-        <select value={storeId} onChange={(event) => setStoreId(event.target.value)} aria-label="Lọc theo cửa hàng"
-          className="bg-white border border-gray-200 rounded-xl px-3 py-2 text-sm">
-          <option value="">Mọi cửa hàng / kho</option>
-          {stores.map((store) => <option key={store.storeId} value={store.storeId}>{store.storeName}</option>)}
-        </select>
       </div>
       {error ? <ErrorState title="Không tải được lịch sử kho" message={error.message} /> : !result ? <Loading text="Đang tải lịch sử kho..." />
         : !result.items.length ? <p className="text-sm text-gray-500 text-center py-8">Chưa có biến động kho nào.</p> : (
           <div className="border border-gray-100 rounded-xl overflow-hidden">
-            <MovementTable rows={result.items} showStore showProduct={!variantId} />
+            <MovementTable rows={result.items} showProduct={!variantId} />
             <Pagination page={result.page} size={result.size} totalItems={result.totalItems} totalPages={result.totalPages}
               onPageChange={setPage} onSizeChange={setSize} />
           </div>

@@ -38,9 +38,6 @@ export const staffApi = {
   // 7. Lấy danh sách chức vụ
   getPositions: () => apiClient.get('/admin/staff/positions'),
 
-  // 8. Lấy danh sách cửa hàng (đang hoạt động; includeInactive cho bộ lọc)
-  getStores: (includeInactive = false) => apiClient.get('/admin/stores', { params: { includeInactive } }),
-
   // 9. Nhập Excel (multipart: apiClient lets the browser set the boundary for FormData)
   importExcel: (file) => {
     const formData = new FormData();

@@ -2,6 +2,7 @@ package com.lovetee.security.jwt;
 
 import com.lovetee.account.Account;
 import com.lovetee.account.AccountRepository;
+import com.lovetee.account.service.AdminProfileService;
 import com.lovetee.customer.entity.CustomerProfile;
 import com.lovetee.customer.repository.CustomerProfileRepository;
 import com.lovetee.security.AuthenticatedUser;
@@ -35,6 +36,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtService jwtService;
     private final AccountRepository accountRepository;
     private final CustomerProfileRepository customerProfileRepository;
+    private final AdminProfileService adminProfileService;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
@@ -52,11 +54,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
 
     private void authenticate(Account account, HttpServletRequest request) {
-        Long customerId = Roles.CUSTOMER.equals(account.getRole())
-                ? customerProfileRepository.findByAccountId(account.getAccountId())
-                        .map(CustomerProfile::getCustomerId)
-                        .orElse(null)
-                : null;
+        // The admin also shops as a customer: their customer profile is created on first use when missing.
+        Long customerId = switch (account.getRole()) {
+            case Roles.CUSTOMER -> customerProfileRepository.findByAccountId(account.getAccountId())
+                    .map(CustomerProfile::getCustomerId)
+                    .orElse(null);
+            case Roles.ADMIN -> adminProfileService.customerIdOf(account);
+            default -> null;
+        };
 
         AuthenticatedUser principal = new AuthenticatedUser(
                 account.getAccountId(), account.getEmail(), account.getRole(), customerId);

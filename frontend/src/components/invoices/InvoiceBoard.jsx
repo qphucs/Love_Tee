@@ -16,27 +16,27 @@ import { CHANNEL_LABELS } from './invoiceLabels';
 
 const PAGE_SIZE = 20;
 const STATUS_FILTERS = ['pending', 'confirmed', 'processing', 'shipping', 'completed', 'cancelled', 'refunded'];
-const FILTERS = { status: '', channel: '', store: '', payment: '', from: '', to: '' };
+const FILTERS = { status: '', channel: '', payment: '', from: '', to: '' };
 
 /**
  * Invoice list: one search box (code, buyer / receiver name or phone, customer code) AND the status tabs, channel,
- * store / payment and dates; everything in the URL, with the detail drawer. `api` decides the scope: /admin/invoices (everything) or /staff/invoices (online + own store POS).
- * `stores`: admin only, adds a store filter for POS invoices.
+ * payment and dates; everything in the URL, with the detail drawer. Staff and admin see every online order and counter
+ * invoice of the one shop; only the admin refunds (the backend offers the button).
  */
-const InvoiceBoard = ({ api, title, description, showCustomLinks = false, stores = null }) => {
+const InvoiceBoard = ({ api, title, description, showCustomLinks = false }) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedId = searchParams.get('id');
   const invoiceList = useListQuery({
     defaults: FILTERS,
     defaultSize: PAGE_SIZE,
-    fetcher: ({ keyword: listKeyword, status: listStatus, payment: listPayment, channel: listChannel, store, from, to, page, size }, options) =>
+    fetcher: ({ keyword: listKeyword, status: listStatus, payment: listPayment, channel: listChannel, from, to, page, size }, options) =>
       api.getInvoices({
         keyword: listKeyword, status: listStatus, paymentStatus: listPayment, channel: listChannel,
-        storeId: store || undefined, fromDate: from, toDate: to, page, size,
+        fromDate: from, toDate: to, page, size,
       }, options),
   });
   const { params, setParams, setPage, result: list, loading, error, keyword, reload } = invoiceList;
-  const { status, channel, store: storeId, payment, from: fromDate, to: toDate } = params;
+  const { status, channel, payment, from: fromDate, to: toDate } = params;
 
   /** The drawer (?id=) does not change the list query. */
   const selectInvoice = useCallback((id) => {
@@ -51,7 +51,7 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, stores
 
   const resetFilters = () => setParams({ ...FILTERS, keyword: '' });
 
-  const hasFilters = status || channel || storeId || payment || keyword || fromDate || toDate;
+  const hasFilters = status || channel || payment || keyword || fromDate || toDate;
   const items = list?.items || [];
 
   return (
@@ -72,25 +72,17 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, stores
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-6 gap-3 text-sm">
           <SearchBox {...invoiceList.search} className="md:col-span-2 xl:col-span-3" placeholder="Tìm theo mã đơn, tên khách, SĐT, mã khách…" ariaLabel="Tìm hoá đơn" />
-          <select value={channel} onChange={(event) => setParams({ channel: event.target.value, store: '' })} aria-label="Kênh bán"
+          <select value={channel} onChange={(event) => setParams({ channel: event.target.value })} aria-label="Kênh bán"
             className="px-3 py-2 bg-white border border-gray-200 rounded-xl">
             <option value="">Mọi kênh</option>
             <option value="online">Online</option>
             <option value="pos">Tại quầy</option>
           </select>
-          {stores ? (
-            <select value={storeId} onChange={(event) => setParams({ store: event.target.value })} aria-label="Cửa hàng"
-              className="px-3 py-2 bg-white border border-gray-200 rounded-xl">
-              <option value="">Mọi cửa hàng</option>
-              {stores.map((store) => <option key={store.storeId} value={store.storeId}>{store.storeName}</option>)}
-            </select>
-          ) : (
-            <select value={payment} onChange={(event) => setParams({ payment: event.target.value })} aria-label="Trạng thái thanh toán"
-              className="px-3 py-2 bg-white border border-gray-200 rounded-xl">
-              <option value="">Mọi thanh toán</option>
-              {Object.entries(PAYMENT_STATUS).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-            </select>
-          )}
+          <select value={payment} onChange={(event) => setParams({ payment: event.target.value })} aria-label="Trạng thái thanh toán"
+            className="px-3 py-2 bg-white border border-gray-200 rounded-xl">
+            <option value="">Mọi thanh toán</option>
+            {Object.entries(PAYMENT_STATUS).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+          </select>
           <div className="flex items-center gap-2 md:col-span-2 xl:col-span-1">
             <input type="date" value={fromDate} max={toDate || undefined} onChange={(event) => setParams({ from: event.target.value })}
               aria-label="Từ ngày" className="flex-1 min-w-0 px-2 py-2 border border-gray-200 rounded-xl" />
@@ -133,7 +125,7 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, stores
                         <Highlight text={row.invoiceCode} keyword={keyword} />
                       </button>
                       <p className="text-[11px] text-gray-400">
-                        {CHANNEL_LABELS[row.invoiceChannel] || row.invoiceChannel}{row.storeName ? ` · ${row.storeName}` : ''} · {row.itemCount} SP
+                        {CHANNEL_LABELS[row.invoiceChannel] || row.invoiceChannel} · {row.itemCount} SP
                         {row.hasCustomItems && <span className="ml-1 text-primary-600 font-semibold">· Custom</span>}
                       </p>
                     </td>

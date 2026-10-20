@@ -54,18 +54,18 @@ export const adminCategoryApi = {
     data(apiClient.put(`/admin/categories/${categoryId}/status`, { isActive })),
 };
 
-/** Every invoice of every store, refunds included: the store API v2 (the backend gives the admin the whole scope). */
+/** Every invoice, refunds included: the counter API v2 (refunds are checked by the backend). */
 export const adminInvoiceApi = storeInvoiceApi;
 
-/** Stores and warehouses (admin). The code is generated (CH + number); a store is turned off, never deleted. */
-export const adminStoreApi = {
-  getActiveStores: () => data(apiClient.get('/admin/stores')),
-  getAllStores: () => data(apiClient.get('/admin/stores', { params: { includeInactive: true } })),
-  /** params: keyword, status (active|inactive), type (warehouse|store), sort, page, size */
-  search: (params, options) => data(apiClient.get('/admin/stores/search', { params, ...options })),
-  create: (payload) => data(apiClient.post('/admin/stores', payload)),
-  update: (storeId, payload) => data(apiClient.put(`/admin/stores/${storeId}`, payload)),
-  setStatus: (storeId, isActive) => data(apiClient.put(`/admin/stores/${storeId}/status`, { isActive })),
+/** Information of the one shop (admin): { storeName, phone, email, address, receiptFooter, updatedAt }. */
+export const adminStoreSettingsApi = {
+  get: () => data(apiClient.get('/admin/store-settings')),
+  update: (payload) => data(apiClient.put('/admin/store-settings', payload)),
+};
+
+/** Dashboard of the shop. range: 7d | 30d | 12m */
+export const adminDashboardApi = {
+  getOverview: (range, options) => data(apiClient.get('/admin/dashboard', { params: { range }, ...options })),
 };
 
 // Love Day (admin).
@@ -108,4 +108,4 @@ export const adminCoupleApi = {
   get: (coupleId) => data(apiClient.get(`/admin/couples/${coupleId}`)),
 };
 
-export default { adminUploadApi, adminProductApi, adminCategoryApi, adminInvoiceApi, adminStoreApi, adminVoucherApi, adminMilestoneApi, adminCoupleApi };
+export default { adminUploadApi, adminProductApi, adminCategoryApi, adminInvoiceApi, adminStoreSettingsApi, adminDashboardApi, adminVoucherApi, adminMilestoneApi, adminCoupleApi };

@@ -155,7 +155,7 @@ const CustomerInvoices = ({ api, customerId, reloadKey }) => {
           <li key={invoice.invoiceId} className="p-3 flex justify-between gap-3">
             <div>
               <p className="font-mono font-semibold">{invoice.invoiceCode}</p>
-              <p className="text-xs text-gray-500">{CHANNEL_LABELS[invoice.invoiceChannel]}{invoice.storeName ? ` · ${invoice.storeName}` : ''} · {formatDateTime(invoice.createdAt, { seconds: false })}</p>
+              <p className="text-xs text-gray-500">{CHANNEL_LABELS[invoice.invoiceChannel]} · {formatDateTime(invoice.createdAt, { seconds: false })}</p>
             </div>
             <div className="text-right">
               <MoneyText value={invoice.grandTotal} className="font-semibold" />
@@ -222,7 +222,12 @@ const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged }) => {
           <button type="button" onClick={() => setEditing(true)} className="px-3 py-1.5 rounded-lg border border-gray-200 text-sm inline-flex items-center gap-1 hover:bg-gray-50">
             <Pencil className="w-4 h-4" /> {isAdmin ? 'Sửa' : 'Sửa tên / SĐT'}
           </button>
-          {isAdmin && (
+          {isAdmin && customer.adminAccount && (
+            <span className="px-3 py-1.5 rounded-lg text-xs bg-indigo-50 text-indigo-700" title="Hồ sơ mua hàng của tài khoản quản trị: không khoá ở đây">
+              Tài khoản quản trị · không khoá được
+            </span>
+          )}
+          {isAdmin && !customer.adminAccount && (
             <button type="button" onClick={toggleLock}
               className={`px-3 py-1.5 rounded-lg text-sm inline-flex items-center gap-1 ${blocked ? 'bg-emerald-600 text-white' : 'border border-red-200 text-red-600 hover:bg-red-50'}`}>
               {blocked ? <Unlock className="w-4 h-4" /> : <Lock className="w-4 h-4" />} {blocked ? 'Mở khóa' : 'Khóa'}
@@ -236,7 +241,7 @@ const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged }) => {
             ['Mã khách', <span key="code" className="font-mono">{customer.customerCode}</span>],
             ['Số điện thoại', <span key="phone" className="font-mono">{customer.phone || '—'}</span>],
             ['Email', customer.email],
-            ['Loại khách', customer.hasAccount ? 'Có tài khoản online' : 'Khách tại quầy'],
+            ['Loại khách', customer.adminAccount ? 'Tài khoản quản trị (mua hàng như khách)' : customer.hasAccount ? 'Có tài khoản online' : 'Khách tại quầy'],
             ['Giới tính', GENDERS[customer.gender]],
             ['Ngày sinh', customer.dob ? formatDate(customer.dob) : null],
             ['Điểm tích lũy', <span key="points" className="text-primary-600 font-semibold">{customer.totalPoints}</span>],
@@ -369,7 +374,11 @@ const CustomerBoard = ({ api, isAdmin = false }) => {
                     <td className="px-4 py-3 font-medium text-gray-900"><Highlight text={customer.fullName} keyword={keyword} /></td>
                     <td className="px-4 py-3 font-mono">{customer.phone ? <Highlight text={customer.phone} keyword={keyword} /> : '—'}</td>
                     <td className="px-4 py-3 text-gray-600 max-w-[200px] truncate">{customer.email ? <Highlight text={customer.email} keyword={keyword} /> : '—'}</td>
-                    <td className="px-4 py-3 text-xs text-gray-600">{customer.hasAccount ? 'Online' : 'Tại quầy'}</td>
+                    <td className="px-4 py-3 text-xs text-gray-600">
+                      {customer.adminAccount
+                        ? <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-medium">Tài khoản quản trị</span>
+                        : customer.hasAccount ? 'Online' : 'Tại quầy'}
+                    </td>
                     <td className="px-4 py-3 text-right">{customer.orderCount}</td>
                     <td className="px-4 py-3 text-right"><MoneyText value={customer.totalSpent} /></td>
                     <td className="px-4 py-3 text-right">{customer.totalPoints}</td>

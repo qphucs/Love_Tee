@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-/** One row of the invoice list of the shop (admin and store staff). */
+/** One row of the invoice list of the shop (admin and staff). */
 @Data
 @Builder
 @NoArgsConstructor
@@ -17,9 +17,6 @@ public class AdminInvoiceSummaryResponse {
     private Long invoiceId;
     private String invoiceCode;
     private String invoiceChannel;
-    /** POS: the store of the sale. */
-    private Integer storeId;
-    private String storeName;
     private String customerName;
     private String customerPhone;
     /** CUS000123 when the invoice belongs to a customer profile. */

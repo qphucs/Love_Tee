@@ -3,6 +3,7 @@ package com.lovetee.customer.service;
 import com.lovetee.account.Account;
 import com.lovetee.account.AccountRepository;
 import com.lovetee.common.exception.BadRequestException;
+import com.lovetee.common.exception.ConflictException;
 import com.lovetee.common.exception.ResourceNotFoundException;
 import com.lovetee.common.response.FieldErrorResponse;
 import com.lovetee.common.response.PageResponse;
@@ -15,8 +16,9 @@ import com.lovetee.customer.repository.CustomerAddressRepository;
 import com.lovetee.customer.repository.CustomerProfileRepository;
 import com.lovetee.customer.repository.CustomerQuery;
 import com.lovetee.security.AuthenticatedUser;
-import com.lovetee.staff.StoreAccessService;
-import com.lovetee.staff.StoreAccessService.StoreTeamMember;
+import com.lovetee.security.Roles;
+import com.lovetee.staff.StaffAccessService;
+import com.lovetee.staff.StaffAccessService.StaffMember;
 import com.lovetee.voucher.service.VoucherService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -29,10 +31,10 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Customers for the store team and the admin: search with totals, detail (addresses, usable vouchers, couple,
- * invoices page by page), create a customer without an account, correct the data. Store staff correct name and phone
- * only and see the totals / invoices of their scope (online orders + POS of their store); the admin also edits email
- * (customers without an account), gender and date of birth, and locks customers. Nothing is deleted; points are never
+ * Customers for the staff and the admin: search with totals, detail (addresses, usable vouchers, couple, invoices page
+ * by page), create a customer without an account, correct the data. Staff correct name and phone only; the admin also
+ * edits email (customers without an account), gender and date of birth, and locks customers (never the customer
+ * profile of an admin account). Nothing is deleted; points are never
  * edited by hand. Phones and emails are unique. The code is generated: CUS + 6 digits of the id.
  */
 @Slf4j
@@ -46,15 +48,15 @@ public class CustomerManagementService {
     private final AccountRepository accountRepository;
     private final CoupleRepository coupleRepository;
     private final CustomerQuery customerQuery;
-    private final StoreAccessService storeAccessService;
+    private final StaffAccessService staffAccessService;
     private final VoucherService voucherService;
 
     /** keyword: code, name, phone, email; status: active | blocked; type: online | counter; sort: code|name|createdAt|orders|spent|points. */
     @Transactional(readOnly = true)
     public PageResponse<CustomerSummary> search(AuthenticatedUser user, String keyword, String status, String type,
                                                 String sort, int page, int size) {
-        StoreTeamMember member = storeAccessService.memberOf(user);
-        CustomerQuery.Criteria criteria = new CustomerQuery.Criteria(keyword, status, type, sort, scopeOf(member));
+        staffAccessService.memberOf(user);
+        CustomerQuery.Criteria criteria = new CustomerQuery.Criteria(keyword, status, type, sort);
         int pageSize = Paging.size(size);
         int pageIndex = Paging.page(page);
         return PageResponse.of(customerQuery.search(criteria, pageIndex * pageSize, pageSize), pageIndex, pageSize,
@@ -63,9 +65,9 @@ public class CustomerManagementService {
 
     @Transactional(readOnly = true)
     public CustomerDetail detail(AuthenticatedUser user, Long customerId) {
-        StoreTeamMember member = storeAccessService.memberOf(user);
+        staffAccessService.memberOf(user);
         CustomerProfile profile = find(customerId);
-        CustomerSummary summary = summaryOf(profile.getCustomerId(), member);
+        CustomerSummary summary = summaryOf(profile.getCustomerId());
         List<CustomerAddressView> addresses = addressRepository.findByCustomerIdOrderByIsDefaultDescAddressIdAsc(customerId)
                 .stream().map(address -> new CustomerAddressView(address.getAddressId(), address.getRecipientName(),
                         address.getPhone(), address.getStreetAddress(), Boolean.TRUE.equals(address.getIsDefault())))
@@ -77,21 +79,20 @@ public class CustomerManagementService {
         return new CustomerDetail(summary, addresses, vouchers, coupleOf(customerId.intValue()));
     }
 
-    /** Invoices of the customer the viewer may see (staff: online orders and the POS invoices of their store). */
+    /** Invoices of the customer (online orders and counter invoices), newest first. */
     @Transactional(readOnly = true)
     public PageResponse<CustomerInvoice> invoices(AuthenticatedUser user, Long customerId, int page, int size) {
-        StoreTeamMember member = storeAccessService.memberOf(user);
+        staffAccessService.memberOf(user);
         find(customerId);
         int pageSize = Paging.size(size);
         int pageIndex = Paging.page(page);
-        Integer scope = scopeOf(member);
-        return PageResponse.of(customerQuery.invoices(customerId, scope, pageIndex * pageSize, pageSize), pageIndex,
-                pageSize, customerQuery.countInvoices(customerId, scope));
+        return PageResponse.of(customerQuery.invoices(customerId, pageIndex * pageSize, pageSize), pageIndex,
+                pageSize, customerQuery.countInvoices(customerId));
     }
 
     /** A customer without an account (met at the counter, or added by the admin). */
     public CustomerSummary create(AuthenticatedUser user, CreateRequest request) {
-        StoreTeamMember member = storeAccessService.memberOf(user);
+        staffAccessService.memberOf(user);
         String phone = request.getPhone().trim();
         ensurePhoneFree(phone, null);
         String email = normalizeEmail(request.getEmail());
@@ -108,11 +109,11 @@ public class CustomerManagementService {
         profile.setCustomerCode(String.format("CUS%06d", profile.getCustomerId()));
         customerProfileRepository.saveAndFlush(profile);
         log.info("Account {} created customer {} ({})", user.accountId(), profile.getCustomerCode(), phone);
-        return summaryOf(profile.getCustomerId(), member);
+        return summaryOf(profile.getCustomerId());
     }
 
     public CustomerSummary update(AuthenticatedUser user, Long customerId, UpdateRequest request) {
-        StoreTeamMember member = storeAccessService.memberOf(user);
+        StaffMember member = staffAccessService.memberOf(user);
         CustomerProfile profile = find(customerId);
         String phone = request.getPhone().trim();
         ensurePhoneFree(phone, customerId);
@@ -132,12 +133,19 @@ public class CustomerManagementService {
             profile.setDob(request.getDob());
         }
         customerProfileRepository.saveAndFlush(profile);
-        return summaryOf(customerId, member);
+        return summaryOf(customerId);
     }
 
-    /** Admin: lock or unlock; the customer's account (if any) follows, a locked account cannot sign in. */
+    /**
+     * Admin: lock or unlock; the customer's account (if any) follows, a locked account cannot sign in. The customer
+     * profile of an admin account is refused: locking it here would lock the admin out of the whole system.
+     */
     public CustomerSummary setStatus(Long customerId, String status) {
         CustomerProfile profile = find(customerId);
+        if (profile.getAccountId() != null && accountRepository.findById(profile.getAccountId())
+                .map(account -> Roles.ADMIN.equals(account.getRole())).orElse(false)) {
+            throw new ConflictException("Đây là hồ sơ mua hàng của tài khoản quản trị, không khoá ở trang khách hàng");
+        }
         profile.setStatus(status);
         if (profile.getAccountId() != null) {
             accountRepository.findById(profile.getAccountId()).ifPresent((Account account) -> {
@@ -148,7 +156,7 @@ public class CustomerManagementService {
             });
         }
         customerProfileRepository.saveAndFlush(profile);
-        return summaryOf(customerId, null);
+        return summaryOf(customerId);
     }
 
     // ---------------------------------------------------------------- helpers
@@ -170,14 +178,9 @@ public class CustomerManagementService {
                 partner == null ? null : partner.getCustomerCode(), couple.getSharedPoints(), couple.getPairedAt());
     }
 
-    private CustomerSummary summaryOf(Long customerId, StoreTeamMember member) {
-        return customerQuery.findOne(customerId, member == null ? null : scopeOf(member))
+    private CustomerSummary summaryOf(Long customerId) {
+        return customerQuery.findOne(customerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khách hàng #" + customerId));
-    }
-
-    /** null for the admin (every invoice), the store of a staff member otherwise. */
-    private static Integer scopeOf(StoreTeamMember member) {
-        return member.isAdmin() ? null : member.storeId();
     }
 
     private void ensurePhoneFree(String phone, Long customerId) {

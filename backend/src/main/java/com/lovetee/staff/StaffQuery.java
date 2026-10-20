@@ -19,7 +19,6 @@ public class StaffQuery {
 
     private static final String SHIFT_FROM = """
             FROM pos_shifts sh
-            JOIN stores st ON st.store_id = sh.store_id
             OUTER APPLY (
                 SELECT COUNT(*) AS invoice_count, COALESCE(SUM(i.grand_total), 0) AS revenue
                 FROM invoices i
@@ -32,7 +31,7 @@ public class StaffQuery {
 
     public List<ShiftRow> shifts(int staffId, int offset, int limit) {
         return jdbc.query("""
-                SELECT sh.shift_id, st.store_name, sh.opened_at, sh.closed_at, sh.initial_cash, sh.expected_cash,
+                SELECT sh.shift_id, sh.opened_at, sh.closed_at, sh.initial_cash, sh.expected_cash,
                        sh.actual_cash, s.invoice_count, s.revenue
                 """ + SHIFT_FROM + """
                 ORDER BY sh.opened_at DESC, sh.shift_id DESC
@@ -41,7 +40,7 @@ public class StaffQuery {
                 (rs, n) -> {
                     BigDecimal expected = rs.getBigDecimal("expected_cash");
                     BigDecimal actual = rs.getBigDecimal("actual_cash");
-                    return new ShiftRow(rs.getInt("shift_id"), rs.getString("store_name"), toLocal(rs.getTimestamp("opened_at")),
+                    return new ShiftRow(rs.getInt("shift_id"), toLocal(rs.getTimestamp("opened_at")),
                             toLocal(rs.getTimestamp("closed_at")), rs.getBigDecimal("initial_cash"), expected, actual,
                             expected == null || actual == null ? null : actual.subtract(expected),
                             rs.getLong("invoice_count"), rs.getBigDecimal("revenue"));

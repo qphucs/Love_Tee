@@ -18,9 +18,9 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
- * Stock of the stores (staff and admin). Staff always work on their own store (another storeId answers 403) and
- * write receipts and stocktakes; disposals are admin only. The admin chooses the store with storeId (lists without
- * storeId cover every store). Prices and products are not editable here. Paging: page (zero-based), size.
+ * Stock of the shop (one stock, staff and admin). Staff write receipts and stocktakes; disposals are admin only.
+ * reserved = quantity held by online orders waiting for confirmation, available = stock - reserved.
+ * Prices and products are not editable here. Paging: page (zero-based), size.
  */
 @Tag(name = ApiDocGroups.STOCK, description = ApiDocGroups.STOCK_DESC)
 @RestController
@@ -33,26 +33,25 @@ public class StaffInventoryController {
     private final SecurityUtils securityUtils;
 
     /** filter: all | low (1-5 left) | out (0). keyword: product name / code, SKU, barcode. sort: code|sku|name|stock,asc|desc. */
-    @Operation(summary = "Tồn kho theo cửa hàng",
-            description = "filter: all | low (còn 1–5) | out (hết hàng); keyword: tên / mã SP, SKU, mã vạch; sort: code | sku | name | stock. Nhân viên luôn xem cửa hàng của mình.")
+    @Operation(summary = "Tồn kho",
+            description = "Mỗi SKU: tồn (stock), đang giữ cho đơn online chờ xác nhận (reserved) và có thể bán (available = stock − reserved). filter: all | low (còn 1–5) | out (hết hàng); keyword: tên / mã SP, SKU, mã vạch; sort: code | sku | name | stock.")
     @GetMapping
-    public ApiResponse<StockList> getStock(@RequestParam(required = false) Integer storeId,
-                                           @RequestParam(required = false) String keyword,
+    public ApiResponse<StockList> getStock(@RequestParam(required = false) String keyword,
                                            @RequestParam(required = false) String filter,
                                            @RequestParam(required = false) Integer categoryId,
                                            @RequestParam(required = false) String sort,
                                            @RequestParam(defaultValue = "0") int page,
                                            @RequestParam(defaultValue = "10") int size) {
-        return ApiResponse.success(stockQueryService.list(securityUtils.getCurrentUser(), storeId, keyword, filter,
+        return ApiResponse.success(stockQueryService.list(securityUtils.getCurrentUser(), keyword, filter,
                 categoryId, sort, page, size));
     }
 
-    /** One SKU of the store (stock 0 when the store never had it). */
-    @Operation(summary = "Tồn của một SKU tại cửa hàng",
-            description = "Tồn = 0 khi cửa hàng chưa từng có SKU này.")
+    /** One SKU (stock 0 when it was never stocked). */
+    @Operation(summary = "Tồn của một SKU",
+            description = "Tồn = 0 khi SKU chưa từng nhập kho; kèm reserved và available.")
     @GetMapping("/sku/{variantId}")
-    public ApiResponse<StockRow> getSku(@PathVariable Integer variantId, @RequestParam(required = false) Integer storeId) {
-        return ApiResponse.success(stockQueryService.row(securityUtils.getCurrentUser(), storeId, variantId));
+    public ApiResponse<StockRow> getSku(@PathVariable Integer variantId) {
+        return ApiResponse.success(stockQueryService.row(securityUtils.getCurrentUser(), variantId));
     }
 
     /** One-line receipt from the stock list. */
@@ -71,15 +70,14 @@ public class StaffInventoryController {
         return new ApiResponse<>(true, "Đã điều chỉnh tồn kho", documentService.adjustOne(securityUtils.getCurrentUser(), request));
     }
 
-    /** History of one SKU (storeId: staff = own store; admin = the store, or every store when empty). */
+    /** History of one SKU. */
     @Operation(summary = "Lịch sử kho của một SKU",
-            description = "storeId: nhân viên = cửa hàng mình; admin = cửa hàng chọn, hoặc mọi cửa hàng khi bỏ trống.")
+            description = "Mới nhất trước; phân trang page + size.")
     @GetMapping("/{variantId}/movements")
     public ApiResponse<PageResponse<MovementRow>> getMovements(@PathVariable Integer variantId,
-                                                               @RequestParam(required = false) Integer storeId,
                                                                @RequestParam(defaultValue = "0") int page,
                                                                @RequestParam(defaultValue = "10") int size) {
-        return ApiResponse.success(stockQueryService.movements(securityUtils.getCurrentUser(), storeId, variantId, null,
+        return ApiResponse.success(stockQueryService.movements(securityUtils.getCurrentUser(), variantId, null,
                 null, null, null, null, null, page, size));
     }
 
@@ -91,7 +89,6 @@ public class StaffInventoryController {
             description = "type: import | adjust | dispose | discontinue | pos_sale | online_sale | cancel_restore, hoặc adjust_down (\"Điều chỉnh giảm\": kiểm kê làm giảm tồn); actorId: người thực hiện; keyword: SKU, mã SP, mã phiếu, mã hoá đơn.")
     @GetMapping("/movements")
     public ApiResponse<PageResponse<MovementRow>> searchMovements(
-            @RequestParam(required = false) Integer storeId,
             @RequestParam(required = false) Integer variantId,
             @RequestParam(required = false) Long productId,
             @RequestParam(required = false) String keyword,
@@ -101,7 +98,7 @@ public class StaffInventoryController {
             @RequestParam(required = false) Integer actorId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
-        return ApiResponse.success(stockQueryService.movements(securityUtils.getCurrentUser(), storeId, variantId, productId,
+        return ApiResponse.success(stockQueryService.movements(securityUtils.getCurrentUser(), variantId, productId,
                 keyword, type, fromDate, toDate, actorId, page, size));
     }
 
@@ -109,8 +106,8 @@ public class StaffInventoryController {
     @Operation(summary = "Người đã thay đổi tồn kho",
             description = "Dùng cho bộ lọc \"Người thực hiện\".")
     @GetMapping("/actors")
-    public ApiResponse<List<Actor>> getActors(@RequestParam(required = false) Integer storeId) {
-        return ApiResponse.success(stockQueryService.actors(securityUtils.getCurrentUser(), storeId));
+    public ApiResponse<List<Actor>> getActors() {
+        return ApiResponse.success(stockQueryService.actors(securityUtils.getCurrentUser()));
     }
 
     /** Stock documents. type: import | adjust | dispose; keyword: document code, supplier, note. */
@@ -118,7 +115,6 @@ public class StaffInventoryController {
             description = "type: import | adjust | dispose; keyword: mã phiếu, nhà cung cấp, ghi chú; lọc ngày, người lập.")
     @GetMapping("/documents")
     public ApiResponse<PageResponse<DocumentSummary>> getDocuments(
-            @RequestParam(required = false) Integer storeId,
             @RequestParam(required = false) String type,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
@@ -126,7 +122,7 @@ public class StaffInventoryController {
             @RequestParam(required = false) Integer actorId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
-        return ApiResponse.success(documentService.list(securityUtils.getCurrentUser(), storeId, type, keyword, fromDate,
+        return ApiResponse.success(documentService.list(securityUtils.getCurrentUser(), type, keyword, fromDate,
                 toDate, actorId, page, size));
     }
 

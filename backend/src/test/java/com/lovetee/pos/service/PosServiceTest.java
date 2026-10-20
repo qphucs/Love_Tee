@@ -13,7 +13,7 @@ import com.lovetee.common.exception.ConflictException;
 import com.lovetee.customer.entity.CustomerProfile;
 import com.lovetee.customer.repository.CustomerProfileRepository;
 import com.lovetee.inventory.entity.StockMovement;
-import com.lovetee.inventory.repository.StoreStockQuery;
+import com.lovetee.inventory.repository.StockQuery;
 import com.lovetee.inventory.service.InMemoryStock;
 import com.lovetee.pos.dto.PosDtos.*;
 import com.lovetee.pos.entity.PosShift;
@@ -24,10 +24,8 @@ import com.lovetee.product.repository.ProductRepository;
 import com.lovetee.product.repository.ProductVariantRepository;
 import com.lovetee.product.service.ProductMapper;
 import com.lovetee.security.AuthenticatedUser;
-import com.lovetee.staff.StoreAccessService;
-import com.lovetee.staff.StoreAccessService.StoreTeamMember;
-import com.lovetee.store.Store;
-import com.lovetee.store.StoreRepository;
+import com.lovetee.staff.StaffAccessService;
+import com.lovetee.staff.StaffAccessService.StaffMember;
 import com.lovetee.voucher.service.VoucherApplication;
 import com.lovetee.voucher.service.VoucherService;
 import org.junit.jupiter.api.BeforeEach;
@@ -48,8 +46,9 @@ import static org.mockito.Mockito.*;
 /** Selling at the counter: one transaction that takes the stock (with ledger rows) and checks the payments. */
 class PosServiceTest {
 
-    private static final int STORE = 1;
     private static final AuthenticatedUser POS1 = new AuthenticatedUser(5, "pos1@lovetee.com", "staff", null);
+    /** The admin sells too: every admin has a staff profile (here staff 9) and a customer profile (40). */
+    private static final AuthenticatedUser ADMIN = new AuthenticatedUser(1, "admin@lovetee.com", "admin", 40L);
 
     private InMemoryStock stock;
     private PosShiftRepository shiftRepository;
@@ -59,20 +58,23 @@ class PosServiceTest {
     private InvoiceRepository invoiceRepository;
     private InvoiceStatusService statusService;
     private PosService service;
-    private final PosShift shift = PosShift.builder().shiftId(3).storeId(STORE).staffId(2)
+    private StaffAccessService access;
+    private final PosShift shift = PosShift.builder().shiftId(3).staffId(2)
             .initialCash(BigDecimal.valueOf(1_000_000)).build();
 
     @BeforeEach
     void setUp() {
-        stock = new InMemoryStock().stock(STORE, 1, 20).stock(STORE, 2, 1);
+        stock = new InMemoryStock().stock(1, 20).stock(2, 1);
         shiftRepository = mock(PosShiftRepository.class);
         when(shiftRepository.findOpenByStaffId(2)).thenReturn(Optional.of(shift));
         when(shiftRepository.findForUpdate(3)).thenReturn(Optional.of(shift));
-        StoreAccessService access = mock(StoreAccessService.class);
-        StoreTeamMember seller = new StoreTeamMember(5, "staff", 2, "Lê Thu Ngân",
-                Store.builder().storeId(STORE).storeCode("ST-HN-01").storeName("LoveTee Flagship").isActive(true).build());
+        access = mock(StaffAccessService.class);
+        StaffMember seller = new StaffMember(5, "staff", 2, "Lê Thu Ngân");
         when(access.sellerOf(POS1)).thenReturn(seller);
         when(access.memberOf(POS1)).thenReturn(seller);
+        StaffMember admin = new StaffMember(1, "admin", 9, "Quản trị viên");
+        when(access.sellerOf(ADMIN)).thenReturn(admin);
+        when(access.memberOf(ADMIN)).thenReturn(admin);
         variantRepository = mock(ProductVariantRepository.class);
         Product shirt = Product.builder().productId(1L).productName("Áo Thun Tình Yêu").isActive(true).build();
         when(variantRepository.findById(anyLong())).thenAnswer(call -> Optional.of(ProductVariant.builder()
@@ -90,10 +92,10 @@ class PosServiceTest {
         when(codes.nextCode()).thenReturn("INV202610080001");
         statusService = mock(InvoiceStatusService.class);
         ShopInvoiceService shopInvoiceService = mock(ShopInvoiceService.class);
-        when(shopInvoiceService.toDetail(any(), any())).thenReturn(new AdminInvoiceDetailResponse());
-        service = new PosService(shiftRepository, access, mock(StoreStockQuery.class), mock(ProductRepository.class),
+        when(shopInvoiceService.toDetail(any(), anyBoolean())).thenReturn(new AdminInvoiceDetailResponse());
+        service = new PosService(shiftRepository, access, mock(StockQuery.class), mock(ProductRepository.class),
                 variantRepository, mock(ProductMapper.class), customerRepository, voucherService, invoiceRepository, codes,
-                new InvoiceStockService(mock(StoreRepository.class), stock.service), statusService, shopInvoiceService,
+                new InvoiceStockService(stock.service), statusService, shopInvoiceService,
                 Clock.fixed(InMemoryStock.NOW.atZone(InMemoryStock.VN).toInstant(), InMemoryStock.VN));
     }
 
@@ -138,7 +140,6 @@ class PosServiceTest {
         assertThat(invoice.getInvoiceChannel()).isEqualTo("pos");
         assertThat(invoice.getInvoiceStatus()).isEqualTo("completed");
         assertThat(invoice.getPaymentStatus()).isEqualTo("paid");
-        assertThat(invoice.getStoreId()).isEqualTo(STORE);
         assertThat(invoice.getSellerStaffId()).isEqualTo(2);
         assertThat(invoice.getShiftId()).isEqualTo(3);
         assertThat(invoice.getBuyerName()).isEqualTo("Khách Mới");
@@ -154,7 +155,7 @@ class PosServiceTest {
         assertThat(cash.getChangeAmount()).isEqualByComparingTo("300000");
         assertThat(invoice.getTransactions()).allMatch(payment -> "success".equals(payment.getStatus()));
 
-        assertThat(stock.quantity(STORE, 1)).isEqualTo(18);
+        assertThat(stock.quantity(1)).isEqualTo(18);
         assertThat(stock.movements).singleElement().satisfies(movement -> {
             assertThat(movement.getType()).isEqualTo("pos_sale");
             assertThat(movement.getChangeQty()).isEqualTo(-2);
@@ -190,6 +191,31 @@ class PosServiceTest {
         request.setVoucherCodes(List.of("LOVE10"));
         assertThatThrownBy(() -> service.checkout(POS1, request)).isInstanceOf(BadRequestException.class);
         verifyNoInteractions(voucherService);
+    }
+
+    @Test
+    void theAdminOpensAShiftAndSellsAtTheCounterFromTheSameStock() {
+        PosShift adminShift = PosShift.builder().shiftId(8).staffId(9).initialCash(BigDecimal.ZERO).build();
+        when(shiftRepository.findOpenByStaffId(9)).thenReturn(Optional.empty());
+        when(shiftRepository.saveAndFlush(any(PosShift.class))).thenReturn(adminShift);
+        OpenShiftRequest open = new OpenShiftRequest();
+        open.setInitialCash(BigDecimal.ZERO);
+
+        service.openShift(ADMIN, open);
+        ArgumentCaptor<PosShift> opened = ArgumentCaptor.forClass(PosShift.class);
+        verify(shiftRepository).saveAndFlush(opened.capture());
+        assertThat(opened.getValue().getStaffId()).isEqualTo(9);
+
+        // pos1 keeps their own shift open at the same time (one open shift per person, several people)
+        when(shiftRepository.findOpenByStaffId(9)).thenReturn(Optional.of(adminShift));
+        when(shiftRepository.findForUpdate(8)).thenReturn(Optional.of(adminShift));
+        service.checkout(ADMIN, order(List.of(item(1, 3)), List.of(pay("cash", 750_000, null))));
+
+        Invoice invoice = savedInvoice();
+        assertThat(invoice.getSellerStaffId()).isEqualTo(9);
+        assertThat(invoice.getShiftId()).isEqualTo(8);
+        assertThat(stock.quantity(1)).isEqualTo(17);
+        verify(statusService).recordCreation(invoice, 1, "Bán tại quầy");
     }
 
     @Test

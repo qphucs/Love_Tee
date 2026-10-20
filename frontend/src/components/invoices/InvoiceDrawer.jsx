@@ -22,7 +22,7 @@ export const StatusBadge = ({ status, label }) => {
 };
 
 const STATUS_HINTS = {
-  confirmed: 'Xác nhận đơn sẽ trừ tồn kho tại kho tổng.',
+  confirmed: 'Xác nhận đơn sẽ trừ tồn kho (hàng đang giữ cho đơn này được xuất kho).',
   shipping: 'Nhập đơn vị vận chuyển và mã vận đơn để khách theo dõi.',
   refunded: 'Chỉ quản trị viên được hoàn tiền. Tiền đã thu được ghi nhận là đã hoàn, hàng không tự nhập lại kho.',
 };
@@ -209,9 +209,8 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
                 </div>
                 {isPos ? (
                   <div>
-                    <p className="text-gray-500">Cửa hàng / thu ngân</p>
-                    <p className="font-medium text-gray-900">{detail.store?.storeName || '—'}</p>
-                    <p className="text-gray-600">{detail.seller ? `${detail.seller.fullName} (${detail.seller.staffCode})` : '—'}{detail.shiftId ? ` · ca #${detail.shiftId}` : ''}</p>
+                    <p className="text-gray-500">Thu ngân</p>
+                    <p className="font-medium text-gray-900">{detail.seller ? `${detail.seller.fullName} (${detail.seller.staffCode})` : '—'}{detail.shiftId ? ` · ca #${detail.shiftId}` : ''}</p>
                   </div>
                 ) : (
                   <div>

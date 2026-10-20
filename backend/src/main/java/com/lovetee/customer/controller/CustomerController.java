@@ -13,8 +13,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
- * Customers for the store team (/staff/customers: staff and admin) and the admin (/admin/customers). Same service:
- * staff change name and phone only and see their store's scope; locking a customer is only at
+ * Customers for the staff (/staff/customers: staff and admin) and the admin (/admin/customers). Same service:
+ * staff change name and phone only; locking a customer is only at
  * /admin/customers/{id}/status ({@link AdminCustomerController}). No DELETE.
  */
 @Tag(name = ApiDocGroups.CUSTOMER, description = ApiDocGroups.CUSTOMER_DESC)
@@ -50,7 +50,7 @@ public class CustomerController {
     }
 
     @Operation(summary = "Hoá đơn của khách",
-            description = "Phân trang, mới nhất trước (nhân viên: trong phạm vi cửa hàng mình).")
+            description = "Đơn online và hoá đơn tại quầy của khách; phân trang, mới nhất trước.")
     @GetMapping("/{customerId}/invoices")
     public ApiResponse<PageResponse<CustomerInvoice>> getInvoices(@PathVariable Long customerId,
                                                                   @RequestParam(defaultValue = "0") int page,

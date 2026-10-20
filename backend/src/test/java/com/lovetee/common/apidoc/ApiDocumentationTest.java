@@ -244,6 +244,34 @@ class ApiDocumentationTest {
         assertThat(mismatches).isEmpty();
     }
 
+    /** The admin uses every area: shopping as a customer and the counter; staff never reach the customer APIs. */
+    @Test
+    void theAdminShopsAndSellsWhileStaffCannotShop() throws Exception {
+        for (String shopping : List.of("GET /api/v1/cart", "POST /api/v1/cart/items", "POST /api/v1/invoices",
+                "GET /api/v2/cart", "POST /api/v1/couples")) {
+            String[] call = shopping.split(" ");
+            assertThat(status(call[0], call[1], "STAFF")).as(shopping + " as staff").isEqualTo(403);
+            assertThat(status(call[0], call[1], "ADMIN")).as(shopping + " as admin").isNotIn(401, 403);
+            assertThat(status(call[0], call[1], "CUSTOMER")).as(shopping + " as customer").isNotIn(401, 403);
+        }
+        for (String counter : List.of("POST /api/v1/pos/shifts/open", "POST /api/v1/pos/invoices", "GET /api/v1/staff/invoices")) {
+            String[] call = counter.split(" ");
+            assertThat(status(call[0], call[1], "ADMIN")).as(counter + " as admin").isNotIn(401, 403);
+            assertThat(status(call[0], call[1], "STAFF")).as(counter + " as staff").isNotIn(401, 403);
+            assertThat(status(call[0], call[1], "CUSTOMER")).as(counter + " as customer").isEqualTo(403);
+        }
+        assertThat(status("GET", "/api/v1/store-info", null)).isNotIn(401, 403);
+        assertThat(status("PUT", "/api/v1/admin/store-settings", "STAFF")).isEqualTo(403);
+    }
+
+    private int status(String method, String url, String role) throws Exception {
+        MockHttpServletRequestBuilder call = request(HttpMethod.valueOf(method), url);
+        if (role != null) {
+            call = call.with(user(role.toLowerCase(Locale.ROOT)).roles(role));
+        }
+        return mvc.perform(call).andReturn().getResponse().getStatus();
+    }
+
     @Test
     void theSpecIsForTheAdminOnly() throws Exception {
         assertThat(mvc.perform(get(SPEC)).andReturn().getResponse().getStatus()).isEqualTo(401);

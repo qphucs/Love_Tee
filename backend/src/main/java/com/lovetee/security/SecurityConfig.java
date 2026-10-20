@@ -19,6 +19,7 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.List;
+import com.lovetee.account.service.AdminProfileService;
 
 @Configuration
 public class SecurityConfig {
@@ -33,10 +34,11 @@ public class SecurityConfig {
             JwtService jwtService,
             AccountRepository accountRepository,
             CustomerProfileRepository customerProfileRepository,
+            AdminProfileService adminProfileService,
             SecurityErrorHandler securityErrorHandler) throws Exception {
 
         JwtAuthenticationFilter jwtFilter =
-                new JwtAuthenticationFilter(jwtService, accountRepository, customerProfileRepository);
+                new JwtAuthenticationFilter(jwtService, accountRepository, customerProfileRepository, adminProfileService);
 
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
@@ -67,7 +69,7 @@ public class SecurityConfig {
         switch (rule.access()) {
             case PUBLIC -> matched.permitAll();
             case AUTHENTICATED -> matched.authenticated();
-            case CUSTOMER -> matched.hasRole(CUSTOMER);
+            case CUSTOMER -> matched.hasAnyRole(CUSTOMER, ADMIN);
             case STORE_TEAM -> matched.hasAnyRole(STAFF, ADMIN);
             case ADMIN -> matched.hasRole(ADMIN);
         }

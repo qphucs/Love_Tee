@@ -11,9 +11,8 @@ import java.util.List;
 @Repository
 public interface StockMovementRepository extends JpaRepository<StockMovement, Integer> {
 
-    /** History of one SKU in one store, newest first. */
-    Page<StockMovement> findByStoreIdAndVariantIdOrderByCreatedAtDescMovementIdDesc(Integer storeId, Integer variantId,
-                                                                                   Pageable pageable);
+    /** History of one SKU, newest first. */
+    Page<StockMovement> findByVariantIdOrderByCreatedAtDescMovementIdDesc(Integer variantId, Pageable pageable);
 
     /** Every movement of an invoice (its sale, and its restore when it was cancelled). */
     List<StockMovement> findByInvoiceIdOrderByMovementIdAsc(Integer invoiceId);

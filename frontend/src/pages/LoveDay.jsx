@@ -33,7 +33,7 @@ const Hero = ({ title, subtitle }) => (
 
 /** /loveday — invitations, love-day counter and milestone rewards (Love Day). */
 const LoveDay = () => {
-  const { initializing, isAuthenticated, isCustomer, user } = useAuth();
+  const { initializing, isAuthenticated, canShop, user } = useAuth();
   const [milestones, setMilestones] = useState([]);
   const [couple, setCouple] = useState(null);
   const [invitations, setInvitations] = useState([]);
@@ -54,7 +54,7 @@ const LoveDay = () => {
     try {
       const publicMilestones = await coupleApi.getMilestones();
       setMilestones(publicMilestones);
-      if (isCustomer) {
+      if (canShop) {
         const [mine, received] = await Promise.all([coupleApi.getMyCouple(), coupleApi.getMyInvitations()]);
         setCouple(mine);
         setInvitations(received);
@@ -64,7 +64,7 @@ const LoveDay = () => {
     } finally {
       setLoading(false);
     }
-  }, [isCustomer]);
+  }, [canShop]);
 
   useEffect(() => {
     if (!initializing) load();
@@ -171,7 +171,7 @@ const LoveDay = () => {
 
   if (initializing || (loading && !milestones.length && !error)) return <Loading text="Đang tải Love Day..." />;
 
-  if (!isAuthenticated || !isCustomer) {
+  if (!isAuthenticated || !canShop) {
     return (
       <div className="bg-lavender-50 min-h-screen pb-16">
         <Hero title="Love Day - Đếm ngày yêu, nhận quà cột mốc"

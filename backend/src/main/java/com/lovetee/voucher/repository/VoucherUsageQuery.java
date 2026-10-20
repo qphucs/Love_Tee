@@ -22,7 +22,6 @@ public class VoucherUsageQuery {
             FROM invoice_vouchers iv
             JOIN invoices i ON i.invoice_id = iv.invoice_id
             LEFT JOIN customer_profiles c ON c.customer_id = i.customer_id
-            LEFT JOIN stores st ON st.store_id = i.store_id
             WHERE iv.voucher_id = :voucherId
             """;
 
@@ -40,7 +39,7 @@ public class VoucherUsageQuery {
 
     public List<VoucherInvoice> invoices(int voucherId, int offset, int limit) {
         return jdbc.query("""
-                SELECT i.invoice_id, i.invoice_code, i.invoice_channel, i.invoice_status, st.store_name,
+                SELECT i.invoice_id, i.invoice_code, i.invoice_channel, i.invoice_status,
                        COALESCE(c.full_name, i.buyer_name, i.receiver_name) AS buyer, c.customer_code,
                        iv.discount_amount, i.grand_total, i.created_at
                 """ + FROM + """
@@ -50,7 +49,7 @@ public class VoucherUsageQuery {
                 (rs, n) -> {
                     Timestamp created = rs.getTimestamp("created_at");
                     return new VoucherInvoice(rs.getLong("invoice_id"), rs.getString("invoice_code"),
-                            rs.getString("invoice_channel"), rs.getString("invoice_status"), rs.getString("store_name"),
+                            rs.getString("invoice_channel"), rs.getString("invoice_status"),
                             rs.getString("buyer"), rs.getString("customer_code"), rs.getBigDecimal("discount_amount"),
                             rs.getBigDecimal("grand_total"), created == null ? null : created.toLocalDateTime());
                 });

@@ -4,7 +4,7 @@ import desktop from '../services/desktop';
 
 /** Pages an account of this role may be sent back to after signing in. */
 const allowedFor = (role, path) => {
-  if (role === ROLES.ADMIN) return path.startsWith('/admin') || path.startsWith('/staff');
+  if (role === ROLES.ADMIN) return true; // the admin uses every area: administration, counter and shop
   if (role === ROLES.STAFF) return path.startsWith('/staff');
   return !path.startsWith('/admin') && !path.startsWith('/staff');
 };

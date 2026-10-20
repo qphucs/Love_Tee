@@ -1,6 +1,7 @@
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDateTime } from '../../utils/formatDate';
 import { PAYMENT_METHOD_LABELS } from './invoiceLabels';
+import useStoreInfo from '../../hooks/useStoreInfo';
 
 // Only the receipt is printed, on 80 mm paper (thermal printer). window.print() prints the page with these rules.
 const PRINT_CSS = `
@@ -19,15 +20,21 @@ const Row = ({ label, value, bold = false }) => (
   </div>
 );
 
-/** Receipt of a POS invoice (detail from GET /staff/invoices/{id} or POST /pos/invoices). */
+/**
+ * Receipt of a POS invoice (detail from GET /staff/invoices/{id} or POST /pos/invoices). The header and the thank-you
+ * line are the shop information (detail.store, from the shop settings; /store-info when missing).
+ */
 const Receipt = ({ detail }) => {
   const invoice = detail.invoice;
+  const storeInfo = useStoreInfo();
+  const shop = detail.store || storeInfo;
   return (
     <div className="print-receipt mx-auto w-[300px] max-w-full bg-white border border-gray-200 rounded-xl p-4 font-mono text-xs text-gray-900">
       <style>{PRINT_CSS}</style>
       <div className="text-center">
-        <p className="text-base font-bold">LoveTee</p>
-        {detail.store && <p>{detail.store.storeName}</p>}
+        <p className="text-base font-bold">{shop.storeName || 'LoveTee'}</p>
+        {shop.address && <p>{shop.address}</p>}
+        {shop.phone && <p>ĐT: {shop.phone}</p>}
         <p className="mt-1 font-semibold">HÓA ĐƠN BÁN HÀNG</p>
         <p>{invoice.invoiceCode}</p>
         <p>{formatDateTime(invoice.createdAt)}</p>
@@ -67,7 +74,7 @@ const Receipt = ({ detail }) => {
           </div>
         ))}
       </div>
-      <p className="mt-3 text-center">Cảm ơn quý khách! Hẹn gặp lại ♥</p>
+      <p className="mt-3 text-center">{shop.receiptFooter || storeInfo.receiptFooter}</p>
     </div>
   );
 };

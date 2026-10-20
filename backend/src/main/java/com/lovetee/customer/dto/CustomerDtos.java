@@ -11,7 +11,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/** Customers seen by the store team (/api/v1/staff/customers) and the admin (/api/v1/admin/customers). */
+/** Customers seen by the staff (/api/v1/staff/customers) and the admin (/api/v1/admin/customers). */
 public final class CustomerDtos {
 
     private CustomerDtos() {
@@ -19,16 +19,18 @@ public final class CustomerDtos {
 
     /**
      * One customer of the list. orderCount: invoices not cancelled / refunded; totalSpent: grand total of the completed and
-     * paid invoices (store staff: only the invoices they may see). hasAccount = online customer (can sign in).
+     * paid invoices. hasAccount = online customer (can sign in). adminAccount = the customer profile of an admin (the
+     * admin also shops): shown as "Tài khoản quản trị" and never locked from the customer pages.
      */
     public record CustomerSummary(Long customerId, String customerCode, String fullName, String phone, String email,
                                   String gender, LocalDate dob, Integer totalPoints, String status, boolean hasAccount,
+                                  boolean adminAccount,
                                   long orderCount, BigDecimal totalSpent, LocalDateTime createdAt,
                                   LocalDateTime updatedAt) {
     }
 
     public record CustomerInvoice(Long invoiceId, String invoiceCode, String invoiceChannel, String invoiceStatus,
-                                  String paymentStatus, String storeName, BigDecimal grandTotal, LocalDateTime createdAt) {
+                                  String paymentStatus, BigDecimal grandTotal, LocalDateTime createdAt) {
     }
 
     public record CustomerAddressView(Integer addressId, String recipientName, String phone, String streetAddress,
@@ -73,7 +75,7 @@ public final class CustomerDtos {
     }
 
     /**
-     * Correction of a customer. Store staff change the name and the phone only; the admin also the email (customers
+     * Correction of a customer. Staff change the name and the phone only; the admin also the email (customers
      * without an account: the email of an online customer is the sign-in email), the gender and the date of birth.
      * Points are never edited by hand.
      */

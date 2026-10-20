@@ -23,13 +23,19 @@ INSERT INTO product_variants (product_id, sku, barcode, gender, size, color, pri
 (2, 'TEE-NU-S-WHT', '893000000003', 'female', 'S', 'white', NULL, 150, 1),
 (3, 'TEE-CAP-M-WHT', '893000000004', 'unisex', 'M', 'white', NULL, 300, 1);
 
--- Seed Stores
-INSERT INTO stores (store_name, store_code, address, is_warehouse, is_active) VALUES 
-(N'Kho chính', 'KHO-01', N'123 CMT8, Q10, HCM', 1, 1);
+-- Shop information (the install script already inserts the one row; this only fills it in)
+UPDATE store_settings SET store_name = N'LoveTee', address = N'123 CMT8, Q10, HCM' WHERE store_settings_id = 1;
 
--- Seed Inventories
-INSERT INTO store_inventories (store_id, variant_id, stock_quantity) VALUES 
-(1, 1, 100),
-(1, 2, 50),
-(1, 3, 200),
-(1, 4, 150);
+-- Seed stock: one stock receipt (PN) written in the stock ledger, as the backend does.
+-- Needs an admin account (created by the backend's data.sql or by hand); skipped otherwise.
+DECLARE @admin INT = (SELECT TOP 1 account_id FROM accounts WHERE role = 'admin' ORDER BY account_id);
+IF @admin IS NOT NULL
+BEGIN
+    INSERT INTO stock_documents (document_type, supplier_name, note, created_by_account_id)
+    VALUES ('import', N'Kho chính', N'Tồn đầu kỳ', @admin);
+    DECLARE @receipt INT = SCOPE_IDENTITY();
+    INSERT INTO inventories (variant_id, stock_quantity) VALUES (1, 100), (2, 50), (3, 200), (4, 150);
+    INSERT INTO stock_movements (variant_id, change_qty, qty_after, type, reason, created_by_account_id, document_id)
+    SELECT variant_id, stock_quantity, stock_quantity, 'import', N'Tồn đầu kỳ', @admin, @receipt FROM inventories
+    WHERE variant_id IN (1, 2, 3, 4);
+END

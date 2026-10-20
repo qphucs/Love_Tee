@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { History, PackageMinus, PackagePlus, PackageSearch, SlidersHorizontal } from 'lucide-react';
+import { History, Info, PackageMinus, PackagePlus, PackageSearch, SlidersHorizontal } from 'lucide-react';
 import Loading from '../shared/Loading';
 import ErrorState from '../shared/ErrorState';
 import Pagination from '../shared/Pagination';
@@ -17,17 +17,29 @@ const FILTERS = [
   { key: 'out', label: 'Hết hàng', count: 'out' },
 ];
 
+const RESERVED_HELP = 'Đang giữ cho các đơn online chờ xác nhận. Kho chỉ bị trừ khi đơn được xác nhận.';
+const AVAILABLE_HELP = 'Có thể bán = Tồn kho − Đang giữ: số khách còn đặt online được.';
+
 const stockClass = (stock) => (stock === 0 ? 'bg-red-50 text-red-600' : stock <= 5 ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700');
 
+/** Column title with an (i) and its explanation as tooltip. */
+const HelpHeader = ({ label, help }) => (
+  <th className="px-4 py-3 font-medium text-right" title={help}>
+    <span className="inline-flex items-center gap-1 cursor-help">{label}<Info className="w-3.5 h-3.5" aria-hidden="true" /></span>
+    <span className="sr-only">: {help}</span>
+  </th>
+);
+
 /**
- * "Tồn kho" of one store: product code, SKU, name, size, color, stock, shelf. Filters "Sắp hết" / "Hết hàng" and
- * category; row actions open a one-line stock document (receipt, stocktake, disposal for the admin) or the history.
+ * "Tồn kho" of the one shop: product code, SKU, name, size, color, stock on hand, held for pending online orders,
+ * what can still be sold, shelf. Filters "Sắp hết" / "Hết hàng" (on hand) and category; row actions open a one-line
+ * stock document (receipt, stocktake, disposal for the admin) or the history.
  */
-const StockTab = ({ storeId, isAdmin, reloadKey, onNewDocument, onHistory, onStoreLoaded }) => {
+const StockTab = ({ isAdmin, reloadKey, onNewDocument, onHistory }) => {
   const stockList = useListQuery({
     defaults: { filter: 'all', categoryId: '', sort: '' },
-    deps: [storeId, reloadKey],
-    fetcher: (query, options) => inventoryApi.getStock({ ...query, storeId, filter: query.filter === 'all' ? undefined : query.filter }, options),
+    deps: [reloadKey],
+    fetcher: (query, options) => inventoryApi.getStock({ ...query, filter: query.filter === 'all' ? undefined : query.filter }, options),
   });
   const { params, setParams, setPage, setSize, result: data, loading, error, keyword, reload: load } = stockList;
   const [categories, setCategories] = useState([]);
@@ -35,10 +47,6 @@ const StockTab = ({ storeId, isAdmin, reloadKey, onNewDocument, onHistory, onSto
   useEffect(() => {
     getCategories().then(setCategories).catch(() => setCategories([]));
   }, []);
-
-  useEffect(() => {
-    if (data) onStoreLoaded?.({ storeId: data.store?.storeId, storeName: data.store?.storeName });
-  }, [data, onStoreLoaded]);
 
   const counts = data?.counts;
   const rows = data?.items || [];
@@ -70,7 +78,7 @@ const StockTab = ({ storeId, isAdmin, reloadKey, onNewDocument, onHistory, onSto
           <NoResults keyword={keyword} emptyText="Không có sản phẩm nào khớp bộ lọc" icon={PackageSearch} onClear={stockList.search.onClear} />
         ) : (
           <div className={`overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
-            <table className="w-full text-sm min-w-[860px]">
+            <table className="w-full text-sm min-w-[1000px]">
               <thead className="bg-gray-50 text-gray-500 text-left">
                 <tr>
                   <SortHeader field="code" label="Mã SP" sort={params.sort} onSort={onSort} />
@@ -78,7 +86,9 @@ const StockTab = ({ storeId, isAdmin, reloadKey, onNewDocument, onHistory, onSto
                   <SortHeader field="name" label="Tên sản phẩm" sort={params.sort} onSort={onSort} />
                   <th className="px-4 py-3 font-medium">Size</th>
                   <th className="px-4 py-3 font-medium">Màu</th>
-                  <SortHeader field="stock" label="Tồn" sort={params.sort} onSort={onSort} align="right" />
+                  <SortHeader field="stock" label="Tồn kho" sort={params.sort} onSort={onSort} align="right" />
+                  <HelpHeader label="Đang giữ" help={RESERVED_HELP} />
+                  <HelpHeader label="Có thể bán" help={AVAILABLE_HELP} />
                   <th className="px-4 py-3 font-medium">Vị trí kệ</th>
                   <th className="px-4 py-3 font-medium text-right">Thao tác</th>
                 </tr>
@@ -95,6 +105,8 @@ const StockTab = ({ storeId, isAdmin, reloadKey, onNewDocument, onHistory, onSto
                     <td className="px-4 py-3">{row.size}</td>
                     <td className="px-4 py-3">{row.color}</td>
                     <td className="px-4 py-3 text-right"><span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${stockClass(row.stock)}`}>{row.stock}</span></td>
+                    <td className="px-4 py-3 text-right text-gray-600">{row.reserved > 0 ? row.reserved : '—'}</td>
+                    <td className="px-4 py-3 text-right font-semibold text-gray-900">{row.available}</td>
                     <td className="px-4 py-3 text-gray-600">{row.shelfLocation || '—'}</td>
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-1">

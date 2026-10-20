@@ -2,7 +2,6 @@ package com.lovetee.product.service;
 
 import com.lovetee.category.Category;
 import com.lovetee.category.dto.CategoryResponse;
-import com.lovetee.product.dto.InventoryResponse;
 import com.lovetee.product.dto.ProductDetailResponse;
 import com.lovetee.product.dto.ProductImageResponse;
 import com.lovetee.product.dto.ProductSummaryResponse;
@@ -10,39 +9,51 @@ import com.lovetee.product.dto.ProductVariantResponse;
 import com.lovetee.product.entity.Product;
 import com.lovetee.product.entity.ProductImage;
 import com.lovetee.product.entity.ProductVariant;
-import com.lovetee.store.Store;
-import com.lovetee.store.StoreInventory;
-import com.lovetee.store.StoreInventoryRepository;
-import com.lovetee.store.StoreRepository;
+import com.lovetee.inventory.service.InventoryService;
+import com.lovetee.inventory.service.InventoryService.StockLevel;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.util.*;
-import java.util.stream.Collectors;
+import java.util.function.ToIntFunction;
 
 /**
  * Builds product DTOs. Must be called inside a transaction because images, variants and category are lazy.
- * Shop view: only active variants and images. Admin view: everything, plus stock per store.
+ * Shop view: only active variants and images; the stock shown is what can still be sold (stock minus the quantity held
+ * for pending online orders). Admin view: everything, with stock on hand, reserved and available per variant.
  */
 @Component
 @RequiredArgsConstructor
 public class ProductMapper {
 
-    private final StoreInventoryRepository storeInventoryRepository;
-    private final StoreRepository storeRepository;
+    private final InventoryService inventoryService;
 
-    /** Total stock per variant id across all stores; variants without inventory rows get 0. */
-    public Map<Long, Integer> stockByVariantId(Collection<ProductVariant> variants) {
+    /** Stock, reserved and available per variant id; variants without a stock row get 0. */
+    public Map<Long, StockLevel> levelsByVariantId(Collection<ProductVariant> variants) {
         if (variants.isEmpty()) {
             return Map.of();
         }
-        List<Integer> variantIds = variants.stream().map(v -> v.getVariantId().intValue()).toList();
-        Map<Long, Integer> stock = new HashMap<>();
-        for (Object[] row : storeInventoryRepository.sumStockByVariantIds(variantIds)) {
-            stock.put(((Number) row[0]).longValue(), ((Number) row[1]).intValue());
-        }
-        return stock;
+        Map<Long, StockLevel> levels = new HashMap<>();
+        inventoryService.levels(variants.stream().map(v -> v.getVariantId().intValue()).toList())
+                .forEach((variantId, level) -> levels.put(variantId.longValue(), level));
+        return levels;
+    }
+
+    /** What can still be sold online per variant id: stock minus the pending online orders. */
+    public Map<Long, Integer> availableByVariantId(Collection<ProductVariant> variants) {
+        return quantities(variants, StockLevel::available);
+    }
+
+    /** Stock on hand per variant id (admin totals). */
+    public Map<Long, Integer> stockOnHandByVariantId(Collection<ProductVariant> variants) {
+        return quantities(variants, StockLevel::stock);
+    }
+
+    private Map<Long, Integer> quantities(Collection<ProductVariant> variants, ToIntFunction<StockLevel> quantity) {
+        Map<Long, Integer> result = new HashMap<>();
+        levelsByVariantId(variants).forEach((variantId, level) -> result.put(variantId, quantity.applyAsInt(level)));
+        return result;
     }
 
     public List<ProductVariant> variantsOf(Product product, boolean activeOnly) {
@@ -52,6 +63,7 @@ public class ProductMapper {
                 .toList();
     }
 
+    /** stock: available per variant for the shop view, stock on hand for the admin view. */
     public ProductSummaryResponse toSummary(Product product, boolean shopView, Map<Long, Integer> stock) {
         List<ProductVariant> variants = variantsOf(product, shopView);
         // Price range, colours and sizes always describe what is actually on sale.
@@ -82,8 +94,7 @@ public class ProductMapper {
 
     public ProductDetailResponse toDetail(Product product, boolean shopView) {
         List<ProductVariant> variants = variantsOf(product, shopView);
-        Map<Long, Integer> stock = stockByVariantId(variants);
-        Map<Long, List<InventoryResponse>> inventories = shopView ? Map.of() : inventoriesByVariantId(variants);
+        Map<Long, StockLevel> levels = levelsByVariantId(variants);
         Category category = product.getCategory();
         List<ProductVariant> sellable = variantsOf(product, true);
         PriceRange prices = priceRange(product, sellable);
@@ -101,17 +112,21 @@ public class ProductMapper {
                 .thumbnailUrl(thumbnailUrl(product))
                 .allowCustomization(product.getAllowCustomization())
                 .isActive(product.getIsActive())
-                .totalStock(sellable.stream().mapToInt(v -> stock.getOrDefault(v.getVariantId(), 0)).sum())
+                .totalStock(sellable.stream().mapToInt(v -> {
+                    StockLevel level = levels.getOrDefault(v.getVariantId(), StockLevel.NONE);
+                    return shopView ? level.available() : level.stock();
+                }).sum())
                 .images(sortedImages(product, shopView).stream().map(this::toImage).toList())
                 .variants(variants.stream()
-                        .map(v -> toVariant(v, stock.getOrDefault(v.getVariantId(), 0), inventories.get(v.getVariantId())))
+                        .map(v -> toVariant(v, levels.getOrDefault(v.getVariantId(), StockLevel.NONE), shopView))
                         .toList())
                 .createdAt(product.getCreatedAt())
                 .updatedAt(product.getUpdatedAt())
                 .build();
     }
 
-    public ProductVariantResponse toVariant(ProductVariant variant, int stockQuantity, List<InventoryResponse> inventories) {
+    /** Shop view: stockQuantity = available. Admin view: stockQuantity = on hand, plus reserved and available. */
+    public ProductVariantResponse toVariant(ProductVariant variant, StockLevel level, boolean shopView) {
         return ProductVariantResponse.builder()
                 .variantId(variant.getVariantId())
                 .sku(variant.getSku())
@@ -122,9 +137,10 @@ public class ProductMapper {
                 .price(variant.getEffectivePrice())
                 .priceOverride(variant.getPriceOverride())
                 .weightG(variant.getWeightG())
-                .stockQuantity(stockQuantity)
+                .stockQuantity(shopView ? level.available() : level.stock())
+                .reservedQuantity(shopView ? null : level.reserved())
+                .availableQuantity(shopView ? null : level.available())
                 .isActive(variant.getIsActive())
-                .inventories(inventories)
                 .build();
     }
 
@@ -136,26 +152,6 @@ public class ProductMapper {
                 .displayOrder(image.getDisplayOrder())
                 .isActive(image.getIsActive())
                 .build();
-    }
-
-    private Map<Long, List<InventoryResponse>> inventoriesByVariantId(List<ProductVariant> variants) {
-        if (variants.isEmpty()) {
-            return Map.of();
-        }
-        List<StoreInventory> rows = storeInventoryRepository.findByVariantIdIn(
-                variants.stream().map(v -> v.getVariantId().intValue()).toList());
-        Map<Integer, String> storeNames = storeRepository.findAllById(
-                        rows.stream().map(StoreInventory::getStoreId).collect(Collectors.toSet())).stream()
-                .collect(Collectors.toMap(Store::getStoreId, Store::getStoreName, (first, second) -> first));
-        return rows.stream().collect(Collectors.groupingBy(
-                row -> row.getVariantId().longValue(),
-                Collectors.mapping(row -> InventoryResponse.builder()
-                        .inventoryId(row.getInventoryId())
-                        .storeId(row.getStoreId())
-                        .storeName(storeNames.get(row.getStoreId()))
-                        .stockQuantity(row.getStockQuantity())
-                        .shelfLocation(row.getShelfLocation())
-                        .build(), Collectors.toList())));
     }
 
     private List<ProductImage> sortedImages(Product product, boolean activeOnly) {

@@ -59,7 +59,7 @@ namespace LoveTee.Pos
                     settings.PaperWidthMm = options.PaperWidthMm.Value;
                 }
                 var receipt = options.RenderReceiptJson == "sample"
-                    ? ReceiptData.Sample(settings.ReceiptFooter)
+                    ? ReceiptData.Sample(StoreInfo.LoadAsync(settings.ServerBase).GetAwaiter().GetResult(), settings.ReceiptFooter)
                     : ReceiptData.FromInvoiceJson(File.ReadAllText(options.RenderReceiptJson, Encoding.UTF8), settings.ReceiptFooter);
                 ReceiptPrinter.RenderPng(receipt, settings, options.RenderReceiptPng);
                 return 0;

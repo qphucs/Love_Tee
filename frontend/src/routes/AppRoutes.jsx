@@ -41,6 +41,7 @@ import Vouchers from '../pages/admin/Vouchers';
 import LoveMilestone from '../pages/admin/LoveMilestone';
 import Inventory from '../pages/admin/Inventory';
 import Settings from '../pages/admin/Settings';
+import UiKit from '../pages/admin/UiKit';
 
 import StaffPos from '../pages/staff/StaffPos';
 import StaffInvoices from '../pages/staff/StaffInvoices';
@@ -48,8 +49,8 @@ import StaffInventory from '../pages/staff/StaffInventory';
 import StaffCustomers from '../pages/staff/StaffCustomers';
 
 // Data router (createBrowserRouter) so pages can use useBlocker, e.g. the custom designer's unsaved-changes guard.
-// Areas by role (RequireRole sends other roles to their own home): shop "/" (guests, customers, admin as before),
-// store counter "/staff" (staff, admin), administration "/admin" (admin).
+// Areas by role (RequireRole sends other roles to their own home): shop "/" (guests, customers, the admin, who also
+// shops), counter "/staff" (staff, admin), administration "/admin" (admin). Staff are always sent to /staff/pos.
 // A page that crashes shows RouteErrorPage inside its layout (pathless route with errorElement); a crash of the layout
 // itself shows it as a full page (errorElement of the area).
 const routes = createRoutesFromElements(
@@ -66,7 +67,7 @@ const routes = createRoutesFromElements(
       <Route path="register" element={<Register />} />
       <Route path="forbidden" element={<Forbidden />} />
 
-      {/* Customer only */}
+      {/* Shopping: customers and the admin */}
       <Route element={<ProtectedRoute />}>
         <Route path="cart" element={<Cart />} />
         <Route path="checkout" element={<Checkout />} />
@@ -84,7 +85,7 @@ const routes = createRoutesFromElements(
       </Route>
     </Route>
 
-    {/* Store counter: staff (their own store) and admin */}
+    {/* Counter of the one shop: staff and admin */}
     <Route path="/staff" element={<RequireRole roles={[ROLES.STAFF, ROLES.ADMIN]}><StaffLayout /></RequireRole>}
       errorElement={<RouteErrorPage />}>
       <Route errorElement={<RouteErrorPage inLayout />}>
@@ -119,6 +120,7 @@ const routes = createRoutesFromElements(
       <Route path="milestones" element={<LoveMilestone />} />
       <Route path="api-docs" element={<ApiDocs />} />
       <Route path="settings" element={<Settings />} />
+      <Route path="ui-kit" element={<UiKit />} />
       <Route path="*" element={<NotFound />} />
       </Route>
     </Route>

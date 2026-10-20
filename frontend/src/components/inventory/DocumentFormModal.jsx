@@ -18,10 +18,10 @@ export const DOCUMENT_TYPES = {
 };
 
 /**
- * Search box that adds SKUs of the store to the document (product code, name, SKU or barcode): 300 ms after the last
+ * Search box that adds SKUs to the document (product code, name, SKU or barcode): 300 ms after the last
  * key, the previous request cancelled, nothing sent during an IME composition.
  */
-const SkuPicker = ({ storeId, onPick, excluded }) => {
+const SkuPicker = ({ onPick, excluded }) => {
   const [keyword, setKeyword] = useState('');
   const [composing, setComposing] = useState(false);
   const [rows, setRows] = useState([]);
@@ -40,7 +40,7 @@ const SkuPicker = ({ storeId, onPick, excluded }) => {
     const controller = new AbortController();
     const timer = setTimeout(() => {
       setSearching(true);
-      inventoryApi.getStock({ storeId, keyword: text, size: 10 }, { signal: controller.signal })
+      inventoryApi.getStock({ keyword: text, size: 10 }, { signal: controller.signal })
         .then((data) => { setRows(data.items); setSearched(text); })
         .catch((err) => { if (!err?.aborted) setRows([]); })
         .finally(() => { if (!controller.signal.aborted) setSearching(false); });
@@ -49,7 +49,7 @@ const SkuPicker = ({ storeId, onPick, excluded }) => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [keyword, storeId, composing]);
+  }, [keyword, composing]);
 
   const clear = () => {
     setKeyword('');
@@ -91,13 +91,12 @@ const SkuPicker = ({ storeId, onPick, excluded }) => {
 };
 
 /**
- * New stock document of one store: lines of SKUs with a quantity (import / dispose: quantity moved; adjust: quantity
- * counted, the difference is shown). The whole document is written in one transaction by the backend.
- * initial: { type, storeId, rows: [StockRow] } (from a row action or from ?new=import&variantId=).
+ * New stock document of the shop's one stock: lines of SKUs with a quantity (import / dispose: quantity moved; adjust:
+ * quantity counted, the difference is shown). The whole document is written in one transaction by the backend.
+ * initial: { type, rows: [StockRow] } (from a row action or from ?new=import&variantId=).
  */
-const DocumentFormModal = ({ initial, stores, isAdmin, onClose, onSaved }) => {
+const DocumentFormModal = ({ initial, isAdmin, onClose, onSaved }) => {
   const [type, setType] = useState(initial.type);
-  const [storeId, setStoreId] = useState(initial.storeId ? String(initial.storeId) : '');
   const [supplierName, setSupplierName] = useState('');
   const [note, setNote] = useState('');
   // quantity: number, null while the field is empty
@@ -105,7 +104,6 @@ const DocumentFormModal = ({ initial, stores, isAdmin, onClose, onSaved }) => {
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const config = DOCUMENT_TYPES[type];
-  const activeStores = (stores || []).filter((store) => store.isActive);
   const confirm = useConfirm();
   const toast = useToast();
   const initialIds = (initial.rows || []).map((row) => row.variantId).join(',');
@@ -113,20 +111,6 @@ const DocumentFormModal = ({ initial, stores, isAdmin, onClose, onSaved }) => {
     || lines.some((line) => line.quantity !== (initial.type === 'adjust' ? line.row.stock : null));
   const { guardClose, release } = useUnsavedChanges(dirty);
   const close = guardClose(onClose);
-
-  const changeStore = async (value) => {
-    setStoreId(value);
-    // the stock of each line depends on the store
-    const refreshed = await Promise.all(lines.map(async (line) => {
-      try {
-        const row = await inventoryApi.getSku(line.row.variantId, value || undefined);
-        return { ...line, row };
-      } catch {
-        return line;
-      }
-    }));
-    setLines(refreshed);
-  };
 
   const addLine = (row) => {
     setLines((current) => [...current, { row, quantity: type === 'adjust' ? row.stock : null }]);
@@ -140,7 +124,6 @@ const DocumentFormModal = ({ initial, stores, isAdmin, onClose, onSaved }) => {
 
   const validate = () => {
     const next = {};
-    if (isAdmin && !storeId) next.store = 'Vui lòng chọn cửa hàng/kho';
     if (!lines.length) next.lines = 'Phiếu cần ít nhất một sản phẩm';
     lines.forEach(({ row, quantity }) => {
       const value = quantity;
@@ -160,8 +143,7 @@ const DocumentFormModal = ({ initial, stores, isAdmin, onClose, onSaved }) => {
 
   /** Summary of the document in the confirmation box (lines and total quantity). */
   const summary = () => {
-    const store = activeStores.find((item) => String(item.storeId) === storeId);
-    const where = store?.storeName || initial.storeName || 'cửa hàng của bạn';
+    const where = 'Kho cửa hàng';
     if (type === 'adjust') {
       const changed = lines.filter(({ row, quantity }) => quantity !== row.stock);
       const delta = changed.reduce((sum, { row, quantity }) => sum + (quantity - row.stock), 0);
@@ -190,7 +172,6 @@ const DocumentFormModal = ({ initial, stores, isAdmin, onClose, onSaved }) => {
       onConfirm: async () => {
         created = await inventoryApi.createDocument({
           type,
-          storeId: storeId ? Number(storeId) : undefined,
           supplierName: type === 'import' ? supplierName.trim() || null : null,
           note: note.trim() || null,
           lines: lines.map(({ row, quantity }) => ({ variantId: row.variantId, quantity })),
@@ -225,24 +206,9 @@ const DocumentFormModal = ({ initial, stores, isAdmin, onClose, onSaved }) => {
               ))}
             </select>
           </label>
-          {isAdmin ? (
-            <label className="block">
-              <span className="text-gray-700 font-medium">Cửa hàng / kho *</span>
-              <select value={storeId} onChange={(event) => changeStore(event.target.value)} className="input-field py-2 mt-1">
-                <option value="">-- Chọn --</option>
-                {activeStores.map((store) => <option key={store.storeId} value={store.storeId}>{store.storeName}{store.isWarehouse ? ' (kho tổng)' : ''}</option>)}
-              </select>
-              {errors.store && <span className="text-xs text-red-600">{errors.store}</span>}
-            </label>
-          ) : (
-            <div>
-              <span className="text-gray-700 font-medium">Cửa hàng</span>
-              <p className="mt-2 text-gray-900">{initial.storeName || 'Cửa hàng của bạn'}</p>
-            </div>
-          )}
         </div>
 
-        <SkuPicker storeId={storeId || undefined} onPick={addLine} excluded={lines.map((line) => line.row.variantId)} />
+        <SkuPicker onPick={addLine} excluded={lines.map((line) => line.row.variantId)} />
         {errors.lines && <p className="text-xs text-red-600">{errors.lines}</p>}
 
         {lines.length > 0 && (

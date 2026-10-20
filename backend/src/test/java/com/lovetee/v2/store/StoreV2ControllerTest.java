@@ -130,26 +130,27 @@ class StoreV2ControllerTest {
     @Test
     void stockPageAndDocuments() throws Exception {
         StockRow row = new StockRow(3, 1L, "SP000001", "Móc khoá", "MK-WOOD", null, "Free", "Wood",
-                BigDecimal.valueOf(50000), 30, null, true);
-        when(stockService.list(eq(STAFF), any(), any(), any(), any(), any(), anyInt(), anyInt()))
-                .thenReturn(new StockList(1, "ST-HN-01", "LoveTee Flagship Store", PageResponse.of(List.of(row), 0, 10, 1),
+                BigDecimal.valueOf(50000), 30, 4, 26, null, true);
+        when(stockService.list(eq(STAFF), any(), any(), any(), any(), anyInt(), anyInt()))
+                .thenReturn(new StockList(PageResponse.of(List.of(row), 0, 10, 1),
                         new StockCounts(12, 2, 1)));
         mvc.perform(get("/api/v2/staff/inventory").param("filter", "all"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[0].sku").value("MK-WOOD"))
                 .andExpect(jsonPath("$.totalItems").value(1))
-                .andExpect(jsonPath("$.store.storeName").value("LoveTee Flagship Store"))
+                .andExpect(jsonPath("$.items[0].reserved").value(4))
+                .andExpect(jsonPath("$.items[0].available").value(26))
                 .andExpect(jsonPath("$.counts.low").value(2));
-        verify(stockService).list(STAFF, null, null, null, null, null, 0, 10);
+        verify(stockService).list(STAFF, null, null, null, null, 0, 10);
         mvc.perform(get("/api/v2/staff/inventory").param("filter", "empty"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("filter"));
-        when(stockService.movements(eq(STAFF), any(), any(), any(), any(), any(), any(), any(), any(), anyInt(), anyInt()))
+        when(stockService.movements(eq(STAFF), any(), any(), any(), any(), any(), any(), any(), anyInt(), anyInt()))
                 .thenReturn(PageResponse.of(List.of(), 0, 10, 0));
         mvc.perform(get("/api/v2/staff/inventory/movements").param("type", "adjust_down")).andExpect(status().isOk());
         mvc.perform(get("/api/v2/staff/inventory/movements").param("type", "steal")).andExpect(status().isBadRequest());
 
-        DocumentSummary summary = new DocumentSummary(15, "PN000015", "import", "Phiếu nhập kho", 1, "ST-HN-01",
-                "LoveTee Flagship Store", "NCC", null, 1, 5, 20, "Lê Thu Ngân", null);
+        DocumentSummary summary = new DocumentSummary(15, "PN000015", "import", "Phiếu nhập kho",
+                "NCC", null, 1, 5, 20, "Lê Thu Ngân", null);
         when(documentService.create(eq(STAFF), any(DocumentRequest.class))).thenReturn(new DocumentDetail(summary, List.of()));
         mvc.perform(post("/api/v2/staff/inventory/documents").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"type\":\"import\",\"lines\":[{\"variantId\":3,\"quantity\":5}]}"))

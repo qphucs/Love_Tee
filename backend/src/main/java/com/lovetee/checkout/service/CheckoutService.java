@@ -33,7 +33,7 @@ public class CheckoutService {
     public CheckoutPreviewResponse previewCheckout(Long customerId, CheckoutPreviewRequest request) {
         CartResponse cart = cartService.getCart(customerId);
         if (cart.isHasUnavailableItems()) {
-            throw new ConflictException("Giỏ hàng có sản phẩm đã ngừng bán, vui lòng xoá trước khi thanh toán");
+            throw new ConflictException("Giỏ hàng có sản phẩm đã ngừng bán hoặc vượt số lượng có thể đặt, vui lòng sửa trước khi thanh toán");
         }
         BigDecimal subtotal = cart.getSubtotalAmount() != null ? cart.getSubtotalAmount() : BigDecimal.ZERO;
         BigDecimal customizationFee = BigDecimal.ZERO;

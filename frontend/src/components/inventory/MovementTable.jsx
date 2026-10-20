@@ -28,16 +28,15 @@ export const MovementTypeBadge = ({ type, label }) => (
 );
 
 /**
- * Rows of the stock history (MovementRow of the API). showStore / showProduct add the store and SKU columns
- * (history over several stores or products). onOpenDocument(documentId) makes the document code clickable.
+ * Rows of the stock history (MovementRow of the API). showProduct adds the SKU column
+ * (history of several products). onOpenDocument(documentId) makes the document code clickable.
  */
-const MovementTable = ({ rows, showStore = false, showProduct = false, onOpenDocument, keyword = '' }) => (
+const MovementTable = ({ rows, showProduct = false, onOpenDocument, keyword = '' }) => (
   <div className="overflow-x-auto">
     <table className="w-full text-sm min-w-[640px]">
       <thead className="bg-gray-50 text-gray-500 text-left">
         <tr>
           <th className="px-3 py-2 font-medium">Thời gian</th>
-          {showStore && <th className="px-3 py-2 font-medium">Cửa hàng / kho</th>}
           {showProduct && <th className="px-3 py-2 font-medium">SKU</th>}
           <th className="px-3 py-2 font-medium">Loại</th>
           <th className="px-3 py-2 font-medium text-right">Thay đổi</th>
@@ -50,7 +49,6 @@ const MovementTable = ({ rows, showStore = false, showProduct = false, onOpenDoc
         {rows.map((row) => (
           <tr key={row.movementId}>
             <td className="px-3 py-2 whitespace-nowrap text-xs text-gray-500">{formatDateTime(row.createdAt)}</td>
-            {showStore && <td className="px-3 py-2 whitespace-nowrap">{row.storeName}<p className="text-xs text-gray-400 font-mono">{row.storeCode}</p></td>}
             {showProduct && (
               <td className="px-3 py-2">
                 <p className="font-mono text-xs"><Highlight text={row.sku} keyword={keyword} /></p>

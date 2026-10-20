@@ -1,5 +1,6 @@
 package com.lovetee.v2.shop;
 
+import com.lovetee.shop.StoreSettingsService;
 import com.lovetee.cart.dto.AddToCartRequest;
 import com.lovetee.cart.dto.CartItemResponse;
 import com.lovetee.cart.service.CartService;
@@ -48,7 +49,8 @@ class ShopV2ControllerTest {
         when(securityUtils.getCurrentCustomerId()).thenReturn(7L);
         when(securityUtils.getCurrentAccountId()).thenReturn(70);
         mvc = MockMvcBuilders.standaloneSetup(
-                        new CatalogV2Controller(productService, mock(CategoryService.class), mock(MilestoneService.class)),
+                        new CatalogV2Controller(productService, mock(CategoryService.class), mock(MilestoneService.class),
+                                mock(StoreSettingsService.class)),
                         new CartV2Controller(cartService, mock(CheckoutService.class), securityUtils),
                         new MyInvoiceV2Controller(invoiceService, securityUtils),
                         new CoupleV2Controller(coupleService, invitationService, mock(MilestoneService.class), securityUtils))

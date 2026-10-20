@@ -6,7 +6,6 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
-import java.util.List;
 
 @Data
 @Builder
@@ -24,9 +23,11 @@ public class ProductVariantResponse {
     private BigDecimal price;
     private BigDecimal priceOverride;
     private Integer weightG;
-    /** Total stock across all stores. */
+    /** Shop: what can still be ordered (stock minus pending online orders). Admin: stock on hand. */
     private Integer stockQuantity;
+    /** Admin only: held for online orders waiting for confirmation. */
+    private Integer reservedQuantity;
+    /** Admin only: stock on hand minus reserved. */
+    private Integer availableQuantity;
     private Boolean isActive;
-    /** Stock per store; only filled in admin responses. */
-    private List<InventoryResponse> inventories;
 }

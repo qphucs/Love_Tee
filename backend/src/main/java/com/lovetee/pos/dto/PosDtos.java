@@ -41,7 +41,7 @@ public final class PosDtos {
      * expectedCash = initialCash + cash taken in the shift (up to now while open). difference = actual - expected
      * (closed shifts). payments: successful amounts per method (cash, bank_transfer, card_pos).
      */
-    public record ShiftView(Integer shiftId, Integer storeId, String storeName, Integer staffId, String staffName,
+    public record ShiftView(Integer shiftId, Integer staffId, String staffName,
                             LocalDateTime openedAt, LocalDateTime closedAt, BigDecimal initialCash, BigDecimal cashSales,
                             BigDecimal expectedCash, BigDecimal actualCash, BigDecimal difference, long invoiceCount,
                             BigDecimal totalSales, Map<String, BigDecimal> payments, String note, boolean open) {
@@ -49,8 +49,9 @@ public final class PosDtos {
 
     // ---------------------------------------------------------------- catalogue
 
+    /** stock: on hand (the counter sells it); reserved: held by online orders waiting for confirmation. */
     public record PosVariant(Integer variantId, String sku, String barcode, String size, String color, BigDecimal price,
-                             int stock) {
+                             int stock, int reserved) {
     }
 
     public record PosProduct(Long productId, String productName, String thumbnailUrl, BigDecimal minPrice,
@@ -87,7 +88,10 @@ public final class PosDtos {
         private String note;
     }
 
-    /** Cart of the counter. customerId: null = "Khách lẻ" (vouchers need a customer). payments: only to check out. */
+    /**
+     * Cart of the counter. customerId: null = "Khách lẻ" (vouchers need a customer). payments: only to check out.
+     * confirmReserved: the seller confirmed selling goods held by pending online orders (see Quote.reservedWarnings).
+     */
     @Data
     public static class OrderRequest {
         private Long customerId;
@@ -102,10 +106,25 @@ public final class PosDtos {
 
         @Size(max = 1000, message = "Ghi chú tối đa 1000 ký tự")
         private String note;
+
+        private boolean confirmReserved;
     }
 
     public record QuoteLine(Integer variantId, String sku, String productName, String size, String color,
-                            BigDecimal unitPrice, int quantity, BigDecimal lineTotal, int stock) {
+                            BigDecimal unitPrice, int quantity, BigDecimal lineTotal, int stock, int reserved) {
+    }
+
+    /**
+     * A line that leaves less stock than the online orders waiting for confirmation hold (stock - quantity < reserved):
+     * the counter may sell it only after the seller confirms (those orders may then be short when confirmed).
+     */
+    public record ReservedWarning(Integer variantId, String sku, String productName, String size, String color,
+                                  int stock, int reserved, int quantity) {
+
+        public String message() {
+            return String.format("%s (%s / %s): tồn %d, đang giữ cho đơn online %d, bán %d sẽ còn %d", sku, size, color,
+                    stock, reserved, quantity, stock - quantity);
+        }
     }
 
     public record QuoteVoucher(String code, String discountType, BigDecimal discountAmount) {
@@ -117,6 +136,6 @@ public final class PosDtos {
     /** Prices and vouchers computed by the backend (the counter never sends prices). */
     public record Quote(List<QuoteLine> lines, BigDecimal subtotal, BigDecimal discount, BigDecimal total,
                         List<QuoteVoucher> appliedVouchers, List<QuoteRejected> rejectedVouchers, Long customerId,
-                        String customerName, String customerPhone) {
+                        String customerName, String customerPhone, List<ReservedWarning> reservedWarnings) {
     }
 }

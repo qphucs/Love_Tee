@@ -15,8 +15,6 @@ public class AdminInvoiceSearchCriteria {
     private String invoiceStatus;
     private String paymentStatus;
     private String invoiceChannel;
-    /** Admin only: POS invoices of one store. Staff always see the POS invoices of their own store. */
-    private Integer storeId;
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private LocalDate fromDate;
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)

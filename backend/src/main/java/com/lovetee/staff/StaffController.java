@@ -50,21 +50,20 @@ public class StaffController {
     }
 
     @Operation(summary = "Danh sách nhân viên",
-            description = "status: true | false; lọc chức vụ, cửa hàng; sort: staffCode | fullName | createdAt.")
+            description = "status: true | false; lọc chức vụ; sort: staffCode | fullName | createdAt.")
     @GetMapping
     public ApiResponse<PageResponse<StaffResponse>> getStaff(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Boolean status,
             @RequestParam(required = false) String position,
-            @RequestParam(required = false) Integer storeId,
             @PageableDefault(size = 10, sort = "staffId", direction = Sort.Direction.DESC) Pageable pageable
     ) {
-        return ApiResponse.success(staffService.getStaffPage(keyword, status, position, storeId, pageable));
+        return ApiResponse.success(staffService.getStaffPage(keyword, status, position, pageable));
     }
 
-    /** Information, store, POS sales and the open shift. */
+    /** Information, POS sales and the open shift. */
     @Operation(summary = "Chi tiết nhân viên",
-            description = "Thông tin, cửa hàng, doanh số tại quầy (tổng + tháng này) và ca đang mở.")
+            description = "Thông tin, doanh số tại quầy (tổng + tháng này) và ca đang mở.")
     @GetMapping("/{id}")
     public ApiResponse<StaffDetail> getStaffById(@PathVariable("id") Integer id) {
         return ApiResponse.success(staffService.getStaffDetail(id));
@@ -131,10 +130,9 @@ public class StaffController {
     public ResponseEntity<byte[]> exportStaff(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Boolean status,
-            @RequestParam(required = false) String position,
-            @RequestParam(required = false) Integer storeId
+            @RequestParam(required = false) String position
     ) throws IOException {
-        byte[] excelBytes = staffService.exportToExcel(keyword, status, position, storeId);
+        byte[] excelBytes = staffService.exportToExcel(keyword, status, position);
 
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"danh-sach-nhan-vien.xlsx\"")

@@ -14,10 +14,13 @@ Migrations (chay theo thu tu tren database da tao truoc do):
 - migrations/005_admin_crud.sql: ma tu sinh (category_code DM0001, product_code SP000001, ma phieu kho PN/PK/PH),
   anh danh muc, bang stock_documents (phieu nhap / kiem ke / xuat huy), loai so kho dispose + discontinue,
   chi 1 kho tong dang hoat dong, milestone_code (CM001). He thong dung xoa mem (khong xoa cung du lieu nao).
-Chi tiet va lenh chay: migrations/README.md. Cai moi thi chi can chay LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql (da la v5).
+- migrations/006_single_store.sql: 1 cua hang, 1 kho. Bang store_settings (thong tin cua hang, 1 dong) va inventories
+  (1 dong ton moi bien the = tong ton cua moi noi cu); bo store_id o staff_profiles, pos_shifts, invoices, stock_documents,
+  stock_movements; xoa bang store_inventories va stores. Dung lai (khong doi gi) neu con ca POS dang mo.
+Chi tiet va lenh chay: migrations/README.md. Cai moi thi chi can chay LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql (da la v6).
 
 Kiem tra (chi doc, khong sua gi):
-- checks/stock_invariant.sql: ton kho = tong so kho cho moi (cua hang, SKU); ket qua dung la 0 dong.
+- checks/stock_invariant.sql: ton kho = tong so kho cho moi SKU; ket qua dung la 0 dong (xem ghi chu muc [3] trong file).
 So do: LoveTee_ERD_dbdiagram_Format.dbml (dan vao dbdiagram.io) va ERD_Love_Tee.html.
 
 Du lieu demo (tuy chon, chay tay, khong chay tren du lieu that):

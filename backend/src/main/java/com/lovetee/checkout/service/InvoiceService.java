@@ -15,6 +15,7 @@ import com.lovetee.checkout.repository.InvoiceHistoryRepository;
 import com.lovetee.checkout.repository.InvoiceRepository;
 import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ResourceNotFoundException;
+import com.lovetee.inventory.service.InventoryService;
 import com.lovetee.product.entity.ProductBundle;
 import com.lovetee.product.entity.ProductVariant;
 import com.lovetee.voucher.service.AppliedVoucher;
@@ -46,6 +47,7 @@ public class InvoiceService {
     private final ShippingFeePolicy shippingFeePolicy;
     private final InvoiceStatusService invoiceStatusService;
     private final AccountDirectory accountDirectory;
+    private final InventoryService inventoryService;
 
     /** Online orders accept cash on delivery or bank transfer (CK_payment_transactions_method). */
     private static final Set<String> ONLINE_PAYMENT_METHODS = Set.of("cod", "bank_transfer");
@@ -127,6 +129,9 @@ public class InvoiceService {
                 .status("pending")
                 .build());
 
+        // Locks the stock rows, then every line must fit in what can still be sold (409 otherwise); the lock is held
+        // until the order is committed, so two customers cannot both take the last unit.
+        inventoryService.lockAvailable(InvoiceStockService.quantitiesByVariant(invoice));
         Invoice saved = invoiceRepository.save(invoice);
         recordVoucherUsage(customerId, saved, totals);
         invoiceStatusService.recordCreation(saved, null, "Tạo từ giỏ hàng");
@@ -191,6 +196,7 @@ public class InvoiceService {
                 .status("pending")
                 .build());
 
+        inventoryService.lockAvailable(InvoiceStockService.quantitiesByVariant(invoice));
         Invoice saved = invoiceRepository.save(invoice);
         recordVoucherUsage(draft.customerId(), saved, totals);
         invoiceStatusService.recordCreation(saved, draft.actorAccountId(), draft.historyNote());

@@ -18,7 +18,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
-/** Stock history and stock documents over stores (plain SQL: joins, filters and total count of one page). */
+/** Stock history and stock documents (plain SQL: joins, filters and total count of one page). */
 @Repository
 @RequiredArgsConstructor
 public class StockHistoryQuery {
@@ -26,18 +26,17 @@ public class StockHistoryQuery {
     /** Pseudo type of the history filter: stocktakes that lowered the stock ("Điều chỉnh giảm"). */
     public static final String ADJUST_DOWN = "adjust_down";
 
-    /** Filters of the history. storeId null = every store (admin). Dates are inclusive days. */
-    public record MovementCriteria(Integer storeId, Integer variantId, Long productId, String keyword, String type,
+    /** Filters of the history. Dates are inclusive days. */
+    public record MovementCriteria(Integer variantId, Long productId, String keyword, String type,
                                    LocalDate fromDate, LocalDate toDate, Integer actorId) {
     }
 
-    public record DocumentCriteria(Integer storeId, String type, String keyword, LocalDate fromDate, LocalDate toDate,
+    public record DocumentCriteria(String type, String keyword, LocalDate fromDate, LocalDate toDate,
                                    Integer actorId) {
     }
 
     private static final String MOVEMENT_FROM = """
             FROM stock_movements m
-            JOIN stores s ON s.store_id = m.store_id
             JOIN product_variants v ON v.variant_id = m.variant_id
             JOIN products p ON p.product_id = v.product_id
             LEFT JOIN invoices inv ON inv.invoice_id = m.invoice_id
@@ -49,7 +48,6 @@ public class StockHistoryQuery {
             rs.getInt("movement_id"), toLocal(rs.getTimestamp("created_at")), rs.getString("type"),
             StockMovementType.fromCode(rs.getString("type")).map(StockMovementType::getLabel).orElse(rs.getString("type")),
             rs.getInt("change_qty"), rs.getInt("qty_after"), rs.getString("reason"),
-            rs.getInt("store_id"), rs.getString("store_code"), rs.getString("store_name"),
             rs.getInt("variant_id"), rs.getString("sku"), rs.getString("size"), rs.getString("color"),
             rs.getLong("product_id"), rs.getString("product_code"), rs.getString("product_name"),
             (Integer) rs.getObject("invoice_id"), rs.getString("invoice_code"),
@@ -57,8 +55,7 @@ public class StockHistoryQuery {
             rs.getInt("created_by_account_id"), null);
 
     private static final String DOCUMENT_SELECT = """
-            SELECT d.document_id, d.document_code, d.document_type, d.store_id, s.store_code, s.store_name,
-                   d.supplier_name, d.note, d.created_by_account_id, d.created_at,
+            SELECT d.document_id, d.document_code, d.document_type, d.supplier_name, d.note, d.created_by_account_id, d.created_at,
                    (SELECT COUNT(*) FROM stock_movements m WHERE m.document_id = d.document_id) AS line_count,
                    (SELECT COALESCE(SUM(ABS(m.change_qty)), 0) FROM stock_movements m
                     WHERE m.document_id = d.document_id) AS total_quantity
@@ -66,7 +63,6 @@ public class StockHistoryQuery {
 
     private static final String DOCUMENT_FROM = """
             FROM stock_documents d
-            JOIN stores s ON s.store_id = d.store_id
             WHERE 1 = 1
             """;
 
@@ -74,7 +70,6 @@ public class StockHistoryQuery {
             rs.getInt("document_id"), rs.getString("document_code"), rs.getString("document_type"),
             StockDocumentType.fromCode(rs.getString("document_type")).map(StockDocumentType::getLabel)
                     .orElse(rs.getString("document_type")),
-            rs.getInt("store_id"), rs.getString("store_code"), rs.getString("store_name"),
             rs.getString("supplier_name"), rs.getString("note"), rs.getInt("line_count"), rs.getInt("total_quantity"),
             rs.getInt("created_by_account_id"), null, toLocal(rs.getTimestamp("created_at")));
 
@@ -85,8 +80,7 @@ public class StockHistoryQuery {
     public List<MovementRow> searchMovements(MovementCriteria criteria, int offset, int limit) {
         MapSqlParameterSource params = movementParams(criteria).addValue("offset", offset).addValue("limit", limit);
         String sql = """
-                SELECT m.movement_id, m.created_at, m.type, m.change_qty, m.qty_after, m.reason,
-                       m.store_id, s.store_code, s.store_name, m.variant_id, v.sku, v.size, v.color,
+                SELECT m.movement_id, m.created_at, m.type, m.change_qty, m.qty_after, m.reason, m.variant_id, v.sku, v.size, v.color,
                        p.product_id, p.product_code, p.product_name, m.invoice_id, inv.invoice_code,
                        m.document_id, d.document_code, m.created_by_account_id
                 """ + MOVEMENT_FROM + movementWhere(criteria) + """
@@ -102,18 +96,14 @@ public class StockHistoryQuery {
         return total == null ? 0 : total;
     }
 
-    /** Accounts that changed stock (in one store, or everywhere when storeId is null). */
-    public List<Integer> actorIds(Integer storeId) {
-        String sql = "SELECT DISTINCT created_by_account_id FROM stock_movements"
-                + (storeId == null ? "" : " WHERE store_id = :storeId");
-        return jdbc.queryForList(sql, new MapSqlParameterSource("storeId", storeId), Integer.class);
+    /** Accounts that changed stock. */
+    public List<Integer> actorIds() {
+        return jdbc.queryForList("SELECT DISTINCT created_by_account_id FROM stock_movements", new MapSqlParameterSource(),
+                Integer.class);
     }
 
     private static String movementWhere(MovementCriteria criteria) {
         StringBuilder where = new StringBuilder();
-        if (criteria.storeId() != null) {
-            where.append("  AND m.store_id = :storeId\n");
-        }
         if (criteria.variantId() != null) {
             where.append("  AND m.variant_id = :variantId\n");
         }
@@ -138,14 +128,13 @@ public class StockHistoryQuery {
 
     private static MapSqlParameterSource movementParams(MovementCriteria criteria) {
         MapSqlParameterSource params = new MapSqlParameterSource()
-                .addValue("storeId", criteria.storeId())
                 .addValue("variantId", criteria.variantId())
                 .addValue("productId", criteria.productId())
                 .addValue("type", hasText(criteria.type()) ? criteria.type().trim() : null)
                 .addValue("actorId", criteria.actorId());
         addDates(params, criteria.fromDate(), criteria.toDate());
         if (hasText(criteria.keyword())) {
-            params.addValue("keyword", StoreStockQuery.likePattern(criteria.keyword()));
+            params.addValue("keyword", StockQuery.likePattern(criteria.keyword()));
         }
         return params;
     }
@@ -190,9 +179,6 @@ public class StockHistoryQuery {
 
     private static String documentWhere(DocumentCriteria criteria) {
         StringBuilder where = new StringBuilder();
-        if (criteria.storeId() != null) {
-            where.append("  AND d.store_id = :storeId\n");
-        }
         if (hasText(criteria.type())) {
             where.append("  AND d.document_type = :type\n");
         }
@@ -209,12 +195,11 @@ public class StockHistoryQuery {
 
     private static MapSqlParameterSource documentParams(DocumentCriteria criteria) {
         MapSqlParameterSource params = new MapSqlParameterSource()
-                .addValue("storeId", criteria.storeId())
                 .addValue("type", hasText(criteria.type()) ? criteria.type().trim() : null)
                 .addValue("actorId", criteria.actorId());
         addDates(params, criteria.fromDate(), criteria.toDate());
         if (hasText(criteria.keyword())) {
-            params.addValue("keyword", StoreStockQuery.likePattern(criteria.keyword()));
+            params.addValue("keyword", StockQuery.likePattern(criteria.keyword()));
         }
         return params;
     }
