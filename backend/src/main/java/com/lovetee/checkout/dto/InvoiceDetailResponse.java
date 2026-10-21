@@ -29,6 +29,8 @@ public class InvoiceDetailResponse {
     private BigDecimal shippingFee;
     private BigDecimal grandTotal;
     private String paymentMethod;
+    /** Part paid from Ví LoveTee (0 when none); paymentMethod is then the method of the rest, or "wallet". */
+    private BigDecimal walletAmount;
     /** Online orders, from the shipping step. */
     private String carrierName;
     private String trackingCode;

@@ -3,6 +3,7 @@ package com.lovetee.custom.service;
 import com.lovetee.checkout.dto.CustomRequestInvoiceDraft;
 import com.lovetee.checkout.dto.InvoiceTotals;
 import com.lovetee.checkout.entity.Invoice;
+import com.lovetee.checkout.service.InvoiceWalletPayments;
 import com.lovetee.checkout.service.CheckoutService;
 import com.lovetee.checkout.service.InvoiceService;
 import com.lovetee.myaccount.service.MyAddressService;
@@ -100,8 +101,9 @@ public class CustomInvoiceService {
                 .filter(found -> Objects.equals(found.getCustomerId(), user.customerId()))
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy yêu cầu custom"));
         ensureCanOrder(request);
-        if (body.getPaymentMethod() != null && !COD.equals(body.getPaymentMethod())) {
-            throw new BadRequestException("Đơn áo custom chỉ hỗ trợ thanh toán khi nhận hàng (COD)");
+        if (body.getPaymentMethod() != null && !COD.equals(body.getPaymentMethod())
+                && !InvoiceWalletPayments.WALLET.equals(body.getPaymentMethod())) {
+            throw new BadRequestException("Đơn áo custom thanh toán khi nhận hàng (COD), có thể trả trước một phần hoặc toàn bộ bằng Ví LoveTee");
         }
 
         List<CustomRequestInvoiceDraft.Line> lines = sortedItems(request).stream()
@@ -128,7 +130,8 @@ public class CustomInvoiceService {
                 .receiverName(body.getReceiverName())
                 .receiverPhone(body.getReceiverPhone())
                 .receiverFullAddress(body.getReceiverFullAddress())
-                .paymentMethod(COD)
+                .paymentMethod(InvoiceWalletPayments.WALLET.equals(body.getPaymentMethod()) ? InvoiceWalletPayments.WALLET : COD)
+                .walletAmount(body.getWalletAmount())
                 .note(body.getNote() == null || body.getNote().isBlank() ? null : body.getNote().trim())
                 .customizationFee(request.getExtraFee())
                 .voucherCodes(voucherCodes(body.getVoucherCode()))

@@ -18,8 +18,11 @@ const SearchableSelect = ({
   const boxRef = useRef(null);
   const listRef = useRef(null);
   const selected = options.find((option) => option.value === value);
+  // options whose label matches come before those that only match in the hint ("vietcom" → Vietcombank first)
   const filtered = useMemo(() => (keyword.trim()
-    ? options.filter((option) => matchesKeyword(keyword, option.label, option.hint)) : options), [keyword, options]);
+    ? [...options.filter((option) => matchesKeyword(keyword, option.label)),
+      ...options.filter((option) => !matchesKeyword(keyword, option.label) && matchesKeyword(keyword, option.hint))]
+    : options), [keyword, options]);
 
   useEffect(() => {
     if (!open) return undefined;

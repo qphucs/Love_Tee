@@ -36,6 +36,22 @@ public class StoreSettings {
     @Column(name = "receipt_footer", length = 255)
     private String receiptFooter;
 
+    /**
+     * Bank account that receives Ví LoveTee top-ups (the account linked with the payment provider, e.g. SePay).
+     * All four empty = top-ups not open yet.
+     */
+    @Column(name = "bank_code", length = 20)
+    private String bankCode;
+
+    @Column(name = "bank_name", length = 100)
+    private String bankName;
+
+    @Column(name = "bank_account_number", length = 19)
+    private String bankAccountNumber;
+
+    @Column(name = "bank_account_holder", length = 100)
+    private String bankAccountHolder;
+
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 

@@ -21,4 +21,15 @@ public class InvoiceStatusUpdateRequest {
 
     @Size(max = 100, message = "Mã vận đơn tối đa 100 ký tự")
     private String trackingCode;
+
+    /**
+     * Refund (admin): wallet = "Hoàn vào ví", bank_transfer = "Chuyển khoản" to refundBankAccountId (a verified account
+     * of the customer) with the bank's refundTransferReference. The part paid from the wallet always returns to it.
+     */
+    private String refundMethod;
+
+    private Integer refundBankAccountId;
+
+    @Size(max = 100, message = "Mã giao dịch hoàn tiền tối đa 100 ký tự")
+    private String refundTransferReference;
 }

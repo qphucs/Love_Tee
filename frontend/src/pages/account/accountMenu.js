@@ -1,5 +1,5 @@
 import {
-  Bell, Gift, Heart, KeyRound, LayoutDashboard, Landmark, MapPin, Package, Paintbrush, UserRound, Wallet,
+  BarChart3, Bell, Gift, Heart, KeyRound, LayoutDashboard, Landmark, MapPin, Package, Paintbrush, UserRound, Wallet,
 } from 'lucide-react';
 
 /**
@@ -19,8 +19,9 @@ export const ACCOUNT_MENU = [
   {
     group: 'Ví & ngân hàng',
     items: [
-      { key: 'wallet', label: 'Ví LoveTee', to: '/me/wallet', icon: Wallet, soon: true },
-      { key: 'bank', label: 'Tài khoản ngân hàng', to: '/me/bank-accounts', icon: Landmark, soon: true },
+      { key: 'wallet', label: 'Ví LoveTee', to: '/me/wallet', icon: Wallet },
+      { key: 'bank', label: 'Tài khoản ngân hàng', to: '/me/bank-accounts', icon: Landmark },
+      { key: 'spending', label: 'Thống kê chi tiêu', to: '/me/spending', icon: BarChart3 },
     ],
   },
   {

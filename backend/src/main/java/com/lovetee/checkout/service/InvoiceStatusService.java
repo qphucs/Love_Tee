@@ -10,6 +10,7 @@ import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ConflictException;
 import com.lovetee.common.exception.ForbiddenException;
 import com.lovetee.common.exception.ResourceNotFoundException;
+import com.lovetee.common.util.MoneyFormat;
 import com.lovetee.customer.repository.CustomerProfileRepository;
 import com.lovetee.notification.entity.NotificationRefType;
 import com.lovetee.notification.entity.NotificationType;
@@ -47,10 +48,19 @@ public class InvoiceStatusService {
     private final CustomerProfileRepository customerProfileRepository;
     private final NotificationService notificationService;
     private final VoucherService voucherService;
+    private final InvoiceWalletPayments walletPayments;
     private final Clock clock;
 
-    /** A status change asked by the shop. carrierName / trackingCode are required to move an online order to shipping. */
-    public record ShopChange(String targetCode, String note, String carrierName, String trackingCode) {
+    /**
+     * A status change asked by the shop. carrierName / trackingCode are required to move an online order to shipping;
+     * refund says how the admin gives the money of a refunded invoice back.
+     */
+    public record ShopChange(String targetCode, String note, String carrierName, String trackingCode,
+                             InvoiceWalletPayments.RefundInstruction refund) {
+
+        public ShopChange(String targetCode, String note, String carrierName, String trackingCode) {
+            this(targetCode, note, carrierName, trackingCode, null);
+        }
     }
 
     /**
@@ -76,7 +86,7 @@ public class InvoiceStatusService {
             locked.setCarrierName(truncate(change.carrierName().trim(), 100));
             locked.setTrackingCode(truncate(change.trackingCode().trim(), 100));
         }
-        return applyChange(locked, current, target, change.note(), actorAccountId);
+        return applyChange(locked, current, target, change.note(), actorAccountId, change.refund());
     }
 
     /** The invoice row locked until the transaction ends (404 when it does not exist). */
@@ -95,7 +105,7 @@ public class InvoiceStatusService {
             throw new ConflictException("Đơn hàng đang ở trạng thái \"" + current.getLabel() + "\", không thể hủy");
         }
         String note = isBlank(reason) ? null : "Khách hủy: " + reason.trim();
-        return applyChange(invoice, current, InvoiceStatus.CANCELLED, note, actorAccountId);
+        return applyChange(invoice, current, InvoiceStatus.CANCELLED, note, actorAccountId, null);
     }
 
     /** First history row of a new invoice: NULL → its first status. */
@@ -111,7 +121,7 @@ public class InvoiceStatusService {
     }
 
     private Invoice applyChange(Invoice invoice, InvoiceStatus current, InvoiceStatus target, String note,
-                                Integer actorAccountId) {
+                                Integer actorAccountId, InvoiceWalletPayments.RefundInstruction refundInstruction) {
         if (target == InvoiceStatus.CANCELLED && isBlank(note)) {
             throw new BadRequestException("Vui lòng nhập lý do hủy hóa đơn");
         }
@@ -130,9 +140,22 @@ public class InvoiceStatusService {
                 invoice.setShippingStatus("delivered");
                 settleCashOnDelivery(invoice);
             }
-            // vouchers of a cancelled invoice go back to their owners when still valid (or are freed for public codes)
-            case CANCELLED -> voucherService.releaseVouchersOfInvoice(invoice.getInvoiceId().intValue());
-            case REFUNDED -> refund(invoice);
+            case CANCELLED -> {
+                // vouchers of a cancelled invoice go back to their owners when still valid (or are freed for public codes)
+                voucherService.releaseVouchersOfInvoice(invoice.getInvoiceId().intValue());
+                // the part paid from Ví LoveTee goes back to the wallet
+                BigDecimal reversed = walletPayments.reverseOnCancel(invoice, actorAccountId);
+                if (reversed.signum() > 0) {
+                    note = note.trim() + " (đã hoàn " + MoneyFormat.vnd(reversed) + " vào Ví LoveTee)";
+                }
+            }
+            case REFUNDED -> {
+                String given = walletPayments.refund(invoice, refundInstruction, actorAccountId);
+                refund(invoice);
+                if (given != null) {
+                    note = note.trim() + " – " + given;
+                }
+            }
             default -> {
             }
         }

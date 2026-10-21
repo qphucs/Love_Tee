@@ -29,6 +29,10 @@ public final class ApiDocGroups {
     public static final String CART_DESC = "Giỏ hàng, xem trước đơn, đặt đơn online, đơn của tôi.";
     public static final String WALLET = "Voucher của khách";
     public static final String WALLET_DESC = "Ví voucher (của mình và của cặp đôi) và kiểm tra mã.";
+    public static final String LOVETEE_WALLET = "Ví LoveTee";
+    public static final String LOVETEE_WALLET_DESC = "Ví tiền của khách: nạp bằng chuyển khoản (mã LTNAP, cổng thanh toán báo qua webhook; chế độ demo sẵn sàng thay bằng SePay), "
+            + "rút về tài khoản ngân hàng đã xác minh của chính mình (LTRUT), thanh toán một phần / toàn bộ đơn online, lịch sử, thống kê chi tiêu. "
+            + "Số tài khoản ngân hàng chỉ hiện ****6789.";
     public static final String COUPLE = "Cặp đôi & Love Day";
     public static final String COUPLE_DESC = "Mời ghép đôi, đếm ngày yêu, cột mốc và nhận quà.";
     public static final String CUSTOM = "Áo custom";
@@ -57,6 +61,8 @@ public final class ApiDocGroups {
     public static final String ADMIN_LOVE_DESC = "Cột mốc ngày yêu (mã CM001), cặp đôi và quà cần trao.";
     public static final String ADMIN_CUSTOM = "Yêu cầu custom & bảng phí";
     public static final String ADMIN_CUSTOM_DESC = "Duyệt yêu cầu in áo custom và chỉnh bảng phí.";
+    public static final String ADMIN_WALLET = "Ví & giao dịch";
+    public static final String ADMIN_WALLET_DESC = "Duyệt / chuyển / từ chối yêu cầu rút tiền, theo dõi lệnh nạp (sai số tiền, chuyển sau hạn), ví và tài khoản ngân hàng của khách, điều chỉnh số dư có lý do.";
     public static final String ADMIN_MISC = "Tổng quan & tải ảnh";
     public static final String ADMIN_MISC_DESC = "Số liệu tổng quan và tải ảnh lên (danh mục, sản phẩm).";
 
@@ -66,6 +72,7 @@ public final class ApiDocGroups {
             new Group(CATALOG, CATALOG_DESC, "shop"),
             new Group(CART, CART_DESC, "shop"),
             new Group(WALLET, WALLET_DESC, "shop"),
+            new Group(LOVETEE_WALLET, LOVETEE_WALLET_DESC, "shop"),
             new Group(COUPLE, COUPLE_DESC, "shop"),
             new Group(CUSTOM, CUSTOM_DESC, "shop"),
             new Group(NOTIFY, NOTIFY_DESC, "shop"),
@@ -80,6 +87,7 @@ public final class ApiDocGroups {
             new Group(ADMIN_VOUCHER, ADMIN_VOUCHER_DESC, "admin"),
             new Group(ADMIN_LOVE, ADMIN_LOVE_DESC, "admin"),
             new Group(ADMIN_CUSTOM, ADMIN_CUSTOM_DESC, "admin"),
+            new Group(ADMIN_WALLET, ADMIN_WALLET_DESC, "admin"),
             new Group(ADMIN_MISC, ADMIN_MISC_DESC, "admin"));
 
     private ApiDocGroups() {

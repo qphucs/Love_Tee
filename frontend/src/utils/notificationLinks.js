@@ -1,5 +1,5 @@
 import {
-  Bell, CheckCircle2, Paintbrush, PencilLine, Printer, Receipt, RotateCcw, Timer, XCircle, Gift,
+  Bell, CheckCircle2, Paintbrush, PencilLine, Printer, Receipt, RotateCcw, Timer, XCircle, Gift, Wallet,
 } from 'lucide-react';
 
 /** Icon and colour per notification type. */
@@ -16,6 +16,7 @@ export const NOTIFICATION_STYLE = {
   invoice_status: { icon: Receipt, className: 'bg-sky-100 text-sky-600' },
   milestone_reward: { icon: Gift, className: 'bg-pink-100 text-pink-600' },
   system: { icon: Bell, className: 'bg-gray-100 text-gray-600' },
+  wallet: { icon: Wallet, className: 'bg-rose-100 text-rose-600' },
 };
 
 /** Page opened when a notification is clicked (rule 3.8), depending on the area of the viewer. */
@@ -29,6 +30,11 @@ export function notificationLink(notification, isAdmin) {
         return isAdmin ? `/admin/invoices?id=${id}` : `/orders/${id}`;
       case 'customer_voucher':
         return isAdmin ? null : '/me/vouchers';
+      // Ví LoveTee (the admin page "Ví & giao dịch" comes with the admin part of the wallet)
+      case 'wallet_topup':
+        return isAdmin ? null : `/me/wallet/topups/${id}`;
+      case 'wallet_withdrawal':
+        return isAdmin ? null : '/me/wallet/history?tab=withdrawals';
       default:
         break;
     }
@@ -37,5 +43,6 @@ export function notificationLink(notification, isAdmin) {
   if (notification.type === 'milestone_reward' || notification.type === 'system') {
     return isAdmin ? '/admin/milestones?tab=couples' : '/loveday';
   }
+  if (notification.type === 'wallet' && !isAdmin) return '/me/wallet';
   return null;
 }

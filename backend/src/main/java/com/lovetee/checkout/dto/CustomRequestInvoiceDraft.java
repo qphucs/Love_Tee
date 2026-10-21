@@ -20,6 +20,7 @@ public record CustomRequestInvoiceDraft(
         String receiverPhone,
         String receiverFullAddress,
         String paymentMethod,
+        BigDecimal walletAmount,
         String note,
         BigDecimal customizationFee,
         List<String> voucherCodes,

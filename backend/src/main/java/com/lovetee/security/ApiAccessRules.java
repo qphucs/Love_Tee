@@ -50,6 +50,9 @@ public final class ApiAccessRules {
                     "/api/v2/categories/**",
                     "/api/v2/milestones",
                     "/api/v2/store-info"), Access.PUBLIC),
+            new Rule(HttpMethod.GET, List.of("/api/v1/banks"), Access.PUBLIC),
+            // Payment provider webhooks: no login, every call is verified by the provider's gateway (401 otherwise)
+            new Rule(HttpMethod.POST, List.of("/api/v1/payments/webhook/*"), Access.PUBLIC),
             // Uploaded images and previews: random UUID names; uploading itself requires login
             new Rule(HttpMethod.GET, List.of("/uploads/**"), Access.PUBLIC),
 

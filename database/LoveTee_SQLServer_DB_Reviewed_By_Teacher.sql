@@ -50,6 +50,13 @@
 --   ward_name), label, label_name, soft delete (is_active), updated_at, at most one active default per customer.
 --   Upgrade a v6 database with database/migrations/007_my_account.sql.
 --
+-- v8 (Ví LoveTee, demo mode ready for SePay):
+--   customer_profiles.wallet_balance, wallet_transactions (ledger: wallet_balance = SUM(amount)), customer_bank_accounts,
+--   wallet_topups (LTNAP000001), wallet_withdrawals (LTRUT000001), payment_webhook_events (each provider transaction once),
+--   payment method 'wallet', notification type 'wallet' + ref types wallet_topup / wallet_withdrawal, store_settings
+--   bank_code / bank_name / bank_account_number / bank_account_holder (account receiving top-ups, linked to SePay later).
+--   Upgrade a v7 database with database/migrations/008_wallet.sql.
+--
 -- Note:
 --   This script creates a review database to avoid overwriting old work.
 --   After final approval, you can rename CouplesClothingDB_Reviewed
@@ -113,12 +120,15 @@ CREATE TABLE customer_profiles (
     -- v7: profile picture (/uploads/avatars/...) and ID LoveTee (random, never derived from customer_code)
     avatar_url VARCHAR(500) NULL,
     love_id VARCHAR(12) NULL,
+    -- v8: changed only by WalletService, with a wallet_transactions row
+    wallet_balance DECIMAL(15,2) NOT NULL CONSTRAINT DF_customer_profiles_wallet_balance DEFAULT 0,
 
     CONSTRAINT FK_customer_profiles_accounts
         FOREIGN KEY (account_id) REFERENCES accounts(account_id),
     CONSTRAINT CK_customer_profiles_gender CHECK (gender IS NULL OR gender IN ('male', 'female', 'other')),
     CONSTRAINT CK_customer_profiles_status CHECK (status IN ('active', 'blocked', 'deleted')),
     CONSTRAINT CK_customer_profiles_points CHECK (total_points >= 0),
+    CONSTRAINT CK_customer_profiles_wallet_balance CHECK (wallet_balance >= 0),
     CONSTRAINT CK_customer_profiles_love_id
         CHECK (love_id IS NULL OR love_id LIKE 'LT-[2-9A-HJKMNP-Z][2-9A-HJKMNP-Z][2-9A-HJKMNP-Z][2-9A-HJKMNP-Z][2-9A-HJKMNP-Z][2-9A-HJKMNP-Z]')
 );
@@ -193,6 +203,11 @@ CREATE TABLE store_settings (
     receipt_footer NVARCHAR(255) NULL,
     updated_at DATETIME2 NOT NULL CONSTRAINT DF_store_settings_updated_at DEFAULT GETDATE(),
     updated_by_account_id INT NULL,
+    -- v8: the bank account that receives top-ups ("Tài khoản nhận tiền nạp", the one to link with SePay)
+    bank_code VARCHAR(20) NULL,
+    bank_name NVARCHAR(100) NULL,
+    bank_account_number VARCHAR(19) NULL,
+    bank_account_holder VARCHAR(100) NULL,
 
     CONSTRAINT PK_store_settings PRIMARY KEY (store_settings_id),
     CONSTRAINT CK_store_settings_single CHECK (store_settings_id = 1),
@@ -818,7 +833,7 @@ CREATE TABLE payment_transactions (
     CONSTRAINT FK_payment_transactions_invoices
         FOREIGN KEY (invoice_id) REFERENCES invoices(invoice_id) ON DELETE CASCADE,
     CONSTRAINT CK_payment_transactions_method CHECK (
-        payment_method IN ('cod', 'cash', 'bank_transfer', 'vnpay', 'momo', 'card_pos')
+        payment_method IN ('cod', 'cash', 'bank_transfer', 'vnpay', 'momo', 'card_pos', 'wallet')
     ),
     CONSTRAINT CK_payment_transactions_status CHECK (status IN ('pending', 'success', 'failed', 'refunded')),
     CONSTRAINT CK_payment_transactions_amount CHECK (
@@ -944,10 +959,10 @@ CREATE TABLE notifications (
     CONSTRAINT CK_notifications_type CHECK (type IN (
         'custom_submitted', 'custom_resubmitted', 'custom_approved', 'custom_revision_required',
         'custom_rejected', 'custom_printing', 'custom_completed', 'custom_expired', 'custom_cancelled',
-        'invoice_status', 'milestone_reward', 'system'
+        'invoice_status', 'milestone_reward', 'system', 'wallet'
     )),
     CONSTRAINT CK_notifications_ref_type CHECK (
-        ref_type IS NULL OR ref_type IN ('custom_request', 'invoice', 'customer_voucher')
+        ref_type IS NULL OR ref_type IN ('custom_request', 'invoice', 'customer_voucher', 'wallet_topup', 'wallet_withdrawal')
     )
 );
 
@@ -1011,6 +1026,121 @@ CREATE TABLE reviews (
     CONSTRAINT CK_reviews_rating CHECK (rating BETWEEN 1 AND 5),
     CONSTRAINT UQ_reviews_customer_invoice_product UNIQUE (customer_id, invoice_id, product_id)
 );
+
+-- =====================================================================
+-- v8: Ví LoveTee
+-- =====================================================================
+
+CREATE TABLE wallet_transactions (
+    wallet_transaction_id INT IDENTITY(1,1) CONSTRAINT PK_wallet_transactions PRIMARY KEY,
+    customer_id INT NOT NULL,
+    type VARCHAR(30) NOT NULL,
+    amount DECIMAL(15,2) NOT NULL,          -- signed: + into the wallet, - out of it
+    balance_after DECIMAL(15,2) NOT NULL,
+    reference_type VARCHAR(20) NULL,
+    reference_id INT NULL,
+    note NVARCHAR(255) NULL,
+    created_by_account_id INT NULL,
+    created_at DATETIME2(0) NOT NULL CONSTRAINT DF_wallet_transactions_created_at DEFAULT SYSDATETIME(),
+    CONSTRAINT FK_wallet_transactions_customers FOREIGN KEY (customer_id) REFERENCES customer_profiles(customer_id),
+    CONSTRAINT FK_wallet_transactions_accounts FOREIGN KEY (created_by_account_id) REFERENCES accounts(account_id),
+    CONSTRAINT CK_wallet_transactions_type CHECK (type IN ('topup', 'withdraw', 'withdraw_reversal', 'payment_out',
+        'payment_reversal', 'refund_in', 'admin_adjust')),
+    CONSTRAINT CK_wallet_transactions_reference CHECK (reference_type IS NULL OR reference_type IN ('invoice', 'topup', 'withdrawal', 'adjust')),
+    CONSTRAINT CK_wallet_transactions_amount CHECK (amount <> 0 AND balance_after >= 0)
+);
+CREATE INDEX IX_wallet_transactions_customer ON wallet_transactions(customer_id, created_at);
+CREATE INDEX IX_wallet_transactions_reference ON wallet_transactions(reference_type, reference_id);
+
+CREATE TABLE customer_bank_accounts (
+    bank_account_id INT IDENTITY(1,1) CONSTRAINT PK_customer_bank_accounts PRIMARY KEY,
+    customer_id INT NOT NULL,
+    bank_code VARCHAR(20) NOT NULL,
+    bank_name NVARCHAR(100) NOT NULL,
+    account_number VARCHAR(19) NOT NULL,
+    account_holder VARCHAR(100) NOT NULL,   -- IN HOA KHÔNG DẤU, as printed by the bank
+    is_default BIT NOT NULL CONSTRAINT DF_customer_bank_accounts_is_default DEFAULT 0,
+    status VARCHAR(30) NOT NULL CONSTRAINT DF_customer_bank_accounts_status DEFAULT 'pending_verification',
+    is_active BIT NOT NULL CONSTRAINT DF_customer_bank_accounts_is_active DEFAULT 1,
+    verified_at DATETIME2(0) NULL,
+    created_at DATETIME2(0) NOT NULL CONSTRAINT DF_customer_bank_accounts_created_at DEFAULT SYSDATETIME(),
+    updated_at DATETIME2(0) NOT NULL CONSTRAINT DF_customer_bank_accounts_updated_at DEFAULT SYSDATETIME(),
+    CONSTRAINT FK_customer_bank_accounts_customers FOREIGN KEY (customer_id) REFERENCES customer_profiles(customer_id),
+    CONSTRAINT CK_customer_bank_accounts_status CHECK (status IN ('pending_verification', 'verified', 'rejected')),
+    CONSTRAINT CK_customer_bank_accounts_number CHECK (LEN(account_number) BETWEEN 6 AND 19 AND account_number NOT LIKE '%[^0-9]%')
+);
+CREATE UNIQUE INDEX UX_customer_bank_accounts_number ON customer_bank_accounts(customer_id, bank_code, account_number) WHERE is_active = 1;
+CREATE UNIQUE INDEX UX_customer_bank_accounts_default ON customer_bank_accounts(customer_id) WHERE is_default = 1 AND is_active = 1;
+
+CREATE TABLE wallet_topups (
+    topup_id INT IDENTITY(1,1) CONSTRAINT PK_wallet_topups PRIMARY KEY,
+    topup_code AS ('LTNAP' + RIGHT('000000' + CAST(topup_id AS VARCHAR(10)), 6)) PERSISTED,
+    customer_id INT NOT NULL,
+    amount DECIMAL(15,2) NOT NULL,
+    status VARCHAR(20) NOT NULL CONSTRAINT DF_wallet_topups_status DEFAULT 'pending',
+    provider VARCHAR(20) NOT NULL,
+    provider_transaction_id VARCHAR(100) NULL,
+    received_amount DECIMAL(15,2) NULL,
+    late_payment BIT NOT NULL CONSTRAINT DF_wallet_topups_late_payment DEFAULT 0,
+    admin_note NVARCHAR(255) NULL,
+    processed_by_account_id INT NULL,
+    expires_at DATETIME2(0) NOT NULL,
+    completed_at DATETIME2(0) NULL,
+    created_at DATETIME2(0) NOT NULL CONSTRAINT DF_wallet_topups_created_at DEFAULT SYSDATETIME(),
+    CONSTRAINT FK_wallet_topups_customers FOREIGN KEY (customer_id) REFERENCES customer_profiles(customer_id),
+    CONSTRAINT FK_wallet_topups_accounts FOREIGN KEY (processed_by_account_id) REFERENCES accounts(account_id),
+    CONSTRAINT CK_wallet_topups_status CHECK (status IN ('pending', 'completed', 'expired', 'cancelled', 'mismatch')),
+    CONSTRAINT CK_wallet_topups_amount CHECK (amount > 0 AND (received_amount IS NULL OR received_amount > 0))
+);
+CREATE UNIQUE INDEX UX_wallet_topups_code ON wallet_topups(topup_code);
+CREATE UNIQUE INDEX UX_wallet_topups_provider_transaction ON wallet_topups(provider, provider_transaction_id)
+    WHERE provider_transaction_id IS NOT NULL;
+CREATE INDEX IX_wallet_topups_customer ON wallet_topups(customer_id, created_at);
+CREATE INDEX IX_wallet_topups_status ON wallet_topups(status, expires_at);
+
+CREATE TABLE wallet_withdrawals (
+    withdrawal_id INT IDENTITY(1,1) CONSTRAINT PK_wallet_withdrawals PRIMARY KEY,
+    withdrawal_code AS ('LTRUT' + RIGHT('000000' + CAST(withdrawal_id AS VARCHAR(10)), 6)) PERSISTED,
+    customer_id INT NOT NULL,
+    bank_account_id INT NOT NULL,
+    bank_code VARCHAR(20) NOT NULL,             -- snapshots: a later change of the bank account does not touch it
+    bank_name NVARCHAR(100) NOT NULL,
+    account_number VARCHAR(19) NOT NULL,
+    account_holder VARCHAR(100) NOT NULL,
+    amount DECIMAL(15,2) NOT NULL,
+    fee DECIMAL(15,2) NOT NULL CONSTRAINT DF_wallet_withdrawals_fee DEFAULT 0,
+    status VARCHAR(20) NOT NULL CONSTRAINT DF_wallet_withdrawals_status DEFAULT 'pending',
+    reject_reason NVARCHAR(255) NULL,
+    transfer_reference VARCHAR(100) NULL,
+    processed_by_account_id INT NULL,
+    processed_at DATETIME2(0) NULL,
+    created_at DATETIME2(0) NOT NULL CONSTRAINT DF_wallet_withdrawals_created_at DEFAULT SYSDATETIME(),
+    updated_at DATETIME2(0) NOT NULL CONSTRAINT DF_wallet_withdrawals_updated_at DEFAULT SYSDATETIME(),
+    CONSTRAINT FK_wallet_withdrawals_customers FOREIGN KEY (customer_id) REFERENCES customer_profiles(customer_id),
+    CONSTRAINT FK_wallet_withdrawals_bank_accounts FOREIGN KEY (bank_account_id) REFERENCES customer_bank_accounts(bank_account_id),
+    CONSTRAINT FK_wallet_withdrawals_accounts FOREIGN KEY (processed_by_account_id) REFERENCES accounts(account_id),
+    CONSTRAINT CK_wallet_withdrawals_status CHECK (status IN ('pending', 'approved', 'completed', 'rejected', 'cancelled')),
+    CONSTRAINT CK_wallet_withdrawals_amount CHECK (amount > 0 AND fee >= 0)
+);
+CREATE UNIQUE INDEX UX_wallet_withdrawals_code ON wallet_withdrawals(withdrawal_code);
+CREATE INDEX IX_wallet_withdrawals_customer ON wallet_withdrawals(customer_id, created_at);
+CREATE INDEX IX_wallet_withdrawals_status ON wallet_withdrawals(status, created_at);
+
+CREATE TABLE payment_webhook_events (
+    event_id INT IDENTITY(1,1) CONSTRAINT PK_payment_webhook_events PRIMARY KEY,
+    provider VARCHAR(20) NOT NULL,
+    provider_transaction_id VARCHAR(100) NOT NULL,
+    amount DECIMAL(15,2) NOT NULL,
+    content NVARCHAR(500) NULL,
+    receiving_account VARCHAR(30) NULL,
+    transaction_time DATETIME2(0) NULL,
+    result VARCHAR(20) NOT NULL,                -- matched | mismatch | late | unmatched
+    topup_id INT NULL,
+    received_at DATETIME2(0) NOT NULL CONSTRAINT DF_payment_webhook_events_received_at DEFAULT SYSDATETIME(),
+    CONSTRAINT FK_payment_webhook_events_topups FOREIGN KEY (topup_id) REFERENCES wallet_topups(topup_id),
+    CONSTRAINT CK_payment_webhook_events_result CHECK (result IN ('matched', 'mismatch', 'late', 'unmatched'))
+);
+CREATE UNIQUE INDEX UX_payment_webhook_events_transaction ON payment_webhook_events(provider, provider_transaction_id);
 
 -- =====================================================================
 -- IMPORTANT BUSINESS RULES FOR APPLICATION LAYER

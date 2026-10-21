@@ -46,7 +46,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /**
  * The admin API documentation (/api/v1/admin/api-docs) must stay complete and true:
- * every handler under /api is documented with a Vietnamese summary, one of the 19 groups and x-roles, and x-roles is
+ * every handler under /api is documented with a Vietnamese summary, one of the groups of ApiDocGroups and x-roles, and x-roles is
  * what SecurityConfig really does. Runs every real controller with the real SecurityConfig; services are mocks.
  * A new endpoint without @Operation (or with a summary that is not Vietnamese) makes this test fail.
  */
@@ -248,7 +248,8 @@ class ApiDocumentationTest {
     @Test
     void theAdminShopsAndSellsWhileStaffCannotShop() throws Exception {
         for (String shopping : List.of("GET /api/v1/cart", "POST /api/v1/cart/items", "POST /api/v1/invoices",
-                "GET /api/v2/cart", "POST /api/v1/couples")) {
+                "GET /api/v2/cart", "POST /api/v1/couples", "GET /api/v1/me/wallet", "POST /api/v1/me/wallet/topups",
+                "POST /api/v1/me/wallet/withdrawals", "GET /api/v1/me/bank-accounts", "GET /api/v1/me/spending")) {
             String[] call = shopping.split(" ");
             assertThat(status(call[0], call[1], "STAFF")).as(shopping + " as staff").isEqualTo(403);
             assertThat(status(call[0], call[1], "ADMIN")).as(shopping + " as admin").isNotIn(401, 403);
@@ -262,6 +263,10 @@ class ApiDocumentationTest {
         }
         assertThat(status("GET", "/api/v1/store-info", null)).isNotIn(401, 403);
         assertThat(status("PUT", "/api/v1/admin/store-settings", "STAFF")).isEqualTo(403);
+        // wallet administration is admin only; the payment webhook needs no login (the gateway verifies every call)
+        assertThat(status("GET", "/api/v1/admin/wallet/withdrawals", "STAFF")).isEqualTo(403);
+        assertThat(status("POST", "/api/v1/payments/webhook/demo", null)).isNotIn(401, 403);
+        assertThat(status("GET", "/api/v1/banks", null)).isNotIn(401, 403);
     }
 
     private int status(String method, String url, String role) throws Exception {

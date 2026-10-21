@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>LoveTee / CouplesClothing — Sơ Đồ Cơ Sở Dữ Liệu ERD Tương Tác (37 Bảng)</title>
+  <title>LoveTee / CouplesClothing — Sơ Đồ Cơ Sở Dữ Liệu ERD Tương Tác (42 Bảng)</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <style>
     :root {
@@ -31,6 +31,7 @@
       --cluster-promo: #f59e0b;
       --cluster-sales: #06b6d4;
       --cluster-after_sales: #ef4444;
+      --cluster-wallet: #e11d48;
 
       --line-stroke: rgba(56, 189, 248, 0.45);
       --line-active: #00f0ff;
@@ -111,6 +112,7 @@
     .cluster-promo { background: var(--cluster-promo); }
     .cluster-sales { background: var(--cluster-sales); }
     .cluster-after_sales { background: var(--cluster-after_sales); }
+    .cluster-wallet { background: var(--cluster-wallet); }
 
     .table-columns { max-height: none; overflow: visible; font-size: 11px; font-family: monospace; padding: 2px 0; }
     .table-column-row { display: grid; grid-template-columns: 28px 1fr 95px; align-items: center; padding: 4px 8px; border-bottom: 1px solid var(--border-color); gap: 6px; width: 100%; }
@@ -199,6 +201,7 @@
     <div class="pill-item" onclick="setCluster('PROMO', event)"><span class="pill-dot" style="background: var(--cluster-promo);"></span><span>Khuyến Mãi & Cột Mốc (4)</span></div>
     <div class="pill-item" onclick="setCluster('SALES', event)"><span class="pill-dot" style="background: var(--cluster-sales);"></span><span>Hóa Đơn & Thanh Toán (6)</span></div>
     <div class="pill-item" onclick="setCluster('AFTER_SALES', event)"><span class="pill-dot" style="background: var(--cluster-after_sales);"></span><span>Đổi Trả & Đánh Giá (3)</span></div>
+    <div class="pill-item" onclick="setCluster('WALLET', event)"><span class="pill-dot" style="background: var(--cluster-wallet);"></span><span>Ví LoveTee (5)</span></div>
   </nav>
 
   <!-- VIEWPORT -->
@@ -326,7 +329,8 @@
             { "name": "updated_at", "type": "DATETIME2", "notNull": true },
             { "name": "deleted_at", "type": "DATETIME2" },
             { "name": "avatar_url", "type": "VARCHAR(500)" },
-            { "name": "love_id", "type": "VARCHAR(12)", "uq": true }
+            { "name": "love_id", "type": "VARCHAR(12)", "uq": true },
+            { "name": "wallet_balance", "type": "DECIMAL(15,2)", "notNull": true, "default": "0" }
           ],
           "uiLocation": "Tài khoản của tôi > Hồ sơ (email, SĐT che bớt; ảnh đại diện; ID LoveTee để mời ghép đôi)"
         },
@@ -427,9 +431,13 @@
             { "name": "address", "type": "NVARCHAR(500)" },
             { "name": "receipt_footer", "type": "NVARCHAR(255)" },
             { "name": "updated_at", "type": "DATETIME2", "notNull": true },
-            { "name": "updated_by_account_id", "type": "INT", "fk": "accounts.account_id" }
+            { "name": "updated_by_account_id", "type": "INT", "fk": "accounts.account_id" },
+            { "name": "bank_code", "type": "VARCHAR(20)" },
+            { "name": "bank_name", "type": "NVARCHAR(100)" },
+            { "name": "bank_account_number", "type": "VARCHAR(19)" },
+            { "name": "bank_account_holder", "type": "VARCHAR(100)" }
           ],
-          "uiLocation": "Admin: Cài đặt > Thông tin cửa hàng"
+          "uiLocation": "Admin: Cài đặt > Thông tin cửa hàng (kèm Tài khoản nhận tiền nạp ví, liên kết SePay)"
         },
         {
           "name": "staff_profiles",
@@ -931,6 +939,114 @@
 
         // ---------------- AFTER SALES (RETURNS & REVIEWS) CLUSTER ----------------
         {
+          "name": "wallet_transactions",
+          "cluster": "WALLET",
+          "x": 5050, "y": 100,
+          "desc": "Sổ cái của Ví LoveTee: mỗi lần số dư đổi là một dòng (số tiền có dấu và số dư sau giao dịch).<br><br><b>Luồng hoạt động:</b> Chỉ WalletService ghi, khoá dòng customer_profiles, không cho số dư âm, ghi sổ trong cùng giao dịch với nghiệp vụ (nạp, rút, hoàn rút, trả đơn, hoàn đơn huỷ, shop hoàn tiền, admin điều chỉnh). Kiểm tra: wallet_balance = SUM(amount) (checks/wallet_invariant.sql).",
+          "columns": [
+            { "name": "wallet_transaction_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "customer_id", "type": "INT", "fk": "customer_profiles.customer_id", "notNull": true },
+            { "name": "type", "type": "VARCHAR(30)", "notNull": true },
+            { "name": "amount", "type": "DECIMAL(15,2)", "notNull": true },
+            { "name": "balance_after", "type": "DECIMAL(15,2)", "notNull": true },
+            { "name": "reference_type", "type": "VARCHAR(20)" },
+            { "name": "reference_id", "type": "INT" },
+            { "name": "note", "type": "NVARCHAR(255)" },
+            { "name": "created_by_account_id", "type": "INT", "fk": "accounts.account_id" },
+            { "name": "created_at", "type": "DATETIME2(0)", "notNull": true }
+          ],
+          "uiLocation": "Tài khoản của tôi > Ví LoveTee > Lịch sử ví"
+        },
+        {
+          "name": "wallet_topups",
+          "cluster": "WALLET",
+          "x": 5050, "y": 520,
+          "desc": "Lệnh nạp tiền LTNAP000123 (30 phút).<br><br><b>Luồng hoạt động:</b> Khách chọn số tiền, chuyển khoản tới tài khoản của shop với nội dung = mã lệnh; cổng thanh toán (demo / SePay) báo qua webhook, đúng số tiền thì cộng ví đúng một lần, sai số tiền thì 'mismatch' chờ shop kiểm tra, tiền về sau hạn vẫn cộng nhưng đánh dấu late_payment.",
+          "columns": [
+            { "name": "topup_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "topup_code", "type": "VARCHAR(11)", "uq": true },
+            { "name": "customer_id", "type": "INT", "fk": "customer_profiles.customer_id", "notNull": true },
+            { "name": "amount", "type": "DECIMAL(15,2)", "notNull": true },
+            { "name": "status", "type": "VARCHAR(20)", "notNull": true, "default": "pending" },
+            { "name": "provider", "type": "VARCHAR(20)", "notNull": true },
+            { "name": "provider_transaction_id", "type": "VARCHAR(100)" },
+            { "name": "received_amount", "type": "DECIMAL(15,2)" },
+            { "name": "late_payment", "type": "BIT", "notNull": true, "default": "0" },
+            { "name": "admin_note", "type": "NVARCHAR(255)" },
+            { "name": "processed_by_account_id", "type": "INT", "fk": "accounts.account_id" },
+            { "name": "expires_at", "type": "DATETIME2(0)", "notNull": true },
+            { "name": "completed_at", "type": "DATETIME2(0)" },
+            { "name": "created_at", "type": "DATETIME2(0)", "notNull": true }
+          ],
+          "uiLocation": "Tài khoản của tôi > Ví LoveTee > Nạp tiền"
+        },
+        {
+          "name": "payment_webhook_events",
+          "cluster": "WALLET",
+          "x": 5050, "y": 1000,
+          "desc": "Mọi giao dịch chuyển khoản cổng thanh toán báo về, ghi đúng một lần theo (provider, provider_transaction_id).<br><br><b>Luồng hoạt động:</b> Webhook POST /api/v1/payments/webhook/{provider} phải qua xác thực của cổng (sai → 401); gửi lại cùng mã giao dịch → 200 'duplicate', không cộng ví lần hai.",
+          "columns": [
+            { "name": "event_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "provider", "type": "VARCHAR(20)", "notNull": true },
+            { "name": "provider_transaction_id", "type": "VARCHAR(100)", "notNull": true },
+            { "name": "amount", "type": "DECIMAL(15,2)", "notNull": true },
+            { "name": "content", "type": "NVARCHAR(500)" },
+            { "name": "receiving_account", "type": "VARCHAR(30)" },
+            { "name": "transaction_time", "type": "DATETIME2(0)" },
+            { "name": "result", "type": "VARCHAR(20)", "notNull": true },
+            { "name": "topup_id", "type": "INT", "fk": "wallet_topups.topup_id" },
+            { "name": "received_at", "type": "DATETIME2(0)", "notNull": true }
+          ],
+          "uiLocation": "Admin: Ví & giao dịch > Lệnh nạp (đối soát)"
+        },
+        {
+          "name": "customer_bank_accounts",
+          "cluster": "WALLET",
+          "x": 5500, "y": 100,
+          "desc": "Tài khoản ngân hàng khách liên kết (tối đa 5, đúng 1 mặc định, xoá mềm). Chủ tài khoản IN HOA KHÔNG DẤU, phải trùng họ tên hồ sơ.<br><br><b>Luồng hoạt động:</b> Liên kết / gỡ phải nhập lại mật khẩu; chờ xác minh (BankAccountVerifier; demo: nút giả lập, hoặc admin xác minh); chỉ tài khoản đã xác minh nhận được tiền rút. Khách chỉ thấy ****6789.",
+          "columns": [
+            { "name": "bank_account_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "customer_id", "type": "INT", "fk": "customer_profiles.customer_id", "notNull": true },
+            { "name": "bank_code", "type": "VARCHAR(20)", "notNull": true },
+            { "name": "bank_name", "type": "NVARCHAR(100)", "notNull": true },
+            { "name": "account_number", "type": "VARCHAR(19)", "notNull": true },
+            { "name": "account_holder", "type": "VARCHAR(100)", "notNull": true },
+            { "name": "is_default", "type": "BIT", "notNull": true, "default": "0" },
+            { "name": "status", "type": "VARCHAR(30)", "notNull": true, "default": "pending_verification" },
+            { "name": "is_active", "type": "BIT", "notNull": true, "default": "1" },
+            { "name": "verified_at", "type": "DATETIME2(0)" },
+            { "name": "created_at", "type": "DATETIME2(0)", "notNull": true },
+            { "name": "updated_at", "type": "DATETIME2(0)", "notNull": true }
+          ],
+          "uiLocation": "Tài khoản của tôi > Tài khoản ngân hàng"
+        },
+        {
+          "name": "wallet_withdrawals",
+          "cluster": "WALLET",
+          "x": 5500, "y": 560,
+          "desc": "Yêu cầu rút tiền LTRUT000123 về tài khoản ngân hàng đã xác minh của chính khách (lưu bản chụp ngân hàng / số / chủ TK).<br><br><b>Luồng hoạt động:</b> Nhập lại mật khẩu; tối thiểu 50.000 ₫, tối đa 3 lần và 20.000.000 ₫ mỗi ngày; ví bị trừ ngay. Khách huỷ khi còn chờ duyệt; admin duyệt → chuyển khoản tay → xác nhận với mã giao dịch, hoặc từ chối có lý do (hoàn ví). Ghi người xử lý, báo cho khách.",
+          "columns": [
+            { "name": "withdrawal_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "withdrawal_code", "type": "VARCHAR(11)", "uq": true },
+            { "name": "customer_id", "type": "INT", "fk": "customer_profiles.customer_id", "notNull": true },
+            { "name": "bank_account_id", "type": "INT", "fk": "customer_bank_accounts.bank_account_id", "notNull": true },
+            { "name": "bank_code", "type": "VARCHAR(20)", "notNull": true },
+            { "name": "bank_name", "type": "NVARCHAR(100)", "notNull": true },
+            { "name": "account_number", "type": "VARCHAR(19)", "notNull": true },
+            { "name": "account_holder", "type": "VARCHAR(100)", "notNull": true },
+            { "name": "amount", "type": "DECIMAL(15,2)", "notNull": true },
+            { "name": "fee", "type": "DECIMAL(15,2)", "notNull": true, "default": "0" },
+            { "name": "status", "type": "VARCHAR(20)", "notNull": true, "default": "pending" },
+            { "name": "reject_reason", "type": "NVARCHAR(255)" },
+            { "name": "transfer_reference", "type": "VARCHAR(100)" },
+            { "name": "processed_by_account_id", "type": "INT", "fk": "accounts.account_id" },
+            { "name": "processed_at", "type": "DATETIME2(0)" },
+            { "name": "created_at", "type": "DATETIME2(0)", "notNull": true },
+            { "name": "updated_at", "type": "DATETIME2(0)", "notNull": true }
+          ],
+          "uiLocation": "Tài khoản của tôi > Ví LoveTee > Rút tiền; Admin: Ví & giao dịch"
+        },
+        {
           "name": "invoice_returns",
           "cluster": "AFTER_SALES",
           "x": 4600, "y": 100,
@@ -986,11 +1102,12 @@
     // ==========================================
     const CLUSTER_NAMES = {
       USERS: "Khách Hàng & Users", STAFF: "Nhân Viên & Cửa Hàng", CATALOG: "Sản Phẩm & Danh Mục",
-      CUSTOM: "Yêu Cầu In & Giỏ", PROMO: "Khuyến Mãi & Cột Mốc", SALES: "Hóa Đơn & Thanh Toán", AFTER_SALES: "Đổi Trả & Đánh Giá"
+      CUSTOM: "Yêu Cầu In & Giỏ", PROMO: "Khuyến Mãi & Cột Mốc", SALES: "Hóa Đơn & Thanh Toán", AFTER_SALES: "Đổi Trả & Đánh Giá",
+      WALLET: "Ví LoveTee"
     };
 
     const CLUSTER_HEX = {
-      USERS: "#3b82f6", STAFF: "#8b5cf6", CATALOG: "#10b981", CUSTOM: "#ec4899", PROMO: "#f59e0b", SALES: "#06b6d4", AFTER_SALES: "#ef4444"
+      USERS: "#3b82f6", STAFF: "#8b5cf6", CATALOG: "#10b981", CUSTOM: "#ec4899", PROMO: "#f59e0b", SALES: "#06b6d4", AFTER_SALES: "#ef4444", WALLET: "#e11d48"
     };
 
     const ALL_CONNECTIONS = [];

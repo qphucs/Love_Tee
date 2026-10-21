@@ -26,4 +26,17 @@ public class StoreSettingsRequest {
 
     @Size(max = 255, message = "Lời cảm ơn trên hoá đơn tối đa 255 ký tự")
     private String receiptFooter;
+
+    /**
+     * Tài khoản nhận tiền nạp ví (liên kết SePay): bank code of the bank list, number and holder. All three filled or
+     * all three empty (= top-ups closed). Null fields (older clients) keep the saved account.
+     */
+    @Size(max = 20, message = "Mã ngân hàng tối đa 20 ký tự")
+    private String bankCode;
+
+    @Pattern(regexp = "^$|^\\d{6,19}$", message = "Số tài khoản gồm 6–19 chữ số")
+    private String bankAccountNumber;
+
+    @Size(max = 100, message = "Tên chủ tài khoản tối đa 100 ký tự")
+    private String bankAccountHolder;
 }

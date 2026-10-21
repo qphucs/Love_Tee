@@ -21,7 +21,11 @@ Migrations (chay theo thu tu tren database da tao truoc do):
   ngau nhien, dung de moi ghep doi), bang love_id_changes, accounts.password_changed_at (doi mat khau thi token cu het
   hieu luc), so dia chi theo don vi hanh chinh 2 cap tu 01/07/2025 (province_code / province_name / ward_code / ward_name,
   nhan, xoa mem, toi da 1 dia chi mac dinh). Sinh ID LoveTee cho moi khach co tai khoan.
-Chi tiet va lenh chay: migrations/README.md. Cai moi thi chi can chay LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql (da la v7).
+- migrations/008_wallet.sql: "Vi LoveTee". customer_profiles.wallet_balance (>= 0), so cai wallet_transactions, tai khoan
+  ngan hang cua khach (customer_bank_accounts), lenh nap LTNAP (wallet_topups), yeu cau rut LTRUT (wallet_withdrawals),
+  giao dich cong thanh toan bao ve (payment_webhook_events, moi ma giao dich 1 lan), phuong thuc thanh toan "wallet",
+  thong bao loai "wallet", store_settings.bank_* (tai khoan nhan tien nap, lien ket SePay).
+Chi tiet va lenh chay: migrations/README.md. Cai moi thi chi can chay LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql (da la v8).
 
 Danh muc dia chi (34 tinh / thanh, 3.321 phuong / xa / dac khu tu 01/07/2025):
 - File backend/src/main/resources/address/vn-administrative-units-2025.json, backend doc 1 lan khi khoi dong, khong goi API ngoai.
@@ -33,6 +37,8 @@ Danh muc dia chi (34 tinh / thanh, 3.321 phuong / xa / dac khu tu 01/07/2025):
 
 Kiem tra (chi doc, khong sua gi):
 - checks/stock_invariant.sql: ton kho = tong so kho cho moi SKU; ket qua dung la 0 dong (xem ghi chu muc [3] trong file).
+- checks/wallet_invariant.sql: so du vi = tong so cai, so du sau dong cuoi = so du, lenh nap hoan tat duoc cong dung 1 lan,
+  yeu cau rut tru 1 lan va hoan 1 lan khi bi tu choi / huy; ket qua dung la 0 dong o ca 4 muc.
 So do: LoveTee_ERD_dbdiagram_Format.dbml (dan vao dbdiagram.io) va ERD_Love_Tee.html.
 
 Du lieu demo (tuy chon, chay tay, khong chay tren du lieu that):

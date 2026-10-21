@@ -99,7 +99,9 @@ public class ShopInvoiceService {
         StaffMember member = staffAccessService.memberOf(user);
         Invoice invoice = invoiceStatusService.lockInvoice(invoiceId);
         invoiceStatusService.changeStatusByShop(invoice, new InvoiceStatusService.ShopChange(request.getInvoiceStatus(),
-                request.getNote(), request.getCarrierName(), request.getTrackingCode()), user.accountId(), member.isAdmin());
+                request.getNote(), request.getCarrierName(), request.getTrackingCode(),
+                new InvoiceWalletPayments.RefundInstruction(request.getRefundMethod(), request.getRefundBankAccountId(),
+                        request.getRefundTransferReference())), user.accountId(), member.isAdmin());
         return toDetail(invoice, member.isAdmin());
     }
 

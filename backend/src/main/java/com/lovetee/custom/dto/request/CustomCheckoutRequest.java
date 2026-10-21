@@ -23,8 +23,11 @@ public class CustomCheckoutRequest {
     @Size(max = 500, message = "Địa chỉ tối đa 500 ký tự")
     private String receiverFullAddress;
 
-    /** Only "cod" for custom requests. */
+    /** "cod" (the rest on delivery) or "wallet" (the wallet pays everything) for custom requests. */
     private String paymentMethod;
+
+    /** Part paid from Ví LoveTee (VND, empty = 0). */
+    private java.math.BigDecimal walletAmount;
 
     /** Optional voucher code (issued voucher or public code), checked like the cart checkout. */
     @Size(max = 50, message = "Mã voucher tối đa 50 ký tự")

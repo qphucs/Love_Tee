@@ -30,6 +30,13 @@ import AccountHome from '../pages/account/AccountHome';
 import ProfilePage from '../pages/account/ProfilePage';
 import AddressBookPage from '../pages/account/AddressBookPage';
 import PasswordPage from '../pages/account/PasswordPage';
+import WalletPage from '../pages/account/WalletPage';
+import WalletHistoryPage from '../pages/account/WalletHistoryPage';
+import TopupPage from '../pages/account/TopupPage';
+import TopupDetailPage from '../pages/account/TopupDetailPage';
+import WithdrawPage from '../pages/account/WithdrawPage';
+import SpendingPage from '../pages/account/SpendingPage';
+import BankAccountsPage from '../pages/account/BankAccountsPage';
 
 import Dashboard from '../pages/admin/Dashboard';
 import ProductManagement from '../pages/admin/ProductManagement';
@@ -90,6 +97,13 @@ const routes = createRoutesFromElements(
           <Route path="profile" element={<ProfilePage />} />
           <Route path="addresses" element={<AddressBookPage />} />
           <Route path="password" element={<PasswordPage />} />
+          <Route path="wallet" element={<WalletPage />} />
+          <Route path="wallet/history" element={<WalletHistoryPage />} />
+          <Route path="wallet/topup" element={<TopupPage />} />
+          <Route path="wallet/topups/:topupId" element={<TopupDetailPage />} />
+          <Route path="wallet/withdraw" element={<WithdrawPage />} />
+          <Route path="spending" element={<SpendingPage />} />
+          <Route path="bank-accounts" element={<BankAccountsPage />} />
         </Route>
       </Route>
 

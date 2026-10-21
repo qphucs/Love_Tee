@@ -48,3 +48,16 @@ springdoc:
   override-with-generic-response: false
   writer-with-order-by-keys: true
   default-produces-media-type: application/json
+
+# Ví LoveTee: who reports incoming transfers (top-ups). demo = signed fake webhook ("Giả lập đã chuyển khoản" outside
+# prod); sepay = skeleton until the SePay integration is written (its webhook answers 501). Keys only from the environment.
+app:
+  payment:
+    provider: ${PAYMENT_PROVIDER:demo}
+    topup-expiry-minutes: 30
+    demo:
+      # empty = every demo webhook refused (prod); dev sets a local key in application-dev.yml
+      webhook-secret: ${PAYMENT_DEMO_WEBHOOK_SECRET:}
+    sepay:
+      api-key: ${SEPAY_API_KEY:}
+      account-number: ${SEPAY_ACCOUNT_NUMBER:}

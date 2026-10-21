@@ -15,7 +15,9 @@ public enum NotificationType {
     CUSTOM_CANCELLED("custom_cancelled"),
     INVOICE_STATUS("invoice_status"),
     MILESTONE_REWARD("milestone_reward"),
-    SYSTEM("system");
+    SYSTEM("system"),
+    /** Ví LoveTee: top-up credited, withdrawal processed, refund into the wallet, adjustment. */
+    WALLET("wallet");
 
     private final String code;
 

@@ -72,6 +72,13 @@ public class CustomerProfile {
     @Column(name = "love_id", length = 12)
     private String loveId;
 
+    /**
+     * Ví LoveTee balance (VND, never negative). Read-only here: only WalletService changes it, with an UPDATE under a row
+     * lock and a ledger row, so saving a profile loaded earlier can never write an old balance back.
+     */
+    @Column(name = "wallet_balance", insertable = false, updatable = false, precision = 15, scale = 2)
+    private java.math.BigDecimal walletBalance;
+
     @PrePersist
     protected void onCreate() {
         LocalDateTime now = LocalDateTime.now();

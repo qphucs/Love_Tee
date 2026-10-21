@@ -27,17 +27,20 @@ public class StoreInfoController {
     }
 
     @Tag(name = ApiDocGroups.ADMIN_STORE, description = ApiDocGroups.ADMIN_STORE_DESC)
-    @Operation(summary = "Xem thông tin cửa hàng (để sửa)")
+    @Operation(summary = "Xem thông tin cửa hàng (để sửa)",
+            description = "Kèm tài khoản nhận tiền nạp ví (liên kết SePay), số tài khoản đầy đủ.")
     @GetMapping("/admin/store-settings")
-    public ApiResponse<StoreInfo> settings() {
-        return ApiResponse.success(storeSettingsService.info());
+    public ApiResponse<StoreSettingsView> settings() {
+        return ApiResponse.success(storeSettingsService.settings());
     }
 
     @Tag(name = ApiDocGroups.ADMIN_STORE)
     @Operation(summary = "Cập nhật thông tin cửa hàng",
-            description = "storeName bắt buộc (tối đa 100 ký tự); phone 10–11 số bắt đầu bằng 0; email đúng định dạng; để trống = không hiển thị.")
+            description = "storeName bắt buộc (tối đa 100 ký tự); phone 10–11 số bắt đầu bằng 0; email đúng định dạng; để trống = không hiển thị. "
+                    + "Tài khoản nhận tiền nạp ví (liên kết SePay): bankCode (danh sách GET /banks) + bankAccountNumber (6–19 số) + "
+                    + "bankAccountHolder (lưu IN HOA KHÔNG DẤU), nhập đủ cả ba hoặc để trống cả ba; không gửi = giữ nguyên.")
     @PutMapping("/admin/store-settings")
-    public ApiResponse<StoreInfo> update(@Valid @RequestBody StoreSettingsRequest request) {
+    public ApiResponse<StoreSettingsView> update(@Valid @RequestBody StoreSettingsRequest request) {
         return ApiResponse.success(storeSettingsService.update(request, securityUtils.getCurrentAccountId()));
     }
 }

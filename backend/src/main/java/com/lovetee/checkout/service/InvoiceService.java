@@ -50,9 +50,13 @@ public class InvoiceService {
     private final AccountDirectory accountDirectory;
     private final InventoryService inventoryService;
     private final MyAddressService myAddressService;
+    private final InvoiceWalletPayments walletPayments;
 
-    /** Online orders accept cash on delivery or bank transfer (CK_payment_transactions_method). */
-    private static final Set<String> ONLINE_PAYMENT_METHODS = Set.of("cod", "bank_transfer");
+    /**
+     * Online orders accept cash on delivery or bank transfer, with or without a part from Ví LoveTee, or the wallet
+     * alone (CK_payment_transactions_method).
+     */
+    private static final Set<String> ONLINE_PAYMENT_METHODS = Set.of("cod", "bank_transfer", InvoiceWalletPayments.WALLET);
 
     /** Cart checkout (POST /invoices). */
     public CreateInvoiceResponse createInvoice(Long customerId, CreateInvoiceRequest request) {
@@ -132,16 +136,13 @@ public class InvoiceService {
                 .note(request.getNote())
                 .build();
         details.forEach(invoice::addDetail);
-        invoice.addTransaction(PaymentTransaction.builder()
-                .paymentMethod(request.getPaymentMethod() != null ? request.getPaymentMethod() : "cod")
-                .amount(totals.grandTotal())
-                .status("pending")
-                .build());
+        walletPayments.addPayments(invoice, customerId, request.getWalletAmount(), request.getPaymentMethod());
 
         // Locks the stock rows, then every line must fit in what can still be sold (409 otherwise); the lock is held
         // until the order is committed, so two customers cannot both take the last unit.
         inventoryService.lockAvailable(InvoiceStockService.quantitiesByVariant(invoice));
         Invoice saved = invoiceRepository.save(invoice);
+        walletPayments.chargeWallet(saved, null); // same transaction: no order without its wallet debit, and back
         recordVoucherUsage(customerId, saved, totals);
         invoiceStatusService.recordCreation(saved, null, "Tạo từ giỏ hàng");
 
@@ -199,14 +200,11 @@ public class InvoiceService {
                     .lineTotal(line.unitPrice())
                     .build());
         }
-        invoice.addTransaction(PaymentTransaction.builder()
-                .paymentMethod(draft.paymentMethod() != null ? draft.paymentMethod() : "cod")
-                .amount(totals.grandTotal())
-                .status("pending")
-                .build());
+        walletPayments.addPayments(invoice, draft.customerId(), draft.walletAmount(), draft.paymentMethod());
 
         inventoryService.lockAvailable(InvoiceStockService.quantitiesByVariant(invoice));
         Invoice saved = invoiceRepository.save(invoice);
+        walletPayments.chargeWallet(saved, draft.actorAccountId());
         recordVoucherUsage(draft.customerId(), saved, totals);
         invoiceStatusService.recordCreation(saved, draft.actorAccountId(), draft.historyNote());
         log.info("Invoice {} created from a custom request for customer {}", saved.getInvoiceCode(), draft.customerId());
@@ -318,9 +316,15 @@ public class InvoiceService {
             }
         }
 
+        // the method of the part not paid from the wallet ("wallet" when the wallet paid everything)
         String method = "cod";
+        BigDecimal walletAmount = BigDecimal.ZERO;
         if (inv.getTransactions() != null && !inv.getTransactions().isEmpty()) {
-            method = inv.getTransactions().get(0).getPaymentMethod();
+            method = inv.getTransactions().stream().map(PaymentTransaction::getPaymentMethod)
+                    .filter(m -> !InvoiceWalletPayments.WALLET.equals(m)).findFirst().orElse(InvoiceWalletPayments.WALLET);
+            walletAmount = inv.getTransactions().stream()
+                    .filter(tx -> InvoiceWalletPayments.WALLET.equals(tx.getPaymentMethod()))
+                    .map(PaymentTransaction::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
         }
 
         return InvoiceDetailResponse.builder()
@@ -341,6 +345,7 @@ public class InvoiceService {
                 .shippingFee(inv.getShippingFee())
                 .grandTotal(inv.getGrandTotal())
                 .paymentMethod(method)
+                .walletAmount(walletAmount)
                 .carrierName(inv.getCarrierName())
                 .trackingCode(inv.getTrackingCode())
                 .note(inv.getNote())

@@ -4,6 +4,8 @@ import { ArrowLeft, Loader2, MapPin, Truck } from 'lucide-react';
 import customRequestApi from '../../services/customRequestApi';
 import voucherApi from '../../services/voucherApi';
 import AddressPicker from '../../components/account/AddressPicker';
+import WalletPaymentBox from '../../components/account/WalletPaymentBox';
+import useConfirm from '../../hooks/useConfirm';
 import toast from '../../components/feedback/toastStore';
 import { CHECK_FIELDS_MESSAGE } from '../../services/apiClient';
 import CustomShirtPreview from '../../components/custom/CustomShirtPreview';
@@ -15,7 +17,7 @@ import { formatCountdown, formatDateTime } from '../../utils/formatDate';
 import { formatCurrency } from '../../utils/formatCurrency';
 
 /**
- * /custom-requests/:id/checkout — order an approved custom request (COD only).
+ * /custom-requests/:id/checkout — order an approved custom request (COD, part or all of it from Ví LoveTee).
  * The delivery address is chosen from the address book (or added there), like the cart checkout.
  */
 const CustomCheckout = () => {
@@ -33,6 +35,12 @@ const CustomCheckout = () => {
   const [note, setNote] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+  const confirm = useConfirm();
+  // part paid from Ví LoveTee (0 = not used), never more than the total
+  const [walletAmount, setWalletAmount] = useState(0);
+  const total = Number(preview?.grandTotal) || 0;
+  const walletPart = Math.min(walletAmount || 0, total);
+  const restToPay = total - walletPart;
   const previewTimer = useRef(null);
 
   const loadPreview = useCallback(async (code) => {
@@ -93,11 +101,22 @@ const CustomCheckout = () => {
       return;
     }
 
+    if (walletPart > 0) {
+      const ok = await confirm({
+        title: `Thanh toán ${formatCurrency(walletPart)} từ Ví LoveTee?`,
+        message: restToPay > 0 ? `Ví bị trừ ngay khi đặt; ${formatCurrency(restToPay)} còn lại trả khi nhận hàng.` : 'Ví trả đủ đơn này; ví bị trừ ngay khi đặt.',
+        details: ['Nếu đơn bị huỷ, phần đã trả bằng ví được hoàn lại vào ví ngay.'],
+        confirmText: 'Đặt hàng',
+      });
+      if (!ok) return;
+    }
+
     setSubmitting(true);
     try {
       const invoice = await customRequestApi.createInvoice(id, {
         addressId: deliveryAddress.addressId,
-        paymentMethod: 'cod',
+        paymentMethod: restToPay > 0 ? 'cod' : 'wallet',
+        walletAmount: walletPart > 0 ? walletPart : null,
         voucherCode: voucherCode || null,
         note: note.trim() || null,
       });
@@ -166,12 +185,13 @@ const CustomCheckout = () => {
 
           <section className="bg-white rounded-3xl border border-gray-100 p-6">
             <h2 className="text-lg font-bold text-gray-900 mb-3">Thanh toán</h2>
+            {preview && <div className="mb-3"><WalletPaymentBox total={total} value={walletPart} onChange={setWalletAmount} /></div>}
             <label className="flex items-center justify-between p-4 border-2 border-primary-500 bg-primary-50/50 rounded-xl">
               <span className="flex items-center gap-3">
                 <input type="radio" checked readOnly name="payment" className="text-primary-600" />
                 <span>
                   <span className="block font-semibold text-gray-900">Thanh toán khi nhận hàng (COD)</span>
-                  <span className="block text-xs text-gray-500">Đơn áo custom chỉ hỗ trợ COD</span>
+                  <span className="block text-xs text-gray-500">{walletPart > 0 && restToPay === 0 ? 'Ví LoveTee đã trả đủ đơn này' : 'Phần còn lại trả cho shipper khi nhận áo'}</span>
                 </span>
               </span>
               <Truck className="w-6 h-6 text-primary-600" />
@@ -207,6 +227,12 @@ const CustomCheckout = () => {
                   <span className="font-semibold">Tổng thanh toán</span>
                   <MoneyText value={preview.grandTotal} className="font-bold text-primary-600 text-xl" />
                 </div>
+                {walletPart > 0 && (
+                  <>
+                    <div className="flex justify-between"><span className="text-gray-500">Trừ Ví LoveTee</span><span>-<MoneyText value={walletPart} /></span></div>
+                    <div className="flex justify-between font-semibold"><span>Còn phải trả khi nhận hàng</span><MoneyText value={restToPay} /></div>
+                  </>
+                )}
               </div>
             )}
             <button type="button" onClick={submit} disabled={submitting || !preview}

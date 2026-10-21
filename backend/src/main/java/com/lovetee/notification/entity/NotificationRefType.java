@@ -6,7 +6,9 @@ import java.util.Arrays;
 public enum NotificationRefType {
     CUSTOM_REQUEST("custom_request"),
     INVOICE("invoice"),
-    CUSTOMER_VOUCHER("customer_voucher");
+    CUSTOMER_VOUCHER("customer_voucher"),
+    WALLET_TOPUP("wallet_topup"),
+    WALLET_WITHDRAWAL("wallet_withdrawal");
 
     private final String code;
 

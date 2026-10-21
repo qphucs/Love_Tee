@@ -76,6 +76,11 @@ public class GlobalExceptionHandler {
         return simple(request, HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_REQUESTS", e.getMessage());
     }
 
+    @ExceptionHandler(NotImplementedException.class)
+    public ResponseEntity<Object> handleNotImplemented(NotImplementedException e, HttpServletRequest request) {
+        return simple(request, HttpStatus.NOT_IMPLEMENTED, "NOT_IMPLEMENTED", e.getMessage());
+    }
+
     /** Unique / check constraint hit by a concurrent change (the services check first, this is the last guard). */
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Object> handleDataIntegrity(DataIntegrityViolationException e, HttpServletRequest request) {
