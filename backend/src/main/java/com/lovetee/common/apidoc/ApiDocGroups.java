@@ -21,6 +21,8 @@ public final class ApiDocGroups {
 
     public static final String AUTH = "Đăng nhập & tài khoản";
     public static final String AUTH_DESC = "Đăng ký, đăng nhập, làm mới token, hồ sơ và mật khẩu của chính mình.";
+    public static final String MY_ACCOUNT = "Tài khoản của tôi";
+    public static final String MY_ACCOUNT_DESC = "Khu tài khoản của khách: hồ sơ (email, SĐT chỉ hiện che bớt; đổi phải nhập lại mật khẩu), ảnh đại diện, ID LoveTee, sổ địa chỉ theo đơn vị hành chính 2 cấp.";
     public static final String CATALOG = "Sản phẩm & danh mục";
     public static final String CATALOG_DESC = "Dữ liệu công khai của shop: thông tin cửa hàng, sản phẩm, biến thể và danh mục đang bán. Tồn hiển thị cho khách là số có thể bán (tồn − hàng đang giữ cho đơn online chờ xác nhận).";
     public static final String CART = "Giỏ hàng & đặt hàng";
@@ -60,6 +62,7 @@ public final class ApiDocGroups {
 
     public static final List<Group> GROUPS = List.of(
             new Group(AUTH, AUTH_DESC, "shop"),
+            new Group(MY_ACCOUNT, MY_ACCOUNT_DESC, "shop"),
             new Group(CATALOG, CATALOG_DESC, "shop"),
             new Group(CART, CART_DESC, "shop"),
             new Group(WALLET, WALLET_DESC, "shop"),

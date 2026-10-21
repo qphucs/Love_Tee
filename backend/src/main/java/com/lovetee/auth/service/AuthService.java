@@ -19,6 +19,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.util.Locale;
 
 @Service
@@ -36,6 +37,7 @@ public class AuthService {
     private final AdminProfileService adminProfileService;
     private final JwtService jwtService;
     private final PasswordEncoder passwordEncoder;
+    private final Clock clock;
 
     /** Creates a customer account + customer profile and signs the new customer in. */
     public AuthResponse register(RegisterRequest request) {
@@ -83,7 +85,8 @@ public class AuthService {
     public AuthResponse refreshToken(RefreshTokenRequest request) {
         // a refresh token of an old role (e.g. issued before migration 004) cannot renew the session
         Account account = jwtService.parseRefreshToken(request.getRefreshToken())
-                .flatMap(subject -> accountRepository.findById(subject.accountId()).filter(subject::matches))
+                .flatMap(subject -> accountRepository.findById(subject.accountId())
+                        .filter(found -> subject.validFor(found, clock.getZone())))
                 .orElseThrow(() -> new UnauthorizedException("Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại"));
         ensureCanSignIn(account);
         return buildAuthResponse(account);

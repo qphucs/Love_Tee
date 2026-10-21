@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Loader2, MapPin, Truck } from 'lucide-react';
 import customRequestApi from '../../services/customRequestApi';
 import voucherApi from '../../services/voucherApi';
-import useAuth from '../../hooks/useAuth';
+import AddressPicker from '../../components/account/AddressPicker';
 import toast from '../../components/feedback/toastStore';
 import { CHECK_FIELDS_MESSAGE } from '../../services/apiClient';
 import CustomShirtPreview from '../../components/custom/CustomShirtPreview';
@@ -14,23 +14,21 @@ import MoneyText from '../../components/shared/MoneyText';
 import { formatCountdown, formatDateTime } from '../../utils/formatDate';
 import { formatCurrency } from '../../utils/formatCurrency';
 
-const PHONE_PATTERN = /^0\d{9}$/;
-
 /**
  * /custom-requests/:id/checkout — order an approved custom request (COD only).
- * The project has no address book yet, so the receiver is typed in like the cart checkout.
+ * The delivery address is chosen from the address book (or added there), like the cart checkout.
  */
 const CustomCheckout = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { user } = useAuth();
   const [request, setRequest] = useState(null);
   const [preview, setPreview] = useState(null);
   const [vouchers, setVouchers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [previewError, setPreviewError] = useState('');
-  const [receiver, setReceiver] = useState({ receiverName: user?.fullName || '', receiverPhone: user?.phone || '', receiverFullAddress: '' });
+  // delivery address chosen from the address book (the invoice keeps a snapshot)
+  const [deliveryAddress, setDeliveryAddress] = useState(null);
   const [voucherCode, setVoucherCode] = useState('');
   const [note, setNote] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
@@ -86,17 +84,9 @@ const CustomCheckout = () => {
     previewTimer.current = setTimeout(() => loadPreview(value), 200);
   };
 
-  const changeReceiver = (event) => {
-    const { name, value } = event.target;
-    setReceiver((current) => ({ ...current, [name]: value }));
-    setFieldErrors((current) => ({ ...current, [name]: undefined }));
-  };
-
   const submit = async () => {
     const errors = {};
-    if (!receiver.receiverName.trim()) errors.receiverName = 'Vui lòng nhập tên người nhận';
-    if (!PHONE_PATTERN.test(receiver.receiverPhone.trim())) errors.receiverPhone = 'Số điện thoại gồm 10 chữ số, bắt đầu bằng 0';
-    if (!receiver.receiverFullAddress.trim()) errors.receiverFullAddress = 'Vui lòng nhập địa chỉ giao hàng';
+    if (!deliveryAddress) errors.address = 'Vui lòng chọn hoặc thêm địa chỉ giao hàng';
     setFieldErrors(errors);
     if (Object.keys(errors).length) {
       toast.error(CHECK_FIELDS_MESSAGE);
@@ -106,9 +96,7 @@ const CustomCheckout = () => {
     setSubmitting(true);
     try {
       const invoice = await customRequestApi.createInvoice(id, {
-        receiverName: receiver.receiverName.trim(),
-        receiverPhone: receiver.receiverPhone.trim(),
-        receiverFullAddress: receiver.receiverFullAddress.trim(),
+        addressId: deliveryAddress.addressId,
         paymentMethod: 'cod',
         voucherCode: voucherCode || null,
         note: note.trim() || null,
@@ -150,25 +138,9 @@ const CustomCheckout = () => {
         <div className="lg:col-span-3 space-y-6">
           <section className="bg-white rounded-3xl border border-gray-100 p-6">
             <h2 className="text-lg font-bold text-gray-900 mb-5 flex items-center gap-2"><MapPin className="w-5 h-5 text-primary-600" /> Thông tin giao hàng</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {[
-                { name: 'receiverName', label: 'Họ và tên người nhận', type: 'text', autoComplete: 'name' },
-                { name: 'receiverPhone', label: 'Số điện thoại', type: 'tel', autoComplete: 'tel' },
-              ].map((field) => (
-                <div key={field.name}>
-                  <label htmlFor={field.name} className="block text-sm font-medium text-gray-700 mb-1">{field.label}</label>
-                  <input id={field.name} name={field.name} type={field.type} autoComplete={field.autoComplete} value={receiver[field.name]}
-                    onChange={changeReceiver} className={`input-field py-2 ${fieldErrors[field.name] ? 'border-red-300' : ''}`} />
-                  {fieldErrors[field.name] && <p className="text-xs text-red-600 mt-1">{fieldErrors[field.name]}</p>}
-                </div>
-              ))}
-              <div className="md:col-span-2">
-                <label htmlFor="receiverFullAddress" className="block text-sm font-medium text-gray-700 mb-1">Địa chỉ chi tiết</label>
-                <input id="receiverFullAddress" name="receiverFullAddress" autoComplete="street-address" value={receiver.receiverFullAddress}
-                  onChange={changeReceiver} placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành"
-                  className={`input-field py-2 ${fieldErrors.receiverFullAddress ? 'border-red-300' : ''}`} />
-                {fieldErrors.receiverFullAddress && <p className="text-xs text-red-600 mt-1">{fieldErrors.receiverFullAddress}</p>}
-              </div>
+            <AddressPicker value={deliveryAddress?.addressId} onChange={setDeliveryAddress} />
+            {fieldErrors.address && <p className="text-xs text-red-600 mt-2">{fieldErrors.address}</p>}
+            <div className="grid grid-cols-1 gap-4 mt-5">
               <div className="md:col-span-2">
                 <label htmlFor="note" className="block text-sm font-medium text-gray-700 mb-1">Ghi chú (không bắt buộc)</label>
                 <textarea id="note" rows={2} maxLength={1000} value={note} onChange={(event) => setNote(event.target.value)} className="input-field resize-y" />

@@ -28,6 +28,9 @@ public class CurrentUserResponse {
     private String gender;
     private LocalDate dob;
     private Integer totalPoints;
+    /** Profile picture and ID LoveTee of the customer profile (header, account area). */
+    private String avatarUrl;
+    private String loveId;
 
     /** Filled for staff and admin accounts (the staff profile is the seller at the counter). */
     private Integer staffId;

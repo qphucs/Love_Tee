@@ -4,6 +4,7 @@ import com.lovetee.account.Account;
 import com.lovetee.account.AccountRepository;
 import com.lovetee.customer.entity.CustomerProfile;
 import com.lovetee.customer.repository.CustomerProfileRepository;
+import com.lovetee.myaccount.service.LoveIdService;
 import com.lovetee.security.Roles;
 import com.lovetee.staff.StaffProfile;
 import com.lovetee.staff.StaffProfileRepository;
@@ -38,9 +39,12 @@ public class AdminProfileService implements ApplicationRunner {
     private final CustomerProfileRepository customerProfileRepository;
     private final StaffProfileRepository staffProfileRepository;
     private final TransactionTemplate newTransaction;
+    private final LoveIdService loveIdService;
 
     public AdminProfileService(AccountRepository accountRepository, CustomerProfileRepository customerProfileRepository,
-                               StaffProfileRepository staffProfileRepository, PlatformTransactionManager transactionManager) {
+                               StaffProfileRepository staffProfileRepository, PlatformTransactionManager transactionManager,
+                               LoveIdService loveIdService) {
+        this.loveIdService = loveIdService;
         this.accountRepository = accountRepository;
         this.customerProfileRepository = customerProfileRepository;
         this.staffProfileRepository = staffProfileRepository;
@@ -118,6 +122,7 @@ public class AdminProfileService implements ApplicationRunner {
                 .build());
         created.setCustomerCode(String.format("CUS%06d", created.getCustomerId()));
         customerProfileRepository.saveAndFlush(created);
+        loveIdService.assignIfMissing(created);
         log.info("Created customer profile {} for admin account {}", created.getCustomerCode(), admin.getAccountId());
         return created.getCustomerId();
     }

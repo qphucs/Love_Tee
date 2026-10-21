@@ -44,6 +44,7 @@ public final class ApiAccessRules {
                     "/api/v1/product-bundles/**",
                     "/api/v1/milestones",
                     "/api/v1/store-info",
+                    "/api/v1/address/**",
                     "/api/v1/custom-requests/options",
                     "/api/v2/products/**",
                     "/api/v2/categories/**",

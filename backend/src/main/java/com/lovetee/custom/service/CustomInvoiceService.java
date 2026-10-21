@@ -5,6 +5,7 @@ import com.lovetee.checkout.dto.InvoiceTotals;
 import com.lovetee.checkout.entity.Invoice;
 import com.lovetee.checkout.service.CheckoutService;
 import com.lovetee.checkout.service.InvoiceService;
+import com.lovetee.myaccount.service.MyAddressService;
 import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ConflictException;
 import com.lovetee.common.exception.ResourceNotFoundException;
@@ -54,6 +55,7 @@ public class CustomInvoiceService {
     private final CustomRequestWorkflow workflow;
     private final NotificationService notificationService;
     private final ProductMapper productMapper;
+    private final MyAddressService myAddressService;
 
     @Transactional(readOnly = true)
     public CustomCheckoutPreviewResponse preview(AuthenticatedUser user, Long customRequestId, CustomCheckoutRequest body) {
@@ -113,6 +115,12 @@ public class CustomInvoiceService {
                         .build())
                 .toList();
 
+        if (body.getAddressId() != null) {
+            MyAddressService.Receiver receiver = myAddressService.receiverOf(request.getCustomerId(), body.getAddressId());
+            body.setReceiverName(receiver.name());
+            body.setReceiverPhone(receiver.phone());
+            body.setReceiverFullAddress(receiver.fullAddress());
+        }
         Invoice invoice = invoiceService.createInvoiceFromCustomRequest(CustomRequestInvoiceDraft.builder()
                 .customerId(request.getCustomerId())
                 .coupleId(request.getCoupleId())

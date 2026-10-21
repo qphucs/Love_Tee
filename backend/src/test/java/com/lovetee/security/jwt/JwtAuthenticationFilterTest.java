@@ -26,7 +26,8 @@ class JwtAuthenticationFilterTest {
     private final CustomerProfileRepository customerRepository = mock(CustomerProfileRepository.class);
     private final AdminProfileService adminProfileService = mock(AdminProfileService.class);
     private final JwtAuthenticationFilter filter =
-            new JwtAuthenticationFilter(jwtService, accountRepository, customerRepository, adminProfileService);
+            new JwtAuthenticationFilter(jwtService, accountRepository, customerRepository, adminProfileService,
+                    java.time.Clock.systemUTC());
 
     @AfterEach
     void clear() {

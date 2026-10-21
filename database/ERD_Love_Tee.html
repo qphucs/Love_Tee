@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>LoveTee / CouplesClothing — Sơ Đồ Cơ Sở Dữ Liệu ERD Tương Tác (36 Bảng)</title>
+  <title>LoveTee / CouplesClothing — Sơ Đồ Cơ Sở Dữ Liệu ERD Tương Tác (37 Bảng)</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <style>
     :root {
@@ -301,9 +301,10 @@
             { "name": "status", "type": "VARCHAR(20)", "notNull": true, "default": "'active'" },
             { "name": "created_at", "type": "DATETIME2", "notNull": true },
             { "name": "updated_at", "type": "DATETIME2", "notNull": true },
-            { "name": "deleted_at", "type": "DATETIME2" }
+            { "name": "deleted_at", "type": "DATETIME2" },
+            { "name": "password_changed_at", "type": "DATETIME2(0)" }
           ],
-          "uiLocation": "Hệ thống xác thực Đăng nhập / Đăng ký"
+          "uiLocation": "Hệ thống xác thực Đăng nhập / Đăng ký; đổi mật khẩu ở Tài khoản của tôi (token cũ hết hiệu lực)"
         },
         {
           "name": "customer_profiles",
@@ -323,9 +324,11 @@
             { "name": "status", "type": "VARCHAR(20)", "notNull": true, "default": "'active'" },
             { "name": "created_at", "type": "DATETIME2", "notNull": true },
             { "name": "updated_at", "type": "DATETIME2", "notNull": true },
-            { "name": "deleted_at", "type": "DATETIME2" }
+            { "name": "deleted_at", "type": "DATETIME2" },
+            { "name": "avatar_url", "type": "VARCHAR(500)" },
+            { "name": "love_id", "type": "VARCHAR(12)", "uq": true }
           ],
-          "uiLocation": "Hồ sơ cá nhân khách hàng (My Profile)"
+          "uiLocation": "Tài khoản của tôi > Hồ sơ (email, SĐT che bớt; ảnh đại diện; ID LoveTee để mời ghép đôi)"
         },
         {
           "name": "customer_addresses",
@@ -337,14 +340,35 @@
             { "name": "customer_id", "type": "INT", "fk": "customer_profiles.customer_id", "notNull": true },
             { "name": "recipient_name", "type": "NVARCHAR(100)", "notNull": true },
             { "name": "phone", "type": "VARCHAR(20)", "notNull": true },
-            { "name": "province_id", "type": "INT", "notNull": true },
-            { "name": "district_id", "type": "INT", "notNull": true },
-            { "name": "ward_code", "type": "VARCHAR(20)", "notNull": true },
+            { "name": "province_id", "type": "INT" },
+            { "name": "district_id", "type": "INT" },
+            { "name": "ward_code", "type": "VARCHAR(20)" },
             { "name": "street_address", "type": "NVARCHAR(MAX)", "notNull": true },
             { "name": "is_default", "type": "BIT", "notNull": true, "default": "0" },
-            { "name": "created_at", "type": "DATETIME2", "notNull": true }
+            { "name": "created_at", "type": "DATETIME2", "notNull": true },
+            { "name": "province_code", "type": "VARCHAR(10)" },
+            { "name": "province_name", "type": "NVARCHAR(100)" },
+            { "name": "ward_name", "type": "NVARCHAR(100)" },
+            { "name": "label", "type": "VARCHAR(10)", "notNull": true, "default": "'home'" },
+            { "name": "label_name", "type": "NVARCHAR(30)" },
+            { "name": "is_active", "type": "BIT", "notNull": true, "default": "1" },
+            { "name": "updated_at", "type": "DATETIME2", "notNull": true }
           ],
-          "uiLocation": "Quản lý sổ địa chỉ giao hàng ở luồng Thanh toán (Checkout)"
+          "uiLocation": "Tài khoản của tôi > Sổ địa chỉ (tối đa 20, đúng 1 mặc định, xoá mềm); chọn địa chỉ ở trang Thanh toán"
+        },
+        {
+          "name": "love_id_changes",
+          "cluster": "USERS",
+          "x": 100, "y": 1550,
+          "desc": "Lịch sử đổi ID LoveTee của khách.<br><br><b>Luồng hoạt động:</b> Khách đổi ID ở Tài khoản của tôi > Hồ sơ (nhập lại mật khẩu, tối đa 3 lần/ngày). ID cũ hết hiệu lực ngay; lời mời ghép đôi đã gửi vẫn giữ vì gắn theo customer_id.",
+          "columns": [
+            { "name": "change_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "customer_id", "type": "INT", "fk": "customer_profiles.customer_id", "notNull": true },
+            { "name": "old_love_id", "type": "VARCHAR(12)" },
+            { "name": "new_love_id", "type": "VARCHAR(12)", "notNull": true },
+            { "name": "changed_at", "type": "DATETIME2(0)", "notNull": true }
+          ],
+          "uiLocation": "Tài khoản của tôi > Hồ sơ > ID LoveTee > Đổi ID"
         },
         {
           "name": "couples",

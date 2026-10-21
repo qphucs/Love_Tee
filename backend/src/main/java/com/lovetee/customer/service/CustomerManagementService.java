@@ -68,9 +68,9 @@ public class CustomerManagementService {
         staffAccessService.memberOf(user);
         CustomerProfile profile = find(customerId);
         CustomerSummary summary = summaryOf(profile.getCustomerId());
-        List<CustomerAddressView> addresses = addressRepository.findByCustomerIdOrderByIsDefaultDescAddressIdAsc(customerId)
+        List<CustomerAddressView> addresses = addressRepository.findActive(customerId)
                 .stream().map(address -> new CustomerAddressView(address.getAddressId(), address.getRecipientName(),
-                        address.getPhone(), address.getStreetAddress(), Boolean.TRUE.equals(address.getIsDefault())))
+                        address.getPhone(), address.fullAddress(), Boolean.TRUE.equals(address.getIsDefault())))
                 .toList();
         List<CustomerVoucherView> vouchers = voucherService.getMyVouchers(customerId.intValue(), "available").stream()
                 .map(voucher -> new CustomerVoucherView(voucher.customerVoucherId(), voucher.code(), voucher.title(),

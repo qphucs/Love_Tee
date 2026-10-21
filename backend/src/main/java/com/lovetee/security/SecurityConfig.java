@@ -18,6 +18,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.time.Clock;
 import java.util.List;
 import com.lovetee.account.service.AdminProfileService;
 
@@ -35,10 +36,11 @@ public class SecurityConfig {
             AccountRepository accountRepository,
             CustomerProfileRepository customerProfileRepository,
             AdminProfileService adminProfileService,
+            Clock clock,
             SecurityErrorHandler securityErrorHandler) throws Exception {
 
         JwtAuthenticationFilter jwtFilter =
-                new JwtAuthenticationFilter(jwtService, accountRepository, customerProfileRepository, adminProfileService);
+                new JwtAuthenticationFilter(jwtService, accountRepository, customerProfileRepository, adminProfileService, clock);
 
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))

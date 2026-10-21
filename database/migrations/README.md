@@ -21,6 +21,7 @@ Always **back up the database** before running a migration on real data.
 | `003_love_day.sql` | Love Day: `couples.invited_phone` / `invited_customer_id` / `invite_expires_at` / `paired_at` / `ended_at`, statuses `pending`, `active`, `declined`, `cancelled`, `expired`, `archived`, `CK_couples_active_paired`, indexes `(owner_customer_id, status)`, `(partner_customer_id, status)`, `(invited_customer_id, status)`; `milestones.reward_points` / `created_at` / `updated_at` with `CK_milestones_reward_points`, `CK_milestones_reward_config` (voucher needs `voucher_id`, points need `reward_points`) and one active milestone per number of days (`UX_milestones_required_days_active`); `couple_milestone_rewards.fulfilled_at` (gift handed over); `vouchers.is_public` (`LOVE10`, `FREESHIP` become public); indexes on `customer_vouchers`. |
 | `004_roles.sql` | Three roles: `accounts.role` data manager → admin, pos_staff → staff, then `CK_accounts_role` = (customer, admin, staff); `stock_movements` (stock ledger: import, adjust, pos_sale, online_sale, cancel_restore, one row per change of `store_inventories.stock_quantity`) with an opening balance for existing stock; `UX_pos_shifts_staff_open` (one open POS shift per staff member). Staff accounts without a staff profile or a store are reported (WARNING). |
 | `006_single_store.sql` | One shop, one stock. New tables `store_settings` (exactly one row: name, phone, email, address, receipt footer, filled from the first active store that is not a warehouse) and `inventories` (one stock row per variant = the sum of every `store_inventories` row of that variant; shelf of the warehouse, else of the first row). `store_id` dropped from `staff_profiles`, `pos_shifts`, `invoices`, `stock_documents`, `stock_movements` with their foreign keys, indexes and defaults (names looked up in `sys.*`); indexes `IX_invoices_created`, `IX_stock_documents_created`, `IX_stock_movements_variant`; `store_inventories` and `stores` dropped. Ends with the stock invariant per variant. |
+| `007_my_account.sql` | "Tài khoản của tôi". `customer_profiles.avatar_url` and `love_id` (ID LoveTee `LT-` + 6 characters without 0 / O / 1 / I / L, random from `CRYPT_GEN_RANDOM`, `UX_customer_profiles_love_id`, `CK_customer_profiles_love_id`), table `love_id_changes`, `accounts.password_changed_at`; `customer_addresses`: `province_code`, `province_name`, `ward_name`, `label` (home / office / other) + `label_name`, `is_active`, `updated_at`, the former `province_id` / `district_id` / `ward_code` become NULL-able (old rows kept, shown "Cần cập nhật"), at most one active default per customer (`UX_customer_addresses_default`; extra defaults of old data are cleared, the newest is kept). Gives an ID LoveTee to every customer with an account. |
 | `005_admin_crud.sql` | Admin CRUD, soft delete only. Generated codes as PERSISTED computed columns: `categories.category_code` (DM0001), `products.product_code` (SP000001), `stock_documents.document_code` (PN / PK / PH + 6 digits); `categories.image_url` / `created_at` / `updated_at`; `stores.created_at` / `updated_at` and `UX_stores_active_warehouse` (at most one active warehouse); table `stock_documents` (stock receipts, stocktakes, disposals) and `stock_movements.document_id`; stock movement types `dispose` and `discontinue`; `milestones.milestone_code` (CM001). |
 
 ### Notes on 002
@@ -51,6 +52,14 @@ Always **back up the database** before running a migration on real data.
 - Old POS receipts printed again show the shop information of `store_settings` (the store of the sale is not stored
   any more). Edit it in /admin/settings > Thông tin cửa hàng.
 - The backend of this version needs structure v6: run 006 before starting it.
+
+### Notes on 007
+
+- Nothing is removed; old addresses keep their former codes and stay usable as text until the customer updates them
+  (the order page asks for the new province / ward before using such an address; past orders keep their snapshot).
+- The ID LoveTee is never derived from `customer_code` (sequential, easy to guess). Customers created later get one
+  from the backend (sign-up, admin profiles, and at startup for any online customer still without one).
+- The backend of this version needs structure v7: run 007 before starting it.
 
 ### Notes on 005
 
@@ -108,6 +117,7 @@ sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -i database/migrations/00
 sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -i database/migrations/004_roles.sql
 sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -i database/migrations/005_admin_crud.sql
 sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -b -i database/migrations/006_single_store.sql
+sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -b -i database/migrations/007_my_account.sql
 sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -d CouplesClothingDB_Reviewed -i database/checks/stock_invariant.sql
 sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -i database/seed_custom_demo.sql
 sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -i database/seed_love_day_reset.sql

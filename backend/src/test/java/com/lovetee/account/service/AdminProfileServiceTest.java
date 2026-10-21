@@ -58,7 +58,7 @@ class AdminProfileServiceTest {
         });
         when(staffRepository.codeFor(anyInt())).thenCallRealMethod();
         service = new AdminProfileService(accountRepository, customerRepository, staffRepository,
-                mock(PlatformTransactionManager.class));
+                mock(PlatformTransactionManager.class), mock(com.lovetee.myaccount.service.LoveIdService.class));
     }
 
     @Test

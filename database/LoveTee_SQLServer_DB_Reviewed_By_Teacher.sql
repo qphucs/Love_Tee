@@ -43,6 +43,13 @@
 --   Indexes IX_invoices_created, IX_stock_documents_created, IX_stock_movements_variant. Upgrade a v5 database with
 --   database/migrations/006_single_store.sql.
 --
+-- v7 ("Tài khoản của tôi"):
+--   customer_profiles.avatar_url and love_id (ID LoveTee "LT-XXXXXX", unique, used to invite a partner),
+--   love_id_changes (history of ID changes), accounts.password_changed_at (tokens issued before it are refused),
+--   customer_addresses with the two-level units of 01/07/2025 (province_code / province_name / ward_code /
+--   ward_name), label, label_name, soft delete (is_active), updated_at, at most one active default per customer.
+--   Upgrade a v6 database with database/migrations/007_my_account.sql.
+--
 -- Note:
 --   This script creates a review database to avoid overwriting old work.
 --   After final approval, you can rename CouplesClothingDB_Reviewed
@@ -81,6 +88,8 @@ CREATE TABLE accounts (
     created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
     updated_at DATETIME2 NOT NULL DEFAULT GETDATE(),
     deleted_at DATETIME2 NULL,
+    -- v7: tokens issued before this moment are refused (password changed)
+    password_changed_at DATETIME2(0) NULL,
 
     -- customer: shop; staff: counter of the shop (POS, invoices, stock, customers); admin: everything
     CONSTRAINT CK_accounts_role CHECK (role IN ('customer', 'admin', 'staff')),
@@ -101,12 +110,17 @@ CREATE TABLE customer_profiles (
     created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
     updated_at DATETIME2 NOT NULL DEFAULT GETDATE(),
     deleted_at DATETIME2 NULL,
+    -- v7: profile picture (/uploads/avatars/...) and ID LoveTee (random, never derived from customer_code)
+    avatar_url VARCHAR(500) NULL,
+    love_id VARCHAR(12) NULL,
 
     CONSTRAINT FK_customer_profiles_accounts
         FOREIGN KEY (account_id) REFERENCES accounts(account_id),
     CONSTRAINT CK_customer_profiles_gender CHECK (gender IS NULL OR gender IN ('male', 'female', 'other')),
     CONSTRAINT CK_customer_profiles_status CHECK (status IN ('active', 'blocked', 'deleted')),
-    CONSTRAINT CK_customer_profiles_points CHECK (total_points >= 0)
+    CONSTRAINT CK_customer_profiles_points CHECK (total_points >= 0),
+    CONSTRAINT CK_customer_profiles_love_id
+        CHECK (love_id IS NULL OR love_id LIKE 'LT-[2-9A-HJKMNP-Z][2-9A-HJKMNP-Z][2-9A-HJKMNP-Z][2-9A-HJKMNP-Z][2-9A-HJKMNP-Z][2-9A-HJKMNP-Z]')
 );
 
 CREATE UNIQUE INDEX UX_customer_profiles_account_not_null
@@ -121,21 +135,53 @@ CREATE UNIQUE INDEX UX_customer_profiles_email_not_null
 ON customer_profiles(email)
 WHERE email IS NOT NULL;
 
+CREATE UNIQUE INDEX UX_customer_profiles_love_id
+ON customer_profiles(love_id)
+WHERE love_id IS NOT NULL;
+
+-- v7: every change of an ID LoveTee (the backend allows at most 3 a day)
+CREATE TABLE love_id_changes (
+    change_id INT IDENTITY(1,1) CONSTRAINT PK_love_id_changes PRIMARY KEY,
+    customer_id INT NOT NULL,
+    old_love_id VARCHAR(12) NULL,
+    new_love_id VARCHAR(12) NOT NULL,
+    changed_at DATETIME2(0) NOT NULL CONSTRAINT DF_love_id_changes_changed_at DEFAULT SYSDATETIME(),
+    CONSTRAINT FK_love_id_changes_customers FOREIGN KEY (customer_id) REFERENCES customer_profiles(customer_id)
+);
+
+CREATE INDEX IX_love_id_changes_customer ON love_id_changes(customer_id, changed_at);
+
+-- v7: address book. province / ward are the two-level units of 01/07/2025 (codes of the GSO list + name
+-- snapshots); province_id / district_id / ward_code of rows written before v7 are kept (shown "Cần cập nhật").
 CREATE TABLE customer_addresses (
     address_id INT IDENTITY(1,1) PRIMARY KEY,
     customer_id INT NOT NULL,
     recipient_name NVARCHAR(100) NOT NULL,
     phone VARCHAR(20) NOT NULL,
-    province_id INT NOT NULL,
-    district_id INT NOT NULL,
-    ward_code VARCHAR(20) NOT NULL,
+    province_id INT NULL,
+    district_id INT NULL,
+    ward_code VARCHAR(20) NULL,
     street_address NVARCHAR(MAX) NOT NULL,
     is_default BIT NOT NULL DEFAULT 0,
     created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+    province_code VARCHAR(10) NULL,
+    province_name NVARCHAR(100) NULL,
+    ward_name NVARCHAR(100) NULL,
+    label VARCHAR(10) NOT NULL CONSTRAINT DF_customer_addresses_label DEFAULT 'home',
+    label_name NVARCHAR(30) NULL,
+    is_active BIT NOT NULL CONSTRAINT DF_customer_addresses_is_active DEFAULT 1,
+    updated_at DATETIME2 NOT NULL CONSTRAINT DF_customer_addresses_updated_at DEFAULT GETDATE(),
 
     CONSTRAINT FK_customer_addresses_customers
-        FOREIGN KEY (customer_id) REFERENCES customer_profiles(customer_id) ON DELETE CASCADE
+        FOREIGN KEY (customer_id) REFERENCES customer_profiles(customer_id) ON DELETE CASCADE,
+    CONSTRAINT CK_customer_addresses_label CHECK (label IN ('home', 'office', 'other'))
 );
+
+CREATE UNIQUE INDEX UX_customer_addresses_default
+ON customer_addresses(customer_id)
+WHERE is_default = 1 AND is_active = 1;
+
+CREATE INDEX IX_customer_addresses_customer ON customer_addresses(customer_id, is_active);
 
 -- v6: the one shop (online and counter): exactly one row, store_settings_id = 1.
 CREATE TABLE store_settings (

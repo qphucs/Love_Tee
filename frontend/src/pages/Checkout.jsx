@@ -8,16 +8,14 @@ import { formatCurrency } from '../utils/formatCurrency';
 import Loading from '../components/shared/Loading';
 import ErrorState from '../components/shared/ErrorState';
 import EmptyState from '../components/shared/EmptyState';
-import useAuth from '../hooks/useAuth';
 import useCart from '../hooks/useCart';
 import useToast from '../hooks/useToast';
 import { CHECK_FIELDS_MESSAGE } from '../services/apiClient';
+import AddressPicker from '../components/account/AddressPicker';
 
-const PHONE_PATTERN = /^0\d{9}$/;
 
 const Checkout = () => {
   const location = useLocation();
-  const { user } = useAuth();
   const { refreshCart } = useCart();
   const toast = useToast();
   // Vouchers the customer applied on the cart page.
@@ -37,10 +35,8 @@ const Checkout = () => {
   const [submitError, setSubmitError] = useState('');
   const [orderData, setOrderData] = useState(null);
 
-  // Receiver defaults to the signed-in customer's profile.
-  const [recipientName, setRecipientName] = useState(user?.fullName || '');
-  const [phone, setPhone] = useState(user?.phone || '');
-  const [address, setAddress] = useState('');
+  // Delivery address chosen from the address book (the default one first); the invoice keeps a snapshot of it.
+  const [deliveryAddress, setDeliveryAddress] = useState(null);
   const [note, setNote] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('cod');
 
@@ -72,13 +68,8 @@ const Checkout = () => {
   }, [loadCheckoutData]);
 
   const handlePlaceOrder = async () => {
-    if (!recipientName.trim() || !phone.trim() || !address.trim()) {
-      setSubmitError('Vui lòng điền đầy đủ họ tên, số điện thoại và địa chỉ giao hàng.');
-      toast.error(CHECK_FIELDS_MESSAGE);
-      return;
-    }
-    if (!PHONE_PATTERN.test(phone.trim())) {
-      setSubmitError('Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0.');
+    if (!deliveryAddress) {
+      setSubmitError('Vui lòng chọn hoặc thêm địa chỉ giao hàng.');
       toast.error(CHECK_FIELDS_MESSAGE);
       return;
     }
@@ -88,9 +79,7 @@ const Checkout = () => {
       setSubmitError('');
       // Totals and items are computed by the backend from the cart; the client only sends delivery details.
       const invoice = await invoiceApi.createInvoice({
-        recipientName: recipientName.trim(),
-        receiverPhone: phone.trim(),
-        receiverFullAddress: address.trim(),
+        addressId: deliveryAddress.addressId,
         paymentMethod,
         note: note.trim() || null,
         voucherCodes: appliedVouchers.map((voucher) => voucher.code),
@@ -158,11 +147,11 @@ const Checkout = () => {
           </div>
           <div className="flex justify-between border-b border-gray-100 pb-3 mb-3 text-sm">
             <span className="text-gray-500">Người nhận:</span>
-            <span className="font-semibold text-gray-900">{recipientName} - {phone}</span>
+            <span className="font-semibold text-gray-900">{deliveryAddress?.recipientName} - {deliveryAddress?.phoneMasked}</span>
           </div>
           <div className="flex justify-between border-b border-gray-100 pb-3 mb-3 text-sm">
             <span className="text-gray-500">Địa chỉ:</span>
-            <span className="font-semibold text-gray-900">{address}</span>
+            <span className="font-semibold text-gray-900 text-right">{deliveryAddress?.fullAddress}</span>
           </div>
           <div className="flex justify-between border-b border-gray-100 pb-3 mb-3 text-sm">
             <span className="text-gray-500">Phương thức:</span>
@@ -225,46 +214,8 @@ const Checkout = () => {
               <MapPin className="w-5 h-5 text-pink-600" /> Thông tin giao hàng
             </h2>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Họ và tên</label>
-                <input
-                  type="text"
-                  value={recipientName}
-                  onChange={(e) => setRecipientName(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-xl focus:outline-none focus:border-pink-500"
-                  placeholder="Nguyễn Văn A"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Số điện thoại</label>
-                <input
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-xl focus:outline-none focus:border-pink-500"
-                  placeholder="0912345678"
-                />
-              </div>
-              <div className="md:col-span-2">
-                <label className="block text-sm font-medium text-gray-700 mb-1">Email tài khoản</label>
-                <input
-                  type="email"
-                  value={user?.email || ''}
-                  readOnly
-                  className="w-full px-3 py-2 border border-gray-100 bg-gray-50 text-gray-500 rounded-xl"
-                />
-              </div>
-              <div className="md:col-span-2">
-                <label className="block text-sm font-medium text-gray-700 mb-1">Địa chỉ chi tiết</label>
-                <input
-                  type="text"
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-xl focus:outline-none focus:border-pink-500"
-                  placeholder="Số nhà, tên đường, phường/xã, quận/huyện..."
-                />
-              </div>
+            <AddressPicker value={deliveryAddress?.addressId} onChange={setDeliveryAddress} />
+            <div className="grid grid-cols-1 gap-4 mt-5">
               <div className="md:col-span-2">
                 <label className="block text-sm font-medium text-gray-700 mb-1">Ghi chú (Tùy chọn)</label>
                 <textarea

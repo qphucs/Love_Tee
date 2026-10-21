@@ -225,6 +225,8 @@ public class StaffService {
         StaffProfile staff = find(staffId);
         Account account = staff.getAccount();
         account.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        // the sessions opened with the old password end (tokens issued before now are refused)
+        account.setPasswordChangedAt(LocalDateTime.now(clock).truncatedTo(java.time.temporal.ChronoUnit.SECONDS));
         accountRepository.save(account);
         log.info("Password of staff {} reset by account {}", staff.getStaffCode(), securityUtils.getCurrentAccountId());
         return mapToResponse(staff);

@@ -19,11 +19,12 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.time.Clock;
 import java.util.List;
 
 /**
  * Reads "Authorization: Bearer <token>" and, when the token is valid, the account is still active and still has the
- * role the token was issued for, puts an {@link AuthenticatedUser} into the security context. Invalid or missing
+ * role the token was issued for and the token is not older than the last password change, puts an {@link AuthenticatedUser} into the security context. Invalid or missing
  * tokens (also those of an old role such as manager / pos_staff) are ignored here; protected endpoints then answer 401
  * through the authentication entry point, so the user signs in again.
  * Created inside SecurityConfig (not a @Component) so Spring Boot does not also register it as a plain servlet filter.
@@ -37,6 +38,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final AccountRepository accountRepository;
     private final CustomerProfileRepository customerProfileRepository;
     private final AdminProfileService adminProfileService;
+    private final Clock clock;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
@@ -47,7 +49,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String token = header.substring(BEARER_PREFIX.length()).trim();
             jwtService.parseAccessToken(token).ifPresent(subject -> accountRepository.findById(subject.accountId())
                     .filter(account -> "active".equals(account.getStatus()))
-                    .filter(subject::matches)
+                    .filter(account -> subject.validFor(account, clock.getZone()))
                     .ifPresent(account -> authenticate(account, request)));
         }
         filterChain.doFilter(request, response);

@@ -5,11 +5,14 @@ import lombok.Data;
 
 /**
  * Body of POST /custom-requests/{id}/checkout-preview and /invoice.
- * The project has no address book yet, so the receiver is typed in (same as the cart checkout);
- * the receiver fields are required for /invoice and optional for the preview.
+ * The receiver is an address of the customer's book (addressId) or typed in (same as the cart checkout);
+ * the receiver is required for /invoice and optional for the preview.
  */
 @Data
 public class CustomCheckoutRequest {
+
+    /** An address of the customer's book; when given, the receiver fields below are taken from it. */
+    private Long addressId;
 
     @Size(max = 100, message = "Tên người nhận tối đa 100 ký tự")
     private String receiverName;

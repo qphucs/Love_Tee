@@ -16,6 +16,7 @@ import com.lovetee.checkout.repository.InvoiceRepository;
 import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ResourceNotFoundException;
 import com.lovetee.inventory.service.InventoryService;
+import com.lovetee.myaccount.service.MyAddressService;
 import com.lovetee.product.entity.ProductBundle;
 import com.lovetee.product.entity.ProductVariant;
 import com.lovetee.voucher.service.AppliedVoucher;
@@ -48,12 +49,20 @@ public class InvoiceService {
     private final InvoiceStatusService invoiceStatusService;
     private final AccountDirectory accountDirectory;
     private final InventoryService inventoryService;
+    private final MyAddressService myAddressService;
 
     /** Online orders accept cash on delivery or bank transfer (CK_payment_transactions_method). */
     private static final Set<String> ONLINE_PAYMENT_METHODS = Set.of("cod", "bank_transfer");
 
     /** Cart checkout (POST /invoices). */
     public CreateInvoiceResponse createInvoice(Long customerId, CreateInvoiceRequest request) {
+        if (request.getAddressId() != null) {
+            // delivered to an address of the customer's book: its snapshot is written on the invoice
+            MyAddressService.Receiver receiver = myAddressService.receiverOf(customerId, request.getAddressId());
+            request.setRecipientName(receiver.name());
+            request.setReceiverPhone(receiver.phone());
+            request.setReceiverFullAddress(receiver.fullAddress());
+        }
         validateDeliveryInfo(request.getRecipientName(), request.getReceiverPhone(),
                 request.getReceiverFullAddress(), request.getPaymentMethod());
         List<CartItem> cartItems = cartItemRepository.findByCustomerIdOrderByUpdatedAtDesc(customerId);

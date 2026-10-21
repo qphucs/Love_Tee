@@ -25,6 +25,11 @@ import CustomDesigner from '../pages/custom/CustomDesigner';
 import MyCustomRequests from '../pages/custom/MyCustomRequests';
 import CustomRequestDetail from '../pages/custom/CustomRequestDetail';
 import CustomCheckout from '../pages/custom/CustomCheckout';
+import MyAccountLayout from '../pages/account/MyAccountLayout';
+import AccountHome from '../pages/account/AccountHome';
+import ProfilePage from '../pages/account/ProfilePage';
+import AddressBookPage from '../pages/account/AddressBookPage';
+import PasswordPage from '../pages/account/PasswordPage';
 
 import Dashboard from '../pages/admin/Dashboard';
 import ProductManagement from '../pages/admin/ProductManagement';
@@ -79,6 +84,13 @@ const routes = createRoutesFromElements(
         <Route path="custom-requests/:id/checkout" element={<CustomCheckout />} />
         <Route path="me/notifications" element={<Notifications />} />
         <Route path="me/vouchers" element={<MyVouchers />} />
+        {/* "Tài khoản của tôi": menu on the left, the section on the right */}
+        <Route path="me" element={<MyAccountLayout />}>
+          <Route index element={<AccountHome />} />
+          <Route path="profile" element={<ProfilePage />} />
+          <Route path="addresses" element={<AddressBookPage />} />
+          <Route path="password" element={<PasswordPage />} />
+        </Route>
       </Route>
 
       <Route path="*" element={<NotFound />} />

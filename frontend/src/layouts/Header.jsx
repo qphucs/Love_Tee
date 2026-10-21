@@ -6,6 +6,14 @@ import useLogout from '../hooks/useLogout';
 import useCart from '../hooks/useCart';
 import { ROLE_LABELS } from '../utils/constants';
 import NotificationBell from '../components/shared/NotificationBell';
+import { ProfileAvatar } from '../pages/account/MyAccountLayout';
+
+/** cus1@gmail.com → cu***1@gmail.com (sensitive values are shown masked). */
+const maskEmail = (email) => {
+  if (!email || !email.includes('@')) return email;
+  const [local, domain] = email.split('@');
+  return `${local.slice(0, local.length <= 2 ? 1 : 2)}***${local.length > 3 ? local.slice(-1) : ''}@${domain}`;
+};
 
 const Header = () => {
   const { user, isAuthenticated, canShop, isAdmin } = useAuth();
@@ -109,9 +117,7 @@ const Header = () => {
                   aria-haspopup="menu"
                   aria-expanded={menuOpen}
                 >
-                  <span className="w-8 h-8 rounded-full bg-primary-100 text-primary-600 font-bold text-sm flex items-center justify-center">
-                    {(user?.fullName || user?.email || '?').charAt(0).toUpperCase()}
-                  </span>
+                  <ProfileAvatar name={user?.fullName || user?.email} url={user?.avatarUrl} size={32} />
                   <span className="hidden xl:block text-sm font-medium max-w-[120px] truncate">{user?.fullName}</span>
                   <ChevronDown className="w-4 h-4" />
                 </button>
@@ -120,9 +126,14 @@ const Header = () => {
                   <div role="menu" className="absolute right-0 mt-3 w-60 bg-white border border-gray-100 rounded-2xl shadow-lg py-2 z-50">
                     <div className="px-4 py-3 border-b border-gray-50">
                       <p className="text-sm font-semibold text-gray-900 truncate">{user?.fullName}</p>
-                      <p className="text-xs text-gray-500 truncate">{user?.email}</p>
+                      <p className="text-xs text-gray-500 truncate">{canShop ? maskEmail(user?.email) : user?.email}</p>
                       <p className="text-[11px] mt-1 text-primary-600 font-medium">{ROLE_LABELS[user?.role] || user?.role}</p>
                     </div>
+                    {canShop && (
+                      <Link to="/me" className="flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-gray-900 hover:bg-gray-50">
+                        <User className="w-4 h-4" /> Tài khoản của tôi
+                      </Link>
+                    )}
                     {isAdmin && (
                       <Link to="/admin" className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">
                         <LayoutDashboard className="w-4 h-4" /> Về trang quản trị

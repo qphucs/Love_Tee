@@ -17,7 +17,19 @@ Migrations (chay theo thu tu tren database da tao truoc do):
 - migrations/006_single_store.sql: 1 cua hang, 1 kho. Bang store_settings (thong tin cua hang, 1 dong) va inventories
   (1 dong ton moi bien the = tong ton cua moi noi cu); bo store_id o staff_profiles, pos_shifts, invoices, stock_documents,
   stock_movements; xoa bang store_inventories va stores. Dung lai (khong doi gi) neu con ca POS dang mo.
-Chi tiet va lenh chay: migrations/README.md. Cai moi thi chi can chay LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql (da la v6).
+- migrations/007_my_account.sql: "Tai khoan cua toi". customer_profiles.avatar_url va love_id (ID LoveTee "LT-XXXXXX"
+  ngau nhien, dung de moi ghep doi), bang love_id_changes, accounts.password_changed_at (doi mat khau thi token cu het
+  hieu luc), so dia chi theo don vi hanh chinh 2 cap tu 01/07/2025 (province_code / province_name / ward_code / ward_name,
+  nhan, xoa mem, toi da 1 dia chi mac dinh). Sinh ID LoveTee cho moi khach co tai khoan.
+Chi tiet va lenh chay: migrations/README.md. Cai moi thi chi can chay LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql (da la v7).
+
+Danh muc dia chi (34 tinh / thanh, 3.321 phuong / xa / dac khu tu 01/07/2025):
+- File backend/src/main/resources/address/vn-administrative-units-2025.json, backend doc 1 lan khi khoi dong, khong goi API ngoai.
+- Nguon: bo du lieu mo https://github.com/thanglequoc/vietnamese-provinces-database (json/full_json_generated_data_vn_units.json),
+  ma theo danh muc cua Cuc Thong ke (danhmuchanhchinh.nso.gov.vn). Phien ban v5.2.0, nghi quyet moi nhat 388/NQ-UBTVQH16,
+  tao ngay 20/09/2026, tai ve ngay 21/10/2026 (ghi trong chinh file JSON). Day la du lieu cong dong, khong phai van ban chinh thuc:
+  doi chieu voi danhmuchanhchinh.nso.gov.vn khi can. Cap nhat: tai lai file JSON cua phien ban moi, chuyen sang dang gon
+  (code, name, fullName, type cua tinh va phuong / xa) roi thay file; dia chi da luu giu nguyen ten da chup lai.
 
 Kiem tra (chi doc, khong sua gi):
 - checks/stock_invariant.sql: ton kho = tong so kho cho moi SKU; ket qua dung la 0 dong (xem ghi chu muc [3] trong file).

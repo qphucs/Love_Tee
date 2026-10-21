@@ -47,6 +47,14 @@ public interface CustomerProfileRepository extends JpaRepository<CustomerProfile
 
     boolean existsByEmailAndCustomerIdNot(String email, Long customerId);
 
+    boolean existsByLoveId(String loveId);
+
+    Optional<CustomerProfile> findByLoveId(String loveId);
+
+    /** Online customers (with an account) that have no ID LoveTee yet (rows created before migration 007). */
+    @Query("SELECT c FROM CustomerProfile c WHERE c.accountId IS NOT NULL AND c.loveId IS NULL AND c.deletedAt IS NULL")
+    List<CustomerProfile> findOnlineWithoutLoveId();
+
     /** The profile row locked until the transaction ends; serialises per-customer limits (e.g. open custom requests). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT c FROM CustomerProfile c WHERE c.customerId = :customerId")
