@@ -58,12 +58,9 @@ public class CoupleV2Controller {
         return invitationService.received(customerId()).invitations();
     }
 
-    /**
-     * Invites a partner by phone: 201 with the pending couple. The answer is the same whether the phone has an account
-     * or not, so it never tells who uses the shop.
-     */
+    /** Invites a partner by ID LoveTee: 201 with the pending couple (same rules as the v1 lookup and invitation). */
     @Operation(summary = "Gửi lời mời ghép đôi",
-            description = "201. Phản hồi như nhau dù SĐT có tài khoản hay không. v1: POST /couples",
+            description = "201. Mời bằng ID LoveTee { coupleName, loveId }; ID không có → 404, ID của mình → 400, quá 20 lần mỗi giờ → 429. v1: POST /couples",
             responses = {@ApiResponse(responseCode = "201", description = "Đã tạo (header Location trỏ tới tài nguyên mới)")})
     @PostMapping("/couples")
     public ResponseEntity<MyCoupleResponse> invite(@Valid @RequestBody CreateCoupleRequest request) {

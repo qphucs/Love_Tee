@@ -1,12 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Search, ShoppingCart, User, Heart, LogOut, Package, LayoutDashboard, ChevronDown, Paintbrush, Bell, Ticket, Store } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { Search, ShoppingCart, User, Heart, LogOut, LayoutDashboard, ChevronDown, Store } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
 import useLogout from '../hooks/useLogout';
 import useCart from '../hooks/useCart';
 import { ROLE_LABELS } from '../utils/constants';
 import NotificationBell from '../components/shared/NotificationBell';
 import { ProfileAvatar } from '../pages/account/MyAccountLayout';
+import { ACCOUNT_ITEMS } from '../pages/account/accountMenu';
+
+/** Sections of "Tài khoản của tôi" offered in the account menu of the header, in this order. */
+const HEADER_ITEMS = ['overview', 'orders', 'wallet', 'couple', 'vouchers', 'custom', 'notifications']
+  .map((key) => ACCOUNT_ITEMS.find((item) => item.key === key)).filter(Boolean);
 
 /** cus1@gmail.com → cu***1@gmail.com (sensitive values are shown masked). */
 const maskEmail = (email) => {
@@ -24,6 +30,7 @@ const Header = () => {
   const [keyword, setKeyword] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
+  const reduceMotion = useReducedMotion();
 
   // Close the account menu when navigating or clicking outside of it.
   useEffect(() => {
@@ -70,7 +77,7 @@ const Header = () => {
             <Link to="/products" className="hover:text-primary-500 transition-colors">Bộ sưu tập</Link>
             <Link to="/products?allowCustomization=true" className="hover:text-primary-500 transition-colors">Áo Custom</Link>
             <Link to="/loveday" className="hover:text-primary-500 transition-colors">Love Day</Link>
-            {canShop && <Link to="/orders" className="hover:text-primary-500 transition-colors">Đơn hàng</Link>}
+            {canShop && <Link to="/me/orders" className="hover:text-primary-500 transition-colors">Đơn hàng</Link>}
           </nav>
 
           <div className="flex items-center gap-4 sm:gap-5">
@@ -122,56 +129,46 @@ const Header = () => {
                   <ChevronDown className="w-4 h-4" />
                 </button>
 
+                <AnimatePresence>
                 {menuOpen && (
-                  <div role="menu" className="absolute right-0 mt-3 w-60 bg-white border border-gray-100 rounded-2xl shadow-lg py-2 z-50">
-                    <div className="px-4 py-3 border-b border-gray-50">
-                      <p className="text-sm font-semibold text-gray-900 truncate">{user?.fullName}</p>
-                      <p className="text-xs text-gray-500 truncate">{canShop ? maskEmail(user?.email) : user?.email}</p>
-                      <p className="text-[11px] mt-1 text-primary-600 font-medium">{ROLE_LABELS[user?.role] || user?.role}</p>
+                  <motion.div role="menu" initial={reduceMotion ? false : { opacity: 0, y: -6, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }} exit={reduceMotion ? undefined : { opacity: 0, y: -4 }}
+                    transition={{ duration: 0.14 }}
+                    className="absolute right-0 mt-3 w-72 bg-white border border-gray-100 rounded-2xl shadow-lg py-2 z-50 origin-top-right">
+                    <div className="px-4 py-3 border-b border-gray-50 flex items-center gap-3">
+                      <ProfileAvatar name={user?.fullName || user?.email} url={user?.avatarUrl} size={40} />
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-gray-900 truncate">{user?.fullName}</p>
+                        <p className="text-xs text-gray-500 truncate">{canShop ? maskEmail(user?.email) : user?.email}</p>
+                        {canShop && user?.loveId ? <p className="text-[11px] mt-0.5 font-mono text-primary-600">{user.loveId}</p>
+                          : <p className="text-[11px] mt-0.5 text-primary-600 font-medium">{ROLE_LABELS[user?.role] || user?.role}</p>}
+                      </div>
                     </div>
-                    {canShop && (
-                      <Link to="/me" className="flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-gray-900 hover:bg-gray-50">
-                        <User className="w-4 h-4" /> Tài khoản của tôi
+                    {canShop && HEADER_ITEMS.map(({ key, to, label, icon: Icon }) => (
+                      <Link key={key} to={to} role="menuitem"
+                        className={`flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-gray-50 ${key === 'overview' ? 'font-semibold text-gray-900' : 'text-gray-700'}`}>
+                        <Icon className="w-4 h-4" /> {key === 'overview' ? 'Tài khoản của tôi' : label}
                       </Link>
-                    )}
+                    ))}
                     {isAdmin && (
-                      <Link to="/admin" className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">
-                        <LayoutDashboard className="w-4 h-4" /> Về trang quản trị
-                      </Link>
+                      <div className="border-t border-gray-50 mt-1 pt-1">
+                        <Link to="/admin" role="menuitem" className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">
+                          <LayoutDashboard className="w-4 h-4" /> Về trang quản trị
+                        </Link>
+                        <Link to="/staff/pos" role="menuitem" className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">
+                          <Store className="w-4 h-4" /> Bán tại quầy
+                        </Link>
+                      </div>
                     )}
-                    {isAdmin && (
-                      <Link to="/staff/pos" className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">
-                        <Store className="w-4 h-4" /> Bán tại quầy
-                      </Link>
-                    )}
-                    {canShop && (
-                      <>
-                        <Link to="/orders" className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">
-                          <Package className="w-4 h-4" /> Đơn hàng của tôi
-                        </Link>
-                        <Link to="/me/custom-requests" className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">
-                          <Paintbrush className="w-4 h-4" /> Yêu cầu custom của tôi
-                        </Link>
-                        <Link to="/me/vouchers" className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">
-                          <Ticket className="w-4 h-4" /> Ví voucher
-                        </Link>
-                        <Link to="/me/notifications" className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">
-                          <Bell className="w-4 h-4" /> Thông báo
-                        </Link>
-                        <Link to="/cart" className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">
-                          <ShoppingCart className="w-4 h-4" /> Giỏ hàng
-                        </Link>
-                      </>
-                    )}
-                    <button
-                      type="button"
-                      onClick={handleLogout}
-                      className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50"
-                    >
-                      <LogOut className="w-4 h-4" /> Đăng xuất
-                    </button>
-                  </div>
+                    <div className="border-t border-gray-50 mt-1 pt-1">
+                      <button type="button" role="menuitem" onClick={handleLogout}
+                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50">
+                        <LogOut className="w-4 h-4" /> Đăng xuất
+                      </button>
+                    </div>
+                  </motion.div>
                 )}
+                </AnimatePresence>
               </div>
             ) : (
               <div className="flex items-center gap-2">

@@ -27,7 +27,7 @@ export function notificationLink(notification, isAdmin) {
       case 'custom_request':
         return isAdmin ? `/admin/custom?id=${id}` : `/me/custom-requests/${id}`;
       case 'invoice':
-        return isAdmin ? `/admin/invoices?id=${id}` : `/orders/${id}`;
+        return isAdmin ? `/admin/invoices?id=${id}` : `/me/orders/${id}`;
       case 'customer_voucher':
         return isAdmin ? null : '/me/vouchers';
       // Ví LoveTee (the admin page "Ví & giao dịch" comes with the admin part of the wallet)
@@ -39,9 +39,13 @@ export function notificationLink(notification, isAdmin) {
         break;
     }
   }
-  // Love Reward: milestones, invitations and couple news live on the Love Day page; gifts to send for the shop.
-  if (notification.type === 'milestone_reward' || notification.type === 'system') {
+  // Love Reward: milestone gifts are claimed on Love Day; invitations and couple news on "Hồ sơ couple";
+  // for the admin, the gifts to send.
+  if (notification.type === 'milestone_reward') {
     return isAdmin ? '/admin/milestones?tab=couples' : '/loveday';
+  }
+  if (notification.type === 'system') {
+    return isAdmin ? '/admin/milestones?tab=couples' : '/me/couple';
   }
   if (notification.type === 'wallet' && !isAdmin) return '/me/wallet';
   return null;

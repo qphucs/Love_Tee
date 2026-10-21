@@ -7,7 +7,7 @@ import coupleApi from '../services/coupleApi';
 import Loading from '../components/shared/Loading';
 import ErrorState from '../components/shared/ErrorState';
 import Modal from '../components/ui/Modal';
-import useConfirm from '../hooks/useConfirm';
+import useCoupleActions from '../hooks/useCoupleActions';
 import useToast from '../hooks/useToast';
 import useUnsavedChanges from '../hooks/useUnsavedChanges';
 import MilestoneList from './loveday/MilestoneList';
@@ -33,17 +33,17 @@ const Hero = ({ title, subtitle }) => (
 
 /** /loveday — invitations, love-day counter and milestone rewards (Love Day). */
 const LoveDay = () => {
-  const { initializing, isAuthenticated, canShop, user } = useAuth();
+  const { initializing, isAuthenticated, canShop, refreshUser } = useAuth();
   const [milestones, setMilestones] = useState([]);
   const [couple, setCouple] = useState(null);
   const [invitations, setInvitations] = useState([]);
+  // own ID LoveTee (given to the partner) and how many times it can still be changed today
+  const [myId, setMyId] = useState({ loveId: null, changesLeft: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [busy, setBusy] = useState(null);
   const [claimResult, setClaimResult] = useState(null);
   const [renameOpen, setRenameOpen] = useState(false);
   const [newName, setNewName] = useState('');
-  const confirm = useConfirm();
   const toast = useToast();
   const { guardClose, release } = useUnsavedChanges(renameOpen && newName.trim() !== (couple?.coupleName || ''));
   const closeRename = guardClose(() => setRenameOpen(false));
@@ -55,9 +55,10 @@ const LoveDay = () => {
       const publicMilestones = await coupleApi.getMilestones();
       setMilestones(publicMilestones);
       if (canShop) {
-        const [mine, received] = await Promise.all([coupleApi.getMyCouple(), coupleApi.getMyInvitations()]);
-        setCouple(mine);
-        setInvitations(received);
+        const summary = await coupleApi.summary();
+        setCouple(summary.couple);
+        setInvitations(summary.invitations || []);
+        setMyId({ loveId: summary.myLoveId, changesLeft: summary.loveIdChangesLeftToday });
       }
     } catch (err) {
       setError(err);
@@ -70,42 +71,7 @@ const LoveDay = () => {
     if (!initializing) load();
   }, [initializing, load]);
 
-  /** Runs an action, shows its result as a toast and reloads; returns true on success. */
-  const run = async (key, action, successText) => {
-    setBusy(key);
-    try {
-      const result = await action();
-      toast.success(result?.message || successText);
-      await load();
-      return true;
-    } catch (err) {
-      // apiClient showed the error
-      if (err.status === 404 || err.status === 409) await load();
-      return false;
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  /** The same, after the confirmation box (the action runs inside the box: spinner, error kept in the box). */
-  const confirmAndRun = async (options, action, successText) => {
-    let result = null;
-    const ok = await confirm({
-      ...options,
-      onConfirm: async () => {
-        try {
-          result = await action();
-        } catch (err) {
-          if (err.status === 404 || err.status === 409) load();
-          throw err;
-        }
-      },
-    });
-    if (!ok) return false;
-    toast.success(result?.message || successText);
-    await load();
-    return true;
-  };
+  const { busy, setBusy, run, confirmAndRun, invite, resend, cancelInvitation, accept, decline } = useCoupleActions(load);
 
   const claim = async (reward) => {
     setBusy(reward.rewardId);
@@ -154,21 +120,6 @@ const LoveDay = () => {
     tone: 'danger',
   }, () => coupleApi.leave(couple.coupleId), 'Bạn đã rời cặp đôi');
 
-  const cancelInvitation = () => confirmAndRun({
-    title: 'Huỷ lời mời ghép đôi?',
-    message: 'Lời mời đang chờ người ấy chấp nhận sẽ bị huỷ. Bạn có thể mời lại sau.',
-    confirmText: 'Huỷ lời mời',
-    cancelText: 'Giữ lời mời',
-    tone: 'danger',
-  }, () => coupleApi.cancelInvitation(couple.coupleId), 'Đã huỷ lời mời');
-
-  const declineInvitation = (invitation) => confirmAndRun({
-    title: 'Từ chối lời mời ghép đôi?',
-    message: `Lời mời${invitation.inviterName ? ` của ${invitation.inviterName}` : ''}${invitation.coupleName ? ` (${invitation.coupleName})` : ''} sẽ bị từ chối.`,
-    confirmText: 'Từ chối',
-    tone: 'danger',
-  }, () => coupleApi.decline(invitation.coupleId), 'Đã từ chối lời mời');
-
   if (initializing || (loading && !milestones.length && !error)) return <Loading text="Đang tải Love Day..." />;
 
   if (!isAuthenticated || !canShop) {
@@ -207,21 +158,17 @@ const LoveDay = () => {
             onLeave={leave} />
         ) : status === 'pending' ? (
           <>
-            <PendingCouple couple={couple} busy={busy} ownPhone={user?.phone}
-              onCancel={cancelInvitation}
-              onResend={(phone) => run('resend', async () => {
-                // "Mời số khác": the old invitation is cancelled and a new one is sent with the same couple name
-                await coupleApi.cancelInvitation(couple.coupleId);
-                return coupleApi.create(couple.coupleName, phone);
-              }, 'Đã gửi lời mời nếu số điện thoại hợp lệ')} />
+            <PendingCouple couple={couple} busy={busy}
+              onCancel={() => cancelInvitation(couple.coupleId)} onResend={resend(couple.coupleId)} />
             <MilestoneList milestones={milestones} />
           </>
         ) : (
           <>
-            <CoupleSetup invitations={invitations} busy={busy} ownPhone={user?.phone}
-              onCreate={(name, phone) => run('create', () => coupleApi.create(name, phone), 'Đã gửi lời mời nếu số điện thoại hợp lệ')}
-              onAccept={(invitation) => run(`accept-${invitation.coupleId}`, () => coupleApi.accept(invitation.coupleId), 'Hai bạn đã chính thức thành cặp đôi')}
-              onDecline={declineInvitation} />
+            <CoupleSetup invitations={invitations} busy={busy} myLoveId={myId.loveId} loveIdChangesLeft={myId.changesLeft}
+              onLoveIdChanged={(loveId, changesLeft) => { setMyId({ loveId, changesLeft }); refreshUser().catch(() => {}); }}
+              onCreate={invite}
+              onAccept={accept}
+              onDecline={decline} />
             <MilestoneList milestones={milestones} />
           </>
         )}

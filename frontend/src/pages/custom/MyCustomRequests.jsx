@@ -62,10 +62,10 @@ const MyCustomRequests = () => {
   const items = result?.items || [];
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <div>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Yêu cầu áo custom</h1>
+          <h2 className="text-2xl font-bold text-warm-900">Yêu cầu áo custom</h2>
           <p className="text-sm text-gray-500 mt-1">Theo dõi thiết kế, báo giá và đặt hàng áo cặp in/thêu theo yêu cầu.</p>
         </div>
         <Link to="/products?allowCustomization=true" className="btn-primary text-sm py-2.5 inline-flex items-center gap-2">

@@ -187,7 +187,7 @@ const Checkout = () => {
         </div>
         <div className="flex gap-4 justify-center">
           <Link
-            to="/orders"
+            to="/me/orders"
             className="inline-flex items-center justify-center px-6 py-3.5 bg-pink-600 hover:bg-pink-700 text-white font-semibold rounded-2xl shadow-md transition"
           >
             Xem đơn hàng của tôi

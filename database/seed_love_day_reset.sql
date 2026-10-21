@@ -142,7 +142,16 @@ WHERE account_id IN (SELECT account_id FROM @demoAccounts)
        OR (type = 'system' AND (title LIKE N'%ghép đôi%' OR title LIKE N'%cặp đôi%' OR title LIKE N'Quà % đã được trao')));
 DELETE FROM notifications WHERE type = 'system' AND (title LIKE N'Couple Anh & Hiền nhận quà %' OR title LIKE N'Couple Tuấn & Vy nhận quà %');
 
--- ---------------------------------------------------------------- (1) "Anh & Hiền": together since 01/01/2023 20:15:30
+-- fixed ID LoveTee of the 5 Love Day demo customers (to invite each other by ID), only when free
+IF COL_LENGTH('dbo.customer_profiles', 'love_id') IS NOT NULL
+    EXEC(N'UPDATE c SET love_id = v.love_id
+    FROM customer_profiles c
+    JOIN (VALUES (''CUSLOVE01'', ''LT-MNH226''), (''CUSLOVE02'', ''LT-NGA226''), (''CUSLOVE03'', ''LT-KHA226''),
+            (''CUSLOVE04'', ''LT-TUA226''), (''CUSLOVE05'', ''LT-VYY226'')) v(customer_code, love_id) ON v.customer_code = c.customer_code
+    WHERE (c.love_id IS NULL OR c.love_id <> v.love_id)
+      AND NOT EXISTS (SELECT 1 FROM customer_profiles x WHERE x.love_id = v.love_id AND x.customer_id <> c.customer_id)');
+
+-- ---------------------------------------------------------------- (1) "Anh & Hiền": together since 01/01/2023 20:15:30 (old invitation by phone)
 DECLARE @paired DATETIME2(0) = '2023-01-01 20:15:30';
 IF @ah IS NULL
 BEGIN
@@ -199,12 +208,12 @@ DECLARE @invitedTv DATETIME2(0) = DATEADD(minute, -25, @pairedTv);
 INSERT INTO couples (owner_customer_id, partner_customer_id, couple_name, anniversary_date, shared_points, status,
                      created_at, updated_at, invited_phone, invited_customer_id, invite_expires_at, paired_at)
 VALUES (@tuan, @vy, N'Tuấn & Vy', CAST(@pairedTv AS DATE), 0, 'active',
-        @invitedTv, @pairedTv, '0966100005', @vy, DATEADD(day, 7, @invitedTv), @pairedTv);
+        @invitedTv, @pairedTv, NULL, @vy, DATEADD(day, 7, @invitedTv), @pairedTv);
 
--- ---------------------------------------------------------------- (3) "Minh & Lan": pending invitation, 7 days
+-- ---------------------------------------------------------------- (3) "Minh & Lan": pending invitation by ID LoveTee, 7 days
 INSERT INTO couples (owner_customer_id, couple_name, anniversary_date, shared_points, status,
                      created_at, updated_at, invited_phone, invited_customer_id, invite_expires_at)
-VALUES (@minh, N'Minh & Lan', CAST(@now AS DATE), 0, 'pending', @now, @now, '0966100002', @lan, DATEADD(day, 7, @now));
+VALUES (@minh, N'Minh & Lan', CAST(@now AS DATE), 0, 'pending', @now, @now, NULL, @lan, DATEADD(day, 7, @now));
 INSERT INTO notifications (account_id, type, title, content, created_at)
 SELECT account_id, 'system', N'Bạn có lời mời ghép đôi',
        N'Đặng Văn Minh mời bạn cùng tạo cặp đôi "Minh & Lan" trên LoveTee. Lời mời có hiệu lực 7 ngày.', @now

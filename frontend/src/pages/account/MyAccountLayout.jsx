@@ -98,7 +98,8 @@ const MobileMenu = ({ user, loveDays }) => (
             );
             return item.soon
               ? <div key={item.key} className="flex items-center gap-3 px-4 py-3 opacity-60">{body}</div>
-              : <Link key={item.key} to={item.to} className="flex items-center gap-3 px-4 py-3 active:bg-warm-50">{body}</Link>;
+              // on phones /me is this menu, so the overview opens at its own address
+              : <Link key={item.key} to={item.key === 'overview' ? '/me/overview' : item.to} className="flex items-center gap-3 px-4 py-3 active:bg-warm-50">{body}</Link>;
           })}
         </div>
       </div>

@@ -5,9 +5,11 @@ import com.lovetee.common.util.SecurityUtils;
 import com.lovetee.couple.dto.request.UpdateCoupleRequest;
 import com.lovetee.couple.dto.response.CheckMilestonesResponse;
 import com.lovetee.couple.dto.response.ClaimRewardResponse;
+import com.lovetee.couple.dto.response.CoupleSummaryResponse;
 import com.lovetee.couple.dto.response.MilestoneResponse;
 import com.lovetee.couple.dto.response.MyCoupleResponse;
 import com.lovetee.couple.service.CoupleService;
+import com.lovetee.couple.service.CoupleSummaryService;
 import com.lovetee.couple.service.MilestoneService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +28,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 public class CoupleController {
 
     private final CoupleService coupleService;
+    private final CoupleSummaryService coupleSummaryService;
     private final MilestoneService milestoneService;
     private final SecurityUtils securityUtils;
 
@@ -40,6 +43,14 @@ public class CoupleController {
     @GetMapping("/me/couple")
     public ApiResponse<MyCoupleResponse> getMyCouple() {
         return ApiResponse.success(coupleService.getMyCouple(currentCustomerId()));
+    }
+
+    @Operation(summary = "Tổng hợp Hồ sơ couple",
+            description = "state: single (chưa có gì) | invited (đã gửi lời mời đang chờ) | received (có lời mời gửi đến) | active; "
+                    + "kèm ID LoveTee của tôi, số lần đổi ID còn lại hôm nay, cặp đôi (như GET /me/couple) và lời mời nhận được.")
+    @GetMapping("/me/couple/summary")
+    public ApiResponse<CoupleSummaryResponse> summary() {
+        return ApiResponse.success(coupleSummaryService.summary(currentCustomerId()));
     }
 
     @Operation(summary = "Đặt tên cặp đôi")

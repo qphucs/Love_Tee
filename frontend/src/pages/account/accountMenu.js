@@ -10,7 +10,7 @@ export const ACCOUNT_MENU = [
   {
     group: 'Tài khoản',
     items: [
-      { key: 'overview', label: 'Tổng quan', to: '/me', icon: LayoutDashboard, end: true, soon: true },
+      { key: 'overview', label: 'Tổng quan', to: '/me', icon: LayoutDashboard, end: true },
       { key: 'profile', label: 'Hồ sơ', to: '/me/profile', icon: UserRound },
       { key: 'addresses', label: 'Sổ địa chỉ', to: '/me/addresses', icon: MapPin },
       { key: 'password', label: 'Đổi mật khẩu', to: '/me/password', icon: KeyRound },
@@ -27,24 +27,24 @@ export const ACCOUNT_MENU = [
   {
     group: 'Mua sắm',
     items: [
-      { key: 'orders', label: 'Đơn mua', to: '/orders', icon: Package, external: true },
-      { key: 'vouchers', label: 'Kho voucher', to: '/me/vouchers', icon: Gift, external: true },
-      { key: 'custom', label: 'Yêu cầu custom', to: '/me/custom-requests', icon: Paintbrush, external: true },
+      { key: 'orders', label: 'Đơn mua', to: '/me/orders', icon: Package },
+      { key: 'vouchers', label: 'Kho voucher', to: '/me/vouchers', icon: Gift },
+      { key: 'custom', label: 'Yêu cầu custom', to: '/me/custom-requests', icon: Paintbrush },
     ],
   },
   {
     group: 'Couple',
-    items: [{ key: 'couple', label: 'Hồ sơ couple', to: '/loveday', icon: Heart, external: true }],
+    items: [{ key: 'couple', label: 'Hồ sơ couple', to: '/me/couple', icon: Heart }],
   },
   {
     group: null,
-    items: [{ key: 'notifications', label: 'Thông báo', to: '/me/notifications', icon: Bell, external: true }],
+    items: [{ key: 'notifications', label: 'Thông báo', to: '/me/notifications', icon: Bell }],
   },
 ];
 
 export const ACCOUNT_ITEMS = ACCOUNT_MENU.flatMap((section) => section.items);
 
-/** The menu entry of the current path (longest match). */
-export const currentAccountItem = (pathname) => ACCOUNT_ITEMS
+/** The menu entry of the current path (longest match); /me/overview is the overview opened from the phone menu. */
+export const currentAccountItem = (pathname) => (pathname === '/me/overview' ? ACCOUNT_ITEMS[0] : ACCOUNT_ITEMS
   .filter((item) => !item.external && (item.end ? pathname === item.to : pathname.startsWith(item.to)))
-  .sort((a, b) => b.to.length - a.to.length)[0] || null;
+  .sort((a, b) => b.to.length - a.to.length)[0] || null);

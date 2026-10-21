@@ -3,8 +3,12 @@ package com.lovetee.couple.service;
 import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ConflictException;
 import com.lovetee.common.exception.ResourceNotFoundException;
+import com.lovetee.common.response.FieldErrorResponse;
+import com.lovetee.common.util.Masking;
 import com.lovetee.couple.dto.request.CreateCoupleRequest;
 import com.lovetee.couple.dto.response.CoupleInvitationsResponse;
+import com.lovetee.couple.dto.response.CoupleLookupResponse;
+import com.lovetee.myaccount.service.LoveIdGenerator;
 import com.lovetee.couple.dto.response.MyCoupleResponse;
 import com.lovetee.couple.dto.response.ReceivedInvitationResponse;
 import com.lovetee.couple.entity.Couple;
@@ -25,10 +29,12 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Couple invitations by phone number (rule B2). A pending couple is the invitation: it lasts 7 days, the owner may
- * cancel it, the invited customer accepts (the couple becomes active, paired_at = now) or declines.
- * The inviter always gets the same answer, so nobody learns whether a phone number has an account or a couple.
+ * Couple invitations by ID LoveTee (rule B2). The customer looks the ID up first (masked name, at most 20 lookups and
+ * invitations per hour), then invites. A pending couple is the invitation: it lasts 7 days, the owner may cancel it,
+ * the invited customer accepts (the couple becomes active, paired_at = now) or declines. Nobody learns whether the
+ * invited person is already in a couple: the invitation is simply not shown to them while they are.
  * A customer is in at most one active couple and has at most one invitation out (rule B1, checked under row locks).
+ * Old invitations by phone (couples.invited_phone) are kept as they are.
  */
 @Slf4j
 @Service
@@ -37,40 +43,43 @@ import java.util.Set;
 public class CoupleInvitationService {
 
     public static final int INVITATION_VALID_DAYS = 7;
-    public static final String SENT_MESSAGE = "Đã gửi lời mời nếu số điện thoại hợp lệ";
+    public static final String SENT_MESSAGE = "Đã gửi lời mời ghép đôi";
+    static final String NOT_FOUND = "Không tìm thấy ID LoveTee này. Kiểm tra lại ID người ấy gửi cho bạn.";
 
     private final CoupleRepository coupleRepository;
     private final CustomerProfileRepository customerProfileRepository;
     private final CoupleViewAssembler assembler;
     private final NotificationService notificationService;
     private final LoveDayCalculator loveDayCalculator;
+    private final CoupleLookupLimiter lookupLimiter;
+
+    /** GET /couples/lookup: the masked name behind an ID LoveTee (404 unknown, 400 own ID, 429 after 20 an hour). */
+    @Transactional(readOnly = true)
+    public CoupleLookupResponse lookup(Integer customerId, String loveId) {
+        int left = lookupLimiter.acquire(customerId.longValue());
+        CustomerProfile found = inviteeOf(customerId, loveId);
+        return new CoupleLookupResponse(found.getLoveId(), Masking.personName(found.getFullName()), found.getAvatarUrl(), left);
+    }
 
     /**
-     * POST /couples. The invitation is attached to a customer only when the phone belongs to an active customer who
-     * is not the inviter and not in an active couple; otherwise it simply never gets an answer.
+     * POST /couples by ID LoveTee. Counts in the same 20-per-hour limit as the lookups. The invitation is attached to
+     * the invited customer even when they are in a couple (they do not see it nor get a notification meanwhile).
      */
     public MyCoupleResponse invite(Integer customerId, CreateCoupleRequest request) {
+        lookupLimiter.acquire(customerId.longValue());
         CustomerProfile me = customerProfileRepository.findForUpdate(customerId.longValue())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ khách hàng"));
-        // Couples are matched by phone. Customers register with one; an admin's customer profile may have none yet.
-        if (me.getPhone() == null || me.getPhone().isBlank()) {
-            throw new BadRequestException("Vui lòng cập nhật số điện thoại trong hồ sơ trước khi dùng Love Day");
-        }
         LocalDateTime now = loveDayCalculator.now();
         expireDue(now);
         if (coupleRepository.findActiveCoupleOfCustomer(customerId).isPresent()) {
             throw new ConflictException("Bạn đang ở trong một cặp đôi. Mỗi tài khoản chỉ thuộc một cặp đôi.");
         }
         if (!coupleRepository.findPendingOwnedBy(customerId).isEmpty()) {
-            throw new ConflictException("Bạn đang có một lời mời chờ trả lời. Hãy hủy lời mời đó hoặc mời số khác.");
+            throw new ConflictException("Bạn đang có một lời mời chờ trả lời. Hãy hủy lời mời đó trước khi mời người khác.");
         }
 
-        String phone = request.getPartnerPhone().trim();
-        CustomerProfile invitee = customerProfileRepository.findByPhone(phone)
-                .filter(profile -> "active".equals(profile.getStatus()) && profile.getDeletedAt() == null)
-                .filter(profile -> !profile.getCustomerId().equals(me.getCustomerId()))
-                .filter(profile -> coupleRepository.findActiveCoupleOfCustomer(profile.getCustomerId().intValue()).isEmpty())
-                .orElse(null);
+        CustomerProfile invitee = inviteeOf(customerId, request.getLoveId());
+        boolean inviteeFree = coupleRepository.findActiveCoupleOfCustomer(invitee.getCustomerId().intValue()).isEmpty();
         Couple couple = coupleRepository.save(Couple.builder()
                 .ownerCustomerId(customerId)
                 .coupleName(request.getCoupleName().trim())
@@ -79,17 +88,34 @@ public class CoupleInvitationService {
                 .status(CoupleStatus.PENDING.getCode())
                 .sharedPoints(0)
                 .createdAt(now)
-                .invitedPhone(phone)
-                .invitedCustomerId(invitee == null ? null : invitee.getCustomerId().intValue())
+                .invitedCustomerId(invitee.getCustomerId().intValue())
                 .inviteExpiresAt(now.plusDays(INVITATION_VALID_DAYS))
                 .build());
-        if (invitee != null) {
+        if (inviteeFree) {
             notificationService.notify(invitee.getAccountId(), NotificationType.SYSTEM, "Bạn có lời mời ghép đôi",
                     me.getFullName() + " mời bạn cùng tạo cặp đôi \"" + couple.getCoupleName()
                             + "\" trên LoveTee. Lời mời có hiệu lực " + INVITATION_VALID_DAYS + " ngày.", null, null);
         }
-        log.info("Customer {} sent couple invitation {} (attached: {})", customerId, couple.getCoupleId(), invitee != null);
+        log.info("Customer {} invited customer {} by ID LoveTee (couple {})", customerId, invitee.getCustomerId(), couple.getCoupleId());
         return assembler.myCouple(couple, customerId);
+    }
+
+    /** The active online customer behind an ID LoveTee, never the inviter. */
+    private CustomerProfile inviteeOf(Integer customerId, String typed) {
+        String loveId = LoveIdGenerator.normalize(typed);
+        if (!LoveIdGenerator.isValid(loveId)) {
+            throw new BadRequestException("ID LoveTee có dạng LT- và 6 ký tự, ví dụ LT-7KQ2MX",
+                    List.of(new FieldErrorResponse("loveId", "ID LoveTee có dạng LT- và 6 ký tự, ví dụ LT-7KQ2MX")));
+        }
+        CustomerProfile found = customerProfileRepository.findByLoveId(loveId)
+                .filter(profile -> "active".equals(profile.getStatus()) && profile.getDeletedAt() == null
+                        && profile.getAccountId() != null)
+                .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));
+        if (found.getCustomerId().equals(customerId.longValue())) {
+            throw new BadRequestException("Đây là ID LoveTee của chính bạn. Hãy nhập ID của người ấy.",
+                    List.of(new FieldErrorResponse("loveId", "Đây là ID LoveTee của chính bạn")));
+        }
+        return found;
     }
 
     /** POST /couples/{id}/cancel: the owner withdraws a pending invitation. */

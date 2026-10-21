@@ -44,4 +44,7 @@ So do: LoveTee_ERD_dbdiagram_Format.dbml (dan vao dbdiagram.io) va ERD_Love_Tee.
 Du lieu demo (tuy chon, chay tay, khong chay tren du lieu that):
 - seed_custom_demo.sql: san pham custom, cap "Anh & Hai", yeu cau custom moi trang thai.
 - seed_love_day_reset.sql: xoa va seed lai du lieu Love Day cua khach demo (cap "Anh & Hien", "Tuan & Vy" sap dat moc 100 ngay,
-  loi moi "Minh & Lan"). Backend data.sql cung tu seed cac du lieu nay neu chua co (mat khau 123456).
+  loi moi "Minh & Lan" bang ID LoveTee). Backend data.sql cung tu seed cac du lieu nay neu chua co (mat khau 123456).
+  ID LoveTee co dinh cua 5 khach demo (de moi nhau bang ID khi thu): love.minh LT-MNH226, love.lan LT-NGA226,
+  love.khoa LT-KHA226, love.tuan LT-TUA226, love.vy LT-VYY226 (data.sql chi gan khi khach chua co ID; script reset gan lai).
+  Loi moi ghep doi moi luon bang ID LoveTee; couples.invited_phone chi con o du lieu cu.

@@ -121,7 +121,7 @@ const CustomCheckout = () => {
         note: note.trim() || null,
       });
       toast.success(`Đặt hàng thành công ${invoice.invoiceCode}. Shop sẽ sớm xác nhận đơn của bạn.`);
-      navigate(`/orders/${invoice.invoiceId}`, { replace: true });
+      navigate(`/me/orders/${invoice.invoiceId}`, { replace: true });
     } catch (err) {
       if (err.status === 409) {
         setTimeout(() => navigate(`/me/custom-requests/${id}`, { replace: true }), 2500);

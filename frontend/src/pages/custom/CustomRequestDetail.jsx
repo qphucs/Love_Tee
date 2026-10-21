@@ -127,7 +127,7 @@ const CustomRequestDetail = () => {
           <span className="text-sky-800">
             {request.invoice.inEffect ? 'Đã đặt hàng' : 'Hóa đơn trước đã hủy'} — <span className="font-mono font-semibold">{request.invoice.invoiceCode}</span> ({request.invoice.invoiceStatusLabel})
           </span>
-          <Link to={`/orders/${request.invoice.invoiceId}`} className="ml-auto font-semibold text-sky-700 hover:underline">Xem đơn hàng</Link>
+          <Link to={`/me/orders/${request.invoice.invoiceId}`} className="ml-auto font-semibold text-sky-700 hover:underline">Xem đơn hàng</Link>
         </div>
       )}
 

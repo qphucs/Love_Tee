@@ -51,6 +51,14 @@ IF NOT EXISTS (SELECT 1 FROM customer_profiles WHERE customer_code = 'CUSLOVE03'
 IF NOT EXISTS (SELECT 1 FROM customer_profiles WHERE customer_code = 'CUSLOVE04' OR phone = '0966100004') INSERT INTO customer_profiles (account_id, customer_code, full_name, phone, email, gender, total_points) VALUES ((SELECT account_id FROM accounts WHERE email = 'love.tuan@lovetee.demo'), 'CUSLOVE04', N'Lê Minh Tuấn', '0966100004', 'love.tuan@lovetee.demo', 'male', 0);
 IF NOT EXISTS (SELECT 1 FROM customer_profiles WHERE customer_code = 'CUSLOVE05' OR phone = '0966100005') INSERT INTO customer_profiles (account_id, customer_code, full_name, phone, email, gender, total_points) VALUES ((SELECT account_id FROM accounts WHERE email = 'love.vy@lovetee.demo'), 'CUSLOVE05', N'Trần Thảo Vy', '0966100005', 'love.vy@lovetee.demo', 'female', 0);
 
+-- ID LoveTee cố định của 5 khách demo Love Day (để mời nhau bằng ID khi thử): chỉ gán khi khách chưa có ID và ID chưa ai dùng.
+IF COL_LENGTH('dbo.customer_profiles', 'love_id') IS NOT NULL EXEC(N'
+UPDATE c SET love_id = v.love_id
+FROM customer_profiles c
+JOIN (VALUES (''CUSLOVE01'', ''LT-MNH226''), (''CUSLOVE02'', ''LT-NGA226''), (''CUSLOVE03'', ''LT-KHA226''),
+            (''CUSLOVE04'', ''LT-TUA226''), (''CUSLOVE05'', ''LT-VYY226'')) v(customer_code, love_id) ON v.customer_code = c.customer_code
+WHERE c.love_id IS NULL AND NOT EXISTS (SELECT 1 FROM customer_profiles x WHERE x.love_id = v.love_id)');
+
 -- Voucher: LOVE10 / FREESHIP là mã công khai; LOVE100/365/500/1000 chỉ có được khi nhận quà cột mốc (dành cho cặp đôi).
 IF COL_LENGTH('dbo.vouchers', 'is_public') IS NOT NULL EXEC(N'
 INSERT INTO vouchers (code, title, discount_type, discount_value, min_invoice_value, max_discount_amount,
@@ -157,9 +165,9 @@ DECLARE @invited DATETIME2(0) = DATEADD(minute, -25, @paired);
 INSERT INTO couples (owner_customer_id, partner_customer_id, couple_name, anniversary_date, shared_points, status,
                      created_at, updated_at, invited_phone, invited_customer_id, invite_expires_at, paired_at)
 VALUES (@tuan, @vy, N''Tuấn & Vy'', CAST(@paired AS DATE), 0, ''active'',
-        @invited, @paired, ''0966100005'', @vy, DATEADD(day, 7, @invited), @paired)');
+        @invited, @paired, NULL, @vy, DATEADD(day, 7, @invited), @paired)');
 
--- (3) "Minh & Lan": Minh vừa mời số của Lan (chưa có cặp), đang chờ trả lời, hạn = lúc tạo + 7 ngày. Lan có thông báo.
+-- (3) "Minh & Lan": Minh vừa mời Lan bằng ID LoveTee (Lan chưa có cặp), đang chờ trả lời, hạn = lúc tạo + 7 ngày. Lan có thông báo.
 IF COL_LENGTH('dbo.couples', 'paired_at') IS NOT NULL
    AND NOT EXISTS (SELECT 1 FROM couples WHERE couple_name = N'Minh & Lan') EXEC(N'
 DECLARE @minh INT = (SELECT customer_id FROM customer_profiles WHERE customer_code = ''CUSLOVE01'');
@@ -170,7 +178,7 @@ IF EXISTS (SELECT 1 FROM couples WHERE (status IN (''pending'', ''active'') AND 
 DECLARE @now DATETIME2(0) = CAST(SWITCHOFFSET(SYSDATETIMEOFFSET(), ''+07:00'') AS DATETIME2(0));
 INSERT INTO couples (owner_customer_id, couple_name, anniversary_date, shared_points, status,
                      created_at, updated_at, invited_phone, invited_customer_id, invite_expires_at)
-VALUES (@minh, N''Minh & Lan'', CAST(@now AS DATE), 0, ''pending'', @now, @now, ''0966100002'', @lan, DATEADD(day, 7, @now));
+VALUES (@minh, N''Minh & Lan'', CAST(@now AS DATE), 0, ''pending'', @now, @now, NULL, @lan, DATEADD(day, 7, @now));
 INSERT INTO notifications (account_id, type, title, content, created_at)
 SELECT account_id, ''system'', N''Bạn có lời mời ghép đôi'',
        N''Đặng Văn Minh mời bạn cùng tạo cặp đôi "Minh & Lan" trên LoveTee. Lời mời có hiệu lực 7 ngày.'', @now

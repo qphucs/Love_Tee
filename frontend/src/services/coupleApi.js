@@ -1,11 +1,15 @@
-import { apiV2 } from './apiClient';
+import { apiClient, apiV2 } from './apiClient';
 
 // Love Day through API v2. Actions are POST /couples/{id}/actions/{name}; the pages show their own success texts.
 export const coupleApi = {
   /** The active couple of the signed-in customer (milestones granted first) or the invitation they sent, or null (204). */
   getMyCouple: async () => (await apiV2.get('/me/couple')) ?? null,
-  /** Sends an invitation (201, pending couple). The answer never tells whether the phone has an account. */
-  create: (coupleName, partnerPhone) => apiV2.post('/couples', { coupleName, partnerPhone }),
+  /** Sends an invitation by ID LoveTee (201, pending couple). */
+  create: (coupleName, loveId) => apiV2.post('/couples', { coupleName, loveId }),
+  /** Masked preview of an ID LoveTee → { loveId, maskedName, avatarUrl, lookupsLeftThisHour } (404 / 400 / 429 shown by the form). */
+  lookup: async (loveId) => (await apiClient.get(`/couples/lookup?loveId=${encodeURIComponent(loveId)}`, { silent: true })).data,
+  /** Hồ sơ couple → { state: single | invited | received | active, myLoveId, loveIdChangesLeftToday, couple, invitations, serverNow } */
+  summary: async () => (await apiClient.get('/me/couple/summary')).data,
   rename: (coupleId, coupleName) => apiV2.patch(`/couples/${coupleId}`, { coupleName }),
   leave: (coupleId) => apiV2.post(`/couples/${coupleId}/actions/leave`),
 

@@ -7,6 +7,7 @@ import com.lovetee.couple.entity.CoupleStatus;
 import com.lovetee.couple.entity.Milestone;
 import com.lovetee.couple.repository.CoupleMilestoneRewardRepository;
 import com.lovetee.couple.repository.MilestoneRepository;
+import com.lovetee.common.util.Masking;
 import com.lovetee.customer.entity.CustomerProfile;
 import com.lovetee.customer.repository.CustomerProfileRepository;
 import com.lovetee.voucher.entity.CustomerVoucher;
@@ -35,6 +36,21 @@ public class CoupleViewAssembler {
     private final CustomerVoucherRepository customerVoucherRepository;
     private final LoveDayCalculator loveDayCalculator;
 
+    /**
+     * The invitation as its owner sees it: by ID LoveTee the invited ID and masked name; an old invitation by phone
+     * only the phone that was typed (never whether it belongs to someone).
+     */
+    private CoupleInvitationInfoResponse invitationInfo(Couple couple) {
+        if (couple.getInvitedPhone() != null || couple.getInvitedCustomerId() == null) {
+            return new CoupleInvitationInfoResponse(couple.getInvitedPhone(), null, null, couple.getCreatedAt(),
+                    couple.getInviteExpiresAt());
+        }
+        CustomerProfile invited = customerProfileRepository.findById(couple.getInvitedCustomerId().longValue()).orElse(null);
+        return new CoupleInvitationInfoResponse(null, invited == null ? null : invited.getLoveId(),
+                invited == null ? null : Masking.personName(invited.getFullName()), couple.getCreatedAt(),
+                couple.getInviteExpiresAt());
+    }
+
     /** GET /me/couple for the viewer. A pending couple shows its invitation only (no counter, points or milestones). */
     public MyCoupleResponse myCouple(Couple couple, Integer viewerCustomerId) {
         LocalDateTime now = loveDayCalculator.now();
@@ -45,8 +61,7 @@ public class CoupleViewAssembler {
 
         if (!CoupleStatus.ACTIVE.is(couple.getStatus())) {
             CoupleInvitationInfoResponse invitation = CoupleStatus.PENDING.is(couple.getStatus()) && isOwner
-                    ? new CoupleInvitationInfoResponse(couple.getInvitedPhone(), couple.getCreatedAt(), couple.getInviteExpiresAt())
-                    : null;
+                    ? invitationInfo(couple) : null;
             return new MyCoupleResponse(couple.getCoupleId(), couple.getCoupleName(), couple.getStatus(), isOwner,
                     couple.getCreatedAt(), null, null, null, null, owner, partner, invitation, null, List.of(), List.of(), now);
         }

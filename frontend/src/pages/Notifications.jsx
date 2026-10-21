@@ -54,9 +54,9 @@ const Notifications = () => {
   const items = result?.items || [];
 
   return (
-    <div className={isAdmin ? 'space-y-6' : 'max-w-3xl mx-auto px-4 sm:px-6 py-10 space-y-6'}>
+    <div className="space-y-6">
       <div className="flex items-center justify-between gap-4">
-        <h1 className={isAdmin ? 'text-xl font-bold text-gray-900' : 'text-3xl font-bold text-gray-900'}>Thông báo</h1>
+        <h2 className={isAdmin ? 'text-xl font-bold text-gray-900' : 'text-2xl font-bold text-warm-900'}>Thông báo</h2>
         <button type="button" onClick={markAll} className="inline-flex items-center gap-1.5 text-sm font-medium text-primary-600 hover:text-primary-700">
           <CheckCheck className="w-4 h-4" /> Đánh dấu tất cả đã đọc
         </button>

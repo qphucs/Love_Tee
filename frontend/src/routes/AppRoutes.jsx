@@ -3,6 +3,7 @@ import MainLayout from '../layouts/MainLayout';
 import AdminLayout from '../layouts/AdminLayout';
 import StaffLayout from '../layouts/StaffLayout';
 import ProtectedRoute from './ProtectedRoute';
+import LegacyRedirect from './LegacyRedirect';
 import RequireRole from './RequireRole';
 import { ROLES } from '../utils/constants';
 
@@ -12,7 +13,6 @@ import ProductDetail from '../pages/ProductDetail';
 import Cart from '../pages/Cart';
 import Checkout from '../pages/Checkout';
 import LoveDay from '../pages/LoveDay';
-import MyOrders from '../pages/MyOrders';
 import InvoiceDetail from '../pages/InvoiceDetail';
 import Notifications from '../pages/Notifications';
 import MyVouchers from '../pages/MyVouchers';
@@ -37,6 +37,8 @@ import TopupDetailPage from '../pages/account/TopupDetailPage';
 import WithdrawPage from '../pages/account/WithdrawPage';
 import SpendingPage from '../pages/account/SpendingPage';
 import BankAccountsPage from '../pages/account/BankAccountsPage';
+import OrdersPage from '../pages/account/OrdersPage';
+import CouplePage from '../pages/account/CouplePage';
 
 import Dashboard from '../pages/admin/Dashboard';
 import ProductManagement from '../pages/admin/ProductManagement';
@@ -83,17 +85,17 @@ const routes = createRoutesFromElements(
       <Route element={<ProtectedRoute />}>
         <Route path="cart" element={<Cart />} />
         <Route path="checkout" element={<Checkout />} />
-        <Route path="orders" element={<MyOrders />} />
-        <Route path="orders/:invoiceId" element={<InvoiceDetail />} />
+        {/* old addresses, moved into "Tài khoản của tôi" */}
+        <Route path="orders" element={<LegacyRedirect to="/me/orders" />} />
+        <Route path="orders/:invoiceId" element={<LegacyRedirect to="/me/orders/:invoiceId" />} />
         <Route path="custom/:productId" element={<CustomDesigner />} />
-        <Route path="me/custom-requests" element={<MyCustomRequests />} />
+        {/* custom request detail: full width (shirt previews), outside the account layout */}
         <Route path="me/custom-requests/:id" element={<CustomRequestDetail />} />
         <Route path="custom-requests/:id/checkout" element={<CustomCheckout />} />
-        <Route path="me/notifications" element={<Notifications />} />
-        <Route path="me/vouchers" element={<MyVouchers />} />
         {/* "Tài khoản của tôi": menu on the left, the section on the right */}
         <Route path="me" element={<MyAccountLayout />}>
           <Route index element={<AccountHome />} />
+          <Route path="overview" element={<AccountHome />} />
           <Route path="profile" element={<ProfilePage />} />
           <Route path="addresses" element={<AddressBookPage />} />
           <Route path="password" element={<PasswordPage />} />
@@ -104,6 +106,12 @@ const routes = createRoutesFromElements(
           <Route path="wallet/withdraw" element={<WithdrawPage />} />
           <Route path="spending" element={<SpendingPage />} />
           <Route path="bank-accounts" element={<BankAccountsPage />} />
+          <Route path="orders" element={<OrdersPage />} />
+          <Route path="orders/:invoiceId" element={<InvoiceDetail />} />
+          <Route path="vouchers" element={<MyVouchers />} />
+          <Route path="custom-requests" element={<MyCustomRequests />} />
+          <Route path="couple" element={<CouplePage />} />
+          <Route path="notifications" element={<Notifications />} />
         </Route>
       </Route>
 

@@ -110,8 +110,8 @@ const MyVouchers = () => {
   }, [load]);
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-      <h1 className="text-3xl font-bold text-gray-900">Ví voucher</h1>
+    <div>
+      <h2 className="text-2xl font-bold text-warm-900">Kho voucher</h2>
       <p className="text-sm text-gray-500 mt-1">Voucher của bạn và voucher dùng chung với người ấy.</p>
 
       <div role="tablist" className="mt-6 flex gap-2 overflow-x-auto pb-1">

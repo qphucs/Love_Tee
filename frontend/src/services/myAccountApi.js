@@ -58,3 +58,19 @@ export const addressCatalogApi = {
     return wardsByProvince.get(provinceCode);
   },
 };
+
+export const myOverviewApi = {
+  /** { profile, wallet, orders: { counts, recent }, couple, vouchers, unreadNotifications, openCustomRequests, suggestions } */
+  get: () => data(apiClient.get('/me/overview')),
+};
+
+export const myOrdersApi = {
+  /** tab: all | pending | processing | shipping | completed | cancelled → { tab, keyword, counts, page } */
+  search: ({ tab = 'all', keyword = '', page = 0, size = 10 } = {}, options = {}) => {
+    const params = new URLSearchParams({ tab, page, size });
+    if (keyword.trim()) params.set('keyword', keyword.trim());
+    return data(apiClient.get(`/me/orders?${params}`, options));
+  },
+  /** "Mua lại" → { addedLines, addedQuantity, skipped: [{ productName, reason }] } */
+  reorder: (invoiceId) => data(apiClient.post(`/me/orders/${invoiceId}/reorder`)),
+};
