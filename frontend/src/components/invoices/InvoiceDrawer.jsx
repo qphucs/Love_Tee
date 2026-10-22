@@ -11,6 +11,7 @@ import ErrorState from '../shared/ErrorState';
 import MoneyText from '../shared/MoneyText';
 import InvoiceTimeline from '../shared/InvoiceTimeline';
 import Receipt from './Receipt';
+import RefundModal from './RefundModal';
 import useReceiptPrinter, { PrintStatus } from './useReceiptPrinter';
 import { INVOICE_STATUS, PAYMENT_STATUS } from '../../utils/invoiceStatus';
 import { formatDateTime } from '../../utils/formatDate';
@@ -42,6 +43,7 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
   const [printing, setPrinting] = useState(false);
+  const [refunding, setRefunding] = useState(false);
   const confirm = useConfirm();
   const toast = useToast();
   const { guardClose, release } = useUnsavedChanges(Boolean(target) && Boolean(form.note || form.carrierName || form.trackingCode));
@@ -66,11 +68,11 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
 
   useEffect(() => {
     const handleKey = (event) => {
-      if (event.key === 'Escape' && !target && !printing) onClose();
+      if (event.key === 'Escape' && !target && !printing && !refunding) onClose();
     };
     document.addEventListener('keydown', handleKey);
     return () => document.removeEventListener('keydown', handleKey);
-  }, [onClose, target, printing]);
+  }, [onClose, target, printing, refunding]);
 
   /** Sends the change; on 409 / 403 (stock shortage, changed meanwhile, no permission) the current state is reloaded. */
   const sendChange = async (body) => {
@@ -100,6 +102,11 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
       setTarget(option);
       setForm({ note: '', carrierName: '', trackingCode: '' });
       setFormError('');
+      return;
+    }
+    if (option.code === 'refunded') {
+      // how the money goes back (wallet / transfer / record only): its own dialog, then a confirmation
+      setRefunding(true);
       return;
     }
     const current = detail.invoice;
@@ -316,6 +323,9 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
           )}
         </div>
       </aside>
+
+      <RefundModal open={refunding} detail={detail} onSubmit={sendChange}
+        onClose={(done) => { setRefunding(false); if (done === true) toast.success(`Đã hoàn tiền đơn ${detail.invoice.invoiceCode}`); }} />
 
       <Modal
         open={Boolean(target)}

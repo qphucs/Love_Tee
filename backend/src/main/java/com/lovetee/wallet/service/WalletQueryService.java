@@ -8,10 +8,12 @@ import com.lovetee.customer.repository.CustomerProfileRepository;
 import com.lovetee.shop.StoreSettingsService;
 import com.lovetee.wallet.config.PaymentProperties;
 import com.lovetee.wallet.dto.WalletDtos.*;
+import com.lovetee.wallet.entity.PaymentWebhookEvent;
 import com.lovetee.wallet.entity.WalletTopup;
 import com.lovetee.wallet.entity.WalletTransaction;
 import com.lovetee.wallet.entity.WalletTransactionType;
 import com.lovetee.wallet.entity.WalletWithdrawal;
+import com.lovetee.wallet.repository.PaymentWebhookEventRepository;
 import com.lovetee.wallet.repository.WalletTopupRepository;
 import com.lovetee.wallet.repository.WalletTransactionRepository;
 import com.lovetee.wallet.repository.WalletWithdrawalRepository;
@@ -59,6 +61,7 @@ public class WalletQueryService {
     private final WalletTransactionRepository transactionRepository;
     private final WalletTopupRepository topupRepository;
     private final WalletWithdrawalRepository withdrawalRepository;
+    private final PaymentWebhookEventRepository eventRepository;
     private final BankAccountService bankAccountService;
     private final CustomerProfileRepository customerProfileRepository;
     private final StoreSettingsService storeSettingsService;
@@ -177,6 +180,37 @@ public class WalletQueryService {
                     topup.getProviderTransactionId(), topup.getReceivedAmount(), Boolean.TRUE.equals(topup.getLatePayment()),
                     topup.getAdminNote(), topup.getExpiresAt(), topup.getCompletedAt(), topup.getCreatedAt());
         });
+    }
+
+    /** Counters of the admin dashboard card and of the "Ví & giao dịch" page (one SQL query). */
+    public AdminWalletSummary adminSummary() {
+        Map<String, Object> row = jdbc.queryForMap("""
+                SELECT
+                  (SELECT COUNT(*) FROM wallet_withdrawals WHERE status = 'pending') AS pending_w,
+                  (SELECT COUNT(*) FROM wallet_withdrawals WHERE status = 'approved') AS approved_w,
+                  (SELECT COALESCE(SUM(amount), 0) FROM wallet_withdrawals WHERE status IN ('pending', 'approved')) AS waiting_amount,
+                  (SELECT COUNT(*) FROM wallet_topups WHERE status = 'mismatch') AS mismatch_t,
+                  (SELECT COUNT(*) FROM wallet_topups WHERE late_payment = 1 AND completed_at >= :since) AS late_t,
+                  (SELECT COUNT(*) FROM payment_webhook_events WHERE result = 'unmatched' AND received_at >= :since) AS unmatched_e,
+                  (SELECT COALESCE(SUM(wallet_balance), 0) FROM customer_profiles) AS balances
+                """, new MapSqlParameterSource("since", LocalDateTime.now(clock).minusDays(30)));
+        return new AdminWalletSummary(((Number) row.get("pending_w")).longValue(), ((Number) row.get("approved_w")).longValue(),
+                (BigDecimal) row.get("waiting_amount"), ((Number) row.get("mismatch_t")).longValue(),
+                ((Number) row.get("late_t")).longValue(), ((Number) row.get("unmatched_e")).longValue(),
+                (BigDecimal) row.get("balances"));
+    }
+
+    /** result: matched | mismatch | late | unmatched, empty = every transfer; newest first. */
+    public PageResponse<AdminTransferView> transfers(String result, int page, int size) {
+        Page<PaymentWebhookEvent> rows = eventRepository.search(result == null || result.isBlank() ? null : result,
+                Paging.of(page, size, Sort.by(Sort.Direction.DESC, "receivedAt", "eventId")));
+        Map<Integer, String> codes = new HashMap<>();
+        topupRepository.findAllById(rows.getContent().stream().map(PaymentWebhookEvent::getTopupId).filter(Objects::nonNull)
+                .distinct().toList()).forEach(topup -> codes.put(topup.getTopupId(), topup.getTopupCode()));
+        return PageResponse.from(rows, event -> new AdminTransferView(event.getEventId(), event.getProvider(),
+                event.getProviderTransactionId(), event.getAmount(), event.getContent(), event.getReceivingAccount(),
+                event.getTransactionTime(), event.getResult(), event.getTopupId(),
+                event.getTopupId() == null ? null : codes.get(event.getTopupId()), event.getReceivedAt()));
     }
 
     // ---------------------------------------------------------------- helpers

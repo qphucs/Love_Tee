@@ -55,6 +55,7 @@ import Vouchers from '../pages/admin/Vouchers';
 import LoveMilestone from '../pages/admin/LoveMilestone';
 import Inventory from '../pages/admin/Inventory';
 import Settings from '../pages/admin/Settings';
+import WalletAdmin from '../pages/admin/WalletAdmin';
 import UiKit from '../pages/admin/UiKit';
 
 import StaffPos from '../pages/staff/StaffPos';
@@ -143,6 +144,7 @@ const routes = createRoutesFromElements(
         <Route path=":id/edit" element={<ProductForm />} />
       </Route>
       <Route path="categories" element={<Categories />} />
+      <Route path="wallet" element={<WalletAdmin />} />
       <Route path="invoices" element={<Invoices />} />
       <Route path="custom" element={<CustomRequests />} />
       <Route path="custom/fee-rules" element={<CustomFeeRules />} />

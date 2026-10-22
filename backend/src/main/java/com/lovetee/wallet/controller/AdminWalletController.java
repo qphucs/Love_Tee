@@ -72,6 +72,32 @@ public class AdminWalletController {
         return ApiResponse.success(queryService.topups(status, late, keyword, customerId, page, size));
     }
 
+    @Operation(summary = "Tổng hợp ví cần xử lý",
+            description = "Yêu cầu rút chờ duyệt / đã duyệt chờ chuyển (kèm tổng tiền), lệnh nạp sai số tiền, tiền về sau hạn và giao dịch "
+                    + "không khớp lệnh nào trong 30 ngày, tổng số dư ví của khách. Dùng cho thẻ trên trang Tổng quan.")
+    @GetMapping("/wallet/summary")
+    public ApiResponse<AdminWalletSummary> summary() {
+        return ApiResponse.success(queryService.adminSummary());
+    }
+
+    @Operation(summary = "Xử lý lệnh nạp sai số tiền",
+            description = "Chỉ lệnh đang mismatch. action credit = cộng số tiền thực nhận vào ví (lệnh hoàn tất); close = shop đã hoàn lại tiền "
+                    + "cho khách ngoài hệ thống (lệnh huỷ). Bắt buộc ghi chú; ghi người xử lý và báo cho khách.")
+    @PutMapping("/wallet/topups/{topupId}/resolve")
+    public ApiResponse<Void> resolveTopup(@PathVariable Integer topupId, @Valid @RequestBody ResolveTopupRequest request) {
+        adminService.resolveTopup(securityUtils.getCurrentAccountId(), topupId, request);
+        return new ApiResponse<>(true, "credit".equals(request.getAction()) ? "Đã cộng số tiền thực nhận vào ví" : "Đã đóng lệnh nạp", null);
+    }
+
+    @Operation(summary = "Giao dịch chuyển khoản nhận được",
+            description = "Mọi giao dịch cổng thanh toán báo về (đối soát). result: matched | mismatch | late | unmatched (không khớp lệnh nạp nào).")
+    @GetMapping("/wallet/transfers")
+    public ApiResponse<PageResponse<AdminTransferView>> transfers(@RequestParam(required = false) String result,
+                                                                  @RequestParam(defaultValue = "0") int page,
+                                                                  @RequestParam(defaultValue = "20") int size) {
+        return ApiResponse.success(queryService.transfers(result, page, size));
+    }
+
     @Operation(summary = "Ví của khách hàng", description = "Số dư, tổng nạp / rút, 10 giao dịch gần nhất và tài khoản ngân hàng (số đầy đủ).")
     @GetMapping("/customers/{customerId}/wallet")
     public ApiResponse<CustomerWalletView> customerWallet(@PathVariable Long customerId) {

@@ -164,6 +164,33 @@ public final class WalletDtos {
 
     // ---------------------------------------------------------------- admin
 
+    /** What waits for the admin (dashboard card, header of "Ví & giao dịch"). */
+    public record AdminWalletSummary(long pendingWithdrawals, long approvedWithdrawals, BigDecimal waitingWithdrawalAmount,
+                                     long mismatchTopups, long lateTopups30Days, long unmatchedTransfers30Days,
+                                     BigDecimal totalWalletBalance) {
+    }
+
+    /**
+     * A top-up whose transferred amount differed from the order: credit = add the amount really received to the
+     * wallet; close = the shop gave the money back outside LoveTee (note says how). The note is required.
+     */
+    @Data
+    public static class ResolveTopupRequest {
+        @NotBlank(message = "Vui lòng chọn cách xử lý")
+        @Pattern(regexp = "^(credit|close)$", message = "Cách xử lý là credit (cộng số tiền thực nhận) hoặc close (đã hoàn lại cho khách)")
+        private String action;
+
+        @NotBlank(message = "Vui lòng nhập ghi chú xử lý")
+        @Size(max = 255, message = "Ghi chú tối đa 255 ký tự")
+        private String note;
+    }
+
+    /** A transfer reported by the payment provider (payment_webhook_events), for reconciliation. */
+    public record AdminTransferView(Integer eventId, String provider, String providerTransactionId, BigDecimal amount,
+                                    String content, String receivingAccount, LocalDateTime transactionTime, String result,
+                                    Integer topupId, String topupCode, LocalDateTime receivedAt) {
+    }
+
     @Data
     public static class AdjustRequest {
         /** Signed: + adds to the wallet, - takes from it. */

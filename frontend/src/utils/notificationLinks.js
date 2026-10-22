@@ -30,11 +30,11 @@ export function notificationLink(notification, isAdmin) {
         return isAdmin ? `/admin/invoices?id=${id}` : `/me/orders/${id}`;
       case 'customer_voucher':
         return isAdmin ? null : '/me/vouchers';
-      // Ví LoveTee (the admin page "Ví & giao dịch" comes with the admin part of the wallet)
+      // Ví LoveTee: the customer's own pages, or "Ví & giao dịch" for the admin
       case 'wallet_topup':
-        return isAdmin ? null : `/me/wallet/topups/${id}`;
+        return isAdmin ? '/admin/wallet?tab=topups' : `/me/wallet/topups/${id}`;
       case 'wallet_withdrawal':
-        return isAdmin ? null : '/me/wallet/history?tab=withdrawals';
+        return isAdmin ? '/admin/wallet' : '/me/wallet/history?tab=withdrawals';
       default:
         break;
     }

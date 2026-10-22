@@ -19,6 +19,7 @@ import usePaged from '../../hooks/usePaged';
 import { formatDate, formatDateTime } from '../../utils/formatDate';
 import { INVOICE_STATUS } from '../../utils/invoiceStatus';
 import { CHANNEL_LABELS } from '../invoices/invoiceLabels';
+import CustomerWalletSection from '../wallet/CustomerWalletSection';
 
 const PHONE = /^0\d{9}$/;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -266,6 +267,9 @@ const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged }) => {
               </ul>
             )}
           </section>
+
+          {/* Ví LoveTee and bank accounts: admin only, online customers only */}
+          {isAdmin && customer.hasAccount && <CustomerWalletSection customer={customer} />}
 
           <section>
             <h3 className="font-semibold text-gray-900 mb-2 flex items-center gap-2"><Ticket className="w-4 h-4" /> Voucher đang có ({detail.vouchers.length})</h3>

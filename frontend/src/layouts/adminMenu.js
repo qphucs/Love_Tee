@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, ShoppingBag, Paintbrush, Users, UserCheck, Boxes, Store,
-  PackageSearch, FolderTree, Tags, Settings, CalendarHeart, ReceiptText, BookOpen,
+  PackageSearch, FolderTree, Tags, Settings, CalendarHeart, ReceiptText, BookOpen, Wallet,
 } from 'lucide-react';
 
 // Admin menu (the admin area is admin only). `sub` renders an entry indented under the previous one;
@@ -11,6 +11,7 @@ export const ADMIN_MENU = [
   { name: 'Yêu cầu Custom', path: '/admin/custom', icon: Paintbrush, end: true },
   { name: 'Bảng phí custom', path: '/admin/custom/fee-rules', icon: ReceiptText, sub: true },
   { name: 'Khách hàng', path: '/admin/customers', icon: Users },
+  { name: 'Ví & giao dịch', path: '/admin/wallet', icon: Wallet },
   { name: 'Nhân viên', path: '/admin/staff', icon: UserCheck },
   { name: 'Sản phẩm', path: '/admin/products', icon: PackageSearch },
   { name: 'Danh mục', path: '/admin/categories', icon: FolderTree },

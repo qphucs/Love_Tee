@@ -45,7 +45,11 @@ public class StoreInvoiceV2Controller {
             @NotBlank(message = "Vui lòng chọn trạng thái mới") String status,
             @Size(max = 1000, message = "Ghi chú tối đa 1000 ký tự") String note,
             @Size(max = 100, message = "Đơn vị vận chuyển tối đa 100 ký tự") String carrierName,
-            @Size(max = 100, message = "Mã vận đơn tối đa 100 ký tự") String trackingCode) {
+            @Size(max = 100, message = "Mã vận đơn tối đa 100 ký tự") String trackingCode,
+            // refund (admin): wallet = "Hoàn vào ví", bank_transfer = "Chuyển khoản" to a verified account of the customer
+            String refundMethod,
+            Integer refundBankAccountId,
+            @Size(max = 100, message = "Mã giao dịch hoàn tiền tối đa 100 ký tự") String refundTransferReference) {
     }
 
     /**
@@ -92,7 +96,7 @@ public class StoreInvoiceV2Controller {
      * cancelling (note required) puts the stock and vouchers back, refunding is admin only. 409 when not allowed now.
      */
     @Operation(summary = "Đổi trạng thái hoá đơn",
-            description = "PATCH { status, note, carrierName, trackingCode }; sai bước → 409, hoàn tiền chỉ admin. v1: PUT …/{id}/status { invoiceStatus }")
+            description = "PATCH { status, note, carrierName, trackingCode, refundMethod, refundBankAccountId, refundTransferReference }; sai bước → 409, hoàn tiền chỉ admin (refundMethod wallet = hoàn vào Ví LoveTee, bank_transfer = chuyển khoản tới tài khoản đã xác minh của khách kèm mã giao dịch; phần khách trả bằng ví luôn về ví). v1: PUT …/{id}/status { invoiceStatus }")
     @PatchMapping("/{invoiceId}")
     public AdminInvoiceDetailResponse changeStatus(@PathVariable Long invoiceId, @Valid @RequestBody InvoicePatch patch) {
         InvoiceStatusUpdateRequest request = new InvoiceStatusUpdateRequest();
@@ -100,6 +104,9 @@ public class StoreInvoiceV2Controller {
         request.setNote(patch.note());
         request.setCarrierName(patch.carrierName());
         request.setTrackingCode(patch.trackingCode());
+        request.setRefundMethod(patch.refundMethod());
+        request.setRefundBankAccountId(patch.refundBankAccountId());
+        request.setRefundTransferReference(patch.refundTransferReference());
         return shopInvoiceService.changeStatus(securityUtils.getCurrentUser(), invoiceId, request);
     }
 }

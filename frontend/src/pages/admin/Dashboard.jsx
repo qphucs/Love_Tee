@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, DollarSign, Paintbrush, ShoppingBag, Ticket, TrendingDown, TrendingUp, Users, Clock } from 'lucide-react';
+import { AlertCircle, DollarSign, Paintbrush, ShoppingBag, Ticket, TrendingDown, TrendingUp, Users, Clock, Wallet } from 'lucide-react';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
 import MoneyText from '../../components/shared/MoneyText';
 import { StatusBadge as InvoiceStatusBadge } from '../../components/invoices/InvoiceDrawer';
 import { CHANNEL_LABELS } from '../../components/invoices/invoiceLabels';
 import { adminDashboardApi } from '../../services/adminApi';
+import adminWalletApi from '../../services/adminWalletApi';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDate, formatDateTime } from '../../utils/formatDate';
 
@@ -80,6 +81,36 @@ const RevenueChart = ({ points }) => {
   );
 };
 
+/** Ví LoveTee: withdrawal requests waiting for the admin and top-ups to settle (links to "Ví & giao dịch"). */
+const WalletCard = () => {
+  const [summary, setSummary] = useState(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    adminWalletApi.summary({ signal: controller.signal, silent: true }).then(setSummary).catch(() => {});
+    return () => controller.abort();
+  }, []);
+  if (!summary) return null;
+  const waiting = summary.pendingWithdrawals + summary.approvedWithdrawals;
+  const urgent = waiting > 0 || summary.mismatchTopups > 0;
+  return (
+    <Link to="/admin/wallet" className={`flex flex-col sm:flex-row sm:items-center gap-4 rounded-2xl border p-5 bg-white hover:shadow-sm transition ${urgent ? 'border-amber-300' : 'border-gray-100'}`}>
+      <span className={`w-12 h-12 rounded-xl flex items-center justify-center ${urgent ? 'bg-amber-50 text-amber-600' : 'bg-emerald-50 text-emerald-600'}`}>
+        <Wallet className="w-6 h-6" />
+      </span>
+      <div className="flex-1">
+        <p className="font-semibold text-gray-900">
+          {waiting > 0 ? `${waiting} yêu cầu rút tiền đang chờ (${formatCurrency(summary.waitingWithdrawalAmount)})` : 'Không có yêu cầu rút tiền đang chờ'}
+        </p>
+        <p className="text-sm text-gray-500">
+          {summary.pendingWithdrawals} chờ duyệt · {summary.approvedWithdrawals} đã duyệt chờ chuyển
+          {summary.mismatchTopups > 0 ? ` · ${summary.mismatchTopups} lệnh nạp sai số tiền` : ''} · tổng số dư ví khách {formatCurrency(summary.totalWalletBalance)}
+        </p>
+      </div>
+      <span className="text-sm font-semibold text-primary-600">Mở Ví & giao dịch</span>
+    </Link>
+  );
+};
+
 /** /admin — real figures of the one shop: online orders and counter sales together. */
 const Dashboard = () => {
   const [range, setRange] = useState('7d');
@@ -139,6 +170,8 @@ const Dashboard = () => {
           <Trend current={kpis.newCouples} previous={kpis.previousNewCouples} label={previous} />
         </Card>
       </div>
+
+      <WalletCard />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
