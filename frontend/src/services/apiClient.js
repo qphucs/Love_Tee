@@ -5,6 +5,9 @@ import toast from '../components/feedback/toastStore';
 // chosen in its settings); the web build uses VITE_API_BASE_URL.
 const RUNTIME_BASE_URL = typeof window !== 'undefined' ? window.__LOVETEE_CONFIG__?.apiBaseUrl : undefined;
 const BASE_URL = RUNTIME_BASE_URL || import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1';
+/** A backend exposed through an ngrok tunnel shows an interstitial page to browsers unless this header is sent. */
+const IS_NGROK = /ngrok/i.test(BASE_URL);
+
 /** API v2 (same backend): resources without the { success, message, data } envelope, errors as Problem Details. */
 const V2_BASE_URL = (!RUNTIME_BASE_URL && import.meta.env.VITE_API_V2_BASE_URL) || BASE_URL.replace(/\/v1\/?$/, '/v2');
 
@@ -80,7 +83,7 @@ async function request(version, endpoint, options = {}) {
   const path = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
   const url = `${version === 2 ? V2_BASE_URL : BASE_URL}${path}${buildQueryString(params)}`;
 
-  const headers = { Accept: 'application/json', ...(extraHeaders || {}) };
+  const headers = { Accept: 'application/json', ...(IS_NGROK ? { 'ngrok-skip-browser-warning': 'true' } : {}), ...(extraHeaders || {}) };
   const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
   let requestBody = body;
   if (body !== undefined && body !== null && !isFormData) {

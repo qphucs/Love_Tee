@@ -5,6 +5,7 @@ import com.lovetee.customer.repository.CustomerProfileRepository;
 import com.lovetee.security.jwt.JwtAuthenticationFilter;
 import com.lovetee.security.jwt.JwtService;
 import org.springframework.context.annotation.Bean;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -19,11 +20,16 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.time.Clock;
+import java.util.Arrays;
 import java.util.List;
 import com.lovetee.account.service.AdminProfileService;
 
 @Configuration
 public class SecurityConfig {
+
+    /** Comma-separated origins of the frontends allowed by CORS (lovetee.cors.allowed-origins). */
+    @Value("${lovetee.cors.allowed-origins}")
+    private String allowedOrigins;
 
     private static final String ADMIN = "ADMIN";
     private static final String STAFF = "STAFF";
@@ -81,16 +87,16 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
 
-        configuration.setAllowedOrigins(List.of(
-                "http://localhost:5173",
-                "http://localhost:5174",
-                "http://127.0.0.1:5173",
-                "http://localhost:3000",
-                "http://localhost:8080"));
+        configuration.setAllowedOrigins(Arrays.stream(allowedOrigins.split(","))
+                .map(String::trim)
+                .filter(origin -> !origin.isEmpty())
+                .toList());
 
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
 
-        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "Origin", "X-Requested-With"));
+        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "Origin", "X-Requested-With",
+                // sent by the web app when the API is reached through an ngrok tunnel (skips its browser warning page)
+                "ngrok-skip-browser-warning"));
         // Location: address of a resource created through API v2 (201)
         configuration.setExposedHeaders(List.of("Authorization", "Content-Disposition", "Location"));
         configuration.setAllowCredentials(true);
