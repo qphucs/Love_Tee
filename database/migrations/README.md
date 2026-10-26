@@ -1,0 +1,143 @@
+# Database migrations
+
+Database: SQL Server, `CouplesClothingDB_Reviewed`.
+
+## Which script to run
+
+| Situation | Run |
+|---|---|
+| **New installation** (empty server) | `database/LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql` only. It already contains every change below (structure v6). |
+| **Existing database** created with an older version of the schema | The migrations below, in order, that have not been applied yet. |
+
+Every migration is **idempotent**: running it again on a database that already has the change does nothing harmful.
+Always **back up the database** before running a migration on real data.
+
+## Migrations (in this order)
+
+| File | What it does |
+|---|---|
+| `001_product_images_is_active.sql` | Adds `product_images.is_active` so admins hide wrong images instead of deleting them. |
+| `002_custom_couple.sql` | Custom Couple T-shirt v2: splits `custom_requests` into `custom_requests` + `custom_request_items` (max 2 shirts), adds `custom_request_histories`, `custom_fee_rules` (with the 5 default fees), `notifications`, `invoice_details.custom_request_item_id`, statuses `cancelled`/`expired`, and moves old one-shirt rows into `custom_request_items`. Also contains step 001. |
+| `003_love_day.sql` | Love Day: `couples.invited_phone` / `invited_customer_id` / `invite_expires_at` / `paired_at` / `ended_at`, statuses `pending`, `active`, `declined`, `cancelled`, `expired`, `archived`, `CK_couples_active_paired`, indexes `(owner_customer_id, status)`, `(partner_customer_id, status)`, `(invited_customer_id, status)`; `milestones.reward_points` / `created_at` / `updated_at` with `CK_milestones_reward_points`, `CK_milestones_reward_config` (voucher needs `voucher_id`, points need `reward_points`) and one active milestone per number of days (`UX_milestones_required_days_active`); `couple_milestone_rewards.fulfilled_at` (gift handed over); `vouchers.is_public` (`LOVE10`, `FREESHIP` become public); indexes on `customer_vouchers`. |
+| `004_roles.sql` | Three roles: `accounts.role` data manager → admin, pos_staff → staff, then `CK_accounts_role` = (customer, admin, staff); `stock_movements` (stock ledger: import, adjust, pos_sale, online_sale, cancel_restore, one row per change of `store_inventories.stock_quantity`) with an opening balance for existing stock; `UX_pos_shifts_staff_open` (one open POS shift per staff member). Staff accounts without a staff profile or a store are reported (WARNING). |
+| `006_single_store.sql` | One shop, one stock. New tables `store_settings` (exactly one row: name, phone, email, address, receipt footer, filled from the first active store that is not a warehouse) and `inventories` (one stock row per variant = the sum of every `store_inventories` row of that variant; shelf of the warehouse, else of the first row). `store_id` dropped from `staff_profiles`, `pos_shifts`, `invoices`, `stock_documents`, `stock_movements` with their foreign keys, indexes and defaults (names looked up in `sys.*`); indexes `IX_invoices_created`, `IX_stock_documents_created`, `IX_stock_movements_variant`; `store_inventories` and `stores` dropped. Ends with the stock invariant per variant. |
+| `007_my_account.sql` | "Tài khoản của tôi". `customer_profiles.avatar_url` and `love_id` (ID LoveTee `LT-` + 6 characters without 0 / O / 1 / I / L, random from `CRYPT_GEN_RANDOM`, `UX_customer_profiles_love_id`, `CK_customer_profiles_love_id`), table `love_id_changes`, `accounts.password_changed_at`; `customer_addresses`: `province_code`, `province_name`, `ward_name`, `label` (home / office / other) + `label_name`, `is_active`, `updated_at`, the former `province_id` / `district_id` / `ward_code` become NULL-able (old rows kept, shown "Cần cập nhật"), at most one active default per customer (`UX_customer_addresses_default`; extra defaults of old data are cleared, the newest is kept). Gives an ID LoveTee to every customer with an account. |
+| `008_wallet.sql` | Ví LoveTee (demo, ready for SePay). `customer_profiles.wallet_balance` (DECIMAL(15,2), `CK_customer_profiles_wallet_balance` >= 0); `wallet_transactions` (the ledger: signed `amount`, `balance_after`, type topup / withdraw / withdraw_reversal / payment_out / payment_reversal / refund_in / admin_adjust, reference invoice / topup / withdrawal / adjust); `customer_bank_accounts` (holder IN HOA KHÔNG DẤU, status pending_verification / verified / rejected, soft delete, one bank + number once and one default per customer); `wallet_topups` (`topup_code` LTNAP + 6 digits computed PERSISTED, 30-minute orders, `late_payment`, unique provider transaction id); `wallet_withdrawals` (`withdrawal_code` LTRUT + 6 digits, bank snapshot, fee, transfer reference, who processed it); `payment_webhook_events` (every incoming transfer once: `UX_payment_webhook_events_transaction`); `CK_payment_transactions_method` + `wallet`; `CK_notifications_type` + `wallet`, `CK_notifications_ref_type` + `wallet_topup` / `wallet_withdrawal`; `store_settings.bank_code` / `bank_name` / `bank_account_number` / `bank_account_holder` (account receiving top-ups). Stops without changing anything when the database is not v7. |
+| `005_admin_crud.sql` | Admin CRUD, soft delete only. Generated codes as PERSISTED computed columns: `categories.category_code` (DM0001), `products.product_code` (SP000001), `stock_documents.document_code` (PN / PK / PH + 6 digits); `categories.image_url` / `created_at` / `updated_at`; `stores.created_at` / `updated_at` and `UX_stores_active_warehouse` (at most one active warehouse); table `stock_documents` (stock receipts, stocktakes, disposals) and `stock_movements.document_id`; stock movement types `dispose` and `discontinue`; `milestones.milestone_code` (CM001). |
+
+### Notes on 002
+
+- Old rows that cannot be moved (no variant, or no text and no image) stop the script **before** any old column is dropped.
+  Find them with:
+  ```sql
+  SELECT * FROM dbo.custom_requests cr
+  WHERE NOT EXISTS (SELECT 1 FROM dbo.custom_request_items i
+                    WHERE i.custom_request_id = cr.custom_request_id);
+  ```
+  Fix or remove those rows, then run the script again.
+- DDL is split into `GO` batches, so the script relies on `SET XACT_ABORT ON`, a check before every change
+  and the safety stop above instead of one big transaction.
+
+### Notes on 006
+
+- **Close every POS shift first.** While a shift is open (`pos_shifts.closed_at IS NULL`) the script stops at step 0
+  with an error that lists the shifts and changes nothing. Once the database is single-store, running it again never
+  stops there.
+- **Totals are compared before anything is dropped**: total units, number of variants and the quantity of every
+  variant in `inventories` must equal the sums of `store_inventories`, otherwise the transaction is rolled back with an
+  error and `store_inventories` is kept.
+- Codes (PN / PK / PH, invoice codes) and history rows are kept. `stock_movements.qty_after` of the rows written before
+  the migration keeps the quantity of their former place (history is not rewritten); the invariant
+  `inventories.stock_quantity = SUM(change_qty)` holds per variant. Query [3] of `checks/stock_invariant.sql` can list
+  a SKU that was stocked in several places and has not moved since; its next movement fixes it.
+- Old POS receipts printed again show the shop information of `store_settings` (the store of the sale is not stored
+  any more). Edit it in /admin/settings > Thông tin cửa hàng.
+- The backend of this version needs structure v6: run 006 before starting it.
+
+### Notes on 007
+
+- Nothing is removed; old addresses keep their former codes and stay usable as text until the customer updates them
+  (the order page asks for the new province / ward before using such an address; past orders keep their snapshot).
+- The ID LoveTee is never derived from `customer_code` (sequential, easy to guess). Customers created later get one
+  from the backend (sign-up, admin profiles, and at startup for any online customer still without one).
+- The backend of this version needs structure v7: run 007 before starting it.
+
+### Notes on 008
+
+- Only adds: every wallet starts at 0, so `checks/wallet_invariant.sql` returns 0 rows right after the migration.
+- `customer_profiles.wallet_balance` is changed only by the backend's WalletService (row lock + one ledger row per
+  change, in the same transaction). Never update it by hand: correct a wallet with "Điều chỉnh" (admin, reason required),
+  which writes the ledger row too.
+- Top-ups stay closed until the admin enters the receiving bank account (Cài đặt > Thông tin cửa hàng). The payment
+  provider is chosen by `app.payment.provider` (demo by default; sepay is a skeleton whose webhook answers 501 until it
+  is integrated); its keys come only from environment variables.
+- The backend of this version needs structure v8: run 008 before starting it.
+
+### Notes on 005
+
+- The system uses **soft delete**: nothing is ever deleted. "Xoá" a product is "Ngừng kinh doanh": the product and its
+  variants are turned off and their whole stock goes to 0 with one `discontinue` movement per stock row.
+- Codes are computed by SQL Server from the primary key: they cannot be typed, changed or reused. Store codes are a
+  normal column (older stores keep ST-HN-01...); the backend gives new stores CH + id (CH004).
+- `UX_stores_active_warehouse` is skipped with a WARNING when several warehouses are active: turn the extra ones off and
+  run the script again. The backend also refuses to turn off or demote the last active warehouse.
+- Existing categories have no image (`image_url` NULL); every new category needs one. Add images in /admin/categories.
+- After the migration check the stock ledger with `database/checks/stock_invariant.sql` (expected: 0 rows everywhere).
+
+### Notes on 004
+
+- Data first, constraint after: the role values are converted before `CK_accounts_role` is recreated, so the script never
+  fails on existing rows. Tokens issued with the old roles are refused by the backend (401): users sign in again.
+- `stock_movements` is the only table added. `UX_pos_shifts_staff_open` is an index on an existing table: it is the
+  database guard of "one open shift per staff member" (a double click on "Mở ca" cannot open two shifts).
+- Opening balance: every stock row (> 0) without a movement gets one `import` row "Số dư đầu kỳ" by the first admin,
+  so the history of every SKU starts from its current quantity.
+
+### Notes on 003
+
+- Nothing is dropped or renamed. Existing active couples get `paired_at = anniversary_date 00:00:00` (the old data only
+  knew the date). Rows that break a new rule are reported with a WARNING and the related constraint is skipped (the rest
+  of the script still runs): active couples without `paired_at`, voucher milestones without `voucher_id`, points
+  milestones without `reward_points`, several active milestones with the same `required_days`. Fix them and run the
+  script again.
+- `LOVE10` / `FREESHIP` are made public only in the run that creates `vouchers.is_public`, so a later admin change is
+  not overwritten by a re-run.
+- All Love Day times are Vietnam time (`Asia/Ho_Chi_Minh`): the backend JVM runs in that zone and the API sends them
+  with the offset, e.g. `2026-10-08T09:13:05+07:00`.
+
+## Demo data (optional)
+
+`backend/src/main/resources/data.sql` runs at every backend start with the dev profile (`spring.sql.init.mode: always`).
+Every row is inserted only when missing, so restarts never duplicate data. The Love Day part (vouchers `LOVE100`,
+`LOVE365`, `LOVE500`, `LOVE1000`, the 6 milestones, the couples "Anh & Hiền", "Tuấn & Vy" and the invitation
+"Minh & Lan", 5 demo customers) runs only on a v3 database (it checks the new columns first). The "Anh & Hiền" row of the
+old seed (active, no milestone reward and no point log yet) is corrected once in place (paired 01/01/2023 20:15:30,
+6 milestones, points = point logs); a couple that already has Love Day data is never touched.
+
+`database/seed_love_day_reset.sql` (after 003, **demo / test databases only**) deletes the Love Day data of the demo
+customers and seeds it again: "Tuấn & Vy" is again 3 minutes before their 100th day and "Minh & Lan" is a fresh 7-day
+invitation. Invoices and custom requests are kept.
+
+`database/seed_custom_demo.sql` adds demo products, the couple "Anh & Hải" (other customers than "Anh & Hiền") and
+custom requests in every status. It only inserts missing rows and can be run more than once.
+
+## How to run (SSMS or sqlcmd)
+
+```bash
+sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -i database/migrations/002_custom_couple.sql
+sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -i database/migrations/003_love_day.sql
+sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -i database/migrations/004_roles.sql
+sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -i database/migrations/005_admin_crud.sql
+sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -b -i database/migrations/006_single_store.sql
+sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -b -i database/migrations/007_my_account.sql
+sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -b -i database/migrations/008_wallet.sql
+sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -d CouplesClothingDB_Reviewed -i database/checks/stock_invariant.sql
+sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -d CouplesClothingDB_Reviewed -i database/checks/wallet_invariant.sql
+sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -i database/seed_custom_demo.sql
+sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -i database/seed_love_day_reset.sql
+```
+
+The scripts are UTF-8 without BOM. With sqlcmd always pass `-f 65001`, otherwise Vietnamese text is read in the
+Windows code page and stored garbled, and `-I` (QUOTED_IDENTIFIER ON), required by the filtered indexes and the
+indexed computed columns.
+SSMS reads UTF-8 files correctly and has QUOTED_IDENTIFIER ON by default.

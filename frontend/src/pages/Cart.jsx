@@ -1,133 +1,199 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { Trash2, Ticket, ChevronRight, Truck, ShoppingBag, AlertCircle } from 'lucide-react';
+import { Trash2, Ticket, ChevronRight, Truck, ShoppingBag, AlertCircle, X } from 'lucide-react';
+import { QuantityStepper } from '../components/ui/NumberInput';
+import useConfirm from '../hooks/useConfirm';
+import useToast from '../hooks/useToast';
 import { cartApi } from '../services/cartApi';
+import { assetUrl } from '../services/apiClient';
+import voucherApi from '../services/voucherApi';
+import VoucherPickerModal from '../components/shared/VoucherPickerModal';
 import { formatCurrency } from '../utils/formatCurrency';
 import Loading from '../components/shared/Loading';
 import EmptyState from '../components/shared/EmptyState';
+import useCart from '../hooks/useCart';
 
 const Cart = () => {
+  const { refreshCart } = useCart();
   const [items, setItems] = useState([]);
+  const [quantitySync, setQuantitySync] = useState(0); // bumped when a quantity change fails: the steppers show the saved value again
+  const confirm = useConfirm();
+  const toast = useToast();
+  const [voucherMessage, setVoucherMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState(null);
   const [error, setError] = useState(null);
+  // a discontinued product, or more than what can still be ordered (stock minus pending online orders), blocks the
+  // checkout until it is removed or reduced
+  const unavailableCount = items.filter((item) => item.available === false).length;
 
   // Voucher and summary states
-  const [voucherInput, setVoucherInput] = useState('COUPLE10');
+  const [voucherInput, setVoucherInput] = useState('');
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [applying, setApplying] = useState(false);
   const [appliedVouchers, setAppliedVouchers] = useState([]);
   const [subtotal, setSubtotal] = useState(0);
   const [discount, setDiscount] = useState(0);
   const [shipping, setShipping] = useState(30000);
   const [grandTotal, setGrandTotal] = useState(0);
 
-  // Fetch cart on mount
-  const fetchCart = async () => {
+  // Totals always come from the backend preview (same rules as checkout).
+  const refreshPreview = useCallback(async (vouchers = []) => {
+    try {
+      const preview = await cartApi.previewCheckout({ voucherCodes: vouchers });
+      setSubtotal(Number(preview?.subtotalAmount) || 0);
+      setDiscount(Number(preview?.discountAmount) || 0);
+      setShipping(Number(preview?.shippingFee) || 0);
+      setGrandTotal(Number(preview?.grandTotal) || 0);
+      setAppliedVouchers(preview?.appliedVouchers || []);
+      return preview;
+    } catch (err) {
+      toast.error(`Không tính được tổng tiền: ${err.message}`);
+      return null;
+    }
+  }, [toast]);
+
+  const fetchCart = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
       const data = await cartApi.getCart();
-      const cartItems = data?.items || [];
-      setItems(cartItems);
-
-      const sub = Number(data?.subtotalAmount) || 0;
-      setSubtotal(sub);
-
-      // Trigger preview calculation safely
-      try {
-        await refreshPreview(voucherInput ? [voucherInput] : []);
-      } catch (prevErr) {
-        console.warn('Preview calculation error:', prevErr);
+      setItems(data?.items || []);
+      setSubtotal(Number(data?.subtotalAmount) || 0);
+      if (data?.items?.length && !data?.hasUnavailableItems) {
+        await refreshPreview([]);
       }
     } catch (err) {
-      console.error('Failed to load cart:', err);
       setError(err?.message || 'Không thể tải giỏ hàng. Vui lòng thử lại sau.');
     } finally {
       setLoading(false);
     }
-  };
-
-  const refreshPreview = async (vouchers = []) => {
-    try {
-      const preview = await cartApi.previewCheckout({
-        voucherCodes: vouchers,
-      });
-
-      if (preview) {
-        setSubtotal(Number(preview.subtotalAmount) || 0);
-        setDiscount(Number(preview.discountAmount) || 0);
-        setShipping(Number(preview.shippingFee) || 0);
-        setGrandTotal(Number(preview.grandTotal) || 0);
-        setAppliedVouchers(preview.appliedVouchers || []);
-      }
-    } catch (err) {
-      console.warn('Checkout preview warning:', err);
-    }
-  };
+  }, [refreshPreview]);
 
   useEffect(() => {
     fetchCart();
-  }, []);
+  }, [fetchCart]);
 
+  /** One request per settled quantity (the stepper waits 400 ms after the last key or click, or the blur). */
   const handleUpdateQuantity = async (cartItemId, newQty) => {
     if (newQty < 1) return;
     try {
       setUpdatingId(cartItemId);
-      await cartApi.updateCartItem(cartItemId, newQty);
-      // Update locally
-      const updated = items.map((item) =>
-        item.cartItemId === cartItemId
-          ? {
-              ...item,
-              quantity: newQty,
-              lineTotal: (Number(item.unitPrice) || 0) * newQty,
-            }
-          : item
-      );
-      setItems(updated);
+      const updatedItem = await cartApi.updateCartItem(cartItemId, newQty);
+      setItems((current) => current.map((item) => (item.cartItemId === cartItemId ? updatedItem : item)));
       await refreshPreview(appliedVouchers.map((v) => v.code));
-    } catch (err) {
-      alert('Không thể cập nhật số lượng: ' + (err.message || 'Lỗi server'));
+      refreshCart();
+    } catch {
+      // apiClient showed the reason (e.g. not enough stock); the stepper goes back to the saved quantity
+      setQuantitySync((key) => key + 1);
     } finally {
       setUpdatingId(null);
     }
   };
 
-  const handleRemoveItem = async (cartItemId) => {
-    if (!window.confirm('Bạn có chắc muốn xóa sản phẩm này khỏi giỏ hàng?')) return;
-    try {
-      setUpdatingId(cartItemId);
-      await cartApi.removeCartItem(cartItemId);
-      const remaining = items.filter((item) => item.cartItemId !== cartItemId);
-      setItems(remaining);
+  const handleRemoveItem = async (item) => {
+    const ok = await confirm({
+      title: 'Xoá sản phẩm khỏi giỏ?',
+      message: `${item.productName}${item.size || item.color ? ` (${[item.color, item.size].filter(Boolean).join(' / ')})` : ''} × ${item.quantity} sẽ bị xoá khỏi giỏ hàng.`,
+      confirmText: 'Xoá khỏi giỏ',
+      tone: 'danger',
+      onConfirm: () => cartApi.removeCartItem(item.cartItemId),
+    });
+    if (!ok) return;
+    const remaining = items.filter((current) => current.cartItemId !== item.cartItemId);
+    setItems(remaining);
+    toast.success(`Đã xoá ${item.productName} khỏi giỏ hàng`);
+    if (remaining.length && remaining.every((current) => current.available !== false)) {
       await refreshPreview(appliedVouchers.map((v) => v.code));
-    } catch (err) {
-      alert('Không thể xóa sản phẩm: ' + (err.message || 'Lỗi server'));
-    } finally {
-      setUpdatingId(null);
     }
+    refreshCart();
   };
 
   const handleClearCart = async () => {
-    if (!window.confirm('Bạn có chắc muốn xóa toàn bộ giỏ hàng?')) return;
+    const units = items.reduce((sum, item) => sum + item.quantity, 0);
+    const ok = await confirm({
+      title: 'Xoá toàn bộ giỏ hàng?',
+      message: `${items.length} sản phẩm (${units} cái) sẽ bị xoá khỏi giỏ. Voucher đã áp dụng cũng được gỡ.`,
+      confirmText: 'Xoá giỏ hàng',
+      tone: 'danger',
+      onConfirm: () => cartApi.clearCart(),
+    });
+    if (!ok) return;
+    setItems([]);
+    setSubtotal(0);
+    setDiscount(0);
+    setGrandTotal(0);
+    setAppliedVouchers([]);
+    toast.success('Đã xoá toàn bộ giỏ hàng');
+    refreshCart();
+  };
+
+  /** Checks the code first (exact reason from the backend), then re-prices with every applied code. */
+  const applyVoucher = async (rawCode) => {
+    const code = rawCode.trim().toUpperCase();
+    if (!code) return;
+    if (appliedVouchers.some((voucher) => voucher.code === code)) {
+      setVoucherMessage('Mã này đã được áp dụng');
+      return;
+    }
+    setApplying(true);
+    setVoucherMessage('');
     try {
-      setLoading(true);
-      await cartApi.clearCart();
-      setItems([]);
-      setSubtotal(0);
-      setDiscount(0);
-      setGrandTotal(0);
-      setAppliedVouchers([]);
+      const check = await voucherApi.validate(code, subtotal, shipping);
+      if (!check.valid) {
+        setVoucherMessage(check.message);
+        return;
+      }
+      const preview = await refreshPreview([...appliedVouchers.map((voucher) => voucher.code), code]);
+      const rejected = preview?.rejectedVouchers?.find((voucher) => voucher.code === code);
+      if (rejected) {
+        setVoucherMessage(rejected.message);
+      } else {
+        setVoucherInput('');
+        setPickerOpen(false);
+      }
     } catch (err) {
-      alert('Không thể làm rỗng giỏ hàng: ' + (err.message || 'Lỗi server'));
+      setVoucherMessage(err.message);
     } finally {
-      setLoading(false);
+      setApplying(false);
     }
   };
 
-  const handleApplyVoucher = async (e) => {
+  /**
+   * Vouchers chosen in the picker: a voucher replaces the applied one of the same kind (one percent/fixed and one
+   * free-shipping voucher per order), then the order is priced again by the backend.
+   */
+  const applyPicked = async (picked) => {
+    const kindOf = (type) => (type === 'percent' || type === 'fixed' ? 'goods' : type);
+    const kinds = new Set(picked.map((voucher) => kindOf(voucher.discountType)));
+    const codes = [
+      ...appliedVouchers.filter((voucher) => !kinds.has(kindOf(voucher.discountType))).map((voucher) => voucher.code),
+      ...picked.map((voucher) => voucher.code),
+    ];
+    setApplying(true);
+    setVoucherMessage('');
+    try {
+      const preview = await refreshPreview(codes);
+      const rejected = preview?.rejectedVouchers?.find((item) => picked.some((voucher) => voucher.code === item.code));
+      if (rejected) {
+        setVoucherMessage(`${rejected.code}: ${rejected.message}`);
+      }
+      setPickerOpen(false);
+    } catch (err) {
+      setVoucherMessage(err.message);
+    } finally {
+      setApplying(false);
+    }
+  };
+
+  const handleApplyVoucher = (e) => {
     e.preventDefault();
-    if (!voucherInput.trim()) return;
-    await refreshPreview([voucherInput.trim()]);
+    applyVoucher(voucherInput);
+  };
+
+  const removeVoucher = async (code) => {
+    setVoucherMessage('');
+    await refreshPreview(appliedVouchers.map((voucher) => voucher.code).filter((item) => item !== code));
   };
 
   if (loading) {
@@ -246,13 +312,13 @@ const Cart = () => {
                 {items.map((item) => {
                   const fallbackImg =
                     'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=500&auto=format&fit=crop&q=60';
-                  const displayImage = item.imageUrl || fallbackImg;
+                  const displayImage = assetUrl(item.imageUrl) || fallbackImg;
 
                   return (
                     <div
                       key={item.cartItemId}
                       className={`pt-6 first:pt-0 flex gap-4 transition-opacity ${
-                        updatingId === item.cartItemId ? 'opacity-50' : 'opacity-100'
+                        updatingId === item.cartItemId || item.available === false ? 'opacity-60' : 'opacity-100'
                       }`}
                     >
                       <div className="w-24 h-28 bg-gray-50 rounded-xl overflow-hidden flex-shrink-0 border border-gray-100">
@@ -267,6 +333,11 @@ const Cart = () => {
                           <div className="flex justify-between items-start gap-2 mb-1">
                             <h3 className="font-semibold text-gray-900 hover:text-pink-600 transition">
                               {item.productName || 'Sản phẩm áo thun LoveTee'}
+                              {item.available === false && (
+                                <span className="ml-2 align-middle text-xs font-medium bg-red-50 text-red-600 border border-red-200 px-2 py-0.5 rounded-md">
+                                  {item.unavailableReason || 'Sản phẩm đã ngừng bán'}
+                                </span>
+                              )}
                             </h3>
                             <span className="font-bold text-gray-900 whitespace-nowrap">
                               {formatCurrency(item.unitPrice)}
@@ -288,32 +359,17 @@ const Cart = () => {
                         </div>
 
                         <div className="flex items-center justify-between">
-                          <div className="flex items-center border border-gray-200 rounded-lg overflow-hidden bg-white">
-                            <button
-                              onClick={() => handleUpdateQuantity(item.cartItemId, item.quantity - 1)}
-                              disabled={updatingId === item.cartItemId || item.quantity <= 1}
-                              className="w-8 h-8 flex items-center justify-center text-gray-500 hover:bg-gray-50 hover:text-pink-600 transition-colors disabled:opacity-40"
-                            >
-                              -
-                            </button>
-                            <span className="w-10 text-center text-sm font-semibold text-gray-900">
-                              {item.quantity}
-                            </span>
-                            <button
-                              onClick={() => handleUpdateQuantity(item.cartItemId, item.quantity + 1)}
-                              disabled={updatingId === item.cartItemId}
-                              className="w-8 h-8 flex items-center justify-center text-gray-500 hover:bg-gray-50 hover:text-pink-600 transition-colors"
-                            >
-                              +
-                            </button>
-                          </div>
+                          <QuantityStepper key={`${item.cartItemId}-${quantitySync}`} value={item.quantity} min={1}
+                            max={item.availableQuantity > 0 ? Math.max(item.availableQuantity, item.quantity) : 999}
+                            disabled={item.available === false && !(item.availableQuantity > 0)} label={`Số lượng ${item.productName}`}
+                            onCommit={(quantity) => handleUpdateQuantity(item.cartItemId, quantity)} />
 
                           <div className="flex items-center gap-4">
                             <span className="text-sm font-semibold text-pink-600">
                               {formatCurrency(item.lineTotal)}
                             </span>
                             <button
-                              onClick={() => handleRemoveItem(item.cartItemId)}
+                              onClick={() => handleRemoveItem(item)}
                               disabled={updatingId === item.cartItemId}
                               className="text-gray-400 hover:text-red-500 transition-colors p-1"
                               title="Xóa sản phẩm"
@@ -342,7 +398,9 @@ const Cart = () => {
                 <span className="text-gray-600 font-medium flex items-center gap-2 text-sm">
                   <Ticket className="w-4 h-4 text-pink-600" /> Mã khuyến mãi
                 </span>
-                <span className="text-xs text-gray-400">Gợi ý: COUPLE10, LOVE50K</span>
+                <button type="button" onClick={() => setPickerOpen(true)} className="text-xs font-semibold text-pink-600 hover:underline">
+                  Chọn voucher
+                </button>
               </div>
               <div className="flex gap-2">
                 <input
@@ -354,12 +412,14 @@ const Cart = () => {
                 />
                 <button
                   type="submit"
-                  className="bg-gray-900 hover:bg-black text-white px-4 py-2 rounded-xl text-sm font-medium transition"
+                  disabled={applying}
+                  className="bg-gray-900 hover:bg-black text-white px-4 py-2 rounded-xl text-sm font-medium transition disabled:opacity-60"
                 >
-                  Áp dụng
+                  {applying ? '...' : 'Áp dụng'}
                 </button>
               </div>
 
+              {voucherMessage && <p className="mt-2 text-xs text-red-600">{voucherMessage}</p>}
               {appliedVouchers.length > 0 && (
                 <div className="mt-2 space-y-1">
                   {appliedVouchers.map((v, idx) => (
@@ -368,7 +428,12 @@ const Cart = () => {
                       className="text-xs bg-pink-50 text-pink-700 px-2 py-1 rounded-md flex justify-between items-center"
                     >
                       <span>Mã <strong>{v.code}</strong> đã áp dụng</span>
-                      <span>-{formatCurrency(v.discountAmount)}</span>
+                      <span className="flex items-center gap-2">
+                        -{formatCurrency(v.discountAmount)}
+                        <button type="button" onClick={() => removeVoucher(v.code)} className="text-pink-500 hover:text-pink-800" aria-label={`Gỡ voucher ${v.code}`}>
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </span>
                     </div>
                   ))}
                 </div>
@@ -402,15 +467,37 @@ const Cart = () => {
               </div>
             </div>
 
-            <Link
-              to="/checkout"
-              className="w-full py-4 bg-pink-600 hover:bg-pink-700 text-white font-semibold rounded-2xl shadow-md shadow-pink-200 transition flex items-center justify-center gap-2 text-lg"
-            >
-              Tiến hành đặt hàng <ChevronRight className="w-5 h-5" />
-            </Link>
+            {unavailableCount > 0 ? (
+              <div className="space-y-2">
+                <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl p-3 flex gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  Giỏ hàng có {unavailableCount} sản phẩm không đặt được (ngừng bán, hết hàng hoặc vượt số lượng còn lại). Vui lòng xoá hoặc giảm số lượng trước khi thanh toán.
+                </p>
+                <button type="button" disabled className="w-full py-4 bg-gray-300 text-white font-semibold rounded-2xl flex items-center justify-center gap-2 text-lg cursor-not-allowed">
+                  Tiến hành đặt hàng <ChevronRight className="w-5 h-5" />
+                </button>
+              </div>
+            ) : (
+              <Link
+                to="/checkout"
+                state={{ voucherCodes: appliedVouchers.map((voucher) => voucher.code) }}
+                className="w-full py-4 bg-pink-600 hover:bg-pink-700 text-white font-semibold rounded-2xl shadow-md shadow-pink-200 transition flex items-center justify-center gap-2 text-lg"
+              >
+                Tiến hành đặt hàng <ChevronRight className="w-5 h-5" />
+              </Link>
+            )}
           </div>
         </div>
       </div>
+
+      <VoucherPickerModal
+        open={pickerOpen}
+        reloadKey={`${subtotal}-${shipping}`}
+        appliedCodes={appliedVouchers.map((voucher) => voucher.code)}
+        busy={applying}
+        onPick={applyPicked}
+        onClose={() => setPickerOpen(false)}
+      />
     </div>
   );
 };

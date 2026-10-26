@@ -1,3 +1,63 @@
 spring:
   profiles:
     active: dev
+  jackson:
+    time-zone: Asia/Ho_Chi_Minh
+  jpa:
+    # No lazy loading while the response is written: services return DTOs built inside their transaction.
+    open-in-view: false
+    properties:
+      hibernate:
+        # Lazy collections/relations of a page are loaded in batches instead of one query per row.
+        default_batch_fetch_size: 50
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 20MB
+
+server:
+  tomcat:
+    # Read the rest of a too-large upload so the client receives the 413 JSON instead of a reset connection.
+    max-swallow-size: 25MB
+
+lovetee:
+  custom:
+    quote-valid-days: 14
+    max-open-requests-per-customer: 5
+    max-image-mb: 5
+    max-preview-mb: 2
+    min-image-px: 300
+    max-text-print: 30
+    max-text-embroidery: 15
+    max-approved-fee: 2000000
+    shipping:
+      flat-fee: 30000
+      free-threshold: 499000
+    upload-dir: uploads
+
+# OpenAPI spec of the API (admin page "Tài liệu API"). Only this admin-only path serves it: /v3/api-docs does not
+# exist, there is no Swagger UI, and /api/v1/admin/** requires the role ADMIN.
+springdoc:
+  api-docs:
+    path: /api/v1/admin/api-docs
+  swagger-ui:
+    enabled: false
+  paths-to-match: /api/**
+  packages-to-scan: com.lovetee
+  # the errors of GlobalExceptionHandler are described once in the conventions, not repeated on every operation
+  override-with-generic-response: false
+  writer-with-order-by-keys: true
+  default-produces-media-type: application/json
+
+# Ví LoveTee: who reports incoming transfers (top-ups). demo = signed fake webhook ("Giả lập đã chuyển khoản" outside
+# prod); sepay = skeleton until the SePay integration is written (its webhook answers 501). Keys only from the environment.
+app:
+  payment:
+    provider: ${PAYMENT_PROVIDER:demo}
+    topup-expiry-minutes: 30
+    demo:
+      # empty = every demo webhook refused (prod); dev sets a local key in application-dev.yml
+      webhook-secret: ${PAYMENT_DEMO_WEBHOOK_SECRET:}
+    sepay:
+      api-key: ${SEPAY_API_KEY:}
+      account-number: ${SEPAY_ACCOUNT_NUMBER:}

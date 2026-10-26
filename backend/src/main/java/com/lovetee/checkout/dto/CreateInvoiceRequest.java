@@ -14,6 +14,11 @@ public class CreateInvoiceRequest {
     private String receiverPhone;
     private String receiverFullAddress;
     private List<String> voucherCodes;
+    /** cod | bank_transfer for the rest, or wallet when the wallet pays everything. */
     private String paymentMethod;
+    /** Part paid from Ví LoveTee (VND, empty = 0; with paymentMethod "wallet" empty = the whole total). */
+    private java.math.BigDecimal walletAmount;
     private String note;
+    /** Ignored: the couple of the signed-in customer is read by the backend. Kept for older clients. */
+    private Integer coupleId;
 }

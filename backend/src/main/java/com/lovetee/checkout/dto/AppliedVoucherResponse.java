@@ -9,7 +9,9 @@ import java.math.BigDecimal;
 @AllArgsConstructor
 @Builder
 public class AppliedVoucherResponse {
-    private Long voucherId;
+    private Integer voucherId;
+    private Integer customerVoucherId;
     private String code;
+    private String discountType;
     private BigDecimal discountAmount;
 }

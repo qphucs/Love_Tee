@@ -1,0 +1,166 @@
+import { createBrowserRouter, createRoutesFromElements, Navigate, Route } from 'react-router-dom';
+import MainLayout from '../layouts/MainLayout';
+import AdminLayout from '../layouts/AdminLayout';
+import StaffLayout from '../layouts/StaffLayout';
+import ProtectedRoute from './ProtectedRoute';
+import LegacyRedirect from './LegacyRedirect';
+import RequireRole from './RequireRole';
+import { ROLES } from '../utils/constants';
+
+import Home from '../pages/Home';
+import ProductList from '../pages/ProductList';
+import ProductDetail from '../pages/ProductDetail';
+import Cart from '../pages/Cart';
+import Checkout from '../pages/Checkout';
+import LoveDay from '../pages/LoveDay';
+import InvoiceDetail from '../pages/InvoiceDetail';
+import Notifications from '../pages/Notifications';
+import MyVouchers from '../pages/MyVouchers';
+import Login from '../pages/Login';
+import Register from '../pages/Register';
+import Forbidden from '../pages/Forbidden';
+import NotFound from '../pages/NotFound';
+
+import CustomDesigner from '../pages/custom/CustomDesigner';
+import MyCustomRequests from '../pages/custom/MyCustomRequests';
+import CustomRequestDetail from '../pages/custom/CustomRequestDetail';
+import CustomCheckout from '../pages/custom/CustomCheckout';
+import MyAccountLayout from '../pages/account/MyAccountLayout';
+import AccountHome from '../pages/account/AccountHome';
+import ProfilePage from '../pages/account/ProfilePage';
+import AddressBookPage from '../pages/account/AddressBookPage';
+import PasswordPage from '../pages/account/PasswordPage';
+import WalletPage from '../pages/account/WalletPage';
+import WalletHistoryPage from '../pages/account/WalletHistoryPage';
+import TopupPage from '../pages/account/TopupPage';
+import TopupDetailPage from '../pages/account/TopupDetailPage';
+import WithdrawPage from '../pages/account/WithdrawPage';
+import SpendingPage from '../pages/account/SpendingPage';
+import BankAccountsPage from '../pages/account/BankAccountsPage';
+import OrdersPage from '../pages/account/OrdersPage';
+import CouplePage from '../pages/account/CouplePage';
+
+import Dashboard from '../pages/admin/Dashboard';
+import ProductManagement from '../pages/admin/ProductManagement';
+import ProductForm from '../pages/admin/ProductForm';
+import RouteErrorPage from '../components/shared/RouteErrorPage';
+import ApiDocs from '../pages/admin/ApiDocs';
+import Categories from '../pages/admin/Categories';
+import Invoices from '../pages/admin/Invoices';
+import CustomRequests from '../pages/admin/CustomRequests';
+import CustomFeeRules from '../pages/admin/CustomFeeRules';
+import Customers from '../pages/admin/Customers';
+import StaffManagement from '../pages/admin/StaffManagement';
+import Vouchers from '../pages/admin/Vouchers';
+import LoveMilestone from '../pages/admin/LoveMilestone';
+import Inventory from '../pages/admin/Inventory';
+import Settings from '../pages/admin/Settings';
+import WalletAdmin from '../pages/admin/WalletAdmin';
+import UiKit from '../pages/admin/UiKit';
+
+import StaffPos from '../pages/staff/StaffPos';
+import StaffInvoices from '../pages/staff/StaffInvoices';
+import StaffInventory from '../pages/staff/StaffInventory';
+import StaffCustomers from '../pages/staff/StaffCustomers';
+
+// Data router (createBrowserRouter) so pages can use useBlocker, e.g. the custom designer's unsaved-changes guard.
+// Areas by role (RequireRole sends other roles to their own home): shop "/" (guests, customers, the admin, who also
+// shops), counter "/staff" (staff, admin), administration "/admin" (admin). Staff are always sent to /staff/pos.
+// A page that crashes shows RouteErrorPage inside its layout (pathless route with errorElement); a crash of the layout
+// itself shows it as a full page (errorElement of the area).
+const routes = createRoutesFromElements(
+  <>
+    <Route path="/" element={<RequireRole roles={[ROLES.CUSTOMER, ROLES.ADMIN]} allowGuest><MainLayout /></RequireRole>}
+      errorElement={<RouteErrorPage />}>
+      <Route errorElement={<RouteErrorPage inLayout />}>
+      {/* Public: guests can browse */}
+      <Route index element={<Home />} />
+      <Route path="products" element={<ProductList />} />
+      <Route path="products/:id" element={<ProductDetail />} />
+      <Route path="loveday" element={<LoveDay />} />
+      <Route path="login" element={<Login />} />
+      <Route path="register" element={<Register />} />
+      <Route path="forbidden" element={<Forbidden />} />
+
+      {/* Shopping: customers and the admin */}
+      <Route element={<ProtectedRoute />}>
+        <Route path="cart" element={<Cart />} />
+        <Route path="checkout" element={<Checkout />} />
+        {/* old addresses, moved into "Tài khoản của tôi" */}
+        <Route path="orders" element={<LegacyRedirect to="/me/orders" />} />
+        <Route path="orders/:invoiceId" element={<LegacyRedirect to="/me/orders/:invoiceId" />} />
+        <Route path="custom/:productId" element={<CustomDesigner />} />
+        {/* custom request detail: full width (shirt previews), outside the account layout */}
+        <Route path="me/custom-requests/:id" element={<CustomRequestDetail />} />
+        <Route path="custom-requests/:id/checkout" element={<CustomCheckout />} />
+        {/* "Tài khoản của tôi": menu on the left, the section on the right */}
+        <Route path="me" element={<MyAccountLayout />}>
+          <Route index element={<AccountHome />} />
+          <Route path="overview" element={<AccountHome />} />
+          <Route path="profile" element={<ProfilePage />} />
+          <Route path="addresses" element={<AddressBookPage />} />
+          <Route path="password" element={<PasswordPage />} />
+          <Route path="wallet" element={<WalletPage />} />
+          <Route path="wallet/history" element={<WalletHistoryPage />} />
+          <Route path="wallet/topup" element={<TopupPage />} />
+          <Route path="wallet/topups/:topupId" element={<TopupDetailPage />} />
+          <Route path="wallet/withdraw" element={<WithdrawPage />} />
+          <Route path="spending" element={<SpendingPage />} />
+          <Route path="bank-accounts" element={<BankAccountsPage />} />
+          <Route path="orders" element={<OrdersPage />} />
+          <Route path="orders/:invoiceId" element={<InvoiceDetail />} />
+          <Route path="vouchers" element={<MyVouchers />} />
+          <Route path="custom-requests" element={<MyCustomRequests />} />
+          <Route path="couple" element={<CouplePage />} />
+          <Route path="notifications" element={<Notifications />} />
+        </Route>
+      </Route>
+
+      <Route path="*" element={<NotFound />} />
+      </Route>
+    </Route>
+
+    {/* Counter of the one shop: staff and admin */}
+    <Route path="/staff" element={<RequireRole roles={[ROLES.STAFF, ROLES.ADMIN]}><StaffLayout /></RequireRole>}
+      errorElement={<RouteErrorPage />}>
+      <Route errorElement={<RouteErrorPage inLayout />}>
+      <Route index element={<Navigate to="/staff/pos" replace />} />
+      <Route path="pos" element={<StaffPos />} />
+      <Route path="invoices" element={<StaffInvoices />} />
+      <Route path="inventory" element={<StaffInventory />} />
+      <Route path="customers" element={<StaffCustomers />} />
+      <Route path="*" element={<Navigate to="/staff/pos" replace />} />
+      </Route>
+    </Route>
+
+    {/* Administration: admin only */}
+    <Route path="/admin" element={<RequireRole roles={[ROLES.ADMIN]}><AdminLayout /></RequireRole>}
+      errorElement={<RouteErrorPage />}>
+      <Route errorElement={<RouteErrorPage inLayout />}>
+      <Route index element={<Dashboard />} />
+      <Route path="products">
+        <Route index element={<ProductManagement />} />
+        <Route path="add" element={<ProductForm />} />
+        <Route path=":id/edit" element={<ProductForm />} />
+      </Route>
+      <Route path="categories" element={<Categories />} />
+      <Route path="wallet" element={<WalletAdmin />} />
+      <Route path="invoices" element={<Invoices />} />
+      <Route path="custom" element={<CustomRequests />} />
+      <Route path="custom/fee-rules" element={<CustomFeeRules />} />
+      <Route path="notifications" element={<Notifications />} />
+      <Route path="customers" element={<Customers />} />
+      <Route path="staff" element={<StaffManagement />} />
+      <Route path="inventory" element={<Inventory />} />
+      <Route path="vouchers" element={<Vouchers />} />
+      <Route path="milestones" element={<LoveMilestone />} />
+      <Route path="api-docs" element={<ApiDocs />} />
+      <Route path="settings" element={<Settings />} />
+      <Route path="ui-kit" element={<UiKit />} />
+      <Route path="*" element={<NotFound />} />
+      </Route>
+    </Route>
+  </>,
+);
+
+export const appRouter = createBrowserRouter(routes);

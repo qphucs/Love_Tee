@@ -33,6 +33,14 @@ public class InvoiceDetail {
     @JoinColumn(name = "bundle_id")
     private ProductBundle bundle;
 
+    /** Set when the line comes from a custom request (custom_requests.custom_request_id). */
+    @Column(name = "custom_request_id")
+    private Long customRequestId;
+
+    /** The shirt of the custom request this line sells (custom_request_items.item_id). */
+    @Column(name = "custom_request_item_id")
+    private Long customRequestItemId;
+
     @Column(name = "product_name_snapshot", nullable = false, length = 200)
     private String productNameSnapshot;
 

@@ -7,6 +7,56 @@
 --   3. Store receiver snapshot on invoice.
 --   4. Support one invoice paid by multiple payment methods.
 --
+-- v2 (Custom Couple T-shirt):
+--   custom_requests is split into custom_requests (one request = one couple set)
+--   + custom_request_items (one row per shirt, max 2). New tables:
+--   custom_request_histories, custom_fee_rules, notifications.
+--   invoice_details.custom_request_item_id.
+--   An existing v1 database is upgraded with database/migrations/002_custom_couple.sql
+--   and then has exactly this structure.
+--
+-- v3 (Love Day):
+--   couples.invited_phone / invited_customer_id / invite_expires_at / paired_at / ended_at,
+--   couple statuses pending / active / declined / cancelled / expired / archived,
+--   milestones.reward_points / created_at / updated_at + reward checks and one active
+--   milestone per number of days, couple_milestone_rewards.fulfilled_at, vouchers.is_public,
+--   customer_vouchers indexes. Upgrade a v2 database with database/migrations/003_love_day.sql.
+--
+-- v4 (three roles + stock ledger):
+--   accounts.role is customer / staff / admin (manager -> admin, pos_staff -> staff),
+--   stock_movements (one row per change of the stock quantity),
+--   at most one open POS shift per staff member (UX_pos_shifts_staff_open).
+--   Upgrade a v3 database with database/migrations/004_roles.sql.
+--
+-- v5 (admin CRUD, soft delete only):
+--   generated codes (PERSISTED computed columns): categories.category_code (DM0001), products.product_code
+--   (SP000001), stock_documents.document_code (PN / PK / PH + 6 digits); categories.image_url / created_at /
+--   updated_at; stores.created_at / updated_at and one active warehouse (v5 only, removed in v6);
+--   stock_documents (stock receipts, stocktakes, disposals) + stock_movements.document_id; stock movement types
+--   dispose and discontinue; milestones.milestone_code (CM001). Upgrade a v4 database with
+--   database/migrations/005_admin_crud.sql.
+--
+-- v6 (one shop, one stock):
+--   no stores / warehouses any more: tables stores and store_inventories removed, store_id removed from
+--   staff_profiles, pos_shifts, invoices, stock_documents and stock_movements. store_settings holds the one row of
+--   shop information (name, phone, email, address, receipt footer); inventories holds one stock row per variant.
+--   Indexes IX_invoices_created, IX_stock_documents_created, IX_stock_movements_variant. Upgrade a v5 database with
+--   database/migrations/006_single_store.sql.
+--
+-- v7 ("Tài khoản của tôi"):
+--   customer_profiles.avatar_url and love_id (ID LoveTee "LT-XXXXXX", unique, used to invite a partner),
+--   love_id_changes (history of ID changes), accounts.password_changed_at (tokens issued before it are refused),
+--   customer_addresses with the two-level units of 01/07/2025 (province_code / province_name / ward_code /
+--   ward_name), label, label_name, soft delete (is_active), updated_at, at most one active default per customer.
+--   Upgrade a v6 database with database/migrations/007_my_account.sql.
+--
+-- v8 (Ví LoveTee, demo mode ready for SePay):
+--   customer_profiles.wallet_balance, wallet_transactions (ledger: wallet_balance = SUM(amount)), customer_bank_accounts,
+--   wallet_topups (LTNAP000001), wallet_withdrawals (LTRUT000001), payment_webhook_events (each provider transaction once),
+--   payment method 'wallet', notification type 'wallet' + ref types wallet_topup / wallet_withdrawal, store_settings
+--   bank_code / bank_name / bank_account_number / bank_account_holder (account receiving top-ups, linked to SePay later).
+--   Upgrade a v7 database with database/migrations/008_wallet.sql.
+--
 -- Note:
 --   This script creates a review database to avoid overwriting old work.
 --   After final approval, you can rename CouplesClothingDB_Reviewed
@@ -21,9 +71,19 @@ GO
 
 USE CouplesClothingDB_Reviewed;
 GO
+-- Filtered indexes need QUOTED_IDENTIFIER ON (default in SSMS, off in sqlcmd without -I).
+-- Indexed computed columns need the same options (ARITHABORT, ANSI_WARNINGS...).
+SET QUOTED_IDENTIFIER ON;
+SET ANSI_NULLS ON;
+SET ANSI_PADDING ON;
+SET ANSI_WARNINGS ON;
+SET ARITHABORT ON;
+SET CONCAT_NULL_YIELDS_NULL ON;
+SET NUMERIC_ROUNDABORT OFF;
+GO
 
 -- =====================================================================
--- 1. ACCOUNTS, CUSTOMERS, STAFF, STORES, COUPLES
+-- 1. ACCOUNTS, CUSTOMERS, SHOP, STAFF, COUPLES
 -- =====================================================================
 
 CREATE TABLE accounts (
@@ -35,8 +95,11 @@ CREATE TABLE accounts (
     created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
     updated_at DATETIME2 NOT NULL DEFAULT GETDATE(),
     deleted_at DATETIME2 NULL,
+    -- v7: tokens issued before this moment are refused (password changed)
+    password_changed_at DATETIME2(0) NULL,
 
-    CONSTRAINT CK_accounts_role CHECK (role IN ('customer', 'admin', 'manager', 'pos_staff')),
+    -- customer: shop; staff: counter of the shop (POS, invoices, stock, customers); admin: everything
+    CONSTRAINT CK_accounts_role CHECK (role IN ('customer', 'admin', 'staff')),
     CONSTRAINT CK_accounts_status CHECK (status IN ('active', 'blocked', 'unverified', 'deleted'))
 );
 
@@ -54,12 +117,20 @@ CREATE TABLE customer_profiles (
     created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
     updated_at DATETIME2 NOT NULL DEFAULT GETDATE(),
     deleted_at DATETIME2 NULL,
+    -- v7: profile picture (/uploads/avatars/...) and ID LoveTee (random, never derived from customer_code)
+    avatar_url VARCHAR(500) NULL,
+    love_id VARCHAR(12) NULL,
+    -- v8: changed only by WalletService, with a wallet_transactions row
+    wallet_balance DECIMAL(15,2) NOT NULL CONSTRAINT DF_customer_profiles_wallet_balance DEFAULT 0,
 
     CONSTRAINT FK_customer_profiles_accounts
         FOREIGN KEY (account_id) REFERENCES accounts(account_id),
     CONSTRAINT CK_customer_profiles_gender CHECK (gender IS NULL OR gender IN ('male', 'female', 'other')),
     CONSTRAINT CK_customer_profiles_status CHECK (status IN ('active', 'blocked', 'deleted')),
-    CONSTRAINT CK_customer_profiles_points CHECK (total_points >= 0)
+    CONSTRAINT CK_customer_profiles_points CHECK (total_points >= 0),
+    CONSTRAINT CK_customer_profiles_wallet_balance CHECK (wallet_balance >= 0),
+    CONSTRAINT CK_customer_profiles_love_id
+        CHECK (love_id IS NULL OR love_id LIKE 'LT-[2-9A-HJKMNP-Z][2-9A-HJKMNP-Z][2-9A-HJKMNP-Z][2-9A-HJKMNP-Z][2-9A-HJKMNP-Z][2-9A-HJKMNP-Z]')
 );
 
 CREATE UNIQUE INDEX UX_customer_profiles_account_not_null
@@ -74,36 +145,82 @@ CREATE UNIQUE INDEX UX_customer_profiles_email_not_null
 ON customer_profiles(email)
 WHERE email IS NOT NULL;
 
+CREATE UNIQUE INDEX UX_customer_profiles_love_id
+ON customer_profiles(love_id)
+WHERE love_id IS NOT NULL;
+
+-- v7: every change of an ID LoveTee (the backend allows at most 3 a day)
+CREATE TABLE love_id_changes (
+    change_id INT IDENTITY(1,1) CONSTRAINT PK_love_id_changes PRIMARY KEY,
+    customer_id INT NOT NULL,
+    old_love_id VARCHAR(12) NULL,
+    new_love_id VARCHAR(12) NOT NULL,
+    changed_at DATETIME2(0) NOT NULL CONSTRAINT DF_love_id_changes_changed_at DEFAULT SYSDATETIME(),
+    CONSTRAINT FK_love_id_changes_customers FOREIGN KEY (customer_id) REFERENCES customer_profiles(customer_id)
+);
+
+CREATE INDEX IX_love_id_changes_customer ON love_id_changes(customer_id, changed_at);
+
+-- v7: address book. province / ward are the two-level units of 01/07/2025 (codes of the GSO list + name
+-- snapshots); province_id / district_id / ward_code of rows written before v7 are kept (shown "Cần cập nhật").
 CREATE TABLE customer_addresses (
     address_id INT IDENTITY(1,1) PRIMARY KEY,
     customer_id INT NOT NULL,
     recipient_name NVARCHAR(100) NOT NULL,
     phone VARCHAR(20) NOT NULL,
-    province_id INT NOT NULL,
-    district_id INT NOT NULL,
-    ward_code VARCHAR(20) NOT NULL,
+    province_id INT NULL,
+    district_id INT NULL,
+    ward_code VARCHAR(20) NULL,
     street_address NVARCHAR(MAX) NOT NULL,
     is_default BIT NOT NULL DEFAULT 0,
     created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+    province_code VARCHAR(10) NULL,
+    province_name NVARCHAR(100) NULL,
+    ward_name NVARCHAR(100) NULL,
+    label VARCHAR(10) NOT NULL CONSTRAINT DF_customer_addresses_label DEFAULT 'home',
+    label_name NVARCHAR(30) NULL,
+    is_active BIT NOT NULL CONSTRAINT DF_customer_addresses_is_active DEFAULT 1,
+    updated_at DATETIME2 NOT NULL CONSTRAINT DF_customer_addresses_updated_at DEFAULT GETDATE(),
 
     CONSTRAINT FK_customer_addresses_customers
-        FOREIGN KEY (customer_id) REFERENCES customer_profiles(customer_id) ON DELETE CASCADE
+        FOREIGN KEY (customer_id) REFERENCES customer_profiles(customer_id) ON DELETE CASCADE,
+    CONSTRAINT CK_customer_addresses_label CHECK (label IN ('home', 'office', 'other'))
 );
 
-CREATE TABLE stores (
-    store_id INT IDENTITY(1,1) PRIMARY KEY,
+CREATE UNIQUE INDEX UX_customer_addresses_default
+ON customer_addresses(customer_id)
+WHERE is_default = 1 AND is_active = 1;
+
+CREATE INDEX IX_customer_addresses_customer ON customer_addresses(customer_id, is_active);
+
+-- v6: the one shop (online and counter): exactly one row, store_settings_id = 1.
+CREATE TABLE store_settings (
+    store_settings_id INT NOT NULL CONSTRAINT DF_store_settings_id DEFAULT 1,
     store_name NVARCHAR(100) NOT NULL,
-    store_code VARCHAR(20) NOT NULL UNIQUE,
     phone VARCHAR(20) NULL,
-    address NVARCHAR(MAX) NOT NULL,
-    is_warehouse BIT NOT NULL DEFAULT 0,
-    is_active BIT NOT NULL DEFAULT 1
+    email VARCHAR(255) NULL,
+    address NVARCHAR(500) NULL,
+    receipt_footer NVARCHAR(255) NULL,
+    updated_at DATETIME2 NOT NULL CONSTRAINT DF_store_settings_updated_at DEFAULT GETDATE(),
+    updated_by_account_id INT NULL,
+    -- v8: the bank account that receives top-ups ("Tài khoản nhận tiền nạp", the one to link with SePay)
+    bank_code VARCHAR(20) NULL,
+    bank_name NVARCHAR(100) NULL,
+    bank_account_number VARCHAR(19) NULL,
+    bank_account_holder VARCHAR(100) NULL,
+
+    CONSTRAINT PK_store_settings PRIMARY KEY (store_settings_id),
+    CONSTRAINT CK_store_settings_single CHECK (store_settings_id = 1),
+    CONSTRAINT FK_store_settings_accounts
+        FOREIGN KEY (updated_by_account_id) REFERENCES accounts(account_id)
 );
+
+INSERT INTO store_settings (store_settings_id, store_name, receipt_footer)
+VALUES (1, N'LoveTee', N'Cảm ơn quý khách. Hẹn gặp lại!');
 
 CREATE TABLE staff_profiles (
     staff_id INT IDENTITY(1,1) PRIMARY KEY,
     account_id INT NOT NULL UNIQUE,
-    store_id INT NULL,
     staff_code VARCHAR(50) NOT NULL UNIQUE,
     full_name NVARCHAR(100) NOT NULL,
     phone VARCHAR(20) NULL,
@@ -112,9 +229,7 @@ CREATE TABLE staff_profiles (
     created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
 
     CONSTRAINT FK_staff_profiles_accounts
-        FOREIGN KEY (account_id) REFERENCES accounts(account_id),
-    CONSTRAINT FK_staff_profiles_stores
-        FOREIGN KEY (store_id) REFERENCES stores(store_id)
+        FOREIGN KEY (account_id) REFERENCES accounts(account_id)
 );
 
 CREATE UNIQUE INDEX UX_staff_profiles_phone_not_null
@@ -123,7 +238,6 @@ WHERE phone IS NOT NULL;
 
 CREATE TABLE pos_shifts (
     shift_id INT IDENTITY(1,1) PRIMARY KEY,
-    store_id INT NOT NULL,
     staff_id INT NOT NULL,
     opened_at DATETIME2 NOT NULL DEFAULT GETDATE(),
     closed_at DATETIME2 NULL,
@@ -132,8 +246,6 @@ CREATE TABLE pos_shifts (
     actual_cash DECIMAL(15,2) NULL,
     note NVARCHAR(MAX) NULL,
 
-    CONSTRAINT FK_pos_shifts_stores
-        FOREIGN KEY (store_id) REFERENCES stores(store_id),
     CONSTRAINT FK_pos_shifts_staff
         FOREIGN KEY (staff_id) REFERENCES staff_profiles(staff_id),
     CONSTRAINT CK_pos_shifts_cash CHECK (
@@ -142,6 +254,11 @@ CREATE TABLE pos_shifts (
         AND (actual_cash IS NULL OR actual_cash >= 0)
     )
 );
+
+-- v4: a staff member has at most one open shift (several staff members may have one each: several counters).
+CREATE UNIQUE INDEX UX_pos_shifts_staff_open
+ON pos_shifts(staff_id)
+WHERE closed_at IS NULL;
 
 CREATE TABLE couples (
     couple_id INT IDENTITY(1,1) PRIMARY KEY,
@@ -153,17 +270,38 @@ CREATE TABLE couples (
     status VARCHAR(20) NOT NULL DEFAULT 'active',
     created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
     updated_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+    -- v3: invitation (status 'pending' until the invited customer answers) and pairing time
+    invited_phone VARCHAR(20) NULL,
+    invited_customer_id INT NULL,
+    invite_expires_at DATETIME2(0) NULL,
+    paired_at DATETIME2(0) NULL,
+    ended_at DATETIME2(0) NULL,
 
     CONSTRAINT FK_couples_owner_customer
         FOREIGN KEY (owner_customer_id) REFERENCES customer_profiles(customer_id),
     CONSTRAINT FK_couples_partner_customer
         FOREIGN KEY (partner_customer_id) REFERENCES customer_profiles(customer_id),
-    CONSTRAINT CK_couples_status CHECK (status IN ('active', 'pending', 'archived')),
+    CONSTRAINT CK_couples_status CHECK (status IN ('pending', 'active', 'declined', 'cancelled', 'expired', 'archived')),
     CONSTRAINT CK_couples_points CHECK (shared_points >= 0),
     CONSTRAINT CK_couples_two_people CHECK (
         partner_customer_id IS NULL OR partner_customer_id <> owner_customer_id
-    )
+    ),
+    CONSTRAINT FK_couples_invited_customer
+        FOREIGN KEY (invited_customer_id) REFERENCES customer_profiles(customer_id),
+    CONSTRAINT CK_couples_invited_not_owner CHECK (
+        invited_customer_id IS NULL OR invited_customer_id <> owner_customer_id
+    ),
+    CONSTRAINT CK_couples_active_paired CHECK (status <> 'active' OR paired_at IS NOT NULL)
 );
+
+CREATE INDEX IX_couples_owner_status
+ON couples(owner_customer_id, status);
+
+CREATE INDEX IX_couples_partner_status
+ON couples(partner_customer_id, status);
+
+CREATE INDEX IX_couples_invited_status
+ON couples(invited_customer_id, status);
 
 -- =====================================================================
 -- 2. PRODUCTS, CATEGORIES, VARIANTS, INVENTORY, BUNDLES
@@ -175,10 +313,17 @@ CREATE TABLE categories (
     slug VARCHAR(100) NOT NULL UNIQUE,
     parent_id INT NULL,
     is_active BIT NOT NULL DEFAULT 1,
+    -- v5: image (required by the backend for new categories), dates and the generated code DM0001
+    image_url VARCHAR(500) NULL,
+    created_at DATETIME2 NOT NULL CONSTRAINT DF_categories_created_at DEFAULT GETDATE(),
+    updated_at DATETIME2 NOT NULL CONSTRAINT DF_categories_updated_at DEFAULT GETDATE(),
+    category_code AS ('DM' + RIGHT('0000' + CAST(category_id AS VARCHAR(10)), 4)) PERSISTED,
 
     CONSTRAINT FK_categories_parent
         FOREIGN KEY (parent_id) REFERENCES categories(category_id)
 );
+
+CREATE UNIQUE INDEX UX_categories_category_code ON categories(category_code);
 
 CREATE TABLE products (
     product_id INT IDENTITY(1,1) PRIMARY KEY,
@@ -192,11 +337,15 @@ CREATE TABLE products (
     created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
     updated_at DATETIME2 NOT NULL DEFAULT GETDATE(),
     deleted_at DATETIME2 NULL,
+    -- v5: generated code SP000001
+    product_code AS ('SP' + RIGHT('000000' + CAST(product_id AS VARCHAR(10)), 6)) PERSISTED,
 
     CONSTRAINT FK_products_categories
         FOREIGN KEY (category_id) REFERENCES categories(category_id),
     CONSTRAINT CK_products_price_base CHECK (price_base >= 0)
 );
+
+CREATE UNIQUE INDEX UX_products_product_code ON products(product_code);
 
 CREATE TABLE product_images (
     image_id INT IDENTITY(1,1) PRIMARY KEY,
@@ -204,6 +353,8 @@ CREATE TABLE product_images (
     image_url VARCHAR(MAX) NOT NULL,
     is_thumbnail BIT NOT NULL DEFAULT 0,
     display_order INT NOT NULL DEFAULT 0,
+    -- 0 = image removed by admin (soft delete), see database/migrations/001_product_images_is_active.sql
+    is_active BIT NOT NULL CONSTRAINT DF_product_images_is_active DEFAULT 1,
 
     CONSTRAINT FK_product_images_products
         FOREIGN KEY (product_id) REFERENCES products(product_id) ON DELETE CASCADE
@@ -232,19 +383,19 @@ CREATE UNIQUE INDEX UX_product_variants_barcode_not_null
 ON product_variants(barcode)
 WHERE barcode IS NOT NULL;
 
-CREATE TABLE store_inventories (
-    inventory_id INT IDENTITY(1,1) PRIMARY KEY,
-    store_id INT NOT NULL,
+-- v6: one stock row per variant (the shop has one stock for the online shop and the counter).
+CREATE TABLE inventories (
+    inventory_id INT IDENTITY(1,1) NOT NULL,
     variant_id INT NOT NULL,
-    stock_quantity INT NOT NULL DEFAULT 0,
+    stock_quantity INT NOT NULL CONSTRAINT DF_inventories_stock_quantity DEFAULT 0,
     shelf_location NVARCHAR(50) NULL,
+    updated_at DATETIME2 NOT NULL CONSTRAINT DF_inventories_updated_at DEFAULT GETDATE(),
 
-    CONSTRAINT UQ_store_inventories_store_variant UNIQUE (store_id, variant_id),
-    CONSTRAINT FK_store_inventories_stores
-        FOREIGN KEY (store_id) REFERENCES stores(store_id),
-    CONSTRAINT FK_store_inventories_variants
+    CONSTRAINT PK_inventories PRIMARY KEY (inventory_id),
+    CONSTRAINT UQ_inventories_variant UNIQUE (variant_id),
+    CONSTRAINT FK_inventories_variants
         FOREIGN KEY (variant_id) REFERENCES product_variants(variant_id),
-    CONSTRAINT CK_store_inventories_stock CHECK (stock_quantity >= 0)
+    CONSTRAINT CK_inventories_stock CHECK (stock_quantity >= 0)
 );
 
 CREATE TABLE product_bundles (
@@ -296,24 +447,28 @@ CREATE TABLE cart_items (
     CONSTRAINT CK_cart_items_quantity CHECK (quantity > 0)
 );
 
+-- One custom request = one set of 1 or 2 shirts of the same product.
+-- Column order matches a v1 database upgraded by migration 002.
 CREATE TABLE custom_requests (
     custom_request_id INT IDENTITY(1,1) PRIMARY KEY,
     customer_id INT NOT NULL,
     couple_id INT NULL,
-    product_id INT NULL,
-    variant_id INT NULL,
+    product_id INT NOT NULL,
     request_code VARCHAR(50) NOT NULL UNIQUE,
-    custom_type VARCHAR(30) NOT NULL DEFAULT 'print',
-    placement NVARCHAR(50) NULL,
-    text_content NVARCHAR(MAX) NULL,
-    font_style NVARCHAR(50) NULL,
-    image_url VARCHAR(MAX) NULL,
-    customer_note NVARCHAR(MAX) NULL,
-    staff_note NVARCHAR(MAX) NULL,
-    extra_fee DECIMAL(15,2) NOT NULL DEFAULT 0,
+    customer_note NVARCHAR(1000) NULL,
+    staff_note NVARCHAR(1000) NULL,
+    extra_fee DECIMAL(15,2) NOT NULL DEFAULT 0,          -- final custom fee, set by staff on approval
     status VARCHAR(30) NOT NULL DEFAULT 'submitted',
     created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
     updated_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+    estimated_fee DECIMAL(15,2) NOT NULL
+        CONSTRAINT DF_custom_requests_estimated_fee DEFAULT 0,  -- computed by the system from custom_fee_rules
+    revision_count INT NOT NULL
+        CONSTRAINT DF_custom_requests_revision_count DEFAULT 0,
+    handled_by_account_id INT NULL,
+    approved_at DATETIME2 NULL,
+    quote_expires_at DATETIME2 NULL,
+    invoice_id INT NULL,                                 -- current invoice; FK added after invoices is created
 
     CONSTRAINT FK_custom_requests_customers
         FOREIGN KEY (customer_id) REFERENCES customer_profiles(customer_id),
@@ -321,14 +476,91 @@ CREATE TABLE custom_requests (
         FOREIGN KEY (couple_id) REFERENCES couples(couple_id),
     CONSTRAINT FK_custom_requests_products
         FOREIGN KEY (product_id) REFERENCES products(product_id),
-    CONSTRAINT FK_custom_requests_variants
-        FOREIGN KEY (variant_id) REFERENCES product_variants(variant_id),
-    CONSTRAINT CK_custom_requests_type CHECK (custom_type IN ('print', 'embroidery', 'image', 'text')),
-    CONSTRAINT CK_custom_requests_status CHECK (
-        status IN ('submitted', 'reviewing', 'revision_required', 'approved', 'rejected', 'printing', 'completed')
-    ),
-    CONSTRAINT CK_custom_requests_fee CHECK (extra_fee >= 0)
+    CONSTRAINT FK_custom_requests_handled_by
+        FOREIGN KEY (handled_by_account_id) REFERENCES accounts(account_id),
+    CONSTRAINT CK_custom_requests_status CHECK (status IN (
+        'submitted', 'reviewing', 'revision_required', 'approved', 'rejected',
+        'printing', 'completed', 'cancelled', 'expired'
+    )),
+    CONSTRAINT CK_custom_requests_fees CHECK (estimated_fee >= 0 AND extra_fee >= 0),
+    CONSTRAINT CK_custom_requests_revision CHECK (revision_count >= 0)
 );
+
+CREATE INDEX IX_custom_requests_customer_status
+ON custom_requests(customer_id, status, updated_at);
+
+CREATE INDEX IX_custom_requests_status_created
+ON custom_requests(status, created_at);
+
+-- One row per shirt of a custom request (display_order 1 or 2).
+CREATE TABLE custom_request_items (
+    item_id INT IDENTITY(1,1) PRIMARY KEY,
+    custom_request_id INT NOT NULL,
+    display_order TINYINT NOT NULL DEFAULT 1,
+    wearer_label NVARCHAR(50) NULL,
+    variant_id INT NOT NULL,
+    custom_type VARCHAR(20) NOT NULL,          -- print | embroidery
+    placement VARCHAR(30) NOT NULL,            -- front_center | chest_left | back_center
+    text_content NVARCHAR(100) NULL,
+    font_style VARCHAR(50) NULL,
+    text_color VARCHAR(7) NULL,                -- #RRGGBB
+    image_url VARCHAR(500) NULL,
+    preview_url VARCHAR(500) NULL,             -- PNG mockup the customer saw
+    estimated_item_fee DECIMAL(15,2) NOT NULL DEFAULT 0,
+
+    CONSTRAINT FK_custom_request_items_requests
+        FOREIGN KEY (custom_request_id) REFERENCES custom_requests(custom_request_id) ON DELETE CASCADE,
+    CONSTRAINT FK_custom_request_items_variants
+        FOREIGN KEY (variant_id) REFERENCES product_variants(variant_id),
+    CONSTRAINT UQ_custom_request_items_order UNIQUE (custom_request_id, display_order),
+    CONSTRAINT CK_custom_request_items_order CHECK (display_order BETWEEN 1 AND 2),
+    CONSTRAINT CK_custom_request_items_type CHECK (custom_type IN ('print', 'embroidery')),
+    CONSTRAINT CK_custom_request_items_placement CHECK (placement IN ('front_center', 'chest_left', 'back_center')),
+    CONSTRAINT CK_custom_request_items_content CHECK (text_content IS NOT NULL OR image_url IS NOT NULL),
+    CONSTRAINT CK_custom_request_items_embroidery CHECK (custom_type <> 'embroidery' OR image_url IS NULL),
+    CONSTRAINT CK_custom_request_items_fee CHECK (estimated_item_fee >= 0)
+);
+
+-- Status timeline of a custom request. changed_by_account_id NULL = system (expiry job).
+CREATE TABLE custom_request_histories (
+    history_id INT IDENTITY(1,1) PRIMARY KEY,
+    custom_request_id INT NOT NULL,
+    status_from VARCHAR(30) NULL,
+    status_to VARCHAR(30) NOT NULL,
+    changed_by_account_id INT NULL,
+    note NVARCHAR(1000) NULL,
+    created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+
+    CONSTRAINT FK_custom_request_histories_requests
+        FOREIGN KEY (custom_request_id) REFERENCES custom_requests(custom_request_id) ON DELETE CASCADE,
+    CONSTRAINT FK_custom_request_histories_accounts
+        FOREIGN KEY (changed_by_account_id) REFERENCES accounts(account_id)
+);
+
+CREATE INDEX IX_custom_request_histories_request
+ON custom_request_histories(custom_request_id, created_at);
+
+-- Custom fees editable by admins.
+CREATE TABLE custom_fee_rules (
+    rule_id INT IDENTITY(1,1) PRIMARY KEY,
+    rule_key VARCHAR(50) NOT NULL UNIQUE,
+    rule_name NVARCHAR(100) NOT NULL,
+    fee_amount DECIMAL(15,2) NOT NULL,
+    is_active BIT NOT NULL DEFAULT 1,
+    updated_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+
+    CONSTRAINT CK_custom_fee_rules_key CHECK (rule_key IN (
+        'print_text', 'print_image', 'print_text_image', 'embroidery_text', 'surcharge_back_center'
+    )),
+    CONSTRAINT CK_custom_fee_rules_fee CHECK (fee_amount >= 0)
+);
+
+INSERT INTO custom_fee_rules (rule_key, rule_name, fee_amount) VALUES
+    ('print_text',            N'In chữ',              30000),
+    ('print_image',           N'In hình',             50000),
+    ('print_text_image',      N'In hình + chữ',       60000),
+    ('embroidery_text',       N'Thêu chữ',            80000),
+    ('surcharge_back_center', N'Phụ thu in mặt lưng', 10000);
 
 CREATE TABLE couple_wishlists (
     wishlist_id INT IDENTITY(1,1) PRIMARY KEY,
@@ -365,6 +597,8 @@ CREATE TABLE vouchers (
     start_date DATETIME2 NOT NULL,
     end_date DATETIME2 NOT NULL,
     is_active BIT NOT NULL DEFAULT 1,
+    -- v3: 1 = public code any customer may type (once per customer), 0 = only when issued
+    is_public BIT NOT NULL CONSTRAINT DF_vouchers_is_public DEFAULT 0,
 
     CONSTRAINT CK_vouchers_discount_type CHECK (discount_type IN ('percent', 'fixed', 'gift', 'free_shipping')),
     CONSTRAINT CK_vouchers_discount_value CHECK (discount_value >= 0),
@@ -381,12 +615,30 @@ CREATE TABLE milestones (
     voucher_id INT NULL,
     description NVARCHAR(255) NULL,
     is_active BIT NOT NULL DEFAULT 1,
+    -- v3: reward settings and timestamps
+    reward_points INT NULL,
+    created_at DATETIME2 NOT NULL CONSTRAINT DF_milestones_created_at DEFAULT SYSDATETIME(),
+    updated_at DATETIME2 NOT NULL CONSTRAINT DF_milestones_updated_at DEFAULT SYSDATETIME(),
+    -- v5: generated code CM001
+    milestone_code AS ('CM' + RIGHT('000' + CAST(milestone_id AS VARCHAR(10)), 3)) PERSISTED,
 
     CONSTRAINT FK_milestones_vouchers
         FOREIGN KEY (voucher_id) REFERENCES vouchers(voucher_id),
     CONSTRAINT CK_milestones_days CHECK (required_days > 0),
-    CONSTRAINT CK_milestones_reward_type CHECK (reward_type IN ('voucher', 'gift', 'points'))
+    CONSTRAINT CK_milestones_reward_type CHECK (reward_type IN ('voucher', 'gift', 'points')),
+    CONSTRAINT CK_milestones_reward_points CHECK (reward_points IS NULL OR reward_points > 0),
+    CONSTRAINT CK_milestones_reward_config CHECK (
+        (reward_type <> 'voucher' OR voucher_id IS NOT NULL)
+        AND (reward_type <> 'points' OR reward_points IS NOT NULL)
+    )
 );
+
+-- One active milestone per number of days.
+CREATE UNIQUE INDEX UX_milestones_required_days_active
+ON milestones(required_days)
+WHERE is_active = 1;
+
+CREATE UNIQUE INDEX UX_milestones_milestone_code ON milestones(milestone_code);
 
 CREATE TABLE customer_vouchers (
     customer_voucher_id INT IDENTITY(1,1) PRIMARY KEY,
@@ -411,6 +663,12 @@ CREATE TABLE customer_vouchers (
     CONSTRAINT CK_customer_vouchers_expiry CHECK (expires_at IS NULL OR expires_at > assigned_at)
 );
 
+CREATE INDEX IX_customer_vouchers_customer_status
+ON customer_vouchers(customer_id, status);
+
+CREATE INDEX IX_customer_vouchers_couple_status
+ON customer_vouchers(couple_id, status);
+
 CREATE TABLE couple_milestone_rewards (
     reward_id INT IDENTITY(1,1) PRIMARY KEY,
     couple_id INT NOT NULL,
@@ -419,6 +677,8 @@ CREATE TABLE couple_milestone_rewards (
     achieved_at DATETIME2 NOT NULL DEFAULT GETDATE(),
     claimed_at DATETIME2 NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'achieved',
+    -- v3: physical gift handed over by the shop
+    fulfilled_at DATETIME2 NULL,
 
     CONSTRAINT FK_couple_milestone_rewards_couples
         FOREIGN KEY (couple_id) REFERENCES couples(couple_id),
@@ -439,7 +699,6 @@ CREATE TABLE invoices (
     invoice_code VARCHAR(50) NOT NULL UNIQUE,
     invoice_channel VARCHAR(20) NOT NULL DEFAULT 'online',
 
-    store_id INT NULL,
     seller_staff_id INT NULL,
     shift_id INT NULL,
 
@@ -469,8 +728,6 @@ CREATE TABLE invoices (
     created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
     updated_at DATETIME2 NOT NULL DEFAULT GETDATE(),
 
-    CONSTRAINT FK_invoices_stores
-        FOREIGN KEY (store_id) REFERENCES stores(store_id),
     CONSTRAINT FK_invoices_staff
         FOREIGN KEY (seller_staff_id) REFERENCES staff_profiles(staff_id),
     CONSTRAINT FK_invoices_shifts
@@ -499,8 +756,8 @@ CREATE TABLE invoices (
 CREATE INDEX IX_invoices_customer_created
 ON invoices(customer_id, created_at);
 
-CREATE INDEX IX_invoices_store_created
-ON invoices(store_id, created_at);
+CREATE INDEX IX_invoices_created
+ON invoices(created_at);
 
 CREATE TABLE invoice_details (
     invoice_detail_id INT IDENTITY(1,1) PRIMARY KEY,
@@ -516,6 +773,7 @@ CREATE TABLE invoice_details (
     quantity INT NOT NULL,
     unit_price DECIMAL(15,2) NOT NULL,
     line_total DECIMAL(15,2) NOT NULL,
+    custom_request_item_id INT NULL,            -- shirt of a custom request (v2)
 
     CONSTRAINT FK_invoice_details_invoices
         FOREIGN KEY (invoice_id) REFERENCES invoices(invoice_id) ON DELETE CASCADE,
@@ -525,6 +783,8 @@ CREATE TABLE invoice_details (
         FOREIGN KEY (bundle_id) REFERENCES product_bundles(bundle_id),
     CONSTRAINT FK_invoice_details_custom_requests
         FOREIGN KEY (custom_request_id) REFERENCES custom_requests(custom_request_id),
+    CONSTRAINT FK_invoice_details_custom_request_items
+        FOREIGN KEY (custom_request_item_id) REFERENCES custom_request_items(item_id),
     CONSTRAINT CK_invoice_details_target CHECK (
         (variant_id IS NOT NULL AND bundle_id IS NULL)
         OR (variant_id IS NULL AND bundle_id IS NOT NULL)
@@ -532,6 +792,14 @@ CREATE TABLE invoice_details (
     CONSTRAINT CK_invoice_details_quantity CHECK (quantity > 0),
     CONSTRAINT CK_invoice_details_price CHECK (unit_price >= 0 AND line_total >= 0)
 );
+
+CREATE INDEX IX_invoice_details_custom_request
+ON invoice_details(custom_request_id)
+WHERE custom_request_id IS NOT NULL;
+
+-- invoices is created after custom_requests, so this FK is added here.
+ALTER TABLE custom_requests ADD CONSTRAINT FK_custom_requests_invoices
+    FOREIGN KEY (invoice_id) REFERENCES invoices(invoice_id);
 
 CREATE TABLE invoice_vouchers (
     invoice_voucher_id INT IDENTITY(1,1) PRIMARY KEY,
@@ -565,7 +833,7 @@ CREATE TABLE payment_transactions (
     CONSTRAINT FK_payment_transactions_invoices
         FOREIGN KEY (invoice_id) REFERENCES invoices(invoice_id) ON DELETE CASCADE,
     CONSTRAINT CK_payment_transactions_method CHECK (
-        payment_method IN ('cod', 'cash', 'bank_transfer', 'vnpay', 'momo', 'card_pos')
+        payment_method IN ('cod', 'cash', 'bank_transfer', 'vnpay', 'momo', 'card_pos', 'wallet')
     ),
     CONSTRAINT CK_payment_transactions_status CHECK (status IN ('pending', 'success', 'failed', 'refunded')),
     CONSTRAINT CK_payment_transactions_amount CHECK (
@@ -597,6 +865,65 @@ CREATE TABLE invoice_histories (
         FOREIGN KEY (updated_by_account_id) REFERENCES accounts(account_id)
 );
 
+-- v5: stock documents. A receipt (PN), stocktake (PK) or disposal (PH) of the stock; its lines are the
+-- stock_movements rows carrying its document_id.
+CREATE TABLE stock_documents (
+    document_id INT IDENTITY(1,1) PRIMARY KEY,
+    document_code AS (CASE document_type WHEN 'import' THEN 'PN' WHEN 'adjust' THEN 'PK' ELSE 'PH' END
+        + RIGHT('000000' + CAST(document_id AS VARCHAR(10)), 6)) PERSISTED,
+    document_type VARCHAR(20) NOT NULL,
+    supplier_name NVARCHAR(150) NULL,
+    note NVARCHAR(255) NULL,
+    created_by_account_id INT NOT NULL,
+    created_at DATETIME2(0) NOT NULL CONSTRAINT DF_stock_documents_created_at DEFAULT SYSDATETIME(),
+
+    CONSTRAINT FK_stock_documents_accounts
+        FOREIGN KEY (created_by_account_id) REFERENCES accounts(account_id),
+    CONSTRAINT CK_stock_documents_type CHECK (document_type IN ('import', 'adjust', 'dispose'))
+);
+
+CREATE UNIQUE INDEX UX_stock_documents_code ON stock_documents(document_code);
+CREATE INDEX IX_stock_documents_created ON stock_documents(created_at);
+
+-- v4: stock ledger. Every change of inventories.stock_quantity writes one row in the same transaction.
+-- v5: document_id, types dispose (xuất huỷ) and discontinue (ngừng kinh doanh).
+CREATE TABLE stock_movements (
+    movement_id INT IDENTITY(1,1) PRIMARY KEY,
+    variant_id INT NOT NULL,
+    change_qty INT NOT NULL,
+    qty_after INT NOT NULL,
+    type VARCHAR(20) NOT NULL,
+    reason NVARCHAR(255) NULL,
+    invoice_id INT NULL,
+    created_by_account_id INT NOT NULL,
+    created_at DATETIME2(0) NOT NULL CONSTRAINT DF_stock_movements_created_at DEFAULT SYSDATETIME(),
+    document_id INT NULL,
+
+    CONSTRAINT FK_stock_movements_variants
+        FOREIGN KEY (variant_id) REFERENCES product_variants(variant_id),
+    CONSTRAINT FK_stock_movements_invoices
+        FOREIGN KEY (invoice_id) REFERENCES invoices(invoice_id),
+    CONSTRAINT FK_stock_movements_accounts
+        FOREIGN KEY (created_by_account_id) REFERENCES accounts(account_id),
+    CONSTRAINT FK_stock_movements_documents
+        FOREIGN KEY (document_id) REFERENCES stock_documents(document_id),
+    CONSTRAINT CK_stock_movements_type CHECK (
+        type IN ('import', 'adjust', 'dispose', 'discontinue', 'pos_sale', 'online_sale', 'cancel_restore')
+    ),
+    CONSTRAINT CK_stock_movements_qty CHECK (change_qty <> 0 AND qty_after >= 0)
+);
+
+CREATE INDEX IX_stock_movements_variant
+ON stock_movements(variant_id, created_at);
+
+CREATE INDEX IX_stock_movements_invoice
+ON stock_movements(invoice_id)
+WHERE invoice_id IS NOT NULL;
+
+CREATE INDEX IX_stock_movements_document
+ON stock_movements(document_id)
+WHERE document_id IS NOT NULL;
+
 CREATE TABLE couple_point_logs (
     log_id INT IDENTITY(1,1) PRIMARY KEY,
     couple_id INT NOT NULL,
@@ -612,7 +939,38 @@ CREATE TABLE couple_point_logs (
 );
 
 -- =====================================================================
--- 6. RETURNS AND REVIEWS - PHASE 2
+-- 6. NOTIFICATIONS (shared by all modules)
+-- =====================================================================
+
+CREATE TABLE notifications (
+    notification_id INT IDENTITY(1,1) PRIMARY KEY,
+    account_id INT NOT NULL,
+    type VARCHAR(40) NOT NULL,
+    title NVARCHAR(200) NOT NULL,
+    content NVARCHAR(500) NULL,
+    ref_type VARCHAR(30) NULL,
+    ref_id INT NULL,
+    is_read BIT NOT NULL DEFAULT 0,
+    read_at DATETIME2 NULL,
+    created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+
+    CONSTRAINT FK_notifications_accounts
+        FOREIGN KEY (account_id) REFERENCES accounts(account_id),
+    CONSTRAINT CK_notifications_type CHECK (type IN (
+        'custom_submitted', 'custom_resubmitted', 'custom_approved', 'custom_revision_required',
+        'custom_rejected', 'custom_printing', 'custom_completed', 'custom_expired', 'custom_cancelled',
+        'invoice_status', 'milestone_reward', 'system', 'wallet'
+    )),
+    CONSTRAINT CK_notifications_ref_type CHECK (
+        ref_type IS NULL OR ref_type IN ('custom_request', 'invoice', 'customer_voucher', 'wallet_topup', 'wallet_withdrawal')
+    )
+);
+
+CREATE INDEX IX_notifications_account_read
+ON notifications(account_id, is_read, created_at DESC);
+
+-- =====================================================================
+-- 7. RETURNS AND REVIEWS - PHASE 2
 -- =====================================================================
 
 CREATE TABLE invoice_returns (
@@ -668,6 +1026,121 @@ CREATE TABLE reviews (
     CONSTRAINT CK_reviews_rating CHECK (rating BETWEEN 1 AND 5),
     CONSTRAINT UQ_reviews_customer_invoice_product UNIQUE (customer_id, invoice_id, product_id)
 );
+
+-- =====================================================================
+-- v8: Ví LoveTee
+-- =====================================================================
+
+CREATE TABLE wallet_transactions (
+    wallet_transaction_id INT IDENTITY(1,1) CONSTRAINT PK_wallet_transactions PRIMARY KEY,
+    customer_id INT NOT NULL,
+    type VARCHAR(30) NOT NULL,
+    amount DECIMAL(15,2) NOT NULL,          -- signed: + into the wallet, - out of it
+    balance_after DECIMAL(15,2) NOT NULL,
+    reference_type VARCHAR(20) NULL,
+    reference_id INT NULL,
+    note NVARCHAR(255) NULL,
+    created_by_account_id INT NULL,
+    created_at DATETIME2(0) NOT NULL CONSTRAINT DF_wallet_transactions_created_at DEFAULT SYSDATETIME(),
+    CONSTRAINT FK_wallet_transactions_customers FOREIGN KEY (customer_id) REFERENCES customer_profiles(customer_id),
+    CONSTRAINT FK_wallet_transactions_accounts FOREIGN KEY (created_by_account_id) REFERENCES accounts(account_id),
+    CONSTRAINT CK_wallet_transactions_type CHECK (type IN ('topup', 'withdraw', 'withdraw_reversal', 'payment_out',
+        'payment_reversal', 'refund_in', 'admin_adjust')),
+    CONSTRAINT CK_wallet_transactions_reference CHECK (reference_type IS NULL OR reference_type IN ('invoice', 'topup', 'withdrawal', 'adjust')),
+    CONSTRAINT CK_wallet_transactions_amount CHECK (amount <> 0 AND balance_after >= 0)
+);
+CREATE INDEX IX_wallet_transactions_customer ON wallet_transactions(customer_id, created_at);
+CREATE INDEX IX_wallet_transactions_reference ON wallet_transactions(reference_type, reference_id);
+
+CREATE TABLE customer_bank_accounts (
+    bank_account_id INT IDENTITY(1,1) CONSTRAINT PK_customer_bank_accounts PRIMARY KEY,
+    customer_id INT NOT NULL,
+    bank_code VARCHAR(20) NOT NULL,
+    bank_name NVARCHAR(100) NOT NULL,
+    account_number VARCHAR(19) NOT NULL,
+    account_holder VARCHAR(100) NOT NULL,   -- IN HOA KHÔNG DẤU, as printed by the bank
+    is_default BIT NOT NULL CONSTRAINT DF_customer_bank_accounts_is_default DEFAULT 0,
+    status VARCHAR(30) NOT NULL CONSTRAINT DF_customer_bank_accounts_status DEFAULT 'pending_verification',
+    is_active BIT NOT NULL CONSTRAINT DF_customer_bank_accounts_is_active DEFAULT 1,
+    verified_at DATETIME2(0) NULL,
+    created_at DATETIME2(0) NOT NULL CONSTRAINT DF_customer_bank_accounts_created_at DEFAULT SYSDATETIME(),
+    updated_at DATETIME2(0) NOT NULL CONSTRAINT DF_customer_bank_accounts_updated_at DEFAULT SYSDATETIME(),
+    CONSTRAINT FK_customer_bank_accounts_customers FOREIGN KEY (customer_id) REFERENCES customer_profiles(customer_id),
+    CONSTRAINT CK_customer_bank_accounts_status CHECK (status IN ('pending_verification', 'verified', 'rejected')),
+    CONSTRAINT CK_customer_bank_accounts_number CHECK (LEN(account_number) BETWEEN 6 AND 19 AND account_number NOT LIKE '%[^0-9]%')
+);
+CREATE UNIQUE INDEX UX_customer_bank_accounts_number ON customer_bank_accounts(customer_id, bank_code, account_number) WHERE is_active = 1;
+CREATE UNIQUE INDEX UX_customer_bank_accounts_default ON customer_bank_accounts(customer_id) WHERE is_default = 1 AND is_active = 1;
+
+CREATE TABLE wallet_topups (
+    topup_id INT IDENTITY(1,1) CONSTRAINT PK_wallet_topups PRIMARY KEY,
+    topup_code AS ('LTNAP' + RIGHT('000000' + CAST(topup_id AS VARCHAR(10)), 6)) PERSISTED,
+    customer_id INT NOT NULL,
+    amount DECIMAL(15,2) NOT NULL,
+    status VARCHAR(20) NOT NULL CONSTRAINT DF_wallet_topups_status DEFAULT 'pending',
+    provider VARCHAR(20) NOT NULL,
+    provider_transaction_id VARCHAR(100) NULL,
+    received_amount DECIMAL(15,2) NULL,
+    late_payment BIT NOT NULL CONSTRAINT DF_wallet_topups_late_payment DEFAULT 0,
+    admin_note NVARCHAR(255) NULL,
+    processed_by_account_id INT NULL,
+    expires_at DATETIME2(0) NOT NULL,
+    completed_at DATETIME2(0) NULL,
+    created_at DATETIME2(0) NOT NULL CONSTRAINT DF_wallet_topups_created_at DEFAULT SYSDATETIME(),
+    CONSTRAINT FK_wallet_topups_customers FOREIGN KEY (customer_id) REFERENCES customer_profiles(customer_id),
+    CONSTRAINT FK_wallet_topups_accounts FOREIGN KEY (processed_by_account_id) REFERENCES accounts(account_id),
+    CONSTRAINT CK_wallet_topups_status CHECK (status IN ('pending', 'completed', 'expired', 'cancelled', 'mismatch')),
+    CONSTRAINT CK_wallet_topups_amount CHECK (amount > 0 AND (received_amount IS NULL OR received_amount > 0))
+);
+CREATE UNIQUE INDEX UX_wallet_topups_code ON wallet_topups(topup_code);
+CREATE UNIQUE INDEX UX_wallet_topups_provider_transaction ON wallet_topups(provider, provider_transaction_id)
+    WHERE provider_transaction_id IS NOT NULL;
+CREATE INDEX IX_wallet_topups_customer ON wallet_topups(customer_id, created_at);
+CREATE INDEX IX_wallet_topups_status ON wallet_topups(status, expires_at);
+
+CREATE TABLE wallet_withdrawals (
+    withdrawal_id INT IDENTITY(1,1) CONSTRAINT PK_wallet_withdrawals PRIMARY KEY,
+    withdrawal_code AS ('LTRUT' + RIGHT('000000' + CAST(withdrawal_id AS VARCHAR(10)), 6)) PERSISTED,
+    customer_id INT NOT NULL,
+    bank_account_id INT NOT NULL,
+    bank_code VARCHAR(20) NOT NULL,             -- snapshots: a later change of the bank account does not touch it
+    bank_name NVARCHAR(100) NOT NULL,
+    account_number VARCHAR(19) NOT NULL,
+    account_holder VARCHAR(100) NOT NULL,
+    amount DECIMAL(15,2) NOT NULL,
+    fee DECIMAL(15,2) NOT NULL CONSTRAINT DF_wallet_withdrawals_fee DEFAULT 0,
+    status VARCHAR(20) NOT NULL CONSTRAINT DF_wallet_withdrawals_status DEFAULT 'pending',
+    reject_reason NVARCHAR(255) NULL,
+    transfer_reference VARCHAR(100) NULL,
+    processed_by_account_id INT NULL,
+    processed_at DATETIME2(0) NULL,
+    created_at DATETIME2(0) NOT NULL CONSTRAINT DF_wallet_withdrawals_created_at DEFAULT SYSDATETIME(),
+    updated_at DATETIME2(0) NOT NULL CONSTRAINT DF_wallet_withdrawals_updated_at DEFAULT SYSDATETIME(),
+    CONSTRAINT FK_wallet_withdrawals_customers FOREIGN KEY (customer_id) REFERENCES customer_profiles(customer_id),
+    CONSTRAINT FK_wallet_withdrawals_bank_accounts FOREIGN KEY (bank_account_id) REFERENCES customer_bank_accounts(bank_account_id),
+    CONSTRAINT FK_wallet_withdrawals_accounts FOREIGN KEY (processed_by_account_id) REFERENCES accounts(account_id),
+    CONSTRAINT CK_wallet_withdrawals_status CHECK (status IN ('pending', 'approved', 'completed', 'rejected', 'cancelled')),
+    CONSTRAINT CK_wallet_withdrawals_amount CHECK (amount > 0 AND fee >= 0)
+);
+CREATE UNIQUE INDEX UX_wallet_withdrawals_code ON wallet_withdrawals(withdrawal_code);
+CREATE INDEX IX_wallet_withdrawals_customer ON wallet_withdrawals(customer_id, created_at);
+CREATE INDEX IX_wallet_withdrawals_status ON wallet_withdrawals(status, created_at);
+
+CREATE TABLE payment_webhook_events (
+    event_id INT IDENTITY(1,1) CONSTRAINT PK_payment_webhook_events PRIMARY KEY,
+    provider VARCHAR(20) NOT NULL,
+    provider_transaction_id VARCHAR(100) NOT NULL,
+    amount DECIMAL(15,2) NOT NULL,
+    content NVARCHAR(500) NULL,
+    receiving_account VARCHAR(30) NULL,
+    transaction_time DATETIME2(0) NULL,
+    result VARCHAR(20) NOT NULL,                -- matched | mismatch | late | unmatched
+    topup_id INT NULL,
+    received_at DATETIME2(0) NOT NULL CONSTRAINT DF_payment_webhook_events_received_at DEFAULT SYSDATETIME(),
+    CONSTRAINT FK_payment_webhook_events_topups FOREIGN KEY (topup_id) REFERENCES wallet_topups(topup_id),
+    CONSTRAINT CK_payment_webhook_events_result CHECK (result IN ('matched', 'mismatch', 'late', 'unmatched'))
+);
+CREATE UNIQUE INDEX UX_payment_webhook_events_transaction ON payment_webhook_events(provider, provider_transaction_id);
 
 -- =====================================================================
 -- IMPORTANT BUSINESS RULES FOR APPLICATION LAYER

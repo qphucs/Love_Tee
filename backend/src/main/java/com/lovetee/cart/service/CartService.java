@@ -13,6 +13,7 @@ import com.lovetee.product.entity.ProductImage;
 import com.lovetee.product.entity.ProductVariant;
 import com.lovetee.product.repository.ProductBundleRepository;
 import com.lovetee.product.repository.ProductVariantRepository;
+import com.lovetee.product.service.ProductMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,6 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -29,17 +32,23 @@ public class CartService {
     private final CartItemRepository cartItemRepository;
     private final ProductVariantRepository variantRepository;
     private final ProductBundleRepository bundleRepository;
+    private final ProductMapper productMapper;
 
     @Transactional(readOnly = true)
     public CartResponse getCart(Long customerId) {
         List<CartItem> cartItems = cartItemRepository.findByCustomerIdOrderByUpdatedAtDesc(customerId);
+        Map<Long, Integer> available = productMapper.availableByVariantId(
+                cartItems.stream().map(CartItem::getVariant).filter(Objects::nonNull).toList());
         List<CartItemResponse> responses = new ArrayList<>();
         BigDecimal subtotal = BigDecimal.ZERO;
 
+        boolean unavailable = false;
         for (CartItem item : cartItems) {
-            CartItemResponse response = toResponse(item);
+            CartItemResponse response = toResponse(item, available);
             responses.add(response);
-            if (response.getLineTotal() != null) {
+            if (!Boolean.TRUE.equals(response.getAvailable())) {
+                unavailable = true;
+            } else if (response.getLineTotal() != null) {
                 subtotal = subtotal.add(response.getLineTotal());
             }
         }
@@ -47,6 +56,7 @@ public class CartService {
         return CartResponse.builder()
                 .items(responses)
                 .subtotalAmount(subtotal)
+                .hasUnavailableItems(unavailable)
                 .build();
     }
 
@@ -64,6 +74,7 @@ public class CartService {
         if (hasVariant) {
             ProductVariant variant = variantRepository.findById(request.getVariantId())
                     .orElseThrow(() -> new ResourceNotFoundException("Product variant not found: " + request.getVariantId()));
+            ensureVariantIsSellable(variant);
 
             CartItem cartItem = cartItemRepository.findByCustomerIdAndVariant_VariantId(customerId, request.getVariantId())
                     .map(existing -> {
@@ -75,11 +86,15 @@ public class CartService {
                             .variant(variant)
                             .quantity(request.getQuantity())
                             .build());
+            ensureEnoughStock(variant, cartItem.getQuantity());
 
             return toResponse(cartItemRepository.save(cartItem));
         } else {
             ProductBundle bundle = bundleRepository.findById(request.getBundleId())
                     .orElseThrow(() -> new ResourceNotFoundException("Product bundle not found: " + request.getBundleId()));
+            if (!Boolean.TRUE.equals(bundle.getIsActive())) {
+                throw new BadRequestException("Set sản phẩm này hiện không còn bán");
+            }
 
             CartItem cartItem = cartItemRepository.findByCustomerIdAndBundle_BundleId(customerId, request.getBundleId())
                     .map(existing -> {
@@ -100,6 +115,10 @@ public class CartService {
         CartItem cartItem = cartItemRepository.findByCartItemIdAndCustomerId(cartItemId, customerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Cart item not found: " + cartItemId));
 
+        if (cartItem.getVariant() != null) {
+            ensureVariantIsSellable(cartItem.getVariant());
+            ensureEnoughStock(cartItem.getVariant(), request.getQuantity());
+        }
         cartItem.setQuantity(request.getQuantity());
         return toResponse(cartItemRepository.save(cartItem));
     }
@@ -114,9 +133,46 @@ public class CartService {
         cartItemRepository.deleteByCustomerId(customerId);
     }
 
+    /** Discontinued products or variants and products of a category that is off (is_active = 0, deleted_at set). */
+    public static boolean isSellable(ProductVariant variant) {
+        return variant != null && Boolean.TRUE.equals(variant.getIsActive())
+                && variant.getProduct() != null
+                && Boolean.TRUE.equals(variant.getProduct().getIsActive())
+                && variant.getProduct().getDeletedAt() == null
+                && variant.getProduct().getCategory() != null
+                && Boolean.TRUE.equals(variant.getProduct().getCategory().getIsActive());
+    }
+
+    private void ensureVariantIsSellable(ProductVariant variant) {
+        if (!isSellable(variant)) {
+            throw new BadRequestException("Sản phẩm đã ngừng bán");
+        }
+    }
+
+    private void ensureEnoughStock(ProductVariant variant, int requestedQuantity) {
+        // what can still be ordered: stock minus the quantity held for pending online orders
+        int available = productMapper.availableByVariantId(List.of(variant)).getOrDefault(variant.getVariantId(), 0);
+        if (requestedQuantity > available) {
+            throw new BadRequestException(available == 0
+                    ? "Sản phẩm đã hết hàng"
+                    : "Chỉ còn " + available + " sản phẩm có thể đặt");
+        }
+    }
+
     private CartItemResponse toResponse(CartItem item) {
+        return toResponse(item, item.getVariant() == null ? Map.of()
+                : productMapper.availableByVariantId(List.of(item.getVariant())));
+    }
+
+    /** available: what can still be ordered per variant id (stock minus pending online orders). */
+    private CartItemResponse toResponse(CartItem item, Map<Long, Integer> available) {
         if (item.getVariant() != null) {
             ProductVariant variant = item.getVariant();
+            int left = available.getOrDefault(variant.getVariantId(), 0);
+            String reason = !isSellable(variant) ? "Sản phẩm đã ngừng bán"
+                    : left == 0 ? "Sản phẩm đã hết hàng"
+                    : item.getQuantity() > left ? "Chỉ còn " + left + " sản phẩm có thể đặt, vui lòng giảm số lượng"
+                    : null;
             BigDecimal unitPrice = variant.getEffectivePrice();
             BigDecimal lineTotal = unitPrice.multiply(BigDecimal.valueOf(item.getQuantity()));
 
@@ -140,6 +196,9 @@ public class CartService {
                     .unitPrice(unitPrice)
                     .lineTotal(lineTotal)
                     .imageUrl(imageUrl)
+                    .available(reason == null)
+                    .unavailableReason(reason)
+                    .availableQuantity(left)
                     .build();
         } else if (item.getBundle() != null) {
             ProductBundle bundle = item.getBundle();

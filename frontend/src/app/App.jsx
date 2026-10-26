@@ -1,48 +1,25 @@
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
-import MainLayout from '../layouts/MainLayout';
-import AdminLayout from '../layouts/AdminLayout';
-import Home from '../pages/Home';
-import ProductList from '../pages/ProductList';
-import ProductDetail from '../pages/ProductDetail';
-import Cart from '../pages/Cart';
-import Checkout from '../pages/Checkout';
-import LoveDay from '../pages/LoveDay';
-import MyOrders from '../pages/MyOrders';
-import Dashboard from '../pages/admin/Dashboard';
-import ProductManagement from '../pages/admin/ProductManagement';
-import Invoices from '../pages/admin/Invoices';
-import CustomRequests from '../pages/admin/CustomRequests';
-import Customers from '../pages/admin/Customers';
-import Vouchers from '../pages/admin/Vouchers';
-import LoveMilestone from '../pages/admin/LoveMilestone';
-import Settings from '../pages/admin/Settings';
+import { RouterProvider } from 'react-router-dom';
+import { MotionConfig } from 'framer-motion';
+import AuthProvider from './providers/AuthProvider';
+import CartProvider from './providers/CartProvider';
+import ToastProvider from '../components/feedback/ToastProvider';
+import ConfirmProvider from '../components/feedback/ConfirmProvider';
+import { appRouter } from '../routes/AppRoutes';
 
+// Toasts and the confirmation box sit outside the router: a toast stays on screen when the page changes.
 function App() {
   return (
-    <Router>
-      <Routes>
-        <Route path="/" element={<MainLayout />}>
-          <Route index element={<Home />} />
-          <Route path="products" element={<ProductList />} />
-          <Route path="products/:id" element={<ProductDetail />} />
-          <Route path="cart" element={<Cart />} />
-          <Route path="checkout" element={<Checkout />} />
-          <Route path="orders" element={<MyOrders />} />
-          <Route path="loveday" element={<LoveDay />} />
-        </Route>
-        
-        <Route path="/admin" element={<AdminLayout />}>
-          <Route index element={<Dashboard />} />
-          <Route path="products" element={<ProductManagement />} />
-          <Route path="invoices" element={<Invoices />} />
-          <Route path="custom" element={<CustomRequests />} />
-          <Route path="customers" element={<Customers />} />
-          <Route path="vouchers" element={<Vouchers />} />
-          <Route path="milestones" element={<LoveMilestone />} />
-          <Route path="settings" element={<Settings />} />
-        </Route>
-      </Routes>
-    </Router>
+    <MotionConfig reducedMotion="user">
+      <ToastProvider>
+        <ConfirmProvider>
+          <AuthProvider>
+            <CartProvider>
+              <RouterProvider router={appRouter} />
+            </CartProvider>
+          </AuthProvider>
+        </ConfirmProvider>
+      </ToastProvider>
+    </MotionConfig>
   );
 }
 

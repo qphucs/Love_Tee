@@ -17,6 +17,9 @@ public class InvoiceDetailResponse {
     private String invoiceStatus;
     private String paymentStatus;
     private String shippingStatus;
+    /** Buyer snapshot (POS: the customer at the counter, "Khách lẻ" when none). */
+    private String buyerName;
+    private String buyerPhone;
     private String receiverName;
     private String receiverPhone;
     private String receiverFullAddress;
@@ -26,7 +29,15 @@ public class InvoiceDetailResponse {
     private BigDecimal shippingFee;
     private BigDecimal grandTotal;
     private String paymentMethod;
+    /** Part paid from Ví LoveTee (0 when none); paymentMethod is then the method of the rest, or "wallet". */
+    private BigDecimal walletAmount;
+    /** Online orders, from the shipping step. */
+    private String carrierName;
+    private String trackingCode;
     private String note;
     private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
     private List<InvoiceItemResponse> items;
+    /** Status timeline (invoice_histories), oldest first. */
+    private List<InvoiceHistoryResponse> histories;
 }

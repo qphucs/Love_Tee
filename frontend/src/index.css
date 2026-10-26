@@ -1,7 +1,7 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
 @import "tailwindcss";
 
 @theme {
+  /* Brand Rose Palette */
   --color-primary-50: #fff1f2;
   --color-primary-100: #ffe4e6;
   --color-primary-200: #fecdd3;
@@ -12,12 +12,73 @@
   --color-primary-700: #be123c;
   --color-primary-800: #9f1239;
   --color-primary-900: #881337;
+  --color-primary-950: #4c0519;
 
-  --color-lavender-50: #F7F6FF;
+  /* Warm Neutral for Shop (Soft ivory, warm stone, charcoal) */
+  --color-warm-50: #faf8f5;
+  --color-warm-100: #f4f0e8;
+  --color-warm-200: #e8e2d5;
+  --color-warm-300: #d4cbba;
+  --color-warm-400: #a39782;
+  --color-warm-500: #746955;
+  --color-warm-600: #554c3c;
+  --color-warm-700: #3d362a;
+  --color-warm-800: #29241b;
+  --color-warm-900: #181510;
+
+  /* Clean Neutral for Admin & Staff (Slate / Neutral) */
+  --color-neutral-50: #f8fafc;
+  --color-neutral-100: #f1f5f9;
+  --color-neutral-200: #e2e8f0;
+  --color-neutral-300: #cbd5e1;
+  --color-neutral-400: #94a3b8;
+  --color-neutral-500: #64748b;
+  --color-neutral-600: #475569;
+  --color-neutral-700: #334155;
+  --color-neutral-800: #1e293b;
+  --color-neutral-900: #0f172a;
+
+  /* Semantic - Success (Emerald) */
+  --color-success-50: #ecfdf5;
+  --color-success-100: #d1fae5;
+  --color-success-200: #a7f3d0;
+  --color-success-500: #10b981;
+  --color-success-600: #059669;
+  --color-success-700: #047857;
+  --color-success-800: #065f46;
+
+  /* Semantic - Warning (Amber) */
+  --color-warning-50: #fffbeb;
+  --color-warning-100: #fef3c7;
+  --color-warning-200: #fde68a;
+  --color-warning-500: #f59e0b;
+  --color-warning-600: #d97706;
+  --color-warning-700: #b45309;
+  --color-warning-800: #92400e;
+
+  /* Semantic - Danger (Red) */
+  --color-danger-50: #fef2f2;
+  --color-danger-100: #fee2e2;
+  --color-danger-200: #fecaca;
+  --color-danger-500: #ef4444;
+  --color-danger-600: #dc2626;
+  --color-danger-700: #b91c1c;
+  --color-danger-800: #991b1b;
+
+  /* Semantic - Info (Sky) */
+  --color-info-50: #f0f9ff;
+  --color-info-100: #e0f2fe;
+  --color-info-200: #bae6fd;
+  --color-info-500: #0ea5e9;
+  --color-info-600: #0284c7;
+  --color-info-700: #0369a1;
+  --color-info-800: #075985;
+
+  /* Accents for Love Day */
+  --color-lavender-50: #f7f6ff;
   --color-lavender-100: #ebe9fe;
   --color-lavender-200: #ddd6fe;
   --color-lavender-300: #c4b5fd;
-  --color-lavender-400: #a78bfa;
   --color-lavender-500: #8b5cf6;
 
   --color-pinky-50: #fdf2f8;
@@ -25,32 +86,134 @@
   --color-pinky-200: #fbcfe8;
   --color-pinky-300: #f9a8d4;
 
-  --font-sans: 'Inter', sans-serif;
+  /* Typography */
+  --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-serif: 'Playfair Display', Georgia, Cambria, serif;
 
-  --radius-xl: 14px;
-  --radius-2xl: 18px;
+  /* Border Radius (sm 8px, md 12px, lg 20px, full) */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+  --radius-full: 9999px;
 
+  /* Shadows (Soft, layered, modern) */
+  --shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.04);
+  --shadow-sm: 0 2px 8px -1px rgba(0, 0, 0, 0.05), 0 1px 3px -1px rgba(0, 0, 0, 0.03);
+  --shadow-md: 0 4px 16px -2px rgba(0, 0, 0, 0.06), 0 2px 6px -1px rgba(0, 0, 0, 0.03);
+  --shadow-lg: 0 12px 32px -4px rgba(0, 0, 0, 0.08), 0 4px 12px -2px rgba(0, 0, 0, 0.03);
+  --shadow-glow: 0 0 24px rgba(225, 29, 72, 0.18);
   --shadow-soft: 0 4px 20px -2px rgba(0, 0, 0, 0.05);
-  --shadow-glow: 0 0 20px rgba(225, 29, 72, 0.15);
+
+  /* Motion Timing & Curves */
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 320ms;
 }
 
 @layer base {
+  html {
+    font-family: var(--font-sans);
+    color: var(--color-warm-900);
+    scroll-behavior: smooth;
+  }
+
   body {
-    @apply bg-lavender-50 text-gray-800 font-sans antialiased;
+    background-color: var(--color-warm-50);
+    color: var(--color-warm-900);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Accessible outline for keyboard navigation */
+  :focus-visible {
+    outline: 2px solid var(--color-primary-500);
+    outline-offset: 2px;
   }
 }
 
+/* Numeric & currency displays */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Shimmer animation for Skeleton */
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.animate-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.animate-shimmer::after {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  transform: translateX(-100%);
+  background-image: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0,
+    rgba(255, 255, 255, 0.4) 20%,
+    rgba(255, 255, 255, 0.6) 60%,
+    rgba(255, 255, 255, 0)
+  );
+  animation: shimmer 1.6s infinite;
+  content: '';
+}
+
+/* Compatibility component classes updated to new design tokens */
 @layer components {
   .btn-primary {
-    @apply bg-primary-600 text-white font-medium py-3 px-6 rounded-xl shadow-soft hover:bg-primary-700 hover:shadow-glow transition-all duration-300;
+    @apply inline-flex items-center justify-center font-medium py-2.5 px-5 rounded-[12px] bg-primary-600 text-white shadow-sm hover:bg-primary-700 active:scale-[0.98] transition-all duration-150 disabled:opacity-50 disabled:pointer-events-none;
   }
   .btn-secondary {
-    @apply bg-pinky-100 text-primary-600 font-medium py-3 px-6 rounded-xl hover:bg-pinky-200 transition-all duration-300;
+    @apply inline-flex items-center justify-center font-medium py-2.5 px-5 rounded-[12px] bg-warm-100 text-warm-800 hover:bg-warm-200 active:scale-[0.98] transition-all duration-150 disabled:opacity-50 disabled:pointer-events-none;
   }
   .card {
-    @apply bg-white rounded-2xl border border-gray-100 shadow-soft overflow-hidden;
+    @apply bg-white rounded-[20px] border border-warm-200/70 shadow-sm overflow-hidden transition-all duration-200;
   }
   .input-field {
-    @apply w-full border border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-400 focus:border-transparent transition-all;
+    @apply w-full border border-warm-200 rounded-[8px] px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all;
   }
+}
+
+/* Toasts (components/feedback/ToastProvider.jsx) */
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(-8px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes toast-progress {
+  from { width: 100%; }
+  to { width: 0; }
+}
+.toast-enter {
+  animation: toast-in 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.toast-progress {
+  animation-name: toast-progress;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast-enter { animation: none; }
+  .animate-shimmer::after { animation: none; }
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* <SearchBox> clear button reset */
+.search-box::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
 }

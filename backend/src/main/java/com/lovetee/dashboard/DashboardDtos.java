@@ -1,0 +1,53 @@
+package com.lovetee.dashboard;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+
+/** GET /admin/dashboard: overview of the one shop (online orders and counter sales together). */
+public final class DashboardDtos {
+
+    private DashboardDtos() {
+    }
+
+    /**
+     * Revenue = grand total of the completed and paid invoices (online and counter). Orders = invoices not cancelled /
+     * refunded. "Previous" is the same number of days just before the period, for the trend.
+     */
+    public record Kpis(BigDecimal revenue, BigDecimal previousRevenue, long orders, long previousOrders,
+                       long pendingOnlineOrders, long openCustomRequests, long newCouples, long previousNewCouples) {
+    }
+
+    /** One point of the revenue chart: a day (7 / 30 days) or a month (12 months). */
+    public record RevenuePoint(LocalDate date, String label, BigDecimal online, BigDecimal pos) {
+    }
+
+    /** Online orders per status (all time), in the order of the status flow. */
+    public record StatusCount(String status, String label, long count) {
+    }
+
+    /** Best sellers of the period by quantity (invoices not cancelled / refunded). */
+    public record TopProduct(Long productId, String productCode, String productName, long quantity, BigDecimal revenue) {
+    }
+
+    /** Sellable SKU with at most LOW_STOCK units that can still be sold (stock minus pending online orders). */
+    public record LowStock(Integer variantId, String sku, String productName, String size, String color, int stock,
+                           int reserved, int available) {
+    }
+
+    /** Vouchers used the most in the period. */
+    public record TopVoucher(String code, String title, long uses, BigDecimal totalDiscount) {
+    }
+
+    public record RecentInvoice(Long invoiceId, String invoiceCode, String channel, String customerName,
+                                BigDecimal grandTotal, String invoiceStatus, String invoiceStatusLabel,
+                                LocalDateTime createdAt) {
+    }
+
+    /** range: 7d | 30d | 12m; from / to: the period shown (to included). */
+    public record Overview(String range, LocalDate from, LocalDate to, Kpis kpis, List<RevenuePoint> revenue,
+                           List<StatusCount> onlineOrdersByStatus, List<TopProduct> topProducts,
+                           List<LowStock> lowStock, List<TopVoucher> topVouchers, List<RecentInvoice> recentInvoices) {
+    }
+}

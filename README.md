@@ -1,6 +1,6 @@
 # LoveTee
 
-LoveTee la website ban ao cap doi, custom ao va Love Day reward.
+LoveTee la website ban ao cap doi, custom ao va Love Day reward, kem khu ban hang tai quay cho nhan vien cua hang.
 
 ## Tech stack
 
@@ -10,10 +10,64 @@ LoveTee la website ban ao cap doi, custom ao va Love Day reward.
 
 ## Project structure
 
-- frontend: giao dien nguoi dung va admin
+- frontend: giao dien khach hang (/), khu nhan vien (/staff) va quan tri (/admin)
 - backend: REST API Spring Boot
-- database: SQL Server script va DBML ERD
+- desktop-pos: app bán hàng tại quầy cho Windows (bộ cài .msi, in hoá đơn máy in nhiệt), xem `desktop-pos/README.md`
+- database: SQL Server script, migrations va DBML ERD
 - docs: API contract va tai lieu lam viec nhom
+
+## Vai tro va ma tran quyen
+
+He thong co dung 3 vai tro (`accounts.role`): `customer`, `staff`, `admin`.
+Backend la lop chan that (SecurityConfig + kiem tra pham vi cua hang trong service); frontend chi dieu huong cho dung.
+
+| Chức năng | customer | staff | admin |
+|---|---|---|---|
+| Giao diện mua sắm (trang chủ, giỏ, Love Day…) | có | KHÔNG (tự chuyển về /staff/pos) | giữ như hiện tại |
+| Bán hàng tại quầy (POS), mở/đóng ca | không | có (cửa hàng của mình) | có |
+| Hoá đơn | đơn của mình | xem + xử lý đơn online, hoá đơn POS của cửa hàng mình; không hoàn tiền | toàn quyền, kể cả hoàn tiền |
+| Kho hàng | không | xem tồn, lập phiếu nhập kho / kiểm kê, xem lịch sử tại cửa hàng mình | toàn quyền: mọi cửa hàng, xuất huỷ, cửa hàng & kho |
+| Khách hàng | không | tìm, xem, tạo mới, sửa tên/SĐT | toàn quyền, kể cả khoá |
+| Sản phẩm, danh mục, giá | không | chỉ xem (qua POS và kho) | có |
+| Voucher, Love Milestone, Custom, nhân viên, cài đặt, tổng quan | không | KHÔNG | có |
+
+- API: `/api/v1/admin/**` chỉ ADMIN; `/api/v1/pos/**`, `/api/v1/staff/**` cho STAFF và ADMIN; cart, checkout, `me/**`,
+  couples, vouchers… chỉ CUSTOMER. API v2 (`/api/v2`, chuẩn REST: không bọc envelope, 201/204, lỗi Problem Details)
+  chạy song song với cùng quyền; v1 giữ nguyên. Xem `docs/api/LoveTee_API_v2.md`.
+- Mỗi nhân viên (`staff`) bắt buộc có `staff_profiles.store_id`; cửa hàng luôn lấy từ hồ sơ, không tin `storeId` client gửi.
+- Đăng nhập xong: customer → `/`, staff → `/staff/pos`, admin → `/admin`. Mở trang của vai trò khác sẽ được chuyển về
+  trang chủ của vai trò mình (customer kèm thông báo không có quyền).
+- Token cấp cho vai trò cũ (`manager`, `pos_staff` trước migration 004) bị từ chối (401): đăng nhập lại.
+
+## Dữ liệu: xoá mềm, mã tự sinh, kho
+
+- **Hệ thống dùng xoá mềm.** Không có API xoá dữ liệu nghiệp vụ (chỉ giỏ hàng xoá được dòng). Mỗi bảng có trạng thái
+  bật/tắt (`is_active` hoặc `status`); bản ghi bị tắt ẩn khỏi cửa hàng và POS nhưng vẫn hiện trong admin (lọc "Ngừng").
+  - "Xoá" sản phẩm = **Ngừng kinh doanh**: bị chặn nếu còn đơn online chưa xác nhận (báo mã đơn); nếu không, trong một
+    transaction: tắt sản phẩm và mọi biến thể, đưa tồn kho mọi SKU ở mọi nơi về 0 (mỗi dòng ghi một biến động
+    `discontinue`). "Kinh doanh lại" bật lại với tồn 0, phải nhập kho mới bán được. Biến thể ngừng tương tự cho SKU đó.
+  - Danh mục không tắt được khi còn sản phẩm đang bán hoặc danh mục con đang hoạt động. Cửa hàng không tắt được khi còn
+    nhân viên hoặc ca đang mở; luôn có đúng một kho tổng đang hoạt động (kho của đơn online).
+  - Khách hàng chỉ khoá / mở khoá (điểm không sửa tay). Nhân viên: "nghỉ việc" khoá tài khoản (không được khi đang có ca mở),
+    email đăng nhập không đổi, admin đặt lại được mật khẩu. Voucher, cột mốc: bật / tắt. Voucher đã dùng hoặc đã cấp chỉ
+    được gia hạn ngày kết thúc, tăng giới hạn lượt dùng hoặc bật / tắt.
+- **Mã tự sinh, không sửa được:** danh mục DM0001, sản phẩm SP000001, cột mốc CM001 (cột tính toán trong SQL Server), khách
+  hàng CUS000001, nhân viên NV001, voucher VC000001 (hoặc mã admin đặt khi tạo), SKU
+  `{mã SP}-{MÀU}-{SIZE}` (thêm -NAM / -NU cho biến thể theo giới tính), phiếu kho PN / PK / PH + 6 số, cửa hàng mới CH + số.
+- **Kho là nguồn duy nhất của số lượng:** chỉ đổi qua phiếu nhập kho, phiếu kiểm kê, phiếu xuất huỷ, ngừng kinh doanh,
+  bán tại quầy, đơn online (trừ khi xác nhận) và hoàn kho khi huỷ. Mọi thay đổi ghi `stock_movements` trong cùng
+  transaction, khoá dòng tồn kho, không bao giờ âm. Bất biến `stock_quantity = SUM(change_qty)`:
+  `database/checks/stock_invariant.sql` (0 dòng là đúng).
+
+## Tài khoản mẫu (mật khẩu 123456, từ backend/src/main/resources/data.sql)
+
+| Email | Vai trò | Ghi chú |
+|---|---|---|
+| admin@lovetee.com | admin | |
+| manager@lovetee.com | admin | có hồ sơ nhân viên ở cửa hàng 1 nên bán tại quầy được |
+| pos1@lovetee.com | staff | cửa hàng 1 (ST-HN-01) |
+| pos2@lovetee.com | staff | cửa hàng 2 (ST-HCM-01) |
+| cus1@gmail.com, cus2@gmail.com | customer | cặp "Anh & Hiền" |
 
 ## Run frontend
 
@@ -26,7 +80,14 @@ npm run dev
 cd backend
 mvn spring-boot:run
 
+## Database
+
+Cài mới: `database/LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql` (v5). DB cũ: chạy các migration trong
+`database/migrations` theo thứ tự (xem `database/migrations/README.md`).
+
 ## Important docs
 
 - docs/api/LoveTee_API_Contract_v1.md
+- docs/api/LoveTee_API_v2.md
 - database/LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql
+- database/migrations/README.md

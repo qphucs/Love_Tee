@@ -1,130 +1,291 @@
-import { DollarSign, ShoppingBag, Paintbrush, Users, TrendingUp, AlertCircle } from 'lucide-react';
-import { adminStats, orders } from '../../utils/mockData';
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { AlertCircle, DollarSign, Paintbrush, ShoppingBag, Ticket, TrendingDown, TrendingUp, Users, Clock, Wallet } from 'lucide-react';
+import Loading from '../../components/shared/Loading';
+import ErrorState from '../../components/shared/ErrorState';
+import MoneyText from '../../components/shared/MoneyText';
+import { StatusBadge as InvoiceStatusBadge } from '../../components/invoices/InvoiceDrawer';
+import { CHANNEL_LABELS } from '../../components/invoices/invoiceLabels';
+import { adminDashboardApi } from '../../services/adminApi';
+import adminWalletApi from '../../services/adminWalletApi';
+import { formatCurrency } from '../../utils/formatCurrency';
+import { formatDate, formatDateTime } from '../../utils/formatDate';
 
+const RANGES = [
+  { key: '7d', label: '7 ngày qua', previous: 'so với 7 ngày trước' },
+  { key: '30d', label: '30 ngày qua', previous: 'so với 30 ngày trước' },
+  { key: '12m', label: '12 tháng qua', previous: 'so với 12 tháng trước' },
+];
+
+/** "+12,5%" against the previous period; null when there is nothing to compare with. */
+const trendOf = (current, previous) => {
+  const now = Number(current || 0);
+  const before = Number(previous || 0);
+  if (before === 0) return now === 0 ? 0 : null;
+  return ((now - before) / before) * 100;
+};
+
+const Trend = ({ current, previous, label }) => {
+  const value = trendOf(current, previous);
+  if (value === null) return <p className="text-xs text-gray-500">Kỳ trước chưa có số liệu</p>;
+  const up = value >= 0;
+  const Icon = up ? TrendingUp : TrendingDown;
+  return (
+    <p className={`flex items-center text-xs font-medium gap-1 ${up ? 'text-green-600' : 'text-red-600'}`}>
+      <Icon className="w-4 h-4" /> {up ? '+' : ''}{value.toFixed(1).replace('.', ',')}% {label}
+    </p>
+  );
+};
+
+const Card = ({ title, value, icon, color, children }) => (
+  <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 flex items-start justify-between gap-3">
+    <div className="min-w-0">
+      <p className="text-sm font-medium text-gray-500 mb-1">{title}</p>
+      <div className="text-2xl font-bold text-gray-900 mb-2">{value}</div>
+      {children}
+    </div>
+    <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${color}`}>{icon}</div>
+  </div>
+);
+
+/** Paid revenue per day / month, online and counter stacked. */
+const RevenueChart = ({ points }) => {
+  const max = Math.max(1, ...points.map((point) => Number(point.online) + Number(point.pos)));
+  const step = Math.ceil(points.length / 10); // at most ~10 labels under the bars
+  return (
+    <div>
+      <div className="h-56 flex items-end gap-1 pb-2 border-b border-gray-100" role="img"
+        aria-label={`Doanh thu theo ${points.length > 12 ? 'ngày' : 'kỳ'}: cao nhất ${formatCurrency(max)}`}>
+        {points.map((point) => {
+          const online = Number(point.online);
+          const pos = Number(point.pos);
+          return (
+            <div key={point.date} className="flex-1 h-full flex flex-col justify-end group relative"
+              title={`${point.label}: ${formatCurrency(online + pos)} (online ${formatCurrency(online)}, tại quầy ${formatCurrency(pos)})`}>
+              <div className="w-full bg-primary-500 rounded-t group-hover:bg-primary-600" style={{ height: `${(online / max) * 100}%` }} />
+              <div className="w-full bg-pinky-300 group-hover:bg-pinky-200" style={{ height: `${(pos / max) * 100}%` }} />
+            </div>
+          );
+        })}
+      </div>
+      <div className="flex gap-1 mt-2 text-[10px] text-gray-400">
+        {points.map((point, index) => (
+          <span key={point.date} className="flex-1 text-center truncate">{index % step === 0 ? point.label : ''}</span>
+        ))}
+      </div>
+      <div className="flex gap-4 mt-3 text-xs text-gray-600">
+        <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-primary-500" /> Online</span>
+        <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-pinky-300" /> Tại quầy</span>
+      </div>
+    </div>
+  );
+};
+
+/** Ví LoveTee: withdrawal requests waiting for the admin and top-ups to settle (links to "Ví & giao dịch"). */
+const WalletCard = () => {
+  const [summary, setSummary] = useState(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    adminWalletApi.summary({ signal: controller.signal, silent: true }).then(setSummary).catch(() => {});
+    return () => controller.abort();
+  }, []);
+  if (!summary) return null;
+  const waiting = summary.pendingWithdrawals + summary.approvedWithdrawals;
+  const urgent = waiting > 0 || summary.mismatchTopups > 0;
+  return (
+    <Link to="/admin/wallet" className={`flex flex-col sm:flex-row sm:items-center gap-4 rounded-2xl border p-5 bg-white hover:shadow-sm transition ${urgent ? 'border-amber-300' : 'border-gray-100'}`}>
+      <span className={`w-12 h-12 rounded-xl flex items-center justify-center ${urgent ? 'bg-amber-50 text-amber-600' : 'bg-emerald-50 text-emerald-600'}`}>
+        <Wallet className="w-6 h-6" />
+      </span>
+      <div className="flex-1">
+        <p className="font-semibold text-gray-900">
+          {waiting > 0 ? `${waiting} yêu cầu rút tiền đang chờ (${formatCurrency(summary.waitingWithdrawalAmount)})` : 'Không có yêu cầu rút tiền đang chờ'}
+        </p>
+        <p className="text-sm text-gray-500">
+          {summary.pendingWithdrawals} chờ duyệt · {summary.approvedWithdrawals} đã duyệt chờ chuyển
+          {summary.mismatchTopups > 0 ? ` · ${summary.mismatchTopups} lệnh nạp sai số tiền` : ''} · tổng số dư ví khách {formatCurrency(summary.totalWalletBalance)}
+        </p>
+      </div>
+      <span className="text-sm font-semibold text-primary-600">Mở Ví & giao dịch</span>
+    </Link>
+  );
+};
+
+/** /admin — real figures of the one shop: online orders and counter sales together. */
 const Dashboard = () => {
-  const statCards = [
-    { title: 'Tổng Doanh Thu', value: adminStats.revenue, icon: <DollarSign className="w-6 h-6 text-green-500" />, trend: '+12.5%', color: 'bg-green-50' },
-    { title: 'Tổng Đơn Hàng', value: adminStats.orders, icon: <ShoppingBag className="w-6 h-6 text-blue-500" />, trend: '+8.2%', color: 'bg-blue-50' },
-    { title: 'Yêu Cầu Custom', value: adminStats.customRequests, icon: <Paintbrush className="w-6 h-6 text-purple-500" />, trend: '+15.3%', color: 'bg-purple-50' },
-    { title: 'Cặp Đôi Đăng Ký', value: adminStats.newCouples, icon: <Users className="w-6 h-6 text-pink-500" />, trend: '+22.4%', color: 'bg-pink-50' },
-  ];
+  const [range, setRange] = useState('7d');
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback((signal) => {
+    setLoading(true);
+    setError(null);
+    adminDashboardApi.getOverview(range, { signal, silent: true })
+      .then(setData)
+      .catch((err) => { if (!err?.aborted) setError(err); })
+      .finally(() => { if (!signal?.aborted) setLoading(false); });
+  }, [range]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
+
+  if (error && !data) return <ErrorState title="Không tải được số liệu tổng quan" message={error.message} onRetry={() => load()} />;
+  if (!data) return <Loading text="Đang tải số liệu..." />;
+
+  const { kpis } = data;
+  const previous = RANGES.find((item) => item.key === data.range)?.previous || 'so với kỳ trước';
+  const pending = data.onlineOrdersByStatus.find((item) => item.status === 'pending')?.count || 0;
+  const maxStatus = Math.max(1, ...data.onlineOrdersByStatus.map((item) => item.count));
 
   return (
-    <div className="space-y-6">
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        {statCards.map((stat, i) => (
-          <div key={i} className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex items-start justify-between">
-            <div>
-              <p className="text-sm font-medium text-gray-500 mb-1">{stat.title}</p>
-              <h3 className="text-2xl font-bold text-gray-900 mb-2">{stat.value}</h3>
-              <div className="flex items-center text-sm font-medium text-green-600 gap-1">
-                <TrendingUp className="w-4 h-4" /> {stat.trend} so với tháng trước
-              </div>
-            </div>
-            <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${stat.color}`}>
-              {stat.icon}
-            </div>
-          </div>
-        ))}
+    <div className={`space-y-6 ${loading ? 'opacity-70' : ''}`}>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold text-gray-900">Tổng quan cửa hàng</h2>
+          <p className="text-sm text-gray-500 mt-1">
+            Từ {formatDate(data.from)} đến {formatDate(data.to)}. Doanh thu tính đơn đã hoàn thành và đã thanh toán (online + tại quầy).
+          </p>
+        </div>
+        <select value={range} onChange={(event) => setRange(event.target.value)} aria-label="Khoảng thời gian"
+          className="bg-white border border-gray-200 rounded-xl px-3 py-2 text-sm">
+          {RANGES.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
+        </select>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <Card title="Doanh thu" value={<MoneyText value={kpis.revenue} />} color="bg-green-50" icon={<DollarSign className="w-6 h-6 text-green-500" />}>
+          <Trend current={kpis.revenue} previous={kpis.previousRevenue} label={previous} />
+        </Card>
+        <Card title="Số đơn (không tính huỷ)" value={kpis.orders} color="bg-blue-50" icon={<ShoppingBag className="w-6 h-6 text-blue-500" />}>
+          <Trend current={kpis.orders} previous={kpis.previousOrders} label={previous} />
+        </Card>
+        <Card title="Đơn online chờ xác nhận" value={kpis.pendingOnlineOrders} color="bg-amber-50" icon={<Clock className="w-6 h-6 text-amber-500" />}>
+          <Link to="/admin/invoices?status=pending&channel=online" className="text-xs font-medium text-primary-600 hover:underline">Xử lý ngay</Link>
+        </Card>
+        <Card title="Cặp đôi mới" value={kpis.newCouples} color="bg-pink-50" icon={<Users className="w-6 h-6 text-pink-500" />}>
+          <Trend current={kpis.newCouples} previous={kpis.previousNewCouples} label={previous} />
+        </Card>
+      </div>
+
+      <WalletCard />
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+          <h3 className="font-bold text-gray-900 mb-4">Doanh thu theo {data.range === '12m' ? 'tháng' : 'ngày'}</h3>
+          <RevenueChart points={data.revenue} />
+        </div>
+
+        <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+          <h3 className="font-bold text-gray-900 mb-4">Đơn online theo trạng thái</h3>
+          <ul className="space-y-2.5 text-sm">
+            {data.onlineOrdersByStatus.map((item) => (
+              <li key={item.status}>
+                <Link to={`/admin/invoices?status=${item.status}&channel=online`} className="block hover:bg-gray-50 rounded-lg -mx-2 px-2 py-1">
+                  <div className="flex justify-between"><span className="text-gray-600">{item.label}</span><span className="font-semibold text-gray-900">{item.count}</span></div>
+                  <div className="h-1.5 bg-gray-100 rounded-full mt-1"><div className="h-1.5 bg-primary-400 rounded-full" style={{ width: `${(item.count / maxStatus) * 100}%` }} /></div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {pending > 0 && <p className="mt-3 text-xs text-amber-700">{pending} đơn đang giữ hàng trong kho cho tới khi xác nhận.</p>}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Chart Area (Mock) */}
-        <div className="lg:col-span-2 bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-          <div className="flex items-center justify-between mb-6">
-            <h3 className="font-bold text-gray-900">Biểu đồ doanh thu</h3>
-            <select className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-1 text-sm focus:outline-none">
-              <option>7 ngày qua</option>
-              <option>30 ngày qua</option>
-              <option>Năm nay</option>
-            </select>
-          </div>
-          <div className="h-64 flex items-end justify-between gap-2 pb-6 border-b border-gray-100">
-            {[40, 70, 45, 90, 65, 85, 110].map((h, i) => (
-              <div key={i} className="w-full bg-primary-100 rounded-t-lg relative group">
-                <div 
-                  className="absolute bottom-0 w-full bg-primary-500 rounded-t-lg transition-all duration-500 group-hover:bg-primary-600" 
-                  style={{ height: `${h}%` }}
-                ></div>
-              </div>
-            ))}
-          </div>
-          <div className="flex justify-between mt-4 text-xs text-gray-400 px-2">
-            <span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span>
-          </div>
+        <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+          <h3 className="font-bold text-gray-900 mb-4">Sản phẩm bán chạy</h3>
+          {data.topProducts.length === 0 ? <p className="text-sm text-gray-500">Chưa có sản phẩm nào được bán trong kỳ.</p> : (
+            <ol className="space-y-3 text-sm">
+              {data.topProducts.map((product, index) => (
+                <li key={product.productId} className="flex items-center gap-3">
+                  <span className="w-6 h-6 rounded-full bg-primary-50 text-primary-600 text-xs font-bold flex items-center justify-center shrink-0">{index + 1}</span>
+                  <Link to={`/admin/products/${product.productId}/edit`} className="flex-1 min-w-0 hover:text-primary-600">
+                    <p className="font-medium text-gray-900 truncate">{product.productName}</p>
+                    <p className="text-xs text-gray-500">{product.quantity} sản phẩm · <MoneyText value={product.revenue} /></p>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          )}
         </div>
 
-        {/* Alerts & Activities */}
-        <div className="space-y-6">
-          <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-            <h3 className="font-bold text-gray-900 mb-4 flex items-center gap-2">
-              <AlertCircle className="w-5 h-5 text-orange-500" /> Cảnh báo tồn kho
-            </h3>
-            <div className="space-y-4">
-              <div className="flex justify-between items-center pb-3 border-b border-gray-50">
-                <span className="text-sm font-medium text-gray-700">Áo Hoodie Couple "Endless Love"</span>
-                <span className="text-xs bg-red-100 text-red-600 px-2 py-1 rounded font-bold">Còn 5</span>
-              </div>
-              <div className="flex justify-between items-center pb-3 border-b border-gray-50">
-                <span className="text-sm font-medium text-gray-700">Áo Phông Đôi "Better Together"</span>
-                <span className="text-xs bg-orange-100 text-orange-600 px-2 py-1 rounded font-bold">Còn 12</span>
-              </div>
-            </div>
-            <button className="w-full mt-4 text-sm font-medium text-primary-600 hover:text-primary-700">Xem tất cả</button>
+        <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+          <h3 className="font-bold text-gray-900 mb-1 flex items-center gap-2"><AlertCircle className="w-5 h-5 text-orange-500" /> Cảnh báo tồn kho</h3>
+          <p className="text-xs text-gray-500 mb-4">SKU đang bán chỉ còn tối đa 5 sản phẩm có thể bán.</p>
+          {data.lowStock.length === 0 ? <p className="text-sm text-gray-500">Không có SKU nào sắp hết.</p> : (
+            <ul className="space-y-3 text-sm">
+              {data.lowStock.map((row) => (
+                <li key={row.variantId} className="flex justify-between items-center gap-2 pb-2 border-b border-gray-50 last:border-0">
+                  <span className="min-w-0">
+                    <span className="block font-medium text-gray-700 truncate">{row.productName}</span>
+                    <span className="block text-xs text-gray-500 font-mono">{row.sku} · {row.size}/{row.color}{row.reserved > 0 ? ` · giữ ${row.reserved}` : ''}</span>
+                  </span>
+                  <span className={`text-xs px-2 py-1 rounded font-bold whitespace-nowrap ${row.available === 0 ? 'bg-red-100 text-red-600' : 'bg-orange-100 text-orange-600'}`}>
+                    {row.available === 0 ? 'Hết' : `Còn ${row.available}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Link to="/admin/inventory?filter=low" className="block mt-4 text-sm font-medium text-primary-600 hover:text-primary-700">Xem kho hàng</Link>
+        </div>
+
+        <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 space-y-6">
+          <div>
+            <h3 className="font-bold text-gray-900 mb-4 flex items-center gap-2"><Ticket className="w-5 h-5 text-green-500" /> Voucher dùng nhiều</h3>
+            {data.topVouchers.length === 0 ? <p className="text-sm text-gray-500">Chưa có voucher nào được dùng trong kỳ.</p> : (
+              <ul className="space-y-3 text-sm">
+                {data.topVouchers.map((voucher) => (
+                  <li key={voucher.code} className="flex justify-between items-center gap-2">
+                    <span className="min-w-0"><span className="block font-bold text-gray-900 font-mono">{voucher.code}</span>
+                      <span className="block text-xs text-gray-500 truncate">{voucher.title} · {voucher.uses} lượt</span></span>
+                    <span className="text-sm font-medium text-green-600 whitespace-nowrap">-<MoneyText value={voucher.totalDiscount} /></span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
-          
-          <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-            <h3 className="font-bold text-gray-900 mb-4 flex items-center gap-2">
-              <DollarSign className="w-5 h-5 text-green-500" /> Voucher hiệu quả
-            </h3>
-            <div className="space-y-4">
-              <div className="flex justify-between items-center">
-                <div>
-                  <p className="text-sm font-bold text-gray-900">LOVEDAY2023</p>
-                  <p className="text-xs text-gray-500">Giảm 50K - 145 lượt dùng</p>
-                </div>
-                <span className="text-sm font-medium text-green-600">+7.25M</span>
-              </div>
+          <div className="border-t border-gray-100 pt-4 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-purple-50 flex items-center justify-center"><Paintbrush className="w-5 h-5 text-purple-500" /></div>
+            <div className="text-sm">
+              <p className="text-gray-500">Yêu cầu custom đang xử lý</p>
+              <Link to="/admin/custom" className="font-bold text-gray-900 hover:text-primary-600">{kpis.openCustomRequests}</Link>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Recent Orders */}
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
         <div className="p-6 border-b border-gray-100 flex justify-between items-center">
           <h3 className="font-bold text-gray-900">Đơn hàng mới nhất</h3>
-          <button className="text-sm font-medium text-primary-600">Xem tất cả</button>
+          <Link to="/admin/invoices" className="text-sm font-medium text-primary-600">Xem tất cả</Link>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+          <table className="w-full text-left text-sm min-w-[640px]">
             <thead className="bg-gray-50 text-gray-500">
               <tr>
-                <th className="px-6 py-4 font-medium">Mã ĐH</th>
-                <th className="px-6 py-4 font-medium">Khách hàng</th>
-                <th className="px-6 py-4 font-medium">Ngày đặt</th>
-                <th className="px-6 py-4 font-medium">Tổng tiền</th>
-                <th className="px-6 py-4 font-medium">Trạng thái</th>
+                <th className="px-6 py-3 font-medium">Mã đơn</th>
+                <th className="px-6 py-3 font-medium">Khách hàng</th>
+                <th className="px-6 py-3 font-medium">Ngày đặt</th>
+                <th className="px-6 py-3 font-medium text-right">Tổng tiền</th>
+                <th className="px-6 py-3 font-medium">Trạng thái</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {orders.map((order, i) => (
-                <tr key={i} className="hover:bg-gray-50 transition-colors">
-                  <td className="px-6 py-4 font-medium text-gray-900">{order.id}</td>
-                  <td className="px-6 py-4 text-gray-600">{order.customer}</td>
-                  <td className="px-6 py-4 text-gray-600">{order.date}</td>
-                  <td className="px-6 py-4 font-medium text-gray-900">{order.total.toLocaleString('vi-VN')}đ</td>
-                  <td className="px-6 py-4">
-                    <span className={`px-2.5 py-1 rounded-full text-xs font-medium ${
-                      order.status === 'Đang giao' ? 'bg-blue-100 text-blue-700' :
-                      order.status === 'Hoàn thành' ? 'bg-green-100 text-green-700' :
-                      order.status === 'Chờ xử lý' ? 'bg-orange-100 text-orange-700' :
-                      'bg-red-100 text-red-700'
-                    }`}>
-                      {order.status}
-                    </span>
+              {data.recentInvoices.map((invoice) => (
+                <tr key={invoice.invoiceId} className="hover:bg-gray-50">
+                  <td className="px-6 py-3">
+                    <Link to={`/admin/invoices?id=${invoice.invoiceId}`} className="font-mono text-xs text-primary-600 hover:underline">{invoice.invoiceCode}</Link>
+                    <p className="text-xs text-gray-500">{CHANNEL_LABELS[invoice.channel] || invoice.channel}</p>
                   </td>
+                  <td className="px-6 py-3 text-gray-600">{invoice.customerName || 'Khách lẻ'}</td>
+                  <td className="px-6 py-3 text-gray-600">{formatDateTime(invoice.createdAt, { seconds: false })}</td>
+                  <td className="px-6 py-3 text-right font-medium text-gray-900"><MoneyText value={invoice.grandTotal} /></td>
+                  <td className="px-6 py-3"><InvoiceStatusBadge status={invoice.invoiceStatus} label={invoice.invoiceStatusLabel} /></td>
                 </tr>
               ))}
             </tbody>

@@ -3,3 +3,10 @@ spring:
     url: \
     username: \
     password: \
+
+app:
+  jwt:
+    # Must be provided by the environment in production (at least 32 bytes).
+    secret: ${JWT_SECRET}
+    expiration-ms: 86400000
+    refresh-expiration-ms: 604800000

@@ -25,3 +25,13 @@ logs/
 # OS
 .DS_Store
 Thumbs.db
+
+# files uploaded by customers (custom request images / previews)
+backend/uploads/
+uploads/
+.claude/
+
+# desktop POS (Windows app and installer) build output
+desktop-pos/out/
+desktop-pos/**/bin/
+desktop-pos/**/obj/

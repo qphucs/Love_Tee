@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  LoveTee POS installer, per machine, 64-bit, into C:\Program Files\LoveTee POS.
+  Server address for every user of the PC (optional; otherwise asked on the first start):
+    msiexec /i LoveTeePOS-1.0.0.msi SERVER_URL=http://192.168.1.10:8080
+  Texts of the MSI stay ASCII (the Windows Installer UI uses the system code page).
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="LoveTee POS" Manufacturer="LoveTee" Version="$(var.ProductVersion)"
+           UpgradeCode="1350F3A8-8A8D-46A6-8385-2A56EE368A19" Scope="perMachine" Language="1033" Compressed="yes">
+    <SummaryInformation Description="LoveTee POS - ban hang tai quay" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of LoveTee POS is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <!-- advertised shortcuts need an icon with the extension of their target: the icon of the exe itself -->
+    <Icon Id="LoveTeePos.exe" SourceFile="$(var.AppDir)LoveTee.Pos.exe" />
+    <Property Id="ARPPRODUCTICON" Value="LoveTeePos.exe" />
+    <Property Id="ARPCOMMENTS" Value="Ban hang tai quay LoveTee (in hoa don may in nhiet)" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <!-- address of the backend given on the command line, saved for every user of the PC -->
+    <Property Id="SERVER_URL" Secure="yes" />
+
+    <!-- .NET Framework 4.8 (part of Windows 10 1903+ and Windows 11) -->
+    <Property Id="NETFX_RELEASE">
+      <RegistrySearch Id="NetFxRelease" Root="HKLM" Key="SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full" Name="Release" Type="raw" />
+    </Property>
+    <Launch Condition="Installed OR NETFX_RELEASE &gt;= &quot;#528040&quot;"
+            Message="LoveTee POS needs .NET Framework 4.8. Please run Windows Update, then install again." />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="LoveTee POS" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="DesktopFolder" />
+
+    <Feature Id="Main" Title="LoveTee POS">
+      <ComponentGroupRef Id="AppFiles" />
+      <ComponentRef Id="MainExe" />
+      <ComponentRef Id="MachineServerUrl" />
+    </Feature>
+  </Package>
+
+  <Fragment>
+    <!-- everything published except the exe (it carries the Start menu shortcut) and debug symbols -->
+    <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
+      <Files Include="$(var.AppDir)**">
+        <Exclude Files="$(var.AppDir)LoveTee.Pos.exe" />
+        <Exclude Files="$(var.AppDir)**\*.pdb" />
+      </Files>
+    </ComponentGroup>
+
+    <!-- Start menu and desktop shortcuts for all users of the PC -->
+    <Component Id="MainExe" Directory="INSTALLFOLDER">
+      <File Id="PosExe" Source="$(var.AppDir)LoveTee.Pos.exe" KeyPath="yes">
+        <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="LoveTee POS" Description="Ban hang tai quay LoveTee"
+                  WorkingDirectory="INSTALLFOLDER" Icon="LoveTeePos.exe" Advertise="yes" />
+        <Shortcut Id="DesktopShortcut" Directory="DesktopFolder" Name="LoveTee POS" Description="Ban hang tai quay LoveTee"
+                  WorkingDirectory="INSTALLFOLDER" Icon="LoveTeePos.exe" Advertise="yes" />
+      </File>
+    </Component>
+
+    <Component Id="MachineServerUrl" Directory="INSTALLFOLDER" Condition="SERVER_URL">
+      <RegistryValue Root="HKLM" Key="SOFTWARE\LoveTee\POS" Name="ServerUrl" Type="string" Value="[SERVER_URL]" KeyPath="yes" />
+    </Component>
+  </Fragment>
+</Wix>
