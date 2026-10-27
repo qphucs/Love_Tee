@@ -3,10 +3,24 @@ import { CartContext } from './cartContext';
 import cartApi from '../../services/cartApi';
 import useAuth from '../../hooks/useAuth';
 
-/** Keeps the header cart badge in sync. Only customers have a cart. */
+/** Keeps the header cart badge in sync and manages quick cart drawer visibility. Only customers have a cart. */
 export function CartProvider({ children }) {
   const { canShop } = useAuth();
   const [itemCount, setItemCount] = useState(0);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+
+  const openDrawer = useCallback(() => {
+    if (canShop) {
+      setIsDrawerOpen(true);
+    }
+  }, [canShop]);
+
+  const closeDrawer = useCallback(() => setIsDrawerOpen(false), []);
+  const toggleDrawer = useCallback(() => {
+    if (canShop) {
+      setIsDrawerOpen((prev) => !prev);
+    }
+  }, [canShop]);
 
   const refreshCart = useCallback(async () => {
     if (!canShop) {
@@ -26,7 +40,17 @@ export function CartProvider({ children }) {
     refreshCart();
   }, [refreshCart]);
 
-  const value = useMemo(() => ({ itemCount, refreshCart }), [itemCount, refreshCart]);
+  const value = useMemo(
+    () => ({
+      itemCount,
+      refreshCart,
+      isDrawerOpen,
+      openDrawer,
+      closeDrawer,
+      toggleDrawer,
+    }),
+    [itemCount, refreshCart, isDrawerOpen, openDrawer, closeDrawer, toggleDrawer]
+  );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

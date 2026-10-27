@@ -6,6 +6,7 @@ import Footer from './Footer';
 import desktop from '../services/desktop';
 import toast from '../components/feedback/toastStore';
 import UnsavedChangesGuard from '../components/feedback/UnsavedChangesGuard';
+import QuickCartDrawer from '../components/shared/QuickCartDrawer';
 
 const MainLayout = () => {
   const location = useLocation();
@@ -28,8 +29,11 @@ const MainLayout = () => {
           <span className="flex items-center gap-2 text-lg font-bold text-primary-600">
             <Heart className="w-6 h-6 text-primary-500 fill-primary-100" /> LoveTee POS
           </span>
-          <button type="button" onClick={desktop.openSettings}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-gray-200 text-sm text-gray-600 hover:text-primary-600">
+          <button
+            type="button"
+            onClick={desktop.openSettings}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-gray-200 text-sm text-gray-600 hover:text-primary-600"
+          >
             <Settings className="w-4 h-4" /> Cài đặt máy bán hàng
           </button>
         </header>
@@ -41,13 +45,15 @@ const MainLayout = () => {
   }
 
   return (
-    <div className="min-h-screen flex flex-col font-sans bg-lavender-50">
+    <div className="min-h-screen flex flex-col font-sans bg-warm-50/40 w-full overflow-x-hidden">
       <UnsavedChangesGuard />
       <Header />
-      <main className="flex-grow">
+      <main className="flex-grow w-full">
         <Outlet />
       </main>
       <Footer />
+      {/* Slide-over mini-cart drawer */}
+      <QuickCartDrawer />
     </div>
   );
 };
