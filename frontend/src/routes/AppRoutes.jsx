@@ -57,6 +57,7 @@ import Inventory from '../pages/admin/Inventory';
 import Settings from '../pages/admin/Settings';
 import WalletAdmin from '../pages/admin/WalletAdmin';
 import UiKit from '../pages/admin/UiKit';
+import PermissionsMatrix from '../pages/admin/PermissionsMatrix';
 
 import StaffPos from '../pages/staff/StaffPos';
 import StaffInvoices from '../pages/staff/StaffInvoices';
@@ -151,6 +152,7 @@ const routes = createRoutesFromElements(
       <Route path="notifications" element={<Notifications />} />
       <Route path="customers" element={<Customers />} />
       <Route path="staff" element={<StaffManagement />} />
+      <Route path="permissions" element={<PermissionsMatrix />} />
       <Route path="inventory" element={<Inventory />} />
       <Route path="vouchers" element={<Vouchers />} />
       <Route path="milestones" element={<LoveMilestone />} />
