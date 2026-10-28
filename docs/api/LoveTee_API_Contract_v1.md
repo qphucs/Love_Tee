@@ -403,9 +403,9 @@ Request:
 JSON
 {
   "addressId": 1,
-  "voucherCodes": ["COUPLE10"],
-  "shippingFee": 30000
+  "voucherCodes": ["COUPLE10"]
 }
+Phí vận chuyển do backend tính (cùng quy tắc với lúc tạo hoá đơn); `shippingFee` client gửi lên bị bỏ qua.
 Response:
 
 JSON

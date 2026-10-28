@@ -18,8 +18,9 @@ export const cartApi = {
 
   clearCart: () => apiV2.delete('/cart/items'),
 
-  previewCheckout: ({ addressId, voucherCodes = [], shippingFee } = {}) =>
-    apiV2.post('/checkout/preview', { addressId, voucherCodes, shippingFee }),
+  /** The shipping fee is computed by the backend. */
+  previewCheckout: ({ addressId, voucherCodes = [] } = {}) =>
+    apiV2.post('/checkout/preview', { addressId, voucherCodes }),
 };
 
 export default cartApi;

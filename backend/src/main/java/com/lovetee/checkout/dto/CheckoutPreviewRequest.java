@@ -12,6 +12,7 @@ import java.util.List;
 public class CheckoutPreviewRequest {
     private Long addressId;
     private List<String> voucherCodes;
+    /** Ignored: the shipping fee is computed by the backend (same rule as invoice creation). Kept for older clients. */
     private BigDecimal shippingFee;
     /** Ignored: the couple of the signed-in customer is read by the backend. Kept for older clients. */
     private Integer coupleId;

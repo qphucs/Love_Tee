@@ -80,6 +80,10 @@ npm run dev
 cd backend
 mvn spring-boot:run
 
+Môi trường thật: chạy với `SPRING_PROFILES_ACTIVE=prod` và đặt các biến `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`,
+`JWT_SECRET` (tối thiểu 32 ký tự), `LOVETEE_CORS_ALLOWED_ORIGINS`. Profile `dev` dùng khoá mặc định công khai trong repo,
+không mở ra internet (demo qua ngrok: dùng `start-demo.bat`, script tự tạo khoá ngẫu nhiên).
+
 ## Database
 
 Cài mới: `database/LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql` (v5). DB cũ: chạy các migration trong

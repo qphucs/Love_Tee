@@ -38,10 +38,9 @@ public class CheckoutService {
         BigDecimal subtotal = cart.getSubtotalAmount() != null ? cart.getSubtotalAmount() : BigDecimal.ZERO;
         BigDecimal customizationFee = BigDecimal.ZERO;
 
-        // Shipping fee: shared rule with invoice creation (free from lovetee.custom.shipping.free-threshold)
-        BigDecimal shippingFee = request != null && request.getShippingFee() != null
-                ? request.getShippingFee()
-                : shippingFeePolicy.calculate(subtotal);
+        // Shipping fee: shared rule with invoice creation (free from lovetee.custom.shipping.free-threshold); a fee sent
+        // by the client is ignored so the preview always matches the invoice that will be created
+        BigDecimal shippingFee = shippingFeePolicy.calculate(subtotal);
 
         VoucherApplication vouchers = voucherService.applyCodes(customerId.intValue(),
                 request != null ? request.getVoucherCodes() : null, subtotal, shippingFee, false);

@@ -29,11 +29,30 @@ if %ERRORLEVEL% neq 0 (
     exit /b 1
 )
 
-REM 3. Khoi dong Backend trong cua so rieng, cho phep Vercel goi API
-echo [1/2] Dang khoi dong Backend (Port 8080) cho phep https://lovetee.vercel.app ...
-start "LoveTee Demo - Backend (Port 8080)" cmd /k "cd /d "%ROOT_DIR%backend" && set LOVETEE_CORS_ALLOWED_ORIGINS=https://lovetee.vercel.app,http://localhost:5173,http://localhost:3000 && echo [BACKEND DANG CHAY...] && mvn spring-boot:run"
+REM 3. Khoa ngau nhien cho moi lan demo: backend mo ra internet qua ngrok nen KHONG duoc dung khoa dev mac dinh
+REM    trong application-dev.yml (ai doc repo cung tu ky duoc token admin / webhook nap tien).
+REM    Doi khoa = moi phien dang nhap cu het han, nguoi dung dang nhap lai.
+set "JWT_SECRET="
+set "PAYMENT_DEMO_WEBHOOK_SECRET="
+for /f "usebackq delims=" %%k in (`powershell -NoProfile -Command "[guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')"`) do set "JWT_SECRET=%%k"
+for /f "usebackq delims=" %%k in (`powershell -NoProfile -Command "[guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')"`) do set "PAYMENT_DEMO_WEBHOOK_SECRET=%%k"
+if not defined JWT_SECRET (
+    echo [ERROR] Khong tao duoc khoa ngau nhien ^(can PowerShell^). Dung lai de khong mo backend voi khoa dev.
+    pause
+    exit /b 1
+)
+if not defined PAYMENT_DEMO_WEBHOOK_SECRET (
+    echo [ERROR] Khong tao duoc khoa ngau nhien ^(can PowerShell^). Dung lai de khong mo backend voi khoa dev.
+    pause
+    exit /b 1
+)
 
-REM 4. Mo cong 8080 ra ngoai bang ngrok, trong cua so rieng
+REM 4. Khoi dong Backend trong cua so rieng (ke thua cac bien moi truong o tren), cho phep Vercel goi API
+set "LOVETEE_CORS_ALLOWED_ORIGINS=https://lovetee.vercel.app,http://localhost:5173,http://localhost:3000"
+echo [1/2] Dang khoi dong Backend (Port 8080) cho phep https://lovetee.vercel.app ...
+start "LoveTee Demo - Backend (Port 8080)" cmd /k "cd /d "%ROOT_DIR%backend" && echo [BACKEND DANG CHAY...] && mvn spring-boot:run"
+
+REM 5. Mo cong 8080 ra ngoai bang ngrok, trong cua so rieng
 echo [2/2] Dang mo duong ham ngrok toi port 8080...
 start "LoveTee Demo - ngrok (Port 8080)" cmd /k "ngrok http 8080"
 
@@ -41,7 +60,7 @@ echo.
 echo Cho khoang 10 giay de backend va ngrok khoi dong...
 timeout /t 10 /nobreak >nul
 
-REM 5. Doc dia chi https cong khai tu API noi bo cua ngrok
+REM 6. Doc dia chi https cong khai tu API noi bo cua ngrok
 set "NGROK_URL="
 for /f "usebackq delims=" %%u in (`powershell -NoProfile -Command "try { (Invoke-RestMethod -Uri http://127.0.0.1:4040/api/tunnels).tunnels | Where-Object { $_.public_url -like 'https://*' } | Select-Object -First 1 -ExpandProperty public_url } catch { }"`) do set "NGROK_URL=%%u"
 
@@ -63,6 +82,11 @@ echo   1. Mo https://lovetee.vercel.app
 echo   2. Neu trang ngrok hien canh bao, bam "Visit Site" roi tai lai trang.
 echo   3. Kiem tra VITE_API_BASE_URL tren Vercel co dung dia chi ngrok tren khong.
 echo      Neu sai, sua lai va Redeploy.
+echo.
+echo   LUU Y BAO MAT (backend dang mo ra internet):
+echo   - Tai khoan mau trong README dung mat khau 123456: doi mat khau admin truoc khi gui link.
+echo   - Khach nao cung dung duoc "Gia lap da chuyen khoan" de nap tien ao vao vi (tinh nang demo).
+echo   - Chay stop-demo.bat ngay khi demo xong.
 echo ========================================================
 echo.
 pause

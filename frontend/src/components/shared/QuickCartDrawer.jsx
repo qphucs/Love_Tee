@@ -50,7 +50,9 @@ export default function QuickCartDrawer() {
   if (!isDrawerOpen) return null;
 
   const items = cart?.items || [];
-  const subtotal = items.reduce((acc, item) => acc + (Number(item.price) || 0) * (Number(item.quantity) || 0), 0);
+  // Subtotal computed by the server (only lines that can still be bought).
+  const subtotal = Number(cart?.subtotalAmount) || 0;
+  const hasUnavailableItems = Boolean(cart?.hasUnavailableItems);
   const isFreeShipping = subtotal >= FREE_SHIPPING_THRESHOLD;
   const neededForFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
   const freeShipPercent = Math.min(100, Math.round((subtotal / FREE_SHIPPING_THRESHOLD) * 100));
@@ -208,7 +210,10 @@ export default function QuickCartDrawer() {
               </div>
             ) : (
               items.map((item) => (
-                <div key={item.cartItemId} className="pt-3.5 first:pt-0 flex gap-3 group">
+                <div
+                  key={item.cartItemId}
+                  className={`pt-3.5 first:pt-0 flex gap-3 group ${item.available === false ? 'opacity-60' : ''}`}
+                >
                   <div className="w-20 h-24 rounded-xl overflow-hidden bg-gray-100 border border-gray-200/80 shrink-0 relative">
                     {item.imageUrl ? (
                       <img
@@ -251,17 +256,22 @@ export default function QuickCartDrawer() {
                             Màu: <strong className="text-gray-700 font-semibold">{item.color}</strong>
                           </span>
                         )}
-                        {item.clothingSize && (
+                        {item.size && (
                           <span className="inline-flex items-center gap-1">
-                            Size: <strong className="text-gray-700 font-semibold">{item.clothingSize}</strong>
+                            Size: <strong className="text-gray-700 font-semibold">{item.size}</strong>
                           </span>
                         )}
                       </div>
+                      {item.available === false && (
+                        <p className="text-[11px] font-semibold text-red-600 mt-0.5">
+                          {item.unavailableReason || 'Sản phẩm đã ngừng bán'}
+                        </p>
+                      )}
                     </div>
 
                     <div className="flex items-center justify-between mt-2 pt-2 border-t border-gray-50">
                       <span className="text-xs font-bold text-primary-600">
-                        {formatCurrency(item.price)}
+                        {formatCurrency(item.unitPrice)}
                       </span>
 
                       {/* Quantity Stepper */}
@@ -317,6 +327,12 @@ export default function QuickCartDrawer() {
                 </div>
               </div>
 
+              {hasUnavailableItems && (
+                <p className="text-[11px] text-red-600 bg-red-50 border border-red-100 rounded-lg px-2.5 py-1.5">
+                  Giỏ có sản phẩm không thể đặt. Vui lòng xoá hoặc giảm số lượng trước khi thanh toán.
+                </p>
+              )}
+
               <div className="grid grid-cols-2 gap-2.5 pt-1">
                 <Link
                   to="/cart"
@@ -328,7 +344,8 @@ export default function QuickCartDrawer() {
                 <button
                   type="button"
                   onClick={handleCheckout}
-                  className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-primary-600 to-rose-500 hover:from-primary-700 text-white text-xs font-bold shadow-sm transition-all flex items-center justify-center gap-1.5"
+                  disabled={hasUnavailableItems}
+                  className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-primary-600 to-rose-500 hover:from-primary-700 text-white text-xs font-bold shadow-sm transition-all flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Thanh toán ngay <ArrowRight size={14} />
                 </button>

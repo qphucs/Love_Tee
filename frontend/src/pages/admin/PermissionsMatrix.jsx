@@ -9,11 +9,12 @@ const PERMISSION_GROUPS = [
   {
     group: 'Bán hàng & Đơn hàng',
     permissions: [
-      { name: 'Mua hàng trực tuyến', customer: true, staff: true, admin: true, note: 'Khách hàng và admin có thể đặt hàng online' },
+      { name: 'Mua hàng trực tuyến', customer: true, staff: false, admin: true, note: 'Nhân viên mở trang mua sắm sẽ được chuyển về POS' },
       { name: 'Bán hàng tại quầy (POS)', customer: false, staff: true, admin: true, note: 'Yêu cầu mở ca làm việc của nhân viên' },
       { name: 'Xem lịch sử đơn hàng cá nhân', customer: true, staff: false, admin: true, note: 'Tra cứu trong mục Tài khoản' },
-      { name: 'Quản lý toàn bộ hóa đơn & trạng thái', customer: false, staff: true, admin: true, note: 'Nhân viên xem và cập nhật đơn tại quầy & online' },
-      { name: 'Hủy đơn hàng / Hoàn tiền', customer: false, staff: false, admin: true, note: 'Chỉ Quản trị viên được duyệt hoàn tiền' },
+      { name: 'Xử lý đơn online & hoá đơn POS', customer: false, staff: true, admin: true, note: 'Xác nhận, giao hàng, hoàn tất; nhân viên chỉ xem hoá đơn POS của cửa hàng mình' },
+      { name: 'Huỷ đơn hàng', customer: true, staff: true, admin: true, note: 'Khách tự huỷ đơn của mình khi còn chờ xác nhận / đã xác nhận' },
+      { name: 'Hoàn tiền', customer: false, staff: false, admin: true, note: 'Chỉ Quản trị viên được hoàn tiền đơn đã hoàn tất' },
     ],
   },
   {
@@ -23,7 +24,8 @@ const PERMISSION_GROUPS = [
       { name: 'Thêm mới / Chỉnh sửa sản phẩm', customer: false, staff: false, admin: true, note: 'Quản trị viên cấu hình biến thể, màu sắc, giá bán' },
       { name: 'Quản lý danh mục & phân cấp', customer: false, staff: false, admin: true, note: 'Tạo mã danh mục, hình ảnh minh họa' },
       { name: 'Kiểm tra tồn kho & Tra cứu', customer: false, staff: true, admin: true, note: 'Nhân viên tra cứu số lượng tồn khi bán' },
-      { name: 'Nhập kho, Kiểm kê, Hủy hàng hỏng', customer: false, staff: false, admin: true, note: 'Tạo phiếu nhập / kiểm kê / xuất hủy (Admin)' },
+      { name: 'Nhập kho & Kiểm kê', customer: false, staff: true, admin: true, note: 'Nhân viên lập phiếu tại cửa hàng của mình; admin ở mọi cửa hàng' },
+      { name: 'Xuất huỷ hàng hỏng', customer: false, staff: false, admin: true, note: 'Chỉ Quản trị viên được lập phiếu xuất huỷ' },
     ],
   },
   {
@@ -38,7 +40,7 @@ const PERMISSION_GROUPS = [
     group: 'Khách hàng & Tình yêu Love Day',
     permissions: [
       { name: 'Tạo hồ sơ cặp đôi & đếm ngày yêu', customer: true, staff: false, admin: true, note: 'Cặp đôi nhận voucher tự động theo các mốc' },
-      { name: 'Tra cứu thông tin khách hàng', customer: false, staff: true, admin: true, note: 'Nhân viên tra cứu theo tên/SĐT khi thanh toán POS' },
+      { name: 'Tìm, xem, tạo mới khách hàng', customer: false, staff: true, admin: true, note: 'Nhân viên chỉ sửa được tên và số điện thoại' },
       { name: 'Quản lý cột mốc Love Milestones', customer: false, staff: false, admin: true, note: 'Cấu hình ngày kỷ niệm & voucher thưởng' },
       { name: 'Khóa / Mở khóa tài khoản khách hàng', customer: false, staff: false, admin: true, note: 'Admin quản lý trạng thái tài khoản' },
     ],
@@ -46,7 +48,7 @@ const PERMISSION_GROUPS = [
   {
     group: 'Tài chính & Ví LoveTee',
     permissions: [
-      { name: 'Nạp tiền vào Ví LoveTee & Thanh toán', customer: true, staff: false, admin: true, note: 'Tự động duyệt qua SePay VietQR hoặc admin duyệt' },
+      { name: 'Nạp tiền vào Ví LoveTee & Thanh toán', customer: true, staff: false, admin: true, note: 'Chuyển khoản theo lệnh nạp, ghi nhận qua webhook (SePay chưa tích hợp)' },
       { name: 'Tạo yêu cầu rút tiền về tài khoản ngân hàng', customer: true, staff: false, admin: true, note: 'Áp dụng cho số dư ví hợp lệ' },
       { name: 'Duyệt giao dịch nạp / rút & đối soát', customer: false, staff: false, admin: true, note: 'Admin duyệt lệnh rút và kiểm tra webhook' },
     ],
@@ -54,10 +56,10 @@ const PERMISSION_GROUPS = [
   {
     group: 'Quản trị nhân sự & Hệ thống',
     permissions: [
-      { name: 'Tạo tài khoản & hồ sơ nhân viên', customer: false, staff: false, admin: true, note: 'Gán chức danh: Thu ngân, Kho, Quản lý ca' },
+      { name: 'Tạo tài khoản & hồ sơ nhân viên', customer: false, staff: false, admin: true, note: 'Mỗi nhân viên thuộc đúng một cửa hàng' },
       { name: 'Khóa / Đặt lại mật khẩu nhân viên', customer: false, staff: false, admin: true, note: 'Admin quản lý quyền truy cập của đội ngũ' },
       { name: 'Cài đặt cửa hàng, Logo, Thông tin liên hệ', customer: false, staff: false, admin: true, note: 'Định cấu hình hóa đơn và tài khoản nhận tiền' },
-      { name: 'Xem tài liệu kỹ thuật & API Swagger', customer: false, staff: false, admin: true, note: 'Đặc quyền phát triển và kiểm thử hệ thống' },
+      { name: 'Xem tài liệu API', customer: false, staff: false, admin: true, note: 'Trang "Tài liệu API" trong khu quản trị' },
     ],
   },
 ];
@@ -76,7 +78,7 @@ const ROLES_INFO = [
     name: 'Nhân viên cửa hàng',
     badge: 'bg-blue-100 text-blue-800 border-blue-200',
     icon: UserCheck,
-    desc: 'Đội ngũ trực quầy bán lẻ: mở/đóng ca bán hàng POS, in hóa đơn, tra cứu tồn kho và thông tin khách hàng tại cửa hàng.',
+    desc: 'Đội ngũ trực quầy bán lẻ: mở/đóng ca bán hàng POS, xử lý đơn online, nhập kho / kiểm kê và quản lý khách hàng tại cửa hàng của mình.',
     count: 'Nhân sự bán lẻ',
   },
   {
