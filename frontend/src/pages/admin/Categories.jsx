@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Edit, Eye, Power, FolderTree, ImageOff, Loader2 } from 'lucide-react';
+import { Plus, Edit, Eye, Power, FolderTree, FolderPlus, CornerDownRight, ImageOff, Loader2 } from 'lucide-react';
 import { adminCategoryApi, adminProductApi } from '../../services/adminApi';
 import { assetUrl } from '../../services/apiClient';
 import StatusBadge from '../../components/admin/StatusBadge';
@@ -19,6 +19,7 @@ import SearchBox from '../../components/shared/SearchBox';
 import Highlight from '../../components/shared/Highlight';
 import NoResults from '../../components/shared/NoResults';
 import { slugify } from '../../utils/searchText';
+import { toCategoryTree } from '../../utils/categoryTree';
 import formatCurrency from '../../utils/formatCurrency';
 import { formatDateTime } from '../../utils/formatDate';
 
@@ -31,22 +32,6 @@ const Thumb = ({ url, name, size = 'w-10 h-10' }) => (
     {url ? <img src={assetUrl(url)} alt={name} className="w-full h-full object-cover" /> : <ImageOff className="w-4 h-4 text-gray-300" />}
   </div>
 );
-
-/** Ids of the category and every category below it (they cannot become its parent: no loop). */
-const descendantsOf = (categoryId, options) => {
-  const result = new Set([categoryId]);
-  let added = true;
-  while (added) {
-    added = false;
-    options.forEach((option) => {
-      if (option.parentId && result.has(option.parentId) && !result.has(option.categoryId)) {
-        result.add(option.categoryId);
-        added = true;
-      }
-    });
-  }
-  return result;
-};
 
 /** Products of a category (and its sub-categories), paged on the server. */
 const CategoryProducts = ({ categoryId }) => {
@@ -129,11 +114,12 @@ const Categories = () => {
     }
   };
 
-  const openForm = (category) => {
+  /** category: the one to edit, or null to add; parentId: parent chosen up front ("Thêm danh mục con"). */
+  const openForm = (category, parentId = null) => {
     setFormErrors({});
     const form = category
       ? { categoryName: category.categoryName, slug: category.slug, parentId: category.parentId ? String(category.parentId) : '', imageUrl: category.imageUrl || '' }
-      : { ...EMPTY_FORM };
+      : { ...EMPTY_FORM, parentId: parentId ? String(parentId) : '' };
     setEditing({ category, form, initial: form });
   };
 
@@ -216,11 +202,18 @@ const Categories = () => {
     if (detail?.category?.categoryId === category.categoryId) openDetail(category.categoryId);
   };
 
-  const parentOptions = useMemo(() => {
-    if (!editing?.category) return options;
-    const excluded = descendantsOf(editing.category.categoryId, options);
-    return options.filter((option) => !excluded.has(option.categoryId));
-  }, [editing, options]);
+  // Two levels only: a parent is a top-level category (not the edited one itself).
+  const topLevel = useMemo(() => toCategoryTree(options).filter((option) => !option.depth), [options]);
+  const parentOptions = useMemo(
+    () => topLevel.filter((option) => option.categoryId !== editing?.category?.categoryId),
+    [topLevel, editing],
+  );
+  // A category with sub-categories stays at the top level (backend rule); same count source as the table.
+  const editedChildCount = editing?.category
+    ? options.filter((option) => option.parentId === editing.category.categoryId).length
+    : 0;
+  // An active (or new) category cannot be put under a parent that is off.
+  const parentMustBeActive = !editing?.category || editing.category.isActive;
 
   const items = result?.items || [];
 
@@ -243,7 +236,7 @@ const Categories = () => {
           <select value={params.parentId} onChange={(event) => setParams({ parentId: event.target.value })} className={selectClass} aria-label="Lọc theo danh mục cha">
             <option value="">Mọi danh mục cha</option>
             <option value="0">Danh mục cấp cao nhất</option>
-            {options.filter((option) => options.some((child) => child.parentId === option.categoryId)).map((option) => (
+            {topLevel.map((option) => (
               <option key={option.categoryId} value={option.categoryId}>Con của {option.categoryName}</option>
             ))}
           </select>
@@ -278,12 +271,17 @@ const Categories = () => {
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {items.map((category) => (
-                  <tr key={category.categoryId} className="hover:bg-gray-50">
+                  <tr key={category.categoryId} className={`hover:bg-gray-50 ${category.parentId ? 'bg-gray-50/40' : ''}`}>
                     <td className="px-4 py-3"><Thumb url={category.imageUrl} name={category.categoryName} /></td>
                     <td className="px-4 py-3 font-mono text-xs text-gray-700"><Highlight text={category.categoryCode} keyword={keyword} /></td>
                     <td className="px-4 py-3">
-                      <button type="button" onClick={() => openDetail(category.categoryId)} className="font-medium text-gray-900 hover:text-primary-600 text-left"><Highlight text={category.categoryName} keyword={keyword} /></button>
-                      <p className="text-xs text-gray-400"><Highlight text={category.slug} keyword={keyword} /></p>
+                      <div className={`flex items-start gap-1.5 ${category.parentId ? 'pl-5' : ''}`}>
+                        {category.parentId && <CornerDownRight className="w-4 h-4 text-gray-300 mt-0.5 shrink-0" aria-hidden="true" />}
+                        <div>
+                          <button type="button" onClick={() => openDetail(category.categoryId)} className="font-medium text-gray-900 hover:text-primary-600 text-left"><Highlight text={category.categoryName} keyword={keyword} /></button>
+                          <p className="text-xs text-gray-400"><Highlight text={category.slug} keyword={keyword} /></p>
+                        </div>
+                      </div>
                     </td>
                     <td className="px-4 py-3 text-gray-600">{category.parentName || '—'}</td>
                     <td className="px-4 py-3 text-right font-medium text-gray-900">{category.activeProductCount ?? 0}<span className="text-xs text-gray-400"> / {category.productCount ?? 0}</span></td>
@@ -293,6 +291,14 @@ const Categories = () => {
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-1 text-gray-400">
                         <button type="button" onClick={() => openDetail(category.categoryId)} className="p-1.5 hover:text-primary-600" title="Xem chi tiết" aria-label={`Xem ${category.categoryName}`}><Eye className="w-4 h-4" /></button>
+                        {!category.parentId && (
+                          <button type="button" onClick={() => openForm(null, category.categoryId)} disabled={!category.isActive}
+                            className="p-1.5 hover:text-primary-600 disabled:opacity-30 disabled:hover:text-gray-400"
+                            title={category.isActive ? 'Thêm danh mục con' : 'Bật danh mục trước khi thêm danh mục con'}
+                            aria-label={`Thêm danh mục con cho ${category.categoryName}`}>
+                            <FolderPlus className="w-4 h-4" />
+                          </button>
+                        )}
                         <button type="button" onClick={() => openForm(category)} className="p-1.5 hover:text-primary-600" title="Sửa" aria-label={`Sửa ${category.categoryName}`}><Edit className="w-4 h-4" /></button>
                         <button type="button" onClick={() => toggleCategory(category)}
                           className={`p-1.5 ${category.isActive ? 'hover:text-red-600' : 'hover:text-green-600'}`}
@@ -314,7 +320,7 @@ const Categories = () => {
       </div>
 
       <Modal open={Boolean(editing)} size="md" onClose={closeForm} closeDisabled={saving}
-        title={editing?.category ? `Sửa danh mục ${editing.category.categoryCode}` : 'Thêm danh mục'}
+        title={editing?.category ? `Sửa danh mục ${editing.category.categoryCode}` : editing?.initial.parentId ? 'Thêm danh mục con' : 'Thêm danh mục'}
         footer={(
           <>
             <button type="button" onClick={closeForm} disabled={saving} className="px-4 py-2 rounded-xl border border-gray-200 text-sm text-gray-600">Hủy</button>
@@ -344,13 +350,21 @@ const Categories = () => {
             </label>
             <label className="block">
               <span className="font-medium text-gray-700">Danh mục cha</span>
-              <select value={editing.form.parentId} onChange={(event) => updateForm('parentId', event.target.value)} className={`${inputClass} mt-1`}>
+              <select value={editing.form.parentId} onChange={(event) => updateForm('parentId', event.target.value)}
+                disabled={editedChildCount > 0} className={`${inputClass} mt-1 disabled:opacity-60`}>
                 <option value="">-- Không có (cấp cao nhất) --</option>
                 {parentOptions.map((option) => (
-                  <option key={option.categoryId} value={option.categoryId}>{option.categoryCode} · {option.categoryName}{option.isActive ? '' : ' (ngừng)'}</option>
+                  <option key={option.categoryId} value={option.categoryId}
+                    disabled={parentMustBeActive && !option.isActive && String(option.categoryId) !== editing.form.parentId}>
+                    {option.categoryCode} · {option.categoryName}{option.isActive ? '' : ' (ngừng)'}
+                  </option>
                 ))}
               </select>
-              {editing.category && <span className="text-xs text-gray-400">Không chọn được chính nó hoặc danh mục con của nó.</span>}
+              <span className="text-xs text-gray-400">
+                {editedChildCount > 0
+                  ? `Danh mục đang có ${editedChildCount} danh mục con nên luôn ở cấp cao nhất.`
+                  : 'Danh mục có 2 cấp: chỉ chọn được danh mục cấp cao nhất làm danh mục cha.'}
+              </span>
             </label>
             <ImageUploadField value={editing.form.imageUrl} onChange={(url) => updateForm('imageUrl', url)} folder="categories"
               label="Ảnh danh mục" required={!editing.category} error={formErrors.imageUrl} />
@@ -362,9 +376,16 @@ const Categories = () => {
         title={detail?.category ? `${detail.category.categoryCode} · ${detail.category.categoryName}` : 'Danh mục'}
         badge={detail?.category && <StatusBadge active={detail.category.isActive} activeText="Đang hoạt động" inactiveText="Ngừng" />}
         actions={detail?.category && (
-          <button type="button" onClick={() => openForm(detail.category)} className="px-3 py-1.5 rounded-lg border border-gray-200 text-sm hover:bg-gray-50 inline-flex items-center gap-1">
-            <Edit className="w-4 h-4" /> Sửa
-          </button>
+          <div className="flex gap-2">
+            {!detail.category.parentId && detail.category.isActive && (
+              <button type="button" onClick={() => openForm(null, detail.category.categoryId)} className="px-3 py-1.5 rounded-lg border border-gray-200 text-sm hover:bg-gray-50 inline-flex items-center gap-1">
+                <FolderPlus className="w-4 h-4" /> Thêm danh mục con
+              </button>
+            )}
+            <button type="button" onClick={() => openForm(detail.category)} className="px-3 py-1.5 rounded-lg border border-gray-200 text-sm hover:bg-gray-50 inline-flex items-center gap-1">
+              <Edit className="w-4 h-4" /> Sửa
+            </button>
+          </div>
         )}>
         {detail?.loading ? <Loading text="Đang tải danh mục..." /> : detail?.category && (
           <>

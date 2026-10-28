@@ -26,10 +26,11 @@ public class AdminCategoryController {
 
     /**
      * keyword: code, name or slug; status: active | inactive; parentId: 0 = top level;
-     * sort: code | name | createdAt with ,asc / ,desc. Paging: page (zero-based), size.
+     * sort: code | name | createdAt with ,asc / ,desc; empty or tree = each parent followed by its sub-categories.
+     * Paging: page (zero-based), size.
      */
     @Operation(summary = "Danh sách danh mục",
-            description = "keyword: mã, tên, slug; status: active | inactive; parentId: 0 = danh mục gốc; sort: code | name | createdAt.")
+            description = "keyword: mã, tên, slug; status: active | inactive; parentId: 0 = danh mục gốc; sort: tree (mặc định: cha rồi tới con) | code | name | createdAt.")
     @GetMapping
     public ApiResponse<PageResponse<CategoryResponse>> getCategories(
             @RequestParam(required = false) String keyword,

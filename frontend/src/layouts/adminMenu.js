@@ -1,13 +1,13 @@
 import {
   LayoutDashboard, ShoppingBag, Paintbrush, Users, UserCheck, Boxes, Store,
-  PackageSearch, FolderTree, Tags, Settings, CalendarHeart, ReceiptText, BookOpen, Wallet,
+  Package, PackageSearch, FolderTree, Tags, Settings, CalendarHeart, ReceiptText, BookOpen, Wallet,
   ShieldCheck, Bell, Sparkles,
 } from 'lucide-react';
 
 /**
  * Admin menu grouped into 5 distinct operational domains:
  * 1. Nhân viên (Staff & Counter POS)
- * 2. Quản lý (Orders, Merchandising, Catalog & Custom Studio)
+ * 2. Quản lý (Orders, "Quản lý sản phẩm" = products / categories / stock, Custom Studio)
  * 3. Khách hàng (Customers, Wallet, Vouchers & Milestones)
  * 4. Phân quyền (RBAC Roles & Access Control)
  * 5. Hệ thống (System Settings, Notifications, API Docs & UI Kit)
@@ -27,9 +27,17 @@ export const ADMIN_MENU_GROUPS = [
     items: [
       { name: 'Tổng quan', path: '/admin', icon: LayoutDashboard, end: true },
       { name: 'Đơn hàng', path: '/admin/invoices', icon: ShoppingBag },
-      { name: 'Sản phẩm', path: '/admin/products', icon: PackageSearch },
-      { name: 'Danh mục', path: '/admin/categories', icon: FolderTree },
-      { name: 'Kho hàng', path: '/admin/inventory', icon: Boxes },
+      {
+        name: 'Quản lý sản phẩm',
+        id: 'catalog',
+        icon: Package,
+        // a parent opening a drop-down: no page of its own
+        children: [
+          { name: 'Sản phẩm', path: '/admin/products', icon: PackageSearch },
+          { name: 'Danh mục', path: '/admin/categories', icon: FolderTree },
+          { name: 'Kho hàng', path: '/admin/inventory', icon: Boxes },
+        ],
+      },
       { name: 'Yêu cầu Custom', path: '/admin/custom', icon: Paintbrush, end: true },
       { name: 'Bảng phí custom', path: '/admin/custom/fee-rules', icon: ReceiptText, sub: true },
     ],
@@ -63,8 +71,8 @@ export const ADMIN_MENU_GROUPS = [
   },
 ];
 
-// Flat menu exported for backward compatibility with existing components
-export const ADMIN_MENU = ADMIN_MENU_GROUPS.flatMap((g) => g.items);
+// Flat list of the pages (drop-down children included), used for the page title
+export const ADMIN_MENU = ADMIN_MENU_GROUPS.flatMap((g) => g.items.flatMap((item) => item.children || [item]));
 
 // Pages reachable from the header rather than the main navigation
 const EXTRA_TITLES = {

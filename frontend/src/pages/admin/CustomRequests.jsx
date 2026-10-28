@@ -7,7 +7,7 @@ import useCustomRequest from '../../hooks/useCustomRequest';
 import CustomShirtPreview from '../../components/custom/CustomShirtPreview';
 import CustomStatusBadge from '../../components/custom/CustomStatusBadge';
 import { toPreviewItem } from '../../components/custom/previewItem';
-import AdminPagination from '../../components/admin/AdminPagination';
+import Pagination from '../../components/shared/Pagination';
 import SearchBox from '../../components/shared/SearchBox';
 import Highlight from '../../components/shared/Highlight';
 import NoResults from '../../components/shared/NoResults';
@@ -68,7 +68,7 @@ const CustomRequests = () => {
       status: statusesOf(listTab), keyword: listKeyword, fromDate: from, toDate: to, queue: listQueue, page, size,
     }, options),
   });
-  const { params, setParams, setPage, result: list, loading: listLoading, error: listError, keyword, reload: reloadList } = requestList;
+  const { params, setParams, setPage, setSize, result: list, loading: listLoading, error: listError, keyword, reload: reloadList } = requestList;
   const { tab, queue, from: fromDate, to: toDate } = params;
   const toast = useToast();
   const confirm = useConfirm();
@@ -281,8 +281,8 @@ const CustomRequests = () => {
             </ul>
           )}
           {list && (
-            <AdminPagination page={list.page} pageSize={list.size} totalItems={list.totalItems} totalPages={list.totalPages}
-              onPageChange={setPage} itemLabel="yêu cầu" />
+            <Pagination page={list.page} size={list.size} totalItems={list.totalItems} totalPages={list.totalPages}
+              onPageChange={setPage} onSizeChange={setSize} />
           )}
         </section>
 

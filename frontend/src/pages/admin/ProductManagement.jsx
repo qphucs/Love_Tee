@@ -15,6 +15,7 @@ import useProductStatusChange from '../../hooks/useProductStatusChange';
 import SearchBox from '../../components/shared/SearchBox';
 import Highlight from '../../components/shared/Highlight';
 import NoResults from '../../components/shared/NoResults';
+import { toCategoryTree, categoryOptionLabel } from '../../utils/categoryTree';
 
 const selectClass = 'bg-white border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-200';
 
@@ -77,8 +78,8 @@ const ProductManagement = () => {
           <div className="flex flex-wrap gap-2">
             <select value={params.categoryId} onChange={(event) => setParams({ categoryId: event.target.value })} className={selectClass} aria-label="Lọc theo danh mục">
               <option value="">Tất cả danh mục</option>
-              {categories.map((category) => (
-                <option key={category.categoryId} value={category.categoryId}>{category.categoryName}{category.isActive ? '' : ' (ngừng)'}</option>
+              {toCategoryTree(categories).map((category) => (
+                <option key={category.categoryId} value={category.categoryId}>{categoryOptionLabel(category)}{category.isActive ? '' : ' (ngừng)'}</option>
               ))}
             </select>
             <select value={params.status} onChange={(event) => setParams({ status: event.target.value })} className={selectClass} aria-label="Lọc theo trạng thái">

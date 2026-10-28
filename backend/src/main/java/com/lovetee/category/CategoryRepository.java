@@ -15,6 +15,8 @@ public interface CategoryRepository extends JpaRepository<Category, Integer>, Jp
 
     long countByParentIdAndIsActiveTrue(Integer parentId);
 
+    long countByParentId(Integer parentId);
+
     boolean existsBySlug(String slug);
 
     boolean existsBySlugAndCategoryIdNot(String slug, Integer categoryId);

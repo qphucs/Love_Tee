@@ -19,6 +19,7 @@ const pageItems = (page, totalPages) => {
 /**
  * Footer of every server-paged list. page is zero-based (backend shape { page, size, totalItems, totalPages }).
  * "Hiển thị 11–20 / 235", Trước / Sau, page numbers with "…", rows per page 10 / 20 / 50 when onSizeChange is given.
+ * The page buttons are always shown (one page: "1" with Trước / Sau disabled) so every list looks the same.
  */
 const Pagination = ({ page = 0, size = 10, totalItems = 0, totalPages = 0, onPageChange, onSizeChange, sizes = PAGE_SIZES, className = '' }) => {
   if (!totalItems) return null;
@@ -26,6 +27,7 @@ const Pagination = ({ page = 0, size = 10, totalItems = 0, totalPages = 0, onPag
   const to = Math.min((page + 1) * size, totalItems);
   // a page past the end (old link, rows removed meanwhile): say so and offer the last page
   const pastEnd = page >= totalPages;
+  const pageCount = Math.max(totalPages, 1);
   const button = 'min-w-8 h-8 px-2 rounded-lg text-sm inline-flex items-center justify-center';
 
   return (
@@ -51,26 +53,24 @@ const Pagination = ({ page = 0, size = 10, totalItems = 0, totalPages = 0, onPag
           </label>
         )}
       </div>
-      {totalPages > 1 && (
-        <nav className="flex items-center gap-1" aria-label="Phân trang">
-          <button type="button" disabled={page === 0} onClick={() => onPageChange(page - 1)}
-            className={`${button} border border-gray-200 hover:bg-gray-50 disabled:opacity-40`} aria-label="Trang trước">
-            <ChevronLeft className="w-4 h-4" /><span className="hidden sm:inline ml-0.5">Trước</span>
+      <nav className="flex items-center gap-1" aria-label="Phân trang">
+        <button type="button" disabled={page === 0} onClick={() => onPageChange(page - 1)}
+          className={`${button} border border-gray-200 hover:bg-gray-50 disabled:opacity-40 disabled:hover:bg-transparent`} aria-label="Trang trước">
+          <ChevronLeft className="w-4 h-4" /><span className="hidden sm:inline ml-0.5">Trước</span>
+        </button>
+        {pageItems(page, pageCount).map((item) => (typeof item === 'string' ? (
+          <span key={item} className="px-1 text-gray-400">…</span>
+        ) : (
+          <button key={item} type="button" onClick={() => onPageChange(item)} aria-current={item === page ? 'page' : undefined}
+            className={`${button} ${item === page ? 'bg-primary-50 text-primary-600 font-semibold' : 'hover:bg-gray-50 text-gray-600'}`}>
+            {item + 1}
           </button>
-          {pageItems(page, totalPages).map((item) => (typeof item === 'string' ? (
-            <span key={item} className="px-1 text-gray-400">…</span>
-          ) : (
-            <button key={item} type="button" onClick={() => onPageChange(item)} aria-current={item === page ? 'page' : undefined}
-              className={`${button} ${item === page ? 'bg-primary-50 text-primary-600 font-semibold' : 'hover:bg-gray-50 text-gray-600'}`}>
-              {item + 1}
-            </button>
-          )))}
-          <button type="button" disabled={page >= totalPages - 1} onClick={() => onPageChange(page + 1)}
-            className={`${button} border border-gray-200 hover:bg-gray-50 disabled:opacity-40`} aria-label="Trang sau">
-            <span className="hidden sm:inline mr-0.5">Sau</span><ChevronRight className="w-4 h-4" />
-          </button>
-        </nav>
-      )}
+        )))}
+        <button type="button" disabled={page >= pageCount - 1} onClick={() => onPageChange(page + 1)}
+          className={`${button} border border-gray-200 hover:bg-gray-50 disabled:opacity-40 disabled:hover:bg-transparent`} aria-label="Trang sau">
+          <span className="hidden sm:inline mr-0.5">Sau</span><ChevronRight className="w-4 h-4" />
+        </button>
+      </nav>
     </div>
   );
 };

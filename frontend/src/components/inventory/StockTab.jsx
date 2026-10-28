@@ -10,6 +10,7 @@ import useListQuery from '../../hooks/useListQuery';
 import SearchBox from '../shared/SearchBox';
 import Highlight from '../shared/Highlight';
 import NoResults from '../shared/NoResults';
+import { toCategoryTree, categoryOptionLabel } from '../../utils/categoryTree';
 
 const FILTERS = [
   { key: 'all', label: 'Tất cả', count: 'total' },
@@ -66,7 +67,7 @@ const StockTab = ({ isAdmin, reloadKey, onNewDocument, onHistory }) => {
         <select value={params.categoryId} onChange={(event) => setParams({ categoryId: event.target.value })} aria-label="Lọc theo danh mục"
           className="px-3 py-2 border border-gray-200 rounded-xl bg-white text-sm">
           <option value="">Mọi danh mục</option>
-          {categories.map((category) => <option key={category.categoryId} value={category.categoryId}>{category.categoryName}</option>)}
+          {toCategoryTree(categories).map((category) => <option key={category.categoryId} value={category.categoryId}>{categoryOptionLabel(category)}</option>)}
         </select>
         <SearchBox {...stockList.search} className="flex-1" placeholder="Tìm theo mã SP, SKU, tên, mã vạch…" ariaLabel="Tìm sản phẩm trong kho" />
       </div>

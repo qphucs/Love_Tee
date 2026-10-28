@@ -70,6 +70,46 @@ class AdminCategoryServiceTest {
     }
 
     @Test
+    void onlyATopLevelCategoryCanBeAParent() {
+        Category other = Category.builder().categoryId(3).categoryName("Hoodie").slug("hoodie").isActive(true).build();
+        when(repository.findById(3)).thenReturn(Optional.of(other));
+        CategoryUpsertRequest request = new CategoryUpsertRequest();
+        request.setCategoryName("Hoodie");
+        request.setParentId(2);
+
+        assertThatThrownBy(() -> service.updateCategory(3, request))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("cấp cao nhất");
+        assertThat(other.getParentId()).isNull();
+    }
+
+    @Test
+    void aCategoryWithSubCategoriesStaysAtTheTop() {
+        Category other = Category.builder().categoryId(3).categoryName("Hoodie").slug("hoodie").isActive(true).build();
+        when(repository.findById(3)).thenReturn(Optional.of(other));
+        when(repository.countByParentId(1)).thenReturn(1L);
+        CategoryUpsertRequest request = new CategoryUpsertRequest();
+        request.setCategoryName("Áo đôi");
+        request.setParentId(3);
+
+        assertThatThrownBy(() -> service.updateCategory(1, request))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("1 danh mục con");
+        assertThat(parent.getParentId()).isNull();
+    }
+
+    @Test
+    void aTopLevelCategoryWithoutChildrenCanMoveUnderAnother() {
+        Category other = Category.builder().categoryId(3).categoryName("Hoodie").slug("hoodie").isActive(true).build();
+        when(repository.findById(3)).thenReturn(Optional.of(other));
+        when(repository.findAll()).thenReturn(List.of(parent, child, other));
+        CategoryUpsertRequest request = new CategoryUpsertRequest();
+        request.setCategoryName("Hoodie");
+        request.setParentId(1);
+
+        service.updateCategory(3, request);
+        assertThat(other.getParentId()).isEqualTo(1);
+    }
+
+    @Test
     void aNewCategoryNeedsAnImage() {
         CategoryUpsertRequest request = new CategoryUpsertRequest();
         request.setCategoryName("Quà tặng");

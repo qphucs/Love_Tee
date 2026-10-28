@@ -5,6 +5,8 @@ import useConfirm from '../../../hooks/useConfirm';
 import useToast from '../../../hooks/useToast';
 import Loading from '../../../components/shared/Loading';
 import ErrorState from '../../../components/shared/ErrorState';
+import Pagination from '../../../components/shared/Pagination';
+import useClientPaging from '../../../hooks/useClientPaging';
 import { formatDateTime } from '../../../utils/formatDate';
 
 const Member = ({ member }) => member && (
@@ -18,6 +20,7 @@ const GiftsTab = ({ canEdit }) => {
   const [error, setError] = useState(null);
   const confirm = useConfirm();
   const toast = useToast();
+  const { pageItems, pagination } = useClientPaging(gifts);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -56,7 +59,7 @@ const GiftsTab = ({ canEdit }) => {
         <p className="text-center text-sm text-gray-500 py-16 bg-white rounded-2xl border border-gray-100">Không có quà nào đang chờ trao.</p>
       ) : (
         <ul className="space-y-3">
-          {gifts.map((gift) => (
+          {pageItems.map((gift) => (
             <li key={gift.rewardId} className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col sm:flex-row sm:items-center gap-3">
               <span className="w-11 h-11 shrink-0 rounded-xl bg-pinky-50 text-primary-600 flex items-center justify-center"><Gift className="w-5 h-5" /></span>
               <div className="flex-1 min-w-0">
@@ -76,6 +79,7 @@ const GiftsTab = ({ canEdit }) => {
           ))}
         </ul>
       )}
+      <Pagination {...pagination} className="mt-3 bg-white rounded-2xl border border-gray-100" />
     </>
   );
 };

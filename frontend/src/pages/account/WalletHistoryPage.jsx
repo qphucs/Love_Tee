@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowDownLeft, ArrowUpRight, ChevronRight, History } from 'lucide-react';
-import { Button, Card, EmptyState, Input, Pagination, Select, Skeleton, Tabs } from '../../components/ui';
+import { Button, Card, EmptyState, Input, PAGE_SIZES, Pagination, Select, Skeleton, Tabs } from '../../components/ui';
 import ErrorState from '../../components/shared/ErrorState';
 import { TopupBadge, TransactionRow, WithdrawalBadge } from '../../components/wallet/walletUi';
 import { TRANSACTION_TYPES } from '../../components/wallet/walletConstants';
@@ -17,19 +17,21 @@ const TABS = [
   { id: 'withdrawals', label: 'Yêu cầu rút' },
 ];
 
-/** One paged list: loads `fetchPage(page)` and renders rows; reload() after an action. */
+/** One paged list: loads `fetchPage(page, size)` and renders rows; reload() after an action. */
 const usePaged = (fetchPage) => {
   const [page, setPage] = useState(0);
+  const [size, setSizeState] = useState(PAGE_SIZES[0]);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
   const reload = useCallback(() => {
     setError(null);
-    fetchPage(page).then(setResult).catch(setError);
-  }, [fetchPage, page]);
+    fetchPage(page, size).then(setResult).catch(setError);
+  }, [fetchPage, page, size]);
   useEffect(() => {
     reload();
   }, [reload]);
-  return { page, setPage, result, error, reload };
+  const setSize = useCallback((value) => { setSizeState(value); setPage(0); }, []);
+  return { page, setPage, setSize, result, error, reload };
 };
 
 const ListSkeleton = () => <div className="space-y-3 p-4">{[0, 1, 2, 3].map((key) => <Skeleton key={key} height="44px" />)}</div>;
@@ -38,8 +40,8 @@ const TransactionsTab = () => {
   const [type, setType] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const fetchPage = useCallback((page) => walletApi.transactions({ type, from, to, page, size: 10 }), [type, from, to]);
-  const { setPage, result, error, reload } = usePaged(fetchPage);
+  const fetchPage = useCallback((page, size) => walletApi.transactions({ type, from, to, page, size }), [type, from, to]);
+  const { setPage, setSize, result, error, reload } = usePaged(fetchPage);
   const filter = (setter) => (event) => { setter(event.target.value); setPage(0); };
 
   return (
@@ -60,14 +62,14 @@ const TransactionsTab = () => {
               {result.items.map((transaction) => <TransactionRow key={transaction.transactionId} transaction={transaction} />)}
             </ul>
           )}
-      {result && <Pagination page={result.page} size={result.size} totalItems={result.totalItems} totalPages={result.totalPages} onPageChange={setPage} />}
+      {result && <Pagination page={result.page} size={result.size} totalItems={result.totalItems} totalPages={result.totalPages} onPageChange={setPage} onSizeChange={setSize} />}
     </>
   );
 };
 
 const TopupsTab = () => {
-  const fetchPage = useCallback((page) => walletApi.topups({ page, size: 10 }), []);
-  const { setPage, result, error, reload } = usePaged(fetchPage);
+  const fetchPage = useCallback((page, size) => walletApi.topups({ page, size }), []);
+  const { setPage, setSize, result, error, reload } = usePaged(fetchPage);
   if (error) return <div className="p-4"><ErrorState title="Không tải được lệnh nạp" message={error.message} onRetry={reload} /></div>;
   if (!result) return <ListSkeleton />;
   if (result.items.length === 0) {
@@ -90,7 +92,7 @@ const TopupsTab = () => {
           </li>
         ))}
       </ul>
-      <Pagination page={result.page} size={result.size} totalItems={result.totalItems} totalPages={result.totalPages} onPageChange={setPage} />
+      <Pagination page={result.page} size={result.size} totalItems={result.totalItems} totalPages={result.totalPages} onPageChange={setPage} onSizeChange={setSize} />
     </>
   );
 };
@@ -98,8 +100,8 @@ const TopupsTab = () => {
 const WithdrawalsTab = () => {
   const confirm = useConfirm();
   const toast = useToast();
-  const fetchPage = useCallback((page) => walletApi.withdrawals({ page, size: 10 }), []);
-  const { setPage, result, error, reload } = usePaged(fetchPage);
+  const fetchPage = useCallback((page, size) => walletApi.withdrawals({ page, size }), []);
+  const { setPage, setSize, result, error, reload } = usePaged(fetchPage);
   if (error) return <div className="p-4"><ErrorState title="Không tải được yêu cầu rút" message={error.message} onRetry={reload} /></div>;
   if (!result) return <ListSkeleton />;
   if (result.items.length === 0) {
@@ -139,7 +141,7 @@ const WithdrawalsTab = () => {
           </li>
         ))}
       </ul>
-      <Pagination page={result.page} size={result.size} totalItems={result.totalItems} totalPages={result.totalPages} onPageChange={setPage} />
+      <Pagination page={result.page} size={result.size} totalItems={result.totalItems} totalPages={result.totalPages} onPageChange={setPage} onSizeChange={setSize} />
     </>
   );
 };

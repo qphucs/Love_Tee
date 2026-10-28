@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Filter, LayoutGrid, List, X, PackageSearch, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Filter, LayoutGrid, List, X, PackageSearch } from 'lucide-react';
 import ProductCard from '../components/ui/ProductCard';
 import { MoneyInput } from '../components/ui/NumberInput';
 import { formatNumber } from '../utils/numberFormat';
 import Loading from '../components/shared/Loading';
 import ErrorState from '../components/shared/ErrorState';
 import EmptyState from '../components/shared/EmptyState';
+import Pagination from '../components/shared/Pagination';
 import { getCategories, getProducts, PRODUCT_SORTS } from '../services/productApi';
+import { toCategoryTree } from '../utils/categoryTree';
 
-const PAGE_SIZE = 12;
+/** Products per page of the grid (?perPage=24); multiples of the 2 / 3 / 4 columns. */
+const PAGE_SIZES = [12, 24, 48];
 const SIZE_OPTIONS = ['S', 'M', 'L', 'XL', 'XXL', 'Free'];
 // values of API v2 (sort=field,direction); createdAt,desc is the default
 const SORT_OPTIONS = [
@@ -20,7 +23,7 @@ const SORT_OPTIONS = [
 ];
 const DEFAULT_SORT = SORT_OPTIONS[0].value;
 // Filters kept in the URL so links like /products?keyword=hoodie work and survive reloads.
-const FILTER_KEYS = ['keyword', 'categoryId', 'size', 'minPrice', 'maxPrice', 'allowCustomization', 'sort', 'page'];
+const FILTER_KEYS = ['keyword', 'categoryId', 'size', 'minPrice', 'maxPrice', 'allowCustomization', 'sort', 'page', 'perPage'];
 
 const ProductList = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -38,6 +41,7 @@ const ProductList = () => {
 
   const filters = Object.fromEntries(FILTER_KEYS.map((key) => [key, searchParams.get(key) || '']));
   const page = Number(filters.page) || 0;
+  const perPage = PAGE_SIZES.includes(Number(filters.perPage)) ? Number(filters.perPage) : PAGE_SIZES[0];
   const queryKey = searchParams.toString();
 
   const updateFilters = (changes, { resetPage = true } = {}) => {
@@ -65,7 +69,7 @@ const ProductList = () => {
         // an old link (?sort=price_asc) falls back to the default instead of failing
         sort: PRODUCT_SORTS.includes(params.sort) ? params.sort : DEFAULT_SORT,
         page: Number(params.page) || 0,
-        size: PAGE_SIZE,
+        size: PAGE_SIZES.includes(Number(params.perPage)) ? Number(params.perPage) : PAGE_SIZES[0],
       });
       setResult(data);
     } catch (err) {
@@ -156,8 +160,8 @@ const ProductList = () => {
                     />
                     <span className="text-sm text-gray-600">Tất cả</span>
                   </label>
-                  {categories.map((category) => (
-                    <label key={category.categoryId} className="flex items-center gap-2 cursor-pointer">
+                  {toCategoryTree(categories).map((category) => (
+                    <label key={category.categoryId} className={`flex items-center gap-2 cursor-pointer ${category.depth ? 'pl-6' : ''}`}>
                       <input
                         type="radio"
                         name="category"
@@ -297,39 +301,11 @@ const ProductList = () => {
             </div>
           )}
 
-          {!loading && !error && totalPages > 1 && (
-            <div className="mt-12 flex justify-center items-center gap-2">
-              <button
-                type="button"
-                disabled={page === 0}
-                onClick={() => updateFilters({ page: page - 1 }, { resetPage: false })}
-                className="w-10 h-10 rounded-xl flex items-center justify-center bg-white border border-gray-200 text-gray-600 disabled:opacity-40"
-                aria-label="Trang trước"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              {Array.from({ length: totalPages }, (_, index) => index).map((index) => (
-                <button
-                  key={index}
-                  type="button"
-                  onClick={() => updateFilters({ page: index || '' }, { resetPage: false })}
-                  className={`w-10 h-10 rounded-xl flex items-center justify-center font-medium transition-colors ${index === page
-                    ? 'bg-primary-600 text-white shadow-soft'
-                    : 'bg-white text-gray-600 border border-gray-200 hover:border-primary-500 hover:text-primary-500'}`}
-                >
-                  {index + 1}
-                </button>
-              ))}
-              <button
-                type="button"
-                disabled={page >= totalPages - 1}
-                onClick={() => updateFilters({ page: page + 1 }, { resetPage: false })}
-                className="w-10 h-10 rounded-xl flex items-center justify-center bg-white border border-gray-200 text-gray-600 disabled:opacity-40"
-                aria-label="Trang sau"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
+          {!loading && !error && result && (
+            <Pagination page={page} size={perPage} totalItems={result.totalItems} totalPages={totalPages} sizes={PAGE_SIZES}
+              onPageChange={(index) => updateFilters({ page: index || '' }, { resetPage: false })}
+              onSizeChange={(value) => updateFilters({ perPage: value === PAGE_SIZES[0] ? '' : value })}
+              className="mt-8 bg-white rounded-2xl border border-gray-100" />
           )}
         </div>
       </div>

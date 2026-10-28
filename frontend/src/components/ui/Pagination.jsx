@@ -30,6 +30,8 @@ export const Pagination = ({
   const from = page * size + 1;
   const to = Math.min((page + 1) * size, totalItems);
   const pastEnd = page >= totalPages;
+  // page buttons always shown (one page: "1" with Trước / Sau disabled), like every list of the app
+  const pageCount = Math.max(totalPages, 1);
 
   return (
     <div
@@ -72,58 +74,56 @@ export const Pagination = ({
         )}
       </div>
 
-      {totalPages > 1 && (
-        <nav className="flex items-center gap-1" aria-label="Phân trang">
-          <button
-            type="button"
-            disabled={page === 0}
-            onClick={() => onPageChange(page - 1)}
-            className="h-8 px-2.5 rounded-[8px] border border-warm-200 bg-white text-warm-700 hover:bg-warm-50 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center transition-colors shadow-xs"
-            aria-label="Trang trước"
-          >
-            <ChevronLeft className="w-4 h-4" />
-            <span className="hidden sm:inline ml-0.5 text-xs font-medium">Trước</span>
-          </button>
+      <nav className="flex items-center gap-1" aria-label="Phân trang">
+        <button
+          type="button"
+          disabled={page === 0}
+          onClick={() => onPageChange(page - 1)}
+          className="h-8 px-2.5 rounded-[8px] border border-warm-200 bg-white text-warm-700 hover:bg-warm-50 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center transition-colors shadow-xs"
+          aria-label="Trang trước"
+        >
+          <ChevronLeft className="w-4 h-4" />
+          <span className="hidden sm:inline ml-0.5 text-xs font-medium">Trước</span>
+        </button>
 
-          {pageItems(page, totalPages).map((item) => {
-            if (typeof item === 'string') {
-              return (
-                <span key={item} className="px-1 text-warm-400 select-none text-xs">
-                  …
-                </span>
-              );
-            }
-            const active = item === page;
+        {pageItems(page, pageCount).map((item) => {
+          if (typeof item === 'string') {
             return (
-              <button
-                key={item}
-                type="button"
-                onClick={() => onPageChange(item)}
-                className={`min-w-8 h-8 px-2 rounded-[8px] text-xs font-medium tabular-nums transition-all ${
-                  active
-                    ? 'bg-primary-600 text-white shadow-xs font-semibold'
-                    : 'text-warm-700 hover:bg-warm-100/70 border border-transparent'
-                }`}
-                aria-current={active ? 'page' : undefined}
-                aria-label={`Trang ${item + 1}`}
-              >
-                {item + 1}
-              </button>
+              <span key={item} className="px-1 text-warm-400 select-none text-xs">
+                …
+              </span>
             );
-          })}
+          }
+          const active = item === page;
+          return (
+            <button
+              key={item}
+              type="button"
+              onClick={() => onPageChange(item)}
+              className={`min-w-8 h-8 px-2 rounded-[8px] text-xs font-medium tabular-nums transition-all ${
+                active
+                  ? 'bg-primary-600 text-white shadow-xs font-semibold'
+                  : 'text-warm-700 hover:bg-warm-100/70 border border-transparent'
+              }`}
+              aria-current={active ? 'page' : undefined}
+              aria-label={`Trang ${item + 1}`}
+            >
+              {item + 1}
+            </button>
+          );
+        })}
 
-          <button
-            type="button"
-            disabled={page >= totalPages - 1}
-            onClick={() => onPageChange(page + 1)}
-            className="h-8 px-2.5 rounded-[8px] border border-warm-200 bg-white text-warm-700 hover:bg-warm-50 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center transition-colors shadow-xs"
-            aria-label="Trang sau"
-          >
-            <span className="hidden sm:inline mr-0.5 text-xs font-medium">Sau</span>
-            <ChevronRight className="w-4 h-4" />
-          </button>
-        </nav>
-      )}
+        <button
+          type="button"
+          disabled={page >= pageCount - 1}
+          onClick={() => onPageChange(page + 1)}
+          className="h-8 px-2.5 rounded-[8px] border border-warm-200 bg-white text-warm-700 hover:bg-warm-50 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center transition-colors shadow-xs"
+          aria-label="Trang sau"
+        >
+          <span className="hidden sm:inline mr-0.5 text-xs font-medium">Sau</span>
+          <ChevronRight className="w-4 h-4" />
+        </button>
+      </nav>
     </div>
   );
 };

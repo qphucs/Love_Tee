@@ -1,11 +1,116 @@
-import { NavLink } from 'react-router-dom';
-import { Heart, X, LogOut, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
+import { useState } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
+import { Heart, X, LogOut, ChevronLeft, ChevronRight, ChevronDown, Sparkles } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
 import useLogout from '../hooks/useLogout';
 import { ROLE_LABELS } from '../utils/constants';
 import { ADMIN_MENU_GROUPS } from './adminMenu';
 
+const OPEN_KEY = 'lovetee_admin_menu_open';
+
+/** Drop-downs the admin opened or closed, remembered per browser (falls back to "open on its own pages"). */
+const readOpenState = () => {
+  try {
+    return JSON.parse(localStorage.getItem(OPEN_KEY)) || {};
+  } catch {
+    return {};
+  }
+};
+
+/** One page of the menu. nested: child of a drop-down ("Quản lý sản phẩm" → "Danh mục"). */
+const MenuLink = ({ item, tooltipGroup, isCollapsed, nested = false }) => {
+  const { name, path, icon: Icon, end, sub } = item;
+  const small = sub || nested;
+  return (
+    <NavLink
+      to={path}
+      end={end}
+      title={isCollapsed ? `${tooltipGroup}: ${name}` : undefined}
+      className={({ isActive }) =>
+        `flex items-center rounded-xl transition-all duration-200 group relative ${
+          isCollapsed
+            ? 'justify-center w-12 h-12 mx-auto'
+            : nested
+            ? 'ml-4 pl-4 pr-3 py-2 text-sm gap-2.5'
+            : sub
+            ? 'ml-5 px-3 py-2 text-xs gap-2.5'
+            : 'px-3.5 py-2.5 gap-3 text-sm'
+        } ${
+          isActive
+            ? 'bg-gradient-to-r from-rose-50 via-pinky-50/60 to-rose-50/20 text-primary-600 font-semibold shadow-xs border-r-3 border-primary-500'
+            : 'text-gray-600 hover:bg-rose-50/50 hover:text-primary-600'
+        }`
+      }
+    >
+      <Icon size={isCollapsed ? 20 : small ? 16 : 18} className="shrink-0 transition-transform group-hover:scale-110" />
+
+      {!isCollapsed && <span className="truncate flex-1">{name}</span>}
+
+      {/* Collapsed Tooltip on hover */}
+      {isCollapsed && (
+        <div className="absolute left-full ml-3 px-2.5 py-1.5 bg-gray-900 text-white text-xs font-medium rounded-lg shadow-lg opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity z-50 whitespace-nowrap">
+          <p className="text-[10px] text-rose-300 font-bold uppercase">{tooltipGroup}</p>
+          <p>{name}</p>
+        </div>
+      )}
+    </NavLink>
+  );
+};
+
+/** A parent item ("Quản lý sản phẩm") opening its pages below it, with a chevron. */
+const MenuDropdown = ({ item, groupName, isCollapsed, open, onToggle }) => {
+  const { pathname } = useLocation();
+  const { name, icon: Icon, children } = item;
+  const containsCurrent = children.some((child) => pathname.startsWith(child.path));
+
+  // Collapsed sidebar: no room for a drop-down, the pages are shown as icons (tooltip "Quản lý sản phẩm: Danh mục").
+  if (isCollapsed) {
+    return children.map((child) => (
+      <MenuLink key={child.path} item={child} tooltipGroup={`${groupName} · ${name}`} isCollapsed />
+    ));
+  }
+
+  const panelId = `admin-menu-${item.id}`;
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        aria-controls={panelId}
+        className={`w-full flex items-center px-3.5 py-2.5 gap-3 text-sm rounded-xl transition-all duration-200 group ${
+          containsCurrent ? 'text-primary-600 font-semibold' : 'text-gray-600 hover:bg-rose-50/50 hover:text-primary-600'
+        }`}
+      >
+        <Icon size={18} className="shrink-0 transition-transform group-hover:scale-110" />
+        <span className="truncate flex-1 text-left">{name}</span>
+        <ChevronDown size={16} className={`shrink-0 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+      </button>
+      {open && (
+        <div id={panelId} className="mt-1 space-y-1 relative before:absolute before:left-[1.6rem] before:top-1 before:bottom-1 before:w-px before:bg-rose-100">
+          {children.map((child) => (
+            <MenuLink key={child.path} item={child} tooltipGroup={name} isCollapsed={false} nested />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
 const AdminSidebar = ({ onClose, isCollapsed, onToggleCollapse }) => {
+  const { pathname } = useLocation();
+  const [openState, setOpenState] = useState(readOpenState);
+  // Open when the admin opened it, or (never toggled) when the current page is one of its pages.
+  const isOpen = (item) => openState[item.id] ?? item.children.some((child) => pathname.startsWith(child.path));
+  const toggle = (item) => {
+    const next = { ...openState, [item.id]: !isOpen(item) };
+    setOpenState(next);
+    try {
+      localStorage.setItem(OPEN_KEY, JSON.stringify(next));
+    } catch {
+      // storage unavailable (private window): the choice lasts until reload
+    }
+  };
   const { user } = useAuth();
   const signOut = useLogout();
   const handleLogout = () => signOut();
@@ -82,44 +187,12 @@ const AdminSidebar = ({ onClose, isCollapsed, onToggleCollapse }) => {
             )}
 
             {/* Group Items */}
-            {grp.items.map(({ name, path, icon: Icon, end, sub, external }) => (
-              <NavLink
-                key={path}
-                to={path}
-                end={end}
-                title={isCollapsed ? `${grp.group}: ${name}` : undefined}
-                className={({ isActive }) =>
-                  `flex items-center rounded-xl transition-all duration-200 group relative ${
-                    isCollapsed
-                      ? 'justify-center w-12 h-12 mx-auto'
-                      : sub
-                      ? 'ml-5 px-3 py-2 text-xs gap-2.5'
-                      : 'px-3.5 py-2.5 gap-3 text-sm'
-                  } ${
-                    isActive
-                      ? 'bg-gradient-to-r from-rose-50 via-pinky-50/60 to-rose-50/20 text-primary-600 font-semibold shadow-xs border-r-3 border-primary-500'
-                      : 'text-gray-600 hover:bg-rose-50/50 hover:text-primary-600'
-                  }`
-                }
-              >
-                <Icon
-                  size={isCollapsed ? 20 : sub ? 15 : 18}
-                  className="shrink-0 transition-transform group-hover:scale-110"
-                />
-
-                {!isCollapsed && (
-                  <span className="truncate flex-1">{name}</span>
-                )}
-
-                {/* Collapsed Tooltip on hover */}
-                {isCollapsed && (
-                  <div className="absolute left-full ml-3 px-2.5 py-1.5 bg-gray-900 text-white text-xs font-medium rounded-lg shadow-lg opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity z-50 whitespace-nowrap">
-                    <p className="text-[10px] text-rose-300 font-bold uppercase">{grp.group}</p>
-                    <p>{name}</p>
-                  </div>
-                )}
-              </NavLink>
-            ))}
+            {grp.items.map((item) => (item.children ? (
+              <MenuDropdown key={item.id} item={item} groupName={grp.group} isCollapsed={isCollapsed}
+                open={isOpen(item)} onToggle={() => toggle(item)} />
+            ) : (
+              <MenuLink key={item.path} item={item} tooltipGroup={grp.group} isCollapsed={isCollapsed} />
+            )))}
           </div>
         ))}
       </nav>

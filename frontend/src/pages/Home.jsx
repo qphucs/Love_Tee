@@ -15,6 +15,7 @@ import { getCategories, getProducts } from '../services/productApi';
 import { assetUrl } from '../services/apiClient';
 import cartApi from '../services/cartApi';
 import { formatCurrency } from '../utils/formatCurrency';
+import { topLevelCategories } from '../utils/categoryTree';
 
 // Hero Carousel Slides
 const HERO_SLIDES = [
@@ -426,7 +427,7 @@ const Home = () => {
 
         {/* Category Cards Grid */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
-          {categories.slice(0, 4).map((category, idx) => (
+          {topLevelCategories(categories).slice(0, 4).map((category, idx) => (
             <Link
               to={`/products?categoryId=${category.categoryId}`}
               key={category.categoryId}

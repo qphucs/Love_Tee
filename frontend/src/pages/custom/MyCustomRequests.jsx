@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Paintbrush, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Paintbrush } from 'lucide-react';
 import customRequestApi from '../../services/customRequestApi';
 import CustomShirtPreview from '../../components/custom/CustomShirtPreview';
 import CustomStatusBadge from '../../components/custom/CustomStatusBadge';
 import { toPreviewItem } from '../../components/custom/previewItem';
 import ErrorState from '../../components/shared/ErrorState';
 import EmptyState from '../../components/shared/EmptyState';
+import Pagination from '../../components/shared/Pagination';
 import { CUSTOMER_TABS, CUSTOM_TYPE_LABELS } from '../../utils/customRequestConstants';
 import { formatDate, formatDateTime } from '../../utils/formatDate';
 
@@ -143,16 +144,10 @@ const MyCustomRequests = () => {
         </div>
       )}
 
-      {!loading && !error && result?.totalPages > 1 && (
-        <div className="flex justify-center items-center gap-3 mt-8">
-          <button type="button" disabled={page === 0} onClick={() => goTo({ page: page - 1 || '' })} className="p-2 rounded-xl border border-gray-200 bg-white disabled:opacity-40" aria-label="Trang trước">
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-          <span className="text-sm text-gray-600">Trang {page + 1}/{result.totalPages}</span>
-          <button type="button" disabled={page >= result.totalPages - 1} onClick={() => goTo({ page: page + 1 })} className="p-2 rounded-xl border border-gray-200 bg-white disabled:opacity-40" aria-label="Trang sau">
-            <ChevronRight className="w-4 h-4" />
-          </button>
-        </div>
+      {!loading && !error && result && (
+        <Pagination page={page} size={PAGE_SIZE} totalItems={result.totalItems} totalPages={result.totalPages}
+          onPageChange={(index) => goTo({ page: index || '' })}
+          className="mt-8 bg-white rounded-2xl border border-gray-100" />
       )}
     </div>
   );

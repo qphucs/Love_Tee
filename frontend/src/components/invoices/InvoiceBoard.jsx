@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ReceiptText, RotateCcw } from 'lucide-react';
-import AdminPagination from '../admin/AdminPagination';
+import Pagination from '../shared/Pagination';
 import SearchBox from '../shared/SearchBox';
 import Highlight from '../shared/Highlight';
 import NoResults from '../shared/NoResults';
@@ -35,7 +35,7 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false }) => {
         fromDate: from, toDate: to, page, size,
       }, options),
   });
-  const { params, setParams, setPage, result: list, loading, error, keyword, reload } = invoiceList;
+  const { params, setParams, setPage, setSize, result: list, loading, error, keyword, reload } = invoiceList;
   const { status, channel, payment, from: fromDate, to: toDate } = params;
 
   /** The drawer (?id=) does not change the list query. */
@@ -144,8 +144,8 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false }) => {
           </div>
         )}
         {list && (
-          <AdminPagination page={list.page} pageSize={list.size} totalItems={list.totalItems} totalPages={list.totalPages}
-            onPageChange={setPage} itemLabel="hóa đơn" />
+          <Pagination page={list.page} size={list.size} totalItems={list.totalItems} totalPages={list.totalPages}
+            onPageChange={setPage} onSizeChange={setSize} />
         )}
       </div>
 

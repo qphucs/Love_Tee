@@ -16,6 +16,7 @@ import ProductVariantsSection from './product/ProductVariantsSection';
 import ProductImagesSection from './product/ProductImagesSection';
 import { ProductSalesSection, ProductStockHistorySection } from './product/ProductHistorySections';
 import { formatDateTime } from '../../utils/formatDate';
+import { toCategoryTree, categoryOptionLabel } from '../../utils/categoryTree';
 import {
   COLOR_PRESETS, GENDER_LABELS, GENDER_OPTIONS, SIZE_PRESETS, inputClass, toNumberOrNull,
 } from './product/productFormOptions';
@@ -319,9 +320,9 @@ const ProductFormContent = () => {
                 <label htmlFor="categoryId" className="block text-sm font-medium text-gray-700 mb-1.5">Danh mục <span className="text-red-500">*</span></label>
                 <select id="categoryId" name="categoryId" value={info.categoryId} onChange={changeInfo} className={inputClass}>
                   <option value="">-- Chọn danh mục --</option>
-                  {categories.map((category) => (
+                  {toCategoryTree(categories).map((category) => (
                     <option key={category.categoryId} value={category.categoryId} disabled={!category.isActive && String(category.categoryId) !== info.categoryId}>
-                      {category.categoryName}{category.isActive ? '' : ' (ngừng)'}
+                      {categoryOptionLabel(category)}{category.isActive ? '' : ' (ngừng)'}
                     </option>
                   ))}
                 </select>
