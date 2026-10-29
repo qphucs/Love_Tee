@@ -61,7 +61,6 @@ import PermissionsMatrix from '../pages/admin/PermissionsMatrix';
 
 import StaffPos from '../pages/staff/StaffPos';
 import StaffInvoices from '../pages/staff/StaffInvoices';
-import StaffInventory from '../pages/staff/StaffInventory';
 import StaffCustomers from '../pages/staff/StaffCustomers';
 
 // Data router (createBrowserRouter) so pages can use useBlocker, e.g. the custom designer's unsaved-changes guard.
@@ -128,7 +127,6 @@ const routes = createRoutesFromElements(
       <Route index element={<Navigate to="/staff/pos" replace />} />
       <Route path="pos" element={<StaffPos />} />
       <Route path="invoices" element={<StaffInvoices />} />
-      <Route path="inventory" element={<StaffInventory />} />
       <Route path="customers" element={<StaffCustomers />} />
       <Route path="*" element={<Navigate to="/staff/pos" replace />} />
       </Route>
@@ -147,6 +145,7 @@ const routes = createRoutesFromElements(
       <Route path="categories" element={<Categories />} />
       <Route path="wallet" element={<WalletAdmin />} />
       <Route path="invoices" element={<Invoices />} />
+      <Route path="invoices/details" element={<Invoices isDetailsView />} />
       <Route path="custom" element={<CustomRequests />} />
       <Route path="custom/fee-rules" element={<CustomFeeRules />} />
       <Route path="notifications" element={<Notifications />} />

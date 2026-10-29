@@ -37,8 +37,8 @@ const MenuLink = ({ item, tooltipGroup, isCollapsed, nested = false }) => {
             : 'px-3.5 py-2.5 gap-3 text-sm'
         } ${
           isActive
-            ? 'bg-gradient-to-r from-rose-50 via-pinky-50/60 to-rose-50/20 text-primary-600 font-semibold shadow-xs border-r-3 border-primary-500'
-            : 'text-gray-600 hover:bg-rose-50/50 hover:text-primary-600'
+            ? 'bg-primary-50 text-primary-600 font-semibold'
+            : 'text-gray-600 hover:bg-warm-50 hover:text-primary-600'
         }`
       }
     >
@@ -49,7 +49,7 @@ const MenuLink = ({ item, tooltipGroup, isCollapsed, nested = false }) => {
       {/* Collapsed Tooltip on hover */}
       {isCollapsed && (
         <div className="absolute left-full ml-3 px-2.5 py-1.5 bg-gray-900 text-white text-xs font-medium rounded-lg shadow-lg opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity z-50 whitespace-nowrap">
-          <p className="text-[10px] text-rose-300 font-bold uppercase">{tooltipGroup}</p>
+          <p className="text-[10px] text-warm-400 font-bold uppercase">{tooltipGroup}</p>
           <p>{name}</p>
         </div>
       )}
@@ -66,7 +66,7 @@ const MenuDropdown = ({ item, groupName, isCollapsed, open, onToggle }) => {
   // Collapsed sidebar: no room for a drop-down, the pages are shown as icons (tooltip "Quản lý sản phẩm: Danh mục").
   if (isCollapsed) {
     return children.map((child) => (
-      <MenuLink key={child.path} item={child} tooltipGroup={`${groupName} · ${name}`} isCollapsed />
+      <MenuLink key={child.path} item={child} tooltipGroup={groupName ? `${groupName} · ${name}` : name} isCollapsed />
     ));
   }
 
@@ -79,7 +79,7 @@ const MenuDropdown = ({ item, groupName, isCollapsed, open, onToggle }) => {
         aria-expanded={open}
         aria-controls={panelId}
         className={`w-full flex items-center px-3.5 py-2.5 gap-3 text-sm rounded-xl transition-all duration-200 group ${
-          containsCurrent ? 'text-primary-600 font-semibold' : 'text-gray-600 hover:bg-rose-50/50 hover:text-primary-600'
+          containsCurrent ? 'text-primary-600 font-semibold' : 'text-gray-600 hover:bg-warm-50 hover:text-primary-600'
         }`}
       >
         <Icon size={18} className="shrink-0 transition-transform group-hover:scale-110" />
@@ -87,7 +87,7 @@ const MenuDropdown = ({ item, groupName, isCollapsed, open, onToggle }) => {
         <ChevronDown size={16} className={`shrink-0 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
       {open && (
-        <div id={panelId} className="mt-1 space-y-1 relative before:absolute before:left-[1.6rem] before:top-1 before:bottom-1 before:w-px before:bg-rose-100">
+        <div id={panelId} className="mt-1 space-y-1 relative before:absolute before:left-[1.6rem] before:top-1 before:bottom-1 before:w-px before:bg-warm-200">
           {children.map((child) => (
             <MenuLink key={child.path} item={child} tooltipGroup={name} isCollapsed={false} nested />
           ))}
@@ -117,15 +117,15 @@ const AdminSidebar = ({ onClose, isCollapsed, onToggleCollapse }) => {
 
   return (
     <aside
-      className={`bg-white/95 backdrop-blur-md border-r border-rose-100/90 flex flex-col h-full shrink-0 shadow-[4px_0_24px_rgba(244,63,94,0.03)] transition-all duration-300 ease-in-out relative ${
+      className={`bg-white border-r border-warm-200 flex flex-col h-full shrink-0 transition-all duration-300 ease-in-out relative ${
         isCollapsed ? 'w-20' : 'w-64'
       }`}
     >
       {/* Brand Header */}
-      <div className={`p-4 border-b border-rose-100/70 flex items-center ${isCollapsed ? 'justify-center' : 'justify-between'}`}>
+      <div className={`p-4 border-b border-warm-200 flex items-center ${isCollapsed ? 'justify-center' : 'justify-between'}`}>
         <div className={`flex items-center gap-2.5 min-w-0 ${isCollapsed ? 'justify-center' : ''}`}>
           <div className="relative group shrink-0">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-rose-100 to-pinky-100 flex items-center justify-center border border-rose-200/60 shadow-xs">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-primary-50 to-primary-100 flex items-center justify-center border border-warm-200 shadow-xs">
               <Heart className="w-5 h-5 text-primary-500 fill-primary-400/30 group-hover:scale-110 transition-transform duration-300" />
             </div>
             {isCollapsed && (
@@ -140,7 +140,7 @@ const AdminSidebar = ({ onClose, isCollapsed, onToggleCollapse }) => {
               <span className="text-xl font-extrabold bg-gradient-to-r from-primary-600 via-rose-500 to-pinky-400 bg-clip-text text-transparent block leading-tight">
                 LoveTee
               </span>
-              <span className="text-[10px] uppercase font-bold tracking-widest text-rose-400/90 block -mt-0.5">
+              <span className="text-[10px] uppercase font-bold tracking-widest text-warm-400 block -mt-0.5">
                 Thời Trang Cặp Đôi
               </span>
             </div>
@@ -164,7 +164,7 @@ const AdminSidebar = ({ onClose, isCollapsed, onToggleCollapse }) => {
           <button
             type="button"
             onClick={onToggleCollapse}
-            className="hidden lg:flex p-1.5 rounded-xl text-rose-400 hover:text-primary-600 hover:bg-rose-50 transition-colors"
+            className="hidden lg:flex p-1.5 rounded-xl text-warm-400 hover:text-primary-600 hover:bg-warm-50 transition-colors"
             title="Thu gọn menu"
             aria-label="Thu gọn menu"
           >
@@ -174,16 +174,18 @@ const AdminSidebar = ({ onClose, isCollapsed, onToggleCollapse }) => {
       </div>
 
       {/* Navigation Groups */}
-      <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-4 scrollbar-thin scrollbar-thumb-rose-100">
+      <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-4 scrollbar-thin scrollbar-thumb-warm-200">
         {ADMIN_MENU_GROUPS.map((grp) => (
           <div key={grp.id} className="space-y-1">
             {/* Group Label */}
-            {!isCollapsed ? (
-              <div className="px-3 pt-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-rose-400/90 flex items-center justify-between">
-                <span>{grp.group}</span>
-              </div>
-            ) : (
-              <div className="my-2 border-t border-rose-100/60" title={grp.group} />
+            {grp.group && (
+              !isCollapsed ? (
+                <div className="px-3 pt-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-warm-400 flex items-center justify-between">
+                  <span>{grp.group}</span>
+                </div>
+              ) : (
+                <div className="my-2 border-t border-warm-200" title={grp.group} />
+              )
             )}
 
             {/* Group Items */}
@@ -191,21 +193,21 @@ const AdminSidebar = ({ onClose, isCollapsed, onToggleCollapse }) => {
               <MenuDropdown key={item.id} item={item} groupName={grp.group} isCollapsed={isCollapsed}
                 open={isOpen(item)} onToggle={() => toggle(item)} />
             ) : (
-              <MenuLink key={item.path} item={item} tooltipGroup={grp.group} isCollapsed={isCollapsed} />
+              <MenuLink key={item.path} item={item} tooltipGroup={grp.group || item.name} isCollapsed={isCollapsed} />
             )))}
           </div>
         ))}
       </nav>
 
       {/* Sidebar Footer with Collapse Button & User Profile */}
-      <div className="p-3 border-t border-rose-100/70 bg-gradient-to-b from-white to-rose-50/30">
+      <div className="p-3 border-t border-warm-200 bg-gradient-to-b from-white to-warm-50">
         {/* Toggle Expand/Collapse for desktop */}
         {onToggleCollapse && (
           <div className="hidden lg:flex mb-2 justify-center">
             <button
               type="button"
               onClick={onToggleCollapse}
-              className={`w-full flex items-center justify-center gap-2 p-2 rounded-xl text-xs font-medium text-rose-500 hover:text-primary-700 hover:bg-rose-100/60 transition-all ${
+              className={`w-full flex items-center justify-center gap-2 p-2 rounded-xl text-xs font-medium text-warm-500 hover:text-primary-700 hover:bg-warm-100 transition-all ${
                 isCollapsed ? 'px-2' : 'px-3'
               }`}
               title={isCollapsed ? 'Mở rộng thanh menu' : 'Thu gọn thanh menu'}
@@ -226,7 +228,7 @@ const AdminSidebar = ({ onClose, isCollapsed, onToggleCollapse }) => {
 
         {/* User Profile Card */}
         <div
-          className={`flex items-center rounded-2xl bg-white border border-rose-100/80 shadow-2xs ${
+          className={`flex items-center rounded-2xl bg-white border border-warm-200 shadow-none ${
             isCollapsed ? 'justify-center p-2' : 'gap-3 p-2.5'
           }`}
         >

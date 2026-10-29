@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Edit, Eye, Power, FolderTree, FolderPlus, CornerDownRight, ImageOff, Loader2 } from 'lucide-react';
+import { Plus, Edit, Eye, Power, FolderTree, ImageOff, Loader2 } from 'lucide-react';
 import { adminCategoryApi, adminProductApi } from '../../services/adminApi';
 import { assetUrl } from '../../services/apiClient';
 import StatusBadge from '../../components/admin/StatusBadge';
@@ -19,11 +19,10 @@ import SearchBox from '../../components/shared/SearchBox';
 import Highlight from '../../components/shared/Highlight';
 import NoResults from '../../components/shared/NoResults';
 import { slugify } from '../../utils/searchText';
-import { toCategoryTree } from '../../utils/categoryTree';
 import formatCurrency from '../../utils/formatCurrency';
 import { formatDateTime } from '../../utils/formatDate';
 
-const EMPTY_FORM = { categoryName: '', slug: '', parentId: '', imageUrl: '' };
+const EMPTY_FORM = { categoryName: '', slug: '', imageUrl: '' };
 const inputClass = 'w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-200';
 const selectClass = 'bg-white border border-gray-200 rounded-xl px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-200';
 
@@ -79,13 +78,14 @@ const CategoryProducts = ({ categoryId }) => {
 
 const Categories = () => {
   const list = useListQuery({
-    defaults: { status: '', parentId: '', sort: '' },
-    fetcher: (query, options) => adminCategoryApi.getCategories(query, options),
+    // shows the active categories first; 'all' is the explicit "Tất cả trạng thái" (an empty value would fall back to the default)
+    defaults: { status: 'active', sort: '' },
+    fetcher: ({ status, ...query }, options) => adminCategoryApi.getCategories({ ...query, status: status === 'all' ? '' : status }, options),
   });
   const { params, setParams, setPage, setSize, result, loading, error, keyword, reload } = list;
   const toast = useToast();
   const confirm = useConfirm();
-  const [options, setOptions] = useState([]); // every category, for the parent drop-downs
+  const [options, setOptions] = useState([]); // every category, for the duplicate-name check
   const [editing, setEditing] = useState(null); // { category?, form, initial }
   const [formErrors, setFormErrors] = useState({});
   const [saving, setSaving] = useState(false);
@@ -114,12 +114,12 @@ const Categories = () => {
     }
   };
 
-  /** category: the one to edit, or null to add; parentId: parent chosen up front ("Thêm danh mục con"). */
-  const openForm = (category, parentId = null) => {
+  /** category: the one to edit, or null to add. */
+  const openForm = (category) => {
     setFormErrors({});
     const form = category
-      ? { categoryName: category.categoryName, slug: category.slug, parentId: category.parentId ? String(category.parentId) : '', imageUrl: category.imageUrl || '' }
-      : { ...EMPTY_FORM, parentId: parentId ? String(parentId) : '' };
+      ? { categoryName: category.categoryName, slug: category.slug, imageUrl: category.imageUrl || '' }
+      : { ...EMPTY_FORM };
     setEditing({ category, form, initial: form });
   };
 
@@ -148,7 +148,8 @@ const Categories = () => {
     const payload = {
       categoryName: form.categoryName.trim(),
       slug: form.slug.trim() || null,
-      parentId: form.parentId ? Number(form.parentId) : null,
+      // categories have no parent in the UI any more; an old sub-category keeps the one it already had
+      parentId: category?.parentId ?? null,
       imageUrl: form.imageUrl || null,
     };
     setSaving(true);
@@ -173,11 +174,10 @@ const Categories = () => {
     if (category.isActive) {
       const reasons = [];
       if (category.activeProductCount > 0) reasons.push(`${category.activeProductCount} sản phẩm đang bán`);
-      if (category.activeChildCount > 0) reasons.push(`${category.activeChildCount} danh mục con đang hoạt động`);
       return reasons.length ? `Chưa tắt được: còn ${reasons.join(' và ')}. Hãy chuyển hoặc ngừng chúng trước.` : null;
     }
     const parent = options.find((option) => option.categoryId === category.parentId);
-    return parent && !parent.isActive ? `Hãy bật danh mục cha "${parent.categoryName}" trước.` : null;
+    return parent && !parent.isActive ? `Hãy bật danh mục "${parent.categoryName}" chứa nó trước.` : null;
   };
 
   const toggleCategory = async (category) => {
@@ -185,11 +185,10 @@ const Categories = () => {
     const ok = await confirm({
       title: category.isActive ? `Tắt danh mục ${category.categoryCode}?` : `Bật danh mục ${category.categoryCode}?`,
       message: category.isActive
-        ? `Danh mục "${category.categoryName}" sẽ bị ẩn khỏi cửa hàng. Chỉ tắt được khi không còn sản phẩm đang bán và không còn danh mục con đang hoạt động.`
+        ? `Danh mục "${category.categoryName}" sẽ bị ẩn khỏi cửa hàng. Chỉ tắt được khi không còn sản phẩm đang bán.`
         : `Danh mục "${category.categoryName}" sẽ hiển thị lại trên cửa hàng.`,
       details: category.isActive ? [
         `Sản phẩm đang bán: ${category.activeProductCount ?? 0}`,
-        `Danh mục con đang hoạt động: ${category.activeChildCount ?? 0}`,
       ] : [],
       blocked: toggleBlockedReason(category),
       confirmText: category.isActive ? 'Tắt danh mục' : 'Bật danh mục',
@@ -201,19 +200,6 @@ const Categories = () => {
     load();
     if (detail?.category?.categoryId === category.categoryId) openDetail(category.categoryId);
   };
-
-  // Two levels only: a parent is a top-level category (not the edited one itself).
-  const topLevel = useMemo(() => toCategoryTree(options).filter((option) => !option.depth), [options]);
-  const parentOptions = useMemo(
-    () => topLevel.filter((option) => option.categoryId !== editing?.category?.categoryId),
-    [topLevel, editing],
-  );
-  // A category with sub-categories stays at the top level (backend rule); same count source as the table.
-  const editedChildCount = editing?.category
-    ? options.filter((option) => option.parentId === editing.category.categoryId).length
-    : 0;
-  // An active (or new) category cannot be put under a parent that is off.
-  const parentMustBeActive = !editing?.category || editing.category.isActive;
 
   const items = result?.items || [];
 
@@ -233,15 +219,8 @@ const Categories = () => {
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 flex flex-col lg:flex-row gap-3 justify-between">
         <SearchBox {...list.search} className="lg:w-96" placeholder="Tìm theo mã, tên, slug…" ariaLabel="Tìm danh mục" />
         <div className="flex flex-wrap gap-3">
-          <select value={params.parentId} onChange={(event) => setParams({ parentId: event.target.value })} className={selectClass} aria-label="Lọc theo danh mục cha">
-            <option value="">Mọi danh mục cha</option>
-            <option value="0">Danh mục cấp cao nhất</option>
-            {topLevel.map((option) => (
-              <option key={option.categoryId} value={option.categoryId}>Con của {option.categoryName}</option>
-            ))}
-          </select>
           <select value={params.status} onChange={(event) => setParams({ status: event.target.value })} className={selectClass} aria-label="Lọc theo trạng thái">
-            <option value="">Tất cả trạng thái</option>
+            <option value="all">Tất cả trạng thái</option>
             <option value="active">Đang hoạt động</option>
             <option value="inactive">Ngừng</option>
           </select>
@@ -261,9 +240,7 @@ const Categories = () => {
                   <th className="px-4 py-3 font-medium">Ảnh</th>
                   <SortHeader field="code" label="Mã" sort={params.sort} onSort={(sort) => setParams({ sort })} />
                   <SortHeader field="name" label="Tên danh mục" sort={params.sort} onSort={(sort) => setParams({ sort })} />
-                  <th className="px-4 py-3 font-medium">Danh mục cha</th>
                   <th className="px-4 py-3 font-medium text-right">SP đang bán</th>
-                  <th className="px-4 py-3 font-medium text-right">DM con</th>
                   <th className="px-4 py-3 font-medium">Trạng thái</th>
                   <SortHeader field="createdAt" label="Ngày tạo" sort={params.sort} onSort={(sort) => setParams({ sort })} first="desc" />
                   <th className="px-4 py-3 font-medium text-right">Thao tác</th>
@@ -271,34 +248,23 @@ const Categories = () => {
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {items.map((category) => (
-                  <tr key={category.categoryId} className={`hover:bg-gray-50 ${category.parentId ? 'bg-gray-50/40' : ''}`}>
+                  <tr key={category.categoryId} className={`hover:bg-gray-50`}>
                     <td className="px-4 py-3"><Thumb url={category.imageUrl} name={category.categoryName} /></td>
                     <td className="px-4 py-3 font-mono text-xs text-gray-700"><Highlight text={category.categoryCode} keyword={keyword} /></td>
                     <td className="px-4 py-3">
-                      <div className={`flex items-start gap-1.5 ${category.parentId ? 'pl-5' : ''}`}>
-                        {category.parentId && <CornerDownRight className="w-4 h-4 text-gray-300 mt-0.5 shrink-0" aria-hidden="true" />}
+                      <div className="flex items-start gap-1.5">
                         <div>
                           <button type="button" onClick={() => openDetail(category.categoryId)} className="font-medium text-gray-900 hover:text-primary-600 text-left"><Highlight text={category.categoryName} keyword={keyword} /></button>
                           <p className="text-xs text-gray-400"><Highlight text={category.slug} keyword={keyword} /></p>
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-gray-600">{category.parentName || '—'}</td>
                     <td className="px-4 py-3 text-right font-medium text-gray-900">{category.activeProductCount ?? 0}<span className="text-xs text-gray-400"> / {category.productCount ?? 0}</span></td>
-                    <td className="px-4 py-3 text-right text-gray-700">{category.childCount ?? 0}</td>
                     <td className="px-4 py-3"><StatusBadge active={category.isActive} activeText="Đang hoạt động" inactiveText="Ngừng" /></td>
                     <td className="px-4 py-3 text-gray-500 text-xs">{formatDateTime(category.createdAt, { seconds: false })}</td>
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-1 text-gray-400">
                         <button type="button" onClick={() => openDetail(category.categoryId)} className="p-1.5 hover:text-primary-600" title="Xem chi tiết" aria-label={`Xem ${category.categoryName}`}><Eye className="w-4 h-4" /></button>
-                        {!category.parentId && (
-                          <button type="button" onClick={() => openForm(null, category.categoryId)} disabled={!category.isActive}
-                            className="p-1.5 hover:text-primary-600 disabled:opacity-30 disabled:hover:text-gray-400"
-                            title={category.isActive ? 'Thêm danh mục con' : 'Bật danh mục trước khi thêm danh mục con'}
-                            aria-label={`Thêm danh mục con cho ${category.categoryName}`}>
-                            <FolderPlus className="w-4 h-4" />
-                          </button>
-                        )}
                         <button type="button" onClick={() => openForm(category)} className="p-1.5 hover:text-primary-600" title="Sửa" aria-label={`Sửa ${category.categoryName}`}><Edit className="w-4 h-4" /></button>
                         <button type="button" onClick={() => toggleCategory(category)}
                           className={`p-1.5 ${category.isActive ? 'hover:text-red-600' : 'hover:text-green-600'}`}
@@ -320,7 +286,7 @@ const Categories = () => {
       </div>
 
       <Modal open={Boolean(editing)} size="md" onClose={closeForm} closeDisabled={saving}
-        title={editing?.category ? `Sửa danh mục ${editing.category.categoryCode}` : editing?.initial.parentId ? 'Thêm danh mục con' : 'Thêm danh mục'}
+        title={editing?.category ? `Sửa danh mục ${editing.category.categoryCode}` : 'Thêm danh mục'}
         footer={(
           <>
             <button type="button" onClick={closeForm} disabled={saving} className="px-4 py-2 rounded-xl border border-gray-200 text-sm text-gray-600">Hủy</button>
@@ -348,24 +314,6 @@ const Categories = () => {
               {!editing.form.slug && <span className="text-xs text-gray-400">Để trống: hệ thống tạo slug từ tên khi lưu.</span>}
               {formErrors.slug && <span className="text-xs text-red-600">{formErrors.slug}</span>}
             </label>
-            <label className="block">
-              <span className="font-medium text-gray-700">Danh mục cha</span>
-              <select value={editing.form.parentId} onChange={(event) => updateForm('parentId', event.target.value)}
-                disabled={editedChildCount > 0} className={`${inputClass} mt-1 disabled:opacity-60`}>
-                <option value="">-- Không có (cấp cao nhất) --</option>
-                {parentOptions.map((option) => (
-                  <option key={option.categoryId} value={option.categoryId}
-                    disabled={parentMustBeActive && !option.isActive && String(option.categoryId) !== editing.form.parentId}>
-                    {option.categoryCode} · {option.categoryName}{option.isActive ? '' : ' (ngừng)'}
-                  </option>
-                ))}
-              </select>
-              <span className="text-xs text-gray-400">
-                {editedChildCount > 0
-                  ? `Danh mục đang có ${editedChildCount} danh mục con nên luôn ở cấp cao nhất.`
-                  : 'Danh mục có 2 cấp: chỉ chọn được danh mục cấp cao nhất làm danh mục cha.'}
-              </span>
-            </label>
             <ImageUploadField value={editing.form.imageUrl} onChange={(url) => updateForm('imageUrl', url)} folder="categories"
               label="Ảnh danh mục" required={!editing.category} error={formErrors.imageUrl} />
           </form>
@@ -377,11 +325,6 @@ const Categories = () => {
         badge={detail?.category && <StatusBadge active={detail.category.isActive} activeText="Đang hoạt động" inactiveText="Ngừng" />}
         actions={detail?.category && (
           <div className="flex gap-2">
-            {!detail.category.parentId && detail.category.isActive && (
-              <button type="button" onClick={() => openForm(null, detail.category.categoryId)} className="px-3 py-1.5 rounded-lg border border-gray-200 text-sm hover:bg-gray-50 inline-flex items-center gap-1">
-                <FolderPlus className="w-4 h-4" /> Thêm danh mục con
-              </button>
-            )}
             <button type="button" onClick={() => openForm(detail.category)} className="px-3 py-1.5 rounded-lg border border-gray-200 text-sm hover:bg-gray-50 inline-flex items-center gap-1">
               <Edit className="w-4 h-4" /> Sửa
             </button>
@@ -394,30 +337,13 @@ const Categories = () => {
               <DetailGrid rows={[
                 ['Mã', <span key="code" className="font-mono">{detail.category.categoryCode}</span>],
                 ['Slug', detail.category.slug],
-                ['Danh mục cha', detail.category.parentName],
                 ['Sản phẩm đang bán', `${detail.category.activeProductCount} / ${detail.category.productCount}`],
                 ['Ngày tạo', formatDateTime(detail.category.createdAt, { seconds: false })],
                 ['Cập nhật', formatDateTime(detail.category.updatedAt, { seconds: false })],
               ]} />
             </div>
             <section>
-              <h3 className="font-semibold text-gray-900 mb-2">Danh mục con ({detail.children.length})</h3>
-              {detail.children.length === 0 ? <p className="text-sm text-gray-500">Không có danh mục con.</p> : (
-                <ul className="divide-y divide-gray-50 border border-gray-100 rounded-xl">
-                  {detail.children.map((child) => (
-                    <li key={child.categoryId} className="px-3 py-2 flex items-center gap-3 text-sm">
-                      <Thumb url={child.imageUrl} name={child.categoryName} size="w-8 h-8" />
-                      <span className="font-mono text-xs text-gray-500">{child.categoryCode}</span>
-                      <button type="button" onClick={() => openDetail(child.categoryId)} className="flex-1 text-left font-medium hover:text-primary-600">{child.categoryName}</button>
-                      <span className="text-xs text-gray-500">{child.activeProductCount} SP đang bán</span>
-                      <StatusBadge active={child.isActive} activeText="Đang hoạt động" inactiveText="Ngừng" />
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-            <section>
-              <h3 className="font-semibold text-gray-900 mb-2">Sản phẩm thuộc danh mục <span className="font-normal text-gray-500 text-sm">(kể cả danh mục con)</span></h3>
+              <h3 className="font-semibold text-gray-900 mb-2">Sản phẩm thuộc danh mục</h3>
               <CategoryProducts key={detail.category.categoryId} categoryId={detail.category.categoryId} />
             </section>
           </>

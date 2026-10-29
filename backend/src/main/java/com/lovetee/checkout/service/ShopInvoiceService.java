@@ -63,7 +63,10 @@ public class ShopInvoiceService {
     /** sort: createdAt | grandTotal | code with ,asc / ,desc (API v2); null = newest first. */
     public PageResponse<AdminInvoiceSummaryResponse> search(AuthenticatedUser user, AdminInvoiceSearchCriteria criteria,
                                                             int page, int size, String sort) {
-        staffAccessService.memberOf(user);
+        StaffMember member = staffAccessService.memberOf(user);
+        if (!member.isAdmin()) {
+            criteria.setSellerStaffId(member.staffId() == null ? -1 : member.staffId());
+        }
         PageRequest pageRequest = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PAGE_SIZE),
                 sortOf(sort).and(Sort.by(Sort.Direction.DESC, "invoiceId")));
         Page<Invoice> result = invoiceRepository.findAll(matching(criteria), pageRequest);
@@ -91,6 +94,9 @@ public class ShopInvoiceService {
         StaffMember member = staffAccessService.memberOf(user);
         Invoice invoice = invoiceRepository.findById(invoiceId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hóa đơn #" + invoiceId));
+        if (!member.isAdmin() && !Objects.equals(invoice.getSellerStaffId(), member.staffId())) {
+            throw new ResourceNotFoundException("Không tìm thấy hóa đơn #" + invoiceId);
+        }
         return toDetail(invoice, member.isAdmin());
     }
 
@@ -198,6 +204,9 @@ public class ShopInvoiceService {
             }
             if (hasText(criteria.getInvoiceChannel())) {
                 predicates.add(cb.equal(root.get("invoiceChannel"), criteria.getInvoiceChannel().trim()));
+            }
+            if (criteria.getSellerStaffId() != null) {
+                predicates.add(cb.equal(root.get("sellerStaffId"), criteria.getSellerStaffId()));
             }
             if (criteria.getFromDate() != null) {
                 predicates.add(cb.greaterThanOrEqualTo(root.get("createdAt"), criteria.getFromDate().atStartOfDay()));

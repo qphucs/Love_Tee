@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ReceiptText, RotateCcw } from 'lucide-react';
 import Pagination from '../shared/Pagination';
@@ -23,7 +23,7 @@ const FILTERS = { status: '', channel: '', payment: '', from: '', to: '' };
  * payment and dates; everything in the URL, with the detail drawer. Staff and admin see every online order and counter
  * invoice of the one shop; only the admin refunds (the backend offers the button).
  */
-const InvoiceBoard = ({ api, title, description, showCustomLinks = false }) => {
+const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDetailsView = false }) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedId = searchParams.get('id');
   const invoiceList = useListQuery({
@@ -53,6 +53,13 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false }) => {
 
   const hasFilters = status || channel || payment || keyword || fromDate || toDate;
   const items = list?.items || [];
+
+  // If in details view and no invoice selected yet, open the latest/first invoice
+  useEffect(() => {
+    if (isDetailsView && !selectedId && items.length > 0) {
+      selectInvoice(items[0].invoiceId);
+    }
+  }, [isDetailsView, selectedId, items, selectInvoice]);
 
   return (
     <div className="space-y-5">

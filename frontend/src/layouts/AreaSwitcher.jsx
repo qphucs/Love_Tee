@@ -4,11 +4,11 @@ import { ArrowLeftRight, Check, LayoutDashboard, ShoppingBag, Store } from 'luci
 
 const AREAS = [
   { key: 'admin', name: 'Quản trị', hint: 'Sản phẩm, đơn hàng, kho, nhân viên…', path: '/admin', icon: LayoutDashboard },
-  { key: 'staff', name: 'Bán tại quầy', hint: 'POS, hoá đơn, kho, khách hàng', path: '/staff/pos', icon: Store },
+  { key: 'staff', name: 'Bán tại quầy', hint: 'POS, hoá đơn, quản lý khách hàng', path: '/staff/pos', icon: Store },
   { key: 'shop', name: 'Cửa hàng online', hint: 'Mua hàng như khách: giỏ hàng, đơn, Love Day', path: '/', icon: ShoppingBag },
 ];
 
-/** "Chuyển khu vực" of the admin header: the admin uses every area (administration, counter, shop). */
+/** "Chuyển khu vực" of the admin and counter headers: the admin uses every area (administration, counter, shop). */
 const AreaSwitcher = ({ current = 'admin' }) => {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);

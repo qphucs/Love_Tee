@@ -1,72 +1,68 @@
 import {
-  LayoutDashboard, ShoppingBag, Paintbrush, Users, UserCheck, Boxes, Store,
-  Package, PackageSearch, FolderTree, Tags, Settings, CalendarHeart, ReceiptText, BookOpen, Wallet,
+  TrendingUp, ShoppingBag, ReceiptText, FileText, Paintbrush, Users, UserCheck, Boxes,
+  Package, PackageSearch, FolderTree, Tags, Settings, CalendarHeart, BookOpen,
   ShieldCheck, Bell, Sparkles,
 } from 'lucide-react';
 
 /**
- * Admin menu grouped into 5 distinct operational domains:
- * 1. Nhân viên (Staff & Counter POS)
- * 2. Quản lý (Orders, "Quản lý sản phẩm" = products / categories / stock, Custom Studio)
- * 3. Khách hàng (Customers, Wallet, Vouchers & Milestones)
- * 4. Phân quyền (RBAC Roles & Access Control)
- * 5. Hệ thống (System Settings, Notifications, API Docs & UI Kit)
+ * Admin menu structured into operational sections:
+ * - Doanh thu
+ * - Quản lý hóa đơn
+ * - Quản lý sản phẩm (Sản phẩm, Danh mục, Kho hàng)
+ * - Quản lý nhân viên
+ * - Quản lý khách hàng
+ * - Quản lý voucher (Voucher, Love Milestone)
+ * - Yêu cầu custom (Yêu cầu custom, Bảng phí custom)
+ * - Cài đặt (Phân quyền và vai trò, Cài đặt hệ thống, Thông báo, Tài liệu API, UI Kit & Design)
  */
 export const ADMIN_MENU_GROUPS = [
   {
-    group: 'Nhân viên',
-    id: 'staff-group',
+    id: 'main-menu',
     items: [
-      { name: 'Nhân viên', path: '/admin/staff', icon: UserCheck },
-      { name: 'Bán tại quầy', path: '/staff/pos', icon: Store, external: true },
-    ],
-  },
-  {
-    group: 'Quản lý',
-    id: 'management-group',
-    items: [
-      { name: 'Tổng quan', path: '/admin', icon: LayoutDashboard, end: true },
-      { name: 'Đơn hàng', path: '/admin/invoices', icon: ShoppingBag },
+      { name: 'Doanh thu', path: '/admin', icon: TrendingUp, end: true },
+      { name: 'Quản lý hóa đơn', path: '/admin/invoices', icon: ReceiptText },
       {
         name: 'Quản lý sản phẩm',
         id: 'catalog',
         icon: Package,
-        // a parent opening a drop-down: no page of its own
         children: [
           { name: 'Sản phẩm', path: '/admin/products', icon: PackageSearch },
           { name: 'Danh mục', path: '/admin/categories', icon: FolderTree },
           { name: 'Kho hàng', path: '/admin/inventory', icon: Boxes },
         ],
       },
-      { name: 'Yêu cầu Custom', path: '/admin/custom', icon: Paintbrush, end: true },
-      { name: 'Bảng phí custom', path: '/admin/custom/fee-rules', icon: ReceiptText, sub: true },
-    ],
-  },
-  {
-    group: 'Khách hàng',
-    id: 'customer-group',
-    items: [
-      { name: 'Khách hàng', path: '/admin/customers', icon: Users },
-      { name: 'Ví & giao dịch', path: '/admin/wallet', icon: Wallet },
-      { name: 'Voucher & Ưu đãi', path: '/admin/vouchers', icon: Tags },
-      { name: 'Love Milestone', path: '/admin/milestones', icon: CalendarHeart },
-    ],
-  },
-  {
-    group: 'Phân quyền',
-    id: 'permission-group',
-    items: [
-      { name: 'Phân quyền & Vai trò', path: '/admin/permissions', icon: ShieldCheck },
-    ],
-  },
-  {
-    group: 'Hệ thống',
-    id: 'system-group',
-    items: [
-      { name: 'Cài đặt', path: '/admin/settings', icon: Settings },
-      { name: 'Thông báo', path: '/admin/notifications', icon: Bell },
-      { name: 'Tài liệu API', path: '/admin/api-docs', icon: BookOpen },
-      { name: 'UI Kit & Design', path: '/admin/ui-kit', icon: Sparkles },
+      { name: 'Quản lý nhân viên', path: '/admin/staff', icon: UserCheck },
+      { name: 'Quản lý khách hàng', path: '/admin/customers', icon: Users },
+      {
+        name: 'Quản lý voucher',
+        id: 'voucher-menu',
+        icon: Tags,
+        children: [
+          { name: 'Voucher', path: '/admin/vouchers', icon: Tags },
+          { name: 'Love Milestone', path: '/admin/milestones', icon: CalendarHeart },
+        ],
+      },
+      {
+        name: 'Yêu cầu custom',
+        id: 'custom-menu',
+        icon: Paintbrush,
+        children: [
+          { name: 'Yêu cầu Custom', path: '/admin/custom', icon: Paintbrush, end: true },
+          { name: 'Bảng phí custom', path: '/admin/custom/fee-rules', icon: ReceiptText },
+        ],
+      },
+      {
+        name: 'Cài đặt',
+        id: 'settings-menu',
+        icon: Settings,
+        children: [
+          { name: 'Phân quyền và vai trò', path: '/admin/permissions', icon: ShieldCheck },
+          { name: 'Cài đặt hệ thống', path: '/admin/settings', icon: Settings },
+          { name: 'Thông báo', path: '/admin/notifications', icon: Bell },
+          { name: 'Tài liệu API', path: '/admin/api-docs', icon: BookOpen },
+          { name: 'UI Kit & Design', path: '/admin/ui-kit', icon: Sparkles },
+        ],
+      },
     ],
   },
 ];
@@ -76,9 +72,13 @@ export const ADMIN_MENU = ADMIN_MENU_GROUPS.flatMap((g) => g.items.flatMap((item
 
 // Pages reachable from the header rather than the main navigation
 const EXTRA_TITLES = {
+  '/admin': 'Doanh thu',
+  '/admin/invoices': 'Quản lý hóa đơn',
+  '/admin/invoices/details': 'Hóa đơn chi tiết',
   '/admin/notifications': 'Thông báo hệ thống',
   '/admin/ui-kit': 'UI Kit & Design System',
   '/admin/permissions': 'Phân quyền & Vai trò người dùng',
+  '/admin/wallet': 'Ví & giao dịch',
 };
 
 /** Title of the current admin page, taken from the longest matching menu path. */

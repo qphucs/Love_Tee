@@ -18,7 +18,7 @@ import { ProductSalesSection, ProductStockHistorySection } from './product/Produ
 import { formatDateTime } from '../../utils/formatDate';
 import { toCategoryTree, categoryOptionLabel } from '../../utils/categoryTree';
 import {
-  COLOR_PRESETS, GENDER_LABELS, GENDER_OPTIONS, SIZE_PRESETS, inputClass, toNumberOrNull,
+  COLOR_PRESETS, DEFAULT_GENDER, SIZE_PRESETS, inputClass, toNumberOrNull,
 } from './product/productFormOptions';
 
 // priceBase is a number (null while empty)
@@ -60,7 +60,6 @@ const ProductFormContent = () => {
   const [selectedSizes, setSelectedSizes] = useState([]);
   const [selectedColors, setSelectedColors] = useState([]);
   const [customColor, setCustomColor] = useState('');
-  const [generatorGender, setGeneratorGender] = useState('unisex');
   const [newVariants, setNewVariants] = useState([]);
   const [imageUrls, setImageUrls] = useState([]);
   const [imageUrlInput, setImageUrlInput] = useState('');
@@ -162,8 +161,8 @@ const ProductFormContent = () => {
     const generated = [];
     selectedSizes.forEach((size) => {
       selectedColors.forEach((color) => {
-        const key = `${generatorGender}|${size}|${color}`.toLowerCase();
-        if (!existing.has(key)) generated.push({ key, gender: generatorGender, size, color, barcode: '', priceOverride: null });
+        const key = `${DEFAULT_GENDER}|${size}|${color}`.toLowerCase();
+        if (!existing.has(key)) generated.push({ key, gender: DEFAULT_GENDER, size, color, barcode: '', priceOverride: null });
       });
     });
     setNewVariants([...newVariants, ...generated]);
@@ -411,12 +410,6 @@ const ProductFormContent = () => {
                   </div>
                 </div>
                 <div className="flex flex-wrap items-end gap-3">
-                  <label className="text-sm">
-                    <span className="block font-medium text-gray-700 mb-2">Giới tính</span>
-                    <select value={generatorGender} onChange={(event) => setGeneratorGender(event.target.value)} className={inputClass}>
-                      {GENDER_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                    </select>
-                  </label>
                   <button type="button" disabled={!selectedSizes.length || !selectedColors.length} onClick={generateVariants}
                     className="h-11 px-4 rounded-xl bg-gray-900 text-white text-sm font-medium flex items-center gap-2 disabled:opacity-40">
                     <Wand2 className="w-4 h-4" /> Tạo biến thể
@@ -437,7 +430,7 @@ const ProductFormContent = () => {
                       <tbody className="divide-y divide-gray-100">
                         {newVariants.map((variant) => (
                           <tr key={variant.key}>
-                            <td className="px-3 py-2">{variant.size} / {variant.color} / {GENDER_LABELS[variant.gender]}</td>
+                            <td className="px-3 py-2">{variant.size} / {variant.color}</td>
                             <td className="px-3 py-2">
                               <input value={variant.barcode} maxLength={50} onChange={(e) => updateNewVariant(variant.key, 'barcode', e.target.value)} className="w-36 px-2 py-1.5 border border-gray-200 rounded-lg" placeholder="Không bắt buộc" />
                             </td>

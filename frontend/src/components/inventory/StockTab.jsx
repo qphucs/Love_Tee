@@ -18,7 +18,6 @@ const FILTERS = [
   { key: 'out', label: 'Hết hàng', count: 'out' },
 ];
 
-const RESERVED_HELP = 'Đang giữ cho các đơn online chờ xác nhận. Kho chỉ bị trừ khi đơn được xác nhận.';
 const AVAILABLE_HELP = 'Có thể bán = Tồn kho − Đang giữ: số khách còn đặt online được.';
 
 const stockClass = (stock) => (stock === 0 ? 'bg-red-50 text-red-600' : stock <= 5 ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700');
@@ -88,9 +87,7 @@ const StockTab = ({ isAdmin, reloadKey, onNewDocument, onHistory }) => {
                   <th className="px-4 py-3 font-medium">Size</th>
                   <th className="px-4 py-3 font-medium">Màu</th>
                   <SortHeader field="stock" label="Tồn kho" sort={params.sort} onSort={onSort} align="right" />
-                  <HelpHeader label="Đang giữ" help={RESERVED_HELP} />
                   <HelpHeader label="Có thể bán" help={AVAILABLE_HELP} />
-                  <th className="px-4 py-3 font-medium">Vị trí kệ</th>
                   <th className="px-4 py-3 font-medium text-right">Thao tác</th>
                 </tr>
               </thead>
@@ -106,9 +103,7 @@ const StockTab = ({ isAdmin, reloadKey, onNewDocument, onHistory }) => {
                     <td className="px-4 py-3">{row.size}</td>
                     <td className="px-4 py-3">{row.color}</td>
                     <td className="px-4 py-3 text-right"><span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${stockClass(row.stock)}`}>{row.stock}</span></td>
-                    <td className="px-4 py-3 text-right text-gray-600">{row.reserved > 0 ? row.reserved : '—'}</td>
                     <td className="px-4 py-3 text-right font-semibold text-gray-900">{row.available}</td>
-                    <td className="px-4 py-3 text-gray-600">{row.shelfLocation || '—'}</td>
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-1">
                         <button type="button" disabled={!row.active} onClick={() => onNewDocument('import', [row])} title={row.active ? 'Nhập kho' : 'Ngừng kinh doanh: không nhập được'}

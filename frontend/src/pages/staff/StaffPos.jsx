@@ -19,7 +19,6 @@ import { CustomerFormModal } from '../../components/customers/CustomerBoard';
 import { posApi, staffCustomerApi } from '../../services/storeApi';
 import { assetUrl } from '../../services/apiClient';
 import { formatCurrency } from '../../utils/formatCurrency';
-import { formatDateTime } from '../../utils/formatDate';
 import { useStaffShift } from '../../layouts/staffShiftContext';
 
 /** "SKU (M / Đen): tồn 6, đang giữ 6, bán 1 sẽ còn 5" (a quote warning of the backend). */
@@ -31,139 +30,24 @@ const PAY_METHODS = [
   { code: 'card_pos', label: 'Thẻ (máy POS)', icon: CreditCard },
 ];
 
-/** No open shift: the cash in the drawer at the start opens one. */
-const OpenShift = ({ onOpened }) => {
-  const [cash, setCash] = useState(null);
+/**
+ * Staff only sell: no cash count at the start or the end of a shift. When the seller has no open shift, one is
+ * opened silently with 0 initial cash (the backend still needs a shift to attach the counter invoices to).
+ */
+const AutoOpenShift = ({ onOpened, onRetry }) => {
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const toast = useToast();
-
-  const open = async (event) => {
-    event.preventDefault();
-    if (cash === null) {
-      setError('Vui lòng nhập tiền mặt đầu ca (có thể là 0)');
-      return;
-    }
-    setBusy(true);
-    try {
-      const opened = await posApi.openShift(cash);
-      toast.success(`Đã mở ca #${opened.shiftId} với ${formatCurrency(cash)} tiền đầu ca`);
-      onOpened(opened);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <form onSubmit={open} className="max-w-md mx-auto mt-10 bg-white rounded-3xl border border-pink-100 shadow-sm p-8 text-center space-y-4">
-      <span className="mx-auto w-14 h-14 rounded-full bg-pinky-100 text-primary-600 flex items-center justify-center"><Banknote className="w-7 h-7" /></span>
-      <h2 className="text-xl font-bold text-gray-900">Mở ca bán hàng</h2>
-      <p className="text-sm text-gray-500">Đếm tiền mặt trong két và nhập số tiền đầu ca. Mỗi nhân viên chỉ có một ca đang mở.</p>
-      <div className="text-left">
-        <label htmlFor="initialCash" className="block text-sm font-medium text-gray-700 mb-1">Tiền mặt đầu ca (₫)</label>
-        <MoneyInput id="initialCash" value={cash} autoFocus placeholder="VD: 1.000.000" min={0} label="Tiền đầu ca"
-          onValueChange={(value) => { setCash(value); setError(''); }} error={error} className="input-field py-2.5 text-lg font-semibold" />
-      </div>
-      <button type="submit" disabled={busy} className="btn-primary w-full py-3 inline-flex items-center justify-center gap-2 disabled:opacity-60">
-        {busy && <Loader2 className="w-4 h-4 animate-spin" />} Mở ca
-      </button>
-    </form>
-  );
-};
-
-/** Closing: expected cash from the server, counted cash and a note; the difference is shown before and after. */
-const CloseShiftModal = ({ open, shift, onClose, onClosed }) => {
-  const [current, setCurrent] = useState(shift);
-  const [actual, setActual] = useState(null);
-  const [note, setNote] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState(null);
-  const confirm = useConfirm();
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (!open) return;
-    setActual(null);
-    setNote('');
-    setError('');
-    setResult(null);
-    posApi.getCurrentShift().then((fresh) => fresh && setCurrent(fresh)).catch(() => {});
-  }, [open]);
+    let cancelled = false;
+    posApi.openShift(0)
+      .then((opened) => { if (!cancelled) onOpened(opened); })
+      .catch((err) => { if (!cancelled) setError(err.message); });
+    return () => { cancelled = true; };
+  }, [onOpened, attempt]);
 
-  const expected = Number(current?.expectedCash ?? 0);
-  const close = async () => {
-    if (actual === null) {
-      setError('Vui lòng nhập tiền mặt thực tế');
-      return;
-    }
-    const difference = actual - expected;
-    setBusy(true);
-    let closed = null;
-    const ok = await confirm({
-      title: `Đóng ca #${shift.shiftId}?`,
-      message: 'Sau khi đóng ca không bán thêm được trong ca này.',
-      details: [
-        `Tiền mặt dự kiến: ${formatCurrency(expected)}`,
-        `Tiền mặt thực tế: ${formatCurrency(actual)}`,
-        `Chênh lệch: ${difference > 0 ? '+' : ''}${formatCurrency(difference)}`,
-      ],
-      confirmText: 'Đóng ca',
-      tone: difference === 0 ? 'warning' : 'danger',
-      onConfirm: async () => { closed = await posApi.closeShift(shift.shiftId, actual, note.trim() || null); },
-    });
-    setBusy(false);
-    if (ok) setResult(closed);
-  };
-
-  const diff = (result ? Number(result.difference) : actual === null ? null : actual - expected);
-  return (
-    <Modal open={open} size="sm" title={result ? `Đã đóng ca #${result.shiftId}` : `Đóng ca #${shift?.shiftId}`}
-      onClose={result ? () => onClosed(result) : onClose} closeDisabled={busy}
-      footer={result ? (
-        <button type="button" onClick={() => onClosed(result)} className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm">Xong</button>
-      ) : (
-        <>
-          <button type="button" onClick={onClose} disabled={busy} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Hủy</button>
-          <button type="button" onClick={close} disabled={busy} className="px-4 py-2 rounded-xl bg-red-600 text-white text-sm font-medium inline-flex items-center gap-2 disabled:opacity-60">
-            {busy && <Loader2 className="w-4 h-4 animate-spin" />} Đóng ca
-          </button>
-        </>
-      )}>
-      <dl className="text-sm space-y-1.5">
-        <div className="flex justify-between"><dt className="text-gray-500">Mở lúc</dt><dd>{formatDateTime(current?.openedAt)}</dd></div>
-        <div className="flex justify-between"><dt className="text-gray-500">Tiền đầu ca</dt><dd><MoneyText value={current?.initialCash} /></dd></div>
-        <div className="flex justify-between"><dt className="text-gray-500">Tiền mặt thu trong ca</dt><dd><MoneyText value={current?.cashSales} /></dd></div>
-        <div className="flex justify-between"><dt className="text-gray-500">Số hóa đơn / doanh thu</dt><dd>{current?.invoiceCount} · <MoneyText value={current?.totalSales} /></dd></div>
-        <div className="flex justify-between font-semibold text-base pt-1 border-t border-gray-100"><dt>Tiền mặt dự kiến</dt><dd><MoneyText value={result ? result.expectedCash : expected} /></dd></div>
-      </dl>
-      {result ? (
-        <div className="mt-3 text-sm space-y-1">
-          <div className="flex justify-between"><span className="text-gray-500">Tiền mặt thực tế</span><MoneyText value={result.actualCash} /></div>
-          <div className={`flex justify-between font-semibold ${diff === 0 ? 'text-emerald-600' : 'text-red-600'}`}>
-            <span>Chênh lệch</span><span>{diff > 0 ? '+' : ''}{formatCurrency(diff)}</span>
-          </div>
-        </div>
-      ) : (
-        <div className="mt-4 space-y-3 text-sm">
-          <div>
-            <label htmlFor="actualCash" className="block text-gray-700 mb-1">Tiền mặt thực tế trong két *</label>
-            <MoneyInput id="actualCash" value={actual} autoFocus min={0} label="Tiền mặt thực tế"
-              onValueChange={(value) => { setActual(value); setError(''); }} className="input-field py-2 text-lg font-semibold" />
-            {diff !== null && (
-              <p className={`text-xs mt-1 ${diff === 0 ? 'text-emerald-600' : 'text-red-600'}`}>Chênh lệch: {diff > 0 ? '+' : ''}{formatCurrency(diff)}</p>
-            )}
-          </div>
-          <div>
-            <label htmlFor="closeNote" className="block text-gray-700 mb-1">Ghi chú</label>
-            <textarea id="closeNote" rows={2} maxLength={1000} value={note} onChange={(event) => setNote(event.target.value)} className="input-field resize-y" />
-          </div>
-          {error && <p className="text-xs text-red-600">{error}</p>}
-        </div>
-      )}
-    </Modal>
-  );
+  if (error) return <ErrorState title="Không thể bán tại quầy" message={error} onRetry={() => { setError(''); setAttempt((n) => n + 1); onRetry(); }} />;
+  return <Loading text="Đang chuẩn bị quầy bán hàng..." />;
 };
 
 /** Payment: several methods may be combined; the total must be exactly the amount due. Cash: change computed. */
@@ -294,7 +178,6 @@ const StaffPos = () => {
   const [payBusy, setPayBusy] = useState(false);
   const [payError, setPayError] = useState('');
   const [receipt, setReceipt] = useState(null);
-  const [closing, setClosing] = useState(false);
   const searchRef = useRef(null);
 
   const loadProducts = useCallback(() => setReloadProductsKey((key) => key + 1), []);
@@ -499,7 +382,7 @@ const StaffPos = () => {
 
   if (shift === undefined) return <Loading text="Đang kiểm tra ca làm việc..." />;
   if (shiftError && !shift) return <ErrorState title="Không thể bán tại quầy" message={shiftError} onRetry={refreshShift} />;
-  if (!shift) return <OpenShift onOpened={setShift} />;
+  if (!shift) return <AutoOpenShift onOpened={setShift} onRetry={refreshShift} />;
 
   const rejected = quote?.rejectedVouchers || [];
   const reservedWarnings = quote?.reservedWarnings || [];
@@ -507,16 +390,6 @@ const StaffPos = () => {
 
   return (
     <div className="space-y-4">
-      <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 text-sm">
-        <div className="flex flex-wrap gap-x-6 gap-y-1 text-gray-600">
-          <span>Ca <strong className="text-gray-900">#{shift.shiftId}</strong> · mở {formatDateTime(shift.openedAt)}</span>
-          <span>Đầu ca <MoneyText value={shift.initialCash} className="font-semibold text-gray-900" /></span>
-          <span>Tiền mặt thu <MoneyText value={shift.cashSales} className="font-semibold text-gray-900" /></span>
-          <span>Dự kiến trong két <MoneyText value={shift.expectedCash} className="font-semibold text-primary-600" /></span>
-          <span>{shift.invoiceCount} hóa đơn</span>
-        </div>
-        <button type="button" onClick={() => setClosing(true)} className="px-4 py-2 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 font-medium">Đóng ca</button>
-      </div>
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
         <section className="lg:col-span-3 space-y-3">
           <SearchBox ref={searchRef} value={keyword} autoFocus onChange={setKeyword} onSubmit={scan}
@@ -726,8 +599,7 @@ const StaffPos = () => {
       <CustomerFormModal open={creatingCustomer} api={staffCustomerApi} initialPhone={phone} onClose={() => setCreatingCustomer(false)}
         onSaved={(saved) => { setCreatingCustomer(false); setCustomer(saved); setPhoneMessage(''); toast.success(`Đã thêm khách hàng ${saved.customerCode} · ${saved.fullName}`); }} />
 
-      <CloseShiftModal open={closing} shift={shift} onClose={() => setClosing(false)}
-        onClosed={(closed) => { setClosing(false); setShift(null); toast.success(`Đã đóng ca #${closed.shiftId}`); resetSale(); }} />
+
     </div>
   );
 };

@@ -62,7 +62,7 @@ const Pagination = ({ page = 0, size = 10, totalItems = 0, totalPages = 0, onPag
           <span key={item} className="px-1 text-gray-400">…</span>
         ) : (
           <button key={item} type="button" onClick={() => onPageChange(item)} aria-current={item === page ? 'page' : undefined}
-            className={`${button} ${item === page ? 'bg-primary-50 text-primary-600 font-semibold' : 'hover:bg-gray-50 text-gray-600'}`}>
+            className={`${button} ${item === page ? 'bg-primary-500 text-white font-semibold' : 'hover:bg-gray-50 text-gray-600'}`}>
             {item + 1}
           </button>
         )))}

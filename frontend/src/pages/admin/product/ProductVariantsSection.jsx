@@ -10,10 +10,10 @@ import useProductStatusChange from '../../../hooks/useProductStatusChange';
 import useToast from '../../../hooks/useToast';
 import useUnsavedChanges, { isDirty } from '../../../hooks/useUnsavedChanges';
 import { CHECK_FIELDS_MESSAGE } from '../../../services/apiClient';
-import { GENDER_LABELS, GENDER_OPTIONS, inputClass } from './productFormOptions';
+import { DEFAULT_GENDER, genderSuffix, inputClass } from './productFormOptions';
 
 // priceOverride / weightG are numbers (null = empty)
-const EMPTY_VARIANT = { barcode: '', gender: 'unisex', size: '', color: '', priceOverride: null, weightG: 300 };
+const EMPTY_VARIANT = { barcode: '', gender: DEFAULT_GENDER, size: '', color: '', priceOverride: null, weightG: 300 };
 
 const RESERVED_HELP = 'Đang giữ cho các đơn online chờ xác nhận. Kho chỉ bị trừ khi đơn được xác nhận.';
 const AVAILABLE_HELP = 'Có thể bán = Tồn kho − Đang giữ: số khách còn đặt online được.';
@@ -64,7 +64,7 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
     if (!variant && variants.some((existing) => existing.gender === form.gender
       && existing.size.toLowerCase() === form.size.trim().toLowerCase()
       && existing.color.toLowerCase() === form.color.trim().toLowerCase())) {
-      return invalid('Sản phẩm đã có biến thể cùng size, màu và giới tính.');
+      return invalid('Sản phẩm đã có biến thể cùng size và màu.');
     }
     const payload = {
       barcode: form.barcode.trim() || null,
@@ -92,7 +92,7 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
 
   const toggleStatus = async (variant) => {
     const changed = await changeStatus({ kind: 'variant', id: variant.variantId, code: variant.sku,
-      name: `${variant.size} / ${variant.color} / ${GENDER_LABELS[variant.gender]}`, isActive: variant.isActive });
+      name: `${variant.size} / ${variant.color}${genderSuffix(variant.gender)}`, isActive: variant.isActive });
     if (changed) await onChanged();
   };
 
@@ -120,7 +120,7 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
             <thead className="bg-gray-50 text-gray-500 whitespace-nowrap">
               <tr>
                 <th className="px-3 py-3 font-medium">SKU</th>
-                <th className="px-3 py-3 font-medium">Size / Màu / Giới tính</th>
+                <th className="px-3 py-3 font-medium">Size / Màu</th>
                 <th className="px-3 py-3 font-medium">Giá bán</th>
                 <th className="px-3 py-3 font-medium text-right">Tồn kho</th>
                 <th className="px-3 py-3 font-medium text-right" title={RESERVED_HELP}>
@@ -141,7 +141,7 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
                       {variant.sku}
                       {variant.barcode && <p className="text-gray-400">{variant.barcode}</p>}
                     </td>
-                    <td className="px-3 py-3 whitespace-nowrap">{variant.size} / {variant.color} / {GENDER_LABELS[variant.gender] || variant.gender}</td>
+                    <td className="px-3 py-3 whitespace-nowrap">{variant.size} / {variant.color}{genderSuffix(variant.gender)}</td>
                     <td className="px-3 py-3 whitespace-nowrap">
                       {formatCurrency(variant.price)}
                       {variant.priceOverride == null && <span className="text-xs text-gray-400"> (giá gốc)</span>}
@@ -205,11 +205,11 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
             </div>
             {editing.variant ? (
               <div className="rounded-xl bg-gray-50 p-3 text-gray-700">
-                {editing.variant.size} / {editing.variant.color} / {GENDER_LABELS[editing.variant.gender]}
-                <p className="text-xs text-gray-500 mt-1">Size, màu và giới tính tạo nên SKU nên không đổi được. Cần khác thì ngừng biến thể này và thêm biến thể mới.</p>
+                {editing.variant.size} / {editing.variant.color}{genderSuffix(editing.variant.gender)}
+                <p className="text-xs text-gray-500 mt-1">Size và màu tạo nên SKU nên không đổi được. Cần khác thì ngừng biến thể này và thêm biến thể mới.</p>
               </div>
             ) : (
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 <label className="block">
                   <span className="text-gray-700 font-medium">Size *</span>
                   <input value={editing.form.size} maxLength={10} onChange={(e) => updateForm('size', e.target.value)} className={`${inputClass} mt-1`} placeholder="M" />
@@ -217,12 +217,6 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
                 <label className="block">
                   <span className="text-gray-700 font-medium">Màu *</span>
                   <input value={editing.form.color} maxLength={50} onChange={(e) => updateForm('color', e.target.value)} className={`${inputClass} mt-1`} placeholder="Trắng" />
-                </label>
-                <label className="block">
-                  <span className="text-gray-700 font-medium">Giới tính *</span>
-                  <select value={editing.form.gender} onChange={(e) => updateForm('gender', e.target.value)} className={`${inputClass} mt-1`}>
-                    {GENDER_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                  </select>
                 </label>
               </div>
             )}

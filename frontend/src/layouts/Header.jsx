@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { Search, ShoppingCart, User, Heart, LogOut, LayoutDashboard, ChevronDown, Store } from 'lucide-react';
+import { Search, ShoppingCart, User, Heart, LogOut, LayoutDashboard, ChevronDown, Store, Home } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
 import useLogout from '../hooks/useLogout';
 import useCart from '../hooks/useCart';
@@ -20,6 +20,13 @@ const maskEmail = (email) => {
   const [local, domain] = email.split('@');
   return `${local.slice(0, local.length <= 2 ? 1 : 2)}***${local.length > 3 ? local.slice(-1) : ''}@${domain}`;
 };
+
+const NAV_LINKS = [
+  { to: '/', label: 'Trang chủ', icon: Home, match: ({ pathname }) => pathname === '/' },
+  { to: '/products', label: 'Bộ sưu tập', match: ({ pathname, search }) => pathname.startsWith('/products') && !search.includes('allowCustomization') },
+  { to: '/products?allowCustomization=true', label: 'Áo đôi Custom', match: ({ pathname, search }) => pathname.startsWith('/products') && search.includes('allowCustomization') },
+  { to: '/loveday', label: 'Love Day', match: ({ pathname }) => pathname.startsWith('/loveday') },
+];
 
 const Header = () => {
   const { user, isAuthenticated, canShop, isAdmin } = useAuth();
@@ -58,45 +65,46 @@ const Header = () => {
   };
 
   return (
-    <header className="sticky top-0 z-50 bg-white/80 backdrop-blur-md border-b border-gray-100 shadow-sm">
-      <div className="bg-primary-50 text-primary-600 text-sm font-medium text-center py-2 px-4">
-        Miễn phí vận chuyển cho đơn hàng từ 499k + Tặng voucher 50k khi tạo hồ sơ cặp đôi mới 🎉
+    <header className="sticky top-0 z-50 bg-white border-b border-warm-200">
+      <div className="bg-primary-600 text-white text-xs sm:text-sm font-medium text-center py-2 px-4 flex items-center justify-center gap-2">
+        <Heart className="w-4 h-4 fill-white shrink-0" aria-hidden="true" />
+        <span>Miễn phí vận chuyển cho đơn hàng từ 499k + Tặng voucher 50k khi tạo hồ sơ cặp đôi mới</span>
       </div>
 
       <div className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-10 py-3.5">
         <div className="flex items-center justify-between gap-4">
-          <Link to="/" className="flex items-center gap-2.5 group shrink-0">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-rose-100 to-pinky-100 flex items-center justify-center border border-rose-200/60 shadow-xs">
-              <Heart className="w-5 h-5 text-primary-500 fill-primary-400/40 group-hover:scale-110 transition-transform duration-300" />
-            </div>
+          <Link to="/" className="flex items-center gap-2 group shrink-0">
+            <Heart className="w-9 h-9 text-primary-600 group-hover:scale-110 transition-transform duration-300" strokeWidth={1.75} />
             <div>
-              <span className="text-2xl font-black bg-gradient-to-r from-primary-600 via-rose-500 to-pinky-400 bg-clip-text text-transparent block leading-none">
-                LoveTee
-              </span>
-              <span className="text-[9px] uppercase font-bold tracking-widest text-rose-400/90 block mt-0.5">
-                Thời Trang Cặp Đôi
-              </span>
+              <span className="text-2xl font-black text-warm-900 block leading-none">LoveTee</span>
+              <span className="text-[9px] uppercase font-semibold tracking-[0.18em] text-warm-500 block mt-1">Wear love. Share love.</span>
             </div>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-6 lg:gap-8 font-semibold text-sm text-gray-600">
-            <Link to="/" className="hover:text-primary-600 transition-colors">Trang chủ</Link>
-            <Link to="/products" className="hover:text-primary-600 transition-colors">Bộ sưu tập</Link>
-            <Link to="/products?allowCustomization=true" className="hover:text-primary-600 transition-colors">Áo đôi Custom</Link>
-            <Link to="/loveday" className="hover:text-primary-600 transition-colors">Love Day</Link>
+          <nav className="hidden md:flex items-center gap-4 lg:gap-8 font-semibold text-sm text-warm-700 whitespace-nowrap">
+            {NAV_LINKS.map(({ to, label, match, icon: NavIcon }) => {
+              const active = match(location);
+              return (
+                <Link key={to} to={to}
+                  className={`inline-flex items-center gap-1.5 py-1 whitespace-nowrap border-b-2 transition-colors ${active
+                    ? 'text-primary-600 border-primary-600' : 'border-transparent hover:text-primary-600'}`}>
+                  {NavIcon && <NavIcon className="w-4 h-4 hidden lg:block" />}{label}
+                </Link>
+              );
+            })}
             {canShop && <Link to="/me/orders" className="hover:text-primary-600 transition-colors">Đơn hàng</Link>}
           </nav>
 
-          <div className="flex items-center gap-3 sm:gap-4">
+          <div className="flex items-center gap-3 sm:gap-4 whitespace-nowrap">
             <form onSubmit={handleSearch} className="relative hidden lg:block">
               <input
                 type="text"
                 value={keyword}
                 onChange={(event) => setKeyword(event.target.value)}
-                placeholder="Tìm áo đôi, hoodie..."
-                className="pl-10 pr-4 py-2 bg-gray-50 border border-rose-100 rounded-full text-xs focus:outline-none focus:ring-2 focus:ring-primary-200 w-52 xl:w-64 transition-all focus:bg-white"
+                placeholder="Tìm kiếm sản phẩm..."
+                className="pl-10 pr-4 py-2 bg-warm-50 border border-warm-200 rounded-full text-xs focus:outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-100 w-52 xl:w-64 transition-all focus:bg-white"
               />
-              <Search className="w-4 h-4 text-rose-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-warm-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             </form>
 
             {isAdmin && (
@@ -109,13 +117,13 @@ const Header = () => {
               <button
                 type="button"
                 onClick={openDrawer}
-                className="text-gray-600 hover:text-primary-600 transition-colors relative group p-1.5 rounded-xl hover:bg-rose-50/60"
+                className="text-gray-600 hover:text-primary-600 transition-colors relative group p-1.5 rounded-xl hover:bg-primary-50"
                 title="Giỏ hàng của bạn"
                 aria-label="Mở giỏ hàng"
               >
                 <ShoppingCart className="w-5 h-5 group-hover:scale-110 transition-transform" />
                 {itemCount > 0 && (
-                  <span className="absolute -top-1 -right-1 bg-gradient-to-r from-primary-600 to-rose-500 text-white text-[10px] font-black min-w-4 h-4 px-1 rounded-full flex items-center justify-center shadow-xs">
+                  <span className="absolute -top-1 -right-1 bg-primary-600 text-white text-[10px] font-black min-w-4 h-4 px-1 rounded-full flex items-center justify-center shadow-xs">
                     {itemCount > 99 ? '99+' : itemCount}
                   </span>
                 )}

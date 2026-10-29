@@ -4,7 +4,7 @@ import { Loader2 } from 'lucide-react';
 const VARIANTS = {
   primary: 'bg-primary-600 text-white hover:bg-primary-700 active:bg-primary-800 shadow-xs focus-visible:ring-primary-500/30',
   secondary: 'bg-warm-100 text-warm-800 hover:bg-warm-200 active:bg-warm-300 focus-visible:ring-warm-400/30',
-  outline: 'bg-white text-warm-700 border border-warm-200 hover:bg-warm-50 hover:border-warm-300 active:bg-warm-100 shadow-xs focus-visible:ring-primary-500/30',
+  outline: 'bg-warm-100 text-warm-700 border border-transparent hover:bg-warm-200 active:bg-warm-300 focus-visible:ring-primary-500/30',
   ghost: 'bg-transparent text-warm-600 hover:bg-warm-100/80 hover:text-warm-900 active:bg-warm-200/60 focus-visible:ring-primary-500/30',
   danger: 'bg-danger-50 text-danger-600 hover:bg-danger-100 active:bg-danger-200 hover:text-danger-700 focus-visible:ring-danger-500/30',
 };

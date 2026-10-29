@@ -1,10 +1,10 @@
-import { useEffect, useState, useMemo, useCallback } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Heart, CalendarHeart, Gift, Star, ArrowRight, ShoppingBag, Truck,
-  ShieldCheck, RotateCcw, Sparkles, Flame, Clock, Copy, Check,
-  ChevronLeft, ChevronRight, User, Wallet, Tag, Palette, CheckCircle2
+  CalendarHeart, Gift, ArrowRight, ShoppingBag, Truck,
+  RotateCcw, Flame, Clock, Copy, Check,
+  ChevronLeft, ChevronRight, Wallet, Tag, Palette, CheckCircle2
 } from 'lucide-react';
 import ProductCard from '../components/ui/ProductCard';
 import Loading from '../components/shared/Loading';
@@ -132,7 +132,7 @@ const Home = () => {
   const [currentSlide, setCurrentSlide] = useState(0);
   const [featuredProducts, setFeaturedProducts] = useState([]);
   const [categories, setCategories] = useState([]);
-  const [activeTab, setActiveTab] = useState('bestseller');
+  const [activeCategory, setActiveCategory] = useState('all'); // 'all' or a categoryId
   const [loadingProducts, setLoadingProducts] = useState(true);
   const [productError, setProductError] = useState('');
   const [copiedCode, setCopiedCode] = useState(null);
@@ -145,17 +145,22 @@ const Home = () => {
     return () => clearInterval(timer);
   }, []);
 
-  // Fetch initial data
   useEffect(() => {
-    getProducts({ size: 12, sort: 'createdAt,desc' })
-      .then((data) => setFeaturedProducts(data?.items || []))
-      .catch((err) => setProductError(err.message))
-      .finally(() => setLoadingProducts(false));
-
     getCategories()
       .then((data) => setCategories(data || []))
       .catch(() => setCategories([]));
   }, []);
+
+  // Featured products of the picked category pill (10 = two rows of five)
+  useEffect(() => {
+    let cancelled = false;
+    setLoadingProducts(true);
+    getProducts({ size: 10, sort: 'createdAt,desc', categoryId: activeCategory === 'all' ? undefined : activeCategory })
+      .then((data) => { if (!cancelled) { setFeaturedProducts(data?.items || []); setProductError(''); } })
+      .catch((err) => { if (!cancelled) setProductError(err.message); })
+      .finally(() => { if (!cancelled) setLoadingProducts(false); });
+    return () => { cancelled = true; };
+  }, [activeCategory]);
 
   // Copy coupon handler
   const handleCopyCoupon = (code) => {
@@ -187,165 +192,68 @@ const Home = () => {
     }
   };
 
-  // Filtered products for showcase tabs
-  const displayedProducts = useMemo(() => {
-    if (activeTab === 'custom') {
-      return featuredProducts.filter((p) => p.allowCustomization).slice(0, 8);
-    }
-    if (activeTab === 'new') {
-      return [...featuredProducts].reverse().slice(0, 8);
-    }
-    return featuredProducts.slice(0, 8);
-  }, [featuredProducts, activeTab]);
-
   return (
     <div className="w-full overflow-x-hidden font-sans pb-24">
-      {/* 1. Full-Screen Hero Banner Carousel */}
-      <section className="relative w-full bg-gradient-to-b from-rose-50/50 via-warm-50 to-white overflow-hidden pt-4 pb-12 sm:pb-20">
-        <div className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-10">
-          <div className="relative rounded-3xl overflow-hidden bg-white/60 backdrop-blur-md border border-rose-100/80 shadow-lg min-h-[520px] sm:min-h-[580px] lg:min-h-[620px] flex items-center">
-            {/* Background Ambience */}
-            <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-gradient-to-bl from-rose-200/40 via-pinky-100/30 to-transparent rounded-full blur-3xl pointer-events-none -translate-y-1/3 translate-x-1/4" />
-            <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-gradient-to-tr from-lavender-100/40 via-rose-100/20 to-transparent rounded-full blur-3xl pointer-events-none translate-y-1/3 -translate-x-1/4" />
-
-            <AnimatePresence mode="wait">
-              {HERO_SLIDES.map((slide, index) => {
-                if (index !== currentSlide) return null;
-                return (
-                  <motion.div
-                    key={slide.id}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.5 }}
-                    className="w-full h-full p-6 sm:p-10 lg:p-16 flex flex-col lg:flex-row items-center justify-between gap-10 z-10"
-                  >
-                    {/* Left Copy & CTA */}
-                    <div className="flex-1 space-y-6 max-w-2xl text-center lg:text-left">
-                      <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/80 border border-rose-200 text-primary-600 font-bold text-xs uppercase tracking-wider shadow-2xs">
-                        <Heart className="w-4 h-4 fill-primary-500 text-primary-500 animate-pulse" />
-                        {slide.tag}
-                      </div>
-
-                      <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black text-gray-900 leading-[1.15]">
-                        {slide.title} <br />
-                        <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary-600 via-rose-500 to-pinky-400">
-                          {slide.highlight}
-                        </span>
-                      </h1>
-
-                      <p className="text-base sm:text-lg text-gray-600 leading-relaxed max-w-xl mx-auto lg:mx-0">
-                        {slide.desc}
-                      </p>
-
-                      <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3.5 pt-2">
-                        <Link
-                          to={slide.ctaPrimaryLink}
-                          className="px-7 py-3.5 rounded-2xl bg-gradient-to-r from-primary-600 to-rose-500 hover:from-primary-700 hover:to-rose-600 text-white font-bold text-sm shadow-md hover:shadow-lg transition-all flex items-center gap-2 group"
-                        >
-                          {slide.ctaPrimary}
-                          <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                        </Link>
-                        <Link
-                          to={slide.ctaSecondaryLink}
-                          className="px-6 py-3.5 rounded-2xl bg-white hover:bg-rose-50 border border-rose-200 text-gray-800 font-bold text-sm transition-colors shadow-2xs"
-                        >
-                          {slide.ctaSecondary}
-                        </Link>
-                      </div>
-
-                      {/* Small trust point */}
-                      <div className="pt-4 flex items-center justify-center lg:justify-start gap-4 text-xs text-gray-500 font-medium">
-                        <span className="flex items-center gap-1.5">
-                          <CheckCircle2 className="w-4 h-4 text-emerald-500" /> Vải 100% Cotton 2 chiều
-                        </span>
-                        <span className="flex items-center gap-1.5">
-                          <CheckCircle2 className="w-4 h-4 text-emerald-500" /> Bảo hành hình in trọn đời
-                        </span>
-                      </div>
+      {/* 1. Hero banner: copy on the left, photo filling the right half */}
+      <section className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-10 pt-4">
+        <div className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-primary-50 via-warm-50 to-primary-100/70 border border-warm-200 min-h-[420px] lg:min-h-[470px]">
+          <AnimatePresence mode="wait">
+            {HERO_SLIDES.map((slide, index) => {
+              if (index !== currentSlide) return null;
+              return (
+                <motion.div key={slide.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.5 }}
+                  className="relative lg:absolute lg:inset-0 flex flex-col lg:flex-row">
+                  <div className="lg:w-1/2 flex flex-col justify-center px-8 sm:px-14 lg:px-20 pt-10 pb-6 lg:py-10 space-y-4 z-10">
+                    <p className="text-xs sm:text-sm font-bold tracking-[0.2em] uppercase text-primary-600">{slide.tag}</p>
+                    <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-warm-900 leading-[1.15]">
+                      {slide.title}.<br />
+                      <span className="text-primary-600">{slide.highlight}.</span>
+                    </h1>
+                    <p className="text-sm sm:text-base text-warm-600 leading-relaxed max-w-md">{slide.desc}</p>
+                    <div className="flex flex-wrap items-center gap-3 pt-2">
+                      <Link to={slide.ctaPrimaryLink}
+                        className="btn-primary !rounded-full !px-7 !py-3 text-sm gap-2 group">
+                        {slide.ctaPrimary} <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                      </Link>
+                      <Link to={slide.ctaSecondaryLink} className="btn-secondary !rounded-full !px-6 !py-3 text-sm">{slide.ctaSecondary}</Link>
                     </div>
+                  </div>
+                  <div className="lg:w-1/2 h-64 sm:h-80 lg:h-auto relative">
+                    <img src={slide.image} alt={slide.title}
+                      className="absolute inset-0 w-full h-full object-cover lg:[mask-image:linear-gradient(to_right,transparent,black_28%)]" />
+                  </div>
+                </motion.div>
+              );
+            })}
+          </AnimatePresence>
 
-                    {/* Right Hero Visual Card */}
-                    <div className="flex-1 relative w-full max-w-lg lg:max-w-none flex justify-center">
-                      <div className="relative w-full max-w-md aspect-[4/5] rounded-[2.5rem] overflow-hidden shadow-2xl border-4 border-white">
-                        <img
-                          src={slide.image}
-                          alt={slide.title}
-                          className="w-full h-full object-cover"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-gray-950/70 via-gray-950/20 to-transparent" />
+          <button type="button" onClick={() => setCurrentSlide((prev) => (prev === 0 ? HERO_SLIDES.length - 1 : prev - 1))}
+            className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white text-warm-800 border border-warm-200 shadow-sm flex items-center justify-center hover:text-primary-600 z-20"
+            aria-label="Slide trước"><ChevronLeft size={18} /></button>
+          <button type="button" onClick={() => setCurrentSlide((prev) => (prev + 1) % HERO_SLIDES.length)}
+            className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white text-warm-800 border border-warm-200 shadow-sm flex items-center justify-center hover:text-primary-600 z-20"
+            aria-label="Slide tiếp theo"><ChevronRight size={18} /></button>
 
-                        {/* Floating Badge */}
-                        <div className="absolute bottom-6 left-6 right-6 bg-white/90 backdrop-blur-md p-4 rounded-2xl border border-white/80 shadow-lg flex items-center justify-between">
-                          <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-xl bg-rose-100 flex items-center justify-center text-primary-600 font-bold shrink-0">
-                              <Star className="w-5 h-5 fill-primary-500 text-primary-500" />
-                            </div>
-                            <div>
-                              <p className="text-xs font-bold text-gray-900">{slide.badgeValue}</p>
-                              <p className="text-[11px] text-gray-500">{slide.badgeText}</p>
-                            </div>
-                          </div>
-                          <span className="px-2.5 py-1 rounded-full bg-primary-50 text-primary-600 text-[11px] font-bold">
-                            LoveTee
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </motion.div>
-                );
-              })}
-            </AnimatePresence>
-
-            {/* Carousel Navigation Arrows */}
-            <button
-              type="button"
-              onClick={() => setCurrentSlide((prev) => (prev === 0 ? HERO_SLIDES.length - 1 : prev - 1))}
-              className="absolute left-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/80 backdrop-blur-md text-gray-700 hover:text-primary-600 border border-rose-100 shadow-md flex items-center justify-center transition-all z-20"
-              aria-label="Slide trước"
-            >
-              <ChevronLeft size={20} />
-            </button>
-            <button
-              type="button"
-              onClick={() => setCurrentSlide((prev) => (prev + 1) % HERO_SLIDES.length)}
-              className="absolute right-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/80 backdrop-blur-md text-gray-700 hover:text-primary-600 border border-rose-100 shadow-md flex items-center justify-center transition-all z-20"
-              aria-label="Slide tiếp theo"
-            >
-              <ChevronRight size={20} />
-            </button>
-
-            {/* Carousel Dots */}
-            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2 z-20">
-              {HERO_SLIDES.map((_, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => setCurrentSlide(i)}
-                  className={`h-2 rounded-full transition-all ${
-                    i === currentSlide ? 'w-8 bg-primary-600' : 'w-2 bg-rose-200 hover:bg-rose-300'
-                  }`}
-                  aria-label={`Đi tới slide ${i + 1}`}
-                />
-              ))}
-            </div>
+          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2 z-20">
+            {HERO_SLIDES.map((_, i) => (
+              <button key={i} type="button" onClick={() => setCurrentSlide(i)} aria-label={`Đi tới slide ${i + 1}`}
+                className={`h-2 rounded-full transition-all ${i === currentSlide ? 'w-6 bg-primary-600' : 'w-2 bg-white/90 hover:bg-white'}`} />
+            ))}
           </div>
         </div>
       </section>
 
-      {/* 2. Full-Width Value Proposition Bar */}
-      <section className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-10 -mt-6 sm:-mt-8 relative z-20">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 bg-white rounded-3xl p-6 border border-rose-100/90 shadow-md">
+      {/* 2. Benefits strip right under the banner */}
+      <section className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-10 mt-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-5 bg-primary-50/60 rounded-2xl px-5 py-4 border border-primary-100">
           {VALUE_PROPS.map((vp) => {
             const Icon = vp.icon;
             return (
-              <div key={vp.title} className="flex items-center gap-4 p-2">
-                <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-rose-50 to-pinky-100 flex items-center justify-center text-primary-600 shrink-0 border border-rose-200/60 shadow-xs">
-                  <Icon className="w-6 h-6" />
-                </div>
+              <div key={vp.title} className="flex items-center gap-3 lg:justify-center">
+                <Icon className="w-8 h-8 text-primary-600 shrink-0" strokeWidth={1.75} />
                 <div>
-                  <h3 className="font-bold text-gray-900 text-sm">{vp.title}</h3>
-                  <p className="text-xs text-gray-500 mt-0.5">{vp.desc}</p>
+                  <h3 className="font-bold text-warm-900 text-sm leading-tight">{vp.title}</h3>
+                  <p className="text-xs text-warm-500 mt-0.5">{vp.desc}</p>
                 </div>
               </div>
             );
@@ -406,66 +314,57 @@ const Home = () => {
         </section>
       )}
 
-      {/* 4. Interactive Category Showcase (Danh mục) */}
-      <section className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-10 mt-14 sm:mt-18">
-        <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-3 mb-8">
-          <div>
-            <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-primary-600 mb-1">
-              <Sparkles size={14} /> Danh mục thời trang cặp đôi
-            </div>
-            <h2 className="text-2xl sm:text-3xl font-black text-gray-900">
-              Phong cách dành riêng cho hai bạn
-            </h2>
+      {/* 6. Featured products: centered title, category pills, 5 columns */}
+      <section className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-10 mt-12 sm:mt-14">
+        <div className="text-center">
+          <div className="flex items-center justify-center gap-3 text-xs font-bold tracking-[0.2em] uppercase text-primary-600">
+            <span className="hidden sm:block h-px w-16 bg-primary-300" /> Love Tee Collection <span className="hidden sm:block h-px w-16 bg-primary-300" />
           </div>
-          <Link
-            to="/products"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-primary-600 hover:text-primary-700 group"
-          >
-            Xem tất cả danh mục <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
+          <h2 className="text-2xl sm:text-3xl font-black text-warm-900 mt-1">Sản phẩm nổi bật</h2>
+        </div>
+
+        <div className="flex items-center justify-between gap-4 mt-5 mb-6">
+          <div className="flex items-center gap-2 overflow-x-auto max-w-full pb-1">
+            {[{ categoryId: 'all', categoryName: 'Tất cả' }, ...topLevelCategories(categories)].map((category) => {
+              const active = String(activeCategory) === String(category.categoryId);
+              return (
+                <button key={category.categoryId} type="button" onClick={() => setActiveCategory(category.categoryId)}
+                  className={`px-4 py-1.5 rounded-full text-sm font-medium whitespace-nowrap border transition-colors ${active
+                    ? 'bg-primary-600 text-white border-primary-600' : 'bg-white text-warm-700 border-warm-200 hover:border-primary-300 hover:text-primary-600'}`}>
+                  {category.categoryName}
+                </button>
+              );
+            })}
+          </div>
+          <Link to={activeCategory === 'all' ? '/products' : `/products?categoryId=${activeCategory}`}
+            className="hidden sm:inline-flex items-center gap-1 text-sm font-semibold text-primary-600 hover:text-primary-700 whitespace-nowrap">
+            Xem tất cả <ArrowRight size={14} />
           </Link>
         </div>
 
-        {/* Category Cards Grid */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
-          {topLevelCategories(categories).slice(0, 4).map((category, idx) => (
-            <Link
-              to={`/products?categoryId=${category.categoryId}`}
-              key={category.categoryId}
-              className="group relative h-56 sm:h-64 rounded-3xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 border border-rose-100"
-            >
-              {category.imageUrl ? (
-                <img
-                  src={assetUrl(category.imageUrl)}
-                  alt={category.categoryName}
-                  className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
-                />
-              ) : (
-                <div className="w-full h-full bg-gradient-to-br from-rose-200 via-pinky-100 to-warm-100 group-hover:scale-110 transition-transform duration-700 flex items-center justify-center">
-                  <Heart className="w-16 h-16 text-rose-300/60" />
-                </div>
-              )}
-              <div className="absolute inset-0 bg-gradient-to-t from-gray-950/80 via-gray-950/30 to-transparent" />
-
-              <div className="absolute top-4 left-4">
-                <span className="px-2.5 py-1 rounded-full bg-white/20 backdrop-blur-md text-white text-[11px] font-bold">
-                  Bộ sưu tập #{idx + 1}
-                </span>
+        {loadingProducts ? (
+          <div className="py-24"><Loading text="Đang tải sản phẩm..." /></div>
+        ) : productError ? (
+          <div className="py-16 text-center text-red-500 bg-red-50 rounded-3xl border border-red-100">
+            <p className="font-bold">Không thể tải danh sách sản phẩm: {productError}</p>
+          </div>
+        ) : featuredProducts.length === 0 ? (
+          <div className="py-16 text-center text-warm-500 bg-white rounded-3xl border border-warm-200">
+            <p>Chưa có sản phẩm nào trong danh mục này.</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
+            {featuredProducts.map((product) => (
+              <div key={product.productId} className="relative group">
+                <ProductCard product={product} />
+                <button type="button" onClick={() => handleQuickAddToCart(product)}
+                  className="mt-2 w-full py-2 rounded-full bg-primary-50 hover:bg-primary-600 hover:text-white text-primary-700 text-xs font-bold transition-colors flex items-center justify-center gap-1.5 border border-primary-100">
+                  <ShoppingBag size={14} /> Thêm vào giỏ
+                </button>
               </div>
-
-              <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between">
-                <div>
-                  <h3 className="text-white font-extrabold text-lg sm:text-xl group-hover:text-rose-200 transition-colors">
-                    {category.categoryName}
-                  </h3>
-                  <p className="text-xs text-rose-100/90 mt-0.5">Khám phá ngay</p>
-                </div>
-                <div className="w-9 h-9 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-white group-hover:bg-primary-600 transition-colors">
-                  <ArrowRight size={16} />
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* 5. Promotional Mega Center & Interactive Coupons (Khuyến mãi) */}
@@ -534,100 +433,6 @@ const Home = () => {
               </div>
             ))}
           </div>
-        </div>
-      </section>
-
-      {/* 6. Featured Products Showcase with Filter Tabs (Sản phẩm) */}
-      <section className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-10 mt-14 sm:mt-18">
-        <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4 mb-8">
-          <div>
-            <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-primary-600 mb-1">
-              <Heart size={14} /> Bộ sưu tập đang được yêu thích
-            </div>
-            <h2 className="text-2xl sm:text-3xl font-black text-gray-900">
-              Sản phẩm nổi bật cho cặp đôi
-            </h2>
-          </div>
-
-          {/* Tab Filter Pills */}
-          <div className="flex items-center gap-2 bg-rose-50/70 p-1 rounded-2xl border border-rose-100 overflow-x-auto max-w-full">
-            <button
-              type="button"
-              onClick={() => setActiveTab('bestseller')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
-                activeTab === 'bestseller'
-                  ? 'bg-white text-primary-600 shadow-sm'
-                  : 'text-gray-600 hover:text-gray-900'
-              }`}
-            >
-              🔥 Bán chạy nhất
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('new')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
-                activeTab === 'new'
-                  ? 'bg-white text-primary-600 shadow-sm'
-                  : 'text-gray-600 hover:text-gray-900'
-              }`}
-            >
-              ✨ Mới cập bến
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('custom')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
-                activeTab === 'custom'
-                  ? 'bg-white text-primary-600 shadow-sm'
-                  : 'text-gray-600 hover:text-gray-900'
-              }`}
-            >
-              🎨 Áo đôi Custom
-            </button>
-          </div>
-        </div>
-
-        {/* Product Grid */}
-        {loadingProducts ? (
-          <div className="py-24">
-            <Loading text="Đang tải các mẫu áo đôi tuyệt đẹp..." />
-          </div>
-        ) : productError ? (
-          <div className="py-16 text-center text-red-500 bg-red-50 rounded-3xl border border-red-100">
-            <p className="font-bold">Không thể tải danh sách sản phẩm: {productError}</p>
-          </div>
-        ) : displayedProducts.length === 0 ? (
-          <div className="py-16 text-center text-gray-500 bg-white rounded-3xl border border-rose-100">
-            <p>Chưa có sản phẩm nào trong danh mục này.</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
-            {displayedProducts.map((product) => (
-              <div key={product.productId} className="relative group">
-                <ProductCard product={product} />
-
-                {/* Quick Add to Cart button overlay */}
-                <div className="mt-2 flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleQuickAddToCart(product)}
-                    className="w-full py-2.5 px-3 rounded-xl bg-rose-50 hover:bg-gradient-to-r hover:from-primary-600 hover:to-rose-500 hover:text-white text-primary-700 text-xs font-bold transition-all flex items-center justify-center gap-1.5 border border-rose-200/80 shadow-2xs"
-                  >
-                    <ShoppingBag size={14} /> Thêm nhanh vào giỏ
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        <div className="text-center mt-12">
-          <Link
-            to="/products"
-            className="inline-flex items-center gap-2 px-8 py-4 rounded-2xl bg-white hover:bg-rose-50 border-2 border-rose-200 text-gray-800 font-extrabold text-sm shadow-sm transition-all"
-          >
-            Xem toàn bộ hơn 100+ mẫu áo đôi <ArrowRight size={16} />
-          </Link>
         </div>
       </section>
 

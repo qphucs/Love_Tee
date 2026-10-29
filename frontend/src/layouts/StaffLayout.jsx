@@ -1,26 +1,27 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Boxes, Heart, LayoutDashboard, LogOut, Menu, ReceiptText, Settings, Store, Users, X } from 'lucide-react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { ChevronLeft, ChevronRight, Heart, LogOut, Menu, ReceiptText, Settings, Store, Users, X } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
 import useLogout from '../hooks/useLogout';
 import useStoreInfo from '../hooks/useStoreInfo';
+import AreaSwitcher from './AreaSwitcher';
 import UnsavedChangesGuard from '../components/feedback/UnsavedChangesGuard';
 import desktop from '../services/desktop';
 import { posApi } from '../services/storeApi';
 import { ROLE_LABELS } from '../utils/constants';
-import { formatDateTime } from '../utils/formatDate';
 import { StaffShiftContext } from './staffShiftContext';
+
+const COLLAPSE_KEY = 'lovetee_staff_menu_collapsed';
 
 const STAFF_MENU = [
   { name: 'Bán hàng tại quầy', path: '/staff/pos', icon: Store },
-  { name: 'Hóa đơn', path: '/staff/invoices', icon: ReceiptText },
-  { name: 'Kho hàng', path: '/staff/inventory', icon: Boxes },
-  { name: 'Khách hàng', path: '/staff/customers', icon: Users },
+  { name: 'Quản lý hóa đơn', path: '/staff/invoices', icon: ReceiptText },
+  { name: 'Quản lý khách hàng', path: '/staff/customers', icon: Users },
 ];
 
 /**
- * Layout of the counter (/staff): sidebar with the 4 areas, header with the staff member, the shop name (/store-info),
- * the shift status, "Về trang quản trị" for an admin and sign out. On phones the sidebar becomes a menu. The open shift is shared with the pages (POS).
+ * Layout of the counter (/staff): collapsible sidebar with the 3 areas, header with the staff member, the shop name
+ * (/store-info) and sign out. The shift is kept in the background (no cash count) and shared with the POS page. On phones the sidebar becomes a menu.
  */
 const StaffLayout = () => {
   const { user, isAdmin } = useAuth();
@@ -29,6 +30,13 @@ const StaffLayout = () => {
   const [posCartCount, setPosCartCount] = useState(0);
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => {
+    try { return localStorage.getItem(COLLAPSE_KEY) === '1'; } catch { return false; }
+  });
+  const toggleCollapsed = () => setCollapsed((value) => {
+    try { localStorage.setItem(COLLAPSE_KEY, value ? '0' : '1'); } catch { /* storage unavailable */ }
+    return !value;
+  });
   const [shift, setShift] = useState(undefined); // undefined = loading, null = no open shift
   const [shiftError, setShiftError] = useState(null);
 
@@ -54,7 +62,6 @@ const StaffLayout = () => {
   const signOut = () => logoutWithConfirm({
     details: [
       posCartCount > 0 && `Giỏ hàng đang bán có ${posCartCount} sản phẩm chưa thanh toán sẽ bị bỏ.`,
-      shift && `Ca #${shift.shiftId} vẫn đang mở: đăng xuất không đóng ca. Hãy đóng ca nếu đã hết giờ làm.`,
     ].filter(Boolean),
   });
 
@@ -62,11 +69,11 @@ const StaffLayout = () => {
   const current = STAFF_MENU.find((item) => location.pathname.startsWith(item.path));
 
   const sidebar = (
-    <aside className="w-64 bg-white border-r border-gray-100 flex flex-col h-full shadow-lg lg:shadow-none">
-      <div className="p-6 flex items-center justify-between border-b border-gray-50">
+    <aside className={`w-64 ${collapsed ? 'lg:w-20' : ''} transition-all duration-300 bg-white border-r border-gray-100 flex flex-col h-full shadow-lg lg:shadow-none`}>
+      <div className={`p-6 flex items-center justify-between border-b border-gray-50 ${collapsed ? 'lg:px-4 lg:justify-center' : ''}`}>
         <div className="flex items-center gap-2">
-          <Heart className="w-8 h-8 text-primary-500 fill-primary-100" />
-          <div>
+          <Heart className="w-8 h-8 text-primary-500 fill-primary-100 shrink-0" />
+          <div className={collapsed ? 'lg:hidden' : ''}>
             <span className="text-2xl font-bold bg-gradient-to-r from-primary-600 to-pinky-300 bg-clip-text text-transparent">LoveTee</span>
             <p className="text-[11px] text-gray-400 -mt-1 truncate max-w-[150px]" title={storeInfo.storeName}>Khu bán hàng · {storeInfo.storeName}</p>
           </div>
@@ -77,25 +84,25 @@ const StaffLayout = () => {
       </div>
       <nav className="flex-1 overflow-y-auto py-6 px-4 space-y-1">
         {STAFF_MENU.map(({ name, path, icon: Icon }) => (
-          <NavLink key={path} to={path}
-            className={({ isActive }) => `flex items-center gap-3 rounded-xl px-4 py-3 transition-all ${isActive
+          <NavLink key={path} to={path} title={collapsed ? name : undefined}
+            className={({ isActive }) => `flex items-center gap-3 rounded-xl px-4 py-3 transition-all ${collapsed ? 'lg:justify-center lg:px-0' : ''} ${isActive
               ? 'bg-primary-50 text-primary-600 font-medium' : 'text-gray-500 hover:bg-gray-50 hover:text-gray-900'}`}>
-            <Icon size={20} />
-            <span>{name}</span>
+            <Icon size={20} className="shrink-0" />
+            <span className={collapsed ? 'lg:hidden' : ''}>{name}</span>
           </NavLink>
         ))}
-        {isAdmin && (
-          <NavLink to="/admin" className="flex items-center gap-3 rounded-xl px-4 py-3 text-gray-500 hover:bg-gray-50 hover:text-gray-900">
-            <LayoutDashboard size={20} /> <span>Về trang quản trị</span>
-          </NavLink>
-        )}
       </nav>
       <div className="p-4 border-t border-gray-50">
-        <div className="flex items-center gap-3 px-2 py-2">
+        <button type="button" onClick={toggleCollapsed}
+          className="hidden lg:flex w-full items-center justify-center gap-2 mb-2 p-2 rounded-xl text-xs font-medium text-gray-500 hover:bg-gray-50"
+          title={collapsed ? 'Mở rộng menu' : 'Thu gọn menu'} aria-label={collapsed ? 'Mở rộng menu' : 'Thu gọn menu'}>
+          {collapsed ? <ChevronRight size={18} /> : <><ChevronLeft size={16} /><span>Thu gọn menu</span></>}
+        </button>
+        <div className={`flex items-center gap-3 px-2 py-2 ${collapsed ? 'lg:flex-col lg:px-0' : ''}`}>
           <div className="w-10 h-10 rounded-full bg-primary-100 flex items-center justify-center text-primary-600 font-bold shrink-0">
             {(user?.fullName || user?.email || '?').charAt(0).toUpperCase()}
           </div>
-          <div className="flex-1 min-w-0">
+          <div className={`flex-1 min-w-0 ${collapsed ? 'lg:hidden' : ''}`}>
             <p className="text-sm font-medium text-gray-900 truncate">{user?.fullName}</p>
             <p className="text-xs text-gray-500 truncate">{ROLE_LABELS[user?.role] || user?.role}</p>
           </div>
@@ -126,15 +133,7 @@ const StaffLayout = () => {
               <p className="font-medium text-gray-900 truncate">{user?.fullName}</p>
               <p className="text-xs text-gray-500 truncate">{storeInfo.storeName}{isAdmin ? ' · Quản trị viên' : ''}</p>
             </div>
-            <span title={shift ? `Mở lúc ${formatDateTime(shift.openedAt)}` : shiftError || ''}
-              className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${shift ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-500'}`}>
-              {shift === undefined ? 'Đang kiểm tra ca...' : shift ? `Ca #${shift.shiftId} đang mở` : 'Chưa mở ca'}
-            </span>
-            {isAdmin && (
-              <Link to="/admin" className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-primary-200 text-primary-600 hover:bg-primary-50 whitespace-nowrap">
-                <LayoutDashboard className="w-4 h-4" /> Về trang quản trị
-              </Link>
-            )}
+            {isAdmin && <AreaSwitcher current="staff" />}
             {desktop.available && (
               <button type="button" onClick={desktop.openSettings} title="Cài đặt máy bán hàng (Ctrl+Shift+S)" aria-label="Cài đặt máy bán hàng"
                 className="p-2 rounded-xl border border-gray-200 text-gray-500 hover:text-primary-600 hover:border-primary-200">

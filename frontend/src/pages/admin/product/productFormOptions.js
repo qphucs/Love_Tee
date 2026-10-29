@@ -8,6 +8,11 @@ export const GENDER_OPTIONS = [
 ];
 export const GENDER_LABELS = Object.fromEntries(GENDER_OPTIONS.map((option) => [option.value, option.label]));
 
+// Products no longer have a gender: new variants are always 'unisex' (the backend still stores one). Variants created
+// earlier as male / female keep their label so they stay distinguishable.
+export const DEFAULT_GENDER = 'unisex';
+export const genderSuffix = (gender) => (gender && gender !== DEFAULT_GENDER ? ` / ${GENDER_LABELS[gender] || gender}` : '');
+
 export const inputClass =
   'w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-200 transition-all focus:bg-white';
 
