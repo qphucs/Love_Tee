@@ -5,11 +5,14 @@ import com.lovetee.common.response.ApiVersion;
 import com.lovetee.common.util.SecurityUtils;
 import com.lovetee.pos.dto.PosDtos.*;
 import com.lovetee.pos.service.PosService;
+import com.lovetee.voucher.dto.response.AvailableVoucherResponse;
+import com.lovetee.voucher.service.VoucherService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
 import java.net.URI;
 import java.util.List;
 import com.lovetee.common.apidoc.ApiDocGroups;
@@ -25,6 +28,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 public class PosV2Controller {
 
     private final PosService posService;
+    private final VoucherService voucherService;
     private final SecurityUtils securityUtils;
 
     /** The open shift of the signed-in seller; 204 when there is none. */
@@ -69,6 +73,25 @@ public class PosV2Controller {
     @GetMapping("/variants/by-code/{code}")
     public PosVariant variantByCode(@PathVariable String code) {
         return posService.lookup(securityUtils.getCurrentUser(), code);
+    }
+
+    /**
+     * Vouchers the cashier can pick for the customer at the counter (instead of typing a code): the customer's own and
+     * couple vouchers and the public codes not used yet, each with its discount for this subtotal or why it cannot be
+     * used. No shipping at the counter, so free-shipping vouchers are left out.
+     */
+    @Operation(summary = "Voucher dùng được cho khách tại quầy",
+            description = "Mảng; customerId = khách đang bán (bỏ trống = khách lẻ: trả các voucher công khai đang chạy của "
+                    + "Quản lý voucher, chưa áp dụng được vì voucher gắn với khách), subtotal = tạm tính của giỏ. Mỗi "
+                    + "voucher có eligible, discountAmount hoặc reason (lý do chưa dùng được), recommended = giảm nhiều nhất. "
+                    + "Voucher miễn phí vận chuyển không có ở quầy.")
+    @GetMapping("/vouchers")
+    public List<AvailableVoucherResponse> vouchers(@RequestParam(required = false) Integer customerId,
+                                                   @RequestParam(defaultValue = "0") BigDecimal subtotal) {
+        List<AvailableVoucherResponse> options = customerId == null
+                ? voucherService.runningPublicOptions("Chọn khách hàng để áp dụng")
+                : voucherService.checkoutOptions(customerId, subtotal.max(BigDecimal.ZERO), BigDecimal.ZERO);
+        return options.stream().filter(option -> !"free_shipping".equals(option.discountType())).toList();
     }
 
     /** Totals of the counter cart: prices and vouchers computed by the server, nothing saved. */

@@ -30,6 +30,8 @@ export const posApi = {
   lookup: (code, options) => apiV2.get(`/pos/variants/by-code/${encodeURIComponent(code)}`, options),
   /** order: { customerId, items: [{ variantId, quantity }], voucherCodes } → prices computed by the backend */
   quote: (order) => apiV2.post('/pos/quote', order),
+  /** Vouchers of the customer for this subtotal: [{ code, title, summary, eligible, discountAmount, reason, recommended }] */
+  getVouchers: (customerId, subtotal, options) => apiV2.get('/pos/vouchers', { params: { customerId, subtotal }, silent: true, ...options }),
   /** order + payments: [{ method, amount, cashGiven, note }] → invoice detail for the receipt (201) */
   checkout: (order) => apiV2.post('/pos/invoices', order),
 };

@@ -363,6 +363,21 @@ public class VoucherService {
                 .toList();
     }
 
+    /**
+     * The public vouchers running now (those of "Quản lý voucher"), for the counter before a customer is chosen: shown
+     * so the cashier sees what exists, not usable yet (a voucher is used once per customer, so it needs the customer).
+     */
+    @Transactional(readOnly = true)
+    public List<AvailableVoucherResponse> runningPublicOptions(String reason) {
+        return voucherRepository.findRunningPublic(now()).stream()
+                .sorted(Comparator.comparing(Voucher::getCode))
+                .map(voucher -> new AvailableVoucherResponse(voucher.getVoucherId(), null, voucher.getCode(),
+                        voucher.getTitle(), voucher.getDiscountType(), VoucherDiscountCalculator.describe(voucher),
+                        VoucherDiscountCalculator.conditions(voucher), voucher.getIsCoupleOnly(), "public", null, null,
+                        false, reason, BigDecimal.ZERO, false))
+                .toList();
+    }
+
     private record VoucherOption(Voucher voucher, CustomerVoucher record, boolean eligible, String reason,
                                  BigDecimal discount) {
     }

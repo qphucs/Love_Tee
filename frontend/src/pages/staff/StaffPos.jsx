@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  AlertTriangle, Banknote, CreditCard, Landmark, Loader2, PackageX, Printer, ShoppingCart, Ticket,
+  AlertTriangle, Banknote, ChevronDown, CreditCard, Landmark, Loader2, PackageX, Printer, ShoppingCart, Ticket,
   Trash2, UserPlus, UserRound, X,
 } from 'lucide-react';
 import Modal from '../../components/ui/Modal';
@@ -170,8 +170,9 @@ const StaffPos = () => {
   const [customerSuggestions, setCustomerSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [creatingCustomer, setCreatingCustomer] = useState(false);
-  const [voucherInput, setVoucherInput] = useState('');
   const [voucherCodes, setVoucherCodes] = useState([]);
+  const [voucherOptions, setVoucherOptions] = useState([]);
+  const [voucherOpen, setVoucherOpen] = useState(false);
   const [quote, setQuote] = useState(null);
   const [quoteError, setQuoteError] = useState('');
   const [paying, setPaying] = useState(false);
@@ -222,6 +223,18 @@ const StaffPos = () => {
     }, 250);
     return () => { cancelled = true; clearTimeout(timer); };
   }, [cart, customer, voucherCodes]);
+
+  // vouchers of "Quản lý voucher" picked from a list instead of typed: for the chosen customer with the discount of
+  // this cart; for a walk-in sale the running public ones, shown but not usable until a customer is chosen
+  const quoteSubtotal = quote?.subtotal ?? 0;
+  const customerId = customer?.customerId ?? null;
+  useEffect(() => {
+    const controller = new AbortController();
+    posApi.getVouchers(customerId, quoteSubtotal, { signal: controller.signal })
+      .then((options) => setVoucherOptions(options || []))
+      .catch(() => setVoucherOptions([]));
+    return () => controller.abort();
+  }, [customerId, quoteSubtotal]);
 
   const addVariant = (variant, productName) => {
     if (variant.stock <= 0) {
@@ -326,17 +339,11 @@ const StaffPos = () => {
     };
   }, [phone, customer]);
 
-  const applyVoucher = (event) => {
-    event.preventDefault();
-    const code = voucherInput.trim().toUpperCase();
-    if (!code || voucherCodes.includes(code)) return;
-    if (!customer) {
-      toast.warning('Chọn khách hàng (theo số điện thoại) để áp dụng voucher');
-      return;
-    }
-    setVoucherCodes((current) => [...current, code]);
-    setVoucherInput('');
+  const chooseVoucher = (code) => {
+    setVoucherOpen(false);
+    if (!voucherCodes.includes(code)) setVoucherCodes((current) => [...current, code]);
   };
+  const usableVouchers = voucherOptions.filter((option) => option.eligible && !voucherCodes.includes(option.code)).length;
 
   const resetSale = () => {
     resetPrint();
@@ -514,14 +521,44 @@ const StaffPos = () => {
             )}
           </div>
 
-          <form onSubmit={applyVoucher}>
-            <div className="flex gap-2">
-              <div className="relative flex-1">
+          <div>
+            <div className="relative">
+              <button type="button" onClick={() => setVoucherOpen((open) => !open)}
+                aria-expanded={voucherOpen} aria-haspopup="listbox"
+                className="w-full input-field py-2 pl-9 pr-8 text-left text-sm relative">
                 <Ticket className="w-4 h-4 text-primary-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input value={voucherInput} onChange={(event) => setVoucherInput(event.target.value)} placeholder="Mã voucher" aria-label="Mã voucher"
-                  className="input-field py-2 pl-9 uppercase font-mono" />
-              </div>
-              <button type="submit" className="px-3 rounded-xl bg-gray-900 text-white text-sm">Áp dụng</button>
+                {!customer ? `Voucher (${voucherOptions.length}) · chọn khách để áp dụng`
+                  : !cart.length ? 'Thêm sản phẩm để áp dụng voucher'
+                    : usableVouchers > 0 ? `Chọn voucher (${usableVouchers} dùng được)` : 'Không có voucher dùng được'}
+                <ChevronDown className="w-4 h-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2" />
+              </button>
+              {voucherOpen && (
+                <ul role="listbox" aria-label="Voucher của khách"
+                  className="absolute z-20 mt-1 w-full max-h-72 overflow-y-auto bg-white border border-gray-200 rounded-xl shadow-lg py-1">
+                  {voucherOptions.length === 0 && <li className="px-3 py-2 text-sm text-gray-500">Không có voucher nào đang chạy.</li>}
+                  {[...voucherOptions].sort((a, b) => Number(b.eligible) - Number(a.eligible)).map((option) => {
+                    const chosen = voucherCodes.includes(option.code);
+                    return (
+                      <li key={option.code}>
+                        <button type="button" role="option" aria-selected={chosen} disabled={!option.eligible || chosen}
+                          onClick={() => chooseVoucher(option.code)}
+                          className="w-full text-left px-3 py-2 hover:bg-gray-50 disabled:hover:bg-white disabled:cursor-not-allowed flex justify-between gap-3">
+                          <span className={`min-w-0 ${option.eligible ? '' : 'opacity-50'}`}>
+                            <span className="font-mono font-semibold text-sm">{option.code}</span>
+                            {option.recommended && option.eligible && <span className="ml-1.5 text-[10px] font-semibold text-primary-600">Giảm nhiều nhất</span>}
+                            <span className="block text-xs text-gray-500 truncate">{option.title || option.summary}</span>
+                          </span>
+                          <span className="text-xs text-right shrink-0">
+                            {chosen ? <span className="text-gray-400">Đã chọn</span>
+                              : option.eligible ? <span className="font-semibold text-green-600">-{formatCurrency(option.discountAmount)}</span>
+                                : <span className="text-gray-400">{option.reason}</span>}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </div>
             {voucherCodes.map((code) => {
               const applied = quote?.appliedVouchers.find((voucher) => voucher.code === code);
@@ -533,7 +570,7 @@ const StaffPos = () => {
                 </div>
               );
             })}
-          </form>
+          </div>
 
           <dl className="text-sm space-y-1.5 border-t border-gray-100 pt-3">
             <div className="flex justify-between"><dt className="text-gray-500">Tạm tính</dt><dd><MoneyText value={quote?.subtotal ?? 0} /></dd></div>
