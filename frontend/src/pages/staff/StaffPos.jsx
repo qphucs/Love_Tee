@@ -406,7 +406,7 @@ const StaffPos = () => {
     <div className="space-y-4">
       {/* one screen, no page scroll on a computer: header 4rem + main padding 3rem; each column scrolls inside itself */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:h-[calc(100dvh-7rem)]">
-        <section className="lg:col-span-5 flex flex-col gap-3 min-h-0">
+        <section className="lg:col-span-6 xl:col-span-7 flex flex-col gap-3 min-h-0">
           <div className="flex gap-2">
             <SearchBox ref={searchRef} value={keyword} autoFocus onChange={setKeyword} onSubmit={scan}
               onClear={() => setKeyword('')} pending={productsLoading || keyword.trim() !== searchedKeyword}
@@ -444,22 +444,20 @@ const StaffPos = () => {
           )}
         </section>
 
-        <section className="lg:col-span-7 bg-white rounded-2xl border border-gray-100 min-h-0 grid grid-cols-1 xl:grid-cols-2 overflow-hidden">
-          <div className="min-h-0 overflow-y-auto divide-y divide-gray-100">
+        <section className="lg:col-span-6 xl:col-span-5 bg-white rounded-2xl border border-gray-100 min-h-0 flex flex-col overflow-hidden">
+          <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-gray-100">
           <div className="p-4">
-            <div className="flex items-center justify-between gap-2 mb-3">
+            <div className={`flex items-center justify-between gap-2 ${heldSales.length ? 'mb-3' : ''}`}>
               <h2 className="text-sm font-semibold text-gray-900 inline-flex items-center gap-2">
                 <ClipboardList className="w-4 h-4 text-primary-500" /> Hoá đơn chờ
                 {heldSales.length > 0 && <span className="min-w-5 h-5 inline-flex items-center justify-center text-[11px] font-bold text-white bg-primary-600 rounded-full px-1.5">{heldSales.length}</span>}
               </h2>
-              <button type="button" onClick={holdSale} title="Giữ hoá đơn đang bán, quầy trống cho khách tiếp theo"
+              <button type="button" onClick={holdSale} title="Khách chọn lâu? Giữ hoá đơn đang bán lại, quầy trống để khách sau thanh toán trước"
                 className="h-8 text-xs font-semibold px-3 rounded-lg bg-gray-900 text-white hover:bg-gray-700 inline-flex items-center gap-1">
                 <Plus className="w-3.5 h-3.5" /> Tạo hoá đơn mới
               </button>
             </div>
-            {heldSales.length === 0 ? (
-              <p className="text-xs text-gray-400 leading-relaxed">Khách chọn lâu? Bấm "Tạo hoá đơn mới" để giữ hoá đơn này, thanh toán cho khách sau trước.</p>
-            ) : (
+            {heldSales.length > 0 && (
               <ul className="grid grid-cols-2 gap-2">
                 {heldSales.map((sale, index) => (
                   <li key={sale.id} className="flex items-stretch min-w-0 bg-amber-50 border border-amber-200 rounded-xl text-xs">
@@ -570,8 +568,7 @@ const StaffPos = () => {
           </div>
           </div>
 
-          <div className="p-4 space-y-3 min-h-0 overflow-y-auto flex flex-col border-t xl:border-t-0 xl:border-l border-gray-100 bg-gray-50/40">
-            <h2 className="text-sm font-semibold text-gray-900 inline-flex items-center gap-2"><Ticket className="w-4 h-4 text-primary-500" /> Thanh toán</h2>
+          <div className="shrink-0 p-4 space-y-3 border-t border-gray-200 bg-gray-50/60 shadow-[0_-4px_12px_-6px_rgba(0,0,0,0.08)]">
             <div className="relative">
               <button type="button" onClick={() => setVoucherOpen((open) => !open)}
                 aria-expanded={voucherOpen} aria-haspopup="listbox"
@@ -585,7 +582,7 @@ const StaffPos = () => {
               </button>
               {voucherOpen && (
                 <ul role="listbox" aria-label="Voucher của khách"
-                  className="absolute z-20 mt-1 w-full max-h-72 overflow-y-auto bg-white border border-gray-200 rounded-xl shadow-lg py-1">
+                  className="absolute z-30 bottom-full mb-1 w-full max-h-80 overflow-y-auto bg-white border border-gray-200 rounded-xl shadow-xl py-1">
                   {voucherOptions.length === 0 && <li className="px-3 py-2 text-sm text-gray-500">Không có voucher nào đang chạy.</li>}
                   {[...voucherOptions].sort((a, b) => Number(b.eligible) - Number(a.eligible)).map((option) => {
                     const chosen = voucherCodes.includes(option.code);
@@ -634,7 +631,7 @@ const StaffPos = () => {
               );
             })}
 
-            <dl className="text-sm space-y-1.5 bg-gray-50 rounded-xl p-3">
+            <dl className="text-sm space-y-1 bg-white border border-gray-100 rounded-xl px-3 py-2.5">
               <div className="flex justify-between"><dt className="text-gray-500">Tạm tính</dt><dd className="font-medium"><MoneyText value={quote?.subtotal ?? 0} /></dd></div>
               <div className="flex justify-between text-green-600"><dt>Giảm giá</dt><dd className="font-medium">-<MoneyText value={quote?.discount ?? 0} /></dd></div>
               <div className="flex justify-between items-baseline pt-1.5 border-t border-gray-200 text-lg font-bold"><dt>Khách cần trả</dt><dd className="text-primary-600 text-xl"><MoneyText value={total} /></dd></div>
@@ -647,7 +644,7 @@ const StaffPos = () => {
               <p>Đơn online chờ xác nhận có thể không đủ hàng. Khi thanh toán bạn cần xác nhận lại.</p>
             </div>
           )}
-          <div className="mt-auto pt-2">
+          <div>
             <p className="text-xs font-medium text-gray-500 mb-1.5">Phương thức thanh toán</p>
             <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Phương thức thanh toán">
               {PAY_METHODS.map(({ code, label, icon: Icon }) => (
