@@ -26,7 +26,7 @@ Backend la lop chan that (SecurityConfig + kiem tra pham vi cua hang trong servi
 | Giao diện mua sắm (trang chủ, giỏ, Love Day…) | có | KHÔNG (tự chuyển về /staff/pos) | giữ như hiện tại |
 | Bán hàng tại quầy (POS), mở/đóng ca | không | có (cửa hàng của mình) | có |
 | Hoá đơn | đơn của mình | xem + xử lý đơn online, hoá đơn POS của cửa hàng mình; không hoàn tiền | toàn quyền, kể cả hoàn tiền |
-| Kho hàng | không | xem tồn, lập phiếu nhập kho / kiểm kê, xem lịch sử tại cửa hàng mình | toàn quyền: mọi cửa hàng, xuất huỷ, cửa hàng & kho |
+| Xuất nhập tồn (kho) | không | xem tồn, lập phiếu nhập kho / kiểm kê, xem lịch sử và báo cáo xuất nhập tồn | toàn quyền: thêm phiếu xuất kho, xuất huỷ, cửa hàng & kho |
 | Khách hàng | không | tìm, xem, tạo mới, sửa tên/SĐT | toàn quyền, kể cả khoá |
 | Sản phẩm, danh mục, giá | không | chỉ xem (qua POS và kho) | có |
 | Voucher, Love Milestone, Custom, nhân viên, cài đặt, tổng quan | không | KHÔNG | có |
@@ -53,11 +53,23 @@ Backend la lop chan that (SecurityConfig + kiem tra pham vi cua hang trong servi
     được gia hạn ngày kết thúc, tăng giới hạn lượt dùng hoặc bật / tắt.
 - **Mã tự sinh, không sửa được:** danh mục DM0001, sản phẩm SP000001, cột mốc CM001 (cột tính toán trong SQL Server), khách
   hàng CUS000001, nhân viên NV001, voucher VC000001 (hoặc mã admin đặt khi tạo), SKU
-  `{mã SP}-{MÀU}-{SIZE}` (thêm -NAM / -NU cho biến thể theo giới tính), phiếu kho PN / PK / PH + 6 số, cửa hàng mới CH + số.
-- **Kho là nguồn duy nhất của số lượng:** chỉ đổi qua phiếu nhập kho, phiếu kiểm kê, phiếu xuất huỷ, ngừng kinh doanh,
-  bán tại quầy, đơn online (trừ khi xác nhận) và hoàn kho khi huỷ. Mọi thay đổi ghi `stock_movements` trong cùng
-  transaction, khoá dòng tồn kho, không bao giờ âm. Bất biến `stock_quantity = SUM(change_qty)`:
+  `{mã SP}-{MÀU}-{SIZE}` (thêm -NAM / -NU cho biến thể theo giới tính), phiếu kho PN (nhập) / PX (xuất) / PK (kiểm kê) / PH (xuất huỷ) + 6 số, cửa hàng mới CH + số.
+- **Kho là nguồn duy nhất của số lượng:** chỉ đổi qua phiếu nhập kho, phiếu xuất kho, phiếu kiểm kê, phiếu xuất huỷ,
+  ngừng kinh doanh, bán tại quầy, đơn online (trừ khi xác nhận) và hoàn kho khi huỷ. Mọi thay đổi ghi `stock_movements`
+  trong cùng transaction, khoá dòng tồn kho, không bao giờ âm. Bất biến `stock_quantity = SUM(change_qty)`:
   `database/checks/stock_invariant.sql` (0 dòng là đúng).
+- **Xuất nhập tồn** (`/admin/inventory`): các tab Tồn kho, Nhập kho (phiếu PN), Xuất kho (phiếu xuất kho PX: trả nhà cung cấp,
+  dùng nội bộ, tặng...; xuất huỷ PH cho hàng hỏng; chỉ admin lập, lý do bắt buộc, không vượt tồn), Kiểm kê (phiếu PK, có nút
+  thêm tất cả SKU đang bán để kiểm kê cả kệ), Báo cáo và Lịch sử (sổ kho). **Báo cáo xuất nhập tồn** cộng sổ kho theo kỳ cho
+  từng SKU: tồn đầu kỳ, nhập kho, hoàn kho (huỷ đơn), xuất bán, xuất khác (xuất kho, xuất huỷ, ngừng kinh doanh), kiểm kê (+/-)
+  và tồn cuối kỳ (tồn đầu + nhập + hoàn − bán − xuất khác ± kiểm kê = tồn cuối), có tổng của cả báo cáo và tải được file CSV
+  mở bằng Excel (`GET /api/v2/staff/inventory/report` và `/report/export`).
+- **Giữ hàng của đơn online:** đơn chờ xác nhận giữ hàng (số bán được = tồn − hàng đang giữ). Đơn trả bằng **chuyển khoản**
+  chỉ giữ hàng `lovetee.order.payment-hold-minutes` phút (mặc định 120, cột `invoices.payment_expires_at`); quá hạn mà chưa có tiền,
+  job mỗi phút tự huỷ đơn (nhả hàng, hoàn voucher và phần đã trả bằng ví). Nhân viên đối chiếu sao kê rồi bấm **Xác nhận đã nhận tiền**
+  (nhập mã giao dịch ngân hàng, mỗi mã dùng một lần): đơn thành đã thanh toán, hết hạn giữ hàng và mới xác nhận đơn được. COD và đơn
+  trả hết bằng ví không có hạn. **Giao thất bại:** đơn đang giao huỷ được (ghi lý do), hàng về kho một lần và tiền đã trả hoàn vào ví.
+  Sổ kho chặn trừ / hoàn kho hai lần cho cùng hoá đơn và SKU (`UX_stock_movements_once`).
 
 ## Tài khoản mẫu (mật khẩu 123456, từ backend/src/main/resources/data.sql)
 

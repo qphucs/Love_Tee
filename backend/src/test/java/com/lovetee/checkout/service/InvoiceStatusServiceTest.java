@@ -5,6 +5,7 @@ import com.lovetee.checkout.entity.InvoiceHistory;
 import com.lovetee.checkout.entity.PaymentTransaction;
 import com.lovetee.checkout.repository.InvoiceHistoryRepository;
 import com.lovetee.checkout.repository.InvoiceRepository;
+import com.lovetee.checkout.repository.PaymentTransactionRepository;
 import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ConflictException;
 import com.lovetee.common.exception.ForbiddenException;
@@ -55,7 +56,8 @@ class InvoiceStatusServiceTest {
         when(customers.findById(7L)).thenReturn(Optional.of(CustomerProfile.builder().customerId(7L).accountId(70).build()));
         when(customers.findById(8L)).thenReturn(Optional.of(CustomerProfile.builder().customerId(8L).build())); // walk-in
         banks = mock(BankAccountService.class);
-        walletPayments = new InvoiceWalletPayments(wallet.service, banks, customers, clock);
+        transactions = mock(PaymentTransactionRepository.class);
+        walletPayments = new InvoiceWalletPayments(wallet.service, banks, customers, transactions, clock);
         service = new InvoiceStatusService(invoiceRepository, historyRepository,
                 new InvoiceStockService(stock.service), customers,
                 mock(NotificationService.class), voucherService, walletPayments, clock);
@@ -64,6 +66,7 @@ class InvoiceStatusServiceTest {
     private InMemoryWallet wallet;
     private BankAccountService banks;
     private InvoiceWalletPayments walletPayments;
+    private PaymentTransactionRepository transactions;
 
     /** Customer 7 orders 500.000: 200.000 from the wallet now, the rest cash on delivery. */
     private Invoice paidPartlyByWallet(String status) {
@@ -243,6 +246,161 @@ class InvoiceStatusServiceTest {
         assertThat(invoice.getInvoiceStatus()).isEqualTo("refunded");
         assertThat(invoice.getPaymentStatus()).isEqualTo("refunded");
         assertThat(invoice.getTransactions().get(0).getStatus()).isEqualTo("refunded");
+    }
+
+    // ------------------------------------------------------------ waiting for a bank transfer
+
+    private static final java.time.LocalDateTime NOW = InMemoryStock.NOW;
+
+    /** Customer 7 orders 500.000 and will pay by bank transfer (nothing paid yet). */
+    private Invoice waitingForTransfer() {
+        Invoice invoice = online("pending");
+        invoice.setCustomerId(7L);
+        walletPayments.addPayments(invoice, 7L, null, "bank_transfer");
+        return invoice;
+    }
+
+    @Test
+    void anOrderWaitingForATransferKeepsItsGoodsOnlyForTheHoldTime() {
+        Invoice transfer = waitingForTransfer();
+        assertThat(transfer.getPaymentExpiresAt()).isEqualTo(NOW.plusMinutes(120));
+        assertThat(InvoiceWalletPayments.waitsForTransfer(transfer)).isTrue();
+
+        Invoice cod = online("pending");
+        walletPayments.addPayments(cod, 7L, null, "cod");
+        assertThat(cod.getPaymentExpiresAt()).isNull();
+        assertThat(InvoiceWalletPayments.waitsForTransfer(cod)).isFalse();
+    }
+
+    @Test
+    void anOrderWaitingForATransferCannotBeConfirmedBeforeTheMoneyIsReceived() {
+        Invoice invoice = waitingForTransfer();
+
+        assertThatThrownBy(() -> service.changeStatusByShop(invoice, change("confirmed", null), 9, false))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("xác nhận đã nhận tiền");
+        assertThat(stock.quantity(5)).isEqualTo(10);
+
+        service.confirmPayment(invoice, " FT123 ", 9);
+        assertThat(invoice.getPaymentStatus()).isEqualTo("paid");
+        assertThat(invoice.getPaymentExpiresAt()).isNull();
+        assertThat(invoice.getTransactions().get(0).getStatus()).isEqualTo("success");
+        assertThat(invoice.getTransactions().get(0).getProviderTransactionId()).isEqualTo("FT123");
+
+        service.changeStatusByShop(invoice, change("confirmed", null), 9, false);
+        assertThat(stock.quantity(5)).isEqualTo(8);
+    }
+
+    @Test
+    void aBankReferenceIsUsedOnceAndAConfirmationIsNotRepeated() {
+        Invoice invoice = waitingForTransfer();
+        when(transactions.existsByProviderTransactionId("FT123")).thenReturn(true);
+        assertThatThrownBy(() -> service.confirmPayment(invoice, "FT123", 9))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("đã được dùng");
+        assertThatThrownBy(() -> service.confirmPayment(invoice, " ", 9)).isInstanceOf(BadRequestException.class);
+        assertThat(invoice.getTransactions().get(0).getStatus()).isEqualTo("pending");
+
+        service.confirmPayment(invoice, "FT124", 9);
+        assertThatThrownBy(() -> service.confirmPayment(invoice, "FT125", 9))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("không có khoản chuyển khoản");
+    }
+
+    @Test
+    void anUnpaidOrderPastItsPaymentTimeIsCancelledAndItsMoneyGoesBack() {
+        Invoice invoice = online("pending");
+        invoice.setCustomerId(7L);
+        walletPayments.addPayments(invoice, 7L, BigDecimal.valueOf(200_000), "bank_transfer");
+        walletPayments.chargeWallet(invoice, null);
+        assertThat(wallet.balance(7L)).isEqualByComparingTo("50000");
+
+        assertThat(service.cancelIfPaymentExpired(invoice)).as("not due yet").isFalse();
+        invoice.setPaymentExpiresAt(NOW.minusSeconds(1));
+        assertThat(service.cancelIfPaymentExpired(invoice)).isTrue();
+
+        assertThat(invoice.getInvoiceStatus()).isEqualTo("cancelled");
+        assertThat(invoice.getPaymentExpiresAt()).isNull();
+        assertThat(invoice.getTransactions()).extracting(PaymentTransaction::getPaymentMethod, PaymentTransaction::getStatus)
+                .containsExactly(tuple("wallet", "refunded"), tuple("bank_transfer", "failed"));
+        assertThat(wallet.balance(7L)).isEqualByComparingTo("250000");
+        verify(voucherService).releaseVouchersOfInvoice(40);
+        ArgumentCaptor<InvoiceHistory> history = ArgumentCaptor.forClass(InvoiceHistory.class);
+        verify(historyRepository).save(history.capture());
+        assertThat(history.getValue().getNote()).startsWith("Tự động hủy").contains("quá hạn");
+        assertThat(history.getValue().getUpdatedByAccountId()).isNull();
+        assertThat(stock.movements).isEmpty(); // a pending order never took stock
+    }
+
+    @Test
+    void anOrderPaidInTimeOrNoLongerPendingIsNotExpired() {
+        Invoice paid = waitingForTransfer();
+        paid.setPaymentExpiresAt(NOW.minusMinutes(5));
+        service.confirmPayment(paid, "FT200", 9);
+        assertThat(service.cancelIfPaymentExpired(paid)).isFalse(); // the confirmation cleared the deadline
+        assertThat(paid.getInvoiceStatus()).isEqualTo("pending");
+
+        Invoice confirmed = waitingForTransfer();
+        confirmed.setInvoiceStatus("confirmed");
+        confirmed.setPaymentExpiresAt(NOW.minusMinutes(5));
+        assertThat(service.cancelIfPaymentExpired(confirmed)).isFalse();
+        assertThat(confirmed.getInvoiceStatus()).isEqualTo("confirmed");
+    }
+
+    @Test
+    void aCancelledOrderCannotBePaidAnyMore() {
+        Invoice invoice = waitingForTransfer();
+        service.changeStatusByShop(invoice, change("cancelled", "Khách đổi ý"), 9, false);
+
+        assertThatThrownBy(() -> service.confirmPayment(invoice, "FT300", 9)).isInstanceOf(ConflictException.class);
+    }
+
+    @Test
+    void cancellingAnOrderWhoseTransferWasConfirmedGivesTheMoneyBackToTheWallet() {
+        Invoice invoice = waitingForTransfer();
+        service.confirmPayment(invoice, "FT400", 9);
+        service.changeStatusByShop(invoice, change("confirmed", null), 9, false);
+
+        service.changeStatusByShop(invoice, change("cancelled", "Khách đổi ý"), 9, false);
+
+        assertThat(wallet.balance(7L)).isEqualByComparingTo("750000");
+        assertThat(invoice.getTransactions().get(0).getStatus()).isEqualTo("refunded");
+        assertThat(invoice.getPaymentStatus()).isEqualTo("refunded");
+        assertThat(stock.quantity(5)).isEqualTo(10);
+        assertThat(wallet.invariantViolations()).isEmpty();
+    }
+
+    // ------------------------------------------------------------ failed delivery
+
+    private Invoice shipping() {
+        Invoice invoice = online("pending");
+        service.changeStatusByShop(invoice, change("confirmed", null), 9, false);
+        service.changeStatusByShop(invoice, change("processing", null), 9, false);
+        service.changeStatusByShop(invoice, new InvoiceStatusService.ShopChange("shipping", null, "GHN", null), 9, false);
+        return invoice;
+    }
+
+    @Test
+    void aParcelThatCameBackPutsTheGoodsBackInTheStockOnce() {
+        Invoice invoice = shipping();
+        assertThat(stock.quantity(5)).isEqualTo(8);
+
+        service.changeStatusByShop(invoice, change("cancelled", "Giao thất bại: khách không nhận"), 9, false);
+
+        assertThat(invoice.getInvoiceStatus()).isEqualTo("cancelled");
+        assertThat(invoice.getShippingStatus()).isEqualTo("returned");
+        assertThat(stock.quantity(5)).isEqualTo(10);
+        assertThat(stock.movements).extracting(movement -> movement.getType()).containsExactly("online_sale", "cancel_restore");
+        assertThatThrownBy(() -> service.changeStatusByShop(invoice, change("cancelled", "lần nữa"), 9, false))
+                .isInstanceOf(ConflictException.class);
+        assertThat(stock.quantity(5)).isEqualTo(10);
+    }
+
+    @Test
+    void aFailedDeliveryNeedsAReasonAndIsNotForTheCustomer() {
+        Invoice invoice = shipping();
+        assertThatThrownBy(() -> service.changeStatusByShop(invoice, change("cancelled", " "), 9, false))
+                .isInstanceOf(BadRequestException.class);
+        assertThat(InvoiceStatusPolicy.canCustomerCancel(com.lovetee.checkout.entity.InvoiceStatus.SHIPPING)).isFalse();
+        assertThat(invoice.getInvoiceStatus()).isEqualTo("shipping");
+        assertThat(stock.quantity(5)).isEqualTo(8);
     }
 
     @Test

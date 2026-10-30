@@ -93,6 +93,35 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
     }
   };
 
+  /** Transfer received: the staff member types the bank reference found on the statement (each reference is used once). */
+  const confirmTransfer = async () => {
+    const current = detail.invoice;
+    const received = (detail.payments || []).filter((payment) => payment.status === 'pending' && payment.paymentMethod !== 'cod')
+      .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+    const ok = await confirm({
+      title: `Đã nhận tiền đơn ${current.invoiceCode}?`,
+      message: `Xác nhận cửa hàng đã nhận ${formatCurrency(received)} chuyển khoản. Đơn sẽ được giữ hàng không giới hạn thời gian và có thể xác nhận.`,
+      details: ['Hãy đối chiếu số tiền và nội dung trên sao kê ngân hàng trước khi xác nhận.'],
+      input: { label: 'Mã giao dịch ngân hàng', required: true, requiredMessage: 'Vui lòng nhập mã giao dịch ngân hàng' },
+      confirmText: 'Đã nhận tiền',
+      cancelText: 'Đóng',
+      onConfirm: async (reference) => {
+        try {
+          const updated = await api.confirmPayment(invoiceId, { transferReference: reference.trim() });
+          setDetail(updated);
+          onChanged();
+        } catch (err) {
+          if (err.status === 409) {
+            load();
+            onChanged();
+          }
+          throw err;
+        }
+      },
+    });
+    if (ok !== false) toast.success(`Đã ghi nhận chuyển khoản đơn ${current.invoiceCode}`);
+  };
+
   const successText = (option) => {
     const code = detail.invoice.invoiceCode;
     if (option.code === 'cancelled') return `Đã huỷ đơn ${code}`;
@@ -126,7 +155,10 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
         : `Trạng thái: ${from} → ${option.label}.`,
       details: [
         STATUS_HINTS[option.code],
-        cancelling && 'Đơn đã xác nhận sẽ được hoàn kho; voucher còn hạn được trả lại cho khách.',
+        cancelling && current.invoiceStatus === 'shipping'
+          && 'Dùng khi giao thất bại và hàng đã về cửa hàng: hàng được cộng lại kho một lần, tiền khách đã trả hoàn vào Ví LoveTee.',
+        cancelling && current.invoiceStatus !== 'shipping'
+          && 'Đơn đã xác nhận sẽ được hoàn kho; voucher còn hạn được trả lại cho khách.',
         option.code === 'completed' && current.paymentMethod === 'cod' && 'Đơn COD sẽ được ghi nhận là đã thanh toán.',
       ].filter(Boolean),
       input: option.needsReason
@@ -190,15 +222,34 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
             <ErrorState title="Không tải được hóa đơn" message={error.message} onRetry={load} />
           ) : invoice && (
             <>
-              <div className="flex flex-wrap gap-2">
-                {detail.allowedNextStatuses.map((option) => (
-                  <button key={option.code} type="button" onClick={() => openChange(option)}
-                    className={`px-4 py-2 rounded-xl text-sm font-semibold ${option.needsReason
-                      ? 'border border-red-200 text-red-600 bg-white hover:bg-red-50'
-                      : 'bg-primary-600 text-white hover:bg-primary-700'}`}>
-                    {option.code === 'cancelled' ? 'Hủy đơn' : option.code === 'refunded' ? 'Hoàn tiền' : `Chuyển: ${option.label}`}
+              {invoice.awaitingTransfer && !isPos && (
+                <div className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800 flex flex-wrap items-center justify-between gap-3">
+                  <p>
+                    Đơn đang chờ chuyển khoản.
+                    {invoice.paymentExpiresAt
+                      ? ` Giữ hàng đến ${formatDateTime(invoice.paymentExpiresAt)}, quá giờ này đơn tự hủy.`
+                      : ' Chưa có hạn giữ hàng.'}
+                  </p>
+                  <button type="button" onClick={confirmTransfer}
+                    className="px-4 py-2 rounded-xl text-sm font-semibold bg-amber-600 text-white hover:bg-amber-700">
+                    Xác nhận đã nhận tiền
                   </button>
-                ))}
+                </div>
+              )}
+              <div className="flex flex-wrap gap-2">
+                {detail.allowedNextStatuses
+                  // the shop confirms an order paid by transfer only after it has the money
+                  .filter((option) => !(invoice.awaitingTransfer && option.code === 'confirmed'))
+                  .map((option) => (
+                    <button key={option.code} type="button" onClick={() => openChange(option)}
+                      className={`px-4 py-2 rounded-xl text-sm font-semibold ${option.needsReason
+                        ? 'border border-red-200 text-red-600 bg-white hover:bg-red-50'
+                        : 'bg-primary-600 text-white hover:bg-primary-700'}`}>
+                      {option.code === 'cancelled'
+                        ? (invoice.invoiceStatus === 'shipping' ? 'Giao thất bại (hủy đơn)' : 'Hủy đơn')
+                        : option.code === 'refunded' ? 'Hoàn tiền' : `Chuyển: ${option.label}`}
+                    </button>
+                  ))}
                 {isPos && (
                   <button type="button" onClick={() => setPrinting(true)}
                     className="px-4 py-2 rounded-xl text-sm font-semibold border border-gray-200 text-gray-700 hover:bg-gray-50 inline-flex items-center gap-2">

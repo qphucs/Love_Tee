@@ -26,6 +26,15 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long>, JpaSpec
     @Query("SELECT i FROM Invoice i WHERE i.invoiceId = :invoiceId")
     Optional<Invoice> findForUpdate(@Param("invoiceId") Long invoiceId);
 
+    /** Online orders still waiting for their transfer whose payment time is over (see PaymentExpiryService). */
+    @Query("""
+            SELECT i.invoiceId FROM Invoice i
+            WHERE i.invoiceChannel = 'online' AND i.invoiceStatus = 'pending'
+              AND i.paymentExpiresAt IS NOT NULL AND i.paymentExpiresAt <= :now
+            ORDER BY i.paymentExpiresAt
+            """)
+    List<Long> findDuePaymentExpiry(@Param("now") java.time.LocalDateTime now);
+
     /**
      * Highest numeric suffix of the invoice codes starting with the prefix (e.g. "INV20261007"),
      * read with UPDLOCK/HOLDLOCK so concurrent transactions wait instead of generating the same code.

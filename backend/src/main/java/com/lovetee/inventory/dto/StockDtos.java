@@ -6,6 +6,7 @@ import jakarta.validation.constraints.*;
 import lombok.Data;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -71,13 +72,14 @@ public final class StockDtos {
     }
 
     /**
-     * New stock document. type: import (quantity received, > 0), adjust (quantity counted, >= 0, note = reason)
-     * or dispose (quantity thrown away, > 0 and at most the stock, note = reason).
+     * New stock document. type: import (quantity received, > 0), export (quantity issued, > 0 and at most the stock,
+     * note = reason, admin only), adjust (quantity counted, >= 0, note = reason) or dispose (quantity thrown away, > 0
+     * and at most the stock, note = reason, admin only).
      */
     @Data
     public static class DocumentRequest {
         @NotBlank(message = "Vui lòng chọn loại phiếu")
-        @Pattern(regexp = "^(import|adjust|dispose)$", message = "Loại phiếu phải là nhập kho, kiểm kê hoặc xuất huỷ")
+        @Pattern(regexp = "^(import|export|adjust|dispose)$", message = "Loại phiếu phải là nhập kho, xuất kho, kiểm kê hoặc xuất huỷ")
         private String type;
 
         @Size(max = 150, message = "Nhà cung cấp tối đa 150 ký tự")
@@ -98,11 +100,33 @@ public final class StockDtos {
         @NotNull(message = "Vui lòng chọn sản phẩm")
         private Integer variantId;
 
-        /** import / dispose: quantity moved; adjust: quantity counted. */
+        /** import / export / dispose: quantity moved; adjust: quantity counted. */
         @NotNull(message = "Vui lòng nhập số lượng")
         @Min(value = 0, message = "Số lượng không được âm")
         @Max(value = 100000, message = "Số lượng tối đa 100.000")
         private Integer quantity;
+    }
+
+    /**
+     * One SKU of the "Xuất nhập tồn" report for a period: opening stock, received (receipts), returned (stock put back
+     * by a cancelled order), sold (counter + online), otherOut (issues, disposals, discontinued products), adjustment
+     * (stocktakes, + or -) and closing stock. opening + received + returned - sold - otherOut + adjustment = closing.
+     */
+    public record ReportRow(Integer variantId, Long productId, String productCode, String productName, String sku,
+                            String size, String color, int opening, int received, int returned, int sold, int otherOut,
+                            int adjustment, int closing) {
+    }
+
+    /** Totals of the whole filtered report (not only the page). */
+    public record ReportTotals(long skuCount, long opening, long received, long returned, long sold, long otherOut,
+                               long adjustment, long closing) {
+    }
+
+    public record StockReport(LocalDate fromDate, LocalDate toDate, PageResponse<ReportRow> page, ReportTotals totals) {
+    }
+
+    /** The report as a file (CSV for Excel). */
+    public record ReportFile(String fileName, byte[] content) {
     }
 
     /** "Nhập hàng" of one SKU from the stock list (a one-line receipt). */

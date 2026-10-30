@@ -69,6 +69,15 @@
 --   Variants still store the size and colour as text; the lists decide what the admin can choose. Upgrade a v9
 --   database with database/migrations/010_size_color_catalog.sql.
 --
+-- v11 ("Xuất nhập tồn"): stock document type export ("Phiếu xuất kho", PX + 6 digits: goods leaving the stock for a reason
+--   other than a sale or damage) and movement type export. The "Xuất nhập tồn" report reads stock_movements as it is.
+--   Upgrade a v10 database with database/migrations/011_stock_export.sql.
+--
+-- v12 (payment hold): invoices.payment_expires_at (until when an online order waiting for a bank transfer keeps its goods;
+--   the backend job cancels it after that) and UX_stock_movements_once (one online_sale / pos_sale / cancel_restore
+--   movement per invoice and SKU: goods are never taken or given back twice).
+--   Upgrade a v11 database with database/migrations/012_payment_hold_and_stock_guard.sql.
+--
 -- Note:
 --   This script creates a review database to avoid overwriting old work.
 --   After final approval, you can rename CouplesClothingDB_Reviewed
@@ -735,6 +744,7 @@ CREATE TABLE invoices (
     shipping_status VARCHAR(30) NOT NULL DEFAULT 'not_required',
     carrier_name NVARCHAR(100) NULL,
     tracking_code VARCHAR(100) NULL,
+    payment_expires_at DATETIME2(0) NULL,       -- v12: online order waiting for a transfer keeps its goods until then
 
     note NVARCHAR(MAX) NULL,
     created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
@@ -770,6 +780,10 @@ ON invoices(customer_id, created_at);
 
 CREATE INDEX IX_invoices_created
 ON invoices(created_at);
+
+CREATE INDEX IX_invoices_payment_expiry
+ON invoices(payment_expires_at)
+WHERE payment_expires_at IS NOT NULL;
 
 CREATE TABLE invoice_details (
     invoice_detail_id INT IDENTITY(1,1) PRIMARY KEY,
@@ -878,10 +892,10 @@ CREATE TABLE invoice_histories (
 );
 
 -- v5: stock documents. A receipt (PN), stocktake (PK) or disposal (PH) of the stock; its lines are the
--- stock_movements rows carrying its document_id.
+-- stock_movements rows carrying its document_id. v11: issues (PX).
 CREATE TABLE stock_documents (
     document_id INT IDENTITY(1,1) PRIMARY KEY,
-    document_code AS (CASE document_type WHEN 'import' THEN 'PN' WHEN 'adjust' THEN 'PK' ELSE 'PH' END
+    document_code AS (CASE document_type WHEN 'import' THEN 'PN' WHEN 'export' THEN 'PX' WHEN 'adjust' THEN 'PK' ELSE 'PH' END
         + RIGHT('000000' + CAST(document_id AS VARCHAR(10)), 6)) PERSISTED,
     document_type VARCHAR(20) NOT NULL,
     supplier_name NVARCHAR(150) NULL,
@@ -891,7 +905,7 @@ CREATE TABLE stock_documents (
 
     CONSTRAINT FK_stock_documents_accounts
         FOREIGN KEY (created_by_account_id) REFERENCES accounts(account_id),
-    CONSTRAINT CK_stock_documents_type CHECK (document_type IN ('import', 'adjust', 'dispose'))
+    CONSTRAINT CK_stock_documents_type CHECK (document_type IN ('import', 'export', 'adjust', 'dispose'))
 );
 
 CREATE UNIQUE INDEX UX_stock_documents_code ON stock_documents(document_code);
@@ -920,7 +934,7 @@ CREATE TABLE stock_movements (
     CONSTRAINT FK_stock_movements_documents
         FOREIGN KEY (document_id) REFERENCES stock_documents(document_id),
     CONSTRAINT CK_stock_movements_type CHECK (
-        type IN ('import', 'adjust', 'dispose', 'discontinue', 'pos_sale', 'online_sale', 'cancel_restore')
+        type IN ('import', 'export', 'adjust', 'dispose', 'discontinue', 'pos_sale', 'online_sale', 'cancel_restore')
     ),
     CONSTRAINT CK_stock_movements_qty CHECK (change_qty <> 0 AND qty_after >= 0)
 );
@@ -935,6 +949,11 @@ WHERE invoice_id IS NOT NULL;
 CREATE INDEX IX_stock_movements_document
 ON stock_movements(document_id)
 WHERE document_id IS NOT NULL;
+
+-- v12: an invoice takes / gives back the goods of a SKU once
+CREATE UNIQUE INDEX UX_stock_movements_once
+ON stock_movements(invoice_id, variant_id, type)
+WHERE invoice_id IS NOT NULL AND type IN ('online_sale', 'pos_sale', 'cancel_restore');
 
 CREATE TABLE couple_point_logs (
     log_id INT IDENTITY(1,1) PRIMARY KEY,

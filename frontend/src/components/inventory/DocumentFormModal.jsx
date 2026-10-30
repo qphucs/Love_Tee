@@ -13,9 +13,19 @@ import { formatNumber } from '../../utils/numberFormat';
 
 export const DOCUMENT_TYPES = {
   import: { label: 'Phiếu nhập kho', short: 'Nhập kho', quantity: 'Số lượng nhập', reason: 'Ghi chú', reasonRequired: false },
+  export: { label: 'Phiếu xuất kho', short: 'Xuất kho', quantity: 'Số lượng xuất', reason: 'Lý do xuất kho', reasonRequired: true },
   adjust: { label: 'Phiếu kiểm kê (điều chỉnh)', short: 'Kiểm kê', quantity: 'Số lượng thực tế', reason: 'Lý do điều chỉnh', reasonRequired: true },
   dispose: { label: 'Phiếu xuất huỷ', short: 'Xuất huỷ', quantity: 'Số lượng huỷ', reason: 'Lý do xuất huỷ', reasonRequired: true },
 };
+
+/** Issues and disposals take goods out (never more than the stock) and are written by the admin only. */
+export const takesOut = (type) => type === 'export' || type === 'dispose';
+
+/** Usual reasons of an issue: one click fills the reason. */
+const EXPORT_REASONS = ['Trả hàng nhà cung cấp', 'Xuất dùng nội bộ / làm mẫu', 'Tặng khách / khuyến mãi', 'Chuyển đi nơi khác'];
+
+/** A document has at most this many lines (backend rule). */
+const MAX_LINES = 200;
 
 /**
  * Search box that adds SKUs to the document (product code, name, SKU or barcode): 300 ms after the last
@@ -104,6 +114,8 @@ const DocumentFormModal = ({ initial, isAdmin, onClose, onSaved }) => {
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const config = DOCUMENT_TYPES[type];
+  const out = takesOut(type);
+  const [loadingAll, setLoadingAll] = useState(false);
   const confirm = useConfirm();
   const toast = useToast();
   const initialIds = (initial.rows || []).map((row) => row.variantId).join(',');
@@ -115,6 +127,36 @@ const DocumentFormModal = ({ initial, isAdmin, onClose, onSaved }) => {
   const addLine = (row) => {
     setLines((current) => [...current, { row, quantity: type === 'adjust' ? row.stock : null }]);
     setErrors((current) => ({ ...current, lines: undefined }));
+  };
+
+  /** Stocktake of the whole shelf: every sellable SKU that is not in the document yet, with the stock as the starting count. */
+  const addAll = async () => {
+    setLoadingAll(true);
+    try {
+      const have = new Set(lines.map((line) => line.row.variantId));
+      const added = [];
+      let page = 0;
+      let totalPages = 1;
+      let full = false;
+      while (page < totalPages && !full) {
+        const data = await inventoryApi.getStock({ page, size: 100, sort: 'sku,asc' });
+        totalPages = data.totalPages;
+        data.items.filter((row) => row.active && !have.has(row.variantId)).forEach((row) => {
+          if (have.size + added.length >= MAX_LINES) full = true;
+          else added.push({ row, quantity: row.stock });
+        });
+        page += 1;
+      }
+      setLines((current) => [...current, ...added]);
+      setErrors((current) => ({ ...current, lines: undefined }));
+      if (!added.length) toast.info('Không còn sản phẩm đang bán nào để thêm vào phiếu');
+      else if (full) toast.info(`Một phiếu tối đa ${MAX_LINES} dòng: đã thêm ${added.length} sản phẩm đầu tiên, các sản phẩm còn lại kiểm kê ở phiếu khác`);
+      else toast.success(`Đã thêm ${added.length} sản phẩm. Nhập số đếm thực tế rồi lưu phiếu`);
+    } catch {
+      // apiClient showed the reason
+    } finally {
+      setLoadingAll(false);
+    }
   };
 
   const updateQuantity = (variantId, value) => {
@@ -129,8 +171,8 @@ const DocumentFormModal = ({ initial, isAdmin, onClose, onSaved }) => {
       const value = quantity;
       if (value === null || !Number.isInteger(value)) next[row.variantId] = 'Nhập số lượng';
       else if (type !== 'adjust' && value < 1) next[row.variantId] = 'Số lượng phải lớn hơn 0';
-      else if (type === 'dispose' && value > row.stock) next[row.variantId] = `Không vượt quá tồn kho ${row.stock}`;
-      else if (type !== 'dispose' && !row.active) next[row.variantId] = 'Sản phẩm đang ngừng kinh doanh';
+      else if (out && value > row.stock) next[row.variantId] = `Không vượt quá tồn kho ${row.stock}`;
+      else if (!out && !row.active) next[row.variantId] = 'Sản phẩm đang ngừng kinh doanh';
     });
     if (type === 'adjust' && lines.length && lines.every(({ row, quantity }) => quantity === row.stock)) {
       next.lines = 'Số lượng thực tế bằng tồn hiện tại ở mọi dòng, không có gì để điều chỉnh';
@@ -154,7 +196,7 @@ const DocumentFormModal = ({ initial, isAdmin, onClose, onSaved }) => {
     }
     const total = lines.reduce((sum, { quantity }) => sum + (quantity || 0), 0);
     return [
-      `${where}: ${lines.length} dòng, tổng ${formatNumber(total)} sản phẩm ${type === 'import' ? 'nhập vào' : 'xuất huỷ'}.`,
+      `${where}: ${lines.length} dòng, tổng ${formatNumber(total)} sản phẩm ${type === 'import' ? 'nhập vào' : type === 'export' ? 'xuất kho' : 'xuất huỷ'}.`,
       type === 'import' && supplierName.trim() && `Nhà cung cấp: ${supplierName.trim()}`,
     ];
   };
@@ -168,7 +210,7 @@ const DocumentFormModal = ({ initial, isAdmin, onClose, onSaved }) => {
       message: 'Phiếu đã lưu không sửa được; sai sót thì lập phiếu kiểm kê.',
       details: summary().filter(Boolean),
       confirmText: 'Lưu phiếu',
-      tone: type === 'dispose' ? 'danger' : 'default',
+      tone: out ? 'danger' : 'default',
       onConfirm: async () => {
         created = await inventoryApi.createDocument({
           type,
@@ -190,7 +232,7 @@ const DocumentFormModal = ({ initial, isAdmin, onClose, onSaved }) => {
         <>
           <button type="button" onClick={close} disabled={saving} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Hủy</button>
           <button type="button" onClick={submit} disabled={saving}
-            className={`px-4 py-2 rounded-xl text-white text-sm font-medium inline-flex items-center gap-2 disabled:opacity-60 ${type === 'dispose' ? 'bg-red-600 hover:bg-red-700' : 'bg-primary-600 hover:bg-primary-700'}`}>
+            className={`px-4 py-2 rounded-xl text-white text-sm font-medium inline-flex items-center gap-2 disabled:opacity-60 ${out ? 'bg-red-600 hover:bg-red-700' : 'bg-primary-600 hover:bg-primary-700'}`}>
             {saving && <Loader2 className="w-4 h-4 animate-spin" />} Lưu phiếu
           </button>
         </>
@@ -201,14 +243,22 @@ const DocumentFormModal = ({ initial, isAdmin, onClose, onSaved }) => {
           <label className="block">
             <span className="text-gray-700 font-medium">Loại phiếu</span>
             <select value={type} onChange={(event) => { setType(event.target.value); setErrors({}); }} className="input-field py-2 mt-1">
-              {Object.entries(DOCUMENT_TYPES).filter(([key]) => isAdmin || key !== 'dispose').map(([key, value]) => (
+              {Object.entries(DOCUMENT_TYPES).filter(([key]) => isAdmin || !takesOut(key)).map(([key, value]) => (
                 <option key={key} value={key}>{value.label}</option>
               ))}
             </select>
           </label>
         </div>
 
-        <SkuPicker onPick={addLine} excluded={lines.map((line) => line.row.variantId)} />
+        <div className="flex flex-col sm:flex-row gap-2">
+          <div className="flex-1"><SkuPicker onPick={addLine} excluded={lines.map((line) => line.row.variantId)} /></div>
+          {type === 'adjust' && (
+            <button type="button" onClick={addAll} disabled={loadingAll}
+              className="px-3 py-2 rounded-xl border border-amber-300 text-amber-700 text-sm font-medium inline-flex items-center justify-center gap-2 hover:bg-amber-50 disabled:opacity-60 whitespace-nowrap">
+              {loadingAll && <Loader2 className="w-4 h-4 animate-spin" />} Thêm tất cả SKU đang bán
+            </button>
+          )}
+        </div>
         {errors.lines && <p className="text-xs text-red-600">{errors.lines}</p>}
 
         {lines.length > 0 && (
@@ -217,7 +267,7 @@ const DocumentFormModal = ({ initial, isAdmin, onClose, onSaved }) => {
               <thead className="bg-gray-50 text-gray-500 text-left">
                 <tr>
                   <th className="px-3 py-2 font-medium">Sản phẩm</th>
-                  <th className="px-3 py-2 font-medium text-right">Tồn hiện tại</th>
+                  <th className="px-3 py-2 font-medium text-right">{type === 'adjust' ? 'Tồn hệ thống' : 'Tồn hiện tại'}</th>
                   <th className="px-3 py-2 font-medium">{config.quantity}</th>
                   <th className="px-3 py-2 font-medium text-right">Sau phiếu</th>
                   <th className="px-3 py-2" />
@@ -226,7 +276,7 @@ const DocumentFormModal = ({ initial, isAdmin, onClose, onSaved }) => {
               <tbody className="divide-y divide-gray-50">
                 {lines.map(({ row, quantity }) => {
                   const value = quantity;
-                  const after = value === null ? null : type === 'import' ? row.stock + value : type === 'dispose' ? row.stock - value : value;
+                  const after = value === null ? null : type === 'import' ? row.stock + value : out ? row.stock - value : value;
                   return (
                     <tr key={row.variantId}>
                       <td className="px-3 py-2">
@@ -236,8 +286,8 @@ const DocumentFormModal = ({ initial, isAdmin, onClose, onSaved }) => {
                       <td className="px-3 py-2 text-right">{row.stock}</td>
                       <td className="px-3 py-2">
                         <QuantityInput value={quantity} onValueChange={(next) => updateQuantity(row.variantId, next)}
-                          min={type === 'adjust' ? 0 : 1} max={type === 'dispose' ? row.stock : 999999}
-                          messages={type === 'dispose' ? { max: `Không vượt quá tồn kho ${row.stock}` } : undefined}
+                          min={type === 'adjust' ? 0 : 1} max={out ? row.stock : 999999}
+                          messages={out ? { max: `Không vượt quá tồn kho ${row.stock}` } : undefined}
                           aria-label={`${config.quantity} ${row.sku}`} error={errors[row.variantId]}
                           className="w-28 px-2 py-1.5 border border-gray-200 rounded-lg" />
                       </td>
@@ -270,11 +320,22 @@ const DocumentFormModal = ({ initial, isAdmin, onClose, onSaved }) => {
           <label className={`block ${type === 'import' ? '' : 'sm:col-span-2'}`}>
             <span className="text-gray-700 font-medium">{config.reason}{config.reasonRequired && ' *'}</span>
             <input value={note} maxLength={255} onChange={(event) => { setNote(event.target.value); setErrors((current) => ({ ...current, note: undefined })); }}
-              className="input-field py-2 mt-1" placeholder={type === 'adjust' ? 'VD: Kiểm kê cuối tháng' : type === 'dispose' ? 'VD: Áo lỗi in, rách' : 'VD: Hàng về đợt 2'} />
+              className="input-field py-2 mt-1" placeholder={type === 'adjust' ? 'VD: Kiểm kê cuối tháng' : type === 'dispose' ? 'VD: Áo lỗi in, rách' : type === 'export' ? 'VD: Trả hàng nhà cung cấp' : 'VD: Hàng về đợt 2'} />
             {errors.note && <span className="text-xs text-red-600">{errors.note}</span>}
           </label>
         </div>
-        <p className="text-xs text-gray-500">Mã phiếu tự sinh khi lưu (PN / PK / PH + số). Phiếu đã lưu không sửa được: sai sót thì lập phiếu kiểm kê.</p>
+        {type === 'export' && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs text-gray-500">Lý do thường gặp:</span>
+            {EXPORT_REASONS.map((reason) => (
+              <button key={reason} type="button" onClick={() => { setNote(reason); setErrors((current) => ({ ...current, note: undefined })); }}
+                className={`px-2.5 py-1 rounded-full text-xs border ${note === reason ? 'bg-orange-50 border-orange-300 text-orange-700' : 'border-gray-200 text-gray-600 hover:border-orange-300'}`}>
+                {reason}
+              </button>
+            ))}
+          </div>
+        )}
+        <p className="text-xs text-gray-500">Mã phiếu tự sinh khi lưu (PN / PX / PK / PH + số). Phiếu đã lưu không sửa được: sai sót thì lập phiếu kiểm kê.</p>
       </div>
     </Modal>
   );

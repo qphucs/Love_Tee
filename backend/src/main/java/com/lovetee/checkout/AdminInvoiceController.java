@@ -1,6 +1,7 @@
 package com.lovetee.checkout;
 
 import com.lovetee.checkout.dto.AdminInvoiceDetailResponse;
+import com.lovetee.checkout.dto.ConfirmPaymentRequest;
 import com.lovetee.checkout.dto.AdminInvoiceSearchCriteria;
 import com.lovetee.checkout.dto.AdminInvoiceSummaryResponse;
 import com.lovetee.checkout.dto.InvoiceStatusUpdateRequest;
@@ -47,8 +48,19 @@ public class AdminInvoiceController {
         return ApiResponse.success(shopInvoiceService.getInvoice(securityUtils.getCurrentUser(), invoiceId));
     }
 
+    @Operation(summary = "Xác nhận đã nhận chuyển khoản",
+            description = "Đơn online chờ chuyển khoản: nhập mã giao dịch ngân hàng sau khi đối chiếu sao kê. Khoản chờ thành công, đơn thành đã thanh toán và giữ hàng không giới hạn thời gian; mã đã dùng cho khoản khác → 400, đơn không còn khoản chờ hoặc đã huỷ → 409. Đơn chờ chuyển khoản chỉ xác nhận (confirmed) được sau bước này.")
+    @PutMapping("/{invoiceId}/payment/confirm")
+    public ApiResponse<AdminInvoiceDetailResponse> confirmPayment(
+            @PathVariable Long invoiceId,
+            @Valid @RequestBody ConfirmPaymentRequest request) {
+        AdminInvoiceDetailResponse invoice = shopInvoiceService.confirmPayment(securityUtils.getCurrentUser(), invoiceId,
+                request.getTransferReference());
+        return new ApiResponse<>(true, "Đã xác nhận nhận chuyển khoản", invoice);
+    }
+
     @Operation(summary = "Đổi trạng thái hoá đơn",
-            description = "Đơn online: pending → confirmed → processing → shipping → completed; huỷ khi pending / confirmed. Admin hoàn tiền (refunded) đơn đã hoàn tất. Xác nhận thì trừ kho tổng, huỷ thì cộng lại kho.")
+            description = "Đơn online: pending → confirmed → processing → shipping → completed; huỷ khi pending / confirmed, hoặc khi đang giao mà giao thất bại (hàng về shop, cộng lại kho). Admin hoàn tiền (refunded) đơn đã hoàn tất. Xác nhận thì trừ kho tổng, huỷ thì cộng lại kho; đơn chờ chuyển khoản phải xác nhận đã nhận tiền trước khi xác nhận đơn, quá hạn thanh toán hệ thống tự huỷ.")
     @PutMapping("/{invoiceId}/status")
     public ApiResponse<AdminInvoiceDetailResponse> updateStatus(
             @PathVariable Long invoiceId,

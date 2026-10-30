@@ -14,6 +14,8 @@ export const storeInvoiceApi = {
   getInvoice: (invoiceId) => apiV2.get(`/staff/invoices/${invoiceId}`),
   /** payload: { status, note, carrierName (a code of detail.shippingCarriers; the tracking code is generated) } → the updated detail */
   updateStatus: (invoiceId, payload) => apiV2.patch(`/staff/invoices/${invoiceId}`, payload),
+  /** The shop received the bank transfer the order waits for: payload { transferReference } (bank reference) → the updated detail */
+  confirmPayment: (invoiceId, payload) => apiV2.post(`/staff/invoices/${invoiceId}/payment-confirmation`, payload),
 };
 
 export const staffInvoiceApi = storeInvoiceApi;
@@ -35,8 +37,8 @@ export const posApi = {
 };
 
 /**
- * The one stock of the shop. stock = on hand, reserved = held for online orders waiting for confirmation,
- * available = stock - reserved. Staff: receipts and stocktakes; the admin: disposals too.
+ * The one stock of the shop ("Xuất nhập tồn"). stock = on hand, reserved = held for online orders waiting for
+ * confirmation, available = stock - reserved. Staff: receipts and stocktakes; the admin: issues and disposals too.
  */
 export const inventoryApi = {
   /**
@@ -50,12 +52,20 @@ export const inventoryApi = {
   searchMovements: (params, options) => apiV2.get('/staff/inventory/movements', { params, ...options }),
   /** [{ accountId, name }] who changed stock */
   getActors: () => apiV2.get('/staff/inventory/actors'),
-  /** Documents: params type (import | adjust | dispose), keyword, fromDate, toDate, actorId, page, size */
+  /** Documents: params type (import | export | adjust | dispose | out = every issue), keyword, fromDate, toDate, actorId, page, size */
   getDocuments: (params, options) => apiV2.get('/staff/inventory/documents', { params, ...options }),
   /** { document, lines } */
   getDocument: (documentId) => apiV2.get(`/staff/inventory/documents/${documentId}`),
   /** { type, supplierName, note, lines: [{ variantId, quantity }] } (adjust: quantity = counted) → { document, lines } (201) */
   createDocument: (payload) => apiV2.post('/staff/inventory/documents', payload),
+  /**
+   * "Xuất nhập tồn" of a period: params fromDate, toDate (yyyy-MM-dd; default this month until today), keyword, categoryId,
+   * includeEmpty, page, size → { items: [{ sku, opening, received, returned, sold, otherOut, adjustment, closing, ... }],
+   * page, size, totalItems, totalPages, fromDate, toDate, totals }
+   */
+  getReport: (params, options) => apiV2.get('/staff/inventory/report', { params, ...options }),
+  /** The same report as a CSV file for Excel (same params without paging) → { blob, fileName } */
+  downloadReport: (params) => apiV2.get('/staff/inventory/report/export', { params, responseType: 'blob' }),
 };
 
 /** Customers: staff change name and phone; the admin edits everything and locks (never the profile of an admin). */

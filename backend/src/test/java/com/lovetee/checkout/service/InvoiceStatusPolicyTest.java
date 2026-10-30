@@ -14,7 +14,7 @@ class InvoiceStatusPolicyTest {
             InvoiceStatus.PENDING, List.of(InvoiceStatus.CONFIRMED, InvoiceStatus.CANCELLED),
             InvoiceStatus.CONFIRMED, List.of(InvoiceStatus.PROCESSING, InvoiceStatus.CANCELLED),
             InvoiceStatus.PROCESSING, List.of(InvoiceStatus.SHIPPING),
-            InvoiceStatus.SHIPPING, List.of(InvoiceStatus.COMPLETED),
+            InvoiceStatus.SHIPPING, List.of(InvoiceStatus.COMPLETED, InvoiceStatus.CANCELLED),
             InvoiceStatus.COMPLETED, List.of(),
             InvoiceStatus.CANCELLED, List.of(),
             InvoiceStatus.REFUNDED, List.of());
@@ -69,6 +69,14 @@ class InvoiceStatusPolicyTest {
         assertThat(InvoiceStatusPolicy.deductsStock(InvoiceStatus.CONFIRMED, InvoiceStatus.PROCESSING)).isFalse();
         assertThat(InvoiceStatusPolicy.restoresStock(InvoiceStatus.CONFIRMED, InvoiceStatus.CANCELLED)).isTrue();
         assertThat(InvoiceStatusPolicy.restoresStock(InvoiceStatus.PENDING, InvoiceStatus.CANCELLED)).isFalse();
+    }
+
+    @Test
+    void aParcelThatCameBackIsACancellationAfterShippingThatRestoresTheStock() {
+        assertThat(InvoiceStatusPolicy.restoresStock(InvoiceStatus.SHIPPING, InvoiceStatus.CANCELLED)).isTrue();
+        assertThat(InvoiceStatusPolicy.isFailedDelivery(InvoiceStatus.SHIPPING, InvoiceStatus.CANCELLED)).isTrue();
+        assertThat(InvoiceStatusPolicy.isFailedDelivery(InvoiceStatus.CONFIRMED, InvoiceStatus.CANCELLED)).isFalse();
+        assertThat(InvoiceStatusPolicy.restoresStock(InvoiceStatus.SHIPPING, InvoiceStatus.COMPLETED)).isFalse();
     }
 
     @Test

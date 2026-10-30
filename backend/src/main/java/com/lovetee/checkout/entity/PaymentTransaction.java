@@ -37,6 +37,10 @@ public class PaymentTransaction {
     @Column(name = "change_amount", precision = 15, scale = 2)
     private BigDecimal changeAmount;
 
+    /** Bank reference of a transfer (unique: the same bank transaction cannot pay two orders). */
+    @Column(name = "provider_transaction_id", length = 100)
+    private String providerTransactionId;
+
     @Column(name = "transaction_note", length = 255)
     private String transactionNote;
 

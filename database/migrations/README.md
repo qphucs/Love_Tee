@@ -6,7 +6,7 @@ Database: SQL Server, `CouplesClothingDB_Reviewed`.
 
 | Situation | Run |
 |---|---|
-| **New installation** (empty server) | `database/LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql` only. It already contains every change below (structure v10). |
+| **New installation** (empty server) | `database/LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql` only. It already contains every change below (structure v12). |
 | **Existing database** created with an older version of the schema | The migrations below, in order, that have not been applied yet. |
 
 Every migration is **idempotent**: running it again on a database that already has the change does nothing harmful.
@@ -25,6 +25,8 @@ Always **back up the database** before running a migration on real data.
 | `008_wallet.sql` | Ví LoveTee (demo, ready for SePay). `customer_profiles.wallet_balance` (DECIMAL(15,2), `CK_customer_profiles_wallet_balance` >= 0); `wallet_transactions` (the ledger: signed `amount`, `balance_after`, type topup / withdraw / withdraw_reversal / payment_out / payment_reversal / refund_in / admin_adjust, reference invoice / topup / withdrawal / adjust); `customer_bank_accounts` (holder IN HOA KHÔNG DẤU, status pending_verification / verified / rejected, soft delete, one bank + number once and one default per customer); `wallet_topups` (`topup_code` LTNAP + 6 digits computed PERSISTED, 30-minute orders, `late_payment`, unique provider transaction id); `wallet_withdrawals` (`withdrawal_code` LTRUT + 6 digits, bank snapshot, fee, transfer reference, who processed it); `payment_webhook_events` (every incoming transfer once: `UX_payment_webhook_events_transaction`); `CK_payment_transactions_method` + `wallet`; `CK_notifications_type` + `wallet`, `CK_notifications_ref_type` + `wallet_topup` / `wallet_withdrawal`; `store_settings.bank_code` / `bank_name` / `bank_account_number` / `bank_account_holder` (account receiving top-ups). Stops without changing anything when the database is not v7. |
 | `009_custom_inquiry.sql` | Simple custom form ("Gửi ý tưởng áo custom"). `custom_samples` ("Mẫu khách đã làm", hidden not deleted); `custom_inquiries` (`inquiry_code` LTC + 6 digits computed PERSISTED, quick choices single / couple / group + `group_size` 3–500, sizes, colour, style print_text / print_image / embroidery / unsure, `needed_by`, description, note, contact phone + Zalo, sample snapshot, status pending / accepted / cancelled with `cancel_reason`, who processed it, `client_token` unique per customer so one form sent twice creates one inquiry); `custom_inquiry_images` (private files, outside `/uploads/**`); `CK_notifications_type` + `custom_inquiry_submitted` / `custom_inquiry_accepted` / `custom_inquiry_cancelled`, `CK_notifications_ref_type` + `custom_inquiry`. The former custom tables are not touched. Stops without changing anything when the database is not v8. |
 | `010_size_color_catalog.sql` | Size and colour lists ("Size & màu sắc" of Quản lý sản phẩm). `product_sizes` (name up to 10 characters, unique) and `product_colors` (name, colour code `#RRGGBB` the shop shows as a swatch, unique), both with `display_order` and `is_active` (never deleted: off = hidden from the product form). Filled with S, M, L, XL, XXL, Free and Trắng, Đen, Hồng, Đỏ, Xanh, Vàng, then with every size / colour a product variant already uses (known colour names get their code, the others a grey the admin can fix). `product_variants` is not touched: it keeps the size and colour as text. Stops without changing anything when the database is not v9. |
+| `011_stock_export.sql` | "Phiếu xuất kho" of Xuất nhập tồn. `stock_documents.document_type` + `export` (`CK_stock_documents_type`), `stock_movements.type` + `export` (`CK_stock_movements_type`), and `document_code` (computed, dropped and created again) gets the prefix `PX` next to PN / PK / PH; the codes of the existing documents do not change. No table is added: the report reads the stock ledger. Stops without changing anything when the database is not v10. |
+| `012_payment_hold_and_stock_guard.sql` | Payment hold of online orders. `invoices.payment_expires_at` (+ `IX_invoices_payment_expiry`): until when an order waiting for a bank transfer keeps its goods; orders waiting today get 2 hours. `UX_stock_movements_once`: one `online_sale` / `pos_sale` / `cancel_restore` movement per invoice and SKU. Stops without changing anything when the database is not v11 or the ledger already holds a duplicate (query 5 of `checks/stock_invariant.sql` lists them). |
 | `005_admin_crud.sql` | Admin CRUD, soft delete only. Generated codes as PERSISTED computed columns: `categories.category_code` (DM0001), `products.product_code` (SP000001), `stock_documents.document_code` (PN / PK / PH + 6 digits); `categories.image_url` / `created_at` / `updated_at`; `stores.created_at` / `updated_at` and `UX_stores_active_warehouse` (at most one active warehouse); table `stock_documents` (stock receipts, stocktakes, disposals) and `stock_movements.document_id`; stock movement types `dispose` and `discontinue`; `milestones.milestone_code` (CM001). |
 
 ### Notes on 002
@@ -89,6 +91,17 @@ Always **back up the database** before running a migration on real data.
 - The backend of this version needs structure v10: run 010 before starting it, otherwise the product form cannot load the
   lists and the shop cannot read the colour codes.
 
+### Notes on 011
+
+- Changes two check constraints and the computed column `document_code` of `stock_documents` (dropped and added again, with its unique index); data is not touched.
+- The backend of this version needs structure v11: run 011 before starting it, otherwise a "Phiếu xuất kho" cannot be saved (the database refuses the type).
+
+### Notes on 012
+
+- Adds a nullable column, a filtered index and a unique filtered index; no data is changed except the 2-hour deadline given once to the online orders that wait for a transfer when the script runs.
+- The backend of this version needs structure v12: run 012 before starting it (it reads and writes `payment_expires_at`).
+- Hold time: `lovetee.order.payment-hold-minutes` (default 120); the job runs every `lovetee.order.expiry-check-ms` (default 60000).
+
 ### Notes on 005
 
 - The system uses **soft delete**: nothing is ever deleted. "Xoá" a product is "Ngừng kinh doanh": the product and its
@@ -149,6 +162,8 @@ sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -b -i database/migrations
 sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -b -i database/migrations/008_wallet.sql
 sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -b -i database/migrations/009_custom_inquiry.sql
 sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -b -i database/migrations/010_size_color_catalog.sql
+sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -b -i database/migrations/011_stock_export.sql
+sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -b -i database/migrations/012_payment_hold_and_stock_guard.sql
 sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -d CouplesClothingDB_Reviewed -i database/checks/stock_invariant.sql
 sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -d CouplesClothingDB_Reviewed -i database/checks/wallet_invariant.sql
 sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -i database/seed_custom_demo.sql

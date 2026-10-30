@@ -111,6 +111,15 @@ public class ShopInvoiceService {
         return toDetail(invoice, member.isAdmin());
     }
 
+    /** The shop checked its bank statement and received the transfer the online order waits for. */
+    @Transactional
+    public AdminInvoiceDetailResponse confirmPayment(AuthenticatedUser user, Long invoiceId, String transferReference) {
+        StaffMember member = staffAccessService.memberOf(user);
+        Invoice invoice = invoiceStatusService.lockInvoice(invoiceId);
+        invoiceStatusService.confirmPayment(invoice, transferReference, user.accountId());
+        return toDetail(invoice, member.isAdmin());
+    }
+
     /** admin: the refund button is offered only to the admin. */
     public AdminInvoiceDetailResponse toDetail(Invoice invoice, boolean admin) {
         AdminInvoiceDetailResponse.Customer customer = invoice.getCustomerId() == null ? null

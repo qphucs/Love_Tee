@@ -95,6 +95,13 @@ public class Invoice {
     @Column(name = "tracking_code", length = 100)
     private String trackingCode;
 
+    /**
+     * Online order waiting for a bank transfer: until when it keeps its goods; the expiry job cancels it after that.
+     * null = no limit (cash on delivery, wallet only, counter, finished orders).
+     */
+    @Column(name = "payment_expires_at")
+    private LocalDateTime paymentExpiresAt;
+
     @Column(name = "note", columnDefinition = "NVARCHAR(MAX)")
     private String note;
 

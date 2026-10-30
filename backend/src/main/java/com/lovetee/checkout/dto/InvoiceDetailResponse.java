@@ -35,6 +35,10 @@ public class InvoiceDetailResponse {
     private String carrierName;
     private String trackingCode;
     private String note;
+    /** An online order waits for a bank transfer: the shop has not received it yet. */
+    private boolean awaitingTransfer;
+    /** Until when the goods are kept for that transfer (the order is cancelled after it); null = no limit. */
+    private LocalDateTime paymentExpiresAt;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private List<InvoiceItemResponse> items;

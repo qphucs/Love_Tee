@@ -179,7 +179,9 @@ public class StockHistoryQuery {
 
     private static String documentWhere(DocumentCriteria criteria) {
         StringBuilder where = new StringBuilder();
-        if (hasText(criteria.type())) {
+        if (StockDocumentType.OUT.equals(criteria.type() == null ? null : criteria.type().trim())) {
+            where.append("  AND d.document_type IN ('export', 'dispose')\n");
+        } else if (hasText(criteria.type())) {
             where.append("  AND d.document_type = :type\n");
         }
         if (hasText(criteria.keyword())) {

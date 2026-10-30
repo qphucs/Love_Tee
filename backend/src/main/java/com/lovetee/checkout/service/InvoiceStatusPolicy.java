@@ -10,7 +10,7 @@ import java.util.Set;
 /**
  * Allowed invoice status changes (pure functions, unit tested).
  * Online orders: pending → confirmed → processing → shipping → completed, and pending/confirmed → cancelled
- * (staff and admin). A POS invoice is completed and paid when it is created. Refund (completed → refunded) is admin
+ * (staff and admin); shipping → cancelled is a failed delivery (the parcel came back; the customer cannot do it). A POS invoice is completed and paid when it is created. Refund (completed → refunded) is admin
  * only, for both channels.
  */
 public final class InvoiceStatusPolicy {
@@ -19,7 +19,7 @@ public final class InvoiceStatusPolicy {
             InvoiceStatus.PENDING, List.of(InvoiceStatus.CONFIRMED, InvoiceStatus.CANCELLED),
             InvoiceStatus.CONFIRMED, List.of(InvoiceStatus.PROCESSING, InvoiceStatus.CANCELLED),
             InvoiceStatus.PROCESSING, List.of(InvoiceStatus.SHIPPING),
-            InvoiceStatus.SHIPPING, List.of(InvoiceStatus.COMPLETED));
+            InvoiceStatus.SHIPPING, List.of(InvoiceStatus.COMPLETED, InvoiceStatus.CANCELLED));
 
     private static final Set<InvoiceStatus> CUSTOMER_CANCELLABLE = Set.of(InvoiceStatus.PENDING, InvoiceStatus.CONFIRMED);
 
@@ -67,8 +67,13 @@ public final class InvoiceStatusPolicy {
         return from == InvoiceStatus.PENDING && to == InvoiceStatus.CONFIRMED;
     }
 
-    /** Stock goes back when an already confirmed invoice is cancelled. */
+    /** Stock goes back when an invoice that took it is cancelled: before shipping, or a parcel that came back. */
     public static boolean restoresStock(InvoiceStatus from, InvoiceStatus to) {
-        return from == InvoiceStatus.CONFIRMED && to == InvoiceStatus.CANCELLED;
+        return to == InvoiceStatus.CANCELLED && (from == InvoiceStatus.CONFIRMED || from == InvoiceStatus.SHIPPING);
+    }
+
+    /** Failed delivery: an order that was already shipping is cancelled (the goods are back at the shop). */
+    public static boolean isFailedDelivery(InvoiceStatus from, InvoiceStatus to) {
+        return from == InvoiceStatus.SHIPPING && to == InvoiceStatus.CANCELLED;
     }
 }
