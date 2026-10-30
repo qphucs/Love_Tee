@@ -51,7 +51,7 @@ public class DashboardService {
 
         Kpis kpis = new Kpis(query.revenue(start, end), query.revenue(previousStart, start),
                 query.orders(start, end), query.orders(previousStart, start), query.pendingOnlineOrders(),
-                query.openCustomRequests(), query.newCouples(start, end), query.newCouples(previousStart, start));
+                query.openCustomInquiries(), query.newCouples(start, end), query.newCouples(previousStart, start));
 
         return new Overview(key, from, today, kpis, revenueSeries(from, today, monthly, query.revenueByPeriod(start, end, monthly)),
                 byStatus(query.onlineOrdersByStatus()), query.topProducts(start, end, LIST_SIZE),

@@ -41,10 +41,9 @@ public class DashboardQuery {
                 new MapSqlParameterSource());
     }
 
-    /** Custom requests the shop still has to decide or make. */
-    public long openCustomRequests() {
-        return count("SELECT COUNT(*) FROM custom_requests WHERE status IN ('submitted', 'reviewing', 'approved', 'printing')",
-                new MapSqlParameterSource());
+    /** Custom inquiries the shop has not accepted or cancelled yet. */
+    public long openCustomInquiries() {
+        return count("SELECT COUNT(*) FROM custom_inquiries WHERE status = 'pending'", new MapSqlParameterSource());
     }
 
     public long newCouples(LocalDateTime from, LocalDateTime to) {

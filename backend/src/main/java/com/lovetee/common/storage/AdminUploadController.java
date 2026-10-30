@@ -2,8 +2,7 @@ package com.lovetee.common.storage;
 
 import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.response.ApiResponse;
-import com.lovetee.custom.service.ImageFileInspector;
-import com.lovetee.custom.service.ImageFileInspector.InspectedImage;
+import com.lovetee.common.storage.ImageFileInspector.InspectedImage;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
@@ -17,7 +16,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
- * Image upload of the admin catalogue (categories, products). Same checks and storage as the custom request images:
+ * Image upload of the admin catalogue (categories, products). Same checks and storage as the custom inquiry images:
  * JPG / PNG / WEBP detected from the content, at most MAX_MB, at least MIN_PX × MIN_PX; the file name is generated.
  * Returns the public path (/uploads/{folder}/yyyy/MM/uuid.ext) to save on the category or product image.
  */
@@ -29,12 +28,12 @@ public class AdminUploadController {
 
     static final int MAX_MB = 5;
     static final int MIN_PX = 200;
-    private static final Set<String> FOLDERS = Set.of("categories", "products");
+    private static final Set<String> FOLDERS = Set.of("categories", "products", "custom-samples");
 
     private final StorageService storageService;
 
     @Operation(summary = "Tải ảnh lên",
-            description = "multipart: file (ảnh thật, kiểm tra nội dung) + folder (categories | products). Trả đường dẫn /uploads/... để lưu vào image_url.")
+            description = "multipart: file (ảnh thật, kiểm tra nội dung) + folder (categories | products | custom-samples). Trả đường dẫn /uploads/... để lưu vào image_url.")
     @PostMapping(value = "/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<Map<String, String>> uploadImage(@RequestParam("file") MultipartFile file,
                                                         @RequestParam(defaultValue = "products") String folder) throws IOException {

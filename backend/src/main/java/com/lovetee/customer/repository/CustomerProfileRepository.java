@@ -55,7 +55,7 @@ public interface CustomerProfileRepository extends JpaRepository<CustomerProfile
     @Query("SELECT c FROM CustomerProfile c WHERE c.accountId IS NOT NULL AND c.loveId IS NULL AND c.deletedAt IS NULL")
     List<CustomerProfile> findOnlineWithoutLoveId();
 
-    /** The profile row locked until the transaction ends; serialises per-customer limits (e.g. open custom requests). */
+    /** The profile row locked until the transaction ends; serialises per-customer limits (e.g. open custom inquiries). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT c FROM CustomerProfile c WHERE c.customerId = :customerId")
     Optional<CustomerProfile> findForUpdate(@Param("customerId") Long customerId);

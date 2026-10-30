@@ -5,6 +5,7 @@ import java.util.Arrays;
 /** notifications.ref_type (CK_notifications_ref_type): which record a notification points to. */
 public enum NotificationRefType {
     CUSTOM_REQUEST("custom_request"),
+    CUSTOM_INQUIRY("custom_inquiry"),
     INVOICE("invoice"),
     CUSTOMER_VOUCHER("customer_voucher"),
     WALLET_TOPUP("wallet_topup"),

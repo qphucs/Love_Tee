@@ -29,7 +29,7 @@ export const ACCOUNT_MENU = [
     items: [
       { key: 'orders', label: 'Đơn mua', to: '/me/orders', icon: Package },
       { key: 'vouchers', label: 'Kho voucher', to: '/me/vouchers', icon: Gift },
-      { key: 'custom', label: 'Yêu cầu custom', to: '/me/custom-requests', icon: Paintbrush },
+      { key: 'custom', label: 'Yêu cầu custom', to: '/me/custom', icon: Paintbrush },
     ],
   },
   {

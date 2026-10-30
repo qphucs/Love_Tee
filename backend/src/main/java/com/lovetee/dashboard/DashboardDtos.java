@@ -16,7 +16,7 @@ public final class DashboardDtos {
      * refunded. "Previous" is the same number of days just before the period, for the trend.
      */
     public record Kpis(BigDecimal revenue, BigDecimal previousRevenue, long orders, long previousOrders,
-                       long pendingOnlineOrders, long openCustomRequests, long newCouples, long previousNewCouples) {
+                       long pendingOnlineOrders, long openCustomInquiries, long newCouples, long previousNewCouples) {
     }
 
     /** One point of the revenue chart: a day (7 / 30 days) or a month (12 months). */

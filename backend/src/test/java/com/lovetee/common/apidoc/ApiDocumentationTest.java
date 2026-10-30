@@ -249,7 +249,8 @@ class ApiDocumentationTest {
     void theAdminShopsAndSellsWhileStaffCannotShop() throws Exception {
         for (String shopping : List.of("GET /api/v1/cart", "POST /api/v1/cart/items", "POST /api/v1/invoices",
                 "GET /api/v2/cart", "POST /api/v1/couples", "GET /api/v1/me/wallet", "POST /api/v1/me/wallet/topups",
-                "POST /api/v1/me/wallet/withdrawals", "GET /api/v1/me/bank-accounts", "GET /api/v1/me/spending")) {
+                "POST /api/v1/me/wallet/withdrawals", "GET /api/v1/me/bank-accounts", "GET /api/v1/me/spending",
+                "POST /api/v1/custom-inquiries", "GET /api/v1/me/custom-inquiries")) {
             String[] call = shopping.split(" ");
             assertThat(status(call[0], call[1], "STAFF")).as(shopping + " as staff").isEqualTo(403);
             assertThat(status(call[0], call[1], "ADMIN")).as(shopping + " as admin").isNotIn(401, 403);
@@ -267,6 +268,11 @@ class ApiDocumentationTest {
         assertThat(status("GET", "/api/v1/admin/wallet/withdrawals", "STAFF")).isEqualTo(403);
         assertThat(status("POST", "/api/v1/payments/webhook/demo", null)).isNotIn(401, 403);
         assertThat(status("GET", "/api/v1/banks", null)).isNotIn(401, 403);
+        // custom inquiries: the page options are public, the inquiries are handled by the admin only
+        assertThat(status("GET", "/api/v1/custom-inquiries/options", null)).isNotIn(401, 403);
+        assertThat(status("POST", "/api/v1/custom-inquiries", null)).isEqualTo(401);
+        assertThat(status("GET", "/api/v1/admin/custom-inquiries", "STAFF")).isEqualTo(403);
+        assertThat(status("PUT", "/api/v1/admin/custom-inquiries/1/accept", "CUSTOMER")).isEqualTo(403);
     }
 
     private int status(String method, String url, String role) throws Exception {

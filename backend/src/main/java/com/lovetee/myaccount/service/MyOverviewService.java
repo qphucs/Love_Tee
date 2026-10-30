@@ -31,7 +31,7 @@ import java.util.Objects;
 
 /**
  * "Tổng quan" of "Tài khoản của tôi": profile card, wallet, orders per tab and the latest ones, couple, vouchers,
- * unread notifications, open custom requests and a few suggestions tied to LoveTee features. Reuses the services of
+ * unread notifications, open custom inquiries and a few suggestions tied to LoveTee features. Reuses the services of
  * each section (nothing is computed twice).
  */
 @Service
@@ -75,8 +75,8 @@ public class MyOverviewService {
 
         long unread = me.getAccountId() == null ? 0 : notificationRepository.countByAccountIdAndIsReadFalse(me.getAccountId());
         Long open = jdbc.queryForObject("""
-                SELECT COUNT(*) FROM custom_requests
-                WHERE customer_id = :customerId AND status IN ('submitted', 'reviewing', 'revision_required', 'approved', 'printing')
+                SELECT COUNT(*) FROM custom_inquiries
+                WHERE customer_id = :customerId AND status = 'pending'
                 """, new MapSqlParameterSource("customerId", customerId), Long.class);
 
         return new OverviewView(profile, walletPart, ordersPart, couple, voucherPart, unread, open == null ? 0 : open,

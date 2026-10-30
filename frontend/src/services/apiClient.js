@@ -51,7 +51,7 @@ function reportError(error, method) {
 /** Origin of the backend, e.g. http://localhost:8080, used for uploaded files (/uploads/...). */
 export const API_ORIGIN = new URL(BASE_URL).origin;
 
-/** Turns a stored path such as /uploads/custom-requests/... into a full URL; other URLs are returned as is. */
+/** Turns a stored path such as /uploads/custom-samples/... into a full URL; other URLs are returned as is. */
 export const assetUrl = (path) => (path && path.startsWith('/') ? API_ORIGIN + path : path || null);
 
 function buildQueryString(params) {

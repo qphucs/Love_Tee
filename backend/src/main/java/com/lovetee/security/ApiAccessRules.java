@@ -45,7 +45,7 @@ public final class ApiAccessRules {
                     "/api/v1/milestones",
                     "/api/v1/store-info",
                     "/api/v1/address/**",
-                    "/api/v1/custom-requests/options",
+                    "/api/v1/custom-inquiries/options",
                     "/api/v2/products/**",
                     "/api/v2/categories/**",
                     "/api/v2/milestones",
@@ -66,7 +66,6 @@ public final class ApiAccessRules {
             new Rule(null, List.of("/api/v1/me", "/api/v1/me/profile", "/api/v1/me/password", "/api/v1/me/notifications/**",
                     "/api/v2/me", "/api/v2/me/profile", "/api/v2/me/password", "/api/v2/me/notifications/**"), Access.AUTHENTICATED),
             // Custom request detail / timeline: owner customer or admin (checked in the service)
-            new Rule(HttpMethod.GET, List.of("/api/v1/custom-requests/*", "/api/v1/custom-requests/*/histories"), Access.AUTHENTICATED),
 
             // Customer (and admin, who also shops as a customer): shopping, orders, vouchers, couple features
             new Rule(null, List.of(
@@ -77,7 +76,7 @@ public final class ApiAccessRules {
                     "/api/v1/vouchers/**",
                     "/api/v1/couples/**",
                     "/api/v1/couple-milestone-rewards/**",
-                    "/api/v1/custom-requests/**",
+                    "/api/v1/custom-inquiries/**",
                     "/api/v1/payment-transactions/**",
                     "/api/v2/cart/**",
                     "/api/v2/checkout/**",

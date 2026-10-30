@@ -35,7 +35,7 @@ public final class OverviewDtos {
     }
 
     public record OverviewView(ProfilePart profile, WalletPart wallet, OrdersPart orders, CouplePart couple,
-                               VoucherPart vouchers, long unreadNotifications, long openCustomRequests,
+                               VoucherPart vouchers, long unreadNotifications, long openCustomInquiries,
                                List<Suggestion> suggestions) {
     }
 }

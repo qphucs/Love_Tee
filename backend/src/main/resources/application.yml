@@ -12,8 +12,9 @@ spring:
         default_batch_fetch_size: 50
   servlet:
     multipart:
-      max-file-size: 5MB
-      max-request-size: 20MB
+      # custom inquiries: up to 10 reference images of 20MB (other uploads keep their own, smaller limits)
+      max-file-size: 20MB
+      max-request-size: 210MB
 
 server:
   tomcat:
@@ -26,18 +27,18 @@ lovetee:
   cors:
     allowed-origins: ${LOVETEE_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:5174,http://127.0.0.1:5173,http://localhost:3000,http://localhost:8080}
   custom:
-    quote-valid-days: 14
-    max-open-requests-per-customer: 5
-    max-image-mb: 5
-    max-preview-mb: 2
-    min-image-px: 300
-    max-text-print: 30
-    max-text-embroidery: 15
-    max-approved-fee: 2000000
     shipping:
       flat-fee: 30000
       free-threshold: 499000
     upload-dir: uploads
+  # Simple custom form ("Gửi ý tưởng"): the shop accepts it, then calls the customer and works outside the website.
+  custom-inquiry:
+    max-images: 10
+    max-image-mb: 20
+    max-pending-per-customer: 3
+    hotline: "0399182294"
+    # reference images are private: this folder is NOT served at /uploads/**
+    private-upload-dir: private-uploads
 
 # OpenAPI spec of the API (admin page "Tài liệu API"). Only this admin-only path serves it: /v3/api-docs does not
 # exist, there is no Swagger UI, and /api/v1/admin/** requires the role ADMIN.

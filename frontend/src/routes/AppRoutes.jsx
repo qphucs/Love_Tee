@@ -21,10 +21,9 @@ import Register from '../pages/Register';
 import Forbidden from '../pages/Forbidden';
 import NotFound from '../pages/NotFound';
 
-import CustomDesigner from '../pages/custom/CustomDesigner';
-import MyCustomRequests from '../pages/custom/MyCustomRequests';
-import CustomRequestDetail from '../pages/custom/CustomRequestDetail';
-import CustomCheckout from '../pages/custom/CustomCheckout';
+import CustomInquiryPage from '../pages/custom/CustomInquiryPage';
+import MyCustomInquiries from '../pages/custom/MyCustomInquiries';
+import CustomInquiryDetail from '../pages/custom/CustomInquiryDetail';
 import MyAccountLayout from '../pages/account/MyAccountLayout';
 import AccountHome from '../pages/account/AccountHome';
 import ProfilePage from '../pages/account/ProfilePage';
@@ -47,8 +46,8 @@ import RouteErrorPage from '../components/shared/RouteErrorPage';
 import ApiDocs from '../pages/admin/ApiDocs';
 import Categories from '../pages/admin/Categories';
 import Invoices from '../pages/admin/Invoices';
-import CustomRequests from '../pages/admin/CustomRequests';
-import CustomFeeRules from '../pages/admin/CustomFeeRules';
+import CustomInquiries from '../pages/admin/CustomInquiries';
+import CustomSamples from '../pages/admin/CustomSamples';
 import Customers from '../pages/admin/Customers';
 import StaffManagement from '../pages/admin/StaffManagement';
 import Vouchers from '../pages/admin/Vouchers';
@@ -63,7 +62,7 @@ import StaffPos from '../pages/staff/StaffPos';
 import StaffInvoices from '../pages/staff/StaffInvoices';
 import StaffCustomers from '../pages/staff/StaffCustomers';
 
-// Data router (createBrowserRouter) so pages can use useBlocker, e.g. the custom designer's unsaved-changes guard.
+// Data router (createBrowserRouter) so pages can use useBlocker, e.g. the unsaved-changes guard of the custom form.
 // Areas by role (RequireRole sends other roles to their own home): shop "/" (guests, customers, the admin, who also
 // shops), counter "/staff" (staff, admin), administration "/admin" (admin). Staff are always sent to /staff/pos.
 // A page that crashes shows RouteErrorPage inside its layout (pathless route with errorElement); a crash of the layout
@@ -78,6 +77,9 @@ const routes = createRoutesFromElements(
       <Route path="products" element={<ProductList />} />
       <Route path="products/:id" element={<ProductDetail />} />
       <Route path="loveday" element={<LoveDay />} />
+      {/* Áo custom: guests see the steps, prices and samples; sending needs a signed-in shopping account */}
+      <Route path="custom" element={<CustomInquiryPage />} />
+      <Route path="custom/:productId" element={<CustomInquiryPage />} />
       <Route path="login" element={<Login />} />
       <Route path="register" element={<Register />} />
       <Route path="forbidden" element={<Forbidden />} />
@@ -89,10 +91,6 @@ const routes = createRoutesFromElements(
         {/* old addresses, moved into "Tài khoản của tôi" */}
         <Route path="orders" element={<LegacyRedirect to="/me/orders" />} />
         <Route path="orders/:invoiceId" element={<LegacyRedirect to="/me/orders/:invoiceId" />} />
-        <Route path="custom/:productId" element={<CustomDesigner />} />
-        {/* custom request detail: full width (shirt previews), outside the account layout */}
-        <Route path="me/custom-requests/:id" element={<CustomRequestDetail />} />
-        <Route path="custom-requests/:id/checkout" element={<CustomCheckout />} />
         {/* "Tài khoản của tôi": menu on the left, the section on the right */}
         <Route path="me" element={<MyAccountLayout />}>
           <Route index element={<AccountHome />} />
@@ -110,7 +108,8 @@ const routes = createRoutesFromElements(
           <Route path="orders" element={<OrdersPage />} />
           <Route path="orders/:invoiceId" element={<InvoiceDetail />} />
           <Route path="vouchers" element={<MyVouchers />} />
-          <Route path="custom-requests" element={<MyCustomRequests />} />
+          <Route path="custom" element={<MyCustomInquiries />} />
+          <Route path="custom/:id" element={<CustomInquiryDetail />} />
           <Route path="couple" element={<CouplePage />} />
           <Route path="notifications" element={<Notifications />} />
         </Route>
@@ -146,8 +145,8 @@ const routes = createRoutesFromElements(
       <Route path="wallet" element={<WalletAdmin />} />
       <Route path="invoices" element={<Invoices />} />
       <Route path="invoices/details" element={<Invoices isDetailsView />} />
-      <Route path="custom" element={<CustomRequests />} />
-      <Route path="custom/fee-rules" element={<CustomFeeRules />} />
+      <Route path="custom" element={<CustomInquiries />} />
+      <Route path="custom/samples" element={<CustomSamples />} />
       <Route path="notifications" element={<Notifications />} />
       <Route path="customers" element={<Customers />} />
       <Route path="staff" element={<StaffManagement />} />

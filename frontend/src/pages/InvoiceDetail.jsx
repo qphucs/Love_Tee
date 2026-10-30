@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Paintbrush, RotateCcw } from 'lucide-react';
+import { ArrowLeft, RotateCcw } from 'lucide-react';
 import invoiceApi from '../services/invoiceApi';
 import useConfirm from '../hooks/useConfirm';
 import useToast from '../hooks/useToast';
@@ -70,7 +70,6 @@ const InvoiceDetail = () => {
 
   const status = INVOICE_STATUS[invoice.invoiceStatus] || { label: invoice.invoiceStatus, badge: 'bg-gray-100 text-gray-600' };
   const cancellable = ['pending', 'confirmed'].includes(invoice.invoiceStatus);
-  const customRequestIds = [...new Set(invoice.items.map((item) => item.customRequestId).filter(Boolean))];
 
   return (
     <div>
@@ -116,11 +115,6 @@ const InvoiceDetail = () => {
                 </li>
               ))}
             </ul>
-            {customRequestIds.map((requestId) => (
-              <Link key={requestId} to={`/me/custom-requests/${requestId}`} className="mt-3 inline-flex items-center gap-1.5 text-sm text-primary-600 font-medium hover:underline">
-                <Paintbrush className="w-4 h-4" /> Xem yêu cầu custom
-              </Link>
-            ))}
           </section>
           <section className="bg-white rounded-3xl border border-gray-100 p-6 text-sm">
             <h2 className="font-semibold text-gray-900 mb-2">Giao đến</h2>

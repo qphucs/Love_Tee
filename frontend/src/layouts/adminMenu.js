@@ -1,7 +1,7 @@
 import {
   TrendingUp, ShoppingBag, ReceiptText, FileText, Paintbrush, Users, UserCheck, Boxes,
   Package, PackageSearch, FolderTree, Tags, Settings, CalendarHeart, BookOpen,
-  ShieldCheck, Bell, Sparkles,
+  ShieldCheck, Bell, Sparkles, Images,
 } from 'lucide-react';
 
 /**
@@ -12,7 +12,7 @@ import {
  * - Quản lý nhân viên
  * - Quản lý khách hàng
  * - Quản lý voucher (Voucher, Love Milestone)
- * - Yêu cầu custom (Yêu cầu custom, Bảng phí custom)
+ * - Yêu cầu custom (Yêu cầu custom, Mẫu khách đã làm)
  * - Cài đặt (Phân quyền và vai trò, Cài đặt hệ thống, Thông báo, Tài liệu API, UI Kit & Design)
  */
 export const ADMIN_MENU_GROUPS = [
@@ -47,8 +47,8 @@ export const ADMIN_MENU_GROUPS = [
         id: 'custom-menu',
         icon: Paintbrush,
         children: [
-          { name: 'Yêu cầu Custom', path: '/admin/custom', icon: Paintbrush, end: true },
-          { name: 'Bảng phí custom', path: '/admin/custom/fee-rules', icon: ReceiptText },
+          { name: 'Yêu cầu custom', path: '/admin/custom', icon: Paintbrush, end: true },
+          { name: 'Mẫu khách đã làm', path: '/admin/custom/samples', icon: Images },
         ],
       },
       {

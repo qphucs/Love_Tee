@@ -11,9 +11,6 @@ export const voucherApi = {
    * cart or the reason they cannot be used (eligible / reason / discountAmount / recommended), best first.
    */
   getCheckoutOptions: async () => (await apiV2.get('/checkout/vouchers')) || [],
-  /** Same list for the order of a custom request (custom module, still API v1). */
-  getCustomRequestOptions: async (customRequestId) =>
-    (await apiClient.get(`/custom-requests/${customRequestId}/vouchers`)).data || [],
   /** { valid, message, code, discountType, summary, discountAmount, customerVoucherId } */
   validate: (code, subtotalAmount, shippingFee) =>
     apiV2.post('/vouchers/actions/validate', { code, subtotalAmount, shippingFee }),

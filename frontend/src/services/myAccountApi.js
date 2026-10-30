@@ -60,7 +60,7 @@ export const addressCatalogApi = {
 };
 
 export const myOverviewApi = {
-  /** { profile, wallet, orders: { counts, recent }, couple, vouchers, unreadNotifications, openCustomRequests, suggestions } */
+  /** { profile, wallet, orders: { counts, recent }, couple, vouchers, unreadNotifications, openCustomInquiries, suggestions } */
   get: () => data(apiClient.get('/me/overview')),
 };
 

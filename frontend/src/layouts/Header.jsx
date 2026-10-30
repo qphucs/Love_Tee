@@ -24,7 +24,7 @@ const maskEmail = (email) => {
 const NAV_LINKS = [
   { to: '/', label: 'Trang chủ', icon: Home, match: ({ pathname }) => pathname === '/' },
   { to: '/products', label: 'Bộ sưu tập', match: ({ pathname, search }) => pathname.startsWith('/products') && !search.includes('allowCustomization') },
-  { to: '/products?allowCustomization=true', label: 'Áo đôi Custom', match: ({ pathname, search }) => pathname.startsWith('/products') && search.includes('allowCustomization') },
+  { to: '/custom', label: 'Áo đôi Custom', match: ({ pathname }) => pathname.startsWith('/custom') },
   { to: '/loveday', label: 'Love Day', match: ({ pathname }) => pathname.startsWith('/loveday') },
 ];
 

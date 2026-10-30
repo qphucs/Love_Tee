@@ -36,7 +36,7 @@ public final class ApiDocGroups {
     public static final String COUPLE = "Cặp đôi & Love Day";
     public static final String COUPLE_DESC = "Mời ghép đôi, đếm ngày yêu, cột mốc và nhận quà.";
     public static final String CUSTOM = "Áo custom";
-    public static final String CUSTOM_DESC = "Khách gửi yêu cầu in áo theo thiết kế riêng và đặt đơn custom.";
+    public static final String CUSTOM_DESC = "Khách gửi ý tưởng áo custom (ảnh tham khảo riêng tư, chọn nhanh số lượng / size / màu / kiểu / ngày cần, mô tả, liên hệ SĐT + Zalo); shop gọi tư vấn và báo giá bên ngoài website.";
     public static final String NOTIFY = "Thông báo";
     public static final String NOTIFY_DESC = "Thông báo của tài khoản đang đăng nhập.";
     public static final String POS = "Bán tại quầy (POS)";
@@ -60,7 +60,7 @@ public final class ApiDocGroups {
     public static final String ADMIN_LOVE = "Love Milestone & cặp đôi";
     public static final String ADMIN_LOVE_DESC = "Cột mốc ngày yêu (mã CM001), cặp đôi và quà cần trao.";
     public static final String ADMIN_CUSTOM = "Yêu cầu custom & bảng phí";
-    public static final String ADMIN_CUSTOM_DESC = "Duyệt yêu cầu in áo custom và chỉnh bảng phí.";
+    public static final String ADMIN_CUSTOM_DESC = "Yêu cầu custom: xác nhận tiếp nhận hoặc hủy kèm lý do (khách nhận thông báo) và mẫu khách đã làm.";
     public static final String ADMIN_WALLET = "Ví & giao dịch";
     public static final String ADMIN_WALLET_DESC = "Duyệt / chuyển / từ chối yêu cầu rút tiền, theo dõi lệnh nạp (sai số tiền, chuyển sau hạn), ví và tài khoản ngân hàng của khách, điều chỉnh số dư có lý do.";
     public static final String ADMIN_MISC = "Tổng quan & tải ảnh";

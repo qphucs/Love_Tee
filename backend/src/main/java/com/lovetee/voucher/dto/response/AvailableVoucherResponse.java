@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
- * Item of GET /checkout/vouchers and GET /custom-requests/{id}/vouchers: vouchers the customer could use for this
+ * Item of GET /checkout/vouchers: vouchers the customer could use for this
  * order (own and couple vouchers, public codes not used yet). eligible = false with the reason when it cannot be used
  * for this order; discountAmount: the discount for this order; recommended: biggest discount of its kind.
  */

@@ -57,6 +57,13 @@
 --   bank_code / bank_name / bank_account_number / bank_account_holder (account receiving top-ups, linked to SePay later).
 --   Upgrade a v7 database with database/migrations/008_wallet.sql.
 --
+-- v9 (simple custom form, "Gửi ý tưởng áo custom"):
+--   custom_inquiries (LTC000001: quick choices, description, note, phone + Zalo, optional sample snapshot,
+--   pending -> accepted | cancelled with a reason, one inquiry per form via client_token), custom_inquiry_images
+--   (private reference images), custom_samples ("Mẫu khách đã làm"), notification types custom_inquiry_submitted /
+--   custom_inquiry_accepted / custom_inquiry_cancelled + ref type custom_inquiry. The former custom flow is kept for
+--   the old data. Upgrade a v8 database with database/migrations/009_custom_inquiry.sql.
+--
 -- Note:
 --   This script creates a review database to avoid overwriting old work.
 --   After final approval, you can rename CouplesClothingDB_Reviewed
@@ -959,10 +966,12 @@ CREATE TABLE notifications (
     CONSTRAINT CK_notifications_type CHECK (type IN (
         'custom_submitted', 'custom_resubmitted', 'custom_approved', 'custom_revision_required',
         'custom_rejected', 'custom_printing', 'custom_completed', 'custom_expired', 'custom_cancelled',
+        'custom_inquiry_submitted', 'custom_inquiry_accepted', 'custom_inquiry_cancelled',
         'invoice_status', 'milestone_reward', 'system', 'wallet'
     )),
     CONSTRAINT CK_notifications_ref_type CHECK (
-        ref_type IS NULL OR ref_type IN ('custom_request', 'invoice', 'customer_voucher', 'wallet_topup', 'wallet_withdrawal')
+        ref_type IS NULL OR ref_type IN ('custom_request', 'custom_inquiry', 'invoice', 'customer_voucher',
+                                         'wallet_topup', 'wallet_withdrawal')
     )
 );
 
@@ -1141,6 +1150,81 @@ CREATE TABLE payment_webhook_events (
     CONSTRAINT CK_payment_webhook_events_result CHECK (result IN ('matched', 'mismatch', 'late', 'unmatched'))
 );
 CREATE UNIQUE INDEX UX_payment_webhook_events_transaction ON payment_webhook_events(provider, provider_transaction_id);
+
+-- =====================================================================
+-- v9: simple custom form ("Gửi ý tưởng áo custom"). The shop accepts the idea (then calls the customer and works
+-- outside the website) or cancels it with a reason; the customer is notified either way.
+-- =====================================================================
+
+-- "Mẫu khách đã làm" shown on the custom page (admin adds / hides them, never deletes)
+CREATE TABLE custom_samples (
+    sample_id INT IDENTITY(1,1) CONSTRAINT PK_custom_samples PRIMARY KEY,
+    title NVARCHAR(150) NOT NULL,
+    image_url NVARCHAR(500) NOT NULL,
+    display_order INT NOT NULL CONSTRAINT DF_custom_samples_display_order DEFAULT 0,
+    is_active BIT NOT NULL CONSTRAINT DF_custom_samples_is_active DEFAULT 1,
+    created_at DATETIME2(0) NOT NULL CONSTRAINT DF_custom_samples_created_at DEFAULT SYSDATETIME(),
+    updated_at DATETIME2(0) NOT NULL CONSTRAINT DF_custom_samples_updated_at DEFAULT SYSDATETIME(),
+    CONSTRAINT CK_custom_samples_display_order CHECK (display_order >= 0)
+);
+
+CREATE TABLE custom_inquiries (
+    inquiry_id INT IDENTITY(1,1) CONSTRAINT PK_custom_inquiries PRIMARY KEY,
+    inquiry_code AS ('LTC' + RIGHT('000000' + CAST(inquiry_id AS VARCHAR(10)), 6)) PERSISTED,
+    customer_id INT NOT NULL,
+    status VARCHAR(20) NOT NULL CONSTRAINT DF_custom_inquiries_status DEFAULT 'pending',
+    quantity_type VARCHAR(10) NOT NULL,
+    group_size INT NULL,
+    sizes NVARCHAR(200) NULL,
+    shirt_color NVARCHAR(50) NULL,
+    custom_style VARCHAR(20) NULL,
+    needed_by DATE NULL,
+    description NVARCHAR(2000) NOT NULL,
+    note NVARCHAR(1000) NULL,
+    contact_name NVARCHAR(100) NOT NULL,
+    contact_phone VARCHAR(15) NOT NULL,
+    zalo_phone VARCHAR(15) NULL,
+    sample_id INT NULL,
+    sample_title NVARCHAR(150) NULL,          -- snapshots: the sample may be edited or hidden later
+    sample_image_url NVARCHAR(500) NULL,
+    cancel_reason NVARCHAR(500) NULL,
+    processed_by_account_id INT NULL,
+    processed_at DATETIME2(0) NULL,
+    client_token VARCHAR(36) NULL,
+    created_at DATETIME2(0) NOT NULL CONSTRAINT DF_custom_inquiries_created_at DEFAULT SYSDATETIME(),
+    updated_at DATETIME2(0) NOT NULL CONSTRAINT DF_custom_inquiries_updated_at DEFAULT SYSDATETIME(),
+    CONSTRAINT FK_custom_inquiries_customers FOREIGN KEY (customer_id) REFERENCES customer_profiles(customer_id),
+    CONSTRAINT FK_custom_inquiries_samples FOREIGN KEY (sample_id) REFERENCES custom_samples(sample_id),
+    CONSTRAINT FK_custom_inquiries_accounts FOREIGN KEY (processed_by_account_id) REFERENCES accounts(account_id),
+    CONSTRAINT CK_custom_inquiries_status CHECK (status IN ('pending', 'accepted', 'cancelled')),
+    CONSTRAINT CK_custom_inquiries_quantity CHECK (
+        (quantity_type IN ('single', 'couple') AND group_size IS NULL)
+        OR (quantity_type = 'group' AND group_size BETWEEN 3 AND 500)),
+    CONSTRAINT CK_custom_inquiries_style CHECK (
+        custom_style IS NULL OR custom_style IN ('print_text', 'print_image', 'embroidery', 'unsure')),
+    CONSTRAINT CK_custom_inquiries_cancel_reason CHECK (status <> 'cancelled' OR cancel_reason IS NOT NULL),
+    CONSTRAINT CK_custom_inquiries_processed CHECK (status = 'pending' OR processed_at IS NOT NULL)
+);
+CREATE UNIQUE INDEX UX_custom_inquiries_code ON custom_inquiries(inquiry_code);
+-- the same form sent twice (double click, lost answer) creates one inquiry
+CREATE UNIQUE INDEX UX_custom_inquiries_client_token ON custom_inquiries(customer_id, client_token)
+    WHERE client_token IS NOT NULL;
+CREATE INDEX IX_custom_inquiries_customer ON custom_inquiries(customer_id, status, created_at);
+CREATE INDEX IX_custom_inquiries_status ON custom_inquiries(status, created_at);
+
+-- reference images: the files are private (not served under /uploads/**), only the owner and the admin read them
+CREATE TABLE custom_inquiry_images (
+    image_id INT IDENTITY(1,1) CONSTRAINT PK_custom_inquiry_images PRIMARY KEY,
+    inquiry_id INT NOT NULL,
+    storage_key NVARCHAR(300) NOT NULL,       -- path inside the private upload folder
+    content_type VARCHAR(50) NOT NULL,
+    file_size BIGINT NOT NULL,
+    display_order INT NOT NULL,
+    CONSTRAINT FK_custom_inquiry_images_inquiries FOREIGN KEY (inquiry_id) REFERENCES custom_inquiries(inquiry_id),
+    CONSTRAINT CK_custom_inquiry_images_order CHECK (display_order >= 1),
+    CONSTRAINT CK_custom_inquiry_images_size CHECK (file_size > 0)
+);
+CREATE INDEX IX_custom_inquiry_images_inquiry ON custom_inquiry_images(inquiry_id, display_order);
 
 -- =====================================================================
 -- IMPORTANT BUSINESS RULES FOR APPLICATION LAYER

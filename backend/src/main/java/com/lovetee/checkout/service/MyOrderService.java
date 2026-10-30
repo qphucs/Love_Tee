@@ -116,7 +116,7 @@ public class MyOrderService {
                     + (row.get("option_snapshot") == null ? "" : " (" + row.get("option_snapshot") + ")");
             int quantity = ((Number) row.get("quantity")).intValue();
             if (row.get("custom_request_id") != null) {
-                skipped.add(new SkippedLine(name, "Áo custom: đặt lại từ \"Yêu cầu custom\""));
+                skipped.add(new SkippedLine(name, "Áo custom: không đặt lại được, hãy liên hệ shop"));
                 continue;
             }
             Long variantId = row.get("variant_id") == null ? null : ((Number) row.get("variant_id")).longValue();

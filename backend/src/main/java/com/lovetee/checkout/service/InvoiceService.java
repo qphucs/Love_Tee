@@ -153,65 +153,6 @@ public class InvoiceService {
     }
 
     /**
-     * Invoice of an approved custom request (no cart). The custom module validates the request, the variants
-     * and the stock, and links the request to the returned invoice; this method prices and saves the invoice
-     * with the same rules as the cart checkout (code, shipping, vouchers, payment, history).
-     */
-    public Invoice createInvoiceFromCustomRequest(CustomRequestInvoiceDraft draft) {
-        validateDeliveryInfo(draft.receiverName(), draft.receiverPhone(), draft.receiverFullAddress(), draft.paymentMethod());
-        if (draft.lines() == null || draft.lines().isEmpty()) {
-            throw new BadRequestException("Yêu cầu custom không có áo nào để đặt hàng");
-        }
-
-        BigDecimal subtotal = draft.lines().stream()
-                .map(CustomRequestInvoiceDraft.Line::unitPrice)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        InvoiceTotals totals = calculateTotals(draft.customerId(), subtotal, draft.customizationFee(),
-                draft.voucherCodes(), true);
-
-        Invoice invoice = Invoice.builder()
-                .invoiceCode(invoiceCodeGenerator.nextCode())
-                .invoiceChannel("online")
-                .customerId(draft.customerId())
-                .coupleId(draft.coupleId())
-                .receiverName(draft.receiverName().trim())
-                .receiverPhone(draft.receiverPhone().trim())
-                .receiverFullAddress(draft.receiverFullAddress().trim())
-                .subtotalAmount(totals.subtotalAmount())
-                .customizationFee(totals.customizationFee())
-                .discountAmount(totals.discountAmount())
-                .shippingFee(totals.shippingFee())
-                .grandTotal(totals.grandTotal())
-                .invoiceStatus(InvoiceStatus.PENDING.getCode())
-                .paymentStatus("unpaid")
-                .shippingStatus("pending")
-                .note(draft.note())
-                .build();
-        for (CustomRequestInvoiceDraft.Line line : draft.lines()) {
-            invoice.addDetail(InvoiceDetail.builder()
-                    .variant(line.variant())
-                    .customRequestId(line.customRequestId())
-                    .customRequestItemId(line.customRequestItemId())
-                    .productNameSnapshot(line.productNameSnapshot())
-                    .skuSnapshot(line.variant().getSku())
-                    .optionSnapshot(truncate(line.optionSnapshot(), 255))
-                    .quantity(1)
-                    .unitPrice(line.unitPrice())
-                    .lineTotal(line.unitPrice())
-                    .build());
-        }
-        walletPayments.addPayments(invoice, draft.customerId(), draft.walletAmount(), draft.paymentMethod());
-
-        inventoryService.lockAvailable(InvoiceStockService.quantitiesByVariant(invoice));
-        Invoice saved = invoiceRepository.save(invoice);
-        walletPayments.chargeWallet(saved, draft.actorAccountId());
-        recordVoucherUsage(draft.customerId(), saved, totals);
-        invoiceStatusService.recordCreation(saved, draft.actorAccountId(), draft.historyNote());
-        log.info("Invoice {} created from a custom request for customer {}", saved.getInvoiceCode(), draft.customerId());
-        return saved;
-    }
-
-    /**
      * Money of an online invoice. Shipping and voucher conditions use the goods subtotal (same rule as the cart
      * checkout); vouchers are validated by the voucher module with the customer's own couple.
      * strict = invalid voucher codes throw instead of being skipped.

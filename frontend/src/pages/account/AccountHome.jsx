@@ -99,7 +99,7 @@ const AccountHome = () => {
             <Tile to="/me/vouchers" icon={Ticket} label="Voucher" value={data.vouchers.available}
               hint={data.vouchers.expiringSoon ? `${data.vouchers.expiringSoon} sắp hết hạn trong 7 ngày` : 'Đang dùng được'} />
             <Tile to="/me/notifications" icon={Bell} label="Thông báo" value={data.unreadNotifications} hint="Chưa đọc" />
-            <Tile to="/me/custom-requests" icon={Paintbrush} label="Áo custom" value={data.openCustomRequests} hint="Yêu cầu đang xử lý" />
+            <Tile to="/me/custom" icon={Paintbrush} label="Áo custom" value={data.openCustomInquiries} hint="Yêu cầu chờ xác nhận" />
           </div>
 
           <CoupleBlock couple={data.couple} />

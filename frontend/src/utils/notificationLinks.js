@@ -13,6 +13,9 @@ export const NOTIFICATION_STYLE = {
   custom_completed: { icon: CheckCircle2, className: 'bg-green-100 text-green-600' },
   custom_expired: { icon: Timer, className: 'bg-stone-200 text-stone-600' },
   custom_cancelled: { icon: XCircle, className: 'bg-gray-100 text-gray-600' },
+  custom_inquiry_submitted: { icon: Paintbrush, className: 'bg-amber-100 text-amber-600' },
+  custom_inquiry_accepted: { icon: CheckCircle2, className: 'bg-emerald-100 text-emerald-600' },
+  custom_inquiry_cancelled: { icon: XCircle, className: 'bg-red-100 text-red-600' },
   invoice_status: { icon: Receipt, className: 'bg-sky-100 text-sky-600' },
   milestone_reward: { icon: Gift, className: 'bg-pink-100 text-pink-600' },
   system: { icon: Bell, className: 'bg-gray-100 text-gray-600' },
@@ -24,8 +27,8 @@ export function notificationLink(notification, isAdmin) {
   const id = notification.refId;
   if (id) {
     switch (notification.refType) {
-      case 'custom_request':
-        return isAdmin ? `/admin/custom?id=${id}` : `/me/custom-requests/${id}`;
+      case 'custom_inquiry':
+        return isAdmin ? `/admin/custom?id=${id}` : `/me/custom/${id}`;
       case 'invoice':
         return isAdmin ? `/admin/invoices?id=${id}` : `/me/orders/${id}`;
       case 'customer_voucher':

@@ -253,7 +253,7 @@ const Dashboard = () => {
             <div className="w-10 h-10 rounded-xl bg-purple-50 flex items-center justify-center"><Paintbrush className="w-5 h-5 text-purple-500" /></div>
             <div className="text-sm">
               <p className="text-gray-500">Yêu cầu custom đang xử lý</p>
-              <Link to="/admin/custom" className="font-bold text-gray-900 hover:text-primary-600">{kpis.openCustomRequests}</Link>
+              <Link to="/admin/custom" className="font-bold text-gray-900 hover:text-primary-600">{kpis.openCustomInquiries}</Link>
             </div>
           </div>
         </div>

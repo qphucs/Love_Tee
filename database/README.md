@@ -25,7 +25,11 @@ Migrations (chay theo thu tu tren database da tao truoc do):
   ngan hang cua khach (customer_bank_accounts), lenh nap LTNAP (wallet_topups), yeu cau rut LTRUT (wallet_withdrawals),
   giao dich cong thanh toan bao ve (payment_webhook_events, moi ma giao dich 1 lan), phuong thuc thanh toan "wallet",
   thong bao loai "wallet", store_settings.bank_* (tai khoan nhan tien nap, lien ket SePay).
-Chi tiet va lenh chay: migrations/README.md. Cai moi thi chi can chay LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql (da la v8).
+- migrations/009_custom_inquiry.sql: form custom don gian "Gui y tuong ao custom". Bang custom_inquiries (ma LTC, chon nhanh
+  so luong / size / mau / kieu / ngay can, mo ta, ghi chu, SDT + Zalo, trang thai cho xac nhan / da tiep nhan / da huy
+  kem ly do), custom_inquiry_images (anh tham khao rieng tu, khong nam trong /uploads), custom_samples (mau khach da lam),
+  loai thong bao custom_inquiry_*. Bang custom cu giu nguyen cho du lieu cu.
+Chi tiet va lenh chay: migrations/README.md. Cai moi thi chi can chay LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql (da la v9).
 
 Danh muc dia chi (34 tinh / thanh, 3.321 phuong / xa / dac khu tu 01/07/2025):
 - File backend/src/main/resources/address/vn-administrative-units-2025.json, backend doc 1 lan khi khoi dong, khong goi API ngoai.

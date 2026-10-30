@@ -29,6 +29,8 @@ Thumbs.db
 # files uploaded by customers (custom request images / previews)
 backend/uploads/
 uploads/
+backend/private-uploads/
+private-uploads/
 .claude/
 
 # desktop POS (Windows app and installer) build output
