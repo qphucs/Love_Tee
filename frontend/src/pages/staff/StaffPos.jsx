@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  AlertTriangle, Banknote, ChevronDown, ClipboardList, CreditCard, Landmark, Loader2, PackageX, Plus, Printer, ShoppingCart, Ticket,
+  AlertTriangle, Banknote, ChevronDown, ClipboardList, CreditCard, Landmark, Loader2, Maximize2, Minimize2, PackageX, Plus, Printer,
+  ShoppingCart, Ticket,
   Trash2, UserPlus, UserRound, X,
 } from 'lucide-react';
 import Modal from '../../components/ui/Modal';
@@ -52,7 +53,7 @@ const AutoOpenShift = ({ onOpened, onRetry }) => {
 };
 
 /** Payment: several methods may be combined; the total must be exactly the amount due. Cash: change computed. */
-const PaymentModal = ({ open, total, onClose, onPay, busy, error, reservedWarnings = [] }) => {
+const PaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, error, reservedWarnings = [] }) => {
   // amounts are numbers (null = empty); <MoneyInput> shows them with thousand dots and keeps the caret in place
   const [amounts, setAmounts] = useState({ cash: null, bank_transfer: null, card_pos: null });
   const [cashGiven, setCashGiven] = useState(null);
@@ -60,9 +61,10 @@ const PaymentModal = ({ open, total, onClose, onPay, busy, error, reservedWarnin
 
   useEffect(() => {
     if (!open) return;
-    setAmounts({ cash: total, bank_transfer: null, card_pos: null });
+    // the whole amount on the method chosen in the counter panel; the cashier can still split it
+    setAmounts({ cash: null, bank_transfer: null, card_pos: null, [method]: total });
     setCashGiven(null);
-  }, [open, total]);
+  }, [open, total, method]);
 
   const paid = PAY_METHODS.reduce((sum, method) => sum + (amounts[method.code] || 0), 0);
   const remaining = total - paid;
@@ -193,6 +195,18 @@ const StaffPos = () => {
   const [quote, setQuote] = useState(null);
   const [quoteError, setQuoteError] = useState('');
   const [paying, setPaying] = useState(false);
+  const [payMethod, setPayMethod] = useState('cash'); // chosen before "Thanh toán", filled in the payment box
+  // "Phóng to": the counter on the whole screen (browser Fullscreen API; Esc or the button again leaves it)
+  const [fullscreen, setFullscreen] = useState(() => Boolean(document.fullscreenElement));
+  useEffect(() => {
+    const sync = () => setFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', sync);
+    return () => document.removeEventListener('fullscreenchange', sync);
+  }, []);
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else document.documentElement.requestFullscreen?.().catch(() => toast.warning('Trình duyệt không cho phóng to toàn màn hình'));
+  };
   const [payBusy, setPayBusy] = useState(false);
   const [payError, setPayError] = useState('');
   const [receipt, setReceipt] = useState(null);
@@ -432,9 +446,10 @@ const StaffPos = () => {
     toast.info(`Đã tự áp ${best.code}: giảm nhiều nhất cho khách này (-${formatCurrency(best.discountAmount)})`);
   }, [customerId, voucherOptionsFor, autoVoucherFor, voucherCodes.length, cart.length, voucherOptions, toast]);
 
+  // one discount voucher per order (free-shipping ones do not exist at the counter): picking another one replaces it
   const chooseVoucher = (code) => {
     setVoucherOpen(false);
-    if (!voucherCodes.includes(code)) setVoucherCodes((current) => [...current, code]);
+    setVoucherCodes([code]);
   };
   const usableVouchers = voucherOptions.filter((option) => option.eligible && !voucherCodes.includes(option.code)).length;
 
@@ -493,10 +508,17 @@ const StaffPos = () => {
     <div className="space-y-4">
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
         <section className="lg:col-span-3 space-y-3">
-          <SearchBox ref={searchRef} value={keyword} autoFocus onChange={setKeyword} onSubmit={scan}
-            onClear={() => setKeyword('')} pending={productsLoading || keyword.trim() !== searchedKeyword}
-            onCompositionStart={() => setComposing(true)} onCompositionEnd={(event) => { setComposing(false); setKeyword(event.currentTarget.value); }}
-            placeholder="Tìm theo tên, SKU, mã vạch… (quét mã rồi Enter)" ariaLabel="Tìm sản phẩm hoặc quét mã" />
+          <div className="flex gap-2">
+            <SearchBox ref={searchRef} value={keyword} autoFocus onChange={setKeyword} onSubmit={scan}
+              onClear={() => setKeyword('')} pending={productsLoading || keyword.trim() !== searchedKeyword}
+              onCompositionStart={() => setComposing(true)} onCompositionEnd={(event) => { setComposing(false); setKeyword(event.currentTarget.value); }}
+              placeholder="Tìm theo tên, SKU, mã vạch… (quét mã rồi Enter)" ariaLabel="Tìm sản phẩm hoặc quét mã" className="flex-1 min-w-0" />
+            <button type="button" onClick={toggleFullscreen} title={fullscreen ? 'Thu nhỏ (Esc)' : 'Phóng to toàn màn hình'}
+              className="shrink-0 px-3 rounded-xl border border-gray-200 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 inline-flex items-center gap-1.5">
+              {fullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+              <span className="hidden sm:inline">{fullscreen ? 'Thu nhỏ' : 'Phóng to'}</span>
+            </button>
+          </div>
           {productsLoading && !products.length ? <Loading text="Đang tải sản phẩm..." /> : products.length === 0 ? (
             <p className="text-center text-sm text-gray-500 py-12 bg-white rounded-2xl border border-gray-100">
               {searchedKeyword ? `Không tìm thấy kết quả cho "${searchedKeyword}"` : 'Không tìm thấy sản phẩm.'}
@@ -523,38 +545,39 @@ const StaffPos = () => {
           )}
         </section>
 
-        <section className="lg:col-span-2 bg-white rounded-2xl border border-gray-100 p-4 space-y-4 self-start lg:sticky lg:top-0">
-          <div>
-            <div className="flex items-center justify-between gap-2 mb-2">
-              <h2 className="font-semibold text-gray-900 inline-flex items-center gap-2">
-                <ClipboardList className="w-4 h-4 text-primary-500" /> Hoá đơn chờ {heldSales.length > 0 && <span className="text-xs font-bold text-white bg-primary-600 rounded-full px-1.5">{heldSales.length}</span>}
+        <section className="lg:col-span-2 bg-white rounded-2xl border border-gray-100 self-start lg:sticky lg:top-0 divide-y divide-gray-100">
+          <div className="p-4">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <h2 className="text-sm font-semibold text-gray-900 inline-flex items-center gap-2">
+                <ClipboardList className="w-4 h-4 text-primary-500" /> Hoá đơn chờ
+                {heldSales.length > 0 && <span className="min-w-5 h-5 inline-flex items-center justify-center text-[11px] font-bold text-white bg-primary-600 rounded-full px-1.5">{heldSales.length}</span>}
               </h2>
-              <button type="button" onClick={holdSale}
-                className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-gray-900 text-white hover:bg-gray-700 inline-flex items-center gap-1">
+              <button type="button" onClick={holdSale} title="Giữ hoá đơn đang bán, quầy trống cho khách tiếp theo"
+                className="h-8 text-xs font-semibold px-3 rounded-lg bg-gray-900 text-white hover:bg-gray-700 inline-flex items-center gap-1">
                 <Plus className="w-3.5 h-3.5" /> Tạo hoá đơn mới
               </button>
             </div>
             {heldSales.length === 0 ? (
-              <p className="text-xs text-gray-400">Khách đang chọn lâu? Bấm "Tạo hoá đơn mới" để giữ hoá đơn này và thanh toán cho khách sau trước.</p>
+              <p className="text-xs text-gray-400 leading-relaxed">Khách chọn lâu? Bấm "Tạo hoá đơn mới" để giữ hoá đơn này, thanh toán cho khách sau trước.</p>
             ) : (
-              <ul className="flex flex-wrap gap-2">
+              <ul className="grid grid-cols-2 gap-2">
                 {heldSales.map((sale, index) => (
-                  <li key={sale.id} className="flex items-center bg-amber-50 border border-amber-200 rounded-lg text-xs">
+                  <li key={sale.id} className="flex items-stretch min-w-0 bg-amber-50 border border-amber-200 rounded-xl text-xs">
                     <button type="button" onClick={() => resumeSale(sale.id)} title="Mở lại hoá đơn chờ này"
-                      className="px-2.5 py-1.5 text-left hover:bg-amber-100 rounded-l-lg">
-                      <span className="font-semibold text-gray-900">#{index + 1} {sale.label}</span>
-                      <span className="block text-gray-500">{sale.cart.reduce((sum, item) => sum + item.quantity, 0)} SP · chờ từ {heldTime(sale.heldAt)}</span>
+                      className="flex-1 min-w-0 px-3 py-2 text-left hover:bg-amber-100 rounded-l-xl">
+                      <span className="block font-semibold text-gray-900 truncate">#{index + 1} · {sale.label}</span>
+                      <span className="block text-gray-500 truncate">{sale.cart.reduce((sum, item) => sum + item.quantity, 0)} SP · chờ từ {heldTime(sale.heldAt)}</span>
                     </button>
                     <button type="button" onClick={() => dropHeldSale(sale)} aria-label={`Huỷ hoá đơn chờ của ${sale.label}`}
-                      className="px-1.5 self-stretch text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-r-lg"><X className="w-3.5 h-3.5" /></button>
+                      className="px-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-r-xl"><X className="w-3.5 h-3.5" /></button>
                   </li>
                 ))}
               </ul>
             )}
           </div>
 
-          <div>
-            <h2 className="font-semibold text-gray-900 mb-2 inline-flex items-center gap-2"><UserRound className="w-4 h-4 text-primary-500" /> Khách hàng</h2>
+          <div className="p-4">
+            <h2 className="text-sm font-semibold text-gray-900 mb-3 inline-flex items-center gap-2"><UserRound className="w-4 h-4 text-primary-500" /> Khách hàng</h2>
             {customer ? (
               <div className="flex items-center justify-between gap-2 bg-pinky-50 rounded-xl px-3 py-2 text-sm">
                 <div>
@@ -614,9 +637,11 @@ const StaffPos = () => {
             )}
           </div>
 
-          <div>
+          <div className="p-4">
             <div className="flex items-center justify-between mb-2">
-              <h2 className="font-semibold text-gray-900 inline-flex items-center gap-2"><ShoppingCart className="w-4 h-4 text-primary-500" /> Giỏ hàng</h2>
+              <h2 className="text-sm font-semibold text-gray-900 inline-flex items-center gap-2"><ShoppingCart className="w-4 h-4 text-primary-500" /> Giỏ hàng
+                {cart.length > 0 && <span className="text-xs font-normal text-gray-400">({cart.reduce((sum, item) => sum + item.quantity, 0)} sản phẩm)</span>}
+              </h2>
               {cart.length > 0 && (
                 <button type="button" onClick={clearCart} className="text-xs text-gray-500 hover:text-red-600 inline-flex items-center gap-1">
                   <Trash2 className="w-3.5 h-3.5" /> Xoá giỏ
@@ -644,7 +669,7 @@ const StaffPos = () => {
             )}
           </div>
 
-          <div>
+          <div className="p-4 space-y-3">
             <div className="relative">
               <button type="button" onClick={() => setVoucherOpen((open) => !open)}
                 aria-expanded={voucherOpen} aria-haspopup="listbox"
@@ -652,7 +677,8 @@ const StaffPos = () => {
                 <Ticket className="w-4 h-4 text-primary-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 {!customer ? `Voucher (${voucherOptions.length}) · chọn khách để áp dụng`
                   : !cart.length ? 'Thêm sản phẩm để áp dụng voucher'
-                    : usableVouchers > 0 ? `Chọn voucher (${usableVouchers} dùng được)` : 'Không có voucher dùng được'}
+                    : voucherCodes.length ? `Đổi voucher (${usableVouchers} mã khác dùng được)`
+                      : usableVouchers > 0 ? `Chọn voucher (${usableVouchers} dùng được)` : 'Không có voucher dùng được'}
                 <ChevronDown className="w-4 h-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2" />
               </button>
               {voucherOpen && (
@@ -672,8 +698,12 @@ const StaffPos = () => {
                             <span className="block text-xs text-gray-500 truncate">{option.title || option.summary}</span>
                           </span>
                           <span className="text-xs text-right shrink-0">
-                            {chosen ? <span className="text-gray-400">Đã chọn</span>
-                              : option.eligible ? <span className="font-semibold text-green-600">-{formatCurrency(option.discountAmount)}</span>
+                            {chosen ? <span className="text-gray-400">Đang dùng</span>
+                              : option.eligible ? (
+                                <span className="font-semibold text-green-600">
+                                  {voucherCodes.length ? 'Đổi sang · ' : ''}-{formatCurrency(option.discountAmount)}
+                                </span>
+                              )
                                 : <span className="text-gray-400">{option.reason}</span>}
                           </span>
                         </button>
@@ -687,19 +717,26 @@ const StaffPos = () => {
               const applied = quote?.appliedVouchers.find((voucher) => voucher.code === code);
               const refused = rejected.find((voucher) => voucher.code === code);
               return (
-                <div key={code} className={`mt-1.5 text-xs px-2 py-1 rounded-md flex justify-between items-center ${refused ? 'bg-red-50 text-red-700' : 'bg-pinky-50 text-primary-700'}`}>
-                  <span><strong className="font-mono">{code}</strong> {refused ? `· ${refused.message}` : applied ? `-${formatCurrency(applied.discountAmount)}` : '...'}</span>
-                  <button type="button" onClick={() => setVoucherCodes((current) => current.filter((item) => item !== code))} aria-label={`Gỡ ${code}`}><X className="w-3.5 h-3.5" /></button>
+                <div key={code} className={`text-xs px-3 py-2 rounded-lg flex justify-between items-center gap-2 ${refused ? 'bg-red-50 text-red-700' : 'bg-green-50 text-green-800'}`}>
+                  <span className="inline-flex items-center gap-1.5 min-w-0">
+                    <Ticket className="w-3.5 h-3.5 shrink-0" />
+                    <strong className="font-mono">{code}</strong>
+                    <span className="truncate">{refused ? `· ${refused.message}` : applied ? 'đang áp dụng' : 'đang tính...'}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-2 shrink-0">
+                    {applied && !refused && <strong>-{formatCurrency(applied.discountAmount)}</strong>}
+                    <button type="button" onClick={() => setVoucherCodes((current) => current.filter((item) => item !== code))} aria-label={`Gỡ ${code}`}
+                      className="p-0.5 rounded hover:bg-black/5"><X className="w-3.5 h-3.5" /></button>
+                  </span>
                 </div>
               );
             })}
-          </div>
 
-          <dl className="text-sm space-y-1.5 border-t border-gray-100 pt-3">
-            <div className="flex justify-between"><dt className="text-gray-500">Tạm tính</dt><dd><MoneyText value={quote?.subtotal ?? 0} /></dd></div>
-            <div className="flex justify-between text-green-600"><dt>Giảm giá</dt><dd>-<MoneyText value={quote?.discount ?? 0} /></dd></div>
-            <div className="flex justify-between text-lg font-bold"><dt>Khách cần trả</dt><dd className="text-primary-600"><MoneyText value={total} /></dd></div>
-          </dl>
+            <dl className="text-sm space-y-1.5 bg-gray-50 rounded-xl p-3">
+              <div className="flex justify-between"><dt className="text-gray-500">Tạm tính</dt><dd className="font-medium"><MoneyText value={quote?.subtotal ?? 0} /></dd></div>
+              <div className="flex justify-between text-green-600"><dt>Giảm giá</dt><dd className="font-medium">-<MoneyText value={quote?.discount ?? 0} /></dd></div>
+              <div className="flex justify-between items-baseline pt-1.5 border-t border-gray-200 text-lg font-bold"><dt>Khách cần trả</dt><dd className="text-primary-600 text-xl"><MoneyText value={total} /></dd></div>
+            </dl>
           {quoteError && <p className="text-sm text-red-600">{quoteError}</p>}
           {reservedWarnings.length > 0 && (
             <div className="text-xs rounded-xl bg-amber-50 text-amber-800 p-3 space-y-1" role="status">
@@ -708,12 +745,26 @@ const StaffPos = () => {
               <p>Đơn online chờ xác nhận có thể không đủ hàng. Khi thanh toán bạn cần xác nhận lại.</p>
             </div>
           )}
+          <div>
+            <p className="text-xs font-medium text-gray-500 mb-1.5">Phương thức thanh toán</p>
+            <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Phương thức thanh toán">
+              {PAY_METHODS.map(({ code, label, icon: Icon }) => (
+                <button key={code} type="button" role="radio" aria-checked={payMethod === code} onClick={() => setPayMethod(code)}
+                  className={`h-11 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition ${payMethod === code
+                    ? 'border-primary-600 bg-primary-50 text-primary-700 ring-1 ring-primary-600'
+                    : 'border-gray-200 text-gray-600 hover:border-gray-300 hover:bg-gray-50'}`}>
+                  <Icon className="w-4 h-4" /> {label.replace(' (máy POS)', '')}
+                </button>
+              ))}
+            </div>
+          </div>
           <button type="button" disabled={!cart.length || !quote || Boolean(quoteError) || rejected.length > 0}
             onClick={() => { setPayError(''); setPaying(true); }}
             className="btn-primary w-full py-3 text-base disabled:opacity-50">
-            Thanh toán
+            Thanh toán{cart.length > 0 && quote ? ` · ${formatCurrency(total)}` : ''}
           </button>
           {rejected.length > 0 && <p className="text-xs text-red-600">Gỡ các voucher không dùng được trước khi thanh toán.</p>}
+          </div>
         </section>
       </div>
 
@@ -739,7 +790,7 @@ const StaffPos = () => {
         )}
       </Modal>
 
-      <PaymentModal open={paying} total={total} busy={payBusy} error={payError} onClose={() => setPaying(false)} onPay={pay}
+      <PaymentModal open={paying} total={total} method={payMethod} busy={payBusy} error={payError} onClose={() => setPaying(false)} onPay={pay}
         reservedWarnings={reservedWarnings} />
 
       <Modal open={Boolean(receipt)} size="sm" title="Thanh toán thành công" onClose={resetSale}
