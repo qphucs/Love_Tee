@@ -86,8 +86,8 @@ public class DashboardQuery {
                 JOIN invoices i ON i.invoice_id = d.invoice_id
                 JOIN product_variants v ON v.variant_id = d.variant_id
                 JOIN products p ON p.product_id = v.product_id
-                WHERE\s""" + COUNTED + """
-                  AND i.created_at >= :from AND i.created_at < :to
+                WHERE\s""" + PAID + """
+                  AND i.completed_at >= :from AND i.completed_at < :to
                 GROUP BY p.product_id, p.product_code, p.product_name
                 ORDER BY SUM(d.quantity) DESC, SUM(d.line_total) DESC, p.product_id
                 """, period(from, to).addValue("limit", limit),
@@ -138,7 +138,7 @@ public class DashboardQuery {
     public List<RecentInvoice> recentInvoices(int limit) {
         return jdbc.query("""
                 SELECT TOP (:limit) i.invoice_id, i.invoice_code, i.invoice_channel, i.grand_total, i.invoice_status,
-                       i.created_at, COALESCE(c.full_name, i.receiver_name, i.buyer_name) AS customer_name
+                       i.created_at, COALESCE(i.receiver_name, i.buyer_name, c.full_name) AS customer_name
                 FROM invoices i
                 LEFT JOIN customer_profiles c ON c.customer_id = i.customer_id
                 ORDER BY i.created_at DESC, i.invoice_id DESC

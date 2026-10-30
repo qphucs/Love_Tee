@@ -27,7 +27,10 @@ public final class DashboardDtos {
     public record StatusCount(String status, String label, long count) {
     }
 
-    /** Best sellers of the period by quantity (invoices not cancelled / refunded). */
+    /**
+     * Best sellers of the period by quantity, from the same invoices as the revenue (completed and paid, by completion
+     * date). revenue = sum of the lines before vouchers and shipping, so it can differ from the revenue KPI.
+     */
     public record TopProduct(Long productId, String productCode, String productName, long quantity, BigDecimal revenue) {
     }
 

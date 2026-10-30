@@ -197,7 +197,8 @@ const Dashboard = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-          <h3 className="font-bold text-gray-900 mb-4">Sản phẩm bán chạy</h3>
+          <h3 className="font-bold text-gray-900 mb-1">Sản phẩm bán chạy</h3>
+          <p className="text-xs text-gray-500 mb-4">Đơn đã hoàn thành trong kỳ. Tiền hàng tính trước giảm giá và phí ship.</p>
           {data.topProducts.length === 0 ? <p className="text-sm text-gray-500">Chưa có sản phẩm nào được bán trong kỳ.</p> : (
             <ol className="space-y-3 text-sm">
               {data.topProducts.map((product, index) => (
