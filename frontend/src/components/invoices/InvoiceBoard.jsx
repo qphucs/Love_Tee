@@ -88,7 +88,7 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
           </select>
           <select value={payment} onChange={(event) => setParams({ payment: event.target.value })} aria-label="Trạng thái thanh toán"
             className="px-3 py-2 bg-white border border-gray-200 rounded-xl">
-            <option value="">Mọi thanh toán</option>
+            <option value="">Tất cả thanh toán</option>
             {Object.entries(PAYMENT_STATUS).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
           </select>
           <div className="flex items-center gap-2 md:col-span-2 xl:col-span-1">
