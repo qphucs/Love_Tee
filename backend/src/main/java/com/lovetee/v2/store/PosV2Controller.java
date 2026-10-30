@@ -4,7 +4,10 @@ import com.lovetee.checkout.dto.AdminInvoiceDetailResponse;
 import com.lovetee.common.response.ApiVersion;
 import com.lovetee.common.util.SecurityUtils;
 import com.lovetee.pos.dto.PosDtos.*;
+import com.lovetee.common.exception.ResourceNotFoundException;
 import com.lovetee.pos.service.PosService;
+import com.lovetee.pos.service.PosTransferService;
+import com.lovetee.pos.service.PosTransferSimulator;
 import com.lovetee.voucher.dto.response.AvailableVoucherResponse;
 import com.lovetee.voucher.service.VoucherService;
 import jakarta.validation.Valid;
@@ -29,6 +32,9 @@ public class PosV2Controller {
 
     private final PosService posService;
     private final VoucherService voucherService;
+    private final PosTransferService posTransferService;
+    /** Absent in prod (@Profile("!prod")). */
+    private final java.util.Optional<PosTransferSimulator> simulator;
     private final SecurityUtils securityUtils;
 
     /** The open shift of the signed-in seller; 204 when there is none. */
@@ -102,6 +108,36 @@ public class PosV2Controller {
                         option.discountType(), option.summary(), option.conditions(), option.isCoupleOnly(), option.source(),
                         option.milestoneName(), option.expiresAt(), false, "Không áp dụng tại quầy (không có phí vận chuyển)",
                         BigDecimal.ZERO, false)).toList();
+    }
+
+    /** QR bank transfer: a request of the exact amount, shown as a VietQR of the shop account (transfer text = its code). */
+    @Operation(summary = "Tạo mã QR chuyển khoản tại quầy",
+            description = "201. { amount }: mã LTQ000123 + ảnh VietQR của tài khoản cửa hàng (Cài đặt > Cửa hàng), hiệu lực 15 phút. "
+                    + "Tiền về qua webhook thanh toán → status paid. Cửa hàng chưa khai báo tài khoản → 409.",
+            responses = {@ApiResponse(responseCode = "201", description = "Đã tạo (header Location trỏ tới tài nguyên mới)")})
+    @PostMapping("/transfers")
+    public ResponseEntity<PosTransferService.TransferView> createTransfer(@RequestBody TransferRequest request) {
+        PosTransferService.TransferView transfer = posTransferService.create(request.amount(), securityUtils.getCurrentUser().accountId());
+        return ResponseEntity.created(URI.create(ApiVersion.V2 + "/pos/transfers/" + transfer.transferId())).body(transfer);
+    }
+
+    public record TransferRequest(BigDecimal amount) {
+    }
+
+    /** Polled every 2 seconds while the QR is on screen: pending → paid (or mismatch / expired). */
+    @Operation(summary = "Trạng thái chuyển khoản tại quầy", description = "pending | paid | mismatch | used | expired.")
+    @GetMapping("/transfers/{transferId}")
+    public PosTransferService.TransferView transfer(@PathVariable Integer transferId) {
+        return posTransferService.get(transferId);
+    }
+
+    /** Demo only (never in prod): the bank notification the provider would send for this QR. */
+    @Operation(summary = "Giả lập khách đã chuyển khoản (demo)",
+            description = "Chỉ khi chạy chế độ demo, không có trong môi trường thật: gửi webhook có chữ ký như ngân hàng báo về.")
+    @PostMapping("/transfers/{transferId}/actions/simulate-paid")
+    public PosTransferService.TransferView simulateTransfer(@PathVariable Integer transferId) {
+        return simulator.orElseThrow(() -> new ResourceNotFoundException("Không có chức năng giả lập thanh toán"))
+                .simulatePaid(transferId);
     }
 
     /** Totals of the counter cart: prices and vouchers computed by the server, nothing saved. */

@@ -86,6 +86,9 @@ public final class PosDtos {
 
         @Size(max = 255, message = "Ghi chú thanh toán tối đa 255 ký tự")
         private String note;
+
+        /** bank_transfer paid by the counter QR (pos_transfer_requests): must be paid, of this amount, not used yet. */
+        private Integer transferId;
     }
 
     /**

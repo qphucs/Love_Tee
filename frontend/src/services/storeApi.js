@@ -32,7 +32,12 @@ export const posApi = {
   quote: (order) => apiV2.post('/pos/quote', order),
   /** Vouchers of the customer for this subtotal: [{ code, title, summary, eligible, discountAmount, reason, recommended }] */
   getVouchers: (customerId, subtotal, options) => apiV2.get('/pos/vouchers', { params: { customerId, subtotal }, silent: true, ...options }),
-  /** order + payments: [{ method, amount, cashGiven, note }] → invoice detail for the receipt (201) */
+  /** QR transfer at the counter: { transferId, transferCode, amount, status, qrImageUrl, bankName, accountNumber, accountHolder, expiresAt, canSimulate } */
+  createTransfer: (amount) => apiV2.post('/pos/transfers', { amount }, { silent: true }),
+  getTransfer: (transferId, options) => apiV2.get(`/pos/transfers/${transferId}`, { silent: true, ...options }),
+  /** demo only: the bank notification the provider would send for this QR */
+  simulateTransfer: (transferId) => apiV2.post(`/pos/transfers/${transferId}/actions/simulate-paid`),
+  /** order + payments: [{ method, amount, cashGiven, note, transferId }] → invoice detail for the receipt (201) */
   checkout: (order) => apiV2.post('/pos/invoices', order),
 };
 

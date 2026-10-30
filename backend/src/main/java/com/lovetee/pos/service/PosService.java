@@ -74,6 +74,7 @@ public class PosService {
     private final InvoiceStockService invoiceStockService;
     private final InvoiceStatusService invoiceStatusService;
     private final ShopInvoiceService shopInvoiceService;
+    private final PosTransferService posTransferService;
     private final Clock clock;
 
     // ---------------------------------------------------------------- shifts
@@ -207,6 +208,12 @@ public class PosService {
             invoice.addTransaction(payment);
         });
         Invoice saved = invoiceRepository.save(invoice);
+        // a transfer paid by the counter QR is taken by this invoice (checked: paid, same amount, not used yet)
+        for (PaymentLine line : request.getPayments() == null ? List.<PaymentLine>of() : request.getPayments()) {
+            if (line.getTransferId() != null && "bank_transfer".equalsIgnoreCase(line.getMethod())) {
+                posTransferService.useForInvoice(line.getTransferId(), line.getAmount(), saved.getInvoiceId().intValue());
+            }
+        }
 
         if (!priced.applied().isEmpty()) {
             voucherService.consume(priced.customer().getCustomerId().intValue(), saved.getInvoiceId().intValue(),

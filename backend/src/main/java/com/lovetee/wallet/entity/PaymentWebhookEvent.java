@@ -53,6 +53,10 @@ public class PaymentWebhookEvent {
     @Column(name = "topup_id")
     private Integer topupId;
 
+    /** The counter QR transfer (pos_transfer_requests) this transfer matched, if any. */
+    @Column(name = "pos_transfer_id")
+    private Integer posTransferId;
+
     @Column(name = "received_at", nullable = false)
     private LocalDateTime receivedAt;
 }

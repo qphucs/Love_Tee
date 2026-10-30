@@ -11,6 +11,7 @@ import com.lovetee.customer.repository.CustomerProfileRepository;
 import com.lovetee.notification.entity.NotificationRefType;
 import com.lovetee.notification.entity.NotificationType;
 import com.lovetee.notification.service.NotificationService;
+import com.lovetee.pos.service.PosTransferService;
 import com.lovetee.shop.StoreBankAccount;
 import com.lovetee.shop.StoreSettingsService;
 import com.lovetee.wallet.config.DemoMode;
@@ -63,6 +64,7 @@ public class TopupService {
     private final StoreSettingsService storeSettingsService;
     private final CustomerProfileRepository customerProfileRepository;
     private final NotificationService notificationService;
+    private final PosTransferService posTransferService;
     private final Clock clock;
 
     // ---------------------------------------------------------------- customer
@@ -135,6 +137,22 @@ public class TopupService {
             return duplicate(seen.get());
         }
         LocalDateTime now = now();
+        // a QR transfer of the counter (LTQ000123) is the counter's, not a wallet top-up
+        Optional<PosTransferService.Matched> counter = posTransferService.processIncoming(provider, transfer);
+        if (counter.isPresent()) {
+            eventRepository.saveAndFlush(PaymentWebhookEvent.builder()
+                    .provider(provider)
+                    .providerTransactionId(transfer.providerTransactionId())
+                    .amount(transfer.amount())
+                    .content(truncate(transfer.content(), 500))
+                    .receivingAccount(truncate(transfer.receivingAccount(), 30))
+                    .transactionTime(transfer.transactionTime())
+                    .result(counter.get().result())
+                    .posTransferId(counter.get().transferId())
+                    .receivedAt(now)
+                    .build());
+            return new WebhookResult(counter.get().result(), false, counter.get().transferCode());
+        }
         Optional<WalletTopup> found = codeIn(transfer.content()).flatMap(topupRepository::findByCodeForUpdate);
         String result;
         if (found.isEmpty()) {
