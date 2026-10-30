@@ -59,7 +59,7 @@ const InventoryBoard = ({ isAdmin = false }) => {
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-xl font-bold text-gray-900">Kho hàng</h2>
+        <h2 className="text-xl font-bold text-gray-900">Quản lý xuất nhập tồn</h2>
         <p className="text-sm text-gray-500 mt-1">
           Một kho chung cho đơn online và bán tại quầy. Số lượng chỉ thay đổi qua phiếu kho, bán hàng và huỷ đơn; mọi
           thay đổi đều được ghi lịch sử.

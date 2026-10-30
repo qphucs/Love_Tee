@@ -356,7 +356,7 @@ const Dashboard = () => {
               ))}
             </ul>
           )}
-          <Link to="/admin/inventory?filter=low" className="block mt-4 text-sm font-medium text-primary-600 hover:text-primary-700">Xem kho hàng</Link>
+          <Link to="/admin/inventory?filter=low" className="block mt-4 text-sm font-medium text-primary-600 hover:text-primary-700">Xem xuất nhập tồn</Link>
         </div>
 
         <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 space-y-6">
