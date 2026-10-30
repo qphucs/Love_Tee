@@ -55,10 +55,11 @@ public class StoreInvoiceV2Controller {
     /**
      * keyword: invoice code, buyer / receiver name or phone, customer code (no case, no marks); customerPhone: buyer or
      * receiver phone; status, paymentStatus, channel (online | pos);
-     * fromDate / toDate (yyyy-MM-dd); sort: createdAt (default, desc) | grandTotal | code.
+     * fromDate / toDate (yyyy-MM-dd) on the order date, or on the completion date with dateBy=completed;
+     * sort: createdAt (default, desc) | grandTotal | code.
      */
     @Operation(summary = "Danh sách hoá đơn",
-            description = "Một đường dẫn cho nhân viên và admin. keyword: mã đơn, tên hoặc SĐT người mua/nhận, mã khách (không phân biệt hoa thường, không dấu). status, paymentStatus, channel (online | pos), fromDate, toDate; sort: createdAt | grandTotal | code. v1: GET /admin/invoices, /staff/invoices")
+            description = "Một đường dẫn cho nhân viên và admin. keyword: mã đơn, tên hoặc SĐT người mua/nhận, mã khách (không phân biệt hoa thường, không dấu). status, paymentStatus, channel (online | pos), fromDate, toDate; dateBy: created (mặc định, ngày đặt) | completed (ngày hoàn thành = ngày ghi nhận doanh thu); sort: createdAt | grandTotal | code. v1: GET /admin/invoices, /staff/invoices")
     @GetMapping
     public V2Page<AdminInvoiceSummaryResponse> list(@RequestParam(required = false) String keyword,
                                                     @RequestParam(required = false) String customerPhone,
@@ -67,6 +68,7 @@ public class StoreInvoiceV2Controller {
                                                     @RequestParam(required = false) String channel,
                                                     @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
                                                     @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
+                                                    @RequestParam(required = false) String dateBy,
                                                     @RequestParam(required = false) String sort,
                                                     @RequestParam(defaultValue = "0") int page,
                                                     @RequestParam(defaultValue = "20") int size) {
@@ -79,6 +81,7 @@ public class StoreInvoiceV2Controller {
         criteria.setInvoiceChannel(V2Params.oneOf("channel", channel, List.of("online", "pos")));
         criteria.setFromDate(fromDate);
         criteria.setToDate(toDate);
+        criteria.setDateBy(V2Params.oneOf("dateBy", dateBy, List.of("created", "completed")));
         String order = V2Params.sort(sort, List.of("createdAt", "grandTotal", "code"));
         return V2Page.of(shopInvoiceService.search(securityUtils.getCurrentUser(), criteria, paging.page(), paging.size(), order));
     }

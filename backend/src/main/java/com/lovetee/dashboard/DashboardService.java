@@ -67,7 +67,10 @@ public class DashboardService {
                 query.orders(start, end), query.orders(previousStart, start), query.pendingOnlineOrders(),
                 query.openCustomInquiries(), query.newCouples(start, end), query.newCouples(previousStart, start));
 
+        NetRevenue net = query.netRevenue(start, end);
+        CoupleRevenue couples = query.coupleRevenue(start, end);
         return new Overview(p.key(), p.from(), p.to(), kpis,
+                net == null ? NetRevenue.EMPTY : net, couples == null ? CoupleRevenue.EMPTY : couples,
                 revenueSeries(p.from(), p.to(), p.monthly(), query.revenueByPeriod(start, end, p.monthly())),
                 byStatus(query.onlineOrdersByStatus()), query.topProducts(start, end, LIST_SIZE),
                 query.lowStock(RECENT_SIZE), query.topVouchers(start, end, LIST_SIZE),

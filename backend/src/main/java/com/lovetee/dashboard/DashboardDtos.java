@@ -48,6 +48,32 @@ public final class DashboardDtos {
                                 LocalDateTime createdAt) {
     }
 
+    /**
+     * Net revenue of the period, the accounting way: gross (goods + shipping charged) − discounts − refunds = net.
+     * Over the invoices completed in the period that were paid, or refunded since. net equals the revenue KPI.
+     */
+    public record NetRevenue(BigDecimal goods, BigDecimal shipping, BigDecimal gross, BigDecimal discounts,
+                             BigDecimal refunds, BigDecimal net, long refundedInvoices) {
+
+        public static final NetRevenue EMPTY = of(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0);
+
+        public static NetRevenue of(BigDecimal goods, BigDecimal shipping, BigDecimal discounts, BigDecimal refunds,
+                                    long refundedInvoices) {
+            BigDecimal gross = goods.add(shipping);
+            return new NetRevenue(goods, shipping, gross, discounts, refunds, gross.subtract(discounts).subtract(refunds),
+                    refundedInvoices);
+        }
+    }
+
+    /**
+     * LoveTee's own figures: revenue of the customers who were in a paired couple when their invoice was completed, and
+     * the Love Day vouchers (couple-only) used on the revenue invoices.
+     */
+    public record CoupleRevenue(BigDecimal revenue, long invoices, long loveDayVoucherUses, BigDecimal loveDayDiscount) {
+
+        public static final CoupleRevenue EMPTY = new CoupleRevenue(BigDecimal.ZERO, 0, 0, BigDecimal.ZERO);
+    }
+
     /** An invoice counted in the revenue of the period (completed and paid, by completion date): Excel report rows. */
     public record RevenueInvoice(String invoiceCode, String channel, String customerName, LocalDateTime createdAt,
                                  LocalDateTime completedAt, BigDecimal subtotal, BigDecimal discount,
@@ -59,7 +85,8 @@ public final class DashboardDtos {
     }
 
     /** range: 7d | 30d | 12m; from / to: the period shown (to included). */
-    public record Overview(String range, LocalDate from, LocalDate to, Kpis kpis, List<RevenuePoint> revenue,
+    public record Overview(String range, LocalDate from, LocalDate to, Kpis kpis, NetRevenue netRevenue,
+                           CoupleRevenue coupleRevenue, List<RevenuePoint> revenue,
                            List<StatusCount> onlineOrdersByStatus, List<TopProduct> topProducts,
                            List<LowStock> lowStock, List<TopVoucher> topVouchers, List<RecentInvoice> recentInvoices) {
     }

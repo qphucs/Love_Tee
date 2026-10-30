@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { AlertCircle, DollarSign, Download, Paintbrush, ShoppingBag, Ticket, TrendingDown, TrendingUp, Users, Clock, Wallet } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { AlertCircle, DollarSign, Download, Heart, Paintbrush, ShoppingBag, Ticket, TrendingDown, TrendingUp, Users, Clock, Wallet } from 'lucide-react';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
 import MoneyText from '../../components/shared/MoneyText';
@@ -49,8 +49,28 @@ const Card = ({ title, value, icon, color, children }) => (
   </div>
 );
 
-/** Paid revenue per day / month, online and counter stacked. */
-const RevenueChart = ({ points }) => {
+/** yyyy-MM-dd of the last day of the month of a yyyy-MM-dd date. */
+const endOfMonth = (date) => {
+  const [year, month] = date.split('-').map(Number);
+  const last = new Date(year, month, 0).getDate();
+  return `${date.slice(0, 7)}-${String(last).padStart(2, '0')}`;
+};
+
+/**
+ * The invoices behind one bar of the revenue chart: completed and paid on that day (month), of one channel, filtered on
+ * the completion date like the revenue itself, so the list adds up to the bar.
+ */
+const invoicesOf = (point, channel, monthly) => {
+  const params = new URLSearchParams({
+    channel, status: 'completed', dateBy: 'completed', from: point.date, to: monthly ? endOfMonth(point.date) : point.date,
+  });
+  if (channel === 'online') params.set('payment', 'paid');
+  return `/admin/invoices?${params}`;
+};
+
+/** Paid revenue per day / month, online and counter stacked; a click on a part opens its invoices. */
+const RevenueChart = ({ points, monthly }) => {
+  const navigate = useNavigate();
   const max = Math.max(1, ...points.map((point) => Number(point.online) + Number(point.pos)));
   const step = Math.ceil(points.length / 10); // at most ~10 labels under the bars
   return (
@@ -62,9 +82,17 @@ const RevenueChart = ({ points }) => {
           const pos = Number(point.pos);
           return (
             <div key={point.date} className="flex-1 h-full flex flex-col justify-end group relative"
-              title={`${point.label}: ${formatCurrency(online + pos)} (online ${formatCurrency(online)}, tại quầy ${formatCurrency(pos)})`}>
-              <div className="w-full bg-primary-500 rounded-t group-hover:bg-primary-600" style={{ height: `${(online / max) * 100}%` }} />
-              <div className="w-full bg-pinky-300 group-hover:bg-pinky-200" style={{ height: `${(pos / max) * 100}%` }} />
+              title={`${point.label}: ${formatCurrency(online + pos)} (online ${formatCurrency(online)}, tại quầy ${formatCurrency(pos)}). Bấm để xem hoá đơn.`}>
+              {online > 0 && (
+                <button type="button" onClick={() => navigate(invoicesOf(point, 'online', monthly))}
+                  aria-label={`Hoá đơn online ${point.label}: ${formatCurrency(online)}`}
+                  className="w-full bg-primary-500 rounded-t hover:bg-primary-700 cursor-pointer" style={{ height: `${(online / max) * 100}%` }} />
+              )}
+              {pos > 0 && (
+                <button type="button" onClick={() => navigate(invoicesOf(point, 'pos', monthly))}
+                  aria-label={`Hoá đơn tại quầy ${point.label}: ${formatCurrency(pos)}`}
+                  className={`w-full bg-pinky-300 hover:bg-pinky-200 cursor-pointer ${online > 0 ? '' : 'rounded-t'}`} style={{ height: `${(pos / max) * 100}%` }} />
+              )}
             </div>
           );
         })}
@@ -74,10 +102,80 @@ const RevenueChart = ({ points }) => {
           <span key={point.date} className="flex-1 text-center truncate">{index % step === 0 ? point.label : ''}</span>
         ))}
       </div>
-      <div className="flex gap-4 mt-3 text-xs text-gray-600">
+      <div className="flex flex-wrap gap-4 mt-3 text-xs text-gray-600">
         <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-primary-500" /> Online</span>
         <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-pinky-300" /> Tại quầy</span>
+        <span className="text-gray-400">Bấm vào cột để xem các hoá đơn tạo nên số đó.</span>
       </div>
+    </div>
+  );
+};
+
+/**
+ * Net revenue as a horizontal waterfall: goods + shipping = gross, − discounts − refunds = net (= the revenue KPI).
+ * Each bar starts where the running total stands, so the steps read left to right.
+ */
+const NetRevenueCard = ({ net }) => {
+  const goods = Number(net.goods);
+  const shipping = Number(net.shipping);
+  const gross = Number(net.gross);
+  const discounts = Number(net.discounts);
+  const refunds = Number(net.refunds);
+  const scale = Math.max(1, gross);
+  const steps = [
+    { label: 'Tiền hàng', value: goods, start: 0, kind: 'total' },
+    { label: '+ Phí vận chuyển', value: shipping, start: goods, kind: 'add' },
+    { label: '− Giảm giá (voucher)', value: discounts, start: gross - discounts, kind: 'minus' },
+    { label: `− Hoàn tiền (${net.refundedInvoices} hoá đơn)`, value: refunds, start: gross - discounts - refunds, kind: 'minus' },
+    { label: '= Doanh thu thuần', value: Number(net.net), start: 0, kind: 'result' },
+  ];
+  const color = { total: 'bg-gray-800', add: 'bg-gray-400', minus: 'bg-primary-200', result: 'bg-primary-600' };
+  return (
+    <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+      <h3 className="font-bold text-gray-900 mb-1">Doanh thu thuần</h3>
+      <p className="text-xs text-gray-500 mb-4">Doanh thu gộp − giảm giá − hàng bán bị trả lại (hoàn tiền), theo ngày hoàn thành đơn.</p>
+      <ul className="space-y-3 text-sm">
+        {steps.map((step) => (
+          <li key={step.label}>
+            <div className="flex justify-between gap-3 mb-1">
+              <span className={step.kind === 'result' ? 'font-bold text-gray-900' : 'text-gray-600'}>{step.label}</span>
+              <span className={step.kind === 'result' ? 'font-bold text-gray-900' : 'font-medium text-gray-800'}>
+                {step.kind === 'minus' && step.value > 0 ? '−' : ''}<MoneyText value={step.value} />
+              </span>
+            </div>
+            <div className="h-2.5 bg-gray-100 rounded-full relative overflow-hidden">
+              <div className={`absolute inset-y-0 rounded-full ${color[step.kind]}`}
+                style={{ left: `${(Math.max(0, step.start) / scale) * 100}%`, width: `${(step.value / scale) * 100}%` }} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+};
+
+/** LoveTee's own figures: what couples buy and what the Love Day vouchers cost. */
+const CoupleRevenueCard = ({ couples, net }) => {
+  const share = Number(net) > 0 ? (Number(couples.revenue) / Number(net)) * 100 : 0;
+  return (
+    <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+      <h3 className="font-bold text-gray-900 mb-1 flex items-center gap-2"><Heart className="w-5 h-5 text-primary-600" /> Cặp đôi & Love Day</h3>
+      <p className="text-xs text-gray-500 mb-4">Đơn của khách đang có cặp đôi (đã ghép đôi lúc đơn hoàn thành).</p>
+      <p className="text-2xl font-bold text-gray-900"><MoneyText value={couples.revenue} /></p>
+      <p className="text-xs text-gray-500 mb-2">{couples.invoices} hoá đơn · {share.toFixed(1).replace('.', ',')}% doanh thu thuần</p>
+      <div className="h-2.5 bg-gray-100 rounded-full overflow-hidden mb-5">
+        <div className="h-full bg-primary-600 rounded-full" style={{ width: `${Math.min(100, share)}%` }} />
+      </div>
+      <dl className="grid grid-cols-2 gap-3 text-sm">
+        <div className="bg-gray-50 rounded-xl p-3">
+          <dt className="text-xs text-gray-500">Lượt dùng voucher Love Day</dt>
+          <dd className="font-bold text-gray-900 text-lg">{couples.loveDayVoucherUses}</dd>
+        </div>
+        <div className="bg-gray-50 rounded-xl p-3">
+          <dt className="text-xs text-gray-500">Tiền giảm Love Day</dt>
+          <dd className="font-bold text-gray-900 text-lg"><MoneyText value={couples.loveDayDiscount} /></dd>
+        </div>
+      </dl>
     </div>
   );
 };
@@ -178,7 +276,7 @@ const Dashboard = () => {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <Card title="Doanh thu" value={<MoneyText value={kpis.revenue} />} color="bg-green-50" icon={<DollarSign className="w-6 h-6 text-green-500" />}>
+        <Card title="Doanh thu thuần" value={<MoneyText value={kpis.revenue} />} color="bg-green-50" icon={<DollarSign className="w-6 h-6 text-green-500" />}>
           <Trend current={kpis.revenue} previous={kpis.previousRevenue} label={previous} />
         </Card>
         <Card title="Số đơn (không tính huỷ)" value={kpis.orders} color="bg-blue-50" icon={<ShoppingBag className="w-6 h-6 text-blue-500" />}>
@@ -194,10 +292,15 @@ const Dashboard = () => {
 
       <WalletCard />
 
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <NetRevenueCard net={data.netRevenue} />
+        <CoupleRevenueCard couples={data.coupleRevenue} net={data.netRevenue.net} />
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
           <h3 className="font-bold text-gray-900 mb-4">Doanh thu theo {data.range === '12m' ? 'tháng' : 'ngày'}</h3>
-          <RevenueChart points={data.revenue} />
+          <RevenueChart points={data.revenue} monthly={data.range === '12m'} />
         </div>
 
         <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">

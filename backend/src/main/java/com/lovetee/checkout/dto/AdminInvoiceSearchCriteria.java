@@ -21,4 +21,13 @@ public class AdminInvoiceSearchCriteria {
     private LocalDate fromDate;
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private LocalDate toDate;
+    /**
+     * Which date fromDate / toDate filter: "created" (default, the order date) or "completed" (the revenue date of the
+     * dashboard, so a click on a day of the revenue chart lists exactly the invoices counted that day).
+     */
+    private String dateBy;
+
+    public boolean byCompletionDate() {
+        return "completed".equals(dateBy);
+    }
 }

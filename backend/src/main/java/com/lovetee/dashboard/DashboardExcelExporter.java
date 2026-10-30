@@ -60,6 +60,22 @@ public class DashboardExcelExporter {
         money(average, 1, paidInvoices == 0 ? BigDecimal.ZERO
                 : kpis.revenue().divide(BigDecimal.valueOf(paidInvoices), 0, java.math.RoundingMode.HALF_UP), styles.money);
         countRow(sheet.createRow(8), styles, "Đơn online chờ xác nhận (hiện tại)", kpis.pendingOnlineOrders(), null);
+
+        NetRevenue net = overview.netRevenue();
+        header(sheet.createRow(10), styles, "Doanh thu thuần", "Số tiền");
+        moneyRow(sheet.createRow(11), styles, "Tiền hàng", net.goods(), null);
+        moneyRow(sheet.createRow(12), styles, "+ Phí vận chuyển thu của khách", net.shipping(), null);
+        moneyRow(sheet.createRow(13), styles, "= Doanh thu gộp", net.gross(), null);
+        moneyRow(sheet.createRow(14), styles, "− Giảm giá (voucher)", net.discounts(), null);
+        moneyRow(sheet.createRow(15), styles, "− Hoàn tiền (" + net.refundedInvoices() + " hoá đơn)", net.refunds(), null);
+        moneyRow(sheet.createRow(16), styles, "= Doanh thu thuần", net.net(), null);
+
+        CoupleRevenue couples = overview.coupleRevenue();
+        header(sheet.createRow(18), styles, "Cặp đôi & Love Day", "Kỳ này");
+        moneyRow(sheet.createRow(19), styles, "Doanh thu từ khách đang có cặp đôi", couples.revenue(), null);
+        countRow(sheet.createRow(20), styles, "Số hoá đơn của cặp đôi", couples.invoices(), null);
+        countRow(sheet.createRow(21), styles, "Lượt dùng voucher Love Day", couples.loveDayVoucherUses(), null);
+        moneyRow(sheet.createRow(22), styles, "Tiền giảm từ voucher Love Day", couples.loveDayDiscount(), null);
         autosize(sheet, 3);
     }
 
@@ -125,10 +141,13 @@ public class DashboardExcelExporter {
         }
     }
 
+    /** previous null: a one-value row (no "Kỳ trước" cell). */
     private static void moneyRow(Row row, Styles styles, String label, BigDecimal current, BigDecimal previous) {
         text(row, 0, label, styles.text);
         money(row, 1, current, styles.money);
-        money(row, 2, previous, styles.money);
+        if (previous != null) {
+            money(row, 2, previous, styles.money);
+        }
     }
 
     private static void countRow(Row row, Styles styles, String label, long current, Long previous) {

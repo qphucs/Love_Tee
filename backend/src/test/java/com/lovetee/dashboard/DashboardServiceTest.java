@@ -2,7 +2,9 @@ package com.lovetee.dashboard;
 
 import com.lovetee.checkout.entity.InvoiceStatus;
 import com.lovetee.common.exception.BadRequestException;
+import com.lovetee.dashboard.DashboardDtos.CoupleRevenue;
 import com.lovetee.dashboard.DashboardDtos.ExcelReport;
+import com.lovetee.dashboard.DashboardDtos.NetRevenue;
 import com.lovetee.dashboard.DashboardDtos.Overview;
 import com.lovetee.dashboard.DashboardDtos.RevenueInvoice;
 import com.lovetee.dashboard.DashboardDtos.RevenuePoint;
@@ -144,6 +146,8 @@ class DashboardServiceTest {
             Sheet overview = workbook.getSheet(DashboardExcelExporter.SHEET_OVERVIEW);
             assertThat(overview.getRow(4).getCell(1).getNumericCellValue()).isEqualTo(930_000);
             assertThat(overview.getRow(7).getCell(1).getNumericCellValue()).as("average per invoice").isEqualTo(465_000);
+            assertThat(overview.getRow(16).getCell(0).getStringCellValue()).isEqualTo("= Doanh thu thuần");
+            assertThat(overview.getRow(21).getCell(0).getStringCellValue()).isEqualTo("Lượt dùng voucher Love Day");
 
             assertThat(workbook.getSheet(DashboardExcelExporter.SHEET_PRODUCTS).getRow(1).getCell(2).getStringCellValue())
                     .isEqualTo("Áo Thun Tình Yêu");
@@ -159,6 +163,31 @@ class DashboardServiceTest {
             assertThat(invoices.getRow(1).getCell(0).getStringCellValue()).isEqualTo("Tổng cộng");
             assertThat(invoices.getRow(1).getCell(9).getNumericCellValue()).isZero();
         }
+    }
+
+    @Test
+    void netRevenueIsGrossMinusDiscountsMinusRefunds() {
+        NetRevenue net = NetRevenue.of(BigDecimal.valueOf(1_500_000), BigDecimal.valueOf(60_000),
+                BigDecimal.valueOf(100_000), BigDecimal.valueOf(480_000), 1);
+
+        assertThat(net.gross()).isEqualByComparingTo("1560000");
+        assertThat(net.net()).isEqualByComparingTo("980000");
+    }
+
+    @Test
+    void overviewCarriesNetAndCoupleRevenueAndZerosWhenTheQueryHasNone() {
+        LocalDateTime from = day(2026, 10, 24), to = day(2026, 10, 31);
+        when(query.netRevenue(from, to)).thenReturn(NetRevenue.of(BigDecimal.valueOf(500_000), BigDecimal.valueOf(30_000),
+                BigDecimal.valueOf(50_000), BigDecimal.ZERO, 0));
+        when(query.coupleRevenue(from, to)).thenReturn(new CoupleRevenue(BigDecimal.valueOf(480_000), 1, 1, BigDecimal.valueOf(50_000)));
+
+        Overview overview = service.overview("7d");
+        assertThat(overview.netRevenue().net()).isEqualByComparingTo("480000");
+        assertThat(overview.coupleRevenue().loveDayVoucherUses()).isEqualTo(1);
+
+        Overview empty = service.overview("30d");
+        assertThat(empty.netRevenue()).isEqualTo(NetRevenue.EMPTY);
+        assertThat(empty.coupleRevenue()).isEqualTo(CoupleRevenue.EMPTY);
     }
 
     @Test

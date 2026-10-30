@@ -211,11 +211,12 @@ public class ShopInvoiceService {
             if (criteria.getSellerStaffId() != null) {
                 predicates.add(cb.equal(root.get("sellerStaffId"), criteria.getSellerStaffId()));
             }
+            String dateField = criteria.byCompletionDate() ? "completedAt" : "createdAt";
             if (criteria.getFromDate() != null) {
-                predicates.add(cb.greaterThanOrEqualTo(root.get("createdAt"), criteria.getFromDate().atStartOfDay()));
+                predicates.add(cb.greaterThanOrEqualTo(root.get(dateField), criteria.getFromDate().atStartOfDay()));
             }
             if (criteria.getToDate() != null) {
-                predicates.add(cb.lessThan(root.get("createdAt"), criteria.getToDate().plusDays(1).atStartOfDay()));
+                predicates.add(cb.lessThan(root.get(dateField), criteria.getToDate().plusDays(1).atStartOfDay()));
             }
             return cb.and(predicates.toArray(Predicate[]::new));
         };

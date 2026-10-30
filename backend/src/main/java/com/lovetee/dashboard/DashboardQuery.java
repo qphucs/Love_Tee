@@ -34,6 +34,49 @@ public class DashboardQuery {
                 + " AND i.completed_at >= :from AND i.completed_at < :to", period(from, to), BigDecimal.class);
     }
 
+    /**
+     * Net revenue components over the invoices completed in [from, to) that were paid or refunded since: goods
+     * (subtotal + customization), shipping charged, discounts, and the grand totals given back by refunds.
+     */
+    public NetRevenue netRevenue(LocalDateTime from, LocalDateTime to) {
+        return jdbc.queryForObject("""
+                SELECT COALESCE(SUM(i.subtotal_amount + i.customization_fee), 0) AS goods,
+                       COALESCE(SUM(i.shipping_fee), 0) AS shipping,
+                       COALESCE(SUM(i.discount_amount), 0) AS discounts,
+                       COALESCE(SUM(CASE WHEN i.invoice_status = 'refunded' THEN i.grand_total ELSE 0 END), 0) AS refunds,
+                       COUNT(CASE WHEN i.invoice_status = 'refunded' THEN 1 END) AS refunded_invoices
+                FROM invoices i
+                WHERE ((""" + PAID + ") OR i.invoice_status = 'refunded')" + """
+                  AND i.completed_at >= :from AND i.completed_at < :to
+                """, period(from, to),
+                (rs, n) -> NetRevenue.of(rs.getBigDecimal("goods"), rs.getBigDecimal("shipping"),
+                        rs.getBigDecimal("discounts"), rs.getBigDecimal("refunds"), rs.getLong("refunded_invoices")));
+    }
+
+    /** Couple revenue: invoices of customers in a couple paired before the invoice was completed (and not ended then). */
+    private static final String OF_A_COUPLE = """
+             EXISTS (SELECT 1 FROM couples cp
+                     WHERE i.customer_id IN (cp.owner_customer_id, cp.partner_customer_id)
+                       AND cp.paired_at IS NOT NULL AND cp.paired_at <= i.completed_at
+                       AND (cp.ended_at IS NULL OR cp.ended_at > i.completed_at))""";
+
+    public CoupleRevenue coupleRevenue(LocalDateTime from, LocalDateTime to) {
+        MapSqlParameterSource params = period(from, to);
+        Object[] sold = jdbc.queryForObject("SELECT COALESCE(SUM(i.grand_total), 0) AS revenue, COUNT(*) AS invoices"
+                        + " FROM invoices i WHERE " + PAID + " AND i.completed_at >= :from AND i.completed_at < :to AND "
+                        + OF_A_COUPLE, params,
+                (rs, n) -> new Object[]{rs.getBigDecimal("revenue"), rs.getLong("invoices")});
+        Object[] vouchers = jdbc.queryForObject("""
+                SELECT COUNT(*) AS uses, COALESCE(SUM(iv.discount_amount), 0) AS discount
+                FROM invoice_vouchers iv
+                JOIN invoices i ON i.invoice_id = iv.invoice_id
+                JOIN vouchers vc ON vc.voucher_id = iv.voucher_id
+                WHERE vc.is_couple_only = 1 AND\s""" + PAID + """
+                  AND i.completed_at >= :from AND i.completed_at < :to
+                """, params, (rs, n) -> new Object[]{rs.getLong("uses"), rs.getBigDecimal("discount")});
+        return new CoupleRevenue((BigDecimal) sold[0], (Long) sold[1], (Long) vouchers[0], (BigDecimal) vouchers[1]);
+    }
+
     public long orders(LocalDateTime from, LocalDateTime to) {
         return count("SELECT COUNT(*) FROM invoices i WHERE " + COUNTED
                 + " AND i.created_at >= :from AND i.created_at < :to", period(from, to));

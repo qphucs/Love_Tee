@@ -22,7 +22,8 @@ const POS_STATUS_FILTERS = ['completed', 'refunded'];
 const PAYMENT_FILTERS = Object.entries(PAYMENT_STATUS).filter(([code]) => code !== 'refunded');
 // The list always shows one channel at a time (online orders first), never both mixed.
 const DEFAULT_CHANNEL = 'online';
-const FILTERS = { status: '', channel: DEFAULT_CHANNEL, payment: '', from: '', to: '' };
+// dateBy: '' = from / to on the order date; 'completed' = on the completion date (link from a revenue chart bar).
+const FILTERS = { status: '', channel: DEFAULT_CHANNEL, payment: '', from: '', to: '', dateBy: '' };
 
 /**
  * Invoice list: one search box (code, buyer / receiver name or phone, customer code) AND the status tabs, channel,
@@ -35,14 +36,15 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
   const invoiceList = useListQuery({
     defaults: FILTERS,
     defaultSize: PAGE_SIZE,
-    fetcher: ({ keyword: listKeyword, status: listStatus, payment: listPayment, channel: listChannel, from, to, page, size }, options) =>
+    fetcher: ({ keyword: listKeyword, status: listStatus, payment: listPayment, channel: listChannel, from, to, dateBy: listDateBy, page, size }, options) =>
       api.getInvoices({
         keyword: listKeyword, status: listStatus, paymentStatus: listPayment, channel: listChannel,
-        fromDate: from, toDate: to, page, size,
+        fromDate: from, toDate: to, dateBy: listDateBy || undefined, page, size,
       }, options),
   });
   const { params, setParams, setPage, setSize, result: list, loading, error, keyword, reload } = invoiceList;
-  const { status, channel, payment, from: fromDate, to: toDate } = params;
+  const { status, channel, payment, from: fromDate, to: toDate, dateBy } = params;
+  const byCompletion = dateBy === 'completed';
 
   /** The drawer (?id=) does not change the list query. */
   const selectInvoice = useCallback((id) => {
@@ -64,7 +66,7 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
     ? { channel: next, payment: '', status: POS_STATUS_FILTERS.includes(status) ? status : '' }
     : { channel: next });
 
-  const hasFilters = status || channel !== DEFAULT_CHANNEL || payment || keyword || fromDate || toDate;
+  const hasFilters = status || channel !== DEFAULT_CHANNEL || payment || keyword || fromDate || toDate || dateBy;
   const items = list?.items || [];
 
   // If in details view and no invoice selected yet, open the latest/first invoice
@@ -111,6 +113,11 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
               aria-label="Đến ngày" className="flex-1 min-w-0 px-2 py-2 border border-gray-200 rounded-xl" />
           </div>
         </div>
+        {byCompletion && (
+          <p className="text-xs text-primary-700 bg-primary-50 rounded-lg px-3 py-2">
+            Đang lọc theo <b>ngày hoàn thành</b> (ngày ghi nhận doanh thu), mở từ biểu đồ Doanh thu: tổng các hoá đơn bên dưới bằng cột đã bấm.
+          </p>
+        )}
         {hasFilters && (
           <button type="button" onClick={resetFilters} className="inline-flex items-center gap-1 text-xs text-gray-500 hover:text-primary-600">
             <RotateCcw className="w-3.5 h-3.5" /> Xóa bộ lọc
