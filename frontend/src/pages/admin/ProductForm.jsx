@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Plus, Trash2, Loader2, Wand2, ImagePlus, RotateCcw } from 'lucide-react';
+import { ArrowLeft, Trash2, Loader2, Wand2, ImagePlus, RotateCcw, RefreshCw, ExternalLink } from 'lucide-react';
 import { adminCategoryApi, adminProductApi, adminUploadApi } from '../../services/adminApi';
 import { assetUrl } from '../../services/apiClient';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
 import StatusBadge from '../../components/admin/StatusBadge';
 import { MoneyInput } from '../../components/ui/NumberInput';
+import useAttributeOptions from '../../hooks/useAttributeOptions';
 import useProductStatusChange from '../../hooks/useProductStatusChange';
 import useToast from '../../hooks/useToast';
 import useUnsavedChanges, { isDirty } from '../../hooks/useUnsavedChanges';
@@ -17,9 +18,7 @@ import ProductImagesSection from './product/ProductImagesSection';
 import { ProductSalesSection, ProductStockHistorySection } from './product/ProductHistorySections';
 import { formatDateTime } from '../../utils/formatDate';
 import { toCategoryTree, categoryOptionLabel } from '../../utils/categoryTree';
-import {
-  COLOR_PRESETS, DEFAULT_GENDER, SIZE_PRESETS, inputClass, toNumberOrNull,
-} from './product/productFormOptions';
+import { DEFAULT_GENDER, inputClass, toNumberOrNull } from './product/productFormOptions';
 
 // priceBase is a number (null while empty)
 const EMPTY_INFO = { categoryId: '', productName: '', slug: '', description: '', priceBase: null, allowCustomization: false };
@@ -59,7 +58,7 @@ const ProductFormContent = () => {
   // Create mode only: generated variants and images sent together with the product.
   const [selectedSizes, setSelectedSizes] = useState([]);
   const [selectedColors, setSelectedColors] = useState([]);
-  const [customColor, setCustomColor] = useState('');
+  const attributes = useAttributeOptions(); // sizes and colours to choose from ("Size & màu sắc")
   const [newVariants, setNewVariants] = useState([]);
   const [imageUrls, setImageUrls] = useState([]);
   const [imageUrlInput, setImageUrlInput] = useState('');
@@ -149,12 +148,6 @@ const ProductFormContent = () => {
   // ------------------------------------------------------------ create-mode helpers
   const toggleInList = (list, setList, value) =>
     setList(list.includes(value) ? list.filter((item) => item !== value) : [...list, value]);
-
-  const addCustomColor = () => {
-    const color = customColor.trim();
-    if (color && !selectedColors.includes(color)) setSelectedColors([...selectedColors, color]);
-    setCustomColor('');
-  };
 
   const generateVariants = () => {
     const existing = new Set(newVariants.map((v) => `${v.gender}|${v.size}|${v.color}`.toLowerCase()));
@@ -384,30 +377,44 @@ const ProductFormContent = () => {
                 <div>
                   <p className="text-sm font-medium text-gray-700 mb-2">Size</p>
                   <div className="flex flex-wrap gap-2">
-                    {SIZE_PRESETS.map((size) => (
+                    {attributes.activeSizes.map(({ name: size }) => (
                       <button key={size} type="button" onClick={() => toggleInList(selectedSizes, setSelectedSizes, size)}
+                        aria-pressed={selectedSizes.includes(size)}
                         className={`min-w-10 h-10 px-3 rounded-xl border text-sm font-medium ${selectedSizes.includes(size) ? 'border-primary-500 bg-primary-50 text-primary-600' : 'border-gray-200 text-gray-600'}`}>
                         {size}
                       </button>
                     ))}
+                    {!attributes.loading && attributes.activeSizes.length === 0 && (
+                      <p className="text-sm text-amber-600">Chưa có size nào đang dùng. Hãy thêm hoặc bật size trong "Size & màu sắc".</p>
+                    )}
                   </div>
                 </div>
                 <div>
                   <p className="text-sm font-medium text-gray-700 mb-2">Màu</p>
                   <div className="flex flex-wrap gap-2 mb-2">
-                    {[...new Set([...COLOR_PRESETS, ...selectedColors])].map((color) => (
+                    {attributes.activeColors.map(({ name: color, hexCode }) => (
                       <button key={color} type="button" onClick={() => toggleInList(selectedColors, setSelectedColors, color)}
-                        className={`h-10 px-3 rounded-xl border text-sm ${selectedColors.includes(color) ? 'border-primary-500 bg-primary-50 text-primary-600' : 'border-gray-200 text-gray-600'}`}>
+                        aria-pressed={selectedColors.includes(color)}
+                        className={`h-10 px-3 rounded-xl border text-sm inline-flex items-center gap-2 ${selectedColors.includes(color) ? 'border-primary-500 bg-primary-50 text-primary-600' : 'border-gray-200 text-gray-600'}`}>
+                        <span className="w-4 h-4 rounded-full border border-gray-300 keep-round" style={{ backgroundColor: hexCode }} aria-hidden="true" />
                         {color}
                       </button>
                     ))}
+                    {!attributes.loading && attributes.activeColors.length === 0 && (
+                      <p className="text-sm text-amber-600">Chưa có màu nào đang dùng. Hãy thêm hoặc bật màu trong "Size & màu sắc".</p>
+                    )}
                   </div>
-                  <div className="flex gap-2 max-w-sm">
-                    <input value={customColor} maxLength={50} onChange={(event) => setCustomColor(event.target.value)}
-                      onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addCustomColor(); } }}
-                      className={inputClass} placeholder="Màu khác, VD: Hồng pastel" />
-                    <button type="button" onClick={addCustomColor} className="px-3 rounded-xl border border-gray-200 text-sm" aria-label="Thêm màu"><Plus className="w-4 h-4" /></button>
-                  </div>
+                  <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
+                    Cần size hoặc màu mới?
+                    <Link to="/admin/product-attributes" target="_blank" rel="noopener"
+                      className="inline-flex items-center gap-1 font-medium text-primary-600 hover:underline">
+                      Quản lý size & màu sắc <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                    </Link>
+                    <button type="button" onClick={attributes.reload} disabled={attributes.loading}
+                      className="inline-flex items-center gap-1 font-medium text-gray-600 hover:text-primary-600 disabled:opacity-50">
+                      <RefreshCw className={`w-3 h-3 ${attributes.loading ? 'animate-spin' : ''}`} aria-hidden="true" /> Tải lại danh sách
+                    </button>
+                  </p>
                 </div>
                 <div className="flex flex-wrap items-end gap-3">
                   <button type="button" disabled={!selectedSizes.length || !selectedColors.length} onClick={generateVariants}

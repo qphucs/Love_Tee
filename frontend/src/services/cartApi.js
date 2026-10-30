@@ -12,15 +12,17 @@ export const cartApi = {
     return apiV2.post('/cart/items', payload);
   },
 
-  updateCartItem: (cartItemId, quantity) => apiV2.patch(`/cart/items/${cartItemId}`, { quantity }),
+  /** variantId (optional): another colour / size of the same product; a variant already in the cart absorbs the line. */
+  updateCartItem: (cartItemId, quantity, variantId) =>
+    apiV2.patch(`/cart/items/${cartItemId}`, variantId ? { quantity, variantId } : { quantity }),
 
   removeCartItem: (cartItemId) => apiV2.delete(`/cart/items/${cartItemId}`),
 
   clearCart: () => apiV2.delete('/cart/items'),
 
-  /** The shipping fee is computed by the backend. */
-  previewCheckout: ({ addressId, voucherCodes = [] } = {}) =>
-    apiV2.post('/checkout/preview', { addressId, voucherCodes }),
+  /** The shipping fee is computed by the backend. cartItemIds: the ticked lines (missing = the whole cart). */
+  previewCheckout: ({ addressId, voucherCodes = [], cartItemIds } = {}) =>
+    apiV2.post('/checkout/preview', { addressId, voucherCodes, cartItemIds }),
 };
 
 export default cartApi;

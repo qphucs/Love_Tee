@@ -9,8 +9,9 @@ export const voucherApi = {
   /**
    * Voucher picker of the cart checkout (API v2): own, couple and public vouchers with the discount for the current
    * cart or the reason they cannot be used (eligible / reason / discountAmount / recommended), best first.
+   * cartItemIds: the ticked cart lines the discount is computed for (missing = the whole cart).
    */
-  getCheckoutOptions: async () => (await apiV2.get('/checkout/vouchers')) || [],
+  getCheckoutOptions: async (cartItemIds) => (await apiV2.get('/checkout/vouchers', { params: { cartItemIds } })) || [],
   /** { valid, message, code, discountType, summary, discountAmount, customerVoucherId } */
   validate: (code, subtotalAmount, shippingFee) =>
     apiV2.post('/vouchers/actions/validate', { code, subtotalAmount, shippingFee }),

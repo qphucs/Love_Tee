@@ -10,6 +10,8 @@ import java.math.BigDecimal;
 @Builder
 public class CartItemResponse {
     private Long cartItemId;
+    /** Product of the variant (null for bundles): the cart opens its colours and sizes to change them. */
+    private Long productId;
     private Long variantId;
     private Long bundleId;
     private String productName;

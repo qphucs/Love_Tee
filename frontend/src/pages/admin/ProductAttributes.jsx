@@ -1,0 +1,253 @@
+import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Plus, Edit, Power, Palette, Ruler, Loader2 } from 'lucide-react';
+import { adminAttributeApi } from '../../services/adminApi';
+import StatusBadge from '../../components/admin/StatusBadge';
+import Modal from '../../components/ui/Modal';
+import Loading from '../../components/shared/Loading';
+import ErrorState from '../../components/shared/ErrorState';
+import Pagination from '../../components/shared/Pagination';
+import useAttributeOptions from '../../hooks/useAttributeOptions';
+import useClientPaging from '../../hooks/useClientPaging';
+import useConfirm from '../../hooks/useConfirm';
+import useToast from '../../hooks/useToast';
+import { inputClass } from './product/productFormOptions';
+
+const TABS = [
+  { key: 'sizes', label: 'Size', icon: Ruler },
+  { key: 'colors', label: 'Màu sắc', icon: Palette },
+];
+
+const SIZE_NAME = /^[A-Za-z0-9][A-Za-z0-9 ./+-]{0,9}$/;
+const HEX = /^#[0-9A-Fa-f]{6}$/;
+const DEFAULT_HEX = '#E11D48';
+
+/**
+ * "Size & màu sắc" of Quản lý sản phẩm: the lists the product form chooses from. Entries are never deleted, only turned
+ * off (hidden from the form; variants that use them keep them); a name cannot change because it is in the SKU of the
+ * variants, a colour keeps its code (the swatch the shop shows) and a position that can be edited.
+ */
+const ProductAttributes = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = searchParams.get('tab') === 'colors' ? 'colors' : 'sizes';
+  const isColors = tab === 'colors';
+  const { sizes, colors, loading, error, reload } = useAttributeOptions();
+  const rows = isColors ? colors : sizes;
+  const { pageItems, pagination } = useClientPaging(rows);
+  const toast = useToast();
+  const confirm = useConfirm();
+  const [editing, setEditing] = useState(null); // { entry?, form }
+  const [formError, setFormError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const noun = isColors ? 'màu' : 'size';
+  const nameOf = (entry) => entry.name;
+  const idOf = (entry) => (isColors ? entry.colorId : entry.sizeId);
+
+  const openForm = (entry) => {
+    setFormError('');
+    setEditing({
+      entry,
+      form: {
+        name: entry ? entry.name : '',
+        hexCode: entry?.hexCode || DEFAULT_HEX,
+        displayOrder: entry ? String(entry.displayOrder) : '',
+      },
+    });
+  };
+
+  const updateForm = (field, value) => {
+    setEditing((current) => ({ ...current, form: { ...current.form, [field]: value } }));
+    setFormError('');
+  };
+
+  const save = async (event) => {
+    event.preventDefault();
+    const { entry, form } = editing;
+    const name = form.name.trim();
+    const order = form.displayOrder.trim() === '' ? null : Number(form.displayOrder);
+    if (!entry) {
+      if (!name) return setFormError(`Vui lòng nhập tên ${noun}.`);
+      if (!isColors && !SIZE_NAME.test(name)) return setFormError('Size chỉ gồm chữ, số, khoảng trắng và . / + - (tối đa 10 ký tự).');
+      if (isColors && name.length > 50) return setFormError('Tên màu tối đa 50 ký tự.');
+      if (rows.some((row) => nameOf(row).toLowerCase() === name.toLowerCase())) return setFormError(`${isColors ? 'Màu' : 'Size'} "${name}" đã có trong danh sách.`);
+    }
+    if (isColors && !HEX.test(form.hexCode)) return setFormError('Mã màu phải có dạng #RRGGBB, ví dụ #E11D48.');
+    if (order !== null && (!Number.isInteger(order) || order < 0)) return setFormError('Thứ tự phải là số nguyên không âm.');
+
+    setSaving(true);
+    try {
+      if (isColors) {
+        const hexCode = form.hexCode.toUpperCase();
+        if (entry) await adminAttributeApi.updateColor(entry.colorId, { hexCode, displayOrder: order });
+        else await adminAttributeApi.createColor({ name, hexCode, displayOrder: order });
+      } else if (entry) {
+        await adminAttributeApi.updateSize(entry.sizeId, { displayOrder: order });
+      } else {
+        await adminAttributeApi.createSize({ name, displayOrder: order });
+      }
+      toast.success(entry ? `Đã cập nhật ${noun} ${entry.name}` : `Đã thêm ${noun} ${name}`);
+      setEditing(null);
+      reload();
+    } catch (err) {
+      setFormError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggle = async (entry) => {
+    const next = !entry.isActive;
+    const ok = await confirm({
+      title: next ? `Bật ${noun} ${entry.name}?` : `Tắt ${noun} ${entry.name}?`,
+      message: next
+        ? `${isColors ? 'Màu' : 'Size'} "${entry.name}" sẽ hiện lại trong form sản phẩm.`
+        : `${isColors ? 'Màu' : 'Size'} "${entry.name}" sẽ không còn hiện trong form tạo sản phẩm / biến thể.`,
+      details: next ? [] : [
+        entry.variantCount > 0
+          ? `${entry.variantCount} biến thể đang bán dùng ${noun} này vẫn giữ nguyên.`
+          : `Chưa có biến thể đang bán nào dùng ${noun} này.`,
+        'Bật lại bất cứ lúc nào.',
+      ],
+      confirmText: next ? `Bật ${noun}` : `Tắt ${noun}`,
+      tone: next ? 'default' : 'danger',
+      onConfirm: () => (isColors
+        ? adminAttributeApi.updateColorStatus(entry.colorId, next)
+        : adminAttributeApi.updateSizeStatus(entry.sizeId, next)),
+    });
+    if (!ok) return;
+    toast.success(`${next ? 'Đã bật' : 'Đã tắt'} ${noun} ${entry.name}`);
+    reload();
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+          <h2 className="text-xl font-bold text-gray-900">Size & màu sắc</h2>
+          <p className="text-sm text-gray-500">
+            Các size và màu bạn chọn khi tạo sản phẩm hoặc thêm biến thể. Không xoá, chỉ tắt; tên không đổi được vì đã nằm trong SKU.
+          </p>
+        </div>
+        <button type="button" onClick={() => openForm(null)}
+          className="px-4 py-2 bg-primary-600 text-white rounded-xl text-sm font-medium flex items-center gap-2 hover:bg-primary-700 shadow-sm">
+          <Plus className="w-4 h-4" /> Thêm {noun} mới
+        </button>
+      </div>
+
+      <div className="flex gap-2" role="tablist" aria-label="Loại thuộc tính">
+        {TABS.map(({ key, label, icon: Icon }) => {
+          const count = key === 'colors' ? colors.length : sizes.length;
+          const active = tab === key;
+          return (
+            <button key={key} type="button" role="tab" aria-selected={active}
+              onClick={() => setSearchParams(key === 'sizes' ? {} : { tab: key })}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium border transition-colors ${active
+                ? 'bg-primary-600 text-white border-primary-600' : 'bg-white text-gray-700 border-gray-200 hover:border-primary-300'}`}>
+              <Icon className="w-4 h-4" /> {label} <span className={`text-xs ${active ? 'text-white/80' : 'text-gray-400'}`}>({count})</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+        {loading && rows.length === 0 ? <Loading text="Đang tải danh sách..." /> : error ? (
+          <div className="p-4"><ErrorState title="Không tải được danh sách" message={error.message} onRetry={reload} /></div>
+        ) : rows.length === 0 ? (
+          <p className="py-14 text-center text-sm text-gray-500">Chưa có {noun} nào. Bấm "Thêm {noun} mới" để tạo.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm whitespace-nowrap">
+              <thead className="bg-gray-50 text-gray-500">
+                <tr>
+                  <th className="px-4 py-3 font-medium">{isColors ? 'Màu' : 'Size'}</th>
+                  {isColors && <th className="px-4 py-3 font-medium">Mã màu</th>}
+                  <th className="px-4 py-3 font-medium text-right">Thứ tự</th>
+                  <th className="px-4 py-3 font-medium text-right">Biến thể đang bán</th>
+                  <th className="px-4 py-3 font-medium">Trạng thái</th>
+                  <th className="px-4 py-3 font-medium text-right">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {pageItems.map((entry) => (
+                  <tr key={idOf(entry)} className={`hover:bg-gray-50 ${entry.isActive ? '' : 'bg-gray-50/60 text-gray-500'}`}>
+                    <td className="px-4 py-3 font-medium text-gray-900">
+                      <span className="inline-flex items-center gap-3">
+                        {isColors && (
+                          <span className="w-6 h-6 rounded-full border border-gray-200 shrink-0 keep-round" style={{ backgroundColor: entry.hexCode }} aria-hidden="true" />
+                        )}
+                        {entry.name}
+                      </span>
+                    </td>
+                    {isColors && <td className="px-4 py-3 font-mono text-xs text-gray-600">{entry.hexCode}</td>}
+                    <td className="px-4 py-3 text-right text-gray-600">{entry.displayOrder}</td>
+                    <td className="px-4 py-3 text-right text-gray-900">{entry.variantCount > 0 ? entry.variantCount : <span className="text-gray-400">—</span>}</td>
+                    <td className="px-4 py-3"><StatusBadge active={entry.isActive} activeText="Đang dùng" inactiveText="Đã tắt" /></td>
+                    <td className="px-4 py-3">
+                      <div className="flex justify-end gap-1 text-gray-400">
+                        <button type="button" onClick={() => openForm(entry)} className="p-1.5 hover:text-primary-600"
+                          title={isColors ? 'Sửa mã màu và thứ tự' : 'Sửa thứ tự'} aria-label={`Sửa ${noun} ${entry.name}`}><Edit className="w-4 h-4" /></button>
+                        <button type="button" onClick={() => toggle(entry)}
+                          className={`p-1.5 ${entry.isActive ? 'hover:text-red-600' : 'hover:text-green-600'}`}
+                          title={entry.isActive ? `Tắt ${noun}` : `Bật ${noun}`}
+                          aria-label={`${entry.isActive ? 'Tắt' : 'Bật'} ${noun} ${entry.name}`}><Power className="w-4 h-4" /></button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {rows.length > 0 && !error && <Pagination {...pagination} />}
+      </div>
+
+      <Modal open={Boolean(editing)} size="sm" onClose={() => !saving && setEditing(null)} closeDisabled={saving}
+        title={editing?.entry ? `Sửa ${noun} ${editing.entry.name}` : `Thêm ${noun} mới`}
+        footer={(
+          <>
+            <button type="button" onClick={() => setEditing(null)} disabled={saving} className="px-4 py-2 rounded-xl border border-gray-200 text-sm text-gray-600">Hủy</button>
+            <button type="submit" form="attribute-form" disabled={saving} className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-medium flex items-center gap-2 disabled:opacity-60">
+              {saving && <Loader2 className="w-4 h-4 animate-spin" />} Lưu
+            </button>
+          </>
+        )}>
+        {editing && (
+          <form id="attribute-form" onSubmit={save} noValidate className="space-y-4 text-sm">
+            {formError && <p role="alert" className="text-red-600 bg-red-50 rounded-lg p-2">{formError}</p>}
+            <label className="block">
+              <span className="font-medium text-gray-700">{isColors ? 'Tên màu' : 'Tên size'} {!editing.entry && '*'}</span>
+              <input value={editing.form.name} maxLength={isColors ? 50 : 10} disabled={Boolean(editing.entry)} autoFocus={!editing.entry}
+                onChange={(event) => updateForm('name', event.target.value)}
+                className={`${inputClass} mt-1 disabled:opacity-60`} placeholder={isColors ? 'VD: Xanh rêu' : 'VD: 3XL'} />
+              {editing.entry
+                ? <span className="text-xs text-gray-400">Tên không đổi được vì đã nằm trong SKU của các biến thể.</span>
+                : <span className="text-xs text-gray-400">{isColors ? 'Tối đa 50 ký tự.' : 'Tối đa 10 ký tự: chữ, số, khoảng trắng và . / + -'}</span>}
+            </label>
+            {isColors && (
+              <div>
+                <span className="font-medium text-gray-700">Mã màu *</span>
+                <div className="mt-1 flex items-center gap-3">
+                  <input type="color" aria-label="Chọn màu" value={HEX.test(editing.form.hexCode) ? editing.form.hexCode : DEFAULT_HEX}
+                    onChange={(event) => updateForm('hexCode', event.target.value.toUpperCase())}
+                    className="h-10 w-14 p-1 bg-white border border-gray-200 rounded-lg cursor-pointer" />
+                  <input value={editing.form.hexCode} maxLength={7} aria-label="Mã màu" onChange={(event) => updateForm('hexCode', event.target.value)}
+                    className={`${inputClass} font-mono`} placeholder="#E11D48" />
+                </div>
+                <span className="text-xs text-gray-400">Khách thấy ô màu này ở trang sản phẩm.</span>
+              </div>
+            )}
+            <label className="block">
+              <span className="font-medium text-gray-700">Thứ tự hiển thị</span>
+              <input type="number" min="0" step="1" value={editing.form.displayOrder} onChange={(event) => updateForm('displayOrder', event.target.value)}
+                className={`${inputClass} mt-1`} placeholder={editing.entry ? '' : 'Để trống = cuối danh sách'} />
+              <span className="text-xs text-gray-400">Số nhỏ hiện trước trong form sản phẩm.</span>
+            </label>
+          </form>
+        )}
+      </Modal>
+    </div>
+  );
+};
+
+export default ProductAttributes;

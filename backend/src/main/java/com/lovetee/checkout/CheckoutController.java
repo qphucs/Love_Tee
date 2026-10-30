@@ -25,7 +25,7 @@ public class CheckoutController {
     private final SecurityUtils securityUtils;
 
     @Operation(summary = "Xem trước đơn hàng",
-            description = "Tạm tính, phí ship, giảm giá từ voucher, tổng tiền. Từ chối khi giỏ có sản phẩm đã ngừng bán.")
+            description = "Tạm tính, phí ship, giảm giá từ voucher, tổng tiền của các dòng giỏ được chọn (cartItemIds; bỏ trống = cả giỏ). Từ chối khi dòng được chọn đã ngừng bán.")
     @PostMapping("/checkout/preview")
     public ApiResponse<CheckoutPreviewResponse> preview(@RequestBody(required = false) CheckoutPreviewRequest body) {
         CheckoutPreviewResponse response = checkoutService.previewCheckout(securityUtils.getCurrentCustomerId(), body);
@@ -36,12 +36,13 @@ public class CheckoutController {
     @Operation(summary = "Voucher dùng được cho giỏ hiện tại",
             description = "Mỗi voucher kèm số tiền giảm cho giỏ này, hoặc lý do chưa dùng được.")
     @GetMapping("/checkout/vouchers")
-    public ApiResponse<List<AvailableVoucherResponse>> getCheckoutVouchers() {
-        return ApiResponse.success(checkoutService.voucherOptions(securityUtils.getCurrentCustomerId()));
+    public ApiResponse<List<AvailableVoucherResponse>> getCheckoutVouchers(
+            @RequestParam(required = false) List<Long> cartItemIds) {
+        return ApiResponse.success(checkoutService.voucherOptions(securityUtils.getCurrentCustomerId(), cartItemIds));
     }
 
     @Operation(summary = "Đặt đơn online",
-            description = "Tạo hoá đơn trạng thái pending từ giỏ hàng. Tồn kho tổng bị trừ khi đơn được xác nhận.")
+            description = "Tạo hoá đơn trạng thái pending từ các dòng giỏ được chọn (cartItemIds; bỏ trống = cả giỏ); dòng không chọn vẫn ở lại giỏ. Tồn kho tổng bị trừ khi đơn được xác nhận.")
     @PostMapping("/invoices")
     public ApiResponse<CreateInvoiceResponse> createInvoice(@RequestBody(required = false) CreateInvoiceRequest body) {
         CreateInvoiceResponse response = invoiceService.createInvoice(securityUtils.getCurrentCustomerId(), body);

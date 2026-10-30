@@ -7,6 +7,7 @@ import com.lovetee.cart.dto.UpdateCartItemRequest;
 import com.lovetee.cart.entity.CartItem;
 import com.lovetee.cart.repository.CartItemRepository;
 import com.lovetee.common.exception.BadRequestException;
+import com.lovetee.common.exception.ConflictException;
 import com.lovetee.common.exception.ResourceNotFoundException;
 import com.lovetee.product.entity.ProductBundle;
 import com.lovetee.product.entity.ProductImage;
@@ -20,9 +21,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -36,7 +40,16 @@ public class CartService {
 
     @Transactional(readOnly = true)
     public CartResponse getCart(Long customerId) {
-        List<CartItem> cartItems = cartItemRepository.findByCustomerIdOrderByUpdatedAtDesc(customerId);
+        return getCart(customerId, null);
+    }
+
+    /**
+     * The cart of the checkout: only the ticked lines (see {@link #selectItems}); totals and the unavailable flag
+     * cover those lines only, so an unavailable line left unticked does not block the checkout.
+     */
+    @Transactional(readOnly = true)
+    public CartResponse getCart(Long customerId, Collection<Long> cartItemIds) {
+        List<CartItem> cartItems = selectItems(customerId, cartItemIds);
         Map<Long, Integer> available = productMapper.availableByVariantId(
                 cartItems.stream().map(CartItem::getVariant).filter(Objects::nonNull).toList());
         List<CartItemResponse> responses = new ArrayList<>();
@@ -58,6 +71,28 @@ public class CartService {
                 .subtotalAmount(subtotal)
                 .hasUnavailableItems(unavailable)
                 .build();
+    }
+
+    /**
+     * Lines of the customer's cart picked for a checkout, newest first. null ids = every line; an empty list is
+     * refused (nothing ticked); an id that is not (or no longer) a line of this cart is refused too, so the customer
+     * reloads instead of ordering something else than what is on screen.
+     */
+    @Transactional(readOnly = true)
+    public List<CartItem> selectItems(Long customerId, Collection<Long> cartItemIds) {
+        List<CartItem> all = cartItemRepository.findByCustomerIdOrderByUpdatedAtDesc(customerId);
+        if (cartItemIds == null) {
+            return all;
+        }
+        LinkedHashSet<Long> wanted = new LinkedHashSet<>(cartItemIds);
+        if (wanted.isEmpty()) {
+            throw new BadRequestException("Vui lòng chọn ít nhất một sản phẩm để thanh toán");
+        }
+        List<CartItem> selected = all.stream().filter(item -> wanted.contains(item.getCartItemId())).toList();
+        if (selected.size() != wanted.size()) {
+            throw new ConflictException("Giỏ hàng đã thay đổi, có sản phẩm đã chọn không còn trong giỏ. Vui lòng tải lại giỏ hàng");
+        }
+        return selected;
     }
 
     public CartItemResponse addItem(Long customerId, AddToCartRequest request) {
@@ -115,11 +150,49 @@ public class CartService {
         CartItem cartItem = cartItemRepository.findByCartItemIdAndCustomerId(cartItemId, customerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Cart item not found: " + cartItemId));
 
+        Long newVariantId = request.getVariantId();
+        if (newVariantId != null) {
+            if (cartItem.getVariant() == null) {
+                throw new BadRequestException("Set sản phẩm không có màu / size để đổi");
+            }
+            if (!newVariantId.equals(cartItem.getVariant().getVariantId())) {
+                return changeVariant(customerId, cartItem, newVariantId, request.getQuantity());
+            }
+        }
+
         if (cartItem.getVariant() != null) {
             ensureVariantIsSellable(cartItem.getVariant());
             ensureEnoughStock(cartItem.getVariant(), request.getQuantity());
         }
         cartItem.setQuantity(request.getQuantity());
+        return toResponse(cartItemRepository.save(cartItem));
+    }
+
+    /**
+     * Another colour / size of the same product for a cart line. When that variant is already a line of the cart the
+     * two become one (quantities added), otherwise the line keeps its place and moves to the new variant.
+     */
+    private CartItemResponse changeVariant(Long customerId, CartItem cartItem, Long variantId, int quantity) {
+        ProductVariant variant = variantRepository.findById(variantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Product variant not found: " + variantId));
+        ensureVariantIsSellable(variant);
+        Long currentProductId = cartItem.getVariant().getProduct() != null ? cartItem.getVariant().getProduct().getProductId() : null;
+        if (currentProductId == null || !currentProductId.equals(variant.getProduct().getProductId())) {
+            throw new BadRequestException("Chỉ đổi được màu / size của cùng một sản phẩm");
+        }
+
+        Optional<CartItem> sameVariant = cartItemRepository.findByCustomerIdAndVariant_VariantId(customerId, variantId);
+        if (sameVariant.isPresent()) {
+            CartItem target = sameVariant.get();
+            int total = target.getQuantity() + quantity;
+            ensureEnoughStock(variant, total);
+            target.setQuantity(total);
+            cartItemRepository.delete(cartItem);
+            return toResponse(cartItemRepository.save(target));
+        }
+        ensureEnoughStock(variant, quantity);
+        cartItem.setVariant(variant);
+        cartItem.setQuantity(quantity);
         return toResponse(cartItemRepository.save(cartItem));
     }
 
@@ -187,6 +260,7 @@ public class CartService {
 
             return CartItemResponse.builder()
                     .cartItemId(item.getCartItemId())
+                    .productId(variant.getProduct() != null ? variant.getProduct().getProductId() : null)
                     .variantId(variant.getVariantId())
                     .bundleId(null)
                     .productName(variant.getProduct() != null ? variant.getProduct().getProductName() : "")

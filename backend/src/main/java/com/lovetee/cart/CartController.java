@@ -39,7 +39,8 @@ public class CartController {
         return ApiResponse.success(response);
     }
 
-    @Operation(summary = "Đổi số lượng một dòng giỏ hàng")
+    @Operation(summary = "Đổi số lượng, màu hoặc size một dòng giỏ hàng",
+            description = "quantity bắt buộc; variantId (không bắt buộc) = màu / size khác của cùng sản phẩm, trùng một dòng đã có thì gộp hai dòng.")
     @PutMapping("/items/{cartItemId}")
     public ApiResponse<CartItemResponse> updateItem(
             @PathVariable Long cartItemId,

@@ -15,6 +15,7 @@ import { myOrdersApi } from '../../services/myAccountApi';
 import formatCurrency from '../../utils/formatCurrency';
 import { formatDateTime } from '../../utils/formatDate';
 import { INVOICE_STATUS } from '../../utils/invoiceStatus';
+import { CUSTOMER_CANCEL_REASONS } from '../../utils/cancelReasons';
 
 const TABS = [
   { id: 'all', label: 'Tất cả' },
@@ -25,7 +26,6 @@ const TABS = [
   { id: 'cancelled', label: 'Đã huỷ' },
 ];
 
-const CANCEL_REASONS = ['Đặt nhầm size / màu', 'Muốn đổi địa chỉ nhận hàng', 'Muốn dùng voucher khác', 'Không còn nhu cầu'];
 
 const METHOD_LABEL = { cod: 'Thanh toán khi nhận hàng', bank_transfer: 'Chuyển khoản', wallet: 'Ví LoveTee', cash: 'Tiền mặt tại quầy', card_pos: 'Quẹt thẻ' };
 
@@ -103,8 +103,8 @@ const OrdersPage = () => {
     const ok = await confirm({
       title: `Huỷ đơn hàng ${order.invoiceCode}?`,
       message: 'Đơn đã huỷ không khôi phục được. Voucher còn hạn được trả lại; phần đã trả bằng Ví LoveTee về ví ngay.',
-      details: [`Lý do thường gặp: ${CANCEL_REASONS.join(' · ')}`],
-      input: { label: 'Lý do huỷ', required: true, requiredMessage: 'Vui lòng nhập lý do huỷ đơn', placeholder: CANCEL_REASONS[0] },
+      input: { label: 'Lý do huỷ', required: true, choices: CUSTOMER_CANCEL_REASONS, otherLabel: 'Lý do khác',
+        chooseMessage: 'Vui lòng chọn lý do huỷ đơn', requiredMessage: 'Vui lòng nhập lý do huỷ đơn' },
       confirmText: 'Huỷ đơn',
       cancelText: 'Không huỷ',
       tone: 'danger',

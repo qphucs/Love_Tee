@@ -31,7 +31,7 @@ public class CheckoutService {
     private final ShippingFeePolicy shippingFeePolicy;
 
     public CheckoutPreviewResponse previewCheckout(Long customerId, CheckoutPreviewRequest request) {
-        CartResponse cart = cartService.getCart(customerId);
+        CartResponse cart = cartService.getCart(customerId, request != null ? request.getCartItemIds() : null);
         if (cart.isHasUnavailableItems()) {
             throw new ConflictException("Giỏ hàng có sản phẩm đã ngừng bán hoặc vượt số lượng có thể đặt, vui lòng sửa trước khi thanh toán");
         }
@@ -78,8 +78,8 @@ public class CheckoutService {
      * GET /checkout/vouchers: vouchers for the current cart (subtotal and shipping fee computed here, the same rules
      * as invoice creation), each with its discount or the reason it cannot be used, the best ones recommended.
      */
-    public List<AvailableVoucherResponse> voucherOptions(Long customerId) {
-        CartResponse cart = cartService.getCart(customerId);
+    public List<AvailableVoucherResponse> voucherOptions(Long customerId, java.util.Collection<Long> cartItemIds) {
+        CartResponse cart = cartService.getCart(customerId, cartItemIds);
         BigDecimal subtotal = cart.getSubtotalAmount() != null ? cart.getSubtotalAmount() : BigDecimal.ZERO;
         return voucherOptions(customerId, subtotal);
     }

@@ -153,6 +153,9 @@ public class ShopInvoiceService {
                 .vouchers(vouchers)
                 .payments(payments)
                 .allowedNextStatuses(next)
+                .shippingCarriers(java.util.Arrays.stream(ShippingCarrier.values())
+                        .map(carrier -> new AdminInvoiceDetailResponse.ShippingCarrierOption(carrier.getCode(), carrier.getLabel()))
+                        .toList())
                 .build();
     }
 

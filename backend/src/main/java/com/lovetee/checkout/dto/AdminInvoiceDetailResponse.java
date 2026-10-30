@@ -27,6 +27,8 @@ public class AdminInvoiceDetailResponse {
     private List<Payment> payments;
     /** Statuses the invoice may move to now; the UI shows one button per entry (refund only for the admin). */
     private List<StatusOption> allowedNextStatuses;
+    /** Carriers to pick from when the order moves to shipping (the tracking code is generated). */
+    private List<ShippingCarrierOption> shippingCarriers;
 
     public record Customer(Long customerId, String customerCode, String fullName, String phone, String email) {
     }
@@ -45,7 +47,11 @@ public class AdminInvoiceDetailResponse {
                           BigDecimal changeAmount, String status, LocalDateTime paidAt, String note) {
     }
 
-    /** needsShipment: carrier + tracking code required; needsReason: a note is required (cancel, refund). */
+    /** code is what PATCH carrierName takes; label is shown to the shop and the customer. */
+    public record ShippingCarrierOption(String code, String label) {
+    }
+
+    /** needsShipment: a carrier is required (the tracking code is generated); needsReason: a note is required (cancel, refund). */
     public record StatusOption(String code, String label, boolean needsShipment, boolean needsReason) {
     }
 }

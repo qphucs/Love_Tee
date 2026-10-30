@@ -1,6 +1,6 @@
 import {
   TrendingUp, ShoppingBag, ReceiptText, FileText, Paintbrush, Users, UserCheck, Boxes,
-  Package, PackageSearch, FolderTree, Tags, Settings, CalendarHeart, BookOpen,
+  Package, PackageSearch, FolderTree, Palette, Tags, Settings, CalendarHeart, BookOpen,
   ShieldCheck, Bell, Sparkles, Images,
 } from 'lucide-react';
 
@@ -8,7 +8,7 @@ import {
  * Admin menu structured into operational sections:
  * - Doanh thu
  * - Quản lý hóa đơn
- * - Quản lý sản phẩm (Sản phẩm, Danh mục, Kho hàng)
+ * - Quản lý sản phẩm (Sản phẩm, Danh mục, Size & màu sắc, Kho hàng)
  * - Quản lý nhân viên
  * - Quản lý khách hàng
  * - Quản lý voucher (Voucher, Love Milestone)
@@ -28,6 +28,7 @@ export const ADMIN_MENU_GROUPS = [
         children: [
           { name: 'Sản phẩm', path: '/admin/products', icon: PackageSearch },
           { name: 'Danh mục', path: '/admin/categories', icon: FolderTree },
+          { name: 'Size & màu sắc', path: '/admin/product-attributes', icon: Palette },
           { name: 'Kho hàng', path: '/admin/inventory', icon: Boxes },
         ],
       },

@@ -195,15 +195,34 @@ class InvoiceStatusServiceTest {
     }
 
     @Test
-    void shippingNeedsTheCarrierAndTheTrackingCode() {
+    void shippingNeedsACarrierAndGeneratesTheTrackingCode() {
         Invoice invoice = online("processing");
         assertThatThrownBy(() -> service.changeStatusByShop(invoice, change("shipping", null), 9, false))
-                .isInstanceOf(BadRequestException.class);
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("chọn đơn vị vận chuyển");
 
-        service.changeStatusByShop(invoice, new InvoiceStatusService.ShopChange("shipping", null, "GHN", "GHN123"), 9, false);
-        assertThat(invoice.getCarrierName()).isEqualTo("GHN");
-        assertThat(invoice.getTrackingCode()).isEqualTo("GHN123");
+        // a tracking code sent by the client is ignored
+        service.changeStatusByShop(invoice, new InvoiceStatusService.ShopChange("shipping", null, "GHN", "MYCODE"), 9, false);
+        assertThat(invoice.getCarrierName()).isEqualTo("Giao Hàng Nhanh");
+        assertThat(invoice.getTrackingCode()).matches("GHN\\d{6}000040").isNotEqualTo("MYCODE");
         assertThat(invoice.getShippingStatus()).isEqualTo("shipping");
+    }
+
+    @Test
+    void anUnknownCarrierIsRefusedAndNothingChanges() {
+        Invoice invoice = online("processing");
+        assertThatThrownBy(() -> service.changeStatusByShop(invoice,
+                new InvoiceStatusService.ShopChange("shipping", null, "Shipper tự do", null), 9, false))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("không hợp lệ");
+        assertThat(invoice.getInvoiceStatus()).isEqualTo("processing");
+        assertThat(invoice.getTrackingCode()).isNull();
+    }
+
+    @Test
+    void theCarrierCanBeGivenByNameToo() {
+        Invoice invoice = online("processing");
+        service.changeStatusByShop(invoice, new InvoiceStatusService.ShopChange("shipping", null, "viettel post", null), 9, false);
+        assertThat(invoice.getCarrierName()).isEqualTo("Viettel Post");
+        assertThat(invoice.getTrackingCode()).startsWith("VTP");
     }
 
     @Test

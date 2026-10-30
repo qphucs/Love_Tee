@@ -11,22 +11,24 @@ import { formatDate } from '../../utils/formatDate';
  * for this order are dimmed with the reason ("Đơn từ 500.000 ₫", "Đơn đã được miễn phí vận chuyển", "Đã hết hạn").
  * reloadKey: anything that changes the cart (the list is fetched again when it changes while open).
  */
-const VoucherPickerModal = ({ open, reloadKey, appliedCodes = [], onPick, onClose, busy = false }) => {
+const VoucherPickerModal = ({ open, reloadKey, cartItemIds, appliedCodes = [], onPick, onClose, busy = false }) => {
   const [vouchers, setVouchers] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  // the array is new on every render: the effect depends on its content (a string), not on its identity
+  const idsKey = cartItemIds ? cartItemIds.join(',') : null;
 
   useEffect(() => {
     if (!open) return undefined;
     let cancelled = false;
     setLoading(true);
     setError('');
-    voucherApi.getCheckoutOptions()
+    voucherApi.getCheckoutOptions(idsKey === null ? undefined : idsKey.split(',').filter(Boolean).map(Number))
       .then((items) => { if (!cancelled) setVouchers(items); })
       .catch((err) => { if (!cancelled) setError(err.message); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [open, reloadKey]);
+  }, [open, reloadKey, idsKey]);
 
   const suggested = vouchers.filter((voucher) => voucher.recommended && !appliedCodes.includes(voucher.code));
 

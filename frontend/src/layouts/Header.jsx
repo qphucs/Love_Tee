@@ -31,7 +31,7 @@ const NAV_LINKS = [
 const Header = () => {
   const { user, isAuthenticated, canShop, isAdmin } = useAuth();
   const signOut = useLogout();
-  const { itemCount, openDrawer } = useCart();
+  const { itemCount } = useCart();
   const navigate = useNavigate();
   const location = useLocation();
   const [keyword, setKeyword] = useState('');
@@ -66,11 +66,6 @@ const Header = () => {
 
   return (
     <header className="sticky top-0 z-50 bg-white border-b border-warm-200">
-      <div className="bg-primary-600 text-white text-xs sm:text-sm font-medium text-center py-2 px-4 flex items-center justify-center gap-2">
-        <Heart className="w-4 h-4 fill-white shrink-0" aria-hidden="true" />
-        <span>Miễn phí vận chuyển cho đơn hàng từ 499k + Tặng voucher 50k khi tạo hồ sơ cặp đôi mới</span>
-      </div>
-
       <div className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-10 py-3.5">
         <div className="flex items-center justify-between gap-4">
           <Link to="/" className="flex items-center gap-2 group shrink-0">
@@ -114,12 +109,11 @@ const Header = () => {
             )}
 
             {(!isAuthenticated || canShop) && (
-              <button
-                type="button"
-                onClick={openDrawer}
+              <Link
+                to="/cart"
                 className="text-gray-600 hover:text-primary-600 transition-colors relative group p-1.5 rounded-xl hover:bg-primary-50"
                 title="Giỏ hàng của bạn"
-                aria-label="Mở giỏ hàng"
+                aria-label="Giỏ hàng"
               >
                 <ShoppingCart className="w-5 h-5 group-hover:scale-110 transition-transform" />
                 {itemCount > 0 && (
@@ -127,7 +121,7 @@ const Header = () => {
                     {itemCount > 99 ? '99+' : itemCount}
                   </span>
                 )}
-              </button>
+              </Link>
             )}
 
             {isAuthenticated && <NotificationBell />}

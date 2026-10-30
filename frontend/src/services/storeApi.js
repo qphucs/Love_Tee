@@ -12,7 +12,7 @@ export const storeInvoiceApi = {
   getInvoices: (params, options) => apiV2.get('/staff/invoices', { params, ...options }),
   /** { invoice, customer, store, seller, vouchers, payments, allowedNextStatuses } */
   getInvoice: (invoiceId) => apiV2.get(`/staff/invoices/${invoiceId}`),
-  /** payload: { status, note, carrierName, trackingCode } → the updated detail */
+  /** payload: { status, note, carrierName (a code of detail.shippingCarriers; the tracking code is generated) } → the updated detail */
   updateStatus: (invoiceId, payload) => apiV2.patch(`/staff/invoices/${invoiceId}`, payload),
 };
 

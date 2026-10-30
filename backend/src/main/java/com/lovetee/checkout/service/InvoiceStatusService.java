@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
@@ -52,7 +53,8 @@ public class InvoiceStatusService {
     private final Clock clock;
 
     /**
-     * A status change asked by the shop. carrierName / trackingCode are required to move an online order to shipping;
+     * A status change asked by the shop. carrierName (one of {@link ShippingCarrier}) is required to move an online
+     * order to shipping, its tracking code is generated (trackingCode is ignored, kept for older clients);
      * refund says how the admin gives the money of a refunded invoice back.
      */
     public record ShopChange(String targetCode, String note, String carrierName, String trackingCode,
@@ -80,11 +82,14 @@ public class InvoiceStatusService {
                     current.getLabel(), target.getLabel()));
         }
         if (InvoiceStatusPolicy.needsShipment(target)) {
-            if (isBlank(change.carrierName()) || isBlank(change.trackingCode())) {
-                throw new BadRequestException("Vui lòng nhập đơn vị vận chuyển và mã vận đơn");
+            if (isBlank(change.carrierName())) {
+                throw new BadRequestException("Vui lòng chọn đơn vị vận chuyển");
             }
-            locked.setCarrierName(truncate(change.carrierName().trim(), 100));
-            locked.setTrackingCode(truncate(change.trackingCode().trim(), 100));
+            ShippingCarrier carrier = ShippingCarrier.find(change.carrierName())
+                    .orElseThrow(() -> new BadRequestException("Đơn vị vận chuyển không hợp lệ: " + change.carrierName().trim()));
+            locked.setCarrierName(carrier.getLabel());
+            // generated here: a tracking code sent by the client is ignored
+            locked.setTrackingCode(carrier.trackingCode(locked, LocalDate.now(clock)));
         }
         return applyChange(locked, current, target, change.note(), actorAccountId, change.refund());
     }

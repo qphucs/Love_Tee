@@ -18,11 +18,13 @@ import useConfirm from '../hooks/useConfirm';
 
 const Checkout = () => {
   const location = useLocation();
-  const { refreshCart } = useCart();
+  const { refreshCart, isSelected } = useCart();
   const toast = useToast();
   const confirm = useConfirm();
   // Vouchers the customer applied on the cart page.
   const [voucherCodes] = useState(() => location.state?.voucherCodes || []);
+  // "Mua ngay" sends the one line it just added; otherwise the lines ticked in the cart are ordered.
+  const [forcedIds] = useState(() => location.state?.cartItemIds || null);
 
   const [cartItems, setCartItems] = useState([]);
   const [subtotal, setSubtotal] = useState(0);
@@ -52,11 +54,13 @@ const Checkout = () => {
       setLoading(true);
       setLoadError('');
       const cart = await cartApi.getCart();
-      const items = cart?.items || [];
+      const all = cart?.items || [];
+      // only the ticked lines are ordered (and leave the cart); the others stay in it
+      const items = forcedIds ? all.filter((item) => forcedIds.includes(item.cartItemId)) : all.filter(isSelected);
       setCartItems(items);
       if (items.length === 0) return;
 
-      const preview = await cartApi.previewCheckout({ voucherCodes });
+      const preview = await cartApi.previewCheckout({ voucherCodes, cartItemIds: items.map((item) => item.cartItemId) });
       setSubtotal(Number(preview?.subtotalAmount) || 0);
       setDiscount(Number(preview?.discountAmount) || 0);
       setShipping(Number(preview?.shippingFee) || 0);
@@ -68,7 +72,7 @@ const Checkout = () => {
     } finally {
       setLoading(false);
     }
-  }, [voucherCodes]);
+  }, [voucherCodes, forcedIds, isSelected]);
 
   useEffect(() => {
     loadCheckoutData();
@@ -96,8 +100,9 @@ const Checkout = () => {
     try {
       setSubmitting(true);
       setSubmitError('');
-      // Totals and items are computed by the backend from the cart; the client only sends delivery details.
+      // Totals are computed by the backend from the ticked cart lines; the client sends which ones and the delivery details.
       const invoice = await invoiceApi.createInvoice({
+        cartItemIds: cartItems.map((item) => item.cartItemId),
         addressId: deliveryAddress.addressId,
         paymentMethod: restToPay > 0 ? paymentMethod : 'wallet',
         walletAmount: walletPart > 0 ? walletPart : null,
@@ -106,7 +111,7 @@ const Checkout = () => {
       });
       setOrderData(invoice);
       toast.success(`Đặt hàng thành công ${invoice.invoiceCode}`);
-      refreshCart(); // the backend empties the cart after creating the invoice
+      refreshCart(); // the ordered lines leave the cart, the others stay in it
     } catch (err) {
       setSubmitError(`Không thể tạo đơn hàng: ${err.message}`);
     } finally {
@@ -135,10 +140,10 @@ const Checkout = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
         <EmptyState
           icon={ShoppingBag}
-          title="Giỏ hàng đang trống"
-          description="Hãy thêm sản phẩm vào giỏ trước khi thanh toán."
-          actionText="Khám phá bộ sưu tập"
-          actionLink="/products"
+          title="Chưa có sản phẩm để thanh toán"
+          description="Hãy tích chọn sản phẩm muốn mua trong giỏ hàng trước khi thanh toán."
+          actionText="Về giỏ hàng"
+          actionLink="/cart"
         />
       </div>
     );

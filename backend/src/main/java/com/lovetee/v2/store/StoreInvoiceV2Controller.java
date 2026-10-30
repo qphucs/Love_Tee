@@ -96,7 +96,7 @@ public class StoreInvoiceV2Controller {
      * cancelling (note required) puts the stock and vouchers back, refunding is admin only. 409 when not allowed now.
      */
     @Operation(summary = "Đổi trạng thái hoá đơn",
-            description = "PATCH { status, note, carrierName, trackingCode, refundMethod, refundBankAccountId, refundTransferReference }; sai bước → 409, hoàn tiền chỉ admin (refundMethod wallet = hoàn vào Ví LoveTee, bank_transfer = chuyển khoản tới tài khoản đã xác minh của khách kèm mã giao dịch; phần khách trả bằng ví luôn về ví). v1: PUT …/{id}/status { invoiceStatus }")
+            description = "PATCH { status, note, carrierName (mã hoặc tên trong shippingCarriers; mã vận đơn tự sinh), refundMethod, refundBankAccountId, refundTransferReference }; sai bước → 409, hoàn tiền chỉ admin (refundMethod wallet = hoàn vào Ví LoveTee, bank_transfer = chuyển khoản tới tài khoản đã xác minh của khách kèm mã giao dịch; phần khách trả bằng ví luôn về ví). v1: PUT …/{id}/status { invoiceStatus }")
     @PatchMapping("/{invoiceId}")
     public AdminInvoiceDetailResponse changeStatus(@PathVariable Long invoiceId, @Valid @RequestBody InvoicePatch patch) {
         InvoiceStatusUpdateRequest request = new InvoiceStatusUpdateRequest();

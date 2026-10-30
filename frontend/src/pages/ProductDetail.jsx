@@ -13,12 +13,14 @@ import ErrorState from '../components/shared/ErrorState';
 import EmptyState from '../components/shared/EmptyState';
 import formatCurrency from '../utils/formatCurrency';
 import colorSwatch from '../utils/colorSwatch';
+import useColorCatalog from '../hooks/useColorCatalog';
 import pendingCartAction from '../utils/pendingCartAction';
 import { loginPathFor } from '../routes/routePaths';
 
 const GENDER_LABELS = { male: 'Nam', female: 'Nữ', unisex: 'Unisex' };
 
 const ProductDetail = () => {
+  useColorCatalog(); // swatches use the colour codes of "Size & màu sắc"
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -69,10 +71,11 @@ const ProductDetail = () => {
     async ({ variantId, quantity: amount, buyNow }) => {
       setAdding(true);
       try {
-        await cartApi.addToCart({ variantId, quantity: amount });
+        const line = await cartApi.addToCart({ variantId, quantity: amount });
         await refreshCart();
         if (buyNow) {
-          navigate('/checkout');
+          // only this line is ordered, whatever else is ticked in the cart
+          navigate('/checkout', { state: { cartItemIds: [line.cartItemId] } });
           return;
         }
         toast.success(`Đã thêm ${amount} sản phẩm vào giỏ hàng`);

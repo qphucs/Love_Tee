@@ -1,7 +1,8 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Trash2, Ticket, ChevronRight, Truck, ShoppingBag, AlertCircle, X } from 'lucide-react';
 import { QuantityStepper } from '../components/ui/NumberInput';
+import Checkbox from '../components/ui/Checkbox';
 import useConfirm from '../hooks/useConfirm';
 import useToast from '../hooks/useToast';
 import { cartApi } from '../services/cartApi';
@@ -11,10 +12,12 @@ import VoucherPickerModal from '../components/shared/VoucherPickerModal';
 import { formatCurrency } from '../utils/formatCurrency';
 import Loading from '../components/shared/Loading';
 import EmptyState from '../components/shared/EmptyState';
+import CartSuggestions from '../components/shared/CartSuggestions';
+import CartItemEditModal from '../components/shared/CartItemEditModal';
 import useCart from '../hooks/useCart';
 
 const Cart = () => {
-  const { refreshCart } = useCart();
+  const { refreshCart, isSelected, toggleItem, setItemsSelected } = useCart();
   const [items, setItems] = useState([]);
   const [quantitySync, setQuantitySync] = useState(0); // bumped when a quantity change fails: the steppers show the saved value again
   const confirm = useConfirm();
@@ -23,9 +26,19 @@ const Cart = () => {
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState(null);
   const [error, setError] = useState(null);
-  // a discontinued product, or more than what can still be ordered (stock minus pending online orders), blocks the
-  // checkout until it is removed or reduced
-  const unavailableCount = items.filter((item) => item.available === false).length;
+  // a discontinued product, or more than what can still be ordered (stock minus pending online orders), cannot be
+  // ticked: it stays in the cart until it is removed or reduced, and does not block the other lines
+  const selectableItems = items.filter((item) => item.available !== false);
+  const unavailableCount = items.length - selectableItems.length;
+  // only the ticked lines are priced and ordered; the others stay in the cart
+  const selectedItems = items.filter(isSelected);
+  const selectedIds = selectedItems.map((item) => item.cartItemId);
+  const selectedKey = selectedIds.join(',');
+  const allSelected = selectableItems.length > 0 && selectedItems.length === selectableItems.length;
+  const someSelected = selectedItems.length > 0 && !allSelected;
+  const appliedCodesRef = useRef([]);
+  const [editing, setEditing] = useState(null); // cart line whose colour / size / quantity are being changed
+  const [priceVersion, setPriceVersion] = useState(0); // bumped when a line changed without changing the ticks
 
   // Voucher and summary states
   const [voucherInput, setVoucherInput] = useState('');
@@ -37,15 +50,25 @@ const Cart = () => {
   const [shipping, setShipping] = useState(30000);
   const [grandTotal, setGrandTotal] = useState(0);
 
-  // Totals always come from the backend preview (same rules as checkout).
-  const refreshPreview = useCallback(async (vouchers = []) => {
+  // Totals always come from the backend preview (same rules as checkout), for the ticked lines only.
+  const refreshPreview = useCallback(async (vouchers = [], cartItemIds = []) => {
+    if (cartItemIds.length === 0) {
+      setSubtotal(0);
+      setDiscount(0);
+      setShipping(0);
+      setGrandTotal(0);
+      setAppliedVouchers([]);
+      appliedCodesRef.current = [];
+      return null;
+    }
     try {
-      const preview = await cartApi.previewCheckout({ voucherCodes: vouchers });
+      const preview = await cartApi.previewCheckout({ voucherCodes: vouchers, cartItemIds });
       setSubtotal(Number(preview?.subtotalAmount) || 0);
       setDiscount(Number(preview?.discountAmount) || 0);
       setShipping(Number(preview?.shippingFee) || 0);
       setGrandTotal(Number(preview?.grandTotal) || 0);
       setAppliedVouchers(preview?.appliedVouchers || []);
+      appliedCodesRef.current = (preview?.appliedVouchers || []).map((voucher) => voucher.code);
       return preview;
     } catch (err) {
       toast.error(`Không tính được tổng tiền: ${err.message}`);
@@ -59,20 +82,35 @@ const Cart = () => {
       setError(null);
       const data = await cartApi.getCart();
       setItems(data?.items || []);
-      setSubtotal(Number(data?.subtotalAmount) || 0);
-      if (data?.items?.length && !data?.hasUnavailableItems) {
-        await refreshPreview([]);
-      }
     } catch (err) {
       setError(err?.message || 'Không thể tải giỏ hàng. Vui lòng thử lại sau.');
     } finally {
       setLoading(false);
     }
-  }, [refreshPreview]);
+  }, []);
 
   useEffect(() => {
     fetchCart();
   }, [fetchCart]);
+
+  /** A product was added from the suggestions below: reload the lines without the page spinner. */
+  const reloadItems = useCallback(async () => {
+    try {
+      const data = await cartApi.getCart();
+      setItems(data?.items || []);
+      setPriceVersion((version) => version + 1);
+    } catch {
+      // the next visit loads the cart again
+    }
+    refreshCart();
+  }, [refreshCart]);
+  const cartProductNames = items.map((item) => item.productName).filter(Boolean);
+
+  // Price the ticked lines when the cart is loaded and each time the ticks change (the applied vouchers are kept).
+  useEffect(() => {
+    if (loading || error) return;
+    refreshPreview(appliedCodesRef.current, selectedKey ? selectedKey.split(',').map(Number) : []);
+  }, [loading, error, selectedKey, priceVersion, refreshPreview]);
 
   /** One request per settled quantity (the stepper waits 400 ms after the last key or click, or the blur). */
   const handleUpdateQuantity = async (cartItemId, newQty) => {
@@ -81,7 +119,7 @@ const Cart = () => {
       setUpdatingId(cartItemId);
       const updatedItem = await cartApi.updateCartItem(cartItemId, newQty);
       setItems((current) => current.map((item) => (item.cartItemId === cartItemId ? updatedItem : item)));
-      await refreshPreview(appliedVouchers.map((v) => v.code));
+      await refreshPreview(appliedVouchers.map((v) => v.code), selectedIds);
       refreshCart();
     } catch {
       // apiClient showed the reason (e.g. not enough stock); the stepper goes back to the saved quantity
@@ -101,11 +139,8 @@ const Cart = () => {
     });
     if (!ok) return;
     const remaining = items.filter((current) => current.cartItemId !== item.cartItemId);
-    setItems(remaining);
+    setItems(remaining); // a removed ticked line changes the ticks, which prices the cart again
     toast.success(`Đã xoá ${item.productName} khỏi giỏ hàng`);
-    if (remaining.length && remaining.every((current) => current.available !== false)) {
-      await refreshPreview(appliedVouchers.map((v) => v.code));
-    }
     refreshCart();
   };
 
@@ -124,6 +159,7 @@ const Cart = () => {
     setDiscount(0);
     setGrandTotal(0);
     setAppliedVouchers([]);
+    appliedCodesRef.current = [];
     toast.success('Đã xoá toàn bộ giỏ hàng');
     refreshCart();
   };
@@ -144,7 +180,7 @@ const Cart = () => {
         setVoucherMessage(check.message);
         return;
       }
-      const preview = await refreshPreview([...appliedVouchers.map((voucher) => voucher.code), code]);
+      const preview = await refreshPreview([...appliedVouchers.map((voucher) => voucher.code), code], selectedIds);
       const rejected = preview?.rejectedVouchers?.find((voucher) => voucher.code === code);
       if (rejected) {
         setVoucherMessage(rejected.message);
@@ -173,7 +209,7 @@ const Cart = () => {
     setApplying(true);
     setVoucherMessage('');
     try {
-      const preview = await refreshPreview(codes);
+      const preview = await refreshPreview(codes, selectedIds);
       const rejected = preview?.rejectedVouchers?.find((item) => picked.some((voucher) => voucher.code === item.code));
       if (rejected) {
         setVoucherMessage(`${rejected.code}: ${rejected.message}`);
@@ -193,7 +229,7 @@ const Cart = () => {
 
   const removeVoucher = async (code) => {
     setVoucherMessage('');
-    await refreshPreview(appliedVouchers.map((voucher) => voucher.code).filter((item) => item !== code));
+    await refreshPreview(appliedVouchers.map((voucher) => voucher.code).filter((item) => item !== code), selectedIds);
   };
 
   if (loading) {
@@ -231,6 +267,7 @@ const Cart = () => {
           actionText="Khám phá bộ sưu tập"
           actionLink="/products"
         />
+        <CartSuggestions excludeNames={cartProductNames} onAdded={reloadItems} />
       </div>
     );
   }
@@ -297,9 +334,15 @@ const Cart = () => {
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
             <div className="p-6">
               <div className="flex items-center justify-between border-b border-gray-100 pb-4 mb-4">
-                <span className="font-semibold text-gray-900">
-                  Sản phẩm trong giỏ ({items.length})
-                </span>
+                <div className="flex items-center gap-3">
+                  <Checkbox checked={allSelected} indeterminate={someSelected} disabled={selectableItems.length === 0}
+                    onChange={(event) => setItemsSelected(selectableItems.map((item) => item.cartItemId), event.target.checked)}
+                    aria-label="Chọn tất cả sản phẩm"
+                    label={`Chọn tất cả (${selectableItems.length})`} />
+                  <span className="text-sm text-gray-500">
+                    Đã chọn {selectedItems.length}/{items.length} sản phẩm
+                  </span>
+                </div>
                 <button
                   onClick={handleClearCart}
                   className="text-sm text-gray-500 hover:text-red-500 transition-colors"
@@ -321,18 +364,33 @@ const Cart = () => {
                         updatingId === item.cartItemId || item.available === false ? 'opacity-60' : 'opacity-100'
                       }`}
                     >
-                      <div className="w-24 h-28 bg-gray-50 rounded-xl overflow-hidden flex-shrink-0 border border-gray-100">
+                      <div className="flex items-center">
+                        <Checkbox checked={isSelected(item)} disabled={item.available === false}
+                          onChange={() => toggleItem(item.cartItemId)}
+                          aria-label={`Chọn ${item.productName || 'sản phẩm'} để thanh toán`} />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setEditing(item)}
+                        disabled={!item.productId}
+                        title={item.productId ? 'Xem chi tiết, đổi màu / size / số lượng' : undefined}
+                        aria-label={`Xem chi tiết ${item.productName || 'sản phẩm'}`}
+                        className="w-24 h-28 bg-gray-50 rounded-xl overflow-hidden flex-shrink-0 border border-gray-100 enabled:cursor-pointer enabled:hover:border-pink-300 transition-colors"
+                      >
                         <img
                           src={displayImage}
-                          alt={item.productName}
+                          alt=""
                           className="w-full h-full object-cover"
                         />
-                      </div>
+                      </button>
                       <div className="flex-1 flex flex-col justify-between">
                         <div>
                           <div className="flex justify-between items-start gap-2 mb-1">
-                            <h3 className="font-semibold text-gray-900 hover:text-pink-600 transition">
-                              {item.productName || 'Sản phẩm áo thun LoveTee'}
+                            <h3 className="font-semibold text-gray-900">
+                              <button type="button" onClick={() => setEditing(item)} disabled={!item.productId}
+                                className="text-left enabled:cursor-pointer enabled:hover:text-pink-600 transition">
+                                {item.productName || 'Sản phẩm áo thun LoveTee'}
+                              </button>
                               {item.available === false && (
                                 <span className="ml-2 align-middle text-xs font-medium bg-red-50 text-red-600 border border-red-200 px-2 py-0.5 rounded-md">
                                   {item.unavailableReason || 'Sản phẩm đã ngừng bán'}
@@ -390,7 +448,8 @@ const Cart = () => {
         {/* Order Summary */}
         <div className="w-full lg:w-[380px]">
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sticky top-24">
-            <h3 className="text-lg font-bold text-gray-900 mb-6">Tóm tắt đơn hàng</h3>
+            <h3 className="text-lg font-bold text-gray-900 mb-1">Tóm tắt đơn hàng</h3>
+            <p className="text-xs text-gray-500 mb-6">Đã chọn {selectedItems.length} sản phẩm; sản phẩm không chọn vẫn ở lại giỏ hàng.</p>
 
             {/* Voucher Box */}
             <form onSubmit={handleApplyVoucher} className="mb-6">
@@ -398,7 +457,8 @@ const Cart = () => {
                 <span className="text-gray-600 font-medium flex items-center gap-2 text-sm">
                   <Ticket className="w-4 h-4 text-pink-600" /> Mã khuyến mãi
                 </span>
-                <button type="button" onClick={() => setPickerOpen(true)} className="text-xs font-semibold text-pink-600 hover:underline">
+                <button type="button" onClick={() => setPickerOpen(true)} disabled={selectedItems.length === 0}
+                  className="text-xs font-semibold text-pink-600 hover:underline disabled:opacity-40 disabled:no-underline">
                   Chọn voucher
                 </button>
               </div>
@@ -467,32 +527,37 @@ const Cart = () => {
               </div>
             </div>
 
-            {unavailableCount > 0 ? (
-              <div className="space-y-2">
-                <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl p-3 flex gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                  Giỏ hàng có {unavailableCount} sản phẩm không đặt được (ngừng bán, hết hàng hoặc vượt số lượng còn lại). Vui lòng xoá hoặc giảm số lượng trước khi thanh toán.
-                </p>
-                <button type="button" disabled className="w-full py-4 bg-gray-300 text-white font-semibold rounded-2xl flex items-center justify-center gap-2 text-lg cursor-not-allowed">
-                  Tiến hành đặt hàng <ChevronRight className="w-5 h-5" />
-                </button>
-              </div>
+            {unavailableCount > 0 && (
+              <p className="mb-3 text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-3 flex gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                {unavailableCount} sản phẩm không đặt được (ngừng bán, hết hàng hoặc vượt số lượng còn lại) nên không chọn được. Hãy xoá hoặc giảm số lượng nếu muốn mua.
+              </p>
+            )}
+            {selectedItems.length === 0 ? (
+              <button type="button" disabled className="w-full py-4 bg-gray-300 text-white font-semibold rounded-2xl flex items-center justify-center gap-2 text-lg cursor-not-allowed">
+                Chọn sản phẩm để đặt hàng
+              </button>
             ) : (
               <Link
                 to="/checkout"
                 state={{ voucherCodes: appliedVouchers.map((voucher) => voucher.code) }}
                 className="w-full py-4 bg-pink-600 hover:bg-pink-700 text-white font-semibold rounded-2xl shadow-md shadow-pink-200 transition flex items-center justify-center gap-2 text-lg"
               >
-                Tiến hành đặt hàng <ChevronRight className="w-5 h-5" />
+                Đặt hàng ({selectedItems.length}) <ChevronRight className="w-5 h-5" />
               </Link>
             )}
           </div>
         </div>
       </div>
 
+      <CartSuggestions excludeNames={cartProductNames} onAdded={reloadItems} />
+
+      <CartItemEditModal item={editing} open={Boolean(editing)} onClose={() => setEditing(null)} onSaved={reloadItems} />
+
       <VoucherPickerModal
         open={pickerOpen}
         reloadKey={`${subtotal}-${shipping}`}
+        cartItemIds={selectedIds}
         appliedCodes={appliedVouchers.map((voucher) => voucher.code)}
         busy={applying}
         onPick={applyPicked}

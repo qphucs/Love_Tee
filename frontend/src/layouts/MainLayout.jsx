@@ -6,7 +6,6 @@ import Footer from './Footer';
 import desktop from '../services/desktop';
 import toast from '../components/feedback/toastStore';
 import UnsavedChangesGuard from '../components/feedback/UnsavedChangesGuard';
-import QuickCartDrawer from '../components/shared/QuickCartDrawer';
 
 const MainLayout = () => {
   const location = useLocation();
@@ -45,15 +44,13 @@ const MainLayout = () => {
   }
 
   return (
-    <div className="min-h-screen flex flex-col font-sans bg-warm-50/40 w-full overflow-x-hidden">
+    <div className="min-h-screen flex flex-col font-sans bg-warm-50/40 w-full overflow-x-clip">
       <UnsavedChangesGuard />
       <Header />
       <main className="flex-grow w-full">
         <Outlet />
       </main>
       <Footer />
-      {/* Slide-over mini-cart drawer */}
-      <QuickCartDrawer />
     </div>
   );
 };

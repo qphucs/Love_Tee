@@ -122,9 +122,13 @@ const PROMO_COUPONS = [
   },
 ];
 
+/** Featured grid is 2 / 3 / 5 columns (base / md / xl): fewer products are shown on narrower screens so it is always one row. */
+const FEATURED_COUNT = 5;
+const FEATURED_ROW_CLASSES = ['', '', 'hidden md:block', 'hidden xl:block', 'hidden xl:block'];
+
 const Home = () => {
-  const { user, isAuthenticated, canShop } = useAuth();
-  const { openDrawer, refreshCart } = useCart();
+  const { user, isAuthenticated } = useAuth();
+  const { refreshCart } = useCart();
   const toast = useToast();
   const navigate = useNavigate();
 
@@ -151,11 +155,11 @@ const Home = () => {
       .catch(() => setCategories([]));
   }, []);
 
-  // Featured products of the picked category pill (10 = two rows of five)
+  // Featured products of the picked category pill: one row only (5 = the widest row, see FEATURED_ROW_CLASSES)
   useEffect(() => {
     let cancelled = false;
     setLoadingProducts(true);
-    getProducts({ size: 10, sort: 'createdAt,desc', categoryId: activeCategory === 'all' ? undefined : activeCategory })
+    getProducts({ size: FEATURED_COUNT, sort: 'createdAt,desc', categoryId: activeCategory === 'all' ? undefined : activeCategory })
       .then((data) => { if (!cancelled) { setFeaturedProducts(data?.items || []); setProductError(''); } })
       .catch((err) => { if (!cancelled) setProductError(err.message); })
       .finally(() => { if (!cancelled) setLoadingProducts(false); });
@@ -186,14 +190,13 @@ const Home = () => {
       await cartApi.addToCart({ variantId: variant.variantId, quantity: 1 });
       toast.success(`Đã thêm "${product.productName}" vào giỏ hàng`);
       refreshCart();
-      openDrawer();
     } catch (err) {
       toast.error(`Không thể thêm vào giỏ: ${err.message}`);
     }
   };
 
   return (
-    <div className="w-full overflow-x-hidden font-sans pb-24">
+    <div className="w-full overflow-x-hidden font-sans">
       {/* 1. Hero banner: copy on the left, photo filling the right half */}
       <section className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-10 pt-4">
         <div className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-primary-50 via-warm-50 to-primary-100/70 border border-warm-200 min-h-[420px] lg:min-h-[470px]">
@@ -354,8 +357,8 @@ const Home = () => {
           </div>
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
-            {featuredProducts.map((product) => (
-              <div key={product.productId} className="relative group">
+            {featuredProducts.slice(0, FEATURED_COUNT).map((product, index) => (
+              <div key={product.productId} className={`relative group ${FEATURED_ROW_CLASSES[index] || ''}`}>
                 <ProductCard product={product} />
                 <button type="button" onClick={() => handleQuickAddToCart(product)}
                   className="mt-2 w-full py-2 rounded-full bg-primary-50 hover:bg-primary-600 hover:text-white text-primary-700 text-xs font-bold transition-colors flex items-center justify-center gap-1.5 border border-primary-100">
@@ -530,22 +533,6 @@ const Home = () => {
           </div>
         </div>
       </section>
-
-      {/* Floating Quick Cart Drawer Button */}
-      {(!isAuthenticated || canShop) && (
-        <button
-          type="button"
-          onClick={openDrawer}
-          className="fixed bottom-6 right-6 z-40 bg-gradient-to-r from-primary-600 to-rose-500 text-white p-4 rounded-full shadow-2xl hover:scale-105 active:scale-95 transition-all flex items-center gap-2.5 group border-2 border-white"
-          title="Mở giỏ hàng nhanh"
-          aria-label="Mở giỏ hàng nhanh"
-        >
-          <div className="relative">
-            <ShoppingBag className="w-6 h-6" />
-          </div>
-          <span className="text-xs font-bold pr-1 hidden sm:inline">Giỏ hàng</span>
-        </button>
-      )}
     </div>
   );
 };

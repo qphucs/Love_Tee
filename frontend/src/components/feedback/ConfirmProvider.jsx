@@ -5,6 +5,9 @@ import toast from './toastStore';
 
 const FOCUSABLE = 'button:not([disabled]), textarea:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
 
+/** Value of the "Lý do khác" choice (never sent: the text typed in the box is). */
+const OTHER = '__other__';
+
 const TONES = {
   danger: { icon: OctagonAlert, iconBox: 'bg-red-50 text-red-600', button: 'bg-red-600 hover:bg-red-700' },
   warning: { icon: AlertTriangle, iconBox: 'bg-amber-50 text-amber-600', button: 'bg-amber-600 hover:bg-amber-700' },
@@ -15,6 +18,8 @@ const TONES = {
  * The confirmation box of the app (instead of the browser's native confirm dialog). Escape or a click outside = cancel; with tone "danger" the
  * focus starts on "Huỷ" so Enter does not confirm by accident. onConfirm runs inside the box: spinner, buttons locked,
  * the box stays open with the error if it fails.
+ * input: { label, required, requiredMessage, placeholder, maxLength, defaultValue } is a text box; with choices (list of
+ * texts) the person ticks one of them and "Lý do khác" (otherLabel) shows the text box; chooseMessage is shown when none is ticked.
  */
 const ConfirmBox = ({ request, onClose }) => {
   const { title, message, details, confirmText = 'Xác nhận', cancelText = 'Huỷ', tone = 'default', input, blocked } = request;
@@ -27,6 +32,9 @@ const ConfirmBox = ({ request, onClose }) => {
   const confirmRef = useRef(null);
   const inputRef = useRef(null);
   const [value, setValue] = useState(input?.defaultValue || '');
+  const choices = input?.choices;
+  const [choice, setChoice] = useState('');
+  const radioName = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const busyRef = useRef(false);
@@ -37,10 +45,15 @@ const ConfirmBox = ({ request, onClose }) => {
 
   const submit = async () => {
     if (busyRef.current || blocked) return;
-    const text = value.trim();
+    // with choices the answer is the ticked reason, or the text typed after "Lý do khác"
+    const text = choices ? (choice === OTHER ? value.trim() : choice) : value.trim();
     if (input?.required && !text) {
-      setError(input.requiredMessage || `Vui lòng nhập ${String(input.label || 'nội dung').toLowerCase()}`);
-      inputRef.current?.focus();
+      if (choices && !choice) {
+        setError(input.chooseMessage || 'Vui lòng chọn một lý do');
+      } else {
+        setError(input.requiredMessage || `Vui lòng nhập ${String(input.label || 'nội dung').toLowerCase()}`);
+        inputRef.current?.focus();
+      }
       return;
     }
     if (request.onConfirm) {
@@ -109,7 +122,27 @@ const ConfirmBox = ({ request, onClose }) => {
               )}
             </div>
             {blocked && <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3">{blocked}</p>}
-            {input && !blocked && (
+            {input && !blocked && choices && (
+              <fieldset className="text-sm" disabled={busy}>
+                <legend className="font-medium text-gray-700 mb-1.5">{input.label}{input.required && ' *'}</legend>
+                <div className="space-y-1.5">
+                  {[...choices.map((text) => ({ key: text, text })), { key: OTHER, text: input.otherLabel || 'Lý do khác' }].map((option, index) => (
+                    <label key={option.key} className={`flex items-center gap-2.5 px-3 py-2 border cursor-pointer transition-colors ${choice === option.key
+                      ? 'border-red-300 bg-red-50 text-gray-900' : 'border-gray-200 hover:bg-gray-50 text-gray-700'}`}>
+                      <input ref={index === 0 ? inputRef : undefined} type="radio" name={radioName} value={option.key} checked={choice === option.key}
+                        onChange={() => { setChoice(option.key); setError(''); }} className="accent-red-600" />
+                      {option.text}
+                    </label>
+                  ))}
+                </div>
+                {choice === OTHER && (
+                  <textarea autoFocus value={value} rows={3} maxLength={input.maxLength || 500} placeholder={input.placeholder || 'Nhập lý do của bạn'}
+                    aria-label={input.otherLabel || 'Lý do khác'} onChange={(event) => { setValue(event.target.value); setError(''); }}
+                    className="mt-2 w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-200" />
+                )}
+              </fieldset>
+            )}
+            {input && !blocked && !choices && (
               <label className="block text-sm">
                 <span className="font-medium text-gray-700">{input.label}{input.required && ' *'}</span>
                 <textarea ref={inputRef} value={value} rows={3} maxLength={input.maxLength || 500} placeholder={input.placeholder}

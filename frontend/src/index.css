@@ -289,3 +289,20 @@ button:is([class*="border-gray-"], [class*="border-warm-"], [class*="border-neut
 button.bg-white:is([class*="border-gray-"], [class*="border-warm-"], [class*="border-neutral-"]):not([class*="border-primary-"]) {
   background-color: var(--color-warm-100);
 }
+
+/* Giao diện vuông góc: không bo góc ở bất kỳ đâu (nút, thẻ, ô nhập, hộp thoại, ảnh, nhãn...).
+   Một quy tắc chung thay cho hàng trăm lớp rounded-*; chỉ giữ tròn cho vòng xoay "đang tải" và ô chọn tròn (radio).
+   Muốn bo lại một khối: thêm lớp .keep-round cho nó.
+   Nằm trong @layer base (đứng trước utilities): với !important lớp đứng trước thắng, nên cả !rounded-full cũng bị bỏ. */
+@layer base {
+  *,
+  *::before,
+  *::after {
+    border-radius: 0 !important;
+  }
+  .animate-spin,
+  input[type="radio"],
+  .keep-round {
+    border-radius: 9999px !important;
+  }
+}

@@ -53,7 +53,7 @@ public class CartV2Controller {
     }
 
     @Operation(summary = "Đổi số lượng một dòng giỏ hàng",
-            description = "PATCH { quantity }; PUT → 405. v1: PUT /cart/items/{id}")
+            description = "PATCH { quantity, variantId? }: variantId = màu / size khác của cùng sản phẩm (trùng một dòng đã có thì gộp). PUT → 405. v1: PUT /cart/items/{id}")
     @PatchMapping("/cart/items/{cartItemId}")
     public CartItemResponse updateItem(@PathVariable Long cartItemId, @Valid @RequestBody UpdateCartItemRequest request) {
         return cartService.updateItem(securityUtils.getCurrentCustomerId(), cartItemId, request);
@@ -88,7 +88,7 @@ public class CartV2Controller {
     @Operation(summary = "Voucher dùng được cho giỏ hiện tại",
             description = "Mảng. v1: GET /checkout/vouchers")
     @GetMapping("/checkout/vouchers")
-    public List<AvailableVoucherResponse> checkoutVouchers() {
-        return checkoutService.voucherOptions(securityUtils.getCurrentCustomerId());
+    public List<AvailableVoucherResponse> checkoutVouchers(@RequestParam(required = false) List<Long> cartItemIds) {
+        return checkoutService.voucherOptions(securityUtils.getCurrentCustomerId(), cartItemIds);
     }
 }

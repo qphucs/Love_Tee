@@ -5,6 +5,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
+
 @Repository
 public interface ProductVariantRepository extends JpaRepository<ProductVariant, Long> {
 
@@ -15,6 +17,26 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
     boolean existsByBarcode(String barcode);
 
     boolean existsByBarcodeAndVariantIdNot(String barcode, Long variantId);
+
+    /** (size text in lower case, number of active variants of products on sale that use it). */
+    @Query(value = """
+            SELECT LOWER(LTRIM(RTRIM(v.size))), COUNT(*)
+            FROM product_variants v
+            JOIN products p ON p.product_id = v.product_id
+            WHERE v.is_active = 1 AND p.deleted_at IS NULL
+            GROUP BY LOWER(LTRIM(RTRIM(v.size)))
+            """, nativeQuery = true)
+    List<Object[]> countActiveBySize();
+
+    /** (colour text in lower case, number of active variants of products on sale that use it). */
+    @Query(value = """
+            SELECT LOWER(LTRIM(RTRIM(v.color))), COUNT(*)
+            FROM product_variants v
+            JOIN products p ON p.product_id = v.product_id
+            WHERE v.is_active = 1 AND p.deleted_at IS NULL
+            GROUP BY LOWER(LTRIM(RTRIM(v.color)))
+            """, nativeQuery = true)
+    List<Object[]> countActiveByColor();
 
     /** Active variants of non-deleted products with no stock on hand. */
     @Query(value = """

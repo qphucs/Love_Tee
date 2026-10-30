@@ -12,6 +12,7 @@ import MoneyText from '../components/shared/MoneyText';
 import InvoiceTimeline from '../components/shared/InvoiceTimeline';
 import { INVOICE_STATUS, PAYMENT_STATUS } from '../utils/invoiceStatus';
 import { formatDateTime } from '../utils/formatDate';
+import { CUSTOMER_CANCEL_REASONS } from '../utils/cancelReasons';
 
 const PAYMENT_METHOD = { cod: 'Khi nhận hàng (COD)', bank_transfer: 'Chuyển khoản', cash: 'Tiền mặt tại quầy', card_pos: 'Quẹt thẻ', vnpay: 'VNPay', momo: 'MoMo' };
 
@@ -46,7 +47,8 @@ const InvoiceDetail = () => {
     const ok = await confirm({
       title: `Huỷ đơn hàng ${invoice.invoiceCode}?`,
       message: 'Đơn đã huỷ không khôi phục được. Voucher còn hạn sẽ được trả lại.',
-      input: { label: 'Lý do huỷ', required: true, requiredMessage: 'Vui lòng nhập lý do huỷ đơn', placeholder: 'VD: Đặt nhầm size' },
+      input: { label: 'Lý do huỷ', required: true, choices: CUSTOMER_CANCEL_REASONS, otherLabel: 'Lý do khác',
+        chooseMessage: 'Vui lòng chọn lý do huỷ đơn', requiredMessage: 'Vui lòng nhập lý do huỷ đơn' },
       confirmText: 'Huỷ đơn',
       cancelText: 'Không huỷ',
       tone: 'danger',

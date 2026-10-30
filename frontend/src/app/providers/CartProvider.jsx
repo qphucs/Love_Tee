@@ -3,24 +3,55 @@ import { CartContext } from './cartContext';
 import cartApi from '../../services/cartApi';
 import useAuth from '../../hooks/useAuth';
 
-/** Keeps the header cart badge in sync and manages quick cart drawer visibility. Only customers have a cart. */
+const UNSELECTED_KEY = 'lovetee_cart_unselected';
+
+/** Cart lines the customer un-ticked (kept per browser tab): new lines are ticked by default. */
+const readUnselected = () => {
+  try {
+    const ids = JSON.parse(sessionStorage.getItem(UNSELECTED_KEY));
+    return new Set(Array.isArray(ids) ? ids : []);
+  } catch {
+    return new Set();
+  }
+};
+
+/**
+ * Keeps the header cart badge in sync and which cart lines are ticked for checkout.
+ * Only customers have a cart. Lines that cannot be bought (available === false) are never ticked; the lines that are
+ * not ticked stay in the cart when the order is placed.
+ */
 export function CartProvider({ children }) {
   const { canShop } = useAuth();
   const [itemCount, setItemCount] = useState(0);
-  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [unselected, setUnselected] = useState(readUnselected);
 
-  const openDrawer = useCallback(() => {
-    if (canShop) {
-      setIsDrawerOpen(true);
-    }
-  }, [canShop]);
+  const updateUnselected = useCallback((change) => {
+    setUnselected((current) => {
+      const next = change(new Set(current));
+      try {
+        sessionStorage.setItem(UNSELECTED_KEY, JSON.stringify([...next]));
+      } catch {
+        // storage unavailable: the choice lasts until the page is reloaded
+      }
+      return next;
+    });
+  }, []);
 
-  const closeDrawer = useCallback(() => setIsDrawerOpen(false), []);
-  const toggleDrawer = useCallback(() => {
-    if (canShop) {
-      setIsDrawerOpen((prev) => !prev);
-    }
-  }, [canShop]);
+  /** Ticks / un-ticks one cart line. */
+  const toggleItem = useCallback((cartItemId) => updateUnselected((set) => {
+    if (set.has(cartItemId)) set.delete(cartItemId);
+    else set.add(cartItemId);
+    return set;
+  }), [updateUnselected]);
+
+  /** Ticks (selected = true) or un-ticks all the given cart line ids ("chọn tất cả"). */
+  const setItemsSelected = useCallback((cartItemIds, selected) => updateUnselected((set) => {
+    cartItemIds.forEach((id) => (selected ? set.delete(id) : set.add(id)));
+    return set;
+  }), [updateUnselected]);
+
+  /** A cart line (item of GET /cart) is ticked for checkout. */
+  const isSelected = useCallback((item) => item.available !== false && !unselected.has(item.cartItemId), [unselected]);
 
   const refreshCart = useCallback(async () => {
     if (!canShop) {
@@ -44,12 +75,11 @@ export function CartProvider({ children }) {
     () => ({
       itemCount,
       refreshCart,
-      isDrawerOpen,
-      openDrawer,
-      closeDrawer,
-      toggleDrawer,
+      isSelected,
+      toggleItem,
+      setItemsSelected,
     }),
-    [itemCount, refreshCart, isDrawerOpen, openDrawer, closeDrawer, toggleDrawer]
+    [itemCount, refreshCart, isSelected, toggleItem, setItemsSelected]
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

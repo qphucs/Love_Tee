@@ -64,6 +64,11 @@
 --   custom_inquiry_accepted / custom_inquiry_cancelled + ref type custom_inquiry. The former custom flow is kept for
 --   the old data. Upgrade a v8 database with database/migrations/009_custom_inquiry.sql.
 --
+-- v10 (size and colour lists, "Size & màu sắc" of Quản lý sản phẩm):
+--   product_sizes and product_colors (with the #RRGGBB code of each colour), filled with the usual sizes and colours.
+--   Variants still store the size and colour as text; the lists decide what the admin can choose. Upgrade a v9
+--   database with database/migrations/010_size_color_catalog.sql.
+--
 -- Note:
 --   This script creates a review database to avoid overwriting old work.
 --   After final approval, you can rename CouplesClothingDB_Reviewed
@@ -1225,6 +1230,43 @@ CREATE TABLE custom_inquiry_images (
     CONSTRAINT CK_custom_inquiry_images_size CHECK (file_size > 0)
 );
 CREATE INDEX IX_custom_inquiry_images_inquiry ON custom_inquiry_images(inquiry_id, display_order);
+
+
+-- v10: the sizes and colours the admin can choose for a product ("Size & màu sắc" of Quản lý sản phẩm). Variants keep the
+-- size and colour as text (the SKU is built from it); these lists decide what can be chosen. Never deleted: is_active = 0
+-- hides an entry from the product form while the variants that use it keep it.
+CREATE TABLE product_sizes (
+    size_id INT IDENTITY(1,1) CONSTRAINT PK_product_sizes PRIMARY KEY,
+    size_name VARCHAR(10) NOT NULL,
+    display_order INT NOT NULL CONSTRAINT DF_product_sizes_display_order DEFAULT 0,
+    is_active BIT NOT NULL CONSTRAINT DF_product_sizes_is_active DEFAULT 1,
+    created_at DATETIME2(0) NOT NULL CONSTRAINT DF_product_sizes_created_at DEFAULT SYSDATETIME(),
+    updated_at DATETIME2(0) NOT NULL CONSTRAINT DF_product_sizes_updated_at DEFAULT SYSDATETIME(),
+    CONSTRAINT CK_product_sizes_name CHECK (LEN(LTRIM(RTRIM(size_name))) > 0),
+    CONSTRAINT CK_product_sizes_display_order CHECK (display_order >= 0)
+);
+CREATE UNIQUE INDEX UX_product_sizes_name ON product_sizes(size_name);
+
+CREATE TABLE product_colors (
+    color_id INT IDENTITY(1,1) CONSTRAINT PK_product_colors PRIMARY KEY,
+    color_name NVARCHAR(50) NOT NULL,
+    hex_code VARCHAR(7) NOT NULL,              -- #RRGGBB, the swatch shown in the shop
+    display_order INT NOT NULL CONSTRAINT DF_product_colors_display_order DEFAULT 0,
+    is_active BIT NOT NULL CONSTRAINT DF_product_colors_is_active DEFAULT 1,
+    created_at DATETIME2(0) NOT NULL CONSTRAINT DF_product_colors_created_at DEFAULT SYSDATETIME(),
+    updated_at DATETIME2(0) NOT NULL CONSTRAINT DF_product_colors_updated_at DEFAULT SYSDATETIME(),
+    CONSTRAINT CK_product_colors_name CHECK (LEN(LTRIM(RTRIM(color_name))) > 0),
+    CONSTRAINT CK_product_colors_hex CHECK (hex_code LIKE '#[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]'),
+    CONSTRAINT CK_product_colors_display_order CHECK (display_order >= 0)
+);
+CREATE UNIQUE INDEX UX_product_colors_name ON product_colors(color_name);
+
+INSERT INTO product_sizes (size_name, display_order)
+VALUES ('S', 1), ('M', 2), ('L', 3), ('XL', 4), ('XXL', 5), ('Free', 6);
+
+INSERT INTO product_colors (color_name, hex_code, display_order)
+VALUES (N'Trắng', '#FFFFFF', 1), (N'Đen', '#111827', 2), (N'Hồng', '#FBCFE8', 3), (N'Đỏ', '#E11D48', 4),
+       (N'Xanh', '#3B82F6', 5), (N'Vàng', '#FACC15', 6);
 
 -- =====================================================================
 -- IMPORTANT BUSINESS RULES FOR APPLICATION LAYER

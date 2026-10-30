@@ -15,10 +15,11 @@ public class InvoiceStatusUpdateRequest {
     @Size(max = 1000, message = "Ghi chú tối đa 1000 ký tự")
     private String note;
 
-    /** Required to move an online order to shipping. */
+    /** Required to move an online order to shipping: a carrier code or name (shippingCarriers of the invoice detail). */
     @Size(max = 100, message = "Đơn vị vận chuyển tối đa 100 ký tự")
     private String carrierName;
 
+    /** Ignored: the tracking code is generated when the order moves to shipping. Kept for older clients. */
     @Size(max = 100, message = "Mã vận đơn tối đa 100 ký tự")
     private String trackingCode;
 

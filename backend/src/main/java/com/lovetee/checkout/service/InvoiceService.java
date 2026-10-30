@@ -42,6 +42,7 @@ public class InvoiceService {
     private final InvoiceRepository invoiceRepository;
     private final InvoiceHistoryRepository invoiceHistoryRepository;
     private final CartItemRepository cartItemRepository;
+    private final CartService cartService;
     private final CheckoutService checkoutService;
     private final VoucherService voucherService;
     private final InvoiceCodeGenerator invoiceCodeGenerator;
@@ -69,8 +70,9 @@ public class InvoiceService {
         }
         validateDeliveryInfo(request.getRecipientName(), request.getReceiverPhone(),
                 request.getReceiverFullAddress(), request.getPaymentMethod());
-        List<CartItem> cartItems = cartItemRepository.findByCustomerIdOrderByUpdatedAtDesc(customerId);
-        if (cartItems == null || cartItems.isEmpty()) {
+        // only the ticked lines (request.cartItemIds; null = the whole cart) are ordered and leave the cart
+        List<CartItem> cartItems = cartService.selectItems(customerId, request.getCartItemIds());
+        if (cartItems.isEmpty()) {
             throw new BadRequestException("Giỏ hàng của bạn đang trống, không thể tạo đơn hàng");
         }
 
@@ -146,8 +148,8 @@ public class InvoiceService {
         recordVoucherUsage(customerId, saved, totals);
         invoiceStatusService.recordCreation(saved, null, "Tạo từ giỏ hàng");
 
-        // Clear user's cart after creating invoice
-        cartItemRepository.deleteByCustomerId(customerId);
+        // The ordered lines leave the cart; the lines that were not ticked stay in it
+        cartItemRepository.deleteAll(cartItems);
 
         return toCreateResponse(saved);
     }

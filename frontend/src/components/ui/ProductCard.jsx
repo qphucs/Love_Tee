@@ -4,9 +4,11 @@ import { ImageOff, Paintbrush } from 'lucide-react';
 import { motion } from 'framer-motion';
 import formatCurrency from '../../utils/formatCurrency';
 import colorSwatch from '../../utils/colorSwatch';
+import useColorCatalog from '../../hooks/useColorCatalog';
 
 /** Card for one item of GET /products (ProductSummaryResponse). Safe with missing fields. */
 const ProductCard = ({ product }) => {
+  useColorCatalog(); // swatches use the colour codes of "Size & màu sắc"
   if (!product) return null;
   const colors = product.colors || [];
   const sizes = product.sizes || [];

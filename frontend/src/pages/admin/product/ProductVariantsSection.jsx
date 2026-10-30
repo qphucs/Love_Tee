@@ -6,6 +6,7 @@ import formatCurrency from '../../../utils/formatCurrency';
 import StatusBadge from '../../../components/admin/StatusBadge';
 import Modal from '../../../components/ui/Modal';
 import NumberInput, { MoneyInput } from '../../../components/ui/NumberInput';
+import useAttributeOptions from '../../../hooks/useAttributeOptions';
 import useProductStatusChange from '../../../hooks/useProductStatusChange';
 import useToast from '../../../hooks/useToast';
 import useUnsavedChanges, { isDirty } from '../../../hooks/useUnsavedChanges';
@@ -32,6 +33,7 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
   const [formError, setFormError] = useState('');
   const toast = useToast();
   const changeStatus = useProductStatusChange();
+  const attributes = useAttributeOptions(); // sizes and colours to choose from ("Size & màu sắc")
   const { guardClose, release } = useUnsavedChanges(isDirty(editing?.form, editing?.initial));
   const closeForm = guardClose(() => setEditing(null));
 
@@ -212,12 +214,24 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
               <div className="grid grid-cols-2 gap-3">
                 <label className="block">
                   <span className="text-gray-700 font-medium">Size *</span>
-                  <input value={editing.form.size} maxLength={10} onChange={(e) => updateForm('size', e.target.value)} className={`${inputClass} mt-1`} placeholder="M" />
+                  <select value={editing.form.size} onChange={(e) => updateForm('size', e.target.value)} className={`${inputClass} mt-1`}>
+                    <option value="">-- Chọn size --</option>
+                    {attributes.activeSizes.map((size) => <option key={size.sizeId} value={size.name}>{size.name}</option>)}
+                  </select>
                 </label>
                 <label className="block">
                   <span className="text-gray-700 font-medium">Màu *</span>
-                  <input value={editing.form.color} maxLength={50} onChange={(e) => updateForm('color', e.target.value)} className={`${inputClass} mt-1`} placeholder="Trắng" />
+                  <select value={editing.form.color} onChange={(e) => updateForm('color', e.target.value)} className={`${inputClass} mt-1`}>
+                    <option value="">-- Chọn màu --</option>
+                    {attributes.activeColors.map((color) => <option key={color.colorId} value={color.name}>{color.name}</option>)}
+                  </select>
                 </label>
+                <p className="col-span-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
+                  Chưa có size hoặc màu cần dùng?
+                  <Link to="/admin/product-attributes" target="_blank" rel="noopener" className="font-medium text-primary-600 hover:underline">Thêm trong "Size & màu sắc"</Link>
+                  <button type="button" onClick={attributes.reload} disabled={attributes.loading}
+                    className="font-medium text-gray-600 hover:text-primary-600 disabled:opacity-50">Tải lại danh sách</button>
+                </p>
               </div>
             )}
             <div className="grid grid-cols-2 gap-3">

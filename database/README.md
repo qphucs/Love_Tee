@@ -29,7 +29,10 @@ Migrations (chay theo thu tu tren database da tao truoc do):
   so luong / size / mau / kieu / ngay can, mo ta, ghi chu, SDT + Zalo, trang thai cho xac nhan / da tiep nhan / da huy
   kem ly do), custom_inquiry_images (anh tham khao rieng tu, khong nam trong /uploads), custom_samples (mau khach da lam),
   loai thong bao custom_inquiry_*. Bang custom cu giu nguyen cho du lieu cu.
-Chi tiet va lenh chay: migrations/README.md. Cai moi thi chi can chay LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql (da la v9).
+- migrations/010_size_color_catalog.sql: danh sach size va mau sac ("Size & mau sac" trong Quan ly san pham). Bang
+  product_sizes, product_colors (kem ma mau #RRGGBB), nap san size / mau pho bien va moi size / mau da co o bien the.
+  Bien the van luu size / mau dang chu (SKU lay tu do); danh sach quyet dinh admin duoc chon gi.
+Chi tiet va lenh chay: migrations/README.md. Cai moi thi chi can chay LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql (da la v10).
 
 Danh muc dia chi (34 tinh / thanh, 3.321 phuong / xa / dac khu tu 01/07/2025):
 - File backend/src/main/resources/address/vn-administrative-units-2025.json, backend doc 1 lan khi khoi dong, khong goi API ngoai.

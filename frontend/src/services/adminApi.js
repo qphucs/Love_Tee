@@ -54,6 +54,20 @@ export const adminCategoryApi = {
     data(apiClient.put(`/admin/categories/${categoryId}/status`, { isActive })),
 };
 
+/** Size and colour lists of "Size & màu sắc" (admin): never deleted, only turned off; a name cannot change. */
+export const adminAttributeApi = {
+  /** Every size { sizeId, name, displayOrder, isActive, variantCount, createdAt }. */
+  getSizes: () => data(apiClient.get('/admin/product-sizes')),
+  createSize: (payload) => data(apiClient.post('/admin/product-sizes', payload)), // { name, displayOrder? }
+  updateSize: (sizeId, payload) => data(apiClient.put(`/admin/product-sizes/${sizeId}`, payload)), // { displayOrder }
+  updateSizeStatus: (sizeId, isActive) => data(apiClient.put(`/admin/product-sizes/${sizeId}/status`, { isActive })),
+  /** Every colour { colorId, name, hexCode, displayOrder, isActive, variantCount, createdAt }. */
+  getColors: () => data(apiClient.get('/admin/product-colors')),
+  createColor: (payload) => data(apiClient.post('/admin/product-colors', payload)), // { name, hexCode, displayOrder? }
+  updateColor: (colorId, payload) => data(apiClient.put(`/admin/product-colors/${colorId}`, payload)), // { hexCode, displayOrder }
+  updateColorStatus: (colorId, isActive) => data(apiClient.put(`/admin/product-colors/${colorId}/status`, { isActive })),
+};
+
 /** Every invoice, refunds included: the counter API v2 (refunds are checked by the backend). */
 export const adminInvoiceApi = storeInvoiceApi;
 
@@ -108,4 +122,4 @@ export const adminCoupleApi = {
   get: (coupleId) => data(apiClient.get(`/admin/couples/${coupleId}`)),
 };
 
-export default { adminUploadApi, adminProductApi, adminCategoryApi, adminInvoiceApi, adminStoreSettingsApi, adminDashboardApi, adminVoucherApi, adminMilestoneApi, adminCoupleApi };
+export default { adminUploadApi, adminProductApi, adminCategoryApi, adminAttributeApi, adminInvoiceApi, adminStoreSettingsApi, adminDashboardApi, adminVoucherApi, adminMilestoneApi, adminCoupleApi };
