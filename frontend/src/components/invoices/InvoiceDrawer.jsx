@@ -199,7 +199,7 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
                     {option.code === 'cancelled' ? 'Hủy đơn' : option.code === 'refunded' ? 'Hoàn tiền' : `Chuyển: ${option.label}`}
                   </button>
                 ))}
-                {isPos && (
+                {(isPos || detail.invoice.invoiceChannel === 'online') && (
                   <button type="button" onClick={() => setPrinting(true)}
                     className="px-4 py-2 rounded-xl text-sm font-semibold border border-gray-200 text-gray-700 hover:bg-gray-50 inline-flex items-center gap-2">
                     <Printer className="w-4 h-4" /> In hóa đơn
@@ -374,9 +374,10 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
         footer={(
           <>
             <button type="button" onClick={() => { setPrinting(false); resetPrint(); }} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Đóng</button>
-            <button type="button" onClick={() => printReceipt(detail)} disabled={printStatus?.busy}
+            {/* the POS app's thermal printer lays out counter receipts only: an online order is printed by the browser */}
+            <button type="button" onClick={() => (isPos ? printReceipt(detail) : window.print())} disabled={printStatus?.busy}
               className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-medium inline-flex items-center gap-2 disabled:opacity-50">
-              <Printer className="w-4 h-4" /> {printDirect ? 'In ra máy in' : 'In'}
+              <Printer className="w-4 h-4" /> {isPos && printDirect ? 'In ra máy in' : 'In'}
             </button>
           </>
         )}>
