@@ -16,6 +16,10 @@ import { CHANNEL_LABELS } from './invoiceLabels';
 
 const PAGE_SIZE = 20;
 const STATUS_FILTERS = ['pending', 'confirmed', 'processing', 'shipping', 'completed', 'cancelled', 'refunded'];
+// A counter sale is completed and paid when it is made: only these statuses can exist, and payment is not a filter.
+const POS_STATUS_FILTERS = ['completed', 'refunded'];
+// "Đã hoàn tiền" is already a status tab, so the payment filter leaves it out.
+const PAYMENT_FILTERS = Object.entries(PAYMENT_STATUS).filter(([code]) => code !== 'refunded');
 // The list always shows one channel at a time (online orders first), never both mixed.
 const DEFAULT_CHANNEL = 'online';
 const FILTERS = { status: '', channel: DEFAULT_CHANNEL, payment: '', from: '', to: '' };
@@ -53,6 +57,13 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
 
   const resetFilters = () => setParams({ ...FILTERS, keyword: '' });
 
+  const isPos = channel === 'pos';
+  const statusFilters = isPos ? POS_STATUS_FILTERS : STATUS_FILTERS;
+  /** Switching to the counter drops the filters a counter sale cannot match (online-only statuses, payment). */
+  const changeChannel = (next) => setParams(next === 'pos'
+    ? { channel: next, payment: '', status: POS_STATUS_FILTERS.includes(status) ? status : '' }
+    : { channel: next });
+
   const hasFilters = status || channel !== DEFAULT_CHANNEL || payment || keyword || fromDate || toDate;
   const items = list?.items || [];
 
@@ -72,7 +83,7 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
 
       <div className="bg-white rounded-2xl border border-gray-100 p-4 space-y-3">
         <div className="flex gap-2 overflow-x-auto pb-1">
-          {['', ...STATUS_FILTERS].map((code) => (
+          {['', ...statusFilters].map((code) => (
             <button key={code || 'all'} type="button" onClick={() => setParams({ status: code })}
               className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap ${status === code ? 'bg-primary-600 text-white' : 'bg-gray-50 text-gray-600 hover:bg-gray-100'}`}>
               {code ? INVOICE_STATUS[code].label : 'Tất cả'}
@@ -81,16 +92,18 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-6 gap-3 text-sm">
           <SearchBox {...invoiceList.search} className="md:col-span-2 xl:col-span-3" placeholder="Tìm theo mã đơn, tên khách, SĐT, mã khách…" ariaLabel="Tìm hoá đơn" />
-          <select value={channel} onChange={(event) => setParams({ channel: event.target.value })} aria-label="Kênh bán"
+          <select value={channel} onChange={(event) => changeChannel(event.target.value)} aria-label="Kênh bán"
             className="px-3 py-2 bg-white border border-gray-200 rounded-xl">
             <option value="online">Online</option>
             <option value="pos">Tại quầy</option>
           </select>
-          <select value={payment} onChange={(event) => setParams({ payment: event.target.value })} aria-label="Trạng thái thanh toán"
-            className="px-3 py-2 bg-white border border-gray-200 rounded-xl">
-            <option value="">Tất cả thanh toán</option>
-            {Object.entries(PAYMENT_STATUS).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-          </select>
+          {!isPos && (
+            <select value={payment} onChange={(event) => setParams({ payment: event.target.value })} aria-label="Trạng thái thanh toán"
+              className="px-3 py-2 bg-white border border-gray-200 rounded-xl">
+              <option value="">Thanh toán: Tất cả</option>
+              {PAYMENT_FILTERS.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+            </select>
+          )}
           <div className="flex items-center gap-2 md:col-span-2 xl:col-span-1">
             <input type="date" value={fromDate} max={toDate || undefined} onChange={(event) => setParams({ from: event.target.value })}
               aria-label="Từ ngày" className="flex-1 min-w-0 px-2 py-2 border border-gray-200 rounded-xl" />
