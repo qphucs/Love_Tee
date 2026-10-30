@@ -32,6 +32,14 @@ public interface VoucherRepository extends JpaRepository<Voucher, Integer>, JpaS
             """)
     List<Voucher> findRunningPublic(@Param("now") LocalDateTime now);
 
+    /** Every voucher running now, public and private (the "Đang chạy" of Quản lý voucher), by code. */
+    @Query("""
+            SELECT v FROM Voucher v
+            WHERE v.isActive = true AND v.startDate <= :now AND v.endDate >= :now
+            ORDER BY v.code
+            """)
+    List<Voucher> findRunning(@Param("now") LocalDateTime now);
+
     long countByIsActiveTrueAndStartDateLessThanEqualAndEndDateGreaterThanEqual(LocalDateTime start, LocalDateTime end);
 
     long countByIsActiveTrueAndEndDateBetween(LocalDateTime from, LocalDateTime until);

@@ -364,17 +364,22 @@ public class VoucherService {
     }
 
     /**
-     * The public vouchers running now (those of "Quản lý voucher"), for the counter before a customer is chosen: shown
-     * so the cashier sees what exists, not usable yet (a voucher is used once per customer, so it needs the customer).
+     * Every voucher running now (the "Đang chạy" of Quản lý voucher), not usable as listed here, each with why: shown at
+     * the counter so the cashier sees them all. A private (milestone) voucher only works for a customer it was given
+     * to; customerChosen = false: a customer must be chosen first (a voucher is used once per customer).
      */
     @Transactional(readOnly = true)
-    public List<AvailableVoucherResponse> runningPublicOptions(String reason) {
-        return voucherRepository.findRunningPublic(now()).stream()
-                .sorted(Comparator.comparing(Voucher::getCode))
-                .map(voucher -> new AvailableVoucherResponse(voucher.getVoucherId(), null, voucher.getCode(),
-                        voucher.getTitle(), voucher.getDiscountType(), VoucherDiscountCalculator.describe(voucher),
-                        VoucherDiscountCalculator.conditions(voucher), voucher.getIsCoupleOnly(), "public", null, null,
-                        false, reason, BigDecimal.ZERO, false))
+    public List<AvailableVoucherResponse> runningOptions(boolean customerChosen) {
+        return voucherRepository.findRunning(now()).stream()
+                .map(voucher -> {
+                    boolean isPublic = Boolean.TRUE.equals(voucher.getIsPublic());
+                    String reason = !isPublic ? "Chỉ dùng được khi khách được cấp (cặp đôi đạt cột mốc)"
+                            : customerChosen ? "Khách đã dùng mã này" : "Chọn khách hàng để áp dụng";
+                    return new AvailableVoucherResponse(voucher.getVoucherId(), null, voucher.getCode(),
+                            voucher.getTitle(), voucher.getDiscountType(), VoucherDiscountCalculator.describe(voucher),
+                            VoucherDiscountCalculator.conditions(voucher), voucher.getIsCoupleOnly(),
+                            isPublic ? "public" : "private", null, null, false, reason, BigDecimal.ZERO, false);
+                })
                 .toList();
     }
 

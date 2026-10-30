@@ -80,18 +80,28 @@ public class PosV2Controller {
      * couple vouchers and the public codes not used yet, each with its discount for this subtotal or why it cannot be
      * used. No shipping at the counter, so free-shipping vouchers are left out.
      */
-    @Operation(summary = "Voucher dùng được cho khách tại quầy",
-            description = "Mảng; customerId = khách đang bán (bỏ trống = khách lẻ: trả các voucher công khai đang chạy của "
-                    + "Quản lý voucher, chưa áp dụng được vì voucher gắn với khách), subtotal = tạm tính của giỏ. Mỗi "
-                    + "voucher có eligible, discountAmount hoặc reason (lý do chưa dùng được), recommended = giảm nhiều nhất. "
-                    + "Voucher miễn phí vận chuyển không có ở quầy.")
+    @Operation(summary = "Voucher tại quầy",
+            description = "Mảng: mọi voucher đang chạy của Quản lý voucher. customerId = khách đang bán (bỏ trống = khách lẻ: "
+                    + "chưa áp dụng được, voucher gắn với khách); subtotal = tạm tính của giỏ. Mỗi voucher có eligible, "
+                    + "discountAmount hoặc reason (lý do chưa dùng được), recommended = giảm nhiều nhất. Voucher miễn phí "
+                    + "vận chuyển có trong danh sách nhưng không dùng được ở quầy.")
     @GetMapping("/vouchers")
     public List<AvailableVoucherResponse> vouchers(@RequestParam(required = false) Integer customerId,
                                                    @RequestParam(defaultValue = "0") BigDecimal subtotal) {
-        List<AvailableVoucherResponse> options = customerId == null
-                ? voucherService.runningPublicOptions("Chọn khách hàng để áp dụng")
+        List<AvailableVoucherResponse> forCustomer = customerId == null ? List.of()
                 : voucherService.checkoutOptions(customerId, subtotal.max(BigDecimal.ZERO), BigDecimal.ZERO);
-        return options.stream().filter(option -> !"free_shipping".equals(option.discountType())).toList();
+        java.util.Set<String> listed = new java.util.HashSet<>();
+        List<AvailableVoucherResponse> options = new java.util.ArrayList<>();
+        forCustomer.forEach(option -> { listed.add(option.code()); options.add(option); });
+        voucherService.runningOptions(customerId != null).stream()
+                .filter(option -> !listed.contains(option.code()))
+                .forEach(options::add);
+        // no shipping at the counter: a free-shipping voucher is listed, never usable here
+        return options.stream().map(option -> !"free_shipping".equals(option.discountType()) ? option
+                : new AvailableVoucherResponse(option.voucherId(), option.customerVoucherId(), option.code(), option.title(),
+                        option.discountType(), option.summary(), option.conditions(), option.isCoupleOnly(), option.source(),
+                        option.milestoneName(), option.expiresAt(), false, "Không áp dụng tại quầy (không có phí vận chuyển)",
+                        BigDecimal.ZERO, false)).toList();
     }
 
     /** Totals of the counter cart: prices and vouchers computed by the server, nothing saved. */
