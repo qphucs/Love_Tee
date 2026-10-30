@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle, ChevronDown, ClipboardList, Maximize2, Minimize2, PackageX, Plus, Printer,
   ShoppingCart, Ticket,
@@ -70,6 +71,7 @@ const StaffPos = () => {
   const { print: printReceipt, status: printStatus, reset: resetPrint } = useReceiptPrinter();
   const { shift, shiftError, setShift, refreshShift, setPosCartCount } = useStaffShift();
   const toast = useToast();
+  const navigate = useNavigate();
   const confirm = useConfirm();
   const [keyword, setKeyword] = useState('');
   const [composing, setComposing] = useState(false);
@@ -85,6 +87,16 @@ const StaffPos = () => {
   const [searchingCustomer, setSearchingCustomer] = useState(false);
   const [customerSuggestions, setCustomerSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  // "Khách quen": the 3 customers who spent the most, offered as soon as the customer box is clicked
+  const [regulars, setRegulars] = useState([]);
+  const [showRegulars, setShowRegulars] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    staffCustomerApi.getCustomers({ sort: 'spent,desc', status: 'active', size: 3 }, { signal: controller.signal, silent: true })
+      .then((result) => setRegulars((result?.items || []).filter((item) => item.orderCount > 0)))
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
   const [creatingCustomer, setCreatingCustomer] = useState(false);
   const [voucherCodes, setVoucherCodes] = useState([]);
   const [voucherOptions, setVoucherOptions] = useState([]);
@@ -485,7 +497,9 @@ const StaffPos = () => {
                 <button type="button" onClick={() => { setCustomer(null); setPhone(''); setPhoneMessage(''); setCustomerSuggestions([]); setVoucherCodes([]); }} className="p-1 text-gray-400 hover:text-red-600" aria-label="Bỏ chọn khách"><X className="w-4 h-4" /></button>
               </div>
             ) : (
-              <div className="space-y-1.5 relative" onFocus={() => { if (customerSuggestions.length > 0) setShowSuggestions(true); }}>
+              <div className="space-y-1.5 relative"
+                onFocus={() => { if (customerSuggestions.length > 0) setShowSuggestions(true); setShowRegulars(true); }}
+                onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setShowRegulars(false); }}>
                 <SearchBox value={phone} size="sm" pending={searchingCustomer}
                   onChange={(value) => { setPhone(value); setPhoneMessage(''); }} onSubmit={() => {}}
                   onClear={() => { setPhone(''); setPhoneMessage(''); setCustomerSuggestions([]); setShowSuggestions(false); }}
@@ -511,6 +525,29 @@ const StaffPos = () => {
                           <p className="text-gray-500 font-mono"><Highlight text={item.phone} keyword={phone} /> · <Highlight text={item.customerCode} keyword={phone} /></p>
                         </div>
                         <span className="text-primary-600 font-semibold">{item.totalPoints ?? 0} điểm</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {showRegulars && !phone.trim() && regulars.length > 0 && (
+                  <div className="absolute z-30 left-0 right-0 top-10 bg-white rounded-xl shadow-lg border border-gray-100 py-1">
+                    <p className="px-3 pt-1.5 pb-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400">Khách quen · mua nhiều nhất</p>
+                    {regulars.map((item, index) => (
+                      <button key={item.customerId} type="button"
+                        onClick={() => { setCustomer(item); setPhone(''); setPhoneMessage(''); setShowRegulars(false); }}
+                        className="w-full text-left px-3 py-2 hover:bg-pinky-50 flex items-center justify-between gap-3 text-xs border-b border-gray-50 last:border-0">
+                        <span className="flex items-center gap-2 min-w-0">
+                          <span className="w-5 h-5 shrink-0 rounded-full bg-primary-600 text-white text-[10px] font-bold flex items-center justify-center">{index + 1}</span>
+                          <span className="min-w-0">
+                            <span className="block font-semibold text-gray-900 truncate">{item.fullName}</span>
+                            <span className="block text-gray-500 font-mono">{item.phone} · {item.customerCode}</span>
+                          </span>
+                        </span>
+                        <span className="text-right shrink-0">
+                          <span className="block font-semibold text-primary-600">{formatCurrency(item.totalSpent)}</span>
+                          <span className="block text-gray-500">{item.orderCount} đơn</span>
+                        </span>
                       </button>
                     ))}
                   </div>
@@ -699,6 +736,8 @@ const StaffPos = () => {
               className="px-4 py-2 rounded-xl border border-gray-200 text-sm inline-flex items-center gap-2 disabled:opacity-50">
               <Printer className="w-4 h-4" /> {printStatus?.error || printStatus?.ok ? 'In lại' : 'In hóa đơn'}
             </button>
+            <button type="button" onClick={() => { const id = receipt?.invoice?.invoiceId; resetSale(); navigate(`/staff/invoices?channel=pos&id=${id}`); }}
+              className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Xem hoá đơn</button>
             <button type="button" onClick={resetSale} className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-semibold">Đơn mới</button>
           </>
         )}>

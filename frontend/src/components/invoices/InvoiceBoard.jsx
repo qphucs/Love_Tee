@@ -20,17 +20,18 @@ const STATUS_FILTERS = ['pending', 'confirmed', 'processing', 'shipping', 'compl
 const POS_STATUS_FILTERS = ['completed', 'refunded'];
 // "Đã hoàn tiền" is already a status tab, so the payment filter leaves it out.
 const PAYMENT_FILTERS = Object.entries(PAYMENT_STATUS).filter(([code]) => code !== 'refunded');
-// The list always shows one channel at a time (online orders first), never both mixed.
-const DEFAULT_CHANNEL = 'online';
-// dateBy: '' = from / to on the order date; 'completed' = on the completion date (link from a revenue chart bar).
-const FILTERS = { status: '', channel: DEFAULT_CHANNEL, payment: '', from: '', to: '', dateBy: '' };
+// The list always shows one channel at a time, never both mixed: online orders first for the admin, the counter
+// sales for the staff (defaultChannel). dateBy: '' = from / to on the order date; 'completed' = on the completion date
+// (link from a revenue chart bar).
+const filtersFor = (defaultChannel) => ({ status: '', channel: defaultChannel, payment: '', from: '', to: '', dateBy: '' });
 
 /**
  * Invoice list: one search box (code, buyer / receiver name or phone, customer code) AND the status tabs, channel,
  * payment and dates; everything in the URL, with the detail drawer. Staff and admin see every online order and counter
  * invoice of the one shop; only the admin refunds (the backend offers the button).
  */
-const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDetailsView = false }) => {
+const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDetailsView = false, defaultChannel = 'online' }) => {
+  const FILTERS = filtersFor(defaultChannel);
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedId = searchParams.get('id');
   const invoiceList = useListQuery({
@@ -66,7 +67,7 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
     ? { channel: next, payment: '', status: POS_STATUS_FILTERS.includes(status) ? status : '' }
     : { channel: next });
 
-  const hasFilters = status || channel !== DEFAULT_CHANNEL || payment || keyword || fromDate || toDate || dateBy;
+  const hasFilters = status || channel !== defaultChannel || payment || keyword || fromDate || toDate || dateBy;
   const items = list?.items || [];
 
   // If in details view and no invoice selected yet, open the latest/first invoice
