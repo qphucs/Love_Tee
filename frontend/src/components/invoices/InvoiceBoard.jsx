@@ -16,7 +16,9 @@ import { CHANNEL_LABELS } from './invoiceLabels';
 
 const PAGE_SIZE = 20;
 const STATUS_FILTERS = ['pending', 'confirmed', 'processing', 'shipping', 'completed', 'cancelled', 'refunded'];
-const FILTERS = { status: '', channel: '', payment: '', from: '', to: '' };
+// The list always shows one channel at a time (online orders first), never both mixed.
+const DEFAULT_CHANNEL = 'online';
+const FILTERS = { status: '', channel: DEFAULT_CHANNEL, payment: '', from: '', to: '' };
 
 /**
  * Invoice list: one search box (code, buyer / receiver name or phone, customer code) AND the status tabs, channel,
@@ -51,7 +53,7 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
 
   const resetFilters = () => setParams({ ...FILTERS, keyword: '' });
 
-  const hasFilters = status || channel || payment || keyword || fromDate || toDate;
+  const hasFilters = status || channel !== DEFAULT_CHANNEL || payment || keyword || fromDate || toDate;
   const items = list?.items || [];
 
   // If in details view and no invoice selected yet, open the latest/first invoice
@@ -81,7 +83,6 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
           <SearchBox {...invoiceList.search} className="md:col-span-2 xl:col-span-3" placeholder="Tìm theo mã đơn, tên khách, SĐT, mã khách…" ariaLabel="Tìm hoá đơn" />
           <select value={channel} onChange={(event) => setParams({ channel: event.target.value })} aria-label="Kênh bán"
             className="px-3 py-2 bg-white border border-gray-200 rounded-xl">
-            <option value="">Mọi kênh</option>
             <option value="online">Online</option>
             <option value="pos">Tại quầy</option>
           </select>
