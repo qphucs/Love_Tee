@@ -248,7 +248,7 @@ public class InventoryService {
         outstanding.forEach((variantId, quantity) -> {
             if (quantity > 0) {
                 change(variantId, quantity, StockMovementType.CANCEL_RESTORE,
-                        "Hoàn kho do hủy hóa đơn " + invoiceCode, invoiceId, actorAccountId);
+                        "Hoàn kho hóa đơn " + invoiceCode + " (hủy / hoàn tiền)", invoiceId, actorAccountId);
                 if (!isSellable(variantId)) {
                     change(variantId, -quantity, StockMovementType.DISCONTINUE,
                             "Hàng hoàn từ hóa đơn " + invoiceCode + " thuộc sản phẩm đã ngừng kinh doanh", invoiceId,

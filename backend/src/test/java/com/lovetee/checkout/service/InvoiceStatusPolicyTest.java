@@ -69,6 +69,7 @@ class InvoiceStatusPolicyTest {
         assertThat(InvoiceStatusPolicy.deductsStock(InvoiceStatus.CONFIRMED, InvoiceStatus.PROCESSING)).isFalse();
         assertThat(InvoiceStatusPolicy.restoresStock(InvoiceStatus.CONFIRMED, InvoiceStatus.CANCELLED)).isTrue();
         assertThat(InvoiceStatusPolicy.restoresStock(InvoiceStatus.PENDING, InvoiceStatus.CANCELLED)).isFalse();
+        assertThat(InvoiceStatusPolicy.restoresStock(InvoiceStatus.COMPLETED, InvoiceStatus.REFUNDED)).isTrue();
     }
 
     @Test

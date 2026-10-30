@@ -50,7 +50,7 @@ public class InvoiceStockService {
             return;
         }
         quantitiesByVariant(invoice).forEach((variantId, quantity) -> inventoryService.change(variantId, quantity,
-                StockMovementType.CANCEL_RESTORE, "Hoàn kho do hủy hóa đơn " + invoice.getInvoiceCode(), invoiceId,
+                StockMovementType.CANCEL_RESTORE, "Hoàn kho hóa đơn " + invoice.getInvoiceCode() + " (hủy / hoàn tiền)", invoiceId,
                 actorAccountId));
         log.info("Stock restored for invoice {} (no sale movement)", invoice.getInvoiceCode());
     }

@@ -11,7 +11,7 @@ public enum StockMovementType {
     DISCONTINUE("discontinue", "Ngừng kinh doanh"),
     POS_SALE("pos_sale", "Bán tại quầy"),
     ONLINE_SALE("online_sale", "Xuất đơn online"),
-    CANCEL_RESTORE("cancel_restore", "Hoàn kho do hủy đơn");
+    CANCEL_RESTORE("cancel_restore", "Hoàn kho (hủy / hoàn tiền)");
 
     private final String code;
     private final String label;

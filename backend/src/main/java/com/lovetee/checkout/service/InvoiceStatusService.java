@@ -207,7 +207,7 @@ public class InvoiceStatusService {
         }
     }
 
-    /** Refund (admin): the money taken is given back; the goods are not returned to stock by this step. */
+    /** Refund (admin): the money taken is given back; the goods come back to stock in applyChange (restoresStock). */
     private void refund(Invoice invoice) {
         for (PaymentTransaction transaction : invoice.getTransactions()) {
             if ("success".equals(transaction.getStatus())) {

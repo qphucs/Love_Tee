@@ -258,6 +258,22 @@ class InvoiceStatusServiceTest {
     }
 
     @Test
+    void refundingADeliveredOrderPutsItsGoodsBackInStock() {
+        Invoice invoice = online("pending");
+        invoice.addTransaction(PaymentTransaction.builder().paymentMethod("cod").amount(BigDecimal.valueOf(500_000)).status("pending").build());
+        service.changeStatusByShop(invoice, change("confirmed", null), 9, false);
+        service.changeStatusByShop(invoice, change("processing", null), 9, false);
+        service.changeStatusByShop(invoice, new InvoiceStatusService.ShopChange("shipping", null, "GHN", null), 9, false);
+        service.changeStatusByShop(invoice, change("completed", null), 9, false);
+        assertThat(stock.quantity(5)).isEqualTo(8);
+
+        service.changeStatusByShop(invoice, change("refunded", "Áo lỗi đường may"), 1, true);
+
+        assertThat(invoice.getInvoiceStatus()).isEqualTo("refunded");
+        assertThat(stock.quantity(5)).isEqualTo(10);
+    }
+
+    @Test
     void onlyTheAdminRefunds() {
         Invoice invoice = online("completed");
         invoice.addTransaction(PaymentTransaction.builder().paymentMethod("cod").amount(BigDecimal.valueOf(500_000)).status("success").build());

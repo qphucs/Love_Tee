@@ -67,8 +67,9 @@ public final class InvoiceStatusPolicy {
         return from == InvoiceStatus.PENDING && to == InvoiceStatus.CONFIRMED;
     }
 
-    /** Stock goes back when an already confirmed invoice is cancelled. */
+    /** Stock goes back when an already confirmed invoice is cancelled, or a completed invoice is refunded (goods returned). */
     public static boolean restoresStock(InvoiceStatus from, InvoiceStatus to) {
-        return from == InvoiceStatus.CONFIRMED && to == InvoiceStatus.CANCELLED;
+        return (from == InvoiceStatus.CONFIRMED && to == InvoiceStatus.CANCELLED)
+                || (from == InvoiceStatus.COMPLETED && to == InvoiceStatus.REFUNDED);
     }
 }
