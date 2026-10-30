@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  AlertTriangle, Banknote, ChevronDown, ClipboardList, CreditCard, Landmark, Loader2, Maximize2, Minimize2, PackageX, Plus, Printer,
+  AlertTriangle, ChevronDown, ClipboardList, Maximize2, Minimize2, PackageX, Plus, Printer,
   ShoppingCart, Ticket,
   Trash2, UserPlus, UserRound, X,
 } from 'lucide-react';
 import Modal from '../../components/ui/Modal';
-import { MoneyInput, QuantityStepper } from '../../components/ui/NumberInput';
+import { QuantityStepper } from '../../components/ui/NumberInput';
 import SearchBox from '../../components/shared/SearchBox';
 import Highlight from '../../components/shared/Highlight';
 import useConfirm from '../../hooks/useConfirm';
@@ -18,6 +18,8 @@ import MoneyText from '../../components/shared/MoneyText';
 import Receipt from '../../components/invoices/Receipt';
 import useReceiptPrinter, { PrintStatus } from '../../components/invoices/useReceiptPrinter';
 import { CustomerFormModal } from '../../components/customers/CustomerBoard';
+import PosPaymentModal from '../../components/pos/PosPaymentModal';
+import { PAY_METHODS } from '../../components/pos/payMethods';
 import { posApi, staffCustomerApi } from '../../services/storeApi';
 import { assetUrl } from '../../services/apiClient';
 import { formatCurrency } from '../../utils/formatCurrency';
@@ -26,11 +28,7 @@ import { useStaffShift } from '../../layouts/staffShiftContext';
 /** "SKU (M / Đen): tồn 6, đang giữ 6, bán 1 sẽ còn 5" (a quote warning of the backend). */
 const reservedText = (warning) => `${warning.sku} (${warning.size} / ${warning.color}): tồn ${warning.stock}, đang giữ cho đơn online ${warning.reserved}, bán ${warning.quantity} sẽ còn ${warning.stock - warning.quantity}`;
 
-const PAY_METHODS = [
-  { code: 'cash', label: 'Tiền mặt', icon: Banknote },
-  { code: 'bank_transfer', label: 'Chuyển khoản', icon: Landmark },
-  { code: 'card_pos', label: 'Thẻ (máy POS)', icon: CreditCard },
-];
+
 
 /**
  * Staff only sell: no cash count at the start or the end of a shift. When the seller has no open shift, one is
@@ -50,106 +48,6 @@ const AutoOpenShift = ({ onOpened, onRetry }) => {
 
   if (error) return <ErrorState title="Không thể bán tại quầy" message={error} onRetry={() => { setError(''); setAttempt((n) => n + 1); onRetry(); }} />;
   return <Loading text="Đang chuẩn bị quầy bán hàng..." />;
-};
-
-/** Payment: several methods may be combined; the total must be exactly the amount due. Cash: change computed. */
-const PaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, error, reservedWarnings = [] }) => {
-  // amounts are numbers (null = empty); <MoneyInput> shows them with thousand dots and keeps the caret in place
-  const [amounts, setAmounts] = useState({ cash: null, bank_transfer: null, card_pos: null });
-  const [cashGiven, setCashGiven] = useState(null);
-  const confirm = useConfirm();
-
-  useEffect(() => {
-    if (!open) return;
-    // the whole amount on the method chosen in the counter panel; the cashier can still split it
-    setAmounts({ cash: null, bank_transfer: null, card_pos: null, [method]: total });
-    setCashGiven(null);
-  }, [open, total, method]);
-
-  const paid = PAY_METHODS.reduce((sum, method) => sum + (amounts[method.code] || 0), 0);
-  const remaining = total - paid;
-  const cash = amounts.cash || 0;
-  const given = cashGiven === null ? cash : cashGiven;
-  const change = given - cash;
-  const valid = remaining === 0 && (cash === 0 || given >= cash);
-
-  const setAmount = (code, value) => setAmounts((current) => ({ ...current, [code]: value }));
-  const fillRest = (code) => setAmounts((current) => ({ ...current, [code]: (current[code] || 0) + remaining }));
-
-  /** "Xác nhận thanh toán": the box repeats the total, the methods and the change; the sale runs inside it. */
-  const pay = async () => {
-    const payments = PAY_METHODS
-      .filter((method) => (amounts[method.code] || 0) > 0)
-      .map((method) => ({ method: method.code, label: method.label, amount: amounts[method.code], cashGiven: method.code === 'cash' ? given : null }));
-    const lendsReserved = reservedWarnings.length > 0;
-    await confirm({
-      title: lendsReserved ? 'Bán cả hàng đang giữ cho đơn online?' : 'Xác nhận thanh toán?',
-      message: lendsReserved
-        ? `Khách cần trả ${formatCurrency(total)}. Sau khi bán, tồn kho sẽ ít hơn số đang giữ cho đơn online chờ xác nhận.`
-        : `Khách cần trả ${formatCurrency(total)}.`,
-      details: [
-        ...reservedWarnings.map(reservedText),
-        ...payments.map((payment) => `${payment.label}: ${formatCurrency(payment.amount)}`),
-        cash > 0 && `Khách đưa ${formatCurrency(given)}, tiền thừa trả khách ${formatCurrency(change)}`,
-      ].filter(Boolean),
-      confirmText: lendsReserved ? 'Vẫn bán và thanh toán' : 'Xác nhận thanh toán',
-      tone: lendsReserved ? 'warning' : 'default',
-      onConfirm: () => onPay(payments.map(({ method, amount, cashGiven: givenCash }) => ({ method, amount, cashGiven: givenCash })), lendsReserved),
-    });
-  };
-
-  return (
-    <Modal open={open} size="md" title="Thanh toán" onClose={onClose} closeDisabled={busy}
-      footer={(
-        <>
-          <button type="button" onClick={onClose} disabled={busy} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Quay lại</button>
-          <button type="button" onClick={pay} disabled={busy || !valid}
-            className="px-5 py-2 rounded-xl bg-primary-600 text-white text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50">
-            {busy && <Loader2 className="w-4 h-4 animate-spin" />} Xác nhận thanh toán
-          </button>
-        </>
-      )}>
-      <div className="text-center mb-4">
-        <p className="text-sm text-gray-500">Khách cần trả</p>
-        <p className="text-3xl font-extrabold text-primary-600">{formatCurrency(total)}</p>
-      </div>
-      <div className="space-y-3">
-        {PAY_METHODS.map(({ code, label, icon: Icon }) => (
-          <div key={code} className="flex items-center gap-3">
-            <span className="w-36 shrink-0 inline-flex items-center gap-2 text-sm text-gray-700"><Icon className="w-4 h-4 text-primary-500" /> {label}</span>
-            <MoneyInput value={amounts[code]} aria-label={`Số tiền ${label}`} min={0} label={`Số tiền ${label.toLowerCase()}`}
-              onValueChange={(value) => setAmount(code, value)} wrapperClassName="flex-1 min-w-0" className="input-field py-2 text-right font-semibold" />
-            <button type="button" onClick={() => fillRest(code)} disabled={remaining <= 0}
-              className="text-xs px-2 py-1 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40 whitespace-nowrap">Phần còn lại</button>
-          </div>
-        ))}
-        {cash > 0 && (
-          <div className="rounded-2xl bg-gray-50 p-3 space-y-2">
-            <div className="flex items-center gap-3">
-              <span className="w-36 shrink-0 text-sm text-gray-700">Khách đưa</span>
-              <MoneyInput value={cashGiven} placeholder={formatCurrency(cash)} aria-label="Tiền khách đưa" min={0} label="Tiền khách đưa"
-                onValueChange={setCashGiven} wrapperClassName="flex-1 min-w-0" className="input-field py-2 text-right font-semibold" />
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {[cash, Math.ceil(cash / 50000) * 50000, Math.ceil(cash / 100000) * 100000, Math.ceil(cash / 500000) * 500000]
-                .filter((value, index, all) => all.indexOf(value) === index)
-                .map((value) => (
-                  <button key={value} type="button" onClick={() => setCashGiven(value)}
-                    className="text-xs px-2.5 py-1 rounded-full bg-white border border-gray-200 hover:border-primary-300">{formatCurrency(value)}</button>
-                ))}
-            </div>
-            <p className={`text-sm font-semibold ${change < 0 ? 'text-red-600' : 'text-emerald-700'}`}>
-              {change < 0 ? `Khách đưa thiếu ${formatCurrency(-change)}` : `Tiền thừa trả khách: ${formatCurrency(change)}`}
-            </p>
-          </div>
-        )}
-        <p className={`text-sm font-semibold ${remaining === 0 ? 'text-emerald-700' : 'text-amber-700'}`}>
-          {remaining === 0 ? 'Đã đủ số tiền phải trả' : remaining > 0 ? `Còn thiếu ${formatCurrency(remaining)}` : `Thừa ${formatCurrency(-remaining)} so với số phải trả`}
-        </p>
-        {error && <p className="text-sm text-red-600 bg-red-50 rounded-xl px-3 py-2">{error}</p>}
-      </div>
-    </Modal>
-  );
 };
 
 /** localStorage key (+ _<seller email>) of the held sales, so they survive a reload of the counter page. */
@@ -506,8 +404,9 @@ const StaffPos = () => {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
-        <section className="lg:col-span-3 space-y-3">
+      {/* one screen, no page scroll on a computer: header 4rem + main padding 3rem; each column scrolls inside itself */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:h-[calc(100dvh-7rem)]">
+        <section className="lg:col-span-5 flex flex-col gap-3 min-h-0">
           <div className="flex gap-2">
             <SearchBox ref={searchRef} value={keyword} autoFocus onChange={setKeyword} onSubmit={scan}
               onClear={() => setKeyword('')} pending={productsLoading || keyword.trim() !== searchedKeyword}
@@ -524,7 +423,7 @@ const StaffPos = () => {
               {searchedKeyword ? `Không tìm thấy kết quả cho "${searchedKeyword}"` : 'Không tìm thấy sản phẩm.'}
             </p>
           ) : (
-            <div className={`grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 ${productsLoading ? 'opacity-60' : ''}`}>
+            <div className={`grid grid-cols-2 sm:grid-cols-3 gap-3 content-start lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:pr-1 ${productsLoading ? 'opacity-60' : ''}`}>
               {products.map((product) => (
                 <button key={product.productId} type="button" onClick={() => setPicked(product)}
                   className={`text-left bg-white rounded-2xl border p-2 hover:border-primary-300 hover:shadow-sm transition ${product.totalStock === 0 ? 'opacity-60' : 'border-gray-100'}`}>
@@ -545,7 +444,8 @@ const StaffPos = () => {
           )}
         </section>
 
-        <section className="lg:col-span-2 bg-white rounded-2xl border border-gray-100 self-start lg:sticky lg:top-0 divide-y divide-gray-100">
+        <section className="lg:col-span-7 bg-white rounded-2xl border border-gray-100 min-h-0 grid grid-cols-1 xl:grid-cols-2 overflow-hidden">
+          <div className="min-h-0 overflow-y-auto divide-y divide-gray-100">
           <div className="p-4">
             <div className="flex items-center justify-between gap-2 mb-3">
               <h2 className="text-sm font-semibold text-gray-900 inline-flex items-center gap-2">
@@ -649,7 +549,7 @@ const StaffPos = () => {
               )}
             </div>
             {cart.length === 0 ? <p className="text-sm text-gray-500 py-6 text-center">Chọn sản phẩm hoặc quét mã vạch để thêm.</p> : (
-              <ul className="divide-y divide-gray-100 max-h-72 overflow-y-auto">
+              <ul className="divide-y divide-gray-100 max-h-72 overflow-y-auto lg:max-h-none lg:overflow-visible">
                 {cart.map((item) => {
                   const line = quote?.lines.find((quoted) => quoted.variantId === item.variantId);
                   return (
@@ -668,8 +568,10 @@ const StaffPos = () => {
               </ul>
             )}
           </div>
+          </div>
 
-          <div className="p-4 space-y-3">
+          <div className="p-4 space-y-3 min-h-0 overflow-y-auto flex flex-col border-t xl:border-t-0 xl:border-l border-gray-100 bg-gray-50/40">
+            <h2 className="text-sm font-semibold text-gray-900 inline-flex items-center gap-2"><Ticket className="w-4 h-4 text-primary-500" /> Thanh toán</h2>
             <div className="relative">
               <button type="button" onClick={() => setVoucherOpen((open) => !open)}
                 aria-expanded={voucherOpen} aria-haspopup="listbox"
@@ -745,7 +647,7 @@ const StaffPos = () => {
               <p>Đơn online chờ xác nhận có thể không đủ hàng. Khi thanh toán bạn cần xác nhận lại.</p>
             </div>
           )}
-          <div>
+          <div className="mt-auto pt-2">
             <p className="text-xs font-medium text-gray-500 mb-1.5">Phương thức thanh toán</p>
             <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Phương thức thanh toán">
               {PAY_METHODS.map(({ code, label, icon: Icon }) => (
@@ -790,7 +692,7 @@ const StaffPos = () => {
         )}
       </Modal>
 
-      <PaymentModal open={paying} total={total} method={payMethod} busy={payBusy} error={payError} onClose={() => setPaying(false)} onPay={pay}
+      <PosPaymentModal open={paying} reservedText={reservedText} total={total} method={payMethod} busy={payBusy} error={payError} onClose={() => setPaying(false)} onPay={pay}
         reservedWarnings={reservedWarnings} />
 
       <Modal open={Boolean(receipt)} size="sm" title="Thanh toán thành công" onClose={resetSale}
