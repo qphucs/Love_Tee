@@ -231,6 +231,31 @@ class InvoiceStatusServiceTest {
                 .isInstanceOf(ConflictException.class);
     }
 
+    /** Revenue counts completed and paid invoices only: completing a COD order must make it paid. */
+    @Test
+    void completingACodOrderCollectsTheCashAndMarksItPaid() {
+        Invoice invoice = online("shipping");
+        invoice.addTransaction(PaymentTransaction.builder().paymentMethod("cod").amount(BigDecimal.valueOf(500_000)).status("pending").build());
+        invoice.setPaymentStatus("unpaid");
+
+        service.changeStatusByShop(invoice, change("completed", null), 9, false);
+
+        assertThat(invoice.getInvoiceStatus()).isEqualTo("completed");
+        assertThat(invoice.getPaymentStatus()).isEqualTo("paid");
+        assertThat(invoice.getTransactions().get(0).getStatus()).isEqualTo("success");
+        assertThat(invoice.getTransactions().get(0).getPaidAt()).isNotNull();
+    }
+
+    @Test
+    void completingAnOrderPaidPartlyByWalletAndPartlyCodMarksItPaid() {
+        Invoice invoice = paidPartlyByWallet("shipping");
+
+        service.changeStatusByShop(invoice, change("completed", null), 9, false);
+
+        assertThat(invoice.getPaymentStatus()).isEqualTo("paid");
+        assertThat(invoice.getTransactions()).extracting(PaymentTransaction::getStatus).containsOnly("success");
+    }
+
     @Test
     void onlyTheAdminRefunds() {
         Invoice invoice = online("completed");
