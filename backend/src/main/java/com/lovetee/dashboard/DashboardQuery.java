@@ -15,7 +15,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Plain SQL for the admin dashboard. Periods are [from, to) on invoices.created_at. */
+/**
+ * Plain SQL for the admin dashboard. Periods are [from, to): revenue on invoices.completed_at (an order is revenue of
+ * the day it was completed), order counts on invoices.created_at (the day it was placed).
+ */
 @Repository
 @RequiredArgsConstructor
 public class DashboardQuery {
@@ -28,7 +31,7 @@ public class DashboardQuery {
 
     public BigDecimal revenue(LocalDateTime from, LocalDateTime to) {
         return jdbc.queryForObject("SELECT COALESCE(SUM(i.grand_total), 0) FROM invoices i WHERE " + PAID
-                + " AND i.created_at >= :from AND i.created_at < :to", period(from, to), BigDecimal.class);
+                + " AND i.completed_at >= :from AND i.completed_at < :to", period(from, to), BigDecimal.class);
     }
 
     public long orders(LocalDateTime from, LocalDateTime to) {
@@ -52,12 +55,12 @@ public class DashboardQuery {
 
     /** Paid revenue per day (monthly = false) or per month (monthly = true): key = first day, value = {online, pos}. */
     public Map<LocalDate, BigDecimal[]> revenueByPeriod(LocalDateTime from, LocalDateTime to, boolean monthly) {
-        String bucket = monthly ? "DATEFROMPARTS(YEAR(i.created_at), MONTH(i.created_at), 1)" : "CAST(i.created_at AS DATE)";
+        String bucket = monthly ? "DATEFROMPARTS(YEAR(i.completed_at), MONTH(i.completed_at), 1)" : "CAST(i.completed_at AS DATE)";
         Map<LocalDate, BigDecimal[]> result = new HashMap<>();
         jdbc.query("SELECT " + bucket + " AS bucket,"
                         + " COALESCE(SUM(CASE WHEN i.invoice_channel = 'online' THEN i.grand_total END), 0) AS online,"
                         + " COALESCE(SUM(CASE WHEN i.invoice_channel = 'pos' THEN i.grand_total END), 0) AS pos"
-                        + " FROM invoices i WHERE " + PAID + " AND i.created_at >= :from AND i.created_at < :to"
+                        + " FROM invoices i WHERE " + PAID + " AND i.completed_at >= :from AND i.completed_at < :to"
                         + " GROUP BY " + bucket,
                 period(from, to), rs -> {
                     result.put(rs.getDate("bucket").toLocalDate(),

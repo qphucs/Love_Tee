@@ -243,3 +243,6 @@ IF NOT EXISTS (SELECT 1 FROM invoice_details WHERE sku_snapshot = 'HD-L-B' AND i
 IF NOT EXISTS (SELECT 1 FROM payment_transactions WHERE payment_method = 'cash' AND invoice_id = (SELECT invoice_id FROM invoices WHERE invoice_code = 'INV-POS-001')) INSERT INTO payment_transactions (invoice_id, payment_method, amount, cash_given, change_amount, status) VALUES ((SELECT invoice_id FROM invoices WHERE invoice_code = 'INV-POS-001'), 'cash', 200000, 200000, 0, 'success');
 IF NOT EXISTS (SELECT 1 FROM payment_transactions WHERE provider_transaction_id = 'BANK_654321') INSERT INTO payment_transactions (invoice_id, payment_method, amount, provider_transaction_id, status) VALUES ((SELECT invoice_id FROM invoices WHERE invoice_code = 'INV-POS-001'), 'bank_transfer', 250000, 'BANK_654321', 'success');
 
+
+-- v11: the sample invoices are completed, so they need their completion date (revenue date of the dashboard).
+IF COL_LENGTH('dbo.invoices', 'completed_at') IS NOT NULL EXEC(N'UPDATE invoices SET completed_at = created_at WHERE completed_at IS NULL AND invoice_status IN (''completed'', ''refunded'') AND invoice_code IN (''INV-ONL-001'', ''INV-POS-001'')');

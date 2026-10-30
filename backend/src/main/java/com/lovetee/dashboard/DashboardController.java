@@ -21,7 +21,8 @@ public class DashboardController {
     private final DashboardService dashboardService;
 
     @Operation(summary = "Số liệu tổng quan",
-            description = "range: 7d (mặc định) | 30d | 12m. Doanh thu = đơn hoàn thành + đã thanh toán (online và tại quầy); "
+            description = "range: 7d (mặc định) | 30d | 12m. Doanh thu = đơn hoàn thành + đã thanh toán (online và tại quầy), "
+                    + "tính theo ngày hoàn thành; "
                     + "số đơn không tính đơn huỷ / hoàn tiền; so sánh với kỳ liền trước cùng độ dài. Kèm doanh thu theo "
                     + "ngày / tháng, đơn online theo trạng thái, sản phẩm bán chạy, SKU sắp hết (theo số có thể bán), "
                     + "voucher dùng nhiều và đơn mới nhất.")

@@ -69,6 +69,10 @@
 --   Variants still store the size and colour as text; the lists decide what the admin can choose. Upgrade a v9
 --   database with database/migrations/010_size_color_catalog.sql.
 --
+-- v11 (revenue dated by completion):
+--   invoices.completed_at (online: the "completed" status change; POS: the sale) and IX_invoices_completed. The admin
+--   dashboard counts revenue on this date. Upgrade a v10 database with database/migrations/011_invoice_completed_at.sql.
+--
 -- Note:
 --   This script creates a review database to avoid overwriting old work.
 --   After final approval, you can rename CouplesClothingDB_Reviewed
@@ -739,6 +743,8 @@ CREATE TABLE invoices (
     note NVARCHAR(MAX) NULL,
     created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
     updated_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+    -- v11: when the invoice became completed (revenue date)
+    completed_at DATETIME2 NULL,
 
     CONSTRAINT FK_invoices_staff
         FOREIGN KEY (seller_staff_id) REFERENCES staff_profiles(staff_id),
@@ -770,6 +776,9 @@ ON invoices(customer_id, created_at);
 
 CREATE INDEX IX_invoices_created
 ON invoices(created_at);
+
+CREATE INDEX IX_invoices_completed
+ON invoices(completed_at);
 
 CREATE TABLE invoice_details (
     invoice_detail_id INT IDENTITY(1,1) PRIMARY KEY,

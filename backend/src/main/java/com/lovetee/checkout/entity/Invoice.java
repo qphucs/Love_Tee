@@ -104,6 +104,10 @@ public class Invoice {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
+    /** When the invoice became completed (online: delivered; POS: sold). Revenue is counted on this date. */
+    @Column(name = "completed_at")
+    private LocalDateTime completedAt;
+
     @OneToMany(mappedBy = "invoice", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<InvoiceDetail> details = new ArrayList<>();

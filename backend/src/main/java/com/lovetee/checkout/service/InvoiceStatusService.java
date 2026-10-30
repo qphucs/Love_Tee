@@ -143,6 +143,7 @@ public class InvoiceStatusService {
             case SHIPPING -> invoice.setShippingStatus("shipping");
             case COMPLETED -> {
                 invoice.setShippingStatus("delivered");
+                invoice.setCompletedAt(now());
                 settleCashOnDelivery(invoice);
             }
             case CANCELLED -> {

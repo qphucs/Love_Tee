@@ -241,6 +241,7 @@ class InvoiceStatusServiceTest {
         service.changeStatusByShop(invoice, change("completed", null), 9, false);
 
         assertThat(invoice.getInvoiceStatus()).isEqualTo("completed");
+        assertThat(invoice.getCompletedAt()).as("revenue date").isEqualTo(InMemoryStock.NOW);
         assertThat(invoice.getPaymentStatus()).isEqualTo("paid");
         assertThat(invoice.getTransactions().get(0).getStatus()).isEqualTo("success");
         assertThat(invoice.getTransactions().get(0).getPaidAt()).isNotNull();

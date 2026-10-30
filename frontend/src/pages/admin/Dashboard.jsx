@@ -147,7 +147,7 @@ const Dashboard = () => {
         <div>
           <h2 className="text-xl font-bold text-gray-900">Tổng quan cửa hàng</h2>
           <p className="text-sm text-gray-500 mt-1">
-            Từ {formatDate(data.from)} đến {formatDate(data.to)}. Doanh thu tính đơn đã hoàn thành và đã thanh toán (online + tại quầy).
+            Từ {formatDate(data.from)} đến {formatDate(data.to)}. Doanh thu tính đơn đã hoàn thành và đã thanh toán (online + tại quầy), theo ngày hoàn thành.
           </p>
         </div>
         <select value={range} onChange={(event) => setRange(event.target.value)} aria-label="Khoảng thời gian"

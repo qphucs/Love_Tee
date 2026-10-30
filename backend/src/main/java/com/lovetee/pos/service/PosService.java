@@ -199,6 +199,7 @@ public class PosService {
                 .note(request.getNote() == null || request.getNote().isBlank() ? null : request.getNote().trim())
                 .createdAt(now)
                 .updatedAt(now)
+                .completedAt(now)
                 .build();
         priced.details().forEach(invoice::addDetail);
         payments.forEach(payment -> {
