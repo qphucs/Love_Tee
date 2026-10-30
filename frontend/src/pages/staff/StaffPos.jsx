@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  AlertTriangle, Banknote, ChevronDown, CreditCard, Landmark, Loader2, PackageX, Printer, ShoppingCart, Ticket,
+  AlertTriangle, Banknote, ChevronDown, ClipboardList, CreditCard, Landmark, Loader2, PackageX, Plus, Printer, ShoppingCart, Ticket,
   Trash2, UserPlus, UserRound, X,
 } from 'lucide-react';
 import Modal from '../../components/ui/Modal';
@@ -8,6 +8,7 @@ import { MoneyInput, QuantityStepper } from '../../components/ui/NumberInput';
 import SearchBox from '../../components/shared/SearchBox';
 import Highlight from '../../components/shared/Highlight';
 import useConfirm from '../../hooks/useConfirm';
+import useAuth from '../../hooks/useAuth';
 import useToast from '../../hooks/useToast';
 import { SEARCH_DEBOUNCE_MS } from '../../hooks/useListQuery';
 import Loading from '../../components/shared/Loading';
@@ -149,8 +150,23 @@ const PaymentModal = ({ open, total, onClose, onPay, busy, error, reservedWarnin
   );
 };
 
+/** localStorage key (+ _<seller email>) of the held sales, so they survive a reload of the counter page. */
+const HELD_SALES_KEY = 'lovetee_pos_held_sales';
+const readHeldSales = (key) => {
+  try {
+    const list = JSON.parse(localStorage.getItem(key));
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+};
+
+/** "14:05" of an ISO date. */
+const heldTime = (iso) => new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+
 /** /staff/pos — the counter: products and the shop stock on the left, the cart, customer, vouchers and payment on the right. */
 const StaffPos = () => {
+  const { user } = useAuth();
   const { print: printReceipt, status: printStatus, reset: resetPrint } = useReceiptPrinter();
   const { shift, shiftError, setShift, refreshShift, setPosCartCount } = useStaffShift();
   const toast = useToast();
@@ -172,6 +188,7 @@ const StaffPos = () => {
   const [creatingCustomer, setCreatingCustomer] = useState(false);
   const [voucherCodes, setVoucherCodes] = useState([]);
   const [voucherOptions, setVoucherOptions] = useState([]);
+  const [voucherOptionsFor, setVoucherOptionsFor] = useState(null); // customer the options were loaded for
   const [voucherOpen, setVoucherOpen] = useState(false);
   const [quote, setQuote] = useState(null);
   const [quoteError, setQuoteError] = useState('');
@@ -231,7 +248,7 @@ const StaffPos = () => {
   useEffect(() => {
     const controller = new AbortController();
     posApi.getVouchers(customerId, quoteSubtotal, { signal: controller.signal })
-      .then((options) => setVoucherOptions(options || []))
+      .then((options) => { setVoucherOptions(options || []); setVoucherOptionsFor(customerId); })
       .catch(() => setVoucherOptions([]));
     return () => controller.abort();
   }, [customerId, quoteSubtotal]);
@@ -271,6 +288,70 @@ const StaffPos = () => {
     .map((item) => (item.variantId === variantId ? { ...item, quantity: Math.min(item.stock, quantity) } : item))
     .filter((item) => item.quantity > 0));
   const removeLine = (variantId) => setCart((current) => current.filter((item) => item.variantId !== variantId));
+
+  // ---- held sales ("Hoá đơn chờ"): a customer still choosing waits while the next one pays first. A held sale keeps
+  // its cart, customer and vouchers; prices and stock are checked again when it is resumed (nothing is reserved).
+  const heldKey = `${HELD_SALES_KEY}_${user?.email || 'pos'}`;
+  const [heldSales, setHeldSales] = useState(() => readHeldSales(heldKey));
+  useEffect(() => {
+    try { localStorage.setItem(heldKey, JSON.stringify(heldSales)); } catch { /* storage unavailable: kept for this page only */ }
+  }, [heldKey, heldSales]);
+
+  const currentSale = () => ({
+    id: `${Date.now()}`,
+    heldAt: new Date().toISOString(),
+    label: customer?.fullName || 'Khách lẻ',
+    cart,
+    customer,
+    voucherCodes,
+  });
+  const clearCurrentSale = () => {
+    setCart([]);
+    setCustomer(null);
+    setPhone('');
+    setPhoneMessage('');
+    setVoucherCodes([]);
+    setVoucherOpen(false);
+    setQuote(null);
+  };
+
+  /** "Tạo hoá đơn mới": the current sale goes to the waiting list, the counter is free for the next customer. */
+  const holdSale = () => {
+    if (!cart.length) {
+      toast.info('Giỏ đang trống: đây đã là hoá đơn mới');
+      return;
+    }
+    const sale = currentSale();
+    setHeldSales((list) => [...list, sale]);
+    clearCurrentSale();
+    toast.success(`Đã đưa hoá đơn của ${sale.label} vào hoá đơn chờ`);
+    searchRef.current?.focus();
+  };
+
+  /** Back to a waiting sale; the sale being made (if any) takes its place in the waiting list. */
+  const resumeSale = (id) => {
+    const sale = heldSales.find((item) => item.id === id);
+    if (!sale) return;
+    const current = cart.length ? currentSale() : null;
+    setHeldSales((list) => [...list.filter((item) => item.id !== id), ...(current ? [current] : [])]);
+    setCart(sale.cart);
+    setCustomer(sale.customer);
+    setPhone('');
+    setPhoneMessage('');
+    setVoucherCodes(sale.voucherCodes || []);
+    setVoucherOpen(false);
+    setQuote(null);
+  };
+
+  const dropHeldSale = async (sale) => {
+    const ok = await confirm({
+      title: 'Huỷ hoá đơn chờ?',
+      message: `Hoá đơn chờ của ${sale.label} (${sale.cart.length} dòng hàng) sẽ bị bỏ. Chưa có gì được ghi nhận nên không ảnh hưởng kho.`,
+      confirmText: 'Huỷ hoá đơn chờ',
+      tone: 'danger',
+    });
+    if (ok) setHeldSales((list) => list.filter((item) => item.id !== sale.id));
+  };
 
   const clearCart = async () => {
     const units = cart.reduce((sum, item) => sum + item.quantity, 0);
@@ -339,6 +420,18 @@ const StaffPos = () => {
     };
   }, [phone, customer]);
 
+  // "Voucher giảm giá cao nhất" (as in the first project): once per chosen customer, the usable voucher that takes the
+  // most off this cart is applied for the cashier; removing it is respected (it is not applied again for that customer)
+  const [autoVoucherFor, setAutoVoucherFor] = useState(null);
+  useEffect(() => {
+    if (!customerId || voucherOptionsFor !== customerId || autoVoucherFor === customerId || voucherCodes.length || !cart.length) return;
+    const best = voucherOptions.find((option) => option.recommended && option.eligible && Number(option.discountAmount) > 0);
+    if (!best) return;
+    setAutoVoucherFor(customerId);
+    setVoucherCodes([best.code]);
+    toast.info(`Đã tự áp ${best.code}: giảm nhiều nhất cho khách này (-${formatCurrency(best.discountAmount)})`);
+  }, [customerId, voucherOptionsFor, autoVoucherFor, voucherCodes.length, cart.length, voucherOptions, toast]);
+
   const chooseVoucher = (code) => {
     setVoucherOpen(false);
     if (!voucherCodes.includes(code)) setVoucherCodes((current) => [...current, code]);
@@ -374,6 +467,7 @@ const StaffPos = () => {
       setPaying(false);
       setReceipt(detail);
       toast.success(`Thanh toán thành công ${detail?.invoice?.invoiceCode || ''}`.trim());
+      if (heldSales.length) toast.info(`Còn ${heldSales.length} hoá đơn chờ: bấm vào để thanh toán tiếp`);
       refreshShift();
       // in the desktop app the receipt goes straight to the thermal printer when "Tự in" is on
       printReceipt(detail, 'paid');
@@ -430,6 +524,35 @@ const StaffPos = () => {
         </section>
 
         <section className="lg:col-span-2 bg-white rounded-2xl border border-gray-100 p-4 space-y-4 self-start lg:sticky lg:top-0">
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <h2 className="font-semibold text-gray-900 inline-flex items-center gap-2">
+                <ClipboardList className="w-4 h-4 text-primary-500" /> Hoá đơn chờ {heldSales.length > 0 && <span className="text-xs font-bold text-white bg-primary-600 rounded-full px-1.5">{heldSales.length}</span>}
+              </h2>
+              <button type="button" onClick={holdSale}
+                className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-gray-900 text-white hover:bg-gray-700 inline-flex items-center gap-1">
+                <Plus className="w-3.5 h-3.5" /> Tạo hoá đơn mới
+              </button>
+            </div>
+            {heldSales.length === 0 ? (
+              <p className="text-xs text-gray-400">Khách đang chọn lâu? Bấm "Tạo hoá đơn mới" để giữ hoá đơn này và thanh toán cho khách sau trước.</p>
+            ) : (
+              <ul className="flex flex-wrap gap-2">
+                {heldSales.map((sale, index) => (
+                  <li key={sale.id} className="flex items-center bg-amber-50 border border-amber-200 rounded-lg text-xs">
+                    <button type="button" onClick={() => resumeSale(sale.id)} title="Mở lại hoá đơn chờ này"
+                      className="px-2.5 py-1.5 text-left hover:bg-amber-100 rounded-l-lg">
+                      <span className="font-semibold text-gray-900">#{index + 1} {sale.label}</span>
+                      <span className="block text-gray-500">{sale.cart.reduce((sum, item) => sum + item.quantity, 0)} SP · chờ từ {heldTime(sale.heldAt)}</span>
+                    </button>
+                    <button type="button" onClick={() => dropHeldSale(sale)} aria-label={`Huỷ hoá đơn chờ của ${sale.label}`}
+                      className="px-1.5 self-stretch text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-r-lg"><X className="w-3.5 h-3.5" /></button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
           <div>
             <h2 className="font-semibold text-gray-900 mb-2 inline-flex items-center gap-2"><UserRound className="w-4 h-4 text-primary-500" /> Khách hàng</h2>
             {customer ? (
