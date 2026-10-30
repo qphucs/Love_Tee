@@ -73,6 +73,10 @@
 --   invoices.completed_at (online: the "completed" status change; POS: the sale) and IX_invoices_completed. The admin
 --   dashboard counts revenue on this date. Upgrade a v10 database with database/migrations/011_invoice_completed_at.sql.
 --
+-- v12 (QR bank transfer at the counter):
+--   pos_transfer_requests (LTQ000123, VietQR of the shop account, paid by the payment webhook, one invoice per transfer)
+--   and payment_webhook_events.pos_transfer_id. Upgrade a v11 database with database/migrations/012_pos_transfer.sql.
+--
 -- Note:
 --   This script creates a review database to avoid overwriting old work.
 --   After final approval, you can rename CouplesClothingDB_Reviewed
@@ -1269,6 +1273,31 @@ CREATE TABLE product_colors (
     CONSTRAINT CK_product_colors_display_order CHECK (display_order >= 0)
 );
 CREATE UNIQUE INDEX UX_product_colors_name ON product_colors(color_name);
+
+-- v12: QR bank transfer at the counter. A request LTQ000123 of the exact amount is shown as a VietQR of the shop account;
+-- the payment webhook (shared with the wallet top-ups) reports the money (paid); one paid transfer pays one counter invoice.
+CREATE TABLE pos_transfer_requests (
+    transfer_id INT IDENTITY(1,1) CONSTRAINT PK_pos_transfer_requests PRIMARY KEY,
+    transfer_code AS ('LTQ' + RIGHT('000000' + CAST(transfer_id AS VARCHAR(10)), 6)) PERSISTED,
+    amount DECIMAL(15,2) NOT NULL,
+    status VARCHAR(20) NOT NULL CONSTRAINT DF_pos_transfer_requests_status DEFAULT 'pending',
+    created_by_account_id INT NOT NULL,
+    provider VARCHAR(30) NULL,
+    provider_transaction_id VARCHAR(100) NULL,
+    received_amount DECIMAL(15,2) NULL,
+    paid_at DATETIME2(0) NULL,
+    invoice_id INT NULL,
+    created_at DATETIME2(0) NOT NULL CONSTRAINT DF_pos_transfer_requests_created_at DEFAULT SYSDATETIME(),
+    expires_at DATETIME2(0) NOT NULL,
+    CONSTRAINT CK_pos_transfer_requests_amount CHECK (amount > 0),
+    CONSTRAINT CK_pos_transfer_requests_status CHECK (status IN ('pending', 'paid', 'mismatch', 'used', 'expired', 'cancelled')),
+    CONSTRAINT FK_pos_transfer_requests_account FOREIGN KEY (created_by_account_id) REFERENCES accounts(account_id),
+    CONSTRAINT FK_pos_transfer_requests_invoice FOREIGN KEY (invoice_id) REFERENCES invoices(invoice_id)
+);
+CREATE UNIQUE INDEX UX_pos_transfer_requests_code ON pos_transfer_requests(transfer_code);
+CREATE UNIQUE INDEX UX_pos_transfer_requests_invoice ON pos_transfer_requests(invoice_id) WHERE invoice_id IS NOT NULL;
+ALTER TABLE payment_webhook_events ADD pos_transfer_id INT NULL
+    CONSTRAINT FK_payment_webhook_events_pos_transfer FOREIGN KEY REFERENCES pos_transfer_requests(transfer_id);
 
 INSERT INTO product_sizes (size_name, display_order)
 VALUES ('S', 1), ('M', 2), ('L', 3), ('XL', 4), ('XXL', 5), ('Free', 6);
