@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, DollarSign, Paintbrush, ShoppingBag, Ticket, TrendingDown, TrendingUp, Users, Clock, Wallet } from 'lucide-react';
+import { AlertCircle, DollarSign, Download, Paintbrush, ShoppingBag, Ticket, TrendingDown, TrendingUp, Users, Clock, Wallet } from 'lucide-react';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
 import MoneyText from '../../components/shared/MoneyText';
@@ -10,6 +10,7 @@ import { adminDashboardApi } from '../../services/adminApi';
 import adminWalletApi from '../../services/adminWalletApi';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDate, formatDateTime } from '../../utils/formatDate';
+import useToast from '../../hooks/useToast';
 
 const RANGES = [
   { key: '7d', label: '7 ngày qua', previous: 'so với 7 ngày trước' },
@@ -117,6 +118,20 @@ const Dashboard = () => {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
+  const toast = useToast();
+
+  const exportExcel = async () => {
+    setExporting(true);
+    try {
+      await adminDashboardApi.exportExcel(range);
+      toast.success('Đã xuất báo cáo doanh thu ra Excel');
+    } catch {
+      // apiClient already showed the error
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const load = useCallback((signal) => {
     setLoading(true);
@@ -150,10 +165,16 @@ const Dashboard = () => {
             Từ {formatDate(data.from)} đến {formatDate(data.to)}. Doanh thu tính đơn đã hoàn thành và đã thanh toán (online + tại quầy), theo ngày hoàn thành.
           </p>
         </div>
-        <select value={range} onChange={(event) => setRange(event.target.value)} aria-label="Khoảng thời gian"
-          className="bg-white border border-gray-200 rounded-xl px-3 py-2 text-sm">
-          {RANGES.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
-        </select>
+        <div className="flex items-center gap-2.5">
+          <select value={range} onChange={(event) => setRange(event.target.value)} aria-label="Khoảng thời gian"
+            className="bg-white border border-gray-200 rounded-xl px-3 py-2 text-sm">
+            {RANGES.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
+          </select>
+          <button type="button" onClick={exportExcel} disabled={exporting}
+            className="px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-xl text-sm font-medium flex items-center gap-2 hover:bg-gray-50 shadow-sm disabled:opacity-60">
+            <Download className="w-4 h-4 text-gray-500" /> {exporting ? 'Đang xuất...' : 'Xuất Excel'}
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">

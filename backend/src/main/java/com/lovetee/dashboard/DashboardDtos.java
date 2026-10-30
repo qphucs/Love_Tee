@@ -48,6 +48,16 @@ public final class DashboardDtos {
                                 LocalDateTime createdAt) {
     }
 
+    /** An invoice counted in the revenue of the period (completed and paid, by completion date): Excel report rows. */
+    public record RevenueInvoice(String invoiceCode, String channel, String customerName, LocalDateTime createdAt,
+                                 LocalDateTime completedAt, BigDecimal subtotal, BigDecimal discount,
+                                 BigDecimal shippingFee, BigDecimal grandTotal) {
+    }
+
+    /** The Excel report file of GET /admin/dashboard/export. */
+    public record ExcelReport(String fileName, byte[] content) {
+    }
+
     /** range: 7d | 30d | 12m; from / to: the period shown (to included). */
     public record Overview(String range, LocalDate from, LocalDate to, Kpis kpis, List<RevenuePoint> revenue,
                            List<StatusCount> onlineOrdersByStatus, List<TopProduct> topProducts,

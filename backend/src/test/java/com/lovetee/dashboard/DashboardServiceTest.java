@@ -2,17 +2,27 @@ package com.lovetee.dashboard;
 
 import com.lovetee.checkout.entity.InvoiceStatus;
 import com.lovetee.common.exception.BadRequestException;
+import com.lovetee.dashboard.DashboardDtos.ExcelReport;
 import com.lovetee.dashboard.DashboardDtos.Overview;
+import com.lovetee.dashboard.DashboardDtos.RevenueInvoice;
 import com.lovetee.dashboard.DashboardDtos.RevenuePoint;
 import com.lovetee.dashboard.DashboardDtos.StatusCount;
+import com.lovetee.dashboard.DashboardDtos.TopProduct;
+import org.apache.poi.ss.usermodel.FormulaEvaluator;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -32,7 +42,7 @@ class DashboardServiceTest {
     void setUp() {
         query = mock(DashboardQuery.class);
         Clock clock = Clock.fixed(TODAY.atTime(15, 0).atZone(VN).toInstant(), VN);
-        service = new DashboardService(query, clock);
+        service = new DashboardService(query, new DashboardExcelExporter(), clock);
     }
 
     private static LocalDateTime day(int year, int month, int day) {
@@ -98,6 +108,57 @@ class DashboardServiceTest {
     void rangeIsTrimmedAndCaseInsensitiveAndAnythingElseIsRefused() {
         assertThat(service.overview(" 30D ").range()).isEqualTo("30d");
         assertThatThrownBy(() -> service.overview("1y")).isInstanceOf(BadRequestException.class);
+    }
+
+    @Test
+    void excelReportHasFourSheetsAndItsInvoicesAddUpToTheRevenue() throws Exception {
+        LocalDateTime from = day(2026, 10, 24), to = day(2026, 10, 31);
+        when(query.revenue(from, to)).thenReturn(BigDecimal.valueOf(930_000));
+        when(query.revenueByPeriod(from, to, false)).thenReturn(Map.of(
+                LocalDate.of(2026, 10, 29), new BigDecimal[]{BigDecimal.valueOf(480_000), BigDecimal.valueOf(450_000)}));
+        when(query.revenueInvoices(from, to)).thenReturn(List.of(
+                new RevenueInvoice("INV-ONL-001", "online", "Quốc Anh", day(2026, 10, 27), day(2026, 10, 29),
+                        BigDecimal.valueOf(500_000), BigDecimal.valueOf(50_000), BigDecimal.valueOf(30_000), BigDecimal.valueOf(480_000)),
+                new RevenueInvoice("INV-POS-001", "pos", "Khách lẻ", day(2026, 10, 29), day(2026, 10, 29),
+                        BigDecimal.valueOf(450_000), BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.valueOf(450_000))));
+        when(query.topProducts(from, to, DashboardService.EXPORT_PRODUCTS)).thenReturn(List.of(
+                new TopProduct(1L, "SP000001", "Áo Thun Tình Yêu", 2, BigDecimal.valueOf(500_000))));
+
+        ExcelReport report = service.exportExcel("7d");
+
+        assertThat(report.fileName()).isEqualTo("bao-cao-doanh-thu-2026-10-24-den-2026-10-30.xlsx");
+        try (Workbook workbook = new XSSFWorkbook(new ByteArrayInputStream(report.content()))) {
+            assertThat(workbook.getNumberOfSheets()).isEqualTo(4);
+            FormulaEvaluator evaluator = workbook.getCreationHelper().createFormulaEvaluator();
+
+            Sheet invoices = workbook.getSheet(DashboardExcelExporter.SHEET_INVOICES);
+            assertThat(invoices.getRow(1).getCell(1).getStringCellValue()).isEqualTo("INV-ONL-001");
+            Row total = invoices.getRow(3);
+            assertThat(total.getCell(0).getStringCellValue()).isEqualTo("Tổng cộng");
+            assertThat(evaluator.evaluate(total.getCell(9)).getNumberValue()).as("sum of the invoices = revenue").isEqualTo(930_000);
+
+            Sheet revenue = workbook.getSheet(DashboardExcelExporter.SHEET_REVENUE);
+            assertThat(revenue.getLastRowNum()).as("7 days + total").isEqualTo(8);
+            assertThat(evaluator.evaluate(revenue.getRow(8).getCell(3)).getNumberValue()).isEqualTo(930_000);
+
+            Sheet overview = workbook.getSheet(DashboardExcelExporter.SHEET_OVERVIEW);
+            assertThat(overview.getRow(4).getCell(1).getNumericCellValue()).isEqualTo(930_000);
+            assertThat(overview.getRow(7).getCell(1).getNumericCellValue()).as("average per invoice").isEqualTo(465_000);
+
+            assertThat(workbook.getSheet(DashboardExcelExporter.SHEET_PRODUCTS).getRow(1).getCell(2).getStringCellValue())
+                    .isEqualTo("Áo Thun Tình Yêu");
+        }
+    }
+
+    @Test
+    void excelReportOfAnEmptyPeriodStillOpens() throws Exception {
+        ExcelReport report = service.exportExcel("30d");
+
+        try (Workbook workbook = new XSSFWorkbook(new ByteArrayInputStream(report.content()))) {
+            Sheet invoices = workbook.getSheet(DashboardExcelExporter.SHEET_INVOICES);
+            assertThat(invoices.getRow(1).getCell(0).getStringCellValue()).isEqualTo("Tổng cộng");
+            assertThat(invoices.getRow(1).getCell(9).getNumericCellValue()).isZero();
+        }
     }
 
     @Test

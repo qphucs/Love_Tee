@@ -135,6 +135,24 @@ public class DashboardQuery {
                         rs.getBigDecimal("total_discount")));
     }
 
+    /** Every invoice counted in revenue(from, to), in completion order: their grand totals add up to that revenue. */
+    public List<RevenueInvoice> revenueInvoices(LocalDateTime from, LocalDateTime to) {
+        return jdbc.query("""
+                SELECT i.invoice_code, i.invoice_channel, i.created_at, i.completed_at,
+                       i.subtotal_amount + i.customization_fee AS subtotal, i.discount_amount, i.shipping_fee, i.grand_total,
+                       COALESCE(i.receiver_name, i.buyer_name, c.full_name) AS customer_name
+                FROM invoices i
+                LEFT JOIN customer_profiles c ON c.customer_id = i.customer_id
+                WHERE\s""" + PAID + """
+                  AND i.completed_at >= :from AND i.completed_at < :to
+                ORDER BY i.completed_at, i.invoice_id
+                """, period(from, to),
+                (rs, n) -> new RevenueInvoice(rs.getString("invoice_code"), rs.getString("invoice_channel"),
+                        rs.getString("customer_name"), rs.getTimestamp("created_at").toLocalDateTime(),
+                        rs.getTimestamp("completed_at").toLocalDateTime(), rs.getBigDecimal("subtotal"),
+                        rs.getBigDecimal("discount_amount"), rs.getBigDecimal("shipping_fee"), rs.getBigDecimal("grand_total")));
+    }
+
     public List<RecentInvoice> recentInvoices(int limit) {
         return jdbc.query("""
                 SELECT TOP (:limit) i.invoice_id, i.invoice_code, i.invoice_channel, i.grand_total, i.invoice_status,

@@ -80,6 +80,18 @@ export const adminStoreSettingsApi = {
 /** Dashboard of the shop. range: 7d | 30d | 12m */
 export const adminDashboardApi = {
   getOverview: (range, options) => data(apiClient.get('/admin/dashboard', { params: { range }, ...options })),
+  /** Downloads the revenue report of the period as .xlsx (the browser saves it). */
+  exportExcel: async (range) => {
+    const { blob, fileName } = await apiClient.get('/admin/dashboard/export', { params: { range }, responseType: 'blob' });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', fileName || `bao-cao-doanh-thu-${range}.xlsx`);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  },
 };
 
 // Love Day (admin).
