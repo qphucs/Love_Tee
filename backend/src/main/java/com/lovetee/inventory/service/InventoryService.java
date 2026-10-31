@@ -104,7 +104,7 @@ public class InventoryService {
     public int setQuantity(Integer variantId, int quantity, StockMovementType type, String reason,
                            Integer actorAccountId, Integer documentId, boolean rejectUnchanged) {
         if (quantity < 0) {
-            throw new BadRequestException("Số lượng tồn kho không được âm");
+            throw new BadRequestException("Số tồn không được âm");
         }
         int current = quantityOf(inventoryRepository.findForUpdate(variantId).orElse(null));
         if (quantity == current) {
@@ -248,7 +248,7 @@ public class InventoryService {
         outstanding.forEach((variantId, quantity) -> {
             if (quantity > 0) {
                 change(variantId, quantity, StockMovementType.CANCEL_RESTORE,
-                        "Hoàn kho hóa đơn " + invoiceCode + " (hủy / hoàn tiền)", invoiceId, actorAccountId);
+                        "Hoàn hàng hóa đơn " + invoiceCode + " (hủy / hoàn tiền)", invoiceId, actorAccountId);
                 if (!isSellable(variantId)) {
                     change(variantId, -quantity, StockMovementType.DISCONTINUE,
                             "Hàng hoàn từ hóa đơn " + invoiceCode + " thuộc sản phẩm đã ngừng kinh doanh", invoiceId,

@@ -18,7 +18,7 @@ const FILTERS = [
   { key: 'out', label: 'Hết hàng', count: 'out' },
 ];
 
-const AVAILABLE_HELP = 'Có thể bán = Tồn kho − Đang giữ: số khách còn đặt online được.';
+const AVAILABLE_HELP = 'Có thể bán = Số tồn − Đang giữ: số khách còn đặt online được.';
 
 const stockClass = (stock) => (stock === 0 ? 'bg-red-50 text-red-600' : stock <= 5 ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700');
 
@@ -31,7 +31,7 @@ const HelpHeader = ({ label, help }) => (
 );
 
 /**
- * "Tồn kho" of the one shop: product code, SKU, name, size, color, stock on hand, held for pending online orders,
+ * "Số tồn" of the one shop: product code, SKU, name, size, color, stock on hand, held for pending online orders,
  * what can still be sold, shelf. Filters "Sắp hết" / "Hết hàng" (on hand) and category; row actions open a one-line
  * stock document (receipt, stocktake, disposal for the admin) or the history.
  */
@@ -68,12 +68,12 @@ const StockTab = ({ isAdmin, reloadKey, onNewDocument, onHistory }) => {
           <option value="">Mọi danh mục</option>
           {toCategoryTree(categories).map((category) => <option key={category.categoryId} value={category.categoryId}>{categoryOptionLabel(category)}</option>)}
         </select>
-        <SearchBox {...stockList.search} className="flex-1" placeholder="Tìm theo mã SP, SKU, tên, mã vạch…" ariaLabel="Tìm sản phẩm trong kho" />
+        <SearchBox {...stockList.search} className="flex-1" placeholder="Tìm theo mã SP, SKU, tên, mã vạch…" ariaLabel="Tìm sản phẩm" />
       </div>
 
       <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
-        {loading && !data ? <Loading text="Đang tải tồn kho..." /> : error ? (
-          <div className="p-4"><ErrorState title="Không tải được tồn kho" message={error.message} onRetry={load} /></div>
+        {loading && !data ? <Loading text="Đang tải số tồn..." /> : error ? (
+          <div className="p-4"><ErrorState title="Không tải được số tồn" message={error.message} onRetry={load} /></div>
         ) : rows.length === 0 ? (
           <NoResults keyword={keyword} emptyText="Không có sản phẩm nào khớp bộ lọc" icon={PackageSearch} onClear={stockList.search.onClear} />
         ) : (
@@ -86,7 +86,7 @@ const StockTab = ({ isAdmin, reloadKey, onNewDocument, onHistory }) => {
                   <SortHeader field="name" label="Tên sản phẩm" sort={params.sort} onSort={onSort} />
                   <th className="px-4 py-3 font-medium">Size</th>
                   <th className="px-4 py-3 font-medium">Màu</th>
-                  <SortHeader field="stock" label="Tồn kho" sort={params.sort} onSort={onSort} align="right" />
+                  <SortHeader field="stock" label="Số tồn" sort={params.sort} onSort={onSort} align="right" />
                   <HelpHeader label="Có thể bán" help={AVAILABLE_HELP} />
                   <th className="px-4 py-3 font-medium text-right">Thao tác</th>
                 </tr>
@@ -106,8 +106,8 @@ const StockTab = ({ isAdmin, reloadKey, onNewDocument, onHistory }) => {
                     <td className="px-4 py-3 text-right font-semibold text-gray-900">{row.available}</td>
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-1">
-                        <button type="button" disabled={!row.active} onClick={() => onNewDocument('import', [row])} title={row.active ? 'Nhập kho' : 'Ngừng kinh doanh: không nhập được'}
-                          aria-label={`Nhập kho ${row.sku}`} className="p-2 rounded-lg text-emerald-600 hover:bg-emerald-50 disabled:opacity-30"><PackagePlus className="w-4 h-4" /></button>
+                        <button type="button" disabled={!row.active} onClick={() => onNewDocument('import', [row])} title={row.active ? 'Nhập hàng' : 'Ngừng kinh doanh: không nhập được'}
+                          aria-label={`Nhập hàng ${row.sku}`} className="p-2 rounded-lg text-emerald-600 hover:bg-emerald-50 disabled:opacity-30"><PackagePlus className="w-4 h-4" /></button>
                         <button type="button" disabled={!row.active} onClick={() => onNewDocument('adjust', [row])} title="Điều chỉnh kiểm kê"
                           aria-label={`Điều chỉnh ${row.sku}`} className="p-2 rounded-lg text-amber-600 hover:bg-amber-50 disabled:opacity-30"><SlidersHorizontal className="w-4 h-4" /></button>
                         {isAdmin && (

@@ -50,7 +50,7 @@ public final class StockDtos {
     public record Actor(Integer accountId, String name) {
     }
 
-    /** A stock document in the "Phiếu kho" list. totalQuantity = sum of |change| of its lines. */
+    /** A stock document in the "Phiếu xuất nhập" list. totalQuantity = sum of |change| of its lines. */
     public record DocumentSummary(Integer documentId, String documentCode, String documentType, String typeLabel,
                                   String supplierName, String note, int lineCount, int totalQuantity,
                                   Integer createdByAccountId, String createdByName, LocalDateTime createdAt) {
@@ -77,7 +77,7 @@ public final class StockDtos {
     @Data
     public static class DocumentRequest {
         @NotBlank(message = "Vui lòng chọn loại phiếu")
-        @Pattern(regexp = "^(import|adjust|dispose)$", message = "Loại phiếu phải là nhập kho, kiểm kê hoặc xuất huỷ")
+        @Pattern(regexp = "^(import|adjust|dispose)$", message = "Loại phiếu phải là nhập hàng, kiểm kê hoặc xuất huỷ")
         private String type;
 
         @Size(max = 150, message = "Nhà cung cấp tối đa 150 ký tự")

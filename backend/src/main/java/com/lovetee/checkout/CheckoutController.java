@@ -42,7 +42,7 @@ public class CheckoutController {
     }
 
     @Operation(summary = "Đặt đơn online",
-            description = "Tạo hoá đơn trạng thái pending từ các dòng giỏ được chọn (cartItemIds; bỏ trống = cả giỏ); dòng không chọn vẫn ở lại giỏ. Tồn kho tổng bị trừ khi đơn được xác nhận.")
+            description = "Tạo hoá đơn trạng thái pending từ các dòng giỏ được chọn (cartItemIds; bỏ trống = cả giỏ); dòng không chọn vẫn ở lại giỏ. Số tồn tổng bị trừ khi đơn được xác nhận.")
     @PostMapping("/invoices")
     public ApiResponse<CreateInvoiceResponse> createInvoice(@RequestBody(required = false) CreateInvoiceRequest body) {
         CreateInvoiceResponse response = invoiceService.createInvoice(securityUtils.getCurrentCustomerId(), body);
@@ -64,7 +64,7 @@ public class CheckoutController {
     }
 
     @Operation(summary = "Khách huỷ đơn",
-            description = "Chỉ khi đơn đang pending hoặc confirmed. Đơn đã trừ kho được cộng lại kho; voucher được trả lại.")
+            description = "Chỉ khi đơn đang pending hoặc confirmed. Đơn đã trừ hàng được cộng lại kho; voucher được trả lại.")
     @PutMapping("/me/invoices/{invoiceId}/cancel")
     public ApiResponse<InvoiceDetailResponse> cancelMyInvoice(
             @PathVariable Long invoiceId,

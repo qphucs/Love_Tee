@@ -56,7 +56,7 @@ export const ProductSalesSection = ({ productId }) => {
   );
 };
 
-/** "Lịch sử kho" of the product: every movement of its SKUs, filter by SKU. */
+/** "Lịch sử xuất nhập" of the product: every movement of its SKUs, filter by SKU. */
 export const ProductStockHistorySection = ({ productId, variants, variantId, onVariantChange }) => {
   const { result, error, setPage, setSize } = usePaged(
     (page, size) => inventoryApi.searchMovements({ productId, variantId: variantId || undefined, page, size }),
@@ -71,8 +71,8 @@ export const ProductStockHistorySection = ({ productId, variants, variantId, onV
           {variants.map((variant) => <option key={variant.variantId} value={variant.variantId}>{variant.sku}</option>)}
         </select>
       </div>
-      {error ? <ErrorState title="Không tải được lịch sử kho" message={error.message} /> : !result ? <Loading text="Đang tải lịch sử kho..." />
-        : !result.items.length ? <p className="text-sm text-gray-500 text-center py-8">Chưa có biến động kho nào.</p> : (
+      {error ? <ErrorState title="Không tải được lịch sử xuất nhập" message={error.message} /> : !result ? <Loading text="Đang tải lịch sử xuất nhập..." />
+        : !result.items.length ? <p className="text-sm text-gray-500 text-center py-8">Chưa có biến động xuất nhập nào.</p> : (
           <div className="border border-gray-100 rounded-xl overflow-hidden">
             <MovementTable rows={result.items} showProduct={!variantId} />
             <Pagination page={result.page} size={result.size} totalItems={result.totalItems} totalPages={result.totalPages}

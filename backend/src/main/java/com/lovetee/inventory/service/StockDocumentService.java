@@ -33,7 +33,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Stock documents: "Phiếu nhập kho" (quantity received > 0, supplier / note), "Phiếu kiểm kê" (quantity counted, reason
+ * Stock documents: "Phiếu nhập hàng" (quantity received > 0, supplier / note), "Phiếu kiểm kê" (quantity counted, reason
  * required) and "Phiếu xuất huỷ" (quantity thrown away > 0, at most the stock, reason required, admin only).
  * A document and all its lines (stock_movements with its document_id) are written in one transaction: a line that
  * fails cancels the whole document. Discontinued products cannot be received or counted (turn them on first).
@@ -184,14 +184,14 @@ public class StockDocumentService {
                     && Boolean.TRUE.equals(variant.getProduct().getIsActive()) && variant.getProduct().getDeletedAt() == null;
             if (!sellable && type != StockDocumentType.DISPOSE) {
                 throw new ConflictException(variant.getSku() + " thuộc sản phẩm đang ngừng kinh doanh. Hãy kinh doanh lại "
-                        + "sản phẩm/biến thể trước khi " + (type == StockDocumentType.IMPORT ? "nhập kho" : "kiểm kê"));
+                        + "sản phẩm/biến thể trước khi " + (type == StockDocumentType.IMPORT ? "nhập hàng" : "kiểm kê"));
             }
         }
     }
 
     private DocumentDetail detail(Integer documentId) {
         DocumentSummary summary = historyQuery.findDocument(documentId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phiếu kho #" + documentId));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phiếu xuất nhập #" + documentId));
         String name = accountDirectory.displayNames(List.of(summary.createdByAccountId())).get(summary.createdByAccountId());
         return new DocumentDetail(summary.withCreatedByName(name), historyQuery.documentLines(documentId));
     }
@@ -205,7 +205,7 @@ public class StockDocumentService {
 
     private static String reasonOf(StockDocumentType type, String code, String supplier, String note) {
         StringBuilder reason = new StringBuilder(switch (type) {
-            case IMPORT -> "Nhập kho ";
+            case IMPORT -> "Nhập hàng ";
             case ADJUST -> "Kiểm kê ";
             case DISPOSE -> "Xuất huỷ ";
         }).append(code);

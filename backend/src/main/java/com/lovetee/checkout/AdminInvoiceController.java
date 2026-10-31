@@ -48,7 +48,7 @@ public class AdminInvoiceController {
     }
 
     @Operation(summary = "Đổi trạng thái hoá đơn",
-            description = "Đơn online: pending → confirmed → processing → shipping → completed; huỷ khi pending / confirmed. Admin hoàn tiền (refunded) đơn đã hoàn tất. Xác nhận thì trừ kho tổng, huỷ thì cộng lại kho.")
+            description = "Đơn online: pending → confirmed → processing → shipping → completed; huỷ khi pending / confirmed. Admin hoàn tiền (refunded) đơn đã hoàn tất. Xác nhận thì trừ hàng tổng, huỷ thì cộng lại kho.")
     @PutMapping("/{invoiceId}/status")
     public ApiResponse<AdminInvoiceDetailResponse> updateStatus(
             @PathVariable Long invoiceId,

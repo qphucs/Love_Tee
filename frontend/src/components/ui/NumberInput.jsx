@@ -248,7 +248,7 @@ export const QuantityStepper = ({ value, onCommit, min = 1, max, disabled, size 
           onValueChange={(next) => (next === null ? setDraft(null) : schedule(next))}
           onBlur={() => commit(draft)} onEnter={() => commit(draft)}
           inputClassName={`w-12 ${box} text-center text-sm font-medium text-gray-900 border-x border-gray-200 focus:outline-none focus:bg-primary-50`}
-          messages={max != null ? { max: `Không vượt quá tồn kho ${formatNumber(max)}` } : undefined} />
+          messages={max != null ? { max: `Không vượt quá số tồn ${formatNumber(max)}` } : undefined} />
         <button type="button" className={button} aria-label={`Tăng ${label.toLowerCase()}`}
           disabled={disabled || (max != null && draft != null && draft >= max)} onClick={() => schedule((draft ?? 0) + 1)}>
           <Plus className="w-3.5 h-3.5" />

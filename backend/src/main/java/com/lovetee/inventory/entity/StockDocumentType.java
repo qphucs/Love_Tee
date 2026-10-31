@@ -5,7 +5,7 @@ import java.util.Optional;
 
 /** stock_documents.document_type: the three stock documents, each with its code prefix (PN / PK / PH). */
 public enum StockDocumentType {
-    IMPORT("import", "Phiếu nhập kho", StockMovementType.IMPORT),
+    IMPORT("import", "Phiếu nhập hàng", StockMovementType.IMPORT),
     ADJUST("adjust", "Phiếu kiểm kê", StockMovementType.ADJUST),
     DISPOSE("dispose", "Phiếu xuất huỷ", StockMovementType.DISPOSE);
 

@@ -3,14 +3,14 @@ import { formatDateTime } from '../../utils/formatDate';
 
 /** Labels of stock_movements.type. */
 export const MOVEMENT_TYPES = [
-  { value: 'import', label: 'Nhập kho' },
+  { value: 'import', label: 'Nhập hàng' },
   { value: 'adjust', label: 'Điều chỉnh kiểm kê' },
   { value: 'adjust_down', label: 'Điều chỉnh giảm' },
   { value: 'dispose', label: 'Xuất huỷ' },
   { value: 'discontinue', label: 'Ngừng kinh doanh' },
   { value: 'pos_sale', label: 'Bán tại quầy' },
   { value: 'online_sale', label: 'Xuất đơn online' },
-  { value: 'cancel_restore', label: 'Hoàn kho do hủy đơn' },
+  { value: 'cancel_restore', label: 'Hoàn hàng do hủy đơn' },
 ];
 
 const TYPE_BADGES = {

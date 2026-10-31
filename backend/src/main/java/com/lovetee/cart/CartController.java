@@ -32,7 +32,7 @@ public class CartController {
     }
 
     @Operation(summary = "Thêm sản phẩm vào giỏ",
-            description = "Từ chối biến thể / sản phẩm đã ngừng bán hoặc số lượng vượt tồn kho.")
+            description = "Từ chối biến thể / sản phẩm đã ngừng bán hoặc số lượng vượt số tồn.")
     @PostMapping("/items")
     public ApiResponse<CartItemResponse> addItem(@Valid @RequestBody AddToCartRequest body) {
         CartItemResponse response = cartService.addItem(securityUtils.getCurrentCustomerId(), body);

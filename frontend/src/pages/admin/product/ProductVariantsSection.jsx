@@ -16,14 +16,14 @@ import { DEFAULT_GENDER, genderSuffix, inputClass } from './productFormOptions';
 // priceOverride / weightG are numbers (null = empty)
 const EMPTY_VARIANT = { barcode: '', gender: DEFAULT_GENDER, size: '', color: '', priceOverride: null, weightG: 300 };
 
-const RESERVED_HELP = 'Đang giữ cho các đơn online chờ xác nhận. Kho chỉ bị trừ khi đơn được xác nhận.';
-const AVAILABLE_HELP = 'Có thể bán = Tồn kho − Đang giữ: số khách còn đặt online được.';
+const RESERVED_HELP = 'Đang giữ cho các đơn online chờ xác nhận. Hàng chỉ bị trừ khi đơn được xác nhận.';
+const AVAILABLE_HELP = 'Có thể bán = Số tồn − Đang giữ: số khách còn đặt online được.';
 const stockClass = (stock) => (stock === 0 ? 'text-red-600' : stock <= 5 ? 'text-amber-600' : 'text-gray-900');
 
 /**
  * Variants (size / color / gender) of an existing product with their stock in each store and warehouse.
  * The SKU is generated and never changes; gender, size and color are fixed after the creation. Stock is read only
- * here: "Nhập kho" opens a stock receipt in the Kho hàng page with the SKU chosen.
+ * here: "Nhập hàng" opens a stock receipt in the Kho hàng page with the SKU chosen.
  */
 const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
   const { productId, priceBase, isActive: productActive } = product;
@@ -83,7 +83,7 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
         : await adminProductApi.addVariant(productId, payload);
       release();
       setEditing(null);
-      toast.success(variant ? `Đã lưu biến thể ${saved.sku}` : `Đã thêm biến thể ${saved.sku} (tồn 0, hãy nhập kho để bán)`);
+      toast.success(variant ? `Đã lưu biến thể ${saved.sku}` : `Đã thêm biến thể ${saved.sku} (tồn 0, hãy nhập hàng để bán)`);
       await onChanged();
     } catch (err) {
       setFormError(err.message);
@@ -102,8 +102,8 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
     <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
       <div className="flex items-center justify-between gap-3 mb-5">
         <div>
-          <h3 className="text-lg font-semibold text-gray-900">Biến thể & tồn kho</h3>
-          <p className="text-xs text-gray-500">SKU tự sinh và không đổi. Tồn kho chỉ thay đổi qua phiếu kho, bán hàng và huỷ đơn.</p>
+          <h3 className="text-lg font-semibold text-gray-900">Biến thể & số tồn</h3>
+          <p className="text-xs text-gray-500">SKU tự sinh và không đổi. Số tồn chỉ thay đổi qua phiếu xuất nhập, bán hàng và huỷ đơn.</p>
         </div>
         <button type="button" onClick={() => openForm(null)} disabled={!productActive}
           title={productActive ? 'Thêm biến thể' : 'Sản phẩm đang ngừng kinh doanh'}
@@ -124,7 +124,7 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
                 <th className="px-3 py-3 font-medium">SKU</th>
                 <th className="px-3 py-3 font-medium">Size / Màu</th>
                 <th className="px-3 py-3 font-medium">Giá bán</th>
-                <th className="px-3 py-3 font-medium text-right">Tồn kho</th>
+                <th className="px-3 py-3 font-medium text-right">Số tồn</th>
                 <th className="px-3 py-3 font-medium text-right" title={RESERVED_HELP}>
                   <span className="inline-flex items-center gap-1 cursor-help">Đang giữ <Info className="w-3.5 h-3.5" aria-hidden="true" /></span>
                 </th>
@@ -156,11 +156,11 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
                       <div className="flex justify-end gap-1 text-gray-400">
                         {variant.isActive && (
                           <Link to={`/admin/inventory?tab=documents&new=import&variantId=${variant.variantId}`}
-                            className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50" title="Nhập kho" aria-label={`Nhập kho ${variant.sku}`}>
+                            className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50" title="Nhập hàng" aria-label={`Nhập hàng ${variant.sku}`}>
                             <PackagePlus className="w-4 h-4" />
                           </Link>
                         )}
-                        <button type="button" onClick={() => onShowHistory(variant.variantId)} className="p-1.5 hover:text-primary-600" title="Lịch sử kho" aria-label={`Lịch sử kho ${variant.sku}`}>
+                        <button type="button" onClick={() => onShowHistory(variant.variantId)} className="p-1.5 hover:text-primary-600" title="Lịch sử xuất nhập" aria-label={`Lịch sử xuất nhập ${variant.sku}`}>
                           <History className="w-4 h-4" />
                         </button>
                         <button type="button" onClick={() => openForm(variant)} className="p-1.5 hover:text-primary-600" title="Sửa biến thể" aria-label={`Sửa ${variant.sku}`}>
@@ -251,7 +251,7 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
                 <span className="text-xs text-gray-400">Đổi giá không ảnh hưởng hoá đơn cũ.</span>
               </label>
             </div>
-            {!editing.variant && <p className="text-xs text-gray-500">Biến thể mới có tồn kho 0. Lập phiếu nhập kho để bán.</p>}
+            {!editing.variant && <p className="text-xs text-gray-500">Biến thể mới có số tồn 0. Lập phiếu nhập hàng để bán.</p>}
           </form>
         )}
       </Modal>

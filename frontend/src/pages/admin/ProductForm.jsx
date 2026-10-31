@@ -24,10 +24,10 @@ import { DEFAULT_GENDER, inputClass, toNumberOrNull } from './product/productFor
 const EMPTY_INFO = { categoryId: '', productName: '', slug: '', description: '', priceBase: null, allowCustomization: false };
 
 const TABS = [
-  { key: 'variants', label: 'Biến thể & tồn kho' },
+  { key: 'variants', label: 'Biến thể & số tồn' },
   { key: 'images', label: 'Hình ảnh' },
   { key: 'sales', label: 'Lịch sử bán' },
-  { key: 'stock', label: 'Lịch sử kho' },
+  { key: 'stock', label: 'Lịch sử xuất nhập' },
 ];
 
 /**
@@ -227,7 +227,7 @@ const ProductFormContent = () => {
         });
         release();
         // the toast stays while the page changes
-        toast.success(`Đã tạo sản phẩm ${created.productCode} "${created.productName}". Tồn kho đang là 0, hãy lập phiếu nhập kho để bán.`);
+        toast.success(`Đã tạo sản phẩm ${created.productCode} "${created.productName}". Số tồn đang là 0, hãy lập phiếu nhập hàng để bán.`);
         navigate(`/admin/products/${created.productId}/edit`, { replace: true });
       }
     } catch {
@@ -361,7 +361,7 @@ const ProductFormContent = () => {
               )}
               {tab === 'stock' && (
                 <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-                  <h3 className="text-lg font-semibold text-gray-900 mb-4">Lịch sử kho</h3>
+                  <h3 className="text-lg font-semibold text-gray-900 mb-4">Lịch sử xuất nhập</h3>
                   <ProductStockHistorySection productId={product?.productId} variants={product?.variants || []}
                     variantId={historyVariantId} onVariantChange={(value) => setTab('stock', { sku: value })} />
                 </div>
@@ -372,7 +372,7 @@ const ProductFormContent = () => {
               <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-5">
                 <div>
                   <h3 className="text-lg font-semibold text-gray-900">Biến thể (size × màu)</h3>
-                  <p className="text-xs text-gray-500">SKU tự sinh dạng mã-sản-phẩm-MÀU-SIZE. Tồn kho ban đầu là 0.</p>
+                  <p className="text-xs text-gray-500">SKU tự sinh dạng mã-sản-phẩm-MÀU-SIZE. Số tồn ban đầu là 0.</p>
                 </div>
                 <div>
                   <p className="text-sm font-medium text-gray-700 mb-2">Size</p>
@@ -507,7 +507,7 @@ const ProductFormContent = () => {
               <div className="rounded-xl bg-gray-50 p-3 text-sm space-y-1">
                 <p className="flex justify-between"><span className="text-gray-500">Tổng tồn (biến thể đang bán)</span><strong>{product?.totalStock}</strong></p>
                 <p className="flex justify-between"><span className="text-gray-500">Số biến thể</span><strong>{product?.variants?.length || 0}</strong></p>
-                <Link to="/admin/inventory?tab=documents&new=import" className="text-primary-600 text-xs hover:underline">Lập phiếu nhập kho →</Link>
+                <Link to="/admin/inventory?tab=documents&new=import" className="text-primary-600 text-xs hover:underline">Lập phiếu nhập hàng →</Link>
               </div>
             )}
             <button type="submit" form="product-info-form" disabled={saving}
@@ -515,7 +515,7 @@ const ProductFormContent = () => {
               {saving && <Loader2 className="w-4 h-4 animate-spin" />}
               {isEdit ? 'Lưu thông tin' : 'Tạo sản phẩm'}
             </button>
-            {!isEdit && <p className="text-xs text-gray-500">Sản phẩm mới có tồn kho 0. Sau khi tạo, lập phiếu nhập kho ở mục Quản lý xuất nhập tồn để bán.</p>}
+            {!isEdit && <p className="text-xs text-gray-500">Sản phẩm mới có số tồn 0. Sau khi tạo, lập phiếu nhập hàng ở mục Quản lý xuất nhập tồn để bán.</p>}
           </div>
         </div>
       </div>

@@ -315,7 +315,7 @@ const Dashboard = () => {
               </li>
             ))}
           </ul>
-          {pending > 0 && <p className="mt-3 text-xs text-amber-700">{pending} đơn đang giữ hàng trong kho cho tới khi xác nhận.</p>}
+          {pending > 0 && <p className="mt-3 text-xs text-amber-700">{pending} đơn đang giữ hàng đang có cho tới khi xác nhận.</p>}
         </div>
       </div>
 
@@ -339,7 +339,7 @@ const Dashboard = () => {
         </div>
 
         <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-          <h3 className="font-bold text-gray-900 mb-1 flex items-center gap-2"><AlertCircle className="w-5 h-5 text-orange-500" /> Cảnh báo tồn kho</h3>
+          <h3 className="font-bold text-gray-900 mb-1 flex items-center gap-2"><AlertCircle className="w-5 h-5 text-orange-500" /> Cảnh báo số tồn</h3>
           <p className="text-xs text-gray-500 mb-4">SKU đang bán chỉ còn tối đa 5 sản phẩm có thể bán.</p>
           {data.lowStock.length === 0 ? <p className="text-sm text-gray-500">Không có SKU nào sắp hết.</p> : (
             <ul className="space-y-3 text-sm">

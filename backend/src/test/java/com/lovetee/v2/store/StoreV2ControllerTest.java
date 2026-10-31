@@ -150,7 +150,7 @@ class StoreV2ControllerTest {
         mvc.perform(get("/api/v2/staff/inventory/movements").param("type", "adjust_down")).andExpect(status().isOk());
         mvc.perform(get("/api/v2/staff/inventory/movements").param("type", "steal")).andExpect(status().isBadRequest());
 
-        DocumentSummary summary = new DocumentSummary(15, "PN000015", "import", "Phiếu nhập kho",
+        DocumentSummary summary = new DocumentSummary(15, "PN000015", "import", "Phiếu nhập hàng",
                 "NCC", null, 1, 5, 20, "Lê Thu Ngân", null);
         when(documentService.create(eq(STAFF), any(DocumentRequest.class))).thenReturn(new DocumentDetail(summary, List.of()));
         mvc.perform(post("/api/v2/staff/inventory/documents").contentType(MediaType.APPLICATION_JSON)

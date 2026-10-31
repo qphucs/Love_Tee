@@ -31,7 +31,7 @@ export const DocumentDetailModal = ({ documentId, onClose }) => {
 
   const document = detail?.document;
   return (
-    <Modal open={Boolean(documentId)} size="lg" onClose={onClose} title={document ? `${document.typeLabel} ${document.documentCode}` : 'Phiếu kho'}
+    <Modal open={Boolean(documentId)} size="lg" onClose={onClose} title={document ? `${document.typeLabel} ${document.documentCode}` : 'Phiếu xuất nhập'}
       footer={<button type="button" onClick={onClose} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Đóng</button>}>
       {error ? <ErrorState title="Không tải được phiếu" message={error.message} /> : !detail ? <Loading text="Đang tải phiếu..." /> : (
         <div className="space-y-4">
@@ -70,7 +70,7 @@ export const DocumentDetailModal = ({ documentId, onClose }) => {
   );
 };
 
-/** "Phiếu kho": receipts, stocktakes and disposals (admin) of the shop, newest first. */
+/** "Phiếu xuất nhập": receipts, stocktakes and disposals (admin) of the shop, newest first. */
 const DocumentsTab = ({ isAdmin, reloadKey, onNewDocument }) => {
   const documentList = useListQuery({
     defaults: { type: '', from: '', to: '' },
@@ -88,7 +88,7 @@ const DocumentsTab = ({ isAdmin, reloadKey, onNewDocument }) => {
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => onNewDocument('import', [])} className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-medium inline-flex items-center gap-2 hover:bg-emerald-700">
-          <PackagePlus className="w-4 h-4" /> Nhập kho
+          <PackagePlus className="w-4 h-4" /> Nhập hàng
         </button>
         <button type="button" onClick={() => onNewDocument('adjust', [])} className="px-4 py-2 rounded-xl bg-amber-500 text-white text-sm font-medium inline-flex items-center gap-2 hover:bg-amber-600">
           <SlidersHorizontal className="w-4 h-4" /> Điều chỉnh kiểm kê
@@ -101,7 +101,7 @@ const DocumentsTab = ({ isAdmin, reloadKey, onNewDocument }) => {
       </div>
 
       <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col lg:flex-row gap-3 lg:items-center">
-        <SearchBox {...documentList.search} className="flex-1" placeholder="Tìm theo mã phiếu, nhà cung cấp, ghi chú…" ariaLabel="Tìm phiếu kho" />
+        <SearchBox {...documentList.search} className="flex-1" placeholder="Tìm theo mã phiếu, nhà cung cấp, ghi chú…" ariaLabel="Tìm phiếu xuất nhập" />
         <select value={params.type} onChange={(event) => setParams({ type: event.target.value })} aria-label="Loại phiếu" className="px-3 py-2 border border-gray-200 rounded-xl bg-white text-sm">
           <option value="">Mọi loại phiếu</option>
           {Object.entries(DOCUMENT_TYPES).map(([key, value]) => <option key={key} value={key}>{value.label}</option>)}
@@ -115,10 +115,10 @@ const DocumentsTab = ({ isAdmin, reloadKey, onNewDocument }) => {
       </div>
 
       <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
-        {loading && !result ? <Loading text="Đang tải phiếu kho..." /> : error ? (
-          <div className="p-4"><ErrorState title="Không tải được phiếu kho" message={error.message} onRetry={load} /></div>
+        {loading && !result ? <Loading text="Đang tải phiếu xuất nhập..." /> : error ? (
+          <div className="p-4"><ErrorState title="Không tải được phiếu xuất nhập" message={error.message} onRetry={load} /></div>
         ) : items.length === 0 ? (
-          <NoResults keyword={keyword} emptyText="Chưa có phiếu kho nào" icon={FileSearch} onClear={documentList.search.onClear} />
+          <NoResults keyword={keyword} emptyText="Chưa có phiếu xuất nhập nào" icon={FileSearch} onClear={documentList.search.onClear} />
         ) : (
           <div className={`overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
             <table className="w-full text-sm min-w-[820px]">

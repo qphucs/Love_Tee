@@ -80,7 +80,7 @@ public class AdminProductController {
     }
 
     @Operation(summary = "Thêm sản phẩm",
-            description = "Tồn ban đầu luôn 0 (nhập qua phiếu kho). SKU = {mã SP}-{MÀU}-{SIZE}, biến thể Nam / Nữ thêm -NAM / -NU.")
+            description = "Tồn ban đầu luôn 0 (nhập qua phiếu xuất nhập). SKU = {mã SP}-{MÀU}-{SIZE}, biến thể Nam / Nữ thêm -NAM / -NU.")
     @PostMapping("/products")
     public ApiResponse<ProductDetailResponse> createProduct(@Valid @RequestBody ProductUpsertRequest request) {
         ProductDetailResponse product = adminProductService.createProduct(request);
@@ -113,8 +113,8 @@ public class AdminProductController {
             @Valid @RequestBody StatusUpdateRequest request) {
         StatusChangeResult result = adminProductService.setProductStatus(productId, request.getIsActive());
         String message = request.getIsActive()
-                ? "Đã kinh doanh lại " + result.code() + ". Tồn kho vẫn là 0, hãy lập phiếu nhập kho để bán"
-                : "Đã ngừng kinh doanh " + result.code() + ". Tồn kho của " + result.skuWrittenOff() + " SKU (tổng "
+                ? "Đã kinh doanh lại " + result.code() + ". Số tồn vẫn là 0, hãy lập phiếu nhập hàng để bán"
+                : "Đã ngừng kinh doanh " + result.code() + ". Số tồn của " + result.skuWrittenOff() + " SKU (tổng "
                         + result.unitsWrittenOff() + " sản phẩm) đã về 0";
         return new ApiResponse<>(true, message, result);
     }
@@ -152,7 +152,7 @@ public class AdminProductController {
             @Valid @RequestBody StatusUpdateRequest request) {
         StatusChangeResult result = adminProductService.setVariantStatus(variantId, request.getIsActive());
         String message = request.getIsActive()
-                ? "Đã mở bán lại " + result.code() + ". Tồn kho vẫn là 0"
+                ? "Đã mở bán lại " + result.code() + ". Số tồn vẫn là 0"
                 : "Đã ngừng kinh doanh " + result.code() + " (" + result.unitsWrittenOff() + " sản phẩm về 0)";
         return new ApiResponse<>(true, message, result);
     }

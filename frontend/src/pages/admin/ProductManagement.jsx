@@ -109,7 +109,7 @@ const ProductManagement = () => {
               <option value="active">Đang kinh doanh</option>
               <option value="inactive">Ngừng kinh doanh</option>
             </FilterSelect>
-            <FilterSelect label="Tồn kho" value={params.stock} onChange={(event) => setParams({ stock: event.target.value })} aria-label="Lọc theo tồn kho">
+            <FilterSelect label="Số tồn" value={params.stock} onChange={(event) => setParams({ stock: event.target.value })} aria-label="Lọc theo số tồn">
               <option value="">Tất cả mức tồn</option>
               <option value="in">Còn hàng (&gt; 5)</option>
               <option value="low">Sắp hết (1–5)</option>
@@ -155,7 +155,7 @@ const ProductManagement = () => {
                   <SortHeader field="name" label="Tên sản phẩm" sort={params.sort} onSort={onSort} />
                   <th className="px-4 py-3.5 font-semibold">Danh mục</th>
                   <SortHeader field="price" label="Giá bán" sort={params.sort} onSort={onSort} />
-                  <SortHeader field="stock" label="Tồn kho" sort={params.sort} onSort={onSort} />
+                  <SortHeader field="stock" label="Số tồn" sort={params.sort} onSort={onSort} />
                   <th className="px-4 py-3.5 font-semibold">Trạng thái</th>
                   <th className="px-4 py-3.5 font-semibold text-center">Thao tác</th>
                 </tr>

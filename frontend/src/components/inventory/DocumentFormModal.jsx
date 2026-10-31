@@ -12,7 +12,7 @@ import { CHECK_FIELDS_MESSAGE } from '../../services/apiClient';
 import { formatNumber } from '../../utils/numberFormat';
 
 export const DOCUMENT_TYPES = {
-  import: { label: 'Phiếu nhập kho', short: 'Nhập kho', quantity: 'Số lượng nhập', reason: 'Ghi chú', reasonRequired: false },
+  import: { label: 'Phiếu nhập hàng', short: 'Nhập hàng', quantity: 'Số lượng nhập', reason: 'Ghi chú', reasonRequired: false },
   adjust: { label: 'Phiếu kiểm kê (điều chỉnh)', short: 'Kiểm kê', quantity: 'Số lượng thực tế', reason: 'Lý do điều chỉnh', reasonRequired: true },
   dispose: { label: 'Phiếu xuất huỷ', short: 'Xuất huỷ', quantity: 'Số lượng huỷ', reason: 'Lý do xuất huỷ', reasonRequired: true },
 };
@@ -129,7 +129,7 @@ const DocumentFormModal = ({ initial, isAdmin, onClose, onSaved }) => {
       const value = quantity;
       if (value === null || !Number.isInteger(value)) next[row.variantId] = 'Nhập số lượng';
       else if (type !== 'adjust' && value < 1) next[row.variantId] = 'Số lượng phải lớn hơn 0';
-      else if (type === 'dispose' && value > row.stock) next[row.variantId] = `Không vượt quá tồn kho ${row.stock}`;
+      else if (type === 'dispose' && value > row.stock) next[row.variantId] = `Không vượt quá số tồn ${row.stock}`;
       else if (type !== 'dispose' && !row.active) next[row.variantId] = 'Sản phẩm đang ngừng kinh doanh';
     });
     if (type === 'adjust' && lines.length && lines.every(({ row, quantity }) => quantity === row.stock)) {
@@ -143,7 +143,7 @@ const DocumentFormModal = ({ initial, isAdmin, onClose, onSaved }) => {
 
   /** Summary of the document in the confirmation box (lines and total quantity). */
   const summary = () => {
-    const where = 'Kho cửa hàng';
+    const where = 'Hàng tại cửa hàng';
     if (type === 'adjust') {
       const changed = lines.filter(({ row, quantity }) => quantity !== row.stock);
       const delta = changed.reduce((sum, { row, quantity }) => sum + (quantity - row.stock), 0);
@@ -237,7 +237,7 @@ const DocumentFormModal = ({ initial, isAdmin, onClose, onSaved }) => {
                       <td className="px-3 py-2">
                         <QuantityInput value={quantity} onValueChange={(next) => updateQuantity(row.variantId, next)}
                           min={type === 'adjust' ? 0 : 1} max={type === 'dispose' ? row.stock : 999999}
-                          messages={type === 'dispose' ? { max: `Không vượt quá tồn kho ${row.stock}` } : undefined}
+                          messages={type === 'dispose' ? { max: `Không vượt quá số tồn ${row.stock}` } : undefined}
                           aria-label={`${config.quantity} ${row.sku}`} error={errors[row.variantId]}
                           className="w-28 px-2 py-1.5 border border-gray-200 rounded-lg" />
                       </td>

@@ -47,7 +47,7 @@ public class InventoryV2Controller {
     }
 
     /** filter: all | low (1-5 left) | out (0); keyword: product name / code, SKU, barcode; sort: code | sku | name | stock. */
-    @Operation(summary = "Tồn kho",
+    @Operation(summary = "Số tồn",
             description = "Trang v2 kèm counts; mỗi dòng có stock, reserved (giữ cho đơn online chờ xác nhận), available = stock − reserved. filter: all | low | out; sort: code | sku | name | stock. v1: GET /staff/inventory ({ page, counts })")
     @GetMapping
     public StockPage stock(@RequestParam(required = false) String keyword,
@@ -79,7 +79,7 @@ public class InventoryV2Controller {
      * discontinue | pos_sale | online_sale | cancel_restore; actorId: the person; keyword: SKU, product code, document or
      * invoice code.
      */
-    @Operation(summary = "Lịch sử kho",
+    @Operation(summary = "Lịch sử xuất nhập",
             description = "type có adjust_down (\"Điều chỉnh giảm\"), actorId; giá trị lạ → 400. v1: GET /staff/inventory/movements")
     @GetMapping("/movements")
     public V2Page<MovementRow> movements(@RequestParam(required = false) Integer variantId,
@@ -97,7 +97,7 @@ public class InventoryV2Controller {
     }
 
     /** People who changed stock (filter "Người thực hiện" of the history). */
-    @Operation(summary = "Người đã thay đổi tồn kho",
+    @Operation(summary = "Người đã thay đổi số tồn",
             description = "Mảng. v1: GET /staff/inventory/actors")
     @GetMapping("/actors")
     public List<Actor> actors() {
@@ -105,7 +105,7 @@ public class InventoryV2Controller {
     }
 
     /** Stock documents, newest first. type: import | adjust | dispose; keyword: document code, supplier, note. */
-    @Operation(summary = "Danh sách phiếu kho",
+    @Operation(summary = "Danh sách phiếu xuất nhập",
             description = "type: import | adjust | dispose. v1: GET /staff/inventory/documents")
     @GetMapping("/documents")
     public V2Page<DocumentSummary> documents(@RequestParam(required = false) String type,
@@ -121,7 +121,7 @@ public class InventoryV2Controller {
     }
 
     /** The document and its lines (stock before, change, stock after). */
-    @Operation(summary = "Chi tiết phiếu kho",
+    @Operation(summary = "Chi tiết phiếu xuất nhập",
             description = "v1: GET /staff/inventory/documents/{id}")
     @GetMapping("/documents/{documentId}")
     public DocumentDetail document(@PathVariable Integer documentId) {
@@ -133,7 +133,7 @@ public class InventoryV2Controller {
      * written) or disposal (dispose, admin only: not above the stock, reason). One transaction: a wrong line writes
      * nothing. 201 with the document (code PN / PK / PH + 6 digits).
      */
-    @Operation(summary = "Lập phiếu kho nhiều dòng",
+    @Operation(summary = "Lập phiếu xuất nhập nhiều dòng",
             description = "201 + Location; xuất huỷ chỉ admin. v1: POST /staff/inventory/documents",
             responses = {@ApiResponse(responseCode = "201", description = "Đã tạo (header Location trỏ tới tài nguyên mới)")})
     @PostMapping("/documents")

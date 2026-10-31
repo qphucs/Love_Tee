@@ -33,7 +33,7 @@ public class StaffInventoryController {
     private final SecurityUtils securityUtils;
 
     /** filter: all | low (1-5 left) | out (0). keyword: product name / code, SKU, barcode. sort: code|sku|name|stock,asc|desc. */
-    @Operation(summary = "Tồn kho",
+    @Operation(summary = "Số tồn",
             description = "Mỗi SKU: tồn (stock), đang giữ cho đơn online chờ xác nhận (reserved) và có thể bán (available = stock − reserved). filter: all | low (còn 1–5) | out (hết hàng); keyword: tên / mã SP, SKU, mã vạch; sort: code | sku | name | stock.")
     @GetMapping
     public ApiResponse<StockList> getStock(@RequestParam(required = false) String keyword,
@@ -48,14 +48,14 @@ public class StaffInventoryController {
 
     /** One SKU (stock 0 when it was never stocked). */
     @Operation(summary = "Tồn của một SKU",
-            description = "Tồn = 0 khi SKU chưa từng nhập kho; kèm reserved và available.")
+            description = "Tồn = 0 khi SKU chưa từng nhập hàng; kèm reserved và available.")
     @GetMapping("/sku/{variantId}")
     public ApiResponse<StockRow> getSku(@PathVariable Integer variantId) {
         return ApiResponse.success(stockQueryService.row(securityUtils.getCurrentUser(), variantId));
     }
 
     /** One-line receipt from the stock list. */
-    @Operation(summary = "Nhập kho nhanh một SKU",
+    @Operation(summary = "Nhập hàng nhanh một SKU",
             description = "Tạo phiếu nhập một dòng (PN...). Không nhập được SKU đã ngừng kinh doanh.")
     @PostMapping("/import")
     public ApiResponse<StockRow> importStock(@Valid @RequestBody ImportRequest request) {
@@ -67,11 +67,11 @@ public class StaffInventoryController {
             description = "Tạo phiếu kiểm kê một dòng (PK...) với số thực tế và lý do bắt buộc.")
     @PostMapping("/adjust")
     public ApiResponse<StockRow> adjust(@Valid @RequestBody AdjustRequest request) {
-        return new ApiResponse<>(true, "Đã điều chỉnh tồn kho", documentService.adjustOne(securityUtils.getCurrentUser(), request));
+        return new ApiResponse<>(true, "Đã điều chỉnh số tồn", documentService.adjustOne(securityUtils.getCurrentUser(), request));
     }
 
     /** History of one SKU. */
-    @Operation(summary = "Lịch sử kho của một SKU",
+    @Operation(summary = "Lịch sử xuất nhập của một SKU",
             description = "Mới nhất trước; phân trang page + size.")
     @GetMapping("/{variantId}/movements")
     public ApiResponse<PageResponse<MovementRow>> getMovements(@PathVariable Integer variantId,
@@ -85,7 +85,7 @@ public class StaffInventoryController {
      * Stock history. type: import | adjust | dispose | discontinue | pos_sale | online_sale | cancel_restore, or
      * adjust_down (stocktakes that lowered the stock); actorId: the person.
      */
-    @Operation(summary = "Lịch sử kho",
+    @Operation(summary = "Lịch sử xuất nhập",
             description = "type: import | adjust | dispose | discontinue | pos_sale | online_sale | cancel_restore, hoặc adjust_down (\"Điều chỉnh giảm\": kiểm kê làm giảm tồn); actorId: người thực hiện; keyword: SKU, mã SP, mã phiếu, mã hoá đơn.")
     @GetMapping("/movements")
     public ApiResponse<PageResponse<MovementRow>> searchMovements(
@@ -103,7 +103,7 @@ public class StaffInventoryController {
     }
 
     /** People who changed stock (filter of the history). */
-    @Operation(summary = "Người đã thay đổi tồn kho",
+    @Operation(summary = "Người đã thay đổi số tồn",
             description = "Dùng cho bộ lọc \"Người thực hiện\".")
     @GetMapping("/actors")
     public ApiResponse<List<Actor>> getActors() {
@@ -111,7 +111,7 @@ public class StaffInventoryController {
     }
 
     /** Stock documents. type: import | adjust | dispose; keyword: document code, supplier, note. */
-    @Operation(summary = "Danh sách phiếu kho",
+    @Operation(summary = "Danh sách phiếu xuất nhập",
             description = "type: import | adjust | dispose; keyword: mã phiếu, nhà cung cấp, ghi chú; lọc ngày, người lập.")
     @GetMapping("/documents")
     public ApiResponse<PageResponse<DocumentSummary>> getDocuments(
@@ -126,14 +126,14 @@ public class StaffInventoryController {
                 toDate, actorId, page, size));
     }
 
-    @Operation(summary = "Chi tiết phiếu kho",
+    @Operation(summary = "Chi tiết phiếu xuất nhập",
             description = "Từng dòng: tồn trước, thay đổi, tồn sau.")
     @GetMapping("/documents/{documentId}")
     public ApiResponse<DocumentDetail> getDocument(@PathVariable Integer documentId) {
         return ApiResponse.success(documentService.get(securityUtils.getCurrentUser(), documentId));
     }
 
-    @Operation(summary = "Lập phiếu kho nhiều dòng",
+    @Operation(summary = "Lập phiếu xuất nhập nhiều dòng",
             description = "Phiếu nhập (> 0, nhà cung cấp), kiểm kê (số thực tế, lý do), xuất huỷ (chỉ admin, không vượt tồn, lý do). Một dòng lỗi thì cả phiếu không ghi gì.")
     @PostMapping("/documents")
     public ApiResponse<DocumentDetail> createDocument(@Valid @RequestBody DocumentRequest request) {

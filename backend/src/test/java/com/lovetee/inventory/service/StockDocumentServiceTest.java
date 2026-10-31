@@ -64,7 +64,7 @@ class StockDocumentServiceTest {
             return found;
         });
         StockHistoryQuery history = mock(StockHistoryQuery.class);
-        when(history.findDocument(anyInt())).thenReturn(Optional.of(new DocumentSummary(41, "PN000041", "import", "Phiếu nhập kho",
+        when(history.findDocument(anyInt())).thenReturn(Optional.of(new DocumentSummary(41, "PN000041", "import", "Phiếu nhập hàng",
                 null, null, 1, 1, 1, null, InMemoryStock.NOW)));
         AccountDirectory directory = mock(AccountDirectory.class);
         when(directory.displayNames(any())).thenReturn(new HashMap<>());
@@ -82,7 +82,7 @@ class StockDocumentServiceTest {
         assertThat(stock.movements).hasSize(2).allSatisfy(movement -> {
             assertThat(movement.getType()).isEqualTo("import");
             assertThat(movement.getDocumentId()).isEqualTo(41);
-            assertThat(movement.getReason()).startsWith("Nhập kho PN000041");
+            assertThat(movement.getReason()).startsWith("Nhập hàng PN000041");
         });
     }
 
