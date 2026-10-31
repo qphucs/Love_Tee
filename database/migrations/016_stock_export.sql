@@ -1,7 +1,7 @@
 -- =====================================================================
 -- LoveTee migration 011 - "Phiếu xuất kho" (Xuất nhập tồn)
--- Target : CouplesClothingDB_Reviewed after migrations 001 to 010 (structure v10)
--- Result : same structure as LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql v11
+-- Target : CouplesClothingDB_Reviewed after migrations 001 to 015 (structure v15; it only needs the v10 tables)
+-- Result : same structure as LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql v16 (renumbered from 011: 011 is invoice_completed_at)
 --
 -- Safe to run multiple times (idempotent). BACK UP THE DATABASE BEFORE RUNNING.
 --
@@ -31,7 +31,7 @@ GO
 PRINT N'[0] checks';
 IF OBJECT_ID('dbo.stock_documents') IS NULL OR OBJECT_ID('dbo.stock_movements') IS NULL OR OBJECT_ID('dbo.product_sizes') IS NULL
 BEGIN
-    RAISERROR(N'Migration 011 dừng, chưa thay đổi gì: database chưa ở cấu trúc v10. Hãy chạy migrations/010_size_color_catalog.sql trước.', 16, 1);
+    RAISERROR(N'Migration 016 dừng, chưa thay đổi gì: database chưa ở cấu trúc v10. Hãy chạy migrations/010_size_color_catalog.sql trước.', 16, 1);
     SET NOEXEC ON;
 END
 GO
@@ -77,14 +77,14 @@ BEGIN
     IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = 'CK_stock_movements_type')
         ALTER TABLE dbo.stock_movements DROP CONSTRAINT CK_stock_movements_type;
     ALTER TABLE dbo.stock_movements ADD CONSTRAINT CK_stock_movements_type
-        CHECK (type IN ('import', 'export', 'adjust', 'dispose', 'discontinue', 'pos_sale', 'online_sale', 'cancel_restore'));
+        CHECK (type IN ('import', 'export', 'adjust', 'dispose', 'discontinue', 'pos_sale', 'online_sale', 'cancel_restore', 'pos_return'));
 END
 GO
 
 SET NOEXEC OFF;
 GO
 IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = 'CK_stock_movements_type' AND definition LIKE N'%''export''%')
-    PRINT N'Migration 011 NOT finished: read the error above, fix it and run the script again.';
+    PRINT N'Migration 016 NOT finished: read the error above, fix it and run the script again.';
 ELSE
-    PRINT N'Migration 011 finished.';
+    PRINT N'Migration 016 finished.';
 GO

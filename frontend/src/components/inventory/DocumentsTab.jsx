@@ -38,8 +38,8 @@ const KINDS = {
     type: 'import',
     search: 'Tìm theo mã phiếu, nhà cung cấp, ghi chú…',
     detailHeader: 'Nhà cung cấp / ghi chú',
-    empty: 'Chưa có phiếu nhập kho nào',
-    buttons: [{ type: 'import', label: 'Lập phiếu nhập kho', icon: PackagePlus, tone: 'emerald' }],
+    empty: 'Chưa có phiếu nhập hàng nào',
+    buttons: [{ type: 'import', label: 'Lập phiếu nhập hàng', icon: PackagePlus, tone: 'emerald' }],
   },
   export: {
     prefix: 'exp',
@@ -47,12 +47,12 @@ const KINDS = {
     typeOptions: ['export', 'dispose'],
     search: 'Tìm theo mã phiếu, lý do…',
     detailHeader: 'Lý do xuất',
-    empty: 'Chưa có phiếu xuất kho nào',
+    empty: 'Chưa có phiếu xuất hàng nào',
     buttons: [
-      { type: 'export', label: 'Lập phiếu xuất kho', icon: PackageMinus, tone: 'orange', adminOnly: true },
+      { type: 'export', label: 'Lập phiếu xuất hàng', icon: PackageMinus, tone: 'orange', adminOnly: true },
       { type: 'dispose', label: 'Xuất huỷ hàng hỏng', icon: Trash2, tone: 'red', adminOnly: true },
     ],
-    staffNote: 'Chỉ quản trị viên được lập phiếu xuất kho và xuất huỷ; bạn xem được danh sách phiếu.',
+    staffNote: 'Chỉ quản trị viên được lập phiếu xuất hàng và xuất huỷ; bạn xem được danh sách phiếu.',
   },
   stocktake: {
     prefix: 'stk',
@@ -119,17 +119,12 @@ export const DocumentDetailModal = ({ documentId, onClose }) => {
   );
 };
 
-<<<<<<< HEAD
-/** "Phiếu xuất nhập": receipts, stocktakes and disposals (admin) of the shop, newest first. */
-const DocumentsTab = ({ isAdmin, reloadKey, onNewDocument }) => {
-=======
 /**
- * "Nhập kho", "Xuất kho" and "Kiểm kê" of Xuất nhập tồn: the stock documents of one kind, newest first, with the button
+ * "Nhập hàng", "Xuất hàng" and "Kiểm kê" of Xuất nhập tồn: the stock documents of one kind, newest first, with the button
  * that writes a new one. kind: import | export | stocktake. Writing an issue or a disposal is for the admin.
  */
 const DocumentsTab = ({ kind = 'import', isAdmin, reloadKey, onNewDocument }) => {
   const config = KINDS[kind] || KINDS.import;
->>>>>>> origin/feature/cart-checkout-invoice
   const documentList = useListQuery({
     defaults: { type: '', from: '', to: '' },
     prefix: config.prefix,
@@ -145,28 +140,6 @@ const DocumentsTab = ({ kind = 'import', isAdmin, reloadKey, onNewDocument }) =>
   const items = result?.items || [];
   return (
     <div className="space-y-4">
-<<<<<<< HEAD
-      <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => onNewDocument('import', [])} className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-medium inline-flex items-center gap-2 hover:bg-emerald-700">
-          <PackagePlus className="w-4 h-4" /> Nhập hàng
-        </button>
-        <button type="button" onClick={() => onNewDocument('adjust', [])} className="px-4 py-2 rounded-xl bg-amber-500 text-white text-sm font-medium inline-flex items-center gap-2 hover:bg-amber-600">
-          <SlidersHorizontal className="w-4 h-4" /> Điều chỉnh kiểm kê
-        </button>
-        {isAdmin && (
-          <button type="button" onClick={() => onNewDocument('dispose', [])} className="px-4 py-2 rounded-xl bg-red-600 text-white text-sm font-medium inline-flex items-center gap-2 hover:bg-red-700">
-            <PackageMinus className="w-4 h-4" /> Xuất huỷ
-          </button>
-        )}
-      </div>
-
-      <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col lg:flex-row gap-3 lg:items-center">
-        <SearchBox {...documentList.search} className="flex-1" placeholder="Tìm theo mã phiếu, nhà cung cấp, ghi chú…" ariaLabel="Tìm phiếu xuất nhập" />
-        <select value={params.type} onChange={(event) => setParams({ type: event.target.value })} aria-label="Loại phiếu" className="px-3 py-2 border border-gray-200 rounded-xl bg-white text-sm">
-          <option value="">Tất cả loại phiếu</option>
-          {Object.entries(DOCUMENT_TYPES).map(([key, value]) => <option key={key} value={key}>{value.label}</option>)}
-        </select>
-=======
       {(buttons.length > 0 || config.staffNote) && (
         <div className="flex flex-wrap items-center gap-2">
           {buttons.map(({ type, label, icon: Icon, tone }) => (
@@ -180,14 +153,13 @@ const DocumentsTab = ({ kind = 'import', isAdmin, reloadKey, onNewDocument }) =>
       )}
 
       <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col lg:flex-row gap-3 lg:items-center">
-        <SearchBox {...documentList.search} className="flex-1" placeholder={config.search} ariaLabel="Tìm phiếu kho" />
+        <SearchBox {...documentList.search} className="flex-1" placeholder={config.search} ariaLabel="Tìm phiếu xuất nhập" />
         {config.typeOptions && (
           <select value={params.type} onChange={(event) => setParams({ type: event.target.value })} aria-label="Loại phiếu" className="px-3 py-2 border border-gray-200 rounded-xl bg-white text-sm">
-            <option value="">Mọi phiếu xuất</option>
+            <option value="">Tất cả phiếu xuất</option>
             {config.typeOptions.map((key) => <option key={key} value={key}>{DOCUMENT_TYPES[key].label}</option>)}
           </select>
         )}
->>>>>>> origin/feature/cart-checkout-invoice
         <label className="flex items-center gap-2 text-sm text-gray-500">Từ
           <input type="date" value={params.from} onChange={(event) => setParams({ from: event.target.value })} className="px-2 py-1.5 border border-gray-200 rounded-lg" />
         </label>
@@ -200,11 +172,7 @@ const DocumentsTab = ({ kind = 'import', isAdmin, reloadKey, onNewDocument }) =>
         {loading && !result ? <Loading text="Đang tải phiếu xuất nhập..." /> : error ? (
           <div className="p-4"><ErrorState title="Không tải được phiếu xuất nhập" message={error.message} onRetry={load} /></div>
         ) : items.length === 0 ? (
-<<<<<<< HEAD
-          <NoResults keyword={keyword} emptyText="Chưa có phiếu xuất nhập nào" icon={FileSearch} onClear={documentList.search.onClear} />
-=======
           <NoResults keyword={keyword} emptyText={config.empty} icon={FileSearch} onClear={documentList.search.onClear} />
->>>>>>> origin/feature/cart-checkout-invoice
         ) : (
           <div className={`overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
             <table className="w-full text-sm min-w-[820px]">

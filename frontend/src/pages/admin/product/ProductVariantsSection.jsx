@@ -25,11 +25,7 @@ const stockClass = (stock) => (stock === 0 ? 'text-red-600' : stock <= 5 ? 'text
 /**
  * Variants (size / color / gender) of an existing product with their stock in each store and warehouse.
  * The SKU is generated and never changes; gender, size and color are fixed after the creation. Stock is read only
-<<<<<<< HEAD
- * here: "Nhập hàng" opens a stock receipt in the Kho hàng page with the SKU chosen.
-=======
- * here: "Nhập kho" opens a stock receipt in the Xuất nhập tồn page with the SKU chosen.
->>>>>>> origin/feature/cart-checkout-invoice
+ * here: "Nhập hàng" opens a stock receipt in the Quản lý xuất nhập tồn page with the SKU chosen.
  */
 const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
   const { productId, priceBase, isActive: productActive } = product;

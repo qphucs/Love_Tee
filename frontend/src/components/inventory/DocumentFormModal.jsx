@@ -13,12 +13,8 @@ import { CHECK_FIELDS_MESSAGE } from '../../services/apiClient';
 import { formatNumber } from '../../utils/numberFormat';
 
 export const DOCUMENT_TYPES = {
-<<<<<<< HEAD
   import: { label: 'Phiếu nhập hàng', short: 'Nhập hàng', quantity: 'Số lượng nhập', reason: 'Ghi chú', reasonRequired: false },
-=======
-  import: { label: 'Phiếu nhập kho', short: 'Nhập kho', quantity: 'Số lượng nhập', reason: 'Ghi chú', reasonRequired: false },
-  export: { label: 'Phiếu xuất kho', short: 'Xuất kho', quantity: 'Số lượng xuất', reason: 'Lý do xuất kho', reasonRequired: true },
->>>>>>> origin/feature/cart-checkout-invoice
+  export: { label: 'Phiếu xuất hàng', short: 'Xuất hàng', quantity: 'Số lượng xuất', reason: 'Lý do xuất hàng', reasonRequired: true },
   adjust: { label: 'Phiếu kiểm kê (điều chỉnh)', short: 'Kiểm kê', quantity: 'Số lượng thực tế', reason: 'Lý do điều chỉnh', reasonRequired: true },
   dispose: { label: 'Phiếu xuất huỷ', short: 'Xuất huỷ', quantity: 'Số lượng huỷ', reason: 'Lý do xuất huỷ', reasonRequired: true },
 };
@@ -134,12 +130,12 @@ const DocumentFormModal = ({ initial, isAdmin, onClose, onSaved }) => {
     setErrors((current) => ({ ...current, lines: undefined }));
   };
 
-<<<<<<< HEAD
   // import only: purchase price of one unit (giá nhập), the variant cost (giá vốn) becomes the average
   const updateCost = (variantId, value) => {
     setLines((current) => current.map((line) => (line.row.variantId === variantId ? { ...line, unitCost: value } : line)));
     setErrors((current) => ({ ...current, [`cost-${variantId}`]: undefined }));
-=======
+  };
+
   /** Stocktake of the whole shelf: every sellable SKU that is not in the document yet, with the stock as the starting count. */
   const addAll = async () => {
     setLoadingAll(true);
@@ -168,7 +164,6 @@ const DocumentFormModal = ({ initial, isAdmin, onClose, onSaved }) => {
     } finally {
       setLoadingAll(false);
     }
->>>>>>> origin/feature/cart-checkout-invoice
   };
 
   const updateQuantity = (variantId, value) => {
@@ -183,13 +178,8 @@ const DocumentFormModal = ({ initial, isAdmin, onClose, onSaved }) => {
       const value = quantity;
       if (value === null || !Number.isInteger(value)) next[row.variantId] = 'Nhập số lượng';
       else if (type !== 'adjust' && value < 1) next[row.variantId] = 'Số lượng phải lớn hơn 0';
-<<<<<<< HEAD
-      else if (type === 'dispose' && value > row.stock) next[row.variantId] = `Không vượt quá số tồn ${row.stock}`;
-      else if (type !== 'dispose' && !row.active) next[row.variantId] = 'Sản phẩm đang ngừng kinh doanh';
-=======
-      else if (out && value > row.stock) next[row.variantId] = `Không vượt quá tồn kho ${row.stock}`;
+      else if (out && value > row.stock) next[row.variantId] = `Không vượt quá số tồn ${row.stock}`;
       else if (!out && !row.active) next[row.variantId] = 'Sản phẩm đang ngừng kinh doanh';
->>>>>>> origin/feature/cart-checkout-invoice
     });
     if (type === 'import') {
       lines.forEach(({ row, unitCost }) => { if (!unitCost || unitCost <= 0) next[`cost-${row.variantId}`] = 'Nhập giá nhập'; });
@@ -216,7 +206,7 @@ const DocumentFormModal = ({ initial, isAdmin, onClose, onSaved }) => {
     }
     const total = lines.reduce((sum, { quantity }) => sum + (quantity || 0), 0);
     return [
-      `${where}: ${lines.length} dòng, tổng ${formatNumber(total)} sản phẩm ${type === 'import' ? 'nhập vào' : type === 'export' ? 'xuất kho' : 'xuất huỷ'}.`,
+      `${where}: ${lines.length} dòng, tổng ${formatNumber(total)} sản phẩm ${type === 'import' ? 'nhập vào' : type === 'export' ? 'xuất ra' : 'xuất huỷ'}.`,
       type === 'import' && supplierName.trim() && `Nhà cung cấp: ${supplierName.trim()}`,
       type === 'import' && `Tổng tiền nhập: ${formatCurrency(lines.reduce((sum, { quantity, unitCost }) => sum + (quantity || 0) * (unitCost || 0), 0))}`,
     ];
@@ -308,13 +298,8 @@ const DocumentFormModal = ({ initial, isAdmin, onClose, onSaved }) => {
                       <td className="px-3 py-2 text-right">{row.stock}</td>
                       <td className="px-3 py-2">
                         <QuantityInput value={quantity} onValueChange={(next) => updateQuantity(row.variantId, next)}
-<<<<<<< HEAD
-                          min={type === 'adjust' ? 0 : 1} max={type === 'dispose' ? row.stock : 999999}
-                          messages={type === 'dispose' ? { max: `Không vượt quá số tồn ${row.stock}` } : undefined}
-=======
                           min={type === 'adjust' ? 0 : 1} max={out ? row.stock : 999999}
-                          messages={out ? { max: `Không vượt quá tồn kho ${row.stock}` } : undefined}
->>>>>>> origin/feature/cart-checkout-invoice
+                          messages={out ? { max: `Không vượt quá số tồn ${row.stock}` } : undefined}
                           aria-label={`${config.quantity} ${row.sku}`} error={errors[row.variantId]}
                           className="w-28 px-2 py-1.5 border border-gray-200 rounded-lg" />
                       </td>

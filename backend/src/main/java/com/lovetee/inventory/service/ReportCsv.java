@@ -27,7 +27,7 @@ final class ReportCsv {
     static byte[] of(LocalDate from, LocalDate to, List<ReportRow> rows, ReportTotals totals) {
         StringBuilder csv = new StringBuilder("﻿").append("sep=;").append(NEW_LINE);
         csv.append(line("Báo cáo xuất nhập tồn", "Từ ngày " + from.format(DAY), "Đến ngày " + to.format(DAY))).append(NEW_LINE);
-        csv.append(line("Mã SP", "Tên sản phẩm", "SKU", "Size", "Màu", "Tồn đầu kỳ", "Nhập kho", "Hoàn kho (huỷ đơn)",
+        csv.append(line("Mã SP", "Tên sản phẩm", "SKU", "Size", "Màu", "Tồn đầu kỳ", "Nhập hàng", "Hàng trả về",
                 "Xuất bán", "Xuất khác", "Kiểm kê (+/-)", "Tồn cuối kỳ")).append(NEW_LINE);
         for (ReportRow row : rows) {
             csv.append(line(row.productCode(), row.productName(), row.sku(), row.size(), row.color(), row.opening(),

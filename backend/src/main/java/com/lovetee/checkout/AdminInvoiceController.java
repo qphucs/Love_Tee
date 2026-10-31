@@ -60,11 +60,7 @@ public class AdminInvoiceController {
     }
 
     @Operation(summary = "Đổi trạng thái hoá đơn",
-<<<<<<< HEAD
-            description = "Đơn online: pending → confirmed → processing → shipping → completed; huỷ khi pending / confirmed. Admin hoàn tiền (refunded) đơn đã hoàn tất. Xác nhận thì trừ hàng tổng, huỷ thì cộng lại kho.")
-=======
-            description = "Đơn online: pending → confirmed → processing → shipping → completed; huỷ khi pending / confirmed, hoặc khi đang giao mà giao thất bại (hàng về shop, cộng lại kho). Admin hoàn tiền (refunded) đơn đã hoàn tất. Xác nhận thì trừ kho tổng, huỷ thì cộng lại kho; đơn chờ chuyển khoản phải xác nhận đã nhận tiền trước khi xác nhận đơn, quá hạn thanh toán hệ thống tự huỷ.")
->>>>>>> origin/feature/cart-checkout-invoice
+            description = "Đơn online: pending → confirmed → processing → shipping → completed; huỷ khi pending / confirmed, hoặc khi đang giao mà giao thất bại (hàng về shop, cộng lại số tồn). Admin hoàn tiền (refunded) đơn đã hoàn tất. Xác nhận thì trừ số tồn, huỷ thì cộng lại số tồn; đơn chờ chuyển khoản phải xác nhận đã nhận tiền trước khi xác nhận đơn, quá hạn thanh toán hệ thống tự huỷ.")
     @PutMapping("/{invoiceId}/status")
     public ApiResponse<AdminInvoiceDetailResponse> updateStatus(
             @PathVariable Long invoiceId,

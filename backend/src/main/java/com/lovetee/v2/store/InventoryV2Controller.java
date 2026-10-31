@@ -112,15 +112,9 @@ public class InventoryV2Controller {
         return stockQueryService.actors(securityUtils.getCurrentUser());
     }
 
-<<<<<<< HEAD
-    /** Stock documents, newest first. type: import | adjust | dispose; keyword: document code, supplier, note. */
-    @Operation(summary = "Danh sách phiếu xuất nhập",
-            description = "type: import | adjust | dispose. v1: GET /staff/inventory/documents")
-=======
     /** Stock documents, newest first. type: import | export | adjust | dispose | out; keyword: document code, supplier, note. */
-    @Operation(summary = "Danh sách phiếu kho",
-            description = "type: import | export | adjust | dispose, hoặc out (mọi phiếu xuất: xuất kho + xuất huỷ). v1: GET /staff/inventory/documents")
->>>>>>> origin/feature/cart-checkout-invoice
+    @Operation(summary = "Danh sách phiếu xuất nhập",
+            description = "type: import | export | adjust | dispose, hoặc out (mọi phiếu xuất: xuất hàng + xuất huỷ). v1: GET /staff/inventory/documents")
     @GetMapping("/documents")
     public V2Page<DocumentSummary> documents(@RequestParam(required = false) String type,
                                              @RequestParam(required = false) String keyword,
@@ -147,13 +141,8 @@ public class InventoryV2Controller {
      * (adjust: counted quantity, reason; only lines that differ are written) or disposal (dispose, admin only: not above the
      * stock, reason). One transaction: a wrong line writes nothing. 201 with the document (code PN / PX / PK / PH + 6 digits).
      */
-<<<<<<< HEAD
     @Operation(summary = "Lập phiếu xuất nhập nhiều dòng",
-            description = "201 + Location; xuất huỷ chỉ admin. v1: POST /staff/inventory/documents",
-=======
-    @Operation(summary = "Lập phiếu kho nhiều dòng",
-            description = "201 + Location; xuất kho và xuất huỷ chỉ admin. v1: POST /staff/inventory/documents",
->>>>>>> origin/feature/cart-checkout-invoice
+            description = "201 + Location; xuất hàng và xuất huỷ chỉ admin. v1: POST /staff/inventory/documents",
             responses = {@ApiResponse(responseCode = "201", description = "Đã tạo (header Location trỏ tới tài nguyên mới)")})
     @PostMapping("/documents")
     public ResponseEntity<DocumentDetail> createDocument(@Valid @RequestBody DocumentRequest request) {
@@ -167,7 +156,7 @@ public class InventoryV2Controller {
      * returned, sold, other out, stocktake adjustment and closing stock of every SKU that matters in the period.
      */
     @Operation(summary = "Báo cáo xuất nhập tồn",
-            description = "Trang v2 kèm totals của cả báo cáo. Mỗi SKU: tồn đầu kỳ, nhập kho, hoàn kho (huỷ đơn), xuất bán, xuất khác (xuất kho, xuất huỷ, ngừng kinh doanh), kiểm kê (+/-), tồn cuối kỳ. includeEmpty: cả SKU không phát sinh. v1: GET /staff/inventory/report")
+            description = "Trang v2 kèm totals của cả báo cáo. Mỗi SKU: tồn đầu kỳ, nhập hàng, hàng trả về (huỷ đơn, hoàn tiền, khách trả tại quầy), xuất bán, xuất khác (xuất hàng, xuất huỷ, ngừng kinh doanh), kiểm kê (+/-), tồn cuối kỳ. includeEmpty: cả SKU không phát sinh. v1: GET /staff/inventory/report")
     @GetMapping("/report")
     public ReportPage report(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
                              @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,

@@ -3,19 +3,16 @@ import { formatDateTime } from '../../utils/formatDate';
 
 /** Labels of stock_movements.type. */
 export const MOVEMENT_TYPES = [
-<<<<<<< HEAD
   { value: 'import', label: 'Nhập hàng' },
-=======
-  { value: 'import', label: 'Nhập kho' },
-  { value: 'export', label: 'Xuất kho' },
->>>>>>> origin/feature/cart-checkout-invoice
+  { value: 'export', label: 'Xuất hàng' },
   { value: 'adjust', label: 'Điều chỉnh kiểm kê' },
   { value: 'adjust_down', label: 'Điều chỉnh giảm' },
   { value: 'dispose', label: 'Xuất huỷ' },
   { value: 'discontinue', label: 'Ngừng kinh doanh' },
   { value: 'pos_sale', label: 'Bán tại quầy' },
   { value: 'online_sale', label: 'Xuất đơn online' },
-  { value: 'cancel_restore', label: 'Hoàn hàng do hủy đơn' },
+  { value: 'cancel_restore', label: 'Hoàn hàng (hủy / hoàn tiền)' },
+  { value: 'pos_return', label: 'Khách trả tại quầy' },
 ];
 
 const TYPE_BADGES = {

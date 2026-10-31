@@ -142,7 +142,7 @@ const ReportTab = ({ onHistory }) => {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <SummaryCard label="Tồn đầu kỳ" value={totals.opening} detail={`${formatNumber(totals.skuCount)} SKU trong báo cáo`} />
           <SummaryCard label="Nhập trong kỳ" value={totals.received + totals.returned} tone="text-emerald-600"
-            detail={`Nhập kho ${formatNumber(totals.received)} · Hoàn kho ${formatNumber(totals.returned)}`} />
+            detail={`Nhập hàng ${formatNumber(totals.received)} · Hàng trả về ${formatNumber(totals.returned)}`} />
           <SummaryCard label="Xuất trong kỳ" value={totals.sold + totals.otherOut} tone="text-red-600"
             detail={`Bán ${formatNumber(totals.sold)} · Xuất khác ${formatNumber(totals.otherOut)}`} />
           <SummaryCard label="Tồn cuối kỳ" value={totals.closing}
@@ -162,10 +162,10 @@ const ReportTab = ({ onHistory }) => {
                 <tr>
                   <th className="px-4 py-3 font-medium">Sản phẩm</th>
                   <th className="px-3 py-3 font-medium text-right">Tồn đầu kỳ</th>
-                  <th className="px-3 py-3 font-medium text-right">Nhập kho</th>
-                  <th className="px-3 py-3 font-medium text-right" title="Hàng trả lại kho khi huỷ đơn">Hoàn kho</th>
+                  <th className="px-3 py-3 font-medium text-right">Nhập hàng</th>
+                  <th className="px-3 py-3 font-medium text-right" title="Hàng trả về khi huỷ đơn, hoàn tiền hoặc khách trả tại quầy">Hàng trả về</th>
                   <th className="px-3 py-3 font-medium text-right">Xuất bán</th>
-                  <th className="px-3 py-3 font-medium text-right" title="Xuất kho, xuất huỷ, ngừng kinh doanh">Xuất khác</th>
+                  <th className="px-3 py-3 font-medium text-right" title="Xuất hàng, xuất huỷ, ngừng kinh doanh">Xuất khác</th>
                   <th className="px-3 py-3 font-medium text-right" title="Chênh lệch của phiếu kiểm kê">Kiểm kê</th>
                   <th className="px-4 py-3 font-medium text-right">Tồn cuối kỳ</th>
                 </tr>
@@ -175,7 +175,7 @@ const ReportTab = ({ onHistory }) => {
                   <tr key={row.variantId} className="hover:bg-gray-50">
                     <td className="px-4 py-3">
                       <button type="button" onClick={() => onHistory?.(row)} className="font-mono text-xs text-primary-600 hover:underline text-left"
-                        title="Xem lịch sử kho của SKU này"><Highlight text={row.sku} keyword={keyword} /></button>
+                        title="Xem lịch sử xuất nhập của SKU này"><Highlight text={row.sku} keyword={keyword} /></button>
                       <p className="text-xs text-gray-500"><Highlight text={row.productName} keyword={keyword} /> · {row.size}/{row.color}</p>
                     </td>
                     <td className="px-3 py-3 text-right"><Qty value={row.opening} /></td>
@@ -212,7 +212,7 @@ const ReportTab = ({ onHistory }) => {
       </div>
 
       <p className="text-xs text-gray-500">
-        Tồn cuối kỳ = Tồn đầu kỳ + Nhập kho + Hoàn kho − Xuất bán − Xuất khác ± Kiểm kê. Số liệu cộng từ sổ kho nên luôn khớp với tồn hiện tại.
+        Tồn cuối kỳ = Tồn đầu kỳ + Nhập hàng + Hàng trả về − Xuất bán − Xuất khác ± Kiểm kê. Số liệu cộng từ lịch sử xuất nhập nên luôn khớp với số tồn hiện tại.
         Mặc định chỉ hiện SKU có tồn hoặc có phát sinh trong kỳ.
       </p>
     </div>

@@ -8,7 +8,7 @@ public enum StockMovementType {
     IMPORT("import", "Nhập hàng"),
     ADJUST("adjust", "Điều chỉnh kiểm kê"),
     DISPOSE("dispose", "Xuất huỷ"),
-    EXPORT("export", "Xuất kho"),
+    EXPORT("export", "Xuất hàng"),
     DISCONTINUE("discontinue", "Ngừng kinh doanh"),
     POS_SALE("pos_sale", "Bán tại quầy"),
     ONLINE_SALE("online_sale", "Xuất đơn online"),

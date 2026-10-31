@@ -35,7 +35,7 @@ public class StockReportQuery {
                 SELECT m.variant_id,
                        SUM(CASE WHEN m.created_at < :fromTime THEN m.change_qty ELSE 0 END) AS opening,
                        SUM(CASE WHEN m.created_at >= :fromTime AND m.type = 'import' THEN m.change_qty ELSE 0 END) AS received,
-                       SUM(CASE WHEN m.created_at >= :fromTime AND m.type = 'cancel_restore' THEN m.change_qty ELSE 0 END) AS returned,
+                       SUM(CASE WHEN m.created_at >= :fromTime AND m.type IN ('cancel_restore', 'pos_return') THEN m.change_qty ELSE 0 END) AS returned,
                        -SUM(CASE WHEN m.created_at >= :fromTime AND m.type IN ('pos_sale', 'online_sale') THEN m.change_qty ELSE 0 END) AS sold,
                        -SUM(CASE WHEN m.created_at >= :fromTime AND m.type IN ('dispose', 'export', 'discontinue') THEN m.change_qty ELSE 0 END) AS other_out,
                        SUM(CASE WHEN m.created_at >= :fromTime AND m.type = 'adjust' THEN m.change_qty ELSE 0 END) AS adjustment,

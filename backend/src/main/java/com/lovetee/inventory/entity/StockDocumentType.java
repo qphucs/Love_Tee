@@ -8,12 +8,8 @@ import java.util.Optional;
  * supplier, internal use, gift...), stocktake PK, disposal PH (damaged goods).
  */
 public enum StockDocumentType {
-<<<<<<< HEAD
     IMPORT("import", "Phiếu nhập hàng", StockMovementType.IMPORT),
-=======
-    IMPORT("import", "Phiếu nhập kho", StockMovementType.IMPORT),
-    EXPORT("export", "Phiếu xuất kho", StockMovementType.EXPORT),
->>>>>>> origin/feature/cart-checkout-invoice
+    EXPORT("export", "Phiếu xuất hàng", StockMovementType.EXPORT),
     ADJUST("adjust", "Phiếu kiểm kê", StockMovementType.ADJUST),
     DISPOSE("dispose", "Phiếu xuất huỷ", StockMovementType.DISPOSE);
 

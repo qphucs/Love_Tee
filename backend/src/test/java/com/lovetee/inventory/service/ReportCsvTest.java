@@ -40,7 +40,7 @@ class ReportCsvTest {
         String[] lines = csv(List.of(row("Áo Thun Tình Yêu", "ATTY-M-W"))).split("\r\n");
 
         assertThat(lines[1]).isEqualTo("Báo cáo xuất nhập tồn;Từ ngày 01/10/2026;Đến ngày 30/10/2026");
-        assertThat(lines[2]).startsWith("Mã SP;Tên sản phẩm;SKU;Size;Màu;Tồn đầu kỳ;Nhập kho;Hoàn kho (huỷ đơn);Xuất bán;Xuất khác;Kiểm kê (+/-);Tồn cuối kỳ");
+        assertThat(lines[2]).startsWith("Mã SP;Tên sản phẩm;SKU;Size;Màu;Tồn đầu kỳ;Nhập hàng;Hàng trả về;Xuất bán;Xuất khác;Kiểm kê (+/-);Tồn cuối kỳ");
         assertThat(lines[3]).isEqualTo("SP000001;Áo Thun Tình Yêu;ATTY-M-W;M;Trắng;10;5;1;4;2;-1;9");
         assertThat(lines[4]).isEqualTo("Tổng cộng;1 SKU;;;;10;5;1;4;2;-1;9");
     }

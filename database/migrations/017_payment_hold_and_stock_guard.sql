@@ -1,7 +1,7 @@
 -- =====================================================================
 -- LoveTee migration 012 - payment hold of online orders + guard of the stock ledger
--- Target : CouplesClothingDB_Reviewed after migrations 001 to 011 (structure v11)
--- Result : same structure as LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql v12
+-- Target : CouplesClothingDB_Reviewed after migrations 001 to 016 (structure v16)
+-- Result : same structure as LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql v17 (renumbered from 012: 012 is pos_transfer)
 --
 -- Safe to run multiple times (idempotent). BACK UP THE DATABASE BEFORE RUNNING.
 --
@@ -34,7 +34,7 @@ PRINT N'[0] checks';
 IF OBJECT_ID('dbo.invoices') IS NULL OR OBJECT_ID('dbo.stock_movements') IS NULL
    OR NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = 'CK_stock_movements_type' AND definition LIKE N'%''export''%')
 BEGIN
-    RAISERROR(N'Migration 012 dừng, chưa thay đổi gì: database chưa ở cấu trúc v11. Hãy chạy migrations/011_stock_export.sql trước.', 16, 1);
+    RAISERROR(N'Migration 017 dừng, chưa thay đổi gì: database chưa có phiếu xuất hàng (v16). Hãy chạy migrations/016_stock_export.sql trước.', 16, 1);
     SET NOEXEC ON;
 END
 GO
@@ -74,7 +74,7 @@ BEGIN
                WHERE invoice_id IS NOT NULL AND type IN ('online_sale', 'pos_sale', 'cancel_restore')
                GROUP BY invoice_id, variant_id, type HAVING COUNT(*) > 1)
     BEGIN
-        RAISERROR(N'Migration 012 dừng ở bước 3: sổ kho có hóa đơn bị trừ hoặc hoàn kho hai lần cho cùng một SKU. Xử lý các dòng trùng (xem truy vấn trong database/checks/stock_invariant.sql) rồi chạy lại.', 16, 1);
+        RAISERROR(N'Migration 017 dừng ở bước 3: sổ kho có hóa đơn bị trừ hoặc hoàn kho hai lần cho cùng một SKU. Xử lý các dòng trùng (xem truy vấn trong database/checks/stock_invariant.sql) rồi chạy lại.', 16, 1);
         SET NOEXEC ON;
     END
 END
@@ -87,7 +87,7 @@ GO
 SET NOEXEC OFF;
 GO
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_stock_movements_once' AND object_id = OBJECT_ID('dbo.stock_movements'))
-    PRINT N'Migration 012 NOT finished: read the error above, fix it and run the script again.';
+    PRINT N'Migration 017 NOT finished: read the error above, fix it and run the script again.';
 ELSE
-    PRINT N'Migration 012 finished.';
+    PRINT N'Migration 017 finished.';
 GO

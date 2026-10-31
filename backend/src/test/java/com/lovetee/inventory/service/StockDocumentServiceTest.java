@@ -128,7 +128,7 @@ class StockDocumentServiceTest {
     @Test
     void anIssueTakesTheQuantityOutAndNeedsAReason() {
         assertThatThrownBy(() -> service.create(ADMIN, request("export", " ", line(10, 1))))
-                .isInstanceOf(BadRequestException.class).hasMessageContaining("lý do xuất kho");
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("lý do xuất hàng");
         assertThat(stock.movements).isEmpty();
 
         service.create(ADMIN, request("export", "Trả hàng nhà cung cấp", line(10, 2), line(11, 1)));
@@ -139,7 +139,7 @@ class StockDocumentServiceTest {
             assertThat(movement.getType()).isEqualTo("export");
             assertThat(movement.getChangeQty()).isNegative();
             assertThat(movement.getDocumentId()).isEqualTo(41);
-            assertThat(movement.getReason()).startsWith("Xuất kho PX000041").contains("Trả hàng nhà cung cấp");
+            assertThat(movement.getReason()).startsWith("Xuất hàng PX000041").contains("Trả hàng nhà cung cấp");
         });
     }
 
@@ -159,7 +159,7 @@ class StockDocumentServiceTest {
     @Test
     void staffCannotIssue() {
         assertThatThrownBy(() -> service.create(STAFF, request("export", "Tặng khách", line(10, 1))))
-                .isInstanceOf(ForbiddenException.class).hasMessageContaining("xuất kho");
+                .isInstanceOf(ForbiddenException.class).hasMessageContaining("xuất hàng");
         assertThat(stock.movements).isEmpty();
     }
 

@@ -79,11 +79,7 @@ public final class StockDtos {
     @Data
     public static class DocumentRequest {
         @NotBlank(message = "Vui lòng chọn loại phiếu")
-<<<<<<< HEAD
-        @Pattern(regexp = "^(import|adjust|dispose)$", message = "Loại phiếu phải là nhập hàng, kiểm kê hoặc xuất huỷ")
-=======
-        @Pattern(regexp = "^(import|export|adjust|dispose)$", message = "Loại phiếu phải là nhập kho, xuất kho, kiểm kê hoặc xuất huỷ")
->>>>>>> origin/feature/cart-checkout-invoice
+        @Pattern(regexp = "^(import|export|adjust|dispose)$", message = "Loại phiếu phải là nhập hàng, xuất hàng, kiểm kê hoặc xuất huỷ")
         private String type;
 
         @Size(max = 150, message = "Nhà cung cấp tối đa 150 ký tự")

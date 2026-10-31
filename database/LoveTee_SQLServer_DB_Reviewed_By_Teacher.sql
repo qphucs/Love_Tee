@@ -69,7 +69,6 @@
 --   Variants still store the size and colour as text; the lists decide what the admin can choose. Upgrade a v9
 --   database with database/migrations/010_size_color_catalog.sql.
 --
-<<<<<<< HEAD
 -- v11 (revenue dated by completion):
 --   invoices.completed_at (online: the "completed" status change; POS: the sale) and IX_invoices_completed. The admin
 --   dashboard counts revenue on this date. Upgrade a v10 database with database/migrations/011_invoice_completed_at.sql.
@@ -85,16 +84,19 @@
 -- v14 (anniversary greetings):
 --   couple_greetings (the shop greets a couple once per coming moment, with an optional shared voucher).
 --   Upgrade a v13 database with database/migrations/014_couple_greetings.sql.
-=======
--- v11 ("Xuất nhập tồn"): stock document type export ("Phiếu xuất kho", PX + 6 digits: goods leaving the stock for a reason
---   other than a sale or damage) and movement type export. The "Xuất nhập tồn" report reads stock_movements as it is.
---   Upgrade a v10 database with database/migrations/011_stock_export.sql.
 --
--- v12 (payment hold): invoices.payment_expires_at (until when an online order waiting for a bank transfer keeps its goods;
+-- v15 (returns and exchanges at the counter):
+--   pos_returns (TH000001) + pos_return_lines, stock movement type pos_return, payment method exchange.
+--   Upgrade a v14 database with database/migrations/015_pos_returns.sql.
+--
+-- v16 ("Xuất nhập tồn"): stock document type export ("Phiếu xuất hàng", PX + 6 digits: goods leaving the stock for a
+--   reason other than a sale or damage) and movement type export. The "Xuất nhập tồn" report reads stock_movements as it
+--   is. Upgrade a v15 database with database/migrations/016_stock_export.sql.
+--
+-- v17 (payment hold): invoices.payment_expires_at (until when an online order waiting for a bank transfer keeps its goods;
 --   the backend job cancels it after that) and UX_stock_movements_once (one online_sale / pos_sale / cancel_restore
 --   movement per invoice and SKU: goods are never taken or given back twice).
---   Upgrade a v11 database with database/migrations/012_payment_hold_and_stock_guard.sql.
->>>>>>> origin/feature/cart-checkout-invoice
+--   Upgrade a v16 database with database/migrations/017_payment_hold_and_stock_guard.sql.
 --
 -- Note:
 --   This script creates a review database to avoid overwriting old work.
@@ -801,14 +803,11 @@ ON invoices(customer_id, created_at);
 CREATE INDEX IX_invoices_created
 ON invoices(created_at);
 
-<<<<<<< HEAD
 CREATE INDEX IX_invoices_completed
 ON invoices(completed_at);
-=======
 CREATE INDEX IX_invoices_payment_expiry
 ON invoices(payment_expires_at)
 WHERE payment_expires_at IS NOT NULL;
->>>>>>> origin/feature/cart-checkout-invoice
 
 CREATE TABLE invoice_details (
     invoice_detail_id INT IDENTITY(1,1) PRIMARY KEY,
@@ -884,7 +883,7 @@ CREATE TABLE payment_transactions (
     CONSTRAINT FK_payment_transactions_invoices
         FOREIGN KEY (invoice_id) REFERENCES invoices(invoice_id) ON DELETE CASCADE,
     CONSTRAINT CK_payment_transactions_method CHECK (
-        payment_method IN ('cod', 'cash', 'bank_transfer', 'vnpay', 'momo', 'card_pos', 'wallet')
+        payment_method IN ('cod', 'cash', 'bank_transfer', 'vnpay', 'momo', 'card_pos', 'wallet', 'exchange')
     ),
     CONSTRAINT CK_payment_transactions_status CHECK (status IN ('pending', 'success', 'failed', 'refunded')),
     CONSTRAINT CK_payment_transactions_amount CHECK (
@@ -959,7 +958,7 @@ CREATE TABLE stock_movements (
     CONSTRAINT FK_stock_movements_documents
         FOREIGN KEY (document_id) REFERENCES stock_documents(document_id),
     CONSTRAINT CK_stock_movements_type CHECK (
-        type IN ('import', 'export', 'adjust', 'dispose', 'discontinue', 'pos_sale', 'online_sale', 'cancel_restore')
+        type IN ('import', 'export', 'adjust', 'dispose', 'discontinue', 'pos_sale', 'online_sale', 'cancel_restore', 'pos_return')
     ),
     CONSTRAINT CK_stock_movements_qty CHECK (change_qty <> 0 AND qty_after >= 0)
 );
@@ -1355,6 +1354,47 @@ CREATE TABLE couple_greetings (
     CONSTRAINT CK_couple_greetings_moment_days CHECK (moment_days > 0)
 );
 CREATE INDEX IX_couple_greetings_couple ON couple_greetings(couple_id, moment_days);
+
+-- v15: returns and exchanges at the counter (within 7 days of a counter sale, in the seller's shift). returned_value =
+-- value of the goods given back; refund_amount = money given back (cash / bank transfer) after an exchange took its part.
+CREATE TABLE pos_returns (
+    return_id INT IDENTITY(1,1) CONSTRAINT PK_pos_returns PRIMARY KEY,
+    return_code AS ('TH' + RIGHT('000000' + CAST(return_id AS VARCHAR(10)), 6)) PERSISTED,
+    invoice_id INT NOT NULL,
+    shift_id INT NOT NULL,
+    staff_id INT NOT NULL,
+    returned_value DECIMAL(15,2) NOT NULL,
+    refund_amount DECIMAL(15,2) NOT NULL,
+    refund_method VARCHAR(20) NULL,
+    exchange_invoice_id INT NULL,
+    reason NVARCHAR(255) NOT NULL,
+    created_by_account_id INT NOT NULL,
+    created_at DATETIME2(0) NOT NULL CONSTRAINT DF_pos_returns_created_at DEFAULT SYSDATETIME(),
+    CONSTRAINT FK_pos_returns_invoice FOREIGN KEY (invoice_id) REFERENCES invoices(invoice_id),
+    CONSTRAINT FK_pos_returns_shift FOREIGN KEY (shift_id) REFERENCES pos_shifts(shift_id),
+    CONSTRAINT FK_pos_returns_exchange_invoice FOREIGN KEY (exchange_invoice_id) REFERENCES invoices(invoice_id),
+    CONSTRAINT FK_pos_returns_account FOREIGN KEY (created_by_account_id) REFERENCES accounts(account_id),
+    CONSTRAINT CK_pos_returns_amounts CHECK (returned_value > 0 AND refund_amount >= 0 AND refund_amount <= returned_value),
+    CONSTRAINT CK_pos_returns_refund_method CHECK (
+        (refund_amount = 0 AND refund_method IS NULL) OR (refund_amount > 0 AND refund_method IN ('cash', 'bank_transfer')))
+);
+CREATE UNIQUE INDEX UX_pos_returns_code ON pos_returns(return_code);
+CREATE INDEX IX_pos_returns_invoice ON pos_returns(invoice_id);
+CREATE INDEX IX_pos_returns_shift ON pos_returns(shift_id);
+CREATE TABLE pos_return_lines (
+    return_line_id INT IDENTITY(1,1) CONSTRAINT PK_pos_return_lines PRIMARY KEY,
+    return_id INT NOT NULL,
+    invoice_detail_id INT NOT NULL,
+    variant_id INT NOT NULL,
+    quantity INT NOT NULL,
+    returned_value DECIMAL(15,2) NOT NULL,
+    CONSTRAINT FK_pos_return_lines_return FOREIGN KEY (return_id) REFERENCES pos_returns(return_id),
+    CONSTRAINT FK_pos_return_lines_detail FOREIGN KEY (invoice_detail_id) REFERENCES invoice_details(invoice_detail_id),
+    CONSTRAINT FK_pos_return_lines_variant FOREIGN KEY (variant_id) REFERENCES product_variants(variant_id),
+    CONSTRAINT CK_pos_return_lines_quantity CHECK (quantity > 0),
+    CONSTRAINT CK_pos_return_lines_value CHECK (returned_value >= 0)
+);
+CREATE INDEX IX_pos_return_lines_detail ON pos_return_lines(invoice_detail_id);
 
 INSERT INTO product_sizes (size_name, display_order)
 VALUES ('S', 1), ('M', 2), ('L', 3), ('XL', 4), ('XXL', 5), ('Free', 6);

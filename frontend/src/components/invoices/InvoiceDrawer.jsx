@@ -27,7 +27,7 @@ export const StatusBadge = ({ status, label }) => {
 const STATUS_HINTS = {
   confirmed: 'Xác nhận đơn sẽ trừ số tồn (hàng đang giữ cho đơn này được xuất hàng).',
   shipping: 'Chọn đơn vị vận chuyển; mã vận đơn được tạo tự động để khách theo dõi.',
-  refunded: 'Chỉ quản trị viên được hoàn tiền. Tiền đã thu được ghi nhận là đã hoàn, hàng không tự nhập lại kho.',
+  refunded: 'Chỉ quản trị viên được hoàn tiền. Tiền đã thu được ghi nhận là đã hoàn, hàng khách trả được cộng lại vào số tồn.',
 };
 
 /**
@@ -155,14 +155,10 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
         : `Trạng thái: ${from} → ${option.label}.`,
       details: [
         STATUS_HINTS[option.code],
-<<<<<<< HEAD
-        cancelling && 'Đơn đã xác nhận sẽ được hoàn hàng; voucher còn hạn được trả lại cho khách.',
-=======
         cancelling && current.invoiceStatus === 'shipping'
-          && 'Dùng khi giao thất bại và hàng đã về cửa hàng: hàng được cộng lại kho một lần, tiền khách đã trả hoàn vào Ví LoveTee.',
+          && 'Dùng khi giao thất bại và hàng đã về cửa hàng: hàng được cộng lại số tồn một lần, tiền khách đã trả hoàn vào Ví LoveTee.',
         cancelling && current.invoiceStatus !== 'shipping'
-          && 'Đơn đã xác nhận sẽ được hoàn kho; voucher còn hạn được trả lại cho khách.',
->>>>>>> origin/feature/cart-checkout-invoice
+          && 'Đơn đã xác nhận sẽ được cộng lại tồn; voucher còn hạn được trả lại cho khách.',
         option.code === 'completed' && current.paymentMethod === 'cod' && 'Đơn COD sẽ được ghi nhận là đã thanh toán.',
       ].filter(Boolean),
       input: option.needsReason
@@ -238,10 +234,6 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
                     className="px-4 py-2 rounded-xl text-sm font-semibold bg-amber-600 text-white hover:bg-amber-700">
                     Xác nhận đã nhận tiền
                   </button>
-<<<<<<< HEAD
-                ))}
-                {(isPos || detail.invoice.invoiceChannel === 'online') && (
-=======
                 </div>
               )}
               <div className="flex flex-wrap gap-2">
@@ -258,8 +250,7 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
                         : option.code === 'refunded' ? 'Hoàn tiền' : `Chuyển: ${option.label}`}
                     </button>
                   ))}
-                {isPos && (
->>>>>>> origin/feature/cart-checkout-invoice
+                {(isPos || invoice.invoiceChannel === 'online') && (
                   <button type="button" onClick={() => setPrinting(true)}
                     className="px-4 py-2 rounded-xl text-sm font-semibold border border-gray-200 text-gray-700 hover:bg-gray-50 inline-flex items-center gap-2">
                     <Printer className="w-4 h-4" /> In hóa đơn

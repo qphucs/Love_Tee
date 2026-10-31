@@ -67,20 +67,17 @@ public final class InvoiceStatusPolicy {
         return from == InvoiceStatus.PENDING && to == InvoiceStatus.CONFIRMED;
     }
 
-<<<<<<< HEAD
-    /** Stock goes back when an already confirmed invoice is cancelled, or a completed invoice is refunded (goods returned). */
+    /**
+     * Stock goes back when an invoice that took it is cancelled (before shipping, or a parcel that came back after a
+     * failed delivery), or when a completed invoice is refunded (the goods are returned).
+     */
     public static boolean restoresStock(InvoiceStatus from, InvoiceStatus to) {
-        return (from == InvoiceStatus.CONFIRMED && to == InvoiceStatus.CANCELLED)
+        return (to == InvoiceStatus.CANCELLED && (from == InvoiceStatus.CONFIRMED || from == InvoiceStatus.SHIPPING))
                 || (from == InvoiceStatus.COMPLETED && to == InvoiceStatus.REFUNDED);
-=======
-    /** Stock goes back when an invoice that took it is cancelled: before shipping, or a parcel that came back. */
-    public static boolean restoresStock(InvoiceStatus from, InvoiceStatus to) {
-        return to == InvoiceStatus.CANCELLED && (from == InvoiceStatus.CONFIRMED || from == InvoiceStatus.SHIPPING);
     }
 
     /** Failed delivery: an order that was already shipping is cancelled (the goods are back at the shop). */
     public static boolean isFailedDelivery(InvoiceStatus from, InvoiceStatus to) {
         return from == InvoiceStatus.SHIPPING && to == InvoiceStatus.CANCELLED;
->>>>>>> origin/feature/cart-checkout-invoice
     }
 }

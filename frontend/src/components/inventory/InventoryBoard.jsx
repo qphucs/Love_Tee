@@ -9,16 +9,11 @@ import DocumentFormModal from './DocumentFormModal';
 import { inventoryApi } from '../../services/storeApi';
 
 const TABS = [
-<<<<<<< HEAD
   { key: 'stock', label: 'Số tồn' },
-  { key: 'documents', label: 'Phiếu xuất nhập' },
-=======
-  { key: 'stock', label: 'Tồn kho' },
-  { key: 'import', label: 'Nhập kho' },
-  { key: 'export', label: 'Xuất kho' },
+  { key: 'import', label: 'Nhập hàng' },
+  { key: 'export', label: 'Xuất hàng' },
   { key: 'stocktake', label: 'Kiểm kê' },
   { key: 'report', label: 'Báo cáo' },
->>>>>>> origin/feature/cart-checkout-invoice
   { key: 'history', label: 'Lịch sử' },
 ];
 
@@ -26,17 +21,10 @@ const TABS = [
 const TAB_ALIASES = { documents: 'import' };
 
 /**
-<<<<<<< HEAD
- * The one stock of the shop (online orders and the counter sell from it): "Số tồn", "Phiếu xuất nhập" (receipts,
- * stocktakes, disposals) and "Lịch sử". Staff cannot dispose. Tab and filters stay in the URL.
- * ?tab=documents&new=import&variantId=12 opens a receipt with that SKU (link "Nhập hàng" of the product page);
- * &productCode=SP000006 instead opens it with every SKU on sale of the product (link of the product list).
-=======
- * "Xuất nhập tồn": the one stock of the shop (online orders and the counter sell from it). "Tồn kho" (what is on the
- * shelf now), "Nhập kho" (receipts), "Xuất kho" (issues and disposals, admin), "Kiểm kê" (stocktakes), "Báo cáo" (tồn đầu,
+ * "Xuất nhập tồn": the one stock of the shop (online orders and the counter sell from it). "Số tồn" (what is on the
+ * shelf now), "Nhập hàng" (receipts), "Xuất hàng" (issues and disposals, admin), "Kiểm kê" (stocktakes), "Báo cáo" (tồn đầu,
  * nhập, xuất, tồn cuối of a period) and "Lịch sử" (the ledger). Tab and filters stay in the URL.
- * ?tab=import&new=import&variantId=12 opens a receipt with that SKU (link "Nhập kho" of the product page).
->>>>>>> origin/feature/cart-checkout-invoice
+ * ?tab=import&new=import&variantId=12 opens a receipt with that SKU (link "Nhập hàng" of the product page).
  */
 const InventoryBoard = ({ isAdmin = false }) => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -89,17 +77,10 @@ const InventoryBoard = ({ isAdmin = false }) => {
   return (
     <div className="space-y-5">
       <div>
-<<<<<<< HEAD
         <h2 className="text-xl font-bold text-gray-900">Quản lý xuất nhập tồn</h2>
         <p className="text-sm text-gray-500 mt-1">
-          Một nguồn hàng chung cho đơn online và bán tại quầy. Số lượng chỉ thay đổi qua phiếu xuất nhập, bán hàng và huỷ đơn; tất cả
-          thay đổi đều được ghi lịch sử.
-=======
-        <h2 className="text-xl font-bold text-gray-900">Xuất nhập tồn</h2>
-        <p className="text-sm text-gray-500 mt-1">
-          Một kho chung cho đơn online và bán tại quầy. Nhập, xuất và kiểm kê đều lập bằng phiếu; bán hàng và huỷ đơn tự cập
-          nhật kho. Mọi thay đổi được ghi vào sổ kho và cộng lại thành báo cáo xuất nhập tồn theo kỳ.
->>>>>>> origin/feature/cart-checkout-invoice
+          Một nguồn hàng chung cho đơn online và bán tại quầy. Nhập, xuất và kiểm kê đều lập bằng phiếu; bán hàng và huỷ đơn tự cập
+          nhật số tồn. Tất cả thay đổi được ghi vào lịch sử và cộng lại thành báo cáo xuất nhập tồn theo kỳ.
         </p>
       </div>
 

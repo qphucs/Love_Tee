@@ -49,11 +49,7 @@ const useProductStatusChange = () => {
       },
     } : {
       title: `Kinh doanh lại ${target.code}?`,
-<<<<<<< HEAD
       message: `${target.name}\n${isProduct ? 'Sản phẩm và các biến thể' : 'Biến thể'} sẽ được bán lại với số tồn 0. Muốn bán, hãy lập phiếu nhập hàng ở mục Quản lý xuất nhập tồn.`,
-=======
-      message: `${target.name}\n${isProduct ? 'Sản phẩm và các biến thể' : 'Biến thể'} sẽ được bán lại với tồn kho 0. Muốn bán, hãy lập phiếu nhập kho ở mục Xuất nhập tồn.`,
->>>>>>> origin/feature/cart-checkout-invoice
       confirmText: 'Kinh doanh lại',
       onConfirm: async () => {
         response = isProduct

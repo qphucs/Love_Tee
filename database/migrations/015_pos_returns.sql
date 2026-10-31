@@ -42,7 +42,7 @@ BEGIN
     IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = 'CK_stock_movements_type')
         ALTER TABLE dbo.stock_movements DROP CONSTRAINT CK_stock_movements_type;
     ALTER TABLE dbo.stock_movements ADD CONSTRAINT CK_stock_movements_type CHECK (
-        type IN ('import', 'adjust', 'dispose', 'discontinue', 'pos_sale', 'online_sale', 'cancel_restore', 'pos_return'));
+        type IN ('import', 'export', 'adjust', 'dispose', 'discontinue', 'pos_sale', 'online_sale', 'cancel_restore', 'pos_return'));
 END
 GO
 IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = 'CK_payment_transactions_method' AND definition LIKE '%exchange%')
