@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  AlertTriangle, ChevronDown, ClipboardList, Maximize2, Minimize2, PackageX, Plus, Printer,
+  AlertTriangle, ChevronDown, Maximize2, Minimize2, PackageX, Plus, Printer,
   ShoppingCart, Ticket,
   Trash2, UserPlus, UserRound, X,
 } from 'lucide-react';
@@ -51,23 +51,42 @@ const AutoOpenShift = ({ onOpened, onRetry }) => {
   return <Loading text="Đang chuẩn bị quầy bán hàng..." />;
 };
 
-/** localStorage key (+ _<seller email>) of the held sales, so they survive a reload of the counter page. */
-const HELD_SALES_KEY = 'lovetee_pos_held_sales';
-const readHeldSales = (key) => {
+/**
+ * Sale tabs ("Đơn 1 | Đơn 2 | +"): several customers served at once, each tab with its own cart, customer and voucher.
+ * Kept in localStorage (+ _<seller email>) so they survive a reload; prices and stock are quoted again on each switch.
+ */
+const TABS_KEY = 'lovetee_pos_tabs';
+const OLD_HELD_SALES_KEY = 'lovetee_pos_held_sales';
+const MAX_TABS = 10;
+const newTabOf = (no) => ({ id: `${Date.now()}-${no}`, no, cart: [], customer: null, voucherCodes: [] });
+const readTabs = (email) => {
   try {
-    const list = JSON.parse(localStorage.getItem(key));
-    return Array.isArray(list) ? list : [];
+    const saved = JSON.parse(localStorage.getItem(`${TABS_KEY}_${email}`));
+    if (Array.isArray(saved?.tabs) && saved.tabs.length) {
+      const activeId = saved.tabs.some((tab) => tab.id === saved.activeId) ? saved.activeId : saved.tabs[0].id;
+      return { tabs: saved.tabs, activeId };
+    }
+    // the held sales of the previous version become tabs after an empty one
+    const held = JSON.parse(localStorage.getItem(`${OLD_HELD_SALES_KEY}_${email}`));
+    localStorage.removeItem(`${OLD_HELD_SALES_KEY}_${email}`);
+    const tabs = [newTabOf(1), ...(Array.isArray(held) ? held : []).slice(0, MAX_TABS - 1)
+      .map((sale, index) => ({ id: sale.id, no: index + 2, cart: sale.cart || [], customer: sale.customer || null, voucherCodes: sale.voucherCodes || [] }))];
+    return { tabs, activeId: tabs[0].id };
   } catch {
-    return [];
+    const tab = newTabOf(1);
+    return { tabs: [tab], activeId: tab.id };
   }
 };
-
-/** "14:05" of an ISO date. */
-const heldTime = (iso) => new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+const unitsOf = (cart) => cart.reduce((sum, item) => sum + item.quantity, 0);
 
 /** /staff/pos — the counter: products and the shop stock on the left, the cart, customer, vouchers and payment on the right. */
 const StaffPos = () => {
   const { user } = useAuth();
+  const tabsKey = `${TABS_KEY}_${user?.email || 'pos'}`;
+  const [initial] = useState(() => readTabs(user?.email || 'pos'));
+  const initialTab = initial.tabs.find((tab) => tab.id === initial.activeId);
+  const [tabs, setTabs] = useState(initial.tabs); // the active tab's data lives in cart / customer / voucherCodes
+  const [activeId, setActiveId] = useState(initial.activeId);
   const { print: printReceipt, status: printStatus, reset: resetPrint } = useReceiptPrinter();
   const { shift, shiftError, setShift, refreshShift, setPosCartCount } = useStaffShift();
   const toast = useToast();
@@ -80,8 +99,8 @@ const StaffPos = () => {
   const [productsLoading, setProductsLoading] = useState(false);
   const [reloadProductsKey, setReloadProductsKey] = useState(0);
   const [picked, setPicked] = useState(null); // product whose variants are shown
-  const [cart, setCart] = useState([]);
-  const [customer, setCustomer] = useState(null);
+  const [cart, setCart] = useState(initialTab.cart);
+  const [customer, setCustomer] = useState(initialTab.customer);
   const [phone, setPhone] = useState('');
   const [phoneMessage, setPhoneMessage] = useState('');
   const [searchingCustomer, setSearchingCustomer] = useState(false);
@@ -98,7 +117,7 @@ const StaffPos = () => {
     return () => controller.abort();
   }, []);
   const [creatingCustomer, setCreatingCustomer] = useState(false);
-  const [voucherCodes, setVoucherCodes] = useState([]);
+  const [voucherCodes, setVoucherCodes] = useState(initialTab.voucherCodes || []);
   const [voucherOptions, setVoucherOptions] = useState([]);
   const [voucherOptionsFor, setVoucherOptionsFor] = useState(null); // customer the options were loaded for
   const [voucherOpen, setVoucherOpen] = useState(false);
@@ -143,10 +162,18 @@ const StaffPos = () => {
     };
   }, [keyword, hasShift, composing, reloadProductsKey]);
 
-  // the logout box of the staff layout warns about the items not paid yet
+  // every tab with the active one's live data: what is saved and what the tab bar shows
+  const liveTabs = tabs.map((tab) => (tab.id === activeId ? { ...tab, cart, customer, voucherCodes } : tab));
+  const liveTabsJson = JSON.stringify({ tabs: liveTabs, activeId });
   useEffect(() => {
-    setPosCartCount(cart.reduce((sum, item) => sum + item.quantity, 0));
-  }, [cart, setPosCartCount]);
+    try { localStorage.setItem(tabsKey, liveTabsJson); } catch { /* storage unavailable: kept for this page only */ }
+  }, [tabsKey, liveTabsJson]);
+
+  // the logout box of the staff layout warns about the items not paid yet (all tabs)
+  const unpaidUnits = liveTabs.reduce((sum, tab) => sum + unitsOf(tab.cart), 0);
+  useEffect(() => {
+    setPosCartCount(unpaidUnits);
+  }, [unpaidUnits, setPosCartCount]);
   useEffect(() => () => setPosCartCount(0), [setPosCartCount]);
 
   // prices, vouchers and totals always come from the backend
@@ -213,68 +240,61 @@ const StaffPos = () => {
     .filter((item) => item.quantity > 0));
   const removeLine = (variantId) => setCart((current) => current.filter((item) => item.variantId !== variantId));
 
-  // ---- held sales ("Hoá đơn chờ"): a customer still choosing waits while the next one pays first. A held sale keeps
-  // its cart, customer and vouchers; prices and stock are checked again when it is resumed (nothing is reserved).
-  const heldKey = `${HELD_SALES_KEY}_${user?.email || 'pos'}`;
-  const [heldSales, setHeldSales] = useState(() => readHeldSales(heldKey));
-  useEffect(() => {
-    try { localStorage.setItem(heldKey, JSON.stringify(heldSales)); } catch { /* storage unavailable: kept for this page only */ }
-  }, [heldKey, heldSales]);
-
-  const currentSale = () => ({
-    id: `${Date.now()}`,
-    heldAt: new Date().toISOString(),
-    label: customer?.fullName || 'Khách lẻ',
-    cart,
-    customer,
-    voucherCodes,
-  });
-  const clearCurrentSale = () => {
-    setCart([]);
-    setCustomer(null);
+  // ---- sale tabs: nothing is reserved while a tab waits; prices and stock are quoted again when it is shown
+  /** Shows a tab: its cart, customer and voucher become the sale being made. */
+  const showTab = (tab) => {
+    setActiveId(tab.id);
+    setCart(tab.cart);
+    setCustomer(tab.customer);
+    setVoucherCodes(tab.voucherCodes || []);
     setPhone('');
     setPhoneMessage('');
-    setVoucherCodes([]);
+    setCustomerSuggestions([]);
+    setShowSuggestions(false);
     setVoucherOpen(false);
     setQuote(null);
   };
 
-  /** "Tạo hoá đơn mới": the current sale goes to the waiting list, the counter is free for the next customer. */
-  const holdSale = () => {
-    if (!cart.length) {
-      toast.info('Giỏ đang trống: đây đã là hoá đơn mới');
+  const switchTab = (id) => {
+    if (id === activeId) return;
+    const target = liveTabs.find((tab) => tab.id === id);
+    if (!target) return;
+    setTabs(liveTabs);
+    showTab(target);
+  };
+
+  /** "+": a new empty sale for the next customer; the current one stays in its tab. */
+  const addTab = () => {
+    if (tabs.length >= MAX_TABS) {
+      toast.warning(`Tối đa ${MAX_TABS} đơn cùng lúc: thanh toán hoặc đóng bớt một đơn`);
       return;
     }
-    const sale = currentSale();
-    setHeldSales((list) => [...list, sale]);
-    clearCurrentSale();
-    toast.success(`Đã đưa hoá đơn của ${sale.label} vào hoá đơn chờ`);
+    const tab = newTabOf(Math.max(...tabs.map((item) => item.no)) + 1);
+    setTabs([...liveTabs, tab]);
+    showTab(tab);
     searchRef.current?.focus();
   };
 
-  /** Back to a waiting sale; the sale being made (if any) takes its place in the waiting list. */
-  const resumeSale = (id) => {
-    const sale = heldSales.find((item) => item.id === id);
-    if (!sale) return;
-    const current = cart.length ? currentSale() : null;
-    setHeldSales((list) => [...list.filter((item) => item.id !== id), ...(current ? [current] : [])]);
-    setCart(sale.cart);
-    setCustomer(sale.customer);
-    setPhone('');
-    setPhoneMessage('');
-    setVoucherCodes(sale.voucherCodes || []);
-    setVoucherOpen(false);
-    setQuote(null);
+  /** Removes a tab (paid or dropped); the neighbour on the left is shown, a new empty one when it was the last. */
+  const removeTab = (id) => {
+    const index = liveTabs.findIndex((tab) => tab.id === id);
+    let remaining = liveTabs.filter((tab) => tab.id !== id);
+    if (!remaining.length) remaining = [newTabOf(1)];
+    setTabs(remaining);
+    if (id === activeId) showTab(remaining[Math.max(0, index - 1)]);
   };
 
-  const dropHeldSale = async (sale) => {
-    const ok = await confirm({
-      title: 'Huỷ hoá đơn chờ?',
-      message: `Hoá đơn chờ của ${sale.label} (${sale.cart.length} dòng hàng) sẽ bị bỏ. Chưa có gì được ghi nhận nên không ảnh hưởng kho.`,
-      confirmText: 'Huỷ hoá đơn chờ',
-      tone: 'danger',
-    });
-    if (ok) setHeldSales((list) => list.filter((item) => item.id !== sale.id));
+  const closeTab = async (tab) => {
+    if (tab.cart.length) {
+      const ok = await confirm({
+        title: `Đóng Đơn ${tab.no}?`,
+        message: `${tab.customer?.fullName || 'Khách lẻ'}: ${unitsOf(tab.cart)} sản phẩm chưa thanh toán sẽ bị bỏ. Chưa có gì được ghi nhận nên không ảnh hưởng tồn.`,
+        confirmText: 'Đóng đơn',
+        tone: 'danger',
+      });
+      if (!ok) return;
+    }
+    removeTab(tab.id);
   };
 
   const clearCart = async () => {
@@ -363,14 +383,10 @@ const StaffPos = () => {
   };
   const usableVouchers = voucherOptions.filter((option) => option.eligible && !voucherCodes.includes(option.code)).length;
 
+  /** After a payment: the paid tab is closed, the next waiting one (or a new empty one) is shown. */
   const resetSale = () => {
     resetPrint();
-    setCart([]);
-    setCustomer(null);
-    setPhone('');
-    setPhoneMessage('');
-    setVoucherCodes([]);
-    setQuote(null);
+    removeTab(activeId);
     setReceipt(null);
     loadProducts();
     refreshShift();
@@ -392,7 +408,7 @@ const StaffPos = () => {
       setPaying(false);
       setReceipt(detail);
       toast.success(`Thanh toán thành công ${detail?.invoice?.invoiceCode || ''}`.trim());
-      if (heldSales.length) toast.info(`Còn ${heldSales.length} hoá đơn chờ: bấm vào để thanh toán tiếp`);
+      if (tabs.length > 1) toast.info(`Còn ${tabs.length - 1} đơn đang chờ ở các tab phía trên`);
       refreshShift();
       // in the desktop app the receipt goes straight to the thermal printer when "Tự in" is on
       printReceipt(detail, 'paid');
@@ -457,35 +473,33 @@ const StaffPos = () => {
         </section>
 
         <section className="lg:col-span-6 xl:col-span-5 bg-white rounded-2xl border border-gray-100 min-h-0 flex flex-col overflow-hidden">
-          <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-gray-100">
-          <div className="p-4">
-            <div className={`flex items-center justify-between gap-2 ${heldSales.length ? 'mb-3' : ''}`}>
-              <h2 className="text-sm font-semibold text-gray-900 inline-flex items-center gap-2">
-                <ClipboardList className="w-4 h-4 text-primary-500" /> Hoá đơn chờ
-                {heldSales.length > 0 && <span className="min-w-5 h-5 inline-flex items-center justify-center text-[11px] font-bold text-white bg-primary-600 rounded-full px-1.5">{heldSales.length}</span>}
-              </h2>
-              <button type="button" onClick={holdSale} title="Khách chọn lâu? Giữ hoá đơn đang bán lại, quầy trống để khách sau thanh toán trước"
-                className="h-8 text-xs font-semibold px-3 rounded-lg bg-gray-900 text-white hover:bg-gray-700 inline-flex items-center gap-1">
-                <Plus className="w-3.5 h-3.5" /> Tạo hoá đơn mới
-              </button>
-            </div>
-            {heldSales.length > 0 && (
-              <ul className="grid grid-cols-2 gap-2">
-                {heldSales.map((sale, index) => (
-                  <li key={sale.id} className="flex items-stretch min-w-0 bg-amber-50 border border-amber-200 rounded-xl text-xs">
-                    <button type="button" onClick={() => resumeSale(sale.id)} title="Mở lại hoá đơn chờ này"
-                      className="flex-1 min-w-0 px-3 py-2 text-left hover:bg-amber-100 rounded-l-xl">
-                      <span className="block font-semibold text-gray-900 truncate">#{index + 1} · {sale.label}</span>
-                      <span className="block text-gray-500 truncate">{sale.cart.reduce((sum, item) => sum + item.quantity, 0)} SP · chờ từ {heldTime(sale.heldAt)}</span>
-                    </button>
-                    <button type="button" onClick={() => dropHeldSale(sale)} aria-label={`Huỷ hoá đơn chờ của ${sale.label}`}
-                      className="px-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-r-xl"><X className="w-3.5 h-3.5" /></button>
-                  </li>
-                ))}
-              </ul>
-            )}
+          <div className="shrink-0 flex items-end gap-1 px-2 pt-2 bg-gray-50 border-b border-gray-200 overflow-x-auto" role="tablist" aria-label="Các đơn đang bán">
+            {liveTabs.map((tab) => {
+              const active = tab.id === activeId;
+              const units = unitsOf(tab.cart);
+              return (
+                <div key={tab.id} role="presentation"
+                  className={`group shrink-0 flex items-center max-w-[11rem] rounded-t-xl border border-b-0 text-xs ${active
+                    ? 'bg-white border-gray-200 text-gray-900 -mb-px pb-px'
+                    : 'bg-gray-100 border-transparent text-gray-600 hover:bg-gray-200'}`}>
+                  <button type="button" role="tab" aria-selected={active} onClick={() => switchTab(tab.id)}
+                    title={tab.customer?.fullName || 'Khách lẻ'} className="min-w-0 pl-3 pr-1 py-2 text-left">
+                    <span className={`block font-semibold truncate ${active ? 'text-primary-600' : ''}`}>
+                      Đơn {tab.no}{units > 0 && <span className="font-normal text-gray-500"> · {units} SP</span>}
+                    </span>
+                    {tab.customer && <span className="block text-[11px] text-gray-500 truncate">{tab.customer.fullName}</span>}
+                  </button>
+                  <button type="button" onClick={() => closeTab(tab)} aria-label={`Đóng Đơn ${tab.no}`} title="Đóng đơn"
+                    className="p-1 mr-1 rounded text-gray-400 hover:text-red-600 hover:bg-red-50"><X className="w-3.5 h-3.5" /></button>
+                </div>
+              );
+            })}
+            <button type="button" onClick={addTab} aria-label="Thêm đơn mới" title="Thêm đơn mới cho khách tiếp theo"
+              className="shrink-0 mb-1 ml-1 w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-600 hover:bg-gray-200">
+              <Plus className="w-4 h-4" />
+            </button>
           </div>
-
+          <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-gray-100">
           <div className="p-4">
             <h2 className="text-sm font-semibold text-gray-900 mb-3 inline-flex items-center gap-2"><UserRound className="w-4 h-4 text-primary-500" /> Khách hàng</h2>
             {customer ? (
@@ -738,7 +752,9 @@ const StaffPos = () => {
             </button>
             <button type="button" onClick={() => { const id = receipt?.invoice?.invoiceId; resetSale(); navigate(`/staff/invoices?channel=pos&id=${id}`); }}
               className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Xem hoá đơn</button>
-            <button type="button" onClick={resetSale} className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-semibold">Đơn mới</button>
+            <button type="button" onClick={resetSale} className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-semibold">
+              {tabs.length > 1 ? 'Sang đơn đang chờ' : 'Đơn mới'}
+            </button>
           </>
         )}>
         {receipt && <Receipt detail={receipt} />}
