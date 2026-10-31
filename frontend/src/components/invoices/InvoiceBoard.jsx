@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ReceiptText, RotateCcw } from 'lucide-react';
 import Pagination from '../shared/Pagination';
@@ -15,6 +15,7 @@ import { formatDateTime } from '../../utils/formatDate';
 import { CHANNEL_LABELS } from './invoiceLabels';
 
 const PAGE_SIZE = 20;
+const LIVE_REFRESH_MS = 10_000;
 const STATUS_FILTERS = ['pending', 'confirmed', 'processing', 'shipping', 'completed', 'cancelled', 'refunded'];
 // A counter sale is completed and paid when it is made: only these statuses can exist, and payment is not a filter.
 const POS_STATUS_FILTERS = ['completed', 'refunded'];
@@ -43,7 +44,36 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
         fromDate: from, toDate: to, dateBy: listDateBy || undefined, page, size,
       }, options),
   });
-  const { params, setParams, setPage, setSize, result: list, loading, error, keyword, reload } = invoiceList;
+  const { params, setParams, setPage, setSize, result: list, loading, error, keyword, reload, refresh } = invoiceList;
+
+  // Live list: while the page is shown it is fetched again every 10 s (and when the window gets the focus back), so a
+  // sale at the counter or a new online order appears by itself; invoices that were not there before are marked "Mới".
+  useEffect(() => {
+    const tick = () => { if (document.visibilityState === 'visible') refresh(); };
+    const timer = setInterval(tick, LIVE_REFRESH_MS);
+    window.addEventListener('focus', tick);
+    return () => { clearInterval(timer); window.removeEventListener('focus', tick); };
+  }, [refresh]);
+  const seenIds = useRef(null);
+  const [freshIds, setFreshIds] = useState(() => new Set());
+  const listIds = (list?.items || []).map((row) => row.invoiceId).join(',');
+  // another filter / page is another list: what it shows first is not "new"
+  const listQuery = JSON.stringify([params, keyword, list?.page]);
+  const seenQuery = useRef(listQuery);
+  useEffect(() => {
+    const ids = listIds ? listIds.split(',').map(Number) : [];
+    if (seenQuery.current !== listQuery) {
+      seenQuery.current = listQuery;
+      seenIds.current = null;
+    }
+    if (seenIds.current === null) {
+      seenIds.current = new Set(ids); // first load: nothing is "new"
+      return;
+    }
+    const arrived = ids.filter((id) => !seenIds.current.has(id));
+    ids.forEach((id) => seenIds.current.add(id));
+    if (arrived.length) setFreshIds((current) => new Set([...current, ...arrived]));
+  }, [listIds, listQuery]);
   const { status, channel, payment, from: fromDate, to: toDate, dateBy } = params;
   const byCompletion = dateBy === 'completed';
 
@@ -137,6 +167,7 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
               <thead className="bg-gray-50 text-gray-500 text-left">
                 <tr>
                   <th className="px-4 py-3 font-medium">Mã hóa đơn</th>
+                  <th className="px-4 py-3 font-medium">Kênh</th>
                   <th className="px-4 py-3 font-medium">Khách hàng</th>
                   <th className="px-4 py-3 font-medium text-right">Tổng tiền</th>
                   <th className="px-4 py-3 font-medium">Trạng thái</th>
@@ -153,10 +184,19 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
                         onClick={(event) => { event.stopPropagation(); selectInvoice(row.invoiceId); }}>
                         <Highlight text={row.invoiceCode} keyword={keyword} />
                       </button>
+                      {freshIds.has(row.invoiceId) && (
+                        <span className="ml-1.5 align-middle text-[10px] font-bold text-white bg-primary-600 rounded px-1.5 py-0.5">Mới</span>
+                      )}
                       <p className="text-[11px] text-gray-400">
-                        {CHANNEL_LABELS[row.invoiceChannel] || row.invoiceChannel} · {row.itemCount} SP
+                        {row.itemCount} SP
                         {row.hasCustomItems && <span className="ml-1 text-primary-600 font-semibold">· Custom</span>}
                       </p>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className={`inline-block text-xs font-semibold rounded-full px-2.5 py-0.5 ${row.invoiceChannel === 'pos'
+                        ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-700'}`}>
+                        {CHANNEL_LABELS[row.invoiceChannel] || row.invoiceChannel}
+                      </span>
                     </td>
                     <td className="px-4 py-3">
                       <p className="text-gray-900">{row.customerName ? <Highlight text={row.customerName} keyword={keyword} /> : 'Khách lẻ'}</p>
