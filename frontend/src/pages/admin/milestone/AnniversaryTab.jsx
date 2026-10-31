@@ -14,6 +14,14 @@ const RANGES = [7, 30, 90];
 const defaultMessage = (item) => `Chúc mừng ${item.coupleName || 'hai bạn'} ${item.momentName.toLowerCase().startsWith('tròn')
   ? item.momentName.charAt(0).toLowerCase() + item.momentName.slice(1) : `đạt mốc ${item.momentName}`}! LoveTee chúc hai bạn luôn hạnh phúc và mặc đồ đôi thật xinh.`;
 
+/** Members met at the counter have no account: the web notification cannot reach them, the seller calls or texts. */
+const NoAccountNote = ({ members }) => (members?.length ? (
+  <p className="mt-1 text-xs text-amber-700 bg-amber-50 rounded-lg px-2 py-1">
+    Không nhận được thông báo trên web (khách tại quầy, chưa có tài khoản):{' '}
+    {members.map((member) => `${member.fullName} ${member.phone}`).join(', ')}. Hãy gọi điện hoặc nhắn tin chúc mừng.
+  </p>
+) : null);
+
 const whenText = (daysLeft) => (daysLeft === 0 ? 'Hôm nay' : daysLeft === 1 ? 'Ngày mai' : `Còn ${daysLeft} ngày`);
 
 /** Greeting box: the message (prefilled) and an optional running voucher given to the couple. */
@@ -61,6 +69,7 @@ const GreetModal = ({ item, onClose, onSent }) => {
           {item.owner?.fullName} & {item.partner?.fullName} · {item.momentName} vào <strong>{formatDate(item.momentDate)}</strong> ({whenText(item.daysLeft).toLowerCase()}).
           Lời chúc hiện trong thông báo của cả hai khách.
         </p>
+        <NoAccountNote members={item.withoutAccount} />
         <label className="block">
           <span className="text-gray-700 font-medium">Lời chúc</span>
           <textarea value={message} onChange={(event) => setMessage(event.target.value)} maxLength={400} rows={4}
@@ -131,6 +140,7 @@ const AnniversaryTab = () => {
                       </p>
                       <p className="text-gray-600">{item.owner?.fullName} ({item.owner?.phone}) & {item.partner?.fullName} ({item.partner?.phone})</p>
                       <p className="text-xs text-gray-400">Đang yêu {formatNumber(item.loveDays)} ngày · mốc là ngày yêu thứ {formatNumber(item.momentDays)}</p>
+                      <NoAccountNote members={item.withoutAccount} />
                     </div>
                     {item.greetedAt ? (
                       <span className="shrink-0 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 rounded-full px-3 py-1.5">

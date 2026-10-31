@@ -77,6 +77,14 @@
 --   pos_transfer_requests (LTQ000123, VietQR of the shop account, paid by the payment webhook, one invoice per transfer)
 --   and payment_webhook_events.pos_transfer_id. Upgrade a v11 database with database/migrations/012_pos_transfer.sql.
 --
+-- v13 (purchase price and cost):
+--   stock_movements.unit_cost (giá nhập of each receipt line) and product_variants.cost_price (giá vốn, weighted
+--   average of the purchases). Upgrade a v12 database with database/migrations/013_cost_price.sql.
+--
+-- v14 (anniversary greetings):
+--   couple_greetings (the shop greets a couple once per coming moment, with an optional shared voucher).
+--   Upgrade a v13 database with database/migrations/014_couple_greetings.sql.
+--
 -- Note:
 --   This script creates a review database to avoid overwriting old work.
 --   After final approval, you can rename CouplesClothingDB_Reviewed
@@ -1298,6 +1306,32 @@ CREATE UNIQUE INDEX UX_pos_transfer_requests_code ON pos_transfer_requests(trans
 CREATE UNIQUE INDEX UX_pos_transfer_requests_invoice ON pos_transfer_requests(invoice_id) WHERE invoice_id IS NOT NULL;
 ALTER TABLE payment_webhook_events ADD pos_transfer_id INT NULL
     CONSTRAINT FK_payment_webhook_events_pos_transfer FOREIGN KEY REFERENCES pos_transfer_requests(transfer_id);
+
+-- v13: purchase price and cost. unit_cost = giá nhập of a receipt line; cost_price = giá vốn, the weighted average of
+-- the purchases (NULL = never bought with a price). A sale price under it needs the admin's confirmation.
+ALTER TABLE stock_movements ADD unit_cost DECIMAL(15,2) NULL
+    CONSTRAINT CK_stock_movements_unit_cost CHECK (unit_cost IS NULL OR unit_cost >= 0);
+ALTER TABLE product_variants ADD cost_price DECIMAL(15,2) NULL
+    CONSTRAINT CK_product_variants_cost_price CHECK (cost_price IS NULL OR cost_price >= 0);
+
+-- v14: "Lịch kỷ niệm". The shop greets a couple once per coming moment (a Love Milestone or a whole year together):
+-- both members are notified, optionally with a voucher shared by the couple.
+CREATE TABLE couple_greetings (
+    greeting_id INT IDENTITY(1,1) PRIMARY KEY,
+    couple_id INT NOT NULL,
+    moment_name NVARCHAR(150) NOT NULL,
+    moment_days INT NOT NULL,
+    message NVARCHAR(500) NOT NULL,
+    customer_voucher_id INT NULL,
+    sent_by_account_id INT NULL,
+    sent_at DATETIME2(0) NOT NULL CONSTRAINT DF_couple_greetings_sent_at DEFAULT SYSDATETIME(),
+    CONSTRAINT FK_couple_greetings_couple FOREIGN KEY (couple_id) REFERENCES couples(couple_id),
+    CONSTRAINT FK_couple_greetings_customer_voucher FOREIGN KEY (customer_voucher_id)
+        REFERENCES customer_vouchers(customer_voucher_id),
+    CONSTRAINT FK_couple_greetings_account FOREIGN KEY (sent_by_account_id) REFERENCES accounts(account_id),
+    CONSTRAINT CK_couple_greetings_moment_days CHECK (moment_days > 0)
+);
+CREATE INDEX IX_couple_greetings_couple ON couple_greetings(couple_id, moment_days);
 
 INSERT INTO product_sizes (size_name, display_order)
 VALUES ('S', 1), ('M', 2), ('L', 3), ('XL', 4), ('XXL', 5), ('Free', 6);

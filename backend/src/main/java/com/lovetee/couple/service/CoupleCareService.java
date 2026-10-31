@@ -25,6 +25,7 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * "Lịch kỷ niệm": the couples whose next moment (Love Milestone or whole year together) comes within a few days, and
@@ -55,7 +56,7 @@ public class CoupleCareService {
         var milestones = milestoneRepository.findByIsActiveTrueOrderByRequiredDaysAsc();
         List<Couple> couples = coupleRepository.findByStatusAndPairedAtNotNull(CoupleStatus.ACTIVE.getCode());
         Map<Long, CustomerProfile> profiles = assembler.profilesOf(couples.stream()
-                .flatMap(couple -> java.util.stream.Stream.of(couple.getOwnerCustomerId(), couple.getPartnerCustomerId()))
+                .flatMap(couple -> Stream.of(couple.getOwnerCustomerId(), couple.getPartnerCustomerId()))
                 .filter(Objects::nonNull).toList());
         Map<String, CoupleGreeting> greetings = greetingRepository
                 .findByCoupleIdIn(couples.stream().map(Couple::getCoupleId).toList()).stream()
@@ -74,7 +75,11 @@ public class CoupleCareService {
                     CoupleViewAssembler.adminMember(couple.getOwnerCustomerId(), profiles),
                     CoupleViewAssembler.adminMember(couple.getPartnerCustomerId(), profiles),
                     loveDays, next.name(), next.days(), next.daysLeft(), momentDate,
-                    greeting == null ? null : greeting.getSentAt()));
+                    greeting == null ? null : greeting.getSentAt(),
+                    Stream.of(couple.getOwnerCustomerId(), couple.getPartnerCustomerId())
+                            .filter(id -> id != null && profiles.containsKey(id.longValue())
+                                    && profiles.get(id.longValue()).getAccountId() == null)
+                            .map(id -> CoupleViewAssembler.adminMember(id, profiles)).toList()));
         }
         result.sort(Comparator.comparingLong(CoupleMomentResponse::daysLeft).thenComparing(CoupleMomentResponse::coupleId));
         return result;

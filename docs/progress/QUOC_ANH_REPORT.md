@@ -75,4 +75,7 @@ Mục tiêu: nhân viên biết khách **đang yêu ai, yêu bao lâu, sắp t�
 - **Chốt ca thu ngân**: mở ca nhập tiền đầu ca, cuối ca đếm két và so với số hệ thống, in phiếu chốt ca, admin xem lịch sử ca (backend đã có sẵn phần lớn).
 - Đổi / trả hàng một phần tại quầy.
 - Gửi lời mời ghép đôi giúp khách tại quầy (khách xác nhận trên web).
-- Đưa migration 013 và 014 vào script tạo database chính.
+- Tách nhỏ file JS frontend (bản build 1,3 MB, nên tải từng trang khi cần).
+
+Đã xử lý thêm: script tạo database chính đã có v13 + v14 (chạy thử trên database trống: đạt); build frontend bản
+production đạt; lịch kỷ niệm ghi rõ thành viên không có tài khoản để nhân viên gọi điện thay vì gửi thông báo.
