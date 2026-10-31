@@ -504,6 +504,17 @@ const ProductFormContent = () => {
               <MoneyInput id="priceBase" value={info.priceBase} min={0} allowEmpty={false} label="Giá bán" className={inputClass} placeholder="250.000"
                 error={fieldErrors.priceBase}
                 onValueChange={(value) => { setInfo((previous) => ({ ...previous, priceBase: value })); setFieldErrors((previous) => ({ ...previous, priceBase: undefined })); }} />
+              {isEdit && product?.variants?.length > 0 && (() => {
+                // which variants actually sell at this price: those without their own price (giá riêng)
+                const shared = product.variants.filter((variant) => variant.priceOverride == null).length;
+                return (
+                  <p className={`mt-1.5 text-xs ${shared === 0 ? 'text-amber-700' : 'text-gray-500'}`}>
+                    {shared === 0
+                      ? 'Đang không áp dụng: tất cả biến thể đều có giá riêng. Sửa giá ở bảng biến thể bên dưới.'
+                      : `Áp dụng cho ${shared}/${product.variants.length} biến thể không có giá riêng.`}
+                  </p>
+                );
+              })()}
             </div>
             <label className="flex items-center gap-3 text-sm text-gray-700">
               <input type="checkbox" name="allowCustomization" checked={info.allowCustomization} onChange={changeInfo} className="rounded text-primary-500" />
