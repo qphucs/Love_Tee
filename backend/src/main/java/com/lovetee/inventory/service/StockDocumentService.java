@@ -104,7 +104,7 @@ public class StockDocumentService {
             // only a stocktake can change nothing; the transaction (and the document) is rolled back
             throw new BadRequestException(lines.size() == 1
                     ? "Số lượng thực tế bằng tồn hiện tại (" + unchangedStock + "), không cần điều chỉnh"
-                    : "Số lượng thực tế bằng tồn hiện tại ở mọi dòng, không có gì để điều chỉnh");
+                    : "Số lượng thực tế bằng tồn hiện tại ở tất cả các dòng, không có gì để điều chỉnh");
         }
         log.info("Account {} wrote {} {} ({} line(s))", user.accountId(), type.getLabel(), document.getDocumentCode(), changed);
         inventoryRepository.flush();
@@ -176,7 +176,7 @@ public class StockDocumentService {
             }
             // the purchase price makes the cost (giá vốn) the sale prices are checked against
             if (type == StockDocumentType.IMPORT && (line.getUnitCost() == null || line.getUnitCost().signum() <= 0)) {
-                throw new BadRequestException("Vui lòng nhập giá nhập cho mọi dòng của phiếu nhập hàng");
+                throw new BadRequestException("Vui lòng nhập giá nhập cho tất cả các dòng của phiếu nhập hàng");
             }
         }
         Map<Integer, ProductVariant> variants = variantRepository.findAllById(seen.stream().map(Integer::longValue).toList())

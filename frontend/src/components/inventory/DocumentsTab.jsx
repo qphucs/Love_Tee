@@ -103,7 +103,7 @@ const DocumentsTab = ({ isAdmin, reloadKey, onNewDocument }) => {
       <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col lg:flex-row gap-3 lg:items-center">
         <SearchBox {...documentList.search} className="flex-1" placeholder="Tìm theo mã phiếu, nhà cung cấp, ghi chú…" ariaLabel="Tìm phiếu xuất nhập" />
         <select value={params.type} onChange={(event) => setParams({ type: event.target.value })} aria-label="Loại phiếu" className="px-3 py-2 border border-gray-200 rounded-xl bg-white text-sm">
-          <option value="">Mọi loại phiếu</option>
+          <option value="">Tất cả loại phiếu</option>
           {Object.entries(DOCUMENT_TYPES).map(([key, value]) => <option key={key} value={key}>{value.label}</option>)}
         </select>
         <label className="flex items-center gap-2 text-sm text-gray-500">Từ

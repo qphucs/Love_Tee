@@ -57,7 +57,7 @@ const MilestonesTab = () => {
       <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col lg:flex-row gap-3 text-sm">
         <SearchBox {...milestoneList.search} className="flex-1" placeholder="Tìm theo mã, tên cột mốc…" ariaLabel="Tìm cột mốc" />
         <select value={params.rewardType} onChange={(event) => setParams({ rewardType: event.target.value })} aria-label="Loại phần thưởng" className="px-3 py-2 border border-gray-200 rounded-xl bg-white">
-          <option value="">Mọi phần thưởng</option>
+          <option value="">Tất cả phần thưởng</option>
           {REWARD_TYPES.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
         </select>
         <select value={params.status} onChange={(event) => setParams({ status: event.target.value })} aria-label="Trạng thái" className="px-3 py-2 border border-gray-200 rounded-xl bg-white">
@@ -167,7 +167,7 @@ const CouplesTab = () => {
       <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col sm:flex-row gap-3 text-sm">
         <SearchBox {...coupleList.search} className="flex-1" placeholder="Tìm theo tên cặp đôi, tên / SĐT / mã khách…" ariaLabel="Tìm cặp đôi" />
         <select value={params.status} onChange={(event) => setParams({ status: event.target.value })} aria-label="Trạng thái cặp đôi" className="px-3 py-2 border border-gray-200 rounded-xl bg-white">
-          <option value="">Mọi trạng thái</option>
+          <option value="">Tất cả trạng thái</option>
           {Object.entries(COUPLE_STATUS).map(([code, item]) => <option key={code} value={code}>{item.label}</option>)}
         </select>
       </div>

@@ -51,7 +51,7 @@ const AdjustModal = ({ open, customer, balance, onClose, onDone }) => {
 
   return (
     <Modal open={open} title="Điều chỉnh số dư ví" size="sm" onClose={close}
-      description="Chỉ dùng để sửa sai hoặc tặng tiền; mọi thay đổi đều được ghi sổ."
+      description="Chỉ dùng để sửa sai hoặc tặng tiền; tất cả thay đổi đều được ghi sổ."
       footer={(
         <>
           <button type="button" onClick={close} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Đóng</button>

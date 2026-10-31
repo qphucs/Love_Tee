@@ -61,7 +61,7 @@ const InventoryBoard = ({ isAdmin = false }) => {
       <div>
         <h2 className="text-xl font-bold text-gray-900">Quản lý xuất nhập tồn</h2>
         <p className="text-sm text-gray-500 mt-1">
-          Một nguồn hàng chung cho đơn online và bán tại quầy. Số lượng chỉ thay đổi qua phiếu xuất nhập, bán hàng và huỷ đơn; mọi
+          Một nguồn hàng chung cho đơn online và bán tại quầy. Số lượng chỉ thay đổi qua phiếu xuất nhập, bán hàng và huỷ đơn; tất cả
           thay đổi đều được ghi lịch sử.
         </p>
       </div>

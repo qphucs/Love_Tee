@@ -210,11 +210,11 @@ const Vouchers = () => {
       <div className="bg-white rounded-2xl border border-gray-100 p-4 grid grid-cols-1 md:grid-cols-3 xl:grid-cols-6 gap-3 text-sm">
         <SearchBox {...voucherList.search} className="md:col-span-3 xl:col-span-2" placeholder="Tìm theo mã, tên voucher…" ariaLabel="Tìm voucher" />
         <select value={params.discountType} onChange={(event) => setParams({ discountType: event.target.value })} aria-label="Loại giảm" className="px-3 py-2 border border-gray-200 rounded-xl bg-white">
-          <option value="">Mọi loại giảm</option>
+          <option value="">Tất cả loại giảm</option>
           {DISCOUNT_TYPES.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
         </select>
         <select value={params.state} onChange={(event) => setParams({ state: event.target.value })} aria-label="Thời gian" className="px-3 py-2 border border-gray-200 rounded-xl bg-white">
-          <option value="">Mọi thời gian</option>
+          <option value="">Tất cả thời gian</option>
           <option value="running">Đang chạy</option>
           <option value="upcoming">Sắp diễn ra</option>
           <option value="expired">Đã hết hạn</option>
@@ -231,7 +231,7 @@ const Vouchers = () => {
             <option value="false">Đã tắt</option>
           </select>
           <select value={params.couple} onChange={(event) => setParams({ couple: event.target.value })} aria-label="Cặp đôi" className="flex-1 px-3 py-2 border border-gray-200 rounded-xl bg-white">
-            <option value="">Mọi khách</option>
+            <option value="">Tất cả khách</option>
             <option value="true">Chỉ cặp đôi</option>
           </select>
           {hasFilters && (

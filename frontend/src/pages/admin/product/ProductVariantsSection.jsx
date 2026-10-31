@@ -152,7 +152,7 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
                     <td className="px-3 py-3 whitespace-nowrap">{variant.size} / {variant.color}{genderSuffix(variant.gender)}</td>
                     <td className="px-3 py-3 whitespace-nowrap">
                       {formatCurrency(variant.price)}
-                      {variant.priceOverride == null && <span className="text-xs text-gray-400"> (giá gốc)</span>}
+                      {variant.priceOverride == null && <span className="text-xs text-gray-400"> (giá chung)</span>}
                     </td>
                     <td className="px-3 py-3 whitespace-nowrap">
                       {variant.costPrice == null ? <span className="text-xs text-gray-400">Chưa nhập giá</span> : (() => {
@@ -265,9 +265,9 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
                   suffix="g" label="Khối lượng" className={`${inputClass} mt-1`} />
               </label>
               <label className="block col-span-2">
-                <span className="text-gray-700 font-medium">Giá riêng (₫)</span>
+                <span className="text-gray-700 font-medium">Giá riêng (₫) — để trống = theo giá chung</span>
                 <MoneyInput value={editing.form.priceOverride} onValueChange={(value) => updateForm('priceOverride', value)} min={0}
-                  label="Giá riêng" className={`${inputClass} mt-1`} placeholder={`Để trống = giá gốc ${formatCurrency(priceBase)}`} />
+                  label="Giá riêng" className={`${inputClass} mt-1`} placeholder={`Để trống = giá chung ${formatCurrency(priceBase)}`} />
                 <span className="text-xs text-gray-400">Đổi giá không ảnh hưởng hoá đơn cũ.</span>
               </label>
             </div>

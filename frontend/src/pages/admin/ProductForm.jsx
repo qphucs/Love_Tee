@@ -436,7 +436,7 @@ const ProductFormContent = () => {
                         <tr>
                           <th className="px-3 py-2 font-medium">Biến thể</th>
                           <th className="px-3 py-2 font-medium">Mã vạch</th>
-                          <th className="px-3 py-2 font-medium">Giá riêng</th>
+                          <th className="px-3 py-2 font-medium">Giá riêng (trống = giá chung)</th>
                           <th className="px-3 py-2" />
                         </tr>
                       </thead>
@@ -448,7 +448,7 @@ const ProductFormContent = () => {
                               <input value={variant.barcode} maxLength={50} onChange={(e) => updateNewVariant(variant.key, 'barcode', e.target.value)} className="w-36 px-2 py-1.5 border border-gray-200 rounded-lg" placeholder="Không bắt buộc" />
                             </td>
                             <td className="px-3 py-2">
-                              <MoneyInput value={variant.priceOverride} onValueChange={(value) => updateNewVariant(variant.key, 'priceOverride', value)} min={0} label="Giá riêng" aria-label={`Giá riêng ${variant.size} / ${variant.color}`} className="w-28 px-2 py-1.5 border border-gray-200 rounded-lg" placeholder="Giá gốc" />
+                              <MoneyInput value={variant.priceOverride} onValueChange={(value) => updateNewVariant(variant.key, 'priceOverride', value)} min={0} label="Giá riêng" aria-label={`Giá riêng ${variant.size} / ${variant.color}`} className="w-28 px-2 py-1.5 border border-gray-200 rounded-lg" placeholder="Theo giá chung" />
                             </td>
                             <td className="px-3 py-2 text-right">
                               <button type="button" onClick={() => setNewVariants(newVariants.filter((item) => item.key !== variant.key))}
@@ -500,7 +500,7 @@ const ProductFormContent = () => {
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-5 lg:sticky lg:top-4">
             <h3 className="text-lg font-semibold text-gray-900">Giá & tuỳ chọn</h3>
             <div>
-              <label htmlFor="priceBase" className="block text-sm font-medium text-gray-700 mb-1.5">Giá bán gốc (₫) <span className="text-red-500">*</span></label>
+              <label htmlFor="priceBase" className="block text-sm font-medium text-gray-700 mb-1.5">Giá bán chung (₫) <span className="text-red-500">*</span></label>
               <MoneyInput id="priceBase" value={info.priceBase} min={0} allowEmpty={false} label="Giá bán" className={inputClass} placeholder="250.000"
                 error={fieldErrors.priceBase}
                 onValueChange={(value) => { setInfo((previous) => ({ ...previous, priceBase: value })); setFieldErrors((previous) => ({ ...previous, priceBase: undefined })); }} />

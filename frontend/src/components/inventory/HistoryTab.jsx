@@ -38,11 +38,11 @@ const HistoryTab = ({ reloadKey }) => {
       <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col xl:flex-row gap-3 xl:items-center">
         <SearchBox {...movementList.search} className="flex-1" placeholder="Tìm theo SKU, mã SP, tên, mã phiếu, mã hoá đơn…" ariaLabel="Tìm trong lịch sử xuất nhập" />
         <select value={params.type} onChange={(event) => setParams({ type: event.target.value })} aria-label="Loại biến động" className="px-3 py-2 border border-gray-200 rounded-xl bg-white text-sm">
-          <option value="">Mọi loại</option>
+          <option value="">Tất cả loại</option>
           {MOVEMENT_TYPES.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
         </select>
         <select value={params.actor} onChange={(event) => setParams({ actor: event.target.value })} aria-label="Người thực hiện" className="px-3 py-2 border border-gray-200 rounded-xl bg-white text-sm">
-          <option value="">Mọi người thực hiện</option>
+          <option value="">Tất cả người thực hiện</option>
           {actors.map((actor) => <option key={actor.accountId} value={actor.accountId}>{actor.name}</option>)}
         </select>
         <label className="flex items-center gap-2 text-sm text-gray-500">Từ

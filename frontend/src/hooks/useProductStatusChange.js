@@ -32,9 +32,9 @@ const useProductStatusChange = () => {
       title: `Ngừng kinh doanh ${target.code}?`,
       message: target.name,
       details: check?.blocked ? [] : [
-        `Số tồn của ${formatNumber(check?.skuWithStock ?? 0)} SKU (tổng ${formatNumber(check?.units ?? 0)} sản phẩm) sẽ về 0 ở mọi cửa hàng và kho.`,
+        `Số tồn của ${formatNumber(check?.skuWithStock ?? 0)} SKU (tổng ${formatNumber(check?.units ?? 0)} sản phẩm) sẽ về 0 ở tất cả cửa hàng và kho.`,
         'Mỗi SKU còn hàng được ghi một dòng "Ngừng kinh doanh" vào lịch sử xuất nhập.',
-        `${isProduct ? 'Sản phẩm và mọi biến thể' : 'Biến thể'} biến mất khỏi cửa hàng và máy bán tại quầy; giỏ hàng đang chứa sẽ báo "Sản phẩm đã ngừng bán".`,
+        `${isProduct ? 'Sản phẩm và tất cả biến thể' : 'Biến thể'} biến mất khỏi cửa hàng và máy bán tại quầy; giỏ hàng đang chứa sẽ báo "Sản phẩm đã ngừng bán".`,
         'Dữ liệu và hoá đơn cũ vẫn được giữ nguyên (xoá mềm).',
       ],
       blocked: check?.blocked

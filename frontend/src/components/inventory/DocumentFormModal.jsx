@@ -143,7 +143,7 @@ const DocumentFormModal = ({ initial, isAdmin, onClose, onSaved }) => {
       lines.forEach(({ row, unitCost }) => { if (!unitCost || unitCost <= 0) next[`cost-${row.variantId}`] = 'Nhập giá nhập'; });
     }
     if (type === 'adjust' && lines.length && lines.every(({ row, quantity }) => quantity === row.stock)) {
-      next.lines = 'Số lượng thực tế bằng tồn hiện tại ở mọi dòng, không có gì để điều chỉnh';
+      next.lines = 'Số lượng thực tế bằng tồn hiện tại ở tất cả các dòng, không có gì để điều chỉnh';
     }
     if (config.reasonRequired && !note.trim()) next.note = `Vui lòng nhập ${config.reason.toLowerCase()}`;
     setErrors(next);

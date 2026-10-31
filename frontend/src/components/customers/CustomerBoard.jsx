@@ -340,12 +340,12 @@ const CustomerBoard = ({ api, isAdmin = false }) => {
       <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col md:flex-row gap-3">
         <SearchBox {...customerList.search} className="flex-1" placeholder="Tìm theo mã, họ tên, SĐT, email…" ariaLabel="Tìm khách hàng" />
         <select value={params.type} onChange={(event) => setParams({ type: event.target.value })} aria-label="Loại khách" className="px-3 py-2 border border-gray-200 rounded-xl bg-white text-sm">
-          <option value="">Mọi loại khách</option>
+          <option value="">Tất cả loại khách</option>
           <option value="online">Có tài khoản online</option>
           <option value="counter">Khách tại quầy</option>
         </select>
         <select value={params.status} onChange={(event) => setParams({ status: event.target.value })} aria-label="Trạng thái" className="px-3 py-2 border border-gray-200 rounded-xl bg-white text-sm">
-          <option value="">Mọi trạng thái</option>
+          <option value="">Tất cả trạng thái</option>
           <option value="active">Hoạt động</option>
           <option value="blocked">Đã khóa</option>
         </select>

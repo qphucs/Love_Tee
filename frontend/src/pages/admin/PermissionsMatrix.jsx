@@ -24,7 +24,7 @@ const PERMISSION_GROUPS = [
       { name: 'Thêm mới / Chỉnh sửa sản phẩm', customer: false, staff: false, admin: true, note: 'Quản trị viên cấu hình biến thể, màu sắc, giá bán' },
       { name: 'Quản lý danh mục & phân cấp', customer: false, staff: false, admin: true, note: 'Tạo mã danh mục, hình ảnh minh họa' },
       { name: 'Kiểm tra số tồn & Tra cứu', customer: false, staff: true, admin: true, note: 'Nhân viên tra cứu số lượng tồn khi bán' },
-      { name: 'Nhập hàng & Kiểm kê', customer: false, staff: true, admin: true, note: 'Nhân viên lập phiếu tại cửa hàng của mình; admin ở mọi cửa hàng' },
+      { name: 'Nhập hàng & Kiểm kê', customer: false, staff: true, admin: true, note: 'Nhân viên lập phiếu tại cửa hàng của mình; admin ở tất cả cửa hàng' },
       { name: 'Xuất huỷ hàng hỏng', customer: false, staff: false, admin: true, note: 'Chỉ Quản trị viên được lập phiếu xuất huỷ' },
     ],
   },

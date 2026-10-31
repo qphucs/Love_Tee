@@ -33,7 +33,7 @@ const customerText = (form) => {
     free_shipping: `Miễn phí vận chuyển${max}`,
     gift: 'Quà tặng kèm đơn hàng',
   }[form.discountType];
-  return `${head}${Number(form.minInvoiceValue) > 0 ? ` cho đơn từ ${formatCurrency(form.minInvoiceValue)}` : ' cho mọi đơn hàng'}`;
+  return `${head}${Number(form.minInvoiceValue) > 0 ? ` cho đơn từ ${formatCurrency(form.minInvoiceValue)}` : ' cho tất cả đơn hàng'}`;
 };
 
 /**

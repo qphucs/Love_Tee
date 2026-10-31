@@ -43,16 +43,16 @@ public final class VoucherDiscountCalculator {
         };
     }
 
-    /** "Đơn từ 300.000 ₫" or "Mọi đơn hàng". */
+    /** "Đơn từ 300.000 ₫" or "Tất cả đơn hàng". */
     public static String conditions(Voucher voucher) {
         BigDecimal min = voucher.getMinInvoiceValue();
-        return min != null && min.signum() > 0 ? "Đơn từ " + MoneyFormat.vnd(min) : "Mọi đơn hàng";
+        return min != null && min.signum() > 0 ? "Đơn từ " + MoneyFormat.vnd(min) : "Tất cả đơn hàng";
     }
 
     /** What the customer sees: "Giảm 10% tối đa 100.000 ₫ cho đơn từ 300.000 ₫". */
     public static String customerText(Voucher voucher) {
         BigDecimal min = voucher.getMinInvoiceValue();
-        String suffix = min != null && min.signum() > 0 ? " cho đơn từ " + MoneyFormat.vnd(min) : " cho mọi đơn hàng";
+        String suffix = min != null && min.signum() > 0 ? " cho đơn từ " + MoneyFormat.vnd(min) : " cho tất cả đơn hàng";
         return describe(voucher) + suffix;
     }
 

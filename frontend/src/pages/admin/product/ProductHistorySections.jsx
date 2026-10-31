@@ -67,7 +67,7 @@ export const ProductStockHistorySection = ({ productId, variants, variantId, onV
       <div className="flex flex-wrap gap-2">
         <select value={variantId || ''} onChange={(event) => onVariantChange(event.target.value)} aria-label="Lọc theo SKU"
           className="bg-white border border-gray-200 rounded-xl px-3 py-2 text-sm">
-          <option value="">Mọi SKU</option>
+          <option value="">Tất cả SKU</option>
           {variants.map((variant) => <option key={variant.variantId} value={variant.variantId}>{variant.sku}</option>)}
         </select>
       </div>

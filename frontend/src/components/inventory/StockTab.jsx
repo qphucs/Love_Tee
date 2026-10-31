@@ -65,7 +65,7 @@ const StockTab = ({ isAdmin, reloadKey, onNewDocument, onHistory }) => {
         </div>
         <select value={params.categoryId} onChange={(event) => setParams({ categoryId: event.target.value })} aria-label="Lọc theo danh mục"
           className="px-3 py-2 border border-gray-200 rounded-xl bg-white text-sm">
-          <option value="">Mọi danh mục</option>
+          <option value="">Tất cả danh mục</option>
           {toCategoryTree(categories).map((category) => <option key={category.categoryId} value={category.categoryId}>{categoryOptionLabel(category)}</option>)}
         </select>
         <SearchBox {...stockList.search} className="flex-1" placeholder="Tìm theo mã SP, SKU, tên, mã vạch…" ariaLabel="Tìm sản phẩm" />
