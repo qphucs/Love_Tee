@@ -316,7 +316,7 @@ const StaffPos = () => {
     const trimmed = phone.trim();
     const digitsOnly = /^[\d\s.-]+$/.test(trimmed);
     const phoneDigits = digitsOnly ? trimmed.replace(/\D/g, '') : '';
-    if (!trimmed || trimmed.length < 3) {
+    if (!trimmed) {
       setCustomerSuggestions([]);
       setShowSuggestions(false);
       if (!trimmed) setPhoneMessage('');
