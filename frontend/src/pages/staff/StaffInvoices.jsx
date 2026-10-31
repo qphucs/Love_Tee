@@ -5,9 +5,8 @@ import { staffInvoiceApi } from '../../services/storeApi';
 const StaffInvoices = () => (
   <InvoiceBoard
     api={staffInvoiceApi}
-    defaultChannel="pos"
     title="Hóa đơn"
-    description="Xử lý đơn online theo thứ tự: chờ xác nhận → đã xác nhận → đang xử lý → đang giao → hoàn thành. Bạn chỉ xem được các hóa đơn do chính bạn bán; hoàn tiền chỉ quản trị viên làm."
+    description="Xử lý đơn online theo thứ tự: chờ xác nhận → đã xác nhận → đang xử lý → đang giao → hoàn thành. Hóa đơn online và tại quầy giống trang quản trị; hoàn tiền chỉ quản trị viên làm."
   />
 );
 
