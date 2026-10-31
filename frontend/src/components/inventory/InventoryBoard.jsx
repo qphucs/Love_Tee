@@ -16,7 +16,8 @@ const TABS = [
 /**
  * The one stock of the shop (online orders and the counter sell from it): "Số tồn", "Phiếu xuất nhập" (receipts,
  * stocktakes, disposals) and "Lịch sử". Staff cannot dispose. Tab and filters stay in the URL.
- * ?tab=documents&new=import&variantId=12 opens a receipt with that SKU (link "Nhập hàng" of the product page).
+ * ?tab=documents&new=import&variantId=12 opens a receipt with that SKU (link "Nhập hàng" of the product page);
+ * &productCode=SP000006 instead opens it with every SKU on sale of the product (link of the product list).
  */
 const InventoryBoard = ({ isAdmin = false }) => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -39,12 +40,18 @@ const InventoryBoard = ({ isAdmin = false }) => {
     if (!type || handledLink.current) return;
     handledLink.current = true;
     const variantId = searchParams.get('variantId');
+    const productCode = searchParams.get('productCode');
     const done = (rows) => {
       openDocument(type, rows);
-      update({ new: '', variantId: '' });
+      update({ new: '', variantId: '', productCode: '' });
     };
     if (variantId) {
       inventoryApi.getSku(variantId).then((row) => done([row])).catch(() => done([]));
+    } else if (productCode) {
+      // every SKU on sale of the product (link "Nhập hàng" of the product list)
+      inventoryApi.getStock({ keyword: productCode, size: 100 })
+        .then((page) => done((page?.items || []).filter((row) => row.productCode === productCode && row.active)))
+        .catch(() => done([]));
     } else {
       done([]);
     }

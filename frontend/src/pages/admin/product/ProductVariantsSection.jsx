@@ -155,7 +155,15 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
                       {variant.priceOverride == null && <span className="text-xs text-gray-400"> (giá chung)</span>}
                     </td>
                     <td className="px-3 py-3 whitespace-nowrap">
-                      {variant.costPrice == null ? <span className="text-xs text-gray-400">Chưa nhập giá</span> : (() => {
+                      {variant.costPrice == null ? (
+                        <>
+                          <span className="text-xs text-gray-400">Chưa có giá vốn</span>
+                          {variant.isActive && (
+                            <Link to={`/admin/inventory?tab=documents&new=import&variantId=${variant.variantId}`}
+                              className="block text-xs font-medium text-emerald-600 hover:underline">Nhập hàng</Link>
+                          )}
+                        </>
+                      ) : (() => {
                         const margin = Number(variant.price) - Number(variant.costPrice);
                         return (
                           <>
