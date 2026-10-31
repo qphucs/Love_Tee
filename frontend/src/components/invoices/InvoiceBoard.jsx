@@ -21,8 +21,8 @@ const STATUS_FILTERS = ['pending', 'confirmed', 'processing', 'shipping', 'compl
 const POS_STATUS_FILTERS = ['completed', 'refunded'];
 // "Đã hoàn tiền" is already a status tab, so the payment filter leaves it out.
 const PAYMENT_FILTERS = Object.entries(PAYMENT_STATUS).filter(([code]) => code !== 'refunded');
-// The list always shows one channel at a time, never both mixed: online orders first for the admin, the counter
-// sales for the staff (defaultChannel). dateBy: '' = from / to on the order date; 'completed' = on the completion date
+// defaultChannel: '' = both channels together (admin, told apart by the "Kênh" column), 'pos' = the counter sales
+// first (staff). dateBy: '' = from / to on the order date; 'completed' = on the completion date
 // (link from a revenue chart bar).
 const filtersFor = (defaultChannel) => ({ status: '', channel: defaultChannel, payment: '', from: '', to: '', dateBy: '' });
 
@@ -31,7 +31,7 @@ const filtersFor = (defaultChannel) => ({ status: '', channel: defaultChannel, p
  * payment and dates; everything in the URL, with the detail drawer. Staff and admin see every online order and counter
  * invoice of the one shop; only the admin refunds (the backend offers the button).
  */
-const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDetailsView = false, defaultChannel = 'online' }) => {
+const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDetailsView = false, defaultChannel = '' }) => {
   const FILTERS = filtersFor(defaultChannel);
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedId = searchParams.get('id');
@@ -127,6 +127,7 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
           <SearchBox {...invoiceList.search} className="md:col-span-2 xl:col-span-3" placeholder="Tìm theo mã đơn, tên khách, SĐT, mã khách…" ariaLabel="Tìm hoá đơn" />
           <select value={channel} onChange={(event) => changeChannel(event.target.value)} aria-label="Kênh bán"
             className="px-3 py-2 bg-white border border-gray-200 rounded-xl">
+            <option value="">Kênh: Tất cả</option>
             <option value="online">Online</option>
             <option value="pos">Tại quầy</option>
           </select>
