@@ -44,6 +44,7 @@ Muốn có QR chuyển khoản ở quầy: Admin → Cài đặt → Cửa hàng
 - Danh sách sản phẩm có cột **Giá vốn / Lãi**. Sản phẩm chưa có giá vốn thì có nút **Nhập hàng**, mở phiếu nhập điền sẵn sản phẩm đó.
 - Đổi tên "Giá bán gốc" thành **Giá bán chung** (giá mặc định cho mọi size và màu). Từng biến thể có thể đặt **giá riêng**, để trống thì lấy giá chung. Dưới ô giá có ghi chú giá chung đang áp cho bao nhiêu biến thể.
 - Bảng Số tồn mặc định đưa sản phẩm mới tạo lên đầu.
+- **Phí ship đơn online theo khu vực và cân nặng** (shop ở Hà Nội, đổi bằng `lovetee.shipping.shop-province-code`): cùng tỉnh 20.000 ₫, cùng miền 30.000 ₫, khác miền 40.000 ₫, chưa chọn địa chỉ tạm tính 30.000 ₫; 500 g đầu đã gồm trong giá, sau đó cộng 5.000 ₫ mỗi 500 g; miễn phí cho đơn từ 499.000 ₫. Trang thanh toán tính lại khi đổi địa chỉ và ghi rõ "Liên miền · 0,9 kg".
 - Đổi chữ "Mọi …" thành "Tất cả …" trên toàn web.
 
 ## 5. CRM cặp đôi (điểm khác biệt của LoveTee)

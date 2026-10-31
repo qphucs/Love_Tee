@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Truck, CreditCard, Wallet, MapPin, CheckCircle2, AlertCircle, ShoppingBag } from 'lucide-react';
 import { cartApi } from '../services/cartApi';
@@ -42,12 +42,25 @@ const Checkout = () => {
 
   // Delivery address chosen from the address book (the default one first); the invoice keeps a snapshot of it.
   const [deliveryAddress, setDeliveryAddress] = useState(null);
+  const addressIdRef = useRef(null); // the address the shown totals were computed for
   const [note, setNote] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('cod');
   // Part paid from Ví LoveTee (0 = not used); never more than the total.
   const [walletAmount, setWalletAmount] = useState(0);
   const walletPart = Math.min(walletAmount || 0, grandTotal);
   const restToPay = grandTotal - walletPart;
+
+  // how the shipping fee was computed: { zone: "Liên miền", weightGrams, free }
+  const [shippingInfo, setShippingInfo] = useState(null);
+  const applyPreview = useCallback((preview) => {
+    setSubtotal(Number(preview?.subtotalAmount) || 0);
+    setDiscount(Number(preview?.discountAmount) || 0);
+    setShipping(Number(preview?.shippingFee) || 0);
+    setShippingInfo({ zone: preview?.shippingZone, weightGrams: preview?.shippingWeightGrams, free: preview?.freeShipping });
+    setGrandTotal(Number(preview?.grandTotal) || 0);
+    setAppliedVouchers(preview?.appliedVouchers || []);
+    setRejectedVouchers(preview?.rejectedVouchers || []);
+  }, []);
 
   const loadCheckoutData = useCallback(async () => {
     try {
@@ -60,23 +73,29 @@ const Checkout = () => {
       setCartItems(items);
       if (items.length === 0) return;
 
-      const preview = await cartApi.previewCheckout({ voucherCodes, cartItemIds: items.map((item) => item.cartItemId) });
-      setSubtotal(Number(preview?.subtotalAmount) || 0);
-      setDiscount(Number(preview?.discountAmount) || 0);
-      setShipping(Number(preview?.shippingFee) || 0);
-      setGrandTotal(Number(preview?.grandTotal) || 0);
-      setAppliedVouchers(preview?.appliedVouchers || []);
-      setRejectedVouchers(preview?.rejectedVouchers || []);
+      applyPreview(await cartApi.previewCheckout({ addressId: addressIdRef.current, voucherCodes, cartItemIds: items.map((item) => item.cartItemId) }));
     } catch (err) {
       setLoadError(err.message);
     } finally {
       setLoading(false);
     }
-  }, [voucherCodes, forcedIds, isSelected]);
+  }, [voucherCodes, forcedIds, isSelected, applyPreview]);
 
   useEffect(() => {
     loadCheckoutData();
   }, [loadCheckoutData]);
+
+  // The shipping fee depends on the delivery province and the weight: chosen / changed address = totals again
+  // (without the full-page loading)
+  const addressId = deliveryAddress?.addressId ?? null;
+  useEffect(() => {
+    if (addressIdRef.current === addressId) return;
+    addressIdRef.current = addressId;
+    if (!cartItems.length) return;
+    cartApi.previewCheckout({ addressId, voucherCodes, cartItemIds: cartItems.map((item) => item.cartItemId) })
+      .then(applyPreview)
+      .catch((err) => toast.error(err.message));
+  }, [addressId, cartItems, voucherCodes, applyPreview, toast]);
 
   const handlePlaceOrder = async () => {
     if (!deliveryAddress) {
@@ -372,11 +391,19 @@ const Checkout = () => {
                 <span>Giảm giá{appliedVouchers.length > 0 ? ` (${appliedVouchers.map((v) => v.code).join(', ')})` : ''}</span>
                 <span>-{formatCurrency(discount)}</span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-gray-500">Phí vận chuyển</span>
-                <span className="font-medium text-gray-900">
-                  {shipping === 0 ? 'Miễn phí' : formatCurrency(shipping)}
-                </span>
+              <div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Phí vận chuyển</span>
+                  <span className="font-medium text-gray-900">
+                    {shipping === 0 ? 'Miễn phí' : formatCurrency(shipping)}
+                  </span>
+                </div>
+                {shippingInfo?.zone && (
+                  <p className="text-xs text-gray-400 mt-0.5">
+                    {shippingInfo.free ? 'Miễn phí vận chuyển cho đơn từ 499.000 ₫'
+                      : `${shippingInfo.zone} · ${((shippingInfo.weightGrams || 0) / 1000).toLocaleString('vi-VN')} kg (cộng 5.000 ₫ mỗi 500 g sau 500 g đầu)`}
+                  </p>
+                )}
               </div>
             </div>
 
