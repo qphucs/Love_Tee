@@ -1,6 +1,6 @@
 import InventoryBoard from '../../components/inventory/InventoryBoard';
 
-/** /staff/inventory — the one stock of the shop (receipts and stocktakes; no disposal). */
+/** /staff/inventory — "Xuất nhập tồn" of the shop (receipts, stocktakes, report; no issue or disposal). */
 const StaffInventory = () => <InventoryBoard />;
 
 export default StaffInventory;

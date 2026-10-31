@@ -58,7 +58,7 @@ const QuickAddModal = ({ product, open, onClose, onAdded }) => {
     setAdding(true);
     try {
       await cartApi.addToCart({ variantId: selected.variantId, quantity: 1 });
-      toast.success(`Đã thêm "${product.productName}" vào giỏ hàng`);
+      toast.success(`Đã thêm "${product?.productName}" vào giỏ hàng`);
       onAdded?.();
       onClose();
     } catch {
@@ -90,7 +90,7 @@ const QuickAddModal = ({ product, open, onClose, onAdded }) => {
           <VariantPicker variants={variants} color={color} variantId={variantId} onColorChange={pickColor} onVariantChange={setVariantId} />
           {selected && (
             <p className="text-base font-bold text-primary-600">
-              {formatCurrency(variantPrice(selected, product.minPrice))}
+              {formatCurrency(variantPrice(selected, product?.minPrice))}
               {unitsLeft(selected) > 0 && unitsLeft(selected) <= 5 && (
                 <span className="ml-2 text-xs font-medium text-amber-600">Chỉ còn {unitsLeft(selected)}</span>
               )}

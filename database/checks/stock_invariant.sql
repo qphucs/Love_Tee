@@ -54,3 +54,11 @@ FROM dbo.inventories i
 JOIN dbo.product_variants v ON v.variant_id = i.variant_id
 JOIN dbo.products p ON p.product_id = v.product_id
 WHERE i.stock_quantity > 0 AND (v.is_active = 0 OR p.is_active = 0);
+
+-- 5. An invoice never takes or gives back the goods of a SKU twice (also enforced by UX_stock_movements_once, migration 012)
+PRINT N'[5] duplicated sale / restore movements of an invoice';
+SELECT invoice_id, variant_id, type, COUNT(*) AS movements
+FROM dbo.stock_movements
+WHERE invoice_id IS NOT NULL AND type IN ('online_sale', 'pos_sale', 'cancel_restore')
+GROUP BY invoice_id, variant_id, type
+HAVING COUNT(*) > 1;

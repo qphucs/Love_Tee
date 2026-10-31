@@ -101,6 +101,15 @@ const InvoiceDetail = () => {
         </div>
       </div>
 
+      {invoice.awaitingTransfer && invoice.invoiceStatus === 'pending' && (
+        <p className="mb-6 rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800">
+          Cửa hàng đang chờ khoản chuyển khoản của bạn.
+          {invoice.paymentExpiresAt
+            ? ` Hàng được giữ đến ${formatDateTime(invoice.paymentExpiresAt)}, quá giờ này đơn sẽ tự hủy.`
+            : ''}
+        </p>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2 space-y-6">
           <section className="bg-white rounded-3xl border border-gray-100 p-6">

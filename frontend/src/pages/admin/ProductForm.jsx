@@ -532,7 +532,11 @@ const ProductFormContent = () => {
               {saving && <Loader2 className="w-4 h-4 animate-spin" />}
               {isEdit ? 'Lưu thông tin' : 'Tạo sản phẩm'}
             </button>
+<<<<<<< HEAD
             {!isEdit && <p className="text-xs text-gray-500">Sản phẩm mới có số tồn 0. Sau khi tạo, lập phiếu nhập hàng ở mục Quản lý xuất nhập tồn để bán.</p>}
+=======
+            {!isEdit && <p className="text-xs text-gray-500">Sản phẩm mới có tồn kho 0. Sau khi tạo, lập phiếu nhập kho ở mục Xuất nhập tồn để bán.</p>}
+>>>>>>> origin/feature/cart-checkout-invoice
           </div>
         </div>
       </div>

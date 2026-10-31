@@ -300,6 +300,8 @@ public class InvoiceService {
                 .carrierName(inv.getCarrierName())
                 .trackingCode(inv.getTrackingCode())
                 .note(inv.getNote())
+                .awaitingTransfer(InvoiceWalletPayments.waitsForTransfer(inv))
+                .paymentExpiresAt(inv.getPaymentExpiresAt())
                 .createdAt(inv.getCreatedAt())
                 .updatedAt(inv.getUpdatedAt())
                 .items(itemResponses)

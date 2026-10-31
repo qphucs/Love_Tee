@@ -33,8 +33,14 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
+<<<<<<< HEAD
  * Stock documents: "Phiếu nhập hàng" (quantity received > 0, supplier / note), "Phiếu kiểm kê" (quantity counted, reason
  * required) and "Phiếu xuất huỷ" (quantity thrown away > 0, at most the stock, reason required, admin only).
+=======
+ * Stock documents: "Phiếu nhập kho" (quantity received > 0, supplier / note), "Phiếu xuất kho" (quantity issued > 0, at
+ * most the stock, reason required, admin only), "Phiếu kiểm kê" (quantity counted, reason required) and "Phiếu xuất huỷ"
+ * (quantity thrown away > 0, at most the stock, reason required, admin only).
+>>>>>>> origin/feature/cart-checkout-invoice
  * A document and all its lines (stock_movements with its document_id) are written in one transaction: a line that
  * fails cancels the whole document. Discontinued products cannot be received or counted (turn them on first).
  */
@@ -57,15 +63,19 @@ public class StockDocumentService {
     public DocumentDetail create(AuthenticatedUser user, DocumentRequest request) {
         StockDocumentType type = StockDocumentType.fromCode(request.getType())
                 .orElseThrow(() -> new BadRequestException("Loại phiếu không hợp lệ: " + request.getType()));
-        if (type == StockDocumentType.DISPOSE && !staffAccessService.memberOf(user).isAdmin()) {
-            throw new ForbiddenException("Chỉ quản trị viên được lập phiếu xuất huỷ");
+        if (type.takesOut() && !staffAccessService.memberOf(user).isAdmin()) {
+            throw new ForbiddenException(type == StockDocumentType.DISPOSE
+                    ? "Chỉ quản trị viên được lập phiếu xuất huỷ" : "Chỉ quản trị viên được lập phiếu xuất kho");
         }
         staffAccessService.memberOf(user);
         String note = trimToNull(request.getNote());
         String supplier = type == StockDocumentType.IMPORT ? trimToNull(request.getSupplierName()) : null;
         if (type != StockDocumentType.IMPORT && note == null) {
-            throw new BadRequestException(type == StockDocumentType.ADJUST
-                    ? "Vui lòng nhập lý do điều chỉnh" : "Vui lòng nhập lý do xuất huỷ");
+            throw new BadRequestException(switch (type) {
+                case ADJUST -> "Vui lòng nhập lý do điều chỉnh";
+                case EXPORT -> "Vui lòng nhập lý do xuất kho";
+                default -> "Vui lòng nhập lý do xuất huỷ";
+            });
         }
         checkLines(type, request.getLines());
 
@@ -85,9 +95,15 @@ public class StockDocumentService {
                 .sorted(Comparator.comparing(DocumentLineRequest::getVariantId)).toList();
         for (DocumentLineRequest line : lines) {
             switch (type) {
+<<<<<<< HEAD
                 case IMPORT -> inventoryService.receive(line.getVariantId(), line.getQuantity(), line.getUnitCost(),
                         reason, document.getDocumentId(), user.accountId());
                 case DISPOSE -> inventoryService.change(line.getVariantId(), -line.getQuantity(),
+=======
+                case IMPORT -> inventoryService.change(line.getVariantId(), line.getQuantity(),
+                        type.getMovementType(), reason, null, document.getDocumentId(), user.accountId());
+                case DISPOSE, EXPORT -> inventoryService.change(line.getVariantId(), -line.getQuantity(),
+>>>>>>> origin/feature/cart-checkout-invoice
                         type.getMovementType(), reason, null, document.getDocumentId(), user.accountId());
                 case ADJUST -> {
                     int before = inventoryService.setQuantity(line.getVariantId(), line.getQuantity(),
@@ -139,7 +155,8 @@ public class StockDocumentService {
     @Transactional(readOnly = true)
     public PageResponse<DocumentSummary> list(AuthenticatedUser user, String type, String keyword,
                                               LocalDate fromDate, LocalDate toDate, Integer actorId, int page, int size) {
-        if (type != null && !type.isBlank() && StockDocumentType.fromCode(type).isEmpty()) {
+        if (type != null && !type.isBlank() && !StockDocumentType.OUT.equals(type.trim())
+                && StockDocumentType.fromCode(type).isEmpty()) {
             throw new BadRequestException("Loại phiếu không hợp lệ: " + type);
         }
         if (fromDate != null && toDate != null && toDate.isBefore(fromDate)) {
@@ -171,8 +188,11 @@ public class StockDocumentService {
                 throw new BadRequestException("Một sản phẩm chỉ được có một dòng trong phiếu (#" + line.getVariantId() + ")");
             }
             if (type != StockDocumentType.ADJUST && line.getQuantity() < 1) {
-                throw new BadRequestException(type == StockDocumentType.IMPORT
-                        ? "Số lượng nhập phải lớn hơn 0" : "Số lượng xuất huỷ phải lớn hơn 0");
+                throw new BadRequestException(switch (type) {
+                    case IMPORT -> "Số lượng nhập phải lớn hơn 0";
+                    case EXPORT -> "Số lượng xuất phải lớn hơn 0";
+                    default -> "Số lượng xuất huỷ phải lớn hơn 0";
+                });
             }
             // the purchase price makes the cost (giá vốn) the sale prices are checked against
             if (type == StockDocumentType.IMPORT && (line.getUnitCost() == null || line.getUnitCost().signum() <= 0)) {
@@ -188,7 +208,7 @@ public class StockDocumentService {
             }
             boolean sellable = Boolean.TRUE.equals(variant.getIsActive()) && variant.getProduct() != null
                     && Boolean.TRUE.equals(variant.getProduct().getIsActive()) && variant.getProduct().getDeletedAt() == null;
-            if (!sellable && type != StockDocumentType.DISPOSE) {
+            if (!sellable && !type.takesOut()) {
                 throw new ConflictException(variant.getSku() + " thuộc sản phẩm đang ngừng kinh doanh. Hãy kinh doanh lại "
                         + "sản phẩm/biến thể trước khi " + (type == StockDocumentType.IMPORT ? "nhập hàng" : "kiểm kê"));
             }
@@ -211,7 +231,12 @@ public class StockDocumentService {
 
     private static String reasonOf(StockDocumentType type, String code, String supplier, String note) {
         StringBuilder reason = new StringBuilder(switch (type) {
+<<<<<<< HEAD
             case IMPORT -> "Nhập hàng ";
+=======
+            case IMPORT -> "Nhập kho ";
+            case EXPORT -> "Xuất kho ";
+>>>>>>> origin/feature/cart-checkout-invoice
             case ADJUST -> "Kiểm kê ";
             case DISPOSE -> "Xuất huỷ ";
         }).append(code);

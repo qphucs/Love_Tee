@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-/** Receipts, stocktakes and disposals: quantities by type, reasons, discontinued SKUs, permissions. */
+/** Receipts, issues, stocktakes and disposals: quantities by type, reasons, discontinued SKUs, permissions. */
 class StockDocumentServiceTest {
 
     private static final AuthenticatedUser ADMIN = new AuthenticatedUser(1, "admin@lovetee.com", "admin", null);
@@ -51,6 +51,7 @@ class StockDocumentServiceTest {
             document.setDocumentId(41);
             document.setDocumentCode(switch (document.getDocumentType()) {
                 case "import" -> "PN000041";
+                case "export" -> "PX000041";
                 case "adjust" -> "PK000041";
                 default -> "PH000041";
             });
@@ -122,6 +123,63 @@ class StockDocumentServiceTest {
         service.create(ADMIN, request("dispose", "Áo lỗi in", line(10, 2)));
         assertThat(stock.quantity(10)).isEqualTo(3);
         assertThat(stock.movements).extracting(StockMovement::getType).containsExactly("dispose");
+    }
+
+    @Test
+    void anIssueTakesTheQuantityOutAndNeedsAReason() {
+        assertThatThrownBy(() -> service.create(ADMIN, request("export", " ", line(10, 1))))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("lý do xuất kho");
+        assertThat(stock.movements).isEmpty();
+
+        service.create(ADMIN, request("export", "Trả hàng nhà cung cấp", line(10, 2), line(11, 1)));
+
+        assertThat(stock.quantity(10)).isEqualTo(3);
+        assertThat(stock.quantity(11)).isEqualTo(1);
+        assertThat(stock.movements).hasSize(2).allSatisfy(movement -> {
+            assertThat(movement.getType()).isEqualTo("export");
+            assertThat(movement.getChangeQty()).isNegative();
+            assertThat(movement.getDocumentId()).isEqualTo(41);
+            assertThat(movement.getReason()).startsWith("Xuất kho PX000041").contains("Trả hàng nhà cung cấp");
+        });
+    }
+
+    @Test
+    void anIssueCannotExceedTheStockAndWritesNothing() {
+        assertThatThrownBy(() -> service.create(ADMIN, request("export", "Tặng khách", line(11, 1), line(10, 6))))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("còn 5, cần 6");
+        assertThat(stock.quantity(10)).isEqualTo(5);
+    }
+
+    @Test
+    void anIssueNeedsPositiveQuantities() {
+        assertThatThrownBy(() -> service.create(ADMIN, request("export", "Dùng nội bộ", line(10, 0))))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Số lượng xuất phải lớn hơn 0");
+    }
+
+    @Test
+    void staffCannotIssue() {
+        assertThatThrownBy(() -> service.create(STAFF, request("export", "Tặng khách", line(10, 1))))
+                .isInstanceOf(ForbiddenException.class).hasMessageContaining("xuất kho");
+        assertThat(stock.movements).isEmpty();
+    }
+
+    @Test
+    void stockOfADiscontinuedSkuCanStillBeIssued() {
+        variant(11, false);
+        service.create(ADMIN, request("export", "Trả hàng nhà cung cấp", line(11, 2)));
+        assertThat(stock.quantity(11)).isZero();
+    }
+
+    @Test
+    void theDocumentListAcceptsTheOutGroup() {
+        // "out" = every issue (export + dispose): a known type of the list, not a 400
+        service.list(ADMIN, "out", null, null, null, null, 0, 10);
+    }
+
+    @Test
+    void anUnknownDocumentTypeIsRefusedInTheList() {
+        assertThatThrownBy(() -> service.list(ADMIN, "sell", null, null, null, null, 0, 10))
+                .isInstanceOf(BadRequestException.class);
     }
 
     @Test

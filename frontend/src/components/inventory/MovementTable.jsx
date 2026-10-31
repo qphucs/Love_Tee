@@ -3,7 +3,12 @@ import { formatDateTime } from '../../utils/formatDate';
 
 /** Labels of stock_movements.type. */
 export const MOVEMENT_TYPES = [
+<<<<<<< HEAD
   { value: 'import', label: 'Nhập hàng' },
+=======
+  { value: 'import', label: 'Nhập kho' },
+  { value: 'export', label: 'Xuất kho' },
+>>>>>>> origin/feature/cart-checkout-invoice
   { value: 'adjust', label: 'Điều chỉnh kiểm kê' },
   { value: 'adjust_down', label: 'Điều chỉnh giảm' },
   { value: 'dispose', label: 'Xuất huỷ' },
@@ -15,6 +20,7 @@ export const MOVEMENT_TYPES = [
 
 const TYPE_BADGES = {
   import: 'bg-emerald-50 text-emerald-700',
+  export: 'bg-orange-50 text-orange-700',
   adjust: 'bg-amber-50 text-amber-700',
   dispose: 'bg-red-50 text-red-700',
   discontinue: 'bg-gray-200 text-gray-700',

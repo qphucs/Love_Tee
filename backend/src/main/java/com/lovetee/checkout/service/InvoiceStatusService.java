@@ -82,6 +82,9 @@ public class InvoiceStatusService {
             throw new ConflictException(String.format("Không thể chuyển hóa đơn từ \"%s\" sang \"%s\"",
                     current.getLabel(), target.getLabel()));
         }
+        if (target == InvoiceStatus.CONFIRMED && InvoiceWalletPayments.waitsForTransfer(locked)) {
+            throw new ConflictException("Đơn đang chờ chuyển khoản: hãy xác nhận đã nhận tiền trước khi xác nhận đơn");
+        }
         if (InvoiceStatusPolicy.needsShipment(target)) {
             if (isBlank(change.carrierName())) {
                 throw new BadRequestException("Vui lòng chọn đơn vị vận chuyển");
@@ -112,6 +115,60 @@ public class InvoiceStatusService {
         }
         String note = isBlank(reason) ? null : "Khách hủy: " + reason.trim();
         return applyChange(invoice, current, InvoiceStatus.CANCELLED, note, actorAccountId, null);
+    }
+
+    /**
+     * The shop received the bank transfer an online order waits for (PUT …/{id}/payment/confirm). The order keeps its
+     * goods without a limit and can be confirmed. A cancelled (for example expired) order cannot be paid any more: the
+     * money, if it really arrived, is given back by the shop outside the order.
+     */
+    public Invoice confirmPayment(Invoice locked, String bankReference, Integer actorAccountId) {
+        InvoiceStatus current = currentStatus(locked);
+        if (locked.isPos()) {
+            throw new ConflictException("Hóa đơn tại quầy đã thanh toán khi bán");
+        }
+        if (current == InvoiceStatus.CANCELLED || current == InvoiceStatus.REFUNDED) {
+            throw new ConflictException("Đơn đã ở trạng thái \"" + current.getLabel() + "\", không thể xác nhận thanh toán");
+        }
+        BigDecimal received = walletPayments.confirmTransfer(locked, bankReference);
+        locked.setUpdatedAt(now());
+        invoiceRepository.save(locked);
+        String note = "Đã nhận chuyển khoản " + MoneyFormat.vnd(received) + " – mã GD " + bankReference.trim();
+        historyRepository.save(InvoiceHistory.builder()
+                .invoiceId(locked.getInvoiceId())
+                .statusFrom(current.getCode())
+                .statusTo(current.getCode())
+                .updatedByAccountId(actorAccountId)
+                .note(truncate(note, NOTE_MAX))
+                .createdAt(now())
+                .build());
+        if (locked.getCustomerId() != null) {
+            customerProfileRepository.findById(locked.getCustomerId())
+                    .map(profile -> profile.getAccountId())
+                    .ifPresent(accountId -> notificationService.notify(accountId, NotificationType.INVOICE_STATUS,
+                            "Đơn hàng " + locked.getInvoiceCode() + ": đã nhận thanh toán",
+                            "Cửa hàng đã nhận " + MoneyFormat.vnd(received) + ". Đơn sẽ được xác nhận sớm.",
+                            NotificationRefType.INVOICE, locked.getInvoiceId()));
+        }
+        log.info("Invoice {} transfer confirmed by account {}: {}", locked.getInvoiceCode(), actorAccountId, received);
+        return locked;
+    }
+
+    /**
+     * Expiry job: an online order that still waits for its bank transfer after payment_expires_at is cancelled (goods
+     * released, voucher and wallet part back, customer told). Returns false when nothing was due (already paid, confirmed
+     * or cancelled meanwhile: the caller holds the invoice lock, so this is the final state).
+     */
+    public boolean cancelIfPaymentExpired(Invoice locked) {
+        InvoiceStatus current = currentStatus(locked);
+        LocalDateTime deadline = locked.getPaymentExpiresAt();
+        if (locked.isPos() || current != InvoiceStatus.PENDING || deadline == null || deadline.isAfter(now())
+                || !InvoiceWalletPayments.waitsForTransfer(locked)) {
+            return false;
+        }
+        applyChange(locked, current, InvoiceStatus.CANCELLED,
+                "Tự động hủy: quá hạn thanh toán chuyển khoản", null, null);
+        return true;
     }
 
     /** First history row of a new invoice: NULL → its first status. */
@@ -152,6 +209,13 @@ public class InvoiceStatusService {
                 settleCashOnDelivery(invoice);
             }
             case CANCELLED -> {
+                if (InvoiceStatusPolicy.isFailedDelivery(current, target)) {
+                    invoice.setShippingStatus("returned");
+                }
+                // the payments never received are closed, the order holds nothing any more
+                invoice.getTransactions().stream().filter(transaction -> "pending".equals(transaction.getStatus()))
+                        .forEach(transaction -> transaction.setStatus("failed"));
+                invoice.setPaymentExpiresAt(null);
                 // vouchers of a cancelled invoice go back to their owners when still valid (or are freed for public codes)
                 voucherService.releaseVouchersOfInvoice(invoice.getInvoiceId().intValue());
                 // the part paid from Ví LoveTee goes back to the wallet

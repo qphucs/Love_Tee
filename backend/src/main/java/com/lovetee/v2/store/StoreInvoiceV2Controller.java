@@ -94,6 +94,19 @@ public class StoreInvoiceV2Controller {
         return shopInvoiceService.getInvoice(securityUtils.getCurrentUser(), invoiceId);
     }
 
+    /** Body of the payment confirmation: the bank's reference of the transfer received. */
+    public record PaymentConfirmation(
+            @NotBlank(message = "Vui lòng nhập mã giao dịch ngân hàng") @Size(max = 100, message = "Mã giao dịch tối đa 100 ký tự") String transferReference) {
+    }
+
+    /** The shop received the bank transfer an online order waits for. */
+    @Operation(summary = "Xác nhận đã nhận chuyển khoản",
+            description = "POST { transferReference }: mã giao dịch ngân hàng sau khi đối chiếu sao kê. Khoản chờ thành công, đơn thành đã thanh toán và giữ hàng không giới hạn thời gian; mã đã dùng → 400, không còn khoản chờ hoặc đơn đã huỷ → 409. Đơn chờ chuyển khoản chỉ xác nhận được sau bước này. v1: PUT …/{id}/payment/confirm")
+    @PostMapping("/{invoiceId}/payment-confirmation")
+    public AdminInvoiceDetailResponse confirmPayment(@PathVariable Long invoiceId, @Valid @RequestBody PaymentConfirmation body) {
+        return shopInvoiceService.confirmPayment(securityUtils.getCurrentUser(), invoiceId, body.transferReference());
+    }
+
     /**
      * Moves the invoice to the next status: confirming takes the stock, shipping needs carrier and tracking code,
      * cancelling (note required) puts the stock and vouchers back, refunding is admin only. 409 when not allowed now.

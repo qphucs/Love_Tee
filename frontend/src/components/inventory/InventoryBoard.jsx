@@ -3,25 +3,46 @@ import { useSearchParams } from 'react-router-dom';
 import toast from '../feedback/toastStore';
 import StockTab from './StockTab';
 import DocumentsTab from './DocumentsTab';
+import ReportTab from './ReportTab';
 import HistoryTab from './HistoryTab';
 import DocumentFormModal from './DocumentFormModal';
 import { inventoryApi } from '../../services/storeApi';
 
 const TABS = [
+<<<<<<< HEAD
   { key: 'stock', label: 'Số tồn' },
   { key: 'documents', label: 'Phiếu xuất nhập' },
+=======
+  { key: 'stock', label: 'Tồn kho' },
+  { key: 'import', label: 'Nhập kho' },
+  { key: 'export', label: 'Xuất kho' },
+  { key: 'stocktake', label: 'Kiểm kê' },
+  { key: 'report', label: 'Báo cáo' },
+>>>>>>> origin/feature/cart-checkout-invoice
   { key: 'history', label: 'Lịch sử' },
 ];
 
+// old links: ?tab=documents was the list of every document, now the receipts
+const TAB_ALIASES = { documents: 'import' };
+
 /**
+<<<<<<< HEAD
  * The one stock of the shop (online orders and the counter sell from it): "Số tồn", "Phiếu xuất nhập" (receipts,
  * stocktakes, disposals) and "Lịch sử". Staff cannot dispose. Tab and filters stay in the URL.
  * ?tab=documents&new=import&variantId=12 opens a receipt with that SKU (link "Nhập hàng" of the product page);
  * &productCode=SP000006 instead opens it with every SKU on sale of the product (link of the product list).
+=======
+ * "Xuất nhập tồn": the one stock of the shop (online orders and the counter sell from it). "Tồn kho" (what is on the
+ * shelf now), "Nhập kho" (receipts), "Xuất kho" (issues and disposals, admin), "Kiểm kê" (stocktakes), "Báo cáo" (tồn đầu,
+ * nhập, xuất, tồn cuối of a period) and "Lịch sử" (the ledger). Tab and filters stay in the URL.
+ * ?tab=import&new=import&variantId=12 opens a receipt with that SKU (link "Nhập kho" of the product page).
+>>>>>>> origin/feature/cart-checkout-invoice
  */
 const InventoryBoard = ({ isAdmin = false }) => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab = TABS.some((item) => item.key === searchParams.get('tab')) ? searchParams.get('tab') : 'stock';
+  const rawTab = searchParams.get('tab');
+  const wantedTab = TAB_ALIASES[rawTab] || rawTab;
+  const tab = TABS.some((item) => item.key === wantedTab) ? wantedTab : 'stock';
   const [form, setForm] = useState(null); // DocumentFormModal initial
   const [reloadKey, setReloadKey] = useState(0);
   const handledLink = useRef(false);
@@ -63,13 +84,22 @@ const InventoryBoard = ({ isAdmin = false }) => {
     setReloadKey((key) => key + 1);
   };
 
+  const openHistory = (row) => update({ tab: 'history', hisKeyword: row.sku, hisPage: '' });
+
   return (
     <div className="space-y-5">
       <div>
+<<<<<<< HEAD
         <h2 className="text-xl font-bold text-gray-900">Quản lý xuất nhập tồn</h2>
         <p className="text-sm text-gray-500 mt-1">
           Một nguồn hàng chung cho đơn online và bán tại quầy. Số lượng chỉ thay đổi qua phiếu xuất nhập, bán hàng và huỷ đơn; tất cả
           thay đổi đều được ghi lịch sử.
+=======
+        <h2 className="text-xl font-bold text-gray-900">Xuất nhập tồn</h2>
+        <p className="text-sm text-gray-500 mt-1">
+          Một kho chung cho đơn online và bán tại quầy. Nhập, xuất và kiểm kê đều lập bằng phiếu; bán hàng và huỷ đơn tự cập
+          nhật kho. Mọi thay đổi được ghi vào sổ kho và cộng lại thành báo cáo xuất nhập tồn theo kỳ.
+>>>>>>> origin/feature/cart-checkout-invoice
         </p>
       </div>
 
@@ -84,10 +114,12 @@ const InventoryBoard = ({ isAdmin = false }) => {
       </div>
 
       {tab === 'stock' && (
-        <StockTab isAdmin={isAdmin} reloadKey={reloadKey} onNewDocument={openDocument}
-          onHistory={(row) => update({ tab: 'history', hisKeyword: row.sku, hisPage: '' })} />
+        <StockTab isAdmin={isAdmin} reloadKey={reloadKey} onNewDocument={openDocument} onHistory={openHistory} />
       )}
-      {tab === 'documents' && <DocumentsTab isAdmin={isAdmin} reloadKey={reloadKey} onNewDocument={openDocument} />}
+      {tab === 'import' && <DocumentsTab kind="import" isAdmin={isAdmin} reloadKey={reloadKey} onNewDocument={openDocument} />}
+      {tab === 'export' && <DocumentsTab kind="export" isAdmin={isAdmin} reloadKey={reloadKey} onNewDocument={openDocument} />}
+      {tab === 'stocktake' && <DocumentsTab kind="stocktake" isAdmin={isAdmin} reloadKey={reloadKey} onNewDocument={openDocument} />}
+      {tab === 'report' && <ReportTab key={reloadKey} onHistory={openHistory} />}
       {tab === 'history' && <HistoryTab reloadKey={reloadKey} />}
 
       {form && <DocumentFormModal initial={form} isAdmin={isAdmin} onClose={() => setForm(null)} onSaved={saved} />}
