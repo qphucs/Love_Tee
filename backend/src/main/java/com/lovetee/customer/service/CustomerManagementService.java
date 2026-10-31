@@ -9,10 +9,10 @@ import com.lovetee.common.response.FieldErrorResponse;
 import com.lovetee.common.response.PageResponse;
 import com.lovetee.common.util.Paging;
 import com.lovetee.couple.entity.Couple;
-import com.lovetee.couple.entity.Milestone;
 import com.lovetee.couple.repository.CoupleRepository;
 import com.lovetee.couple.repository.MilestoneRepository;
 import com.lovetee.couple.service.LoveDayCalculator;
+import com.lovetee.couple.service.NextLoveMoment;
 import com.lovetee.customer.dto.CustomerDtos.*;
 import com.lovetee.customer.entity.CustomerProfile;
 import com.lovetee.customer.repository.CustomerAddressRepository;
@@ -28,9 +28,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
-import java.time.Period;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -191,28 +188,15 @@ public class CustomerManagementService {
         CustomerProfile partner = partnerId == null ? null : customerProfileRepository.findById(partnerId.longValue()).orElse(null);
         boolean together = "active".equals(couple.getStatus()) && couple.getPairedAt() != null;
         Long loveDays = together ? loveDayCalculator.loveDays(couple.getPairedAt()) : null;
-        // the next Love Milestone not reached yet (100 days, 1 year...): what the staff can congratulate on
-        Milestone next = loveDays == null ? null : milestoneRepository.findByIsActiveTrueOrderByRequiredDaysAsc().stream()
-                .filter(milestone -> milestone.getRequiredDays() != null && milestone.getRequiredDays() > loveDays)
-                .findFirst().orElse(null);
-        String nextName = next == null ? null : next.getMilestoneName();
-        Integer nextDays = next == null ? null : next.getRequiredDays();
-        if (loveDays != null) {
-            // a whole year together ("Tròn 3 năm yêu") when it comes before the next milestone, or after the last one
-            LocalDate pairedOn = couple.getPairedAt().toLocalDate();
-            LocalDate today = loveDayCalculator.now().toLocalDate();
-            int years = Period.between(pairedOn, today).getYears() + 1;
-            int yearDay = (int) ChronoUnit.DAYS.between(pairedOn, pairedOn.plusYears(years));
-            if (nextDays == null || yearDay < nextDays) {
-                nextName = "Tròn " + years + " năm yêu";
-                nextDays = yearDay;
-            }
-        }
+        // what the staff can congratulate them on next (a Love Milestone or a whole year together)
+        NextLoveMoment next = loveDays == null ? null : NextLoveMoment.of(couple.getPairedAt(), loveDays,
+                loveDayCalculator.now().toLocalDate(), milestoneRepository.findByIsActiveTrueOrderByRequiredDaysAsc());
         return new CustomerCoupleView(couple.getCoupleId(), couple.getCoupleName(), couple.getStatus(),
                 partner == null ? null : partner.getCustomerId(),
                 partner == null ? couple.getInvitedPhone() : partner.getFullName(),
                 partner == null ? null : partner.getCustomerCode(), couple.getSharedPoints(), couple.getPairedAt(),
-                couple.getAnniversaryDate(), loveDays, nextName, nextDays, nextDays == null ? null : nextDays - loveDays,
+                couple.getAnniversaryDate(), loveDays, next == null ? null : next.name(),
+                next == null ? null : next.days(), next == null ? null : next.daysLeft(),
                 together && partner != null ? customerQuery.usualSizes(partner.getCustomerId()) : List.of());
     }
 

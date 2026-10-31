@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Heart, X } from 'lucide-react';
+import { Heart, PartyPopper, ShoppingBag, X } from 'lucide-react';
 import { adminCoupleApi } from '../../../services/adminApi';
 import Loading from '../../../components/shared/Loading';
 import ErrorState from '../../../components/shared/ErrorState';
 import { formatDateTime } from '../../../utils/formatDate';
+import { formatCurrency } from '../../../utils/formatCurrency';
+import { CHANNEL_LABELS } from '../../../components/invoices/invoiceLabels';
 import { COUPLE_STATUS, REWARD_STATUS } from './coupleStatus';
 import LoveCounterText from './LoveCounterText';
 const VOUCHER_STATUS = { available: 'Còn dùng', used: 'Đã dùng', expired: 'Hết hạn', cancelled: 'Đã hủy' };
@@ -20,7 +22,68 @@ const Member = ({ title, member }) => (
   </div>
 );
 
-/** Read-only couple detail: members, love-day counter (real time), rewards, vouchers received and point history. */
+const sizesText = (sizes) => (sizes?.length ? sizes.map((item) => `${item.size} (${item.quantity})`).join(' · ') : 'Chưa mua');
+
+/**
+ * What the shop knows about the couple since they paired: the next moment to congratulate them on, what they spent
+ * together, the sizes each one buys and a timeline (pairing, milestones reached, orders), newest first.
+ */
+const CoupleInsightSection = ({ couple, detail }) => {
+  const { insight } = detail;
+  const events = [
+    couple.pairedAt && { at: couple.pairedAt, icon: Heart, text: 'Hai bạn ghép đôi trên LoveTee' },
+    ...detail.rewards.map((reward) => ({ at: reward.achievedAt, icon: PartyPopper, text: `Đạt mốc ${reward.milestoneName}` })),
+    ...insight.latestOrders.map((order) => ({
+      at: order.createdAt,
+      icon: ShoppingBag,
+      text: `${order.buyerName || 'Khách'} mua ${order.invoiceCode} · ${formatCurrency(order.grandTotal)} (${CHANNEL_LABELS[order.channel] || order.channel})`,
+    })),
+  ].filter(Boolean).sort((a, b) => new Date(b.at) - new Date(a.at));
+
+  return (
+    <section className="space-y-3">
+      <h3 className="font-semibold text-gray-900">Thấu hiểu cặp đôi</h3>
+      <div className={`rounded-2xl px-4 py-3 ${insight.daysToNextMoment <= 7 ? 'bg-amber-50 text-amber-800' : 'bg-rose-50 text-rose-700'}`}>
+        <p className="font-semibold inline-flex items-center gap-1.5"><PartyPopper className="w-4 h-4" /> {insight.nextMomentName}</p>
+        <p className="text-xs mt-0.5">
+          {insight.daysToNextMoment === 0 ? 'Hôm nay' : `Còn ${insight.daysToNextMoment} ngày`} (ngày yêu thứ {insight.nextMomentDays}).
+          {' '}Gửi lời chúc ở tab Lịch kỷ niệm.
+        </p>
+      </div>
+      <dl className="grid grid-cols-2 gap-3">
+        <div className="rounded-xl border border-gray-100 p-3">
+          <dt className="text-xs text-gray-500">Chi tiêu từ khi yêu</dt>
+          <dd className="font-bold text-gray-900">{formatCurrency(insight.spentTogether)}</dd>
+          <dd className="text-xs text-gray-500">{insight.ordersTogether} đơn của cả hai</dd>
+        </div>
+        <div className="rounded-xl border border-gray-100 p-3 text-xs space-y-1">
+          <dt className="text-gray-500">Size hay mua</dt>
+          <dd><span className="text-gray-500">{couple.owner?.fullName}:</span> <strong>{sizesText(insight.ownerSizes)}</strong></dd>
+          <dd><span className="text-gray-500">{couple.partner?.fullName}:</span> <strong>{sizesText(insight.partnerSizes)}</strong></dd>
+        </div>
+      </dl>
+      <div>
+        <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Dòng thời gian</p>
+        <ol className="relative border-l border-rose-100 ml-2 space-y-3">
+          {events.map((event, index) => {
+            const Icon = event.icon;
+            return (
+              <li key={`${event.at}-${index}`} className="ml-4">
+                <span className="absolute -left-2.5 w-5 h-5 rounded-full bg-white border border-rose-200 flex items-center justify-center">
+                  <Icon className="w-3 h-3 text-rose-500" />
+                </span>
+                <p className="text-gray-800">{event.text}</p>
+                <p className="text-xs text-gray-400">{formatDateTime(event.at, { seconds: false })}</p>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    </section>
+  );
+};
+
+/** Read-only couple detail: members, love-day counter (real time), insight, rewards, vouchers received and point history. */
 const CoupleDrawer = ({ coupleId, onClose }) => {
   const [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -94,6 +157,8 @@ const CoupleDrawer = ({ coupleId, onClose }) => {
                   {couple.endedAt && <p>Kết thúc lúc {formatDateTime(couple.endedAt)}</p>}
                 </div>
               </section>
+
+              {detail.insight && <CoupleInsightSection couple={couple} detail={detail} />}
 
               <section>
                 <h3 className="font-semibold text-gray-900 mb-2">Cột mốc</h3>
