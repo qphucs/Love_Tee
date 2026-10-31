@@ -22,11 +22,13 @@ public final class CustomerDtos {
      * paid invoices. hasAccount = online customer (can sign in). adminAccount = the customer profile of an admin (the
      * admin also shops): shown as "Tài khoản quản trị" and never locked from the customer pages.
      */
+    /* partnerId / partnerName / loveDays: the active couple (love days since paired_at, as the customer sees them on the
+     * web); null when single. */
     public record CustomerSummary(Long customerId, String customerCode, String fullName, String phone, String email,
                                   String gender, LocalDate dob, Integer totalPoints, String status, boolean hasAccount,
                                   boolean adminAccount,
                                   long orderCount, BigDecimal totalSpent, LocalDateTime createdAt,
-                                  LocalDateTime updatedAt) {
+                                  LocalDateTime updatedAt, Long partnerId, String partnerName, Long loveDays) {
     }
 
     public record CustomerInvoice(Long invoiceId, String invoiceCode, String invoiceChannel, String invoiceStatus,
@@ -42,14 +44,26 @@ public final class CustomerDtos {
                                       String source, boolean sharedWithCouple, LocalDateTime expiresAt) {
     }
 
-    /** The couple (active, or an invitation waiting) the customer is in. */
-    public record CustomerCoupleView(Integer coupleId, String coupleName, String status, String partnerName,
-                                     String partnerCode, Integer sharedPoints, LocalDateTime pairedAt) {
+    /**
+     * The couple (active, or an invitation waiting) the customer is in. Active couple only: loveDays (since paired_at)
+     * and the next Love Milestone (its name, its day and how many days are left).
+     */
+    public record CustomerCoupleView(Integer coupleId, String coupleName, String status, Long partnerId, String partnerName,
+                                     String partnerCode, Integer sharedPoints, LocalDateTime pairedAt,
+                                     LocalDate anniversaryDate, Long loveDays, String nextMilestoneName,
+                                     Integer nextMilestoneDays, Long daysToNextMilestone, List<SizeCount> partnerSizes) {
     }
 
-    /** Detail; the invoices are read page by page with GET .../{id}/invoices. */
+    /** A size the customer bought, with the units bought (orders not cancelled / refunded), most bought first. */
+    public record SizeCount(String size, long quantity) {
+    }
+
+    /**
+     * Detail; the invoices are read page by page with GET .../{id}/invoices. usualSizes: the sizes the customer buys
+     * (the counter suggests them, and the partner's ones for "Mua cho người ấy").
+     */
     public record CustomerDetail(CustomerSummary customer, List<CustomerAddressView> addresses,
-                                 List<CustomerVoucherView> vouchers, CustomerCoupleView couple) {
+                                 List<CustomerVoucherView> vouchers, CustomerCoupleView couple, List<SizeCount> usualSizes) {
     }
 
     /** New customer without an account (counter or admin). The code is generated (CUS000001). */

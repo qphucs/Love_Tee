@@ -20,6 +20,7 @@ import Receipt from '../../components/invoices/Receipt';
 import useReceiptPrinter, { PrintStatus } from '../../components/invoices/useReceiptPrinter';
 import { CustomerFormModal } from '../../components/customers/CustomerBoard';
 import PosPaymentModal from '../../components/pos/PosPaymentModal';
+import CoupleInsight from '../../components/pos/CoupleInsight';
 import { PAY_METHODS } from '../../components/pos/payMethods';
 import { posApi, staffCustomerApi } from '../../services/storeApi';
 import { assetUrl } from '../../services/apiClient';
@@ -116,6 +117,24 @@ const StaffPos = () => {
       .catch(() => {});
     return () => controller.abort();
   }, []);
+  // the chosen customer's couple (partner, love days, next milestone) and the sizes both of them buy, so the seller
+  // can congratulate them and suggest the right size for "Mua cho người ấy"
+  const [insight, setInsight] = useState(null);
+  const insightCustomerId = customer?.customerId ?? null;
+  useEffect(() => {
+    setInsight(null);
+    if (!insightCustomerId) return undefined;
+    let cancelled = false;
+    staffCustomerApi.getCustomer(insightCustomerId)
+      .then((detail) => { if (!cancelled) setInsight(detail); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [insightCustomerId]);
+  // the variant picker marks the size the customer buys most and the one their partner buys most
+  const sizeTags = (size) => [
+    insight?.usualSizes?.[0]?.size === size && 'Size khách',
+    insight?.couple?.status === 'active' && insight.couple.partnerSizes?.[0]?.size === size && 'Size người ấy',
+  ].filter(Boolean);
   const [creatingCustomer, setCreatingCustomer] = useState(false);
   const [voucherCodes, setVoucherCodes] = useState(initialTab.voucherCodes || []);
   const [voucherOptions, setVoucherOptions] = useState([]);
@@ -510,7 +529,9 @@ const StaffPos = () => {
                 </div>
                 <button type="button" onClick={() => { setCustomer(null); setPhone(''); setPhoneMessage(''); setCustomerSuggestions([]); setVoucherCodes([]); }} className="p-1 text-gray-400 hover:text-red-600" aria-label="Bỏ chọn khách"><X className="w-4 h-4" /></button>
               </div>
-            ) : (
+            ) : null}
+            {customer && <CoupleInsight customer={customer} insight={insight} />}
+            {customer ? null : (
               <div className="space-y-1.5 relative"
                 onFocus={() => { if (customerSuggestions.length > 0) setShowSuggestions(true); setShowRegulars(true); }}
                 onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setShowRegulars(false); }}>
@@ -537,6 +558,7 @@ const StaffPos = () => {
                         <div>
                           <p className="font-semibold text-gray-900"><Highlight text={item.fullName} keyword={phone} /></p>
                           <p className="text-gray-500 font-mono"><Highlight text={item.phone} keyword={phone} /> · <Highlight text={item.customerCode} keyword={phone} /></p>
+                          {item.partnerName && <p className="text-rose-600">❤ {item.partnerName} · {item.loveDays} ngày</p>}
                         </div>
                         <span className="text-primary-600 font-semibold">{item.totalPoints ?? 0} điểm</span>
                       </button>
@@ -726,6 +748,9 @@ const StaffPos = () => {
               <button key={variant.variantId} type="button" disabled={variant.stock === 0} onClick={() => addVariant(variant, picked.productName)}
                 className="text-left rounded-xl border border-gray-200 p-3 hover:border-primary-300 disabled:opacity-50 disabled:cursor-not-allowed">
                 <p className="font-semibold text-gray-900">{variant.size} · {variant.color}</p>
+                {sizeTags(variant.size).map((tag) => (
+                  <span key={tag} className="inline-block mr-1 text-[10px] font-semibold text-rose-700 bg-rose-50 rounded px-1.5">{tag}</span>
+                ))}
                 <p className="text-xs font-mono text-gray-500">{variant.sku}</p>
                 <p className="text-sm text-primary-600 font-semibold">{formatCurrency(variant.price)}</p>
                 <p className={`text-xs ${variant.stock === 0 ? 'text-red-600 inline-flex items-center gap-1' : 'text-gray-500'}`}>

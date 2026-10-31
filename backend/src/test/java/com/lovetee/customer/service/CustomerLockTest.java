@@ -33,12 +33,13 @@ class CustomerLockTest {
     @BeforeEach
     void setUp() {
         service = new CustomerManagementService(customerRepository, mock(CustomerAddressRepository.class),
-                accountRepository, mock(CoupleRepository.class), customerQuery, mock(StaffAccessService.class),
+                accountRepository, mock(CoupleRepository.class), mock(com.lovetee.couple.repository.MilestoneRepository.class),
+                mock(com.lovetee.couple.service.LoveDayCalculator.class), customerQuery, mock(StaffAccessService.class),
                 mock(VoucherService.class));
         profile(10L, 100, "customer");
         profile(11L, 1, "admin");
         when(customerQuery.findOne(anyLong())).thenAnswer(call -> Optional.of(new CustomerSummary(call.getArgument(0),
-                "CUS", "Tên", null, null, null, null, 0, "blocked", true, false, 0, BigDecimal.ZERO, null, null)));
+                "CUS", "Tên", null, null, null, null, 0, "blocked", true, false, 0, BigDecimal.ZERO, null, null, null, null, null)));
     }
 
     private void profile(long customerId, int accountId, String role) {
