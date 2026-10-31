@@ -8,6 +8,8 @@ import { PAY_METHODS } from './payMethods';
 import { posApi } from '../../services/storeApi';
 
 const MODES = [...PAY_METHODS, { code: 'split', label: 'Kết hợp', icon: Layers }];
+/** "Kết hợp": where the rest of the amount goes first when the cashier types another method. */
+const SPLIT_FILL_ORDER = ['bank_transfer', 'card_pos', 'cash'];
 
 /** Notes a customer usually hands over for this amount: the exact amount, rounded up, then the next big notes. */
 const cashSuggestions = (amount) => [
@@ -107,12 +109,33 @@ const PosPaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, e
         : nonCash > 0 && !received ? 'Xác nhận đã nhận tiền chuyển khoản / quẹt thẻ'
           : null;
 
-  const setAmount = (code, value) => setAmounts((current) => ({ ...current, [code]: value }));
-  const fillRest = (code) => setAmounts((current) => ({ ...current, [code]: (current[code] || 0) + remaining }));
+  /**
+   * "Kết hợp": the cashier types some methods, the rest of the amount goes by itself into the first method not typed
+   * (transfer, then card, then cash). Typing 500.000 cash fills 880.000 transfer for a 1.380.000 order.
+   */
+  const [typed, setTyped] = useState([]);
+  const setAmount = (code, value) => {
+    const nowTyped = typed.includes(code) ? typed : [...typed, code];
+    setTyped(nowTyped);
+    setAmounts((current) => {
+      const next = { ...current, [code]: value };
+      const target = SPLIT_FILL_ORDER.find((item) => !nowTyped.includes(item));
+      if (!target) return next;
+      const typedSum = nowTyped.reduce((sum, item) => sum + (next[item] || 0), 0);
+      const rest = Math.max(0, total - typedSum);
+      PAY_METHODS.forEach(({ code: item }) => { if (!nowTyped.includes(item)) next[item] = null; });
+      next[target] = rest > 0 ? rest : null;
+      return next;
+    });
+  };
+  const fillRest = (code) => setAmount(code, (amounts[code] || 0) + remaining);
   const chooseMode = (code) => {
     setMode(code);
     setReceived(false);
-    if (code === 'split') setAmounts({ cash: total, bank_transfer: null, card_pos: null });
+    if (code === 'split') {
+      setTyped([]);
+      setAmounts({ cash: null, bank_transfer: null, card_pos: null });
+    }
   };
 
   const pay = async () => {
@@ -132,7 +155,7 @@ const PosPaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, e
     const lendsReserved = reservedWarnings.length > 0;
     await confirm({
       title: 'Bạn có chắc chắn muốn thanh toán?',
-      message: `Khách cần trả ${formatCurrency(total)}. Sau khi thanh toán, hoá đơn được ghi nhận và trừ kho, không sửa được.`
+      message: `Khách cần trả ${formatCurrency(total)}. Sau khi thanh toán, hoá đơn được ghi nhận và trừ hàng, không sửa được.`
         + (lendsReserved ? ' Lưu ý: đơn này bán cả hàng đang giữ cho đơn online chờ xác nhận.' : ''),
       details: [
         ...(lendsReserved && reservedText ? reservedWarnings.map(reservedText) : []),
@@ -278,8 +301,10 @@ const PosPaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, e
                   onValueChange={(value) => setAmount(code, value)} wrapperClassName="flex-1 min-w-0" className="input-field py-2 text-right font-semibold" />
                 {remaining > 0 ? (
                   <button type="button" onClick={() => fillRest(code)}
-                    className="w-24 shrink-0 text-xs px-2 py-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50">+ phần còn lại</button>
-                ) : <span className="w-24 shrink-0" />}
+                    className="w-20 shrink-0 text-xs px-2 py-2 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 whitespace-nowrap">+ Còn lại</button>
+                ) : (
+                  <span className="w-20 shrink-0 text-[11px] text-center text-gray-400">{typed.includes(code) || !amounts[code] ? '' : 'tự điền'}</span>
+                )}
               </div>
             ))}
             {cash > 0 && (
