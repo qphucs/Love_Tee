@@ -11,6 +11,9 @@ import java.util.List;
 @Repository
 public interface StockMovementRepository extends JpaRepository<StockMovement, Integer> {
 
+    /** The movement just written for this variant (the purchase price is set on it after a receipt line). */
+    java.util.Optional<StockMovement> findTopByVariantIdOrderByMovementIdDesc(Integer variantId);
+
     /** History of one SKU, newest first. */
     Page<StockMovement> findByVariantIdOrderByCreatedAtDescMovementIdDesc(Integer variantId, Pageable pageable);
 

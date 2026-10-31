@@ -85,8 +85,8 @@ public class StockDocumentService {
                 .sorted(Comparator.comparing(DocumentLineRequest::getVariantId)).toList();
         for (DocumentLineRequest line : lines) {
             switch (type) {
-                case IMPORT -> inventoryService.change(line.getVariantId(), line.getQuantity(),
-                        type.getMovementType(), reason, null, document.getDocumentId(), user.accountId());
+                case IMPORT -> inventoryService.receive(line.getVariantId(), line.getQuantity(), line.getUnitCost(),
+                        reason, document.getDocumentId(), user.accountId());
                 case DISPOSE -> inventoryService.change(line.getVariantId(), -line.getQuantity(),
                         type.getMovementType(), reason, null, document.getDocumentId(), user.accountId());
                 case ADJUST -> {
@@ -116,7 +116,9 @@ public class StockDocumentService {
         DocumentRequest document = new DocumentRequest();
         document.setType(StockDocumentType.IMPORT.getCode());
         document.setNote(request.getReason());
-        document.setLines(List.of(line(request.getVariantId(), request.getQuantity())));
+        DocumentLineRequest received = line(request.getVariantId(), request.getQuantity());
+        received.setUnitCost(request.getUnitCost());
+        document.setLines(List.of(received));
         DocumentDetail created = create(user, document);
         if (request.getShelfLocation() != null) {
             inventoryService.updateShelf(request.getVariantId(), request.getShelfLocation());
@@ -171,6 +173,10 @@ public class StockDocumentService {
             if (type != StockDocumentType.ADJUST && line.getQuantity() < 1) {
                 throw new BadRequestException(type == StockDocumentType.IMPORT
                         ? "Số lượng nhập phải lớn hơn 0" : "Số lượng xuất huỷ phải lớn hơn 0");
+            }
+            // the purchase price makes the cost (giá vốn) the sale prices are checked against
+            if (type == StockDocumentType.IMPORT && (line.getUnitCost() == null || line.getUnitCost().signum() <= 0)) {
+                throw new BadRequestException("Vui lòng nhập giá nhập cho mọi dòng của phiếu nhập hàng");
             }
         }
         Map<Integer, ProductVariant> variants = variantRepository.findAllById(seen.stream().map(Integer::longValue).toList())

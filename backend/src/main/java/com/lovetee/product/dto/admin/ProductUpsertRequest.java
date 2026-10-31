@@ -38,6 +38,9 @@ public class ProductUpsertRequest {
 
     private Boolean allowCustomization;
 
+    /** true = the admin confirmed a sale price below the cost (giá vốn) of some variant (selling at a loss). */
+    private Boolean confirmBelowCost;
+
     /** Create only (default true). The status of an existing product changes through PUT /status. */
     private Boolean isActive;
 

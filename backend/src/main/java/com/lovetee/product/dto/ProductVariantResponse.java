@@ -22,6 +22,8 @@ public class ProductVariantResponse {
     /** Selling price: price override when set, otherwise the product base price. */
     private BigDecimal price;
     private BigDecimal priceOverride;
+    /** Admin view only (null in the shop): cost of one unit, weighted average of the purchase prices. */
+    private BigDecimal costPrice;
     private Integer weightG;
     /** Shop: what can still be ordered (stock minus pending online orders). Admin: stock on hand. */
     private Integer stockQuantity;

@@ -136,6 +136,7 @@ public class ProductMapper {
                 .color(variant.getColor())
                 .price(variant.getEffectivePrice())
                 .priceOverride(variant.getPriceOverride())
+                .costPrice(shopView ? null : variant.getCostPrice())
                 .weightG(variant.getWeightG())
                 .stockQuantity(shopView ? level.available() : level.stock())
                 .reservedQuantity(shopView ? null : level.reserved())

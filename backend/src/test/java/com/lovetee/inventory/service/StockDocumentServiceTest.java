@@ -162,6 +162,16 @@ class StockDocumentServiceTest {
         DocumentLineRequest line = new DocumentLineRequest();
         line.setVariantId(variantId);
         line.setQuantity(quantity);
+        line.setUnitCost(java.math.BigDecimal.valueOf(100_000)); // purchase price, used by receipts only
         return line;
+    }
+
+    @Test
+    void aReceiptNeedsThePurchasePriceOfEveryLine() {
+        DocumentLineRequest noPrice = line(10, 5);
+        noPrice.setUnitCost(null);
+        assertThatThrownBy(() -> service.create(ADMIN, request("import", null, noPrice)))
+                .isInstanceOf(com.lovetee.common.exception.BadRequestException.class)
+                .hasMessageContaining("giá nhập");
     }
 }

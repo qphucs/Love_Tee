@@ -10,6 +10,8 @@ import { MoneyInput } from '../../components/ui/NumberInput';
 import useAttributeOptions from '../../hooks/useAttributeOptions';
 import useProductStatusChange from '../../hooks/useProductStatusChange';
 import useToast from '../../hooks/useToast';
+import useConfirm from '../../hooks/useConfirm';
+import { saveConfirmingLoss } from '../../utils/belowCost';
 import useUnsavedChanges, { isDirty } from '../../hooks/useUnsavedChanges';
 import { CHECK_FIELDS_MESSAGE } from '../../services/apiClient';
 import { slugify } from '../../utils/searchText';
@@ -52,6 +54,7 @@ const ProductFormContent = () => {
   const [loadError, setLoadError] = useState(null);
   const [saving, setSaving] = useState(false);
   const toast = useToast();
+  const confirm = useConfirm();
   const changeStatus = useProductStatusChange();
   const notify = useCallback(({ type, text }) => (type === 'error' ? toast.error(text) : toast.success(text)), [toast]);
 
@@ -210,7 +213,10 @@ const ProductFormContent = () => {
     setSaving(true);
     try {
       if (isEdit) {
-        await adminProductApi.updateProduct(id, buildInfoPayload());
+        // a sale price under the cost of some variant asks to confirm selling at a loss
+        const saved = await saveConfirmingLoss((confirmBelowCost) => adminProductApi.updateProduct(id,
+          { ...buildInfoPayload(), confirmBelowCost }, confirmBelowCost ? undefined : { silent: true }), confirm);
+        if (!saved) return;
         await loadProduct();
         toast.success(`Đã lưu sản phẩm ${product?.productCode || ''}. Giá mới không làm thay đổi hoá đơn cũ.`);
       } else {

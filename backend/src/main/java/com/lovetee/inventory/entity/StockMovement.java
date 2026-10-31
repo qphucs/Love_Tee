@@ -44,6 +44,10 @@ public class StockMovement {
     @Column(name = "document_id")
     private Integer documentId;
 
+    /** Purchase price of a "Phiếu nhập hàng" line (giá nhập); null for the other movements. */
+    @Column(name = "unit_cost", precision = 15, scale = 2)
+    private java.math.BigDecimal unitCost;
+
     @Column(name = "created_by_account_id", nullable = false)
     private Integer createdByAccountId;
 

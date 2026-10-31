@@ -9,6 +9,8 @@ import NumberInput, { MoneyInput } from '../../../components/ui/NumberInput';
 import useAttributeOptions from '../../../hooks/useAttributeOptions';
 import useProductStatusChange from '../../../hooks/useProductStatusChange';
 import useToast from '../../../hooks/useToast';
+import useConfirm from '../../../hooks/useConfirm';
+import { saveConfirmingLoss } from '../../../utils/belowCost';
 import useUnsavedChanges, { isDirty } from '../../../hooks/useUnsavedChanges';
 import { CHECK_FIELDS_MESSAGE } from '../../../services/apiClient';
 import { DEFAULT_GENDER, genderSuffix, inputClass } from './productFormOptions';
@@ -32,6 +34,7 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
   const toast = useToast();
+  const confirm = useConfirm();
   const changeStatus = useProductStatusChange();
   const attributes = useAttributeOptions(); // sizes and colours to choose from ("Size & màu sắc")
   const { guardClose, release } = useUnsavedChanges(isDirty(editing?.form, editing?.initial));
@@ -79,8 +82,10 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
     setSaving(true);
     try {
       const saved = variant
-        ? await adminProductApi.updateVariant(variant.variantId, payload)
+        ? await saveConfirmingLoss((confirmBelowCost) => adminProductApi.updateVariant(variant.variantId,
+          { ...payload, confirmBelowCost }, confirmBelowCost ? undefined : { silent: true }), confirm)
         : await adminProductApi.addVariant(productId, payload);
+      if (!saved) return;
       release();
       setEditing(null);
       toast.success(variant ? `Đã lưu biến thể ${saved.sku}` : `Đã thêm biến thể ${saved.sku} (tồn 0, hãy nhập hàng để bán)`);
@@ -124,6 +129,7 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
                 <th className="px-3 py-3 font-medium">SKU</th>
                 <th className="px-3 py-3 font-medium">Size / Màu</th>
                 <th className="px-3 py-3 font-medium">Giá bán</th>
+                <th className="px-3 py-3 font-medium" title="Giá vốn = bình quân các lần nhập hàng; lãi = giá bán − giá vốn">Giá vốn / Lãi</th>
                 <th className="px-3 py-3 font-medium text-right">Số tồn</th>
                 <th className="px-3 py-3 font-medium text-right" title={RESERVED_HELP}>
                   <span className="inline-flex items-center gap-1 cursor-help">Đang giữ <Info className="w-3.5 h-3.5" aria-hidden="true" /></span>
@@ -147,6 +153,20 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
                     <td className="px-3 py-3 whitespace-nowrap">
                       {formatCurrency(variant.price)}
                       {variant.priceOverride == null && <span className="text-xs text-gray-400"> (giá gốc)</span>}
+                    </td>
+                    <td className="px-3 py-3 whitespace-nowrap">
+                      {variant.costPrice == null ? <span className="text-xs text-gray-400">Chưa nhập giá</span> : (() => {
+                        const margin = Number(variant.price) - Number(variant.costPrice);
+                        return (
+                          <>
+                            <span className="text-gray-700">{formatCurrency(variant.costPrice)}</span>
+                            <p className={`text-xs font-semibold ${margin < 0 ? 'text-red-600' : 'text-green-600'}`}>
+                              {margin < 0 ? 'Lỗ ' : 'Lãi '}{formatCurrency(Math.abs(margin))}
+                              {Number(variant.price) > 0 && ` (${Math.round((margin / Number(variant.price)) * 100)}%)`}
+                            </p>
+                          </>
+                        );
+                      })()}
                     </td>
                     <td className={`px-3 py-3 text-right font-semibold ${stockClass(variant.stockQuantity)}`}>{variant.stockQuantity}</td>
                     <td className="px-3 py-3 text-right text-gray-600">{variant.reservedQuantity > 0 ? variant.reservedQuantity : '—'}</td>

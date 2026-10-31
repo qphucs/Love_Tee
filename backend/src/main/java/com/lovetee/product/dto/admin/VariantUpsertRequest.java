@@ -42,4 +42,7 @@ public class VariantUpsertRequest {
 
     @Min(value = 1, message = "Khối lượng phải lớn hơn 0")
     private Integer weightG;
+
+    /** true = the admin confirmed a sale price below the cost (giá vốn) of this variant (selling at a loss). */
+    private Boolean confirmBelowCost;
 }

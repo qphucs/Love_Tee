@@ -34,6 +34,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.lovetee.common.util.MoneyFormat;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -158,6 +159,7 @@ public class AdminProductService {
         if (request.getAllowCustomization() != null) {
             product.setAllowCustomization(request.getAllowCustomization());
         }
+        refuseBelowCost(product.getVariants(), request.getConfirmBelowCost());
         productRepository.save(product);
         return productMapper.toDetail(product, false);
     }
@@ -251,7 +253,31 @@ public class AdminProductService {
         if (request.getWeightG() != null) {
             variant.setWeightG(request.getWeightG());
         }
+        refuseBelowCost(List.of(variant), request.getConfirmBelowCost());
         return toVariantResponse(variantRepository.save(variant));
+    }
+
+    /** Message prefix of the refusal below; the admin screen recognises it and asks to confirm selling at a loss. */
+    public static final String BELOW_COST = "Giá bán thấp hơn giá vốn";
+
+    /**
+     * A sale price under the cost (giá vốn, weighted average of the purchase prices) sells at a loss: refused (409)
+     * unless the admin confirms it (clearance, damaged goods). Variants never bought with a price have no cost.
+     */
+    static void refuseBelowCost(List<ProductVariant> variants, Boolean confirmed) {
+        if (Boolean.TRUE.equals(confirmed)) {
+            return;
+        }
+        List<String> losses = variants.stream()
+                .filter(variant -> Boolean.TRUE.equals(variant.getIsActive()) && variant.getCostPrice() != null)
+                .filter(variant -> variant.getEffectivePrice().compareTo(variant.getCostPrice()) < 0)
+                .map(variant -> variant.getSku() + ": bán " + MoneyFormat.vnd(variant.getEffectivePrice())
+                        + " < vốn " + MoneyFormat.vnd(variant.getCostPrice()))
+                .toList();
+        if (!losses.isEmpty()) {
+            throw new ConflictException(BELOW_COST + " (" + String.join("; ", losses)
+                    + "). Xác nhận bán dưới giá vốn nếu muốn vẫn lưu.");
+        }
     }
 
     @Transactional(readOnly = true)

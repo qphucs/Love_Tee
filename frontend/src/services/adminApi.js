@@ -23,7 +23,7 @@ export const adminProductApi = {
   getStatistics: () => data(apiClient.get('/admin/products/statistics')),
   getProduct: (productId) => data(apiClient.get(`/admin/products/${productId}`)),
   createProduct: (payload) => data(apiClient.post('/admin/products', payload)),
-  updateProduct: (productId, payload) => data(apiClient.put(`/admin/products/${productId}`, payload)),
+  updateProduct: (productId, payload, options) => data(apiClient.put(`/admin/products/${productId}`, payload, options)),
   /** { code, name, skuWithStock, units, pendingInvoiceCodes, blocked } of "Ngừng kinh doanh" */
   checkDiscontinue: (productId) => data(apiClient.get(`/admin/products/${productId}/discontinue-check`)),
   /** false = ngừng kinh doanh (stock to 0 everywhere), true = kinh doanh lại (stock stays 0). Returns the full response (message). */
@@ -32,7 +32,7 @@ export const adminProductApi = {
   getSales: (productId, params) => data(apiClient.get(`/admin/products/${productId}/sales`, { params })),
 
   addVariant: (productId, payload) => data(apiClient.post(`/admin/products/${productId}/variants`, payload)),
-  updateVariant: (variantId, payload) => data(apiClient.put(`/admin/product-variants/${variantId}`, payload)),
+  updateVariant: (variantId, payload, options) => data(apiClient.put(`/admin/product-variants/${variantId}`, payload, options)),
   checkVariantDiscontinue: (variantId) => data(apiClient.get(`/admin/product-variants/${variantId}/discontinue-check`)),
   updateVariantStatus: (variantId, isActive) => apiClient.put(`/admin/product-variants/${variantId}/status`, { isActive }),
 
