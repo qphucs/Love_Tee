@@ -64,7 +64,7 @@ public class StockQueryService {
                                                Integer actorId, int page, int size) {
         if (type != null && !type.isBlank() && !StockHistoryQuery.ADJUST_DOWN.equals(type.trim())
                 && StockMovementType.fromCode(type.trim()).isEmpty()) {
-            throw new BadRequestException("Loại biến động kho không hợp lệ: " + type);
+            throw new BadRequestException("Loại biến động xuất nhập không hợp lệ: " + type);
         }
         if (fromDate != null && toDate != null && toDate.isBefore(fromDate)) {
             throw new BadRequestException("Ngày kết thúc phải sau ngày bắt đầu");
@@ -98,7 +98,7 @@ public class StockQueryService {
         return switch (filter.trim().toLowerCase(Locale.ROOT)) {
             case "low" -> StockQuery.Filter.LOW;
             case "out" -> StockQuery.Filter.OUT;
-            default -> throw new BadRequestException("Bộ lọc tồn kho không hợp lệ: " + filter);
+            default -> throw new BadRequestException("Bộ lọc số tồn không hợp lệ: " + filter);
         };
     }
 }

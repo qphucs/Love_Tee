@@ -44,7 +44,10 @@ const STATUS_PILL = {
 };
 const stockState = (product) => (!product.isActive ? 'off' : product.totalStock === 0 ? 'out' : product.totalStock <= 5 ? 'low' : 'ok');
 
-const iconButton = 'w-9 h-9 inline-flex items-center justify-center rounded-lg border border-warm-200 text-gray-500 hover:text-primary-600 hover:border-primary-200 hover:bg-primary-50 transition-colors';
+/** "120.000 ₫" or "120.000 ₫ - 150.000 ₫" when the variants differ. */
+const moneyRange = (min, max) => (Number(min) === Number(max) ? formatCurrency(min) : `${formatCurrency(min)} - ${formatCurrency(max)}`);
+
+const iconButton ='w-9 h-9 inline-flex items-center justify-center rounded-lg border border-warm-200 text-gray-500 hover:text-primary-600 hover:border-primary-200 hover:bg-primary-50 transition-colors';
 
 const ProductManagement = () => {
   const list = useListQuery({
@@ -109,7 +112,7 @@ const ProductManagement = () => {
               <option value="active">Đang kinh doanh</option>
               <option value="inactive">Ngừng kinh doanh</option>
             </FilterSelect>
-            <FilterSelect label="Tồn kho" value={params.stock} onChange={(event) => setParams({ stock: event.target.value })} aria-label="Lọc theo tồn kho">
+            <FilterSelect label="Số tồn" value={params.stock} onChange={(event) => setParams({ stock: event.target.value })} aria-label="Lọc theo số tồn">
               <option value="">Tất cả mức tồn</option>
               <option value="in">Còn hàng (&gt; 5)</option>
               <option value="low">Sắp hết (1–5)</option>
@@ -155,7 +158,8 @@ const ProductManagement = () => {
                   <SortHeader field="name" label="Tên sản phẩm" sort={params.sort} onSort={onSort} />
                   <th className="px-4 py-3.5 font-semibold">Danh mục</th>
                   <SortHeader field="price" label="Giá bán" sort={params.sort} onSort={onSort} />
-                  <SortHeader field="stock" label="Tồn kho" sort={params.sort} onSort={onSort} />
+                  <th className="px-4 py-3.5 font-semibold" title="Giá vốn = bình quân các lần nhập hàng; lãi = giá bán − giá vốn, tính trên 1 cái">Giá vốn / Lãi</th>
+                  <SortHeader field="stock" label="Số tồn" sort={params.sort} onSort={onSort} />
                   <th className="px-4 py-3.5 font-semibold">Trạng thái</th>
                   <th className="px-4 py-3.5 font-semibold text-center">Thao tác</th>
                 </tr>
@@ -192,6 +196,24 @@ const ProductManagement = () => {
                       <td className="px-4 py-3 font-bold text-gray-900">
                         {formatCurrency(product.minPrice)}
                         {Number(product.maxPrice) !== Number(product.minPrice) && <span className="font-medium text-gray-500"> - {formatCurrency(product.maxPrice)}</span>}
+                      </td>
+                      <td className="px-4 py-3">
+                        {product.minCost == null ? (
+                          <>
+                            <span className="text-xs text-warm-400">Chưa có giá vốn</span>
+                            {product.isActive && (
+                              <Link to={`/admin/inventory?tab=documents&new=import&productCode=${product.productCode}`}
+                                className="block text-xs font-medium text-emerald-600 hover:underline">Nhập hàng</Link>
+                            )}
+                          </>
+                        ) : (
+                          <>
+                            <span className="text-gray-700">{moneyRange(product.minCost, product.maxCost)}</span>
+                            <p className={`text-xs font-semibold ${Number(product.minMargin) < 0 ? 'text-red-600' : 'text-green-600'}`}>
+                              {Number(product.minMargin) < 0 ? 'Có biến thể bán lỗ' : `Lãi ${moneyRange(product.minMargin, product.maxMargin)}`}
+                            </p>
+                          </>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-gray-800 tabular-nums">{product.totalStock}</td>
                       <td className="px-4 py-3">

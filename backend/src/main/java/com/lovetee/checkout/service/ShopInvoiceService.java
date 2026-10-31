@@ -54,6 +54,8 @@ public class ShopInvoiceService {
     private final InvoiceStatusService invoiceStatusService;
     private final StaffAccessService staffAccessService;
     private final StoreSettingsService storeSettingsService;
+    private final com.lovetee.couple.service.CoupleLoveNote coupleLoveNote;
+    private final com.lovetee.pos.repository.PosReturnRepository returnRepository;
 
     public PageResponse<AdminInvoiceSummaryResponse> search(AuthenticatedUser user, AdminInvoiceSearchCriteria criteria,
                                                             int page, int size) {
@@ -155,6 +157,12 @@ public class ShopInvoiceService {
                 .allowedNextStatuses(next)
                 .shippingCarriers(java.util.Arrays.stream(ShippingCarrier.values())
                         .map(carrier -> new AdminInvoiceDetailResponse.ShippingCarrierOption(carrier.getCode(), carrier.getLabel()))
+                        .toList())
+                .loveNote(coupleLoveNote.forCustomer(invoice.getCustomerId()).orElse(null))
+                .returns(returnRepository.findByInvoiceIdOrderByReturnIdAsc(invoice.getInvoiceId().intValue()).stream()
+                        .map(item -> new AdminInvoiceDetailResponse.ReturnSummary(item.getReturnCode(), item.getCreatedAt(),
+                                item.getReturnedValue(), item.getRefundAmount(), item.getRefundMethod(),
+                                item.getExchangeInvoiceId(), item.getReason()))
                         .toList())
                 .build();
     }

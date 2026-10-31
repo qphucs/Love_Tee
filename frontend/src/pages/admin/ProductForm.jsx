@@ -10,6 +10,8 @@ import { MoneyInput } from '../../components/ui/NumberInput';
 import useAttributeOptions from '../../hooks/useAttributeOptions';
 import useProductStatusChange from '../../hooks/useProductStatusChange';
 import useToast from '../../hooks/useToast';
+import useConfirm from '../../hooks/useConfirm';
+import { saveConfirmingLoss } from '../../utils/belowCost';
 import useUnsavedChanges, { isDirty } from '../../hooks/useUnsavedChanges';
 import { CHECK_FIELDS_MESSAGE } from '../../services/apiClient';
 import { slugify } from '../../utils/searchText';
@@ -24,10 +26,10 @@ import { DEFAULT_GENDER, inputClass, toNumberOrNull } from './product/productFor
 const EMPTY_INFO = { categoryId: '', productName: '', slug: '', description: '', priceBase: null, allowCustomization: false };
 
 const TABS = [
-  { key: 'variants', label: 'Biến thể & tồn kho' },
+  { key: 'variants', label: 'Biến thể & số tồn' },
   { key: 'images', label: 'Hình ảnh' },
   { key: 'sales', label: 'Lịch sử bán' },
-  { key: 'stock', label: 'Lịch sử kho' },
+  { key: 'stock', label: 'Lịch sử xuất nhập' },
 ];
 
 /**
@@ -52,6 +54,7 @@ const ProductFormContent = () => {
   const [loadError, setLoadError] = useState(null);
   const [saving, setSaving] = useState(false);
   const toast = useToast();
+  const confirm = useConfirm();
   const changeStatus = useProductStatusChange();
   const notify = useCallback(({ type, text }) => (type === 'error' ? toast.error(text) : toast.success(text)), [toast]);
 
@@ -210,7 +213,10 @@ const ProductFormContent = () => {
     setSaving(true);
     try {
       if (isEdit) {
-        await adminProductApi.updateProduct(id, buildInfoPayload());
+        // a sale price under the cost of some variant asks to confirm selling at a loss
+        const saved = await saveConfirmingLoss((confirmBelowCost) => adminProductApi.updateProduct(id,
+          { ...buildInfoPayload(), confirmBelowCost }, confirmBelowCost ? undefined : { silent: true }), confirm);
+        if (!saved) return;
         await loadProduct();
         toast.success(`Đã lưu sản phẩm ${product?.productCode || ''}. Giá mới không làm thay đổi hoá đơn cũ.`);
       } else {
@@ -227,7 +233,7 @@ const ProductFormContent = () => {
         });
         release();
         // the toast stays while the page changes
-        toast.success(`Đã tạo sản phẩm ${created.productCode} "${created.productName}". Tồn kho đang là 0, hãy lập phiếu nhập kho để bán.`);
+        toast.success(`Đã tạo sản phẩm ${created.productCode} "${created.productName}". Số tồn đang là 0, hãy lập phiếu nhập hàng để bán.`);
         navigate(`/admin/products/${created.productId}/edit`, { replace: true });
       }
     } catch {
@@ -361,7 +367,7 @@ const ProductFormContent = () => {
               )}
               {tab === 'stock' && (
                 <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-                  <h3 className="text-lg font-semibold text-gray-900 mb-4">Lịch sử kho</h3>
+                  <h3 className="text-lg font-semibold text-gray-900 mb-4">Lịch sử xuất nhập</h3>
                   <ProductStockHistorySection productId={product?.productId} variants={product?.variants || []}
                     variantId={historyVariantId} onVariantChange={(value) => setTab('stock', { sku: value })} />
                 </div>
@@ -372,7 +378,7 @@ const ProductFormContent = () => {
               <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-5">
                 <div>
                   <h3 className="text-lg font-semibold text-gray-900">Biến thể (size × màu)</h3>
-                  <p className="text-xs text-gray-500">SKU tự sinh dạng mã-sản-phẩm-MÀU-SIZE. Tồn kho ban đầu là 0.</p>
+                  <p className="text-xs text-gray-500">SKU tự sinh dạng mã-sản-phẩm-MÀU-SIZE. Số tồn ban đầu là 0.</p>
                 </div>
                 <div>
                   <p className="text-sm font-medium text-gray-700 mb-2">Size</p>
@@ -430,7 +436,7 @@ const ProductFormContent = () => {
                         <tr>
                           <th className="px-3 py-2 font-medium">Biến thể</th>
                           <th className="px-3 py-2 font-medium">Mã vạch</th>
-                          <th className="px-3 py-2 font-medium">Giá riêng</th>
+                          <th className="px-3 py-2 font-medium">Giá riêng (trống = giá chung)</th>
                           <th className="px-3 py-2" />
                         </tr>
                       </thead>
@@ -442,7 +448,7 @@ const ProductFormContent = () => {
                               <input value={variant.barcode} maxLength={50} onChange={(e) => updateNewVariant(variant.key, 'barcode', e.target.value)} className="w-36 px-2 py-1.5 border border-gray-200 rounded-lg" placeholder="Không bắt buộc" />
                             </td>
                             <td className="px-3 py-2">
-                              <MoneyInput value={variant.priceOverride} onValueChange={(value) => updateNewVariant(variant.key, 'priceOverride', value)} min={0} label="Giá riêng" aria-label={`Giá riêng ${variant.size} / ${variant.color}`} className="w-28 px-2 py-1.5 border border-gray-200 rounded-lg" placeholder="Giá gốc" />
+                              <MoneyInput value={variant.priceOverride} onValueChange={(value) => updateNewVariant(variant.key, 'priceOverride', value)} min={0} label="Giá riêng" aria-label={`Giá riêng ${variant.size} / ${variant.color}`} className="w-28 px-2 py-1.5 border border-gray-200 rounded-lg" placeholder="Theo giá chung" />
                             </td>
                             <td className="px-3 py-2 text-right">
                               <button type="button" onClick={() => setNewVariants(newVariants.filter((item) => item.key !== variant.key))}
@@ -494,10 +500,21 @@ const ProductFormContent = () => {
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-5 lg:sticky lg:top-4">
             <h3 className="text-lg font-semibold text-gray-900">Giá & tuỳ chọn</h3>
             <div>
-              <label htmlFor="priceBase" className="block text-sm font-medium text-gray-700 mb-1.5">Giá bán gốc (₫) <span className="text-red-500">*</span></label>
+              <label htmlFor="priceBase" className="block text-sm font-medium text-gray-700 mb-1.5">Giá bán chung (₫) <span className="text-red-500">*</span></label>
               <MoneyInput id="priceBase" value={info.priceBase} min={0} allowEmpty={false} label="Giá bán" className={inputClass} placeholder="250.000"
                 error={fieldErrors.priceBase}
                 onValueChange={(value) => { setInfo((previous) => ({ ...previous, priceBase: value })); setFieldErrors((previous) => ({ ...previous, priceBase: undefined })); }} />
+              {isEdit && product?.variants?.length > 0 && (() => {
+                // which variants actually sell at this price: those without their own price (giá riêng)
+                const shared = product.variants.filter((variant) => variant.priceOverride == null).length;
+                return (
+                  <p className={`mt-1.5 text-xs ${shared === 0 ? 'text-amber-700' : 'text-gray-500'}`}>
+                    {shared === 0
+                      ? 'Đang không áp dụng: tất cả biến thể đều có giá riêng. Sửa giá ở bảng biến thể bên dưới.'
+                      : `Áp dụng cho ${shared}/${product.variants.length} biến thể không có giá riêng.`}
+                  </p>
+                );
+              })()}
             </div>
             <label className="flex items-center gap-3 text-sm text-gray-700">
               <input type="checkbox" name="allowCustomization" checked={info.allowCustomization} onChange={changeInfo} className="rounded text-primary-500" />
@@ -507,7 +524,7 @@ const ProductFormContent = () => {
               <div className="rounded-xl bg-gray-50 p-3 text-sm space-y-1">
                 <p className="flex justify-between"><span className="text-gray-500">Tổng tồn (biến thể đang bán)</span><strong>{product?.totalStock}</strong></p>
                 <p className="flex justify-between"><span className="text-gray-500">Số biến thể</span><strong>{product?.variants?.length || 0}</strong></p>
-                <Link to="/admin/inventory?tab=documents&new=import" className="text-primary-600 text-xs hover:underline">Lập phiếu nhập kho →</Link>
+                <Link to="/admin/inventory?tab=documents&new=import" className="text-primary-600 text-xs hover:underline">Lập phiếu nhập hàng →</Link>
               </div>
             )}
             <button type="submit" form="product-info-form" disabled={saving}
@@ -515,7 +532,7 @@ const ProductFormContent = () => {
               {saving && <Loader2 className="w-4 h-4 animate-spin" />}
               {isEdit ? 'Lưu thông tin' : 'Tạo sản phẩm'}
             </button>
-            {!isEdit && <p className="text-xs text-gray-500">Sản phẩm mới có tồn kho 0. Sau khi tạo, lập phiếu nhập kho ở mục Quản lý xuất nhập tồn để bán.</p>}
+            {!isEdit && <p className="text-xs text-gray-500">Sản phẩm mới có số tồn 0. Sau khi tạo, lập phiếu nhập hàng ở mục Quản lý xuất nhập tồn để bán.</p>}
           </div>
         </div>
       </div>

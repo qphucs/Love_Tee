@@ -56,7 +56,7 @@ const TransactionsTab = () => {
         : !result ? <ListSkeleton />
           : result.items.length === 0 ? (
             <EmptyState icon={History} title="Không có giao dịch"
-              description={type || from || to ? 'Không có giao dịch nào khớp bộ lọc.' : 'Mọi khoản tiền vào và ra khỏi ví sẽ hiện ở đây.'} />
+              description={type || from || to ? 'Không có giao dịch nào khớp bộ lọc.' : 'Tất cả khoản tiền vào và ra khỏi ví sẽ hiện ở đây.'} />
           ) : (
             <ul className="px-4 divide-y divide-warm-100">
               {result.items.map((transaction) => <TransactionRow key={transaction.transactionId} transaction={transaction} />)}

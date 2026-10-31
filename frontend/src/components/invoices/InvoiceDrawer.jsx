@@ -25,7 +25,7 @@ export const StatusBadge = ({ status, label }) => {
 };
 
 const STATUS_HINTS = {
-  confirmed: 'Xác nhận đơn sẽ trừ tồn kho (hàng đang giữ cho đơn này được xuất kho).',
+  confirmed: 'Xác nhận đơn sẽ trừ số tồn (hàng đang giữ cho đơn này được xuất hàng).',
   shipping: 'Chọn đơn vị vận chuyển; mã vận đơn được tạo tự động để khách theo dõi.',
   refunded: 'Chỉ quản trị viên được hoàn tiền. Tiền đã thu được ghi nhận là đã hoàn, hàng không tự nhập lại kho.',
 };
@@ -126,7 +126,7 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
         : `Trạng thái: ${from} → ${option.label}.`,
       details: [
         STATUS_HINTS[option.code],
-        cancelling && 'Đơn đã xác nhận sẽ được hoàn kho; voucher còn hạn được trả lại cho khách.',
+        cancelling && 'Đơn đã xác nhận sẽ được hoàn hàng; voucher còn hạn được trả lại cho khách.',
         option.code === 'completed' && current.paymentMethod === 'cod' && 'Đơn COD sẽ được ghi nhận là đã thanh toán.',
       ].filter(Boolean),
       input: option.needsReason

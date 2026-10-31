@@ -71,7 +71,7 @@ const VALUE_PROPS = [
   {
     icon: Truck,
     title: 'Miễn phí giao hàng',
-    desc: 'Cho mọi đơn hàng từ 499.000₫ toàn quốc',
+    desc: 'Cho tất cả đơn hàng từ 499.000₫ toàn quốc',
   },
   {
     icon: RotateCcw,
@@ -102,7 +102,7 @@ const PROMO_COUPONS = [
   {
     code: 'COUPLE20',
     title: 'Giảm 20% Tối Đa 100K',
-    condition: 'Áp dụng cho mọi set áo đôi',
+    condition: 'Áp dụng cho tất cả set áo đôi',
     tag: 'Hot Nhất',
     bg: 'from-pinky-500 to-rose-600',
   },

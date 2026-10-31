@@ -1,7 +1,7 @@
 import {
   TrendingUp, ShoppingBag, ReceiptText, FileText, Paintbrush, Users, UserCheck, Boxes,
   Package, PackageSearch, FolderTree, Palette, Tags, Settings, CalendarHeart, BookOpen,
-  ShieldCheck, Bell, Sparkles, Images,
+  ShieldCheck, Bell, Sparkles, Images, History,
 } from 'lucide-react';
 
 /**
@@ -21,6 +21,7 @@ export const ADMIN_MENU_GROUPS = [
     items: [
       { name: 'Doanh thu', path: '/admin', icon: TrendingUp, end: true },
       { name: 'Quản lý hóa đơn', path: '/admin/invoices', icon: ReceiptText },
+      { name: 'Lịch sử ca thu ngân', path: '/admin/shifts', icon: History },
       {
         name: 'Quản lý sản phẩm',
         id: 'catalog',

@@ -10,6 +10,9 @@ import com.lovetee.common.response.PageResponse;
 import com.lovetee.common.util.Paging;
 import com.lovetee.couple.entity.Couple;
 import com.lovetee.couple.repository.CoupleRepository;
+import com.lovetee.couple.repository.MilestoneRepository;
+import com.lovetee.couple.service.LoveDayCalculator;
+import com.lovetee.couple.service.NextLoveMoment;
 import com.lovetee.customer.dto.CustomerDtos.*;
 import com.lovetee.customer.entity.CustomerProfile;
 import com.lovetee.customer.repository.CustomerAddressRepository;
@@ -47,6 +50,8 @@ public class CustomerManagementService {
     private final CustomerAddressRepository addressRepository;
     private final AccountRepository accountRepository;
     private final CoupleRepository coupleRepository;
+    private final MilestoneRepository milestoneRepository;
+    private final LoveDayCalculator loveDayCalculator;
     private final CustomerQuery customerQuery;
     private final StaffAccessService staffAccessService;
     private final VoucherService voucherService;
@@ -55,8 +60,15 @@ public class CustomerManagementService {
     @Transactional(readOnly = true)
     public PageResponse<CustomerSummary> search(AuthenticatedUser user, String keyword, String status, String type,
                                                 String sort, int page, int size) {
+        return search(user, keyword, status, type, null, sort, page, size);
+    }
+
+    /** couple: in_love | single (null = all). */
+    @Transactional(readOnly = true)
+    public PageResponse<CustomerSummary> search(AuthenticatedUser user, String keyword, String status, String type,
+                                                String couple, String sort, int page, int size) {
         staffAccessService.memberOf(user);
-        CustomerQuery.Criteria criteria = new CustomerQuery.Criteria(keyword, status, type, sort);
+        CustomerQuery.Criteria criteria = new CustomerQuery.Criteria(keyword, status, type, couple, sort);
         int pageSize = Paging.size(size);
         int pageIndex = Paging.page(page);
         return PageResponse.of(customerQuery.search(criteria, pageIndex * pageSize, pageSize), pageIndex, pageSize,
@@ -76,7 +88,8 @@ public class CustomerManagementService {
                 .map(voucher -> new CustomerVoucherView(voucher.customerVoucherId(), voucher.code(), voucher.title(),
                         voucher.summary(), voucher.source(), voucher.sharedWithCouple(), voucher.expiresAt()))
                 .toList();
-        return new CustomerDetail(summary, addresses, vouchers, coupleOf(customerId.intValue()));
+        return new CustomerDetail(summary, addresses, vouchers, coupleOf(customerId.intValue()),
+                customerQuery.usualSizes(customerId));
     }
 
     /** Invoices of the customer (online orders and counter invoices), newest first. */
@@ -173,9 +186,18 @@ public class CustomerManagementService {
                 ? (couple.getPartnerCustomerId() != null ? couple.getPartnerCustomerId() : couple.getInvitedCustomerId())
                 : couple.getOwnerCustomerId();
         CustomerProfile partner = partnerId == null ? null : customerProfileRepository.findById(partnerId.longValue()).orElse(null);
+        boolean together = "active".equals(couple.getStatus()) && couple.getPairedAt() != null;
+        Long loveDays = together ? loveDayCalculator.loveDays(couple.getPairedAt()) : null;
+        // what the staff can congratulate them on next (a Love Milestone or a whole year together)
+        NextLoveMoment next = loveDays == null ? null : NextLoveMoment.of(couple.getPairedAt(), loveDays,
+                loveDayCalculator.now().toLocalDate(), milestoneRepository.findByIsActiveTrueOrderByRequiredDaysAsc());
         return new CustomerCoupleView(couple.getCoupleId(), couple.getCoupleName(), couple.getStatus(),
+                partner == null ? null : partner.getCustomerId(),
                 partner == null ? couple.getInvitedPhone() : partner.getFullName(),
-                partner == null ? null : partner.getCustomerCode(), couple.getSharedPoints(), couple.getPairedAt());
+                partner == null ? null : partner.getCustomerCode(), couple.getSharedPoints(), couple.getPairedAt(),
+                couple.getAnniversaryDate(), loveDays, next == null ? null : next.name(),
+                next == null ? null : next.days(), next == null ? null : next.daysLeft(),
+                together && partner != null ? customerQuery.usualSizes(partner.getCustomerId()) : List.of());
     }
 
     private CustomerSummary summaryOf(Long customerId) {

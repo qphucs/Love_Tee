@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CalendarHeart, Coins, Eye, Gift, Heart, HeartCrack, Pencil, Plus, Power, Ticket } from 'lucide-react';
+import { CalendarHeart, Coins, Eye, Gift, Heart, HeartCrack, PartyPopper, Pencil, Plus, Power, Ticket } from 'lucide-react';
 import { adminCoupleApi, adminMilestoneApi } from '../../services/adminApi';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
@@ -17,6 +17,7 @@ import MilestoneFormModal from './milestone/MilestoneFormModal';
 import MilestoneCouplesModal from './milestone/MilestoneCouplesModal';
 import CoupleDrawer from './milestone/CoupleDrawer';
 import GiftsTab from './milestone/GiftsTab';
+import AnniversaryTab from './milestone/AnniversaryTab';
 import LoveCounterText from './milestone/LoveCounterText';
 import { COUPLE_STATUS } from './milestone/coupleStatus';
 
@@ -57,7 +58,7 @@ const MilestonesTab = () => {
       <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col lg:flex-row gap-3 text-sm">
         <SearchBox {...milestoneList.search} className="flex-1" placeholder="Tìm theo mã, tên cột mốc…" ariaLabel="Tìm cột mốc" />
         <select value={params.rewardType} onChange={(event) => setParams({ rewardType: event.target.value })} aria-label="Loại phần thưởng" className="px-3 py-2 border border-gray-200 rounded-xl bg-white">
-          <option value="">Mọi phần thưởng</option>
+          <option value="">Tất cả phần thưởng</option>
           {REWARD_TYPES.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
         </select>
         <select value={params.status} onChange={(event) => setParams({ status: event.target.value })} aria-label="Trạng thái" className="px-3 py-2 border border-gray-200 rounded-xl bg-white">
@@ -167,7 +168,7 @@ const CouplesTab = () => {
       <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col sm:flex-row gap-3 text-sm">
         <SearchBox {...coupleList.search} className="flex-1" placeholder="Tìm theo tên cặp đôi, tên / SĐT / mã khách…" ariaLabel="Tìm cặp đôi" />
         <select value={params.status} onChange={(event) => setParams({ status: event.target.value })} aria-label="Trạng thái cặp đôi" className="px-3 py-2 border border-gray-200 rounded-xl bg-white">
-          <option value="">Mọi trạng thái</option>
+          <option value="">Tất cả trạng thái</option>
           {Object.entries(COUPLE_STATUS).map(([code, item]) => <option key={code} value={code}>{item.label}</option>)}
         </select>
       </div>
@@ -231,7 +232,7 @@ const CouplesTab = () => {
 /** /admin/milestones — Love Day milestones, couples and gifts to hand over (admin). */
 const LoveMilestone = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab = ['couples', 'gifts'].includes(searchParams.get('tab')) ? searchParams.get('tab') : 'milestones';
+  const tab = ['couples', 'anniversaries', 'gifts'].includes(searchParams.get('tab')) ? searchParams.get('tab') : 'milestones';
 
   return (
     <div className="space-y-5">
@@ -241,6 +242,7 @@ const LoveMilestone = () => {
       </div>
       <div role="tablist" className="flex gap-2">
         {[{ key: 'milestones', label: 'Cột mốc', icon: CalendarHeart }, { key: 'couples', label: 'Cặp đôi', icon: Heart },
+          { key: 'anniversaries', label: 'Lịch kỷ niệm', icon: PartyPopper },
           { key: 'gifts', label: 'Quà cần trao', icon: Gift }].map(({ key, label, icon: Icon }) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key}
             onClick={() => setSearchParams(key === 'milestones' ? {} : { tab: key })}
@@ -250,7 +252,8 @@ const LoveMilestone = () => {
         ))}
       </div>
       {tab === 'milestones' ? <MilestonesTab />
-        : tab === 'couples' ? <CouplesTab /> : <GiftsTab canEdit />}
+        : tab === 'couples' ? <CouplesTab />
+          : tab === 'anniversaries' ? <AnniversaryTab /> : <GiftsTab canEdit />}
     </div>
   );
 };

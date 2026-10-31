@@ -384,10 +384,10 @@ const StaffManagement = () => {
         <SearchBox {...list.search} className="flex-1" placeholder="Tìm theo mã, họ tên, SĐT, email, cửa hàng…" ariaLabel="Tìm nhân viên" />
         <div className="flex flex-wrap gap-2">
           <select value={params.status} onChange={(event) => setParams({ status: event.target.value })} className={selectClass} aria-label="Trạng thái">
-            <option value="">Mọi trạng thái</option><option value="active">Đang làm</option><option value="inactive">Nghỉ việc</option>
+            <option value="">Tất cả trạng thái</option><option value="active">Đang làm</option><option value="inactive">Nghỉ việc</option>
           </select>
           <select value={params.position} onChange={(event) => setParams({ position: event.target.value })} className={selectClass} aria-label="Chức vụ">
-            <option value="">Mọi chức vụ</option>{positions.map((position) => <option key={position} value={position}>{position}</option>)}
+            <option value="">Tất cả chức vụ</option>{positions.map((position) => <option key={position} value={position}>{position}</option>)}
           </select>
         </div>
       </div>

@@ -145,7 +145,7 @@ const CartItemEditModal = ({ item, open, onClose, onSaved }) => {
                 </button>
               </div>
               <span className={`text-xs ${left <= 0 ? 'text-red-600 font-medium' : left <= 5 ? 'text-amber-600 font-medium' : 'text-gray-500'}`}>
-                {left <= 0 ? 'Hết hàng' : `Còn ${left} sản phẩm trong kho`}
+                {left <= 0 ? 'Hết hàng' : `Còn ${left} sản phẩm`}
               </span>
             </div>
           </div>

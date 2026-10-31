@@ -8,15 +8,16 @@ import DocumentFormModal from './DocumentFormModal';
 import { inventoryApi } from '../../services/storeApi';
 
 const TABS = [
-  { key: 'stock', label: 'Tồn kho' },
-  { key: 'documents', label: 'Phiếu kho' },
+  { key: 'stock', label: 'Số tồn' },
+  { key: 'documents', label: 'Phiếu xuất nhập' },
   { key: 'history', label: 'Lịch sử' },
 ];
 
 /**
- * The one stock of the shop (online orders and the counter sell from it): "Tồn kho", "Phiếu kho" (receipts,
+ * The one stock of the shop (online orders and the counter sell from it): "Số tồn", "Phiếu xuất nhập" (receipts,
  * stocktakes, disposals) and "Lịch sử". Staff cannot dispose. Tab and filters stay in the URL.
- * ?tab=documents&new=import&variantId=12 opens a receipt with that SKU (link "Nhập kho" of the product page).
+ * ?tab=documents&new=import&variantId=12 opens a receipt with that SKU (link "Nhập hàng" of the product page);
+ * &productCode=SP000006 instead opens it with every SKU on sale of the product (link of the product list).
  */
 const InventoryBoard = ({ isAdmin = false }) => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -33,18 +34,24 @@ const InventoryBoard = ({ isAdmin = false }) => {
 
   const openDocument = useCallback((type, rows) => setForm({ type, rows }), []);
 
-  // "Nhập kho" link of the product page: open the receipt once with the SKU chosen
+  // "Nhập hàng" link of the product page: open the receipt once with the SKU chosen
   useEffect(() => {
     const type = searchParams.get('new');
     if (!type || handledLink.current) return;
     handledLink.current = true;
     const variantId = searchParams.get('variantId');
+    const productCode = searchParams.get('productCode');
     const done = (rows) => {
       openDocument(type, rows);
-      update({ new: '', variantId: '' });
+      update({ new: '', variantId: '', productCode: '' });
     };
     if (variantId) {
       inventoryApi.getSku(variantId).then((row) => done([row])).catch(() => done([]));
+    } else if (productCode) {
+      // every SKU on sale of the product (link "Nhập hàng" of the product list)
+      inventoryApi.getStock({ keyword: productCode, size: 100 })
+        .then((page) => done((page?.items || []).filter((row) => row.productCode === productCode && row.active)))
+        .catch(() => done([]));
     } else {
       done([]);
     }
@@ -61,7 +68,7 @@ const InventoryBoard = ({ isAdmin = false }) => {
       <div>
         <h2 className="text-xl font-bold text-gray-900">Quản lý xuất nhập tồn</h2>
         <p className="text-sm text-gray-500 mt-1">
-          Một kho chung cho đơn online và bán tại quầy. Số lượng chỉ thay đổi qua phiếu kho, bán hàng và huỷ đơn; mọi
+          Một nguồn hàng chung cho đơn online và bán tại quầy. Số lượng chỉ thay đổi qua phiếu xuất nhập, bán hàng và huỷ đơn; tất cả
           thay đổi đều được ghi lịch sử.
         </p>
       </div>

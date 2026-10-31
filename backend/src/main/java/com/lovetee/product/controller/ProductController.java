@@ -49,7 +49,7 @@ public class ProductController {
     }
 
     @Operation(summary = "Chi tiết sản phẩm",
-            description = "Biến thể đang bán kèm tồn kho; 404 khi sản phẩm đã ngừng kinh doanh.")
+            description = "Biến thể đang bán kèm số tồn; 404 khi sản phẩm đã ngừng kinh doanh.")
     @GetMapping("/products/{productId}")
     public ApiResponse<ProductDetailResponse> getProduct(@PathVariable Long productId) {
         return ApiResponse.success(productService.getProduct(productId));

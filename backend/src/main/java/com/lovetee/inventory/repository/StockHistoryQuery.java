@@ -164,7 +164,7 @@ public class StockHistoryQuery {
     public List<DocumentLine> documentLines(int documentId) {
         String sql = """
                 SELECT m.movement_id, m.variant_id, v.sku, p.product_id, p.product_code, p.product_name, v.size, v.color,
-                       m.change_qty, m.qty_after
+                       m.change_qty, m.qty_after, m.unit_cost
                 FROM stock_movements m
                 JOIN product_variants v ON v.variant_id = m.variant_id
                 JOIN products p ON p.product_id = v.product_id
@@ -174,7 +174,8 @@ public class StockHistoryQuery {
         return jdbc.query(sql, new MapSqlParameterSource("documentId", documentId), (rs, n) -> new DocumentLine(
                 rs.getInt("movement_id"), rs.getInt("variant_id"), rs.getString("sku"), rs.getLong("product_id"),
                 rs.getString("product_code"), rs.getString("product_name"), rs.getString("size"), rs.getString("color"),
-                rs.getInt("qty_after") - rs.getInt("change_qty"), rs.getInt("change_qty"), rs.getInt("qty_after")));
+                rs.getInt("qty_after") - rs.getInt("change_qty"), rs.getInt("change_qty"), rs.getInt("qty_after"),
+                rs.getBigDecimal("unit_cost")));
     }
 
     private static String documentWhere(DocumentCriteria criteria) {

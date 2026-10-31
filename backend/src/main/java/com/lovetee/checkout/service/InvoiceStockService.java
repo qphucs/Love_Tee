@@ -29,7 +29,7 @@ public class InvoiceStockService {
     /** Online invoice confirmed: its quantities leave the stock; 409 (nothing taken) if any variant is short. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void deductForInvoice(Invoice invoice, Integer actorAccountId) {
-        take(invoice, StockMovementType.ONLINE_SALE, "Xuất kho đơn online " + invoice.getInvoiceCode(), actorAccountId);
+        take(invoice, StockMovementType.ONLINE_SALE, "Xuất hàng đơn online " + invoice.getInvoiceCode(), actorAccountId);
         log.info("Stock deducted for invoice {}", invoice.getInvoiceCode());
     }
 
@@ -50,7 +50,7 @@ public class InvoiceStockService {
             return;
         }
         quantitiesByVariant(invoice).forEach((variantId, quantity) -> inventoryService.change(variantId, quantity,
-                StockMovementType.CANCEL_RESTORE, "Hoàn kho hóa đơn " + invoice.getInvoiceCode() + " (hủy / hoàn tiền)", invoiceId,
+                StockMovementType.CANCEL_RESTORE, "Hoàn hàng hóa đơn " + invoice.getInvoiceCode() + " (hủy / hoàn tiền)", invoiceId,
                 actorAccountId));
         log.info("Stock restored for invoice {} (no sale movement)", invoice.getInvoiceCode());
     }

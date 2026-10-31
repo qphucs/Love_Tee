@@ -14,6 +14,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -98,13 +99,48 @@ public class InventoryService {
     }
 
     /**
+     * A line of a "Phiếu nhập hàng" with its purchase price: the stock goes up like {@link #change} and the cost of
+     * the variant (giá vốn) becomes the weighted average (stock before x cost before + quantity x price) / stock after.
+     * A variant never bought with a price takes the purchase price; a negative or empty stock before counts as 0.
+     */
+    public int receive(Integer variantId, int quantity, BigDecimal unitCost, String reason, Integer documentId,
+                       Integer actorAccountId) {
+        if (quantity <= 0) {
+            throw new BadRequestException("Số lượng nhập phải lớn hơn 0");
+        }
+        if (unitCost == null || unitCost.signum() <= 0) {
+            throw new BadRequestException("Vui lòng nhập giá nhập của " + describe(variantId));
+        }
+        int before = quantityOf(inventoryRepository.findForUpdate(variantId).orElse(null));
+        int after = change(variantId, quantity, StockMovementType.IMPORT, reason, null, documentId, actorAccountId);
+        movementRepository.findTopByVariantIdOrderByMovementIdDesc(variantId).ifPresent(movement -> {
+            movement.setUnitCost(unitCost);
+            movementRepository.save(movement);
+        });
+        variantRepository.findById(variantId.longValue()).ifPresent(variant -> {
+            variant.setCostPrice(averageCost(variant.getCostPrice(), Math.max(0, before), unitCost, quantity));
+            variantRepository.save(variant);
+        });
+        return after;
+    }
+
+    /** Weighted average cost after receiving quantity at unitCost (rounded to the đồng). */
+    static BigDecimal averageCost(BigDecimal costBefore, int stockBefore, BigDecimal unitCost, int quantity) {
+        if (costBefore == null || stockBefore == 0) {
+            return unitCost.setScale(0, java.math.RoundingMode.HALF_UP);
+        }
+        BigDecimal total = costBefore.multiply(BigDecimal.valueOf(stockBefore)).add(unitCost.multiply(BigDecimal.valueOf(quantity)));
+        return total.divide(BigDecimal.valueOf((long) stockBefore + quantity), 0, java.math.RoundingMode.HALF_UP);
+    }
+
+    /**
      * Sets the counted quantity (stocktake). Same quantity: nothing is written (rejectUnchanged = true refuses it,
      * for a one-line stocktake where a reason was typed for a difference). Returns the stock before.
      */
     public int setQuantity(Integer variantId, int quantity, StockMovementType type, String reason,
                            Integer actorAccountId, Integer documentId, boolean rejectUnchanged) {
         if (quantity < 0) {
-            throw new BadRequestException("Số lượng tồn kho không được âm");
+            throw new BadRequestException("Số tồn không được âm");
         }
         int current = quantityOf(inventoryRepository.findForUpdate(variantId).orElse(null));
         if (quantity == current) {
@@ -239,7 +275,8 @@ public class InventoryService {
         boolean hasSale = false;
         for (StockMovement movement : movements) {
             StockMovementType type = StockMovementType.fromCode(movement.getType()).orElse(null);
-            if (type == null || (!type.isSale() && type != StockMovementType.CANCEL_RESTORE)) {
+            // goods already given back at the counter (pos_return) are not outstanding any more
+            if (type == null || (!type.isSale() && type != StockMovementType.CANCEL_RESTORE && type != StockMovementType.POS_RETURN)) {
                 continue;
             }
             hasSale |= type.isSale();
@@ -248,7 +285,7 @@ public class InventoryService {
         outstanding.forEach((variantId, quantity) -> {
             if (quantity > 0) {
                 change(variantId, quantity, StockMovementType.CANCEL_RESTORE,
-                        "Hoàn kho hóa đơn " + invoiceCode + " (hủy / hoàn tiền)", invoiceId, actorAccountId);
+                        "Hoàn hàng hóa đơn " + invoiceCode + " (hủy / hoàn tiền)", invoiceId, actorAccountId);
                 if (!isSellable(variantId)) {
                     change(variantId, -quantity, StockMovementType.DISCONTINUE,
                             "Hàng hoàn từ hóa đơn " + invoiceCode + " thuộc sản phẩm đã ngừng kinh doanh", invoiceId,

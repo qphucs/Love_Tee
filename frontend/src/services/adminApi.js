@@ -23,7 +23,7 @@ export const adminProductApi = {
   getStatistics: () => data(apiClient.get('/admin/products/statistics')),
   getProduct: (productId) => data(apiClient.get(`/admin/products/${productId}`)),
   createProduct: (payload) => data(apiClient.post('/admin/products', payload)),
-  updateProduct: (productId, payload) => data(apiClient.put(`/admin/products/${productId}`, payload)),
+  updateProduct: (productId, payload, options) => data(apiClient.put(`/admin/products/${productId}`, payload, options)),
   /** { code, name, skuWithStock, units, pendingInvoiceCodes, blocked } of "Ngừng kinh doanh" */
   checkDiscontinue: (productId) => data(apiClient.get(`/admin/products/${productId}/discontinue-check`)),
   /** false = ngừng kinh doanh (stock to 0 everywhere), true = kinh doanh lại (stock stays 0). Returns the full response (message). */
@@ -32,7 +32,7 @@ export const adminProductApi = {
   getSales: (productId, params) => data(apiClient.get(`/admin/products/${productId}/sales`, { params })),
 
   addVariant: (productId, payload) => data(apiClient.post(`/admin/products/${productId}/variants`, payload)),
-  updateVariant: (variantId, payload) => data(apiClient.put(`/admin/product-variants/${variantId}`, payload)),
+  updateVariant: (variantId, payload, options) => data(apiClient.put(`/admin/product-variants/${variantId}`, payload, options)),
   checkVariantDiscontinue: (variantId) => data(apiClient.get(`/admin/product-variants/${variantId}/discontinue-check`)),
   updateVariantStatus: (variantId, isActive) => apiClient.put(`/admin/product-variants/${variantId}/status`, { isActive }),
 
@@ -130,8 +130,12 @@ export const adminMilestoneApi = {
 export const adminCoupleApi = {
   /** params: keyword, status (pending|active|declined|cancelled|expired|archived), page, size. Rows carry serverNow. */
   search: (params, options) => data(apiClient.get('/admin/couples', { params, ...options })),
-  /** { couple, rewards, vouchers, pointLogs, serverNow } */
+  /** { couple, rewards, vouchers, pointLogs, serverNow, insight: { spentTogether, ordersTogether, latestOrders, ownerSizes, partnerSizes, nextMoment... } } */
   get: (coupleId) => data(apiClient.get(`/admin/couples/${coupleId}`)),
+  /** "Lịch kỷ niệm": [{ coupleId, coupleName, owner, partner, loveDays, momentName, momentDays, daysLeft, momentDate, greetedAt }] */
+  getUpcoming: (days) => data(apiClient.get('/admin/couples/upcoming', { params: { days } })),
+  /** Greets both members for their next moment: { message, voucherId? } (once per moment). */
+  greet: (coupleId, payload) => data(apiClient.post(`/admin/couples/${coupleId}/greetings`, payload)),
 };
 
 export default { adminUploadApi, adminProductApi, adminCategoryApi, adminAttributeApi, adminInvoiceApi, adminStoreSettingsApi, adminDashboardApi, adminVoucherApi, adminMilestoneApi, adminCoupleApi };

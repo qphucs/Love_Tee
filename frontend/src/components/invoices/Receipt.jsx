@@ -104,6 +104,8 @@ const Receipt = ({ detail }) => {
         )}
         {online && toCollect === 0 && invoice.paymentStatus === 'paid' && <p className="text-center font-semibold">ĐÃ THANH TOÁN - KHÔNG THU TIỀN</p>}
       </div>
+      {/* a customer in love: a wish for their coming moment (or their love days), the shop's personal touch */}
+      {detail.loveNote && <p className="mt-3 text-center font-semibold border-t border-b border-dashed border-gray-300 py-1.5">❤ {detail.loveNote}</p>}
       <p className="mt-3 text-center">{shop.receiptFooter || storeInfo.receiptFooter}</p>
     </div>
   );

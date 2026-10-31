@@ -93,10 +93,13 @@ class PosServiceTest {
         statusService = mock(InvoiceStatusService.class);
         ShopInvoiceService shopInvoiceService = mock(ShopInvoiceService.class);
         when(shopInvoiceService.toDetail(any(), anyBoolean())).thenReturn(new AdminInvoiceDetailResponse());
+        com.lovetee.pos.repository.PosReturnRepository returns = mock(com.lovetee.pos.repository.PosReturnRepository.class);
+        when(returns.cashRefundsOf(any())).thenReturn(BigDecimal.ZERO);
+        when(returns.returnedValueOf(any())).thenReturn(BigDecimal.ZERO);
         service = new PosService(shiftRepository, access, mock(StockQuery.class), mock(ProductRepository.class),
                 variantRepository, mock(ProductMapper.class), customerRepository, voucherService, invoiceRepository, codes,
-                new InvoiceStockService(stock.service), statusService, shopInvoiceService, mock(PosTransferService.class),
-                Clock.fixed(InMemoryStock.NOW.atZone(InMemoryStock.VN).toInstant(), InMemoryStock.VN));
+                new InvoiceStockService(stock.service), statusService, mock(com.lovetee.staff.StaffProfileRepository.class), shopInvoiceService, mock(PosTransferService.class),
+                returns, Clock.fixed(InMemoryStock.NOW.atZone(InMemoryStock.VN).toInstant(), InMemoryStock.VN));
     }
 
     private static OrderItem item(int variantId, int quantity) {

@@ -17,6 +17,8 @@ import NoResults from '../shared/NoResults';
 import { CHECK_FIELDS_MESSAGE } from '../../services/apiClient';
 import usePaged from '../../hooks/usePaged';
 import { formatDate, formatDateTime } from '../../utils/formatDate';
+import { formatNumber } from '../../utils/numberFormat';
+import { SOON_DAYS } from '../pos/CoupleInsight';
 import { INVOICE_STATUS } from '../../utils/invoiceStatus';
 import { CHANNEL_LABELS } from '../invoices/invoiceLabels';
 import CustomerWalletSection from '../wallet/CustomerWalletSection';
@@ -171,7 +173,7 @@ const CustomerInvoices = ({ api, customerId, reloadKey }) => {
 };
 
 /** Detail: information, totals, addresses, usable vouchers, couple and the invoices the viewer may see. */
-const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged }) => {
+const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged, onOpenCustomer }) => {
   const [detail, setDetail] = useState(null);
   const [error, setError] = useState(null);
   const [editing, setEditing] = useState(false);
@@ -288,13 +290,35 @@ const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged }) => {
           <section>
             <h3 className="font-semibold text-gray-900 mb-2 flex items-center gap-2"><Heart className="w-4 h-4" /> Cặp đôi</h3>
             {!detail.couple ? <p className="text-gray-500">Chưa ghép đôi.</p> : (
-              <DetailGrid rows={[
-                ['Tên cặp', detail.couple.coupleName || '—'],
-                ['Trạng thái', COUPLE_STATUS[detail.couple.status] || detail.couple.status],
-                ['Người kia', `${detail.couple.partnerName || '—'}${detail.couple.partnerCode ? ` (${detail.couple.partnerCode})` : ''}`],
-                ['Điểm chung', detail.couple.sharedPoints],
-                detail.couple.pairedAt && ['Ghép đôi lúc', formatDateTime(detail.couple.pairedAt, { seconds: false })],
-              ]} />
+              <>
+                {detail.couple.loveDays != null && (
+                  <div className="mb-3 rounded-xl bg-rose-50 border border-rose-100 px-4 py-3">
+                    <p className="text-rose-700 font-semibold">❤ Đã yêu {formatNumber(detail.couple.loveDays)} ngày</p>
+                    {detail.couple.nextMilestoneName && (
+                      <p className={`text-xs mt-1 ${detail.couple.daysToNextMilestone <= SOON_DAYS ? 'text-amber-700 font-semibold' : 'text-gray-600'}`}>
+                        {detail.couple.daysToNextMilestone === 0 ? 'Hôm nay' : `Còn ${formatNumber(detail.couple.daysToNextMilestone)} ngày`} đến mốc
+                        {' '}{detail.couple.nextMilestoneName} (ngày yêu thứ {formatNumber(detail.couple.nextMilestoneDays)})
+                      </p>
+                    )}
+                  </div>
+                )}
+                <DetailGrid rows={[
+                  ['Tên cặp', detail.couple.coupleName || '—'],
+                  ['Trạng thái', COUPLE_STATUS[detail.couple.status] || detail.couple.status],
+                  ['Người yêu', detail.couple.partnerId && detail.couple.partnerId !== customerId ? (
+                    <button type="button" onClick={() => onOpenCustomer?.(detail.couple.partnerId)} className="text-primary-600 hover:underline font-medium">
+                      {detail.couple.partnerName}{detail.couple.partnerCode ? ` (${detail.couple.partnerCode})` : ''}
+                    </button>
+                  ) : `${detail.couple.partnerName || '—'}${detail.couple.partnerCode ? ` (${detail.couple.partnerCode})` : ''}`],
+                  ['Điểm chung', detail.couple.sharedPoints],
+                  detail.couple.anniversaryDate && ['Ngày kỷ niệm', formatDate(detail.couple.anniversaryDate)],
+                  detail.couple.pairedAt && ['Ghép đôi lúc', formatDateTime(detail.couple.pairedAt, { seconds: false })],
+                  detail.couple.partnerSizes?.length > 0 && ['Size người yêu hay mua', detail.couple.partnerSizes.map((item) => `${item.size} (${item.quantity})`).join(' · ')],
+                ]} />
+              </>
+            )}
+            {detail.usualSizes?.length > 0 && (
+              <p className="mt-2 text-xs text-gray-600">Khách hay mua size: <strong>{detail.usualSizes.map((item) => `${item.size} (${item.quantity})`).join(' · ')}</strong></p>
             )}
           </section>
 
@@ -316,7 +340,7 @@ const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged }) => {
  */
 const CustomerBoard = ({ api, isAdmin = false }) => {
   const customerList = useListQuery({
-    defaults: { status: '', type: '', sort: '' },
+    defaults: { status: '', type: '', couple: '', sort: '' },
     fetcher: (query, options) => api.getCustomers(query, options),
   });
   const { params, setParams, setPage, setSize, result: list, loading, error, keyword, reload: load } = customerList;
@@ -340,14 +364,19 @@ const CustomerBoard = ({ api, isAdmin = false }) => {
       <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col md:flex-row gap-3">
         <SearchBox {...customerList.search} className="flex-1" placeholder="Tìm theo mã, họ tên, SĐT, email…" ariaLabel="Tìm khách hàng" />
         <select value={params.type} onChange={(event) => setParams({ type: event.target.value })} aria-label="Loại khách" className="px-3 py-2 border border-gray-200 rounded-xl bg-white text-sm">
-          <option value="">Mọi loại khách</option>
+          <option value="">Tất cả loại khách</option>
           <option value="online">Có tài khoản online</option>
           <option value="counter">Khách tại quầy</option>
         </select>
         <select value={params.status} onChange={(event) => setParams({ status: event.target.value })} aria-label="Trạng thái" className="px-3 py-2 border border-gray-200 rounded-xl bg-white text-sm">
-          <option value="">Mọi trạng thái</option>
+          <option value="">Tất cả trạng thái</option>
           <option value="active">Hoạt động</option>
           <option value="blocked">Đã khóa</option>
+        </select>
+        <select value={params.couple} onChange={(event) => setParams({ couple: event.target.value })} aria-label="Cặp đôi" className="px-3 py-2 border border-gray-200 rounded-xl bg-white text-sm">
+          <option value="">Cặp đôi: Tất cả</option>
+          <option value="in_love">Đang yêu</option>
+          <option value="single">Độc thân</option>
         </select>
       </div>
       <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
@@ -365,6 +394,7 @@ const CustomerBoard = ({ api, isAdmin = false }) => {
                   <th className="px-4 py-3 font-medium">SĐT</th>
                   <th className="px-4 py-3 font-medium">Email</th>
                   <th className="px-4 py-3 font-medium">Loại</th>
+                  <SortHeader field="loveDays" label="Cặp đôi" sort={params.sort} onSort={onSort} first="desc" />
                   <SortHeader field="orders" label="Tổng đơn" sort={params.sort} onSort={onSort} first="desc" align="right" />
                   <SortHeader field="spent" label="Tổng chi tiêu" sort={params.sort} onSort={onSort} first="desc" align="right" />
                   <SortHeader field="points" label="Điểm" sort={params.sort} onSort={onSort} first="desc" align="right" />
@@ -382,6 +412,14 @@ const CustomerBoard = ({ api, isAdmin = false }) => {
                       {customer.adminAccount
                         ? <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-medium">Tài khoản quản trị</span>
                         : customer.hasAccount ? 'Online' : 'Tại quầy'}
+                    </td>
+                    <td className="px-4 py-3 text-xs">
+                      {customer.partnerName ? (
+                        <span className="text-rose-600">
+                          <span className="font-medium">❤ {customer.partnerName}</span>
+                          <span className="block text-gray-500">{formatNumber(customer.loveDays)} ngày yêu</span>
+                        </span>
+                      ) : <span className="text-gray-400">Độc thân</span>}
                     </td>
                     <td className="px-4 py-3 text-right">{customer.orderCount}</td>
                     <td className="px-4 py-3 text-right"><MoneyText value={customer.totalSpent} /></td>
@@ -403,7 +441,7 @@ const CustomerBoard = ({ api, isAdmin = false }) => {
       </div>
       <CustomerFormModal open={creating} api={api} isAdmin={isAdmin} onClose={() => setCreating(false)}
         onSaved={(saved) => { setCreating(false); toast.success(`Đã thêm khách hàng ${saved.customerCode} · ${saved.fullName}`); load(); }} />
-      {selected && <CustomerDrawer key={selected} api={api} customerId={selected} isAdmin={isAdmin} onClose={() => setSelected(null)} onChanged={load} />}
+      {selected && <CustomerDrawer key={selected} api={api} customerId={selected} isAdmin={isAdmin} onClose={() => setSelected(null)} onChanged={load} onOpenCustomer={(id) => setSelected(id)} />}
     </div>
   );
 };

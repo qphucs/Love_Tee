@@ -43,6 +43,10 @@ public class ProductVariant {
     @Column(name = "price_override", precision = 15, scale = 2)
     private BigDecimal priceOverride;
 
+    /** Cost of one unit (giá vốn): weighted average of the purchase prices; null = never bought with a price. */
+    @Column(name = "cost_price", precision = 15, scale = 2)
+    private BigDecimal costPrice;
+
     @Column(name = "weight_g", nullable = false)
     @Builder.Default
     private Integer weightG = 300;

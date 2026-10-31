@@ -18,6 +18,9 @@ import java.util.Optional;
 @Repository
 public interface CoupleRepository extends JpaRepository<Couple, Integer>, JpaSpecificationExecutor<Couple> {
 
+    /** Couples together now (status active, paired). */
+    List<Couple> findByStatusAndPairedAtNotNull(String status);
+
     /** The active couple the customer belongs to, either as owner or as partner. */
     @Query("""
             SELECT c FROM Couple c

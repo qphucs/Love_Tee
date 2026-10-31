@@ -252,10 +252,23 @@ public class VoucherService {
      */
     public CustomerVoucher issueMilestoneVoucher(Integer customerId, Integer coupleId, Integer voucherId,
                                                  Integer milestoneId) {
+        return issueCoupleVoucher(customerId, coupleId, voucherId, milestoneId, "Phần thưởng tạm ngưng, vui lòng liên hệ shop");
+    }
+
+    /**
+     * Voucher given with a greeting of the shop ("Lịch kỷ niệm"): same rules as a milestone voucher (shared with the
+     * couple, one use, 30 days at most), source "admin".
+     */
+    public CustomerVoucher issueGreetingVoucher(Integer customerId, Integer coupleId, Integer voucherId) {
+        return issueCoupleVoucher(customerId, coupleId, voucherId, null, "Voucher này đã tắt hoặc hết hạn, hãy chọn voucher khác");
+    }
+
+    private CustomerVoucher issueCoupleVoucher(Integer customerId, Integer coupleId, Integer voucherId,
+                                               Integer milestoneId, String unavailableMessage) {
         LocalDateTime now = now();
         Voucher voucher = voucherId == null ? null : voucherRepository.findById(voucherId).orElse(null);
         if (voucher == null || !Boolean.TRUE.equals(voucher.getIsActive()) || !voucher.getEndDate().isAfter(now)) {
-            throw new ConflictException("Phần thưởng tạm ngưng, vui lòng liên hệ shop");
+            throw new ConflictException(unavailableMessage);
         }
         LocalDateTime expiresAt = now.plusDays(MILESTONE_VOUCHER_VALID_DAYS);
         if (voucher.getEndDate().isBefore(expiresAt)) {

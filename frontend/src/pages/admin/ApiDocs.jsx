@@ -128,7 +128,7 @@ const ApiDocs = () => {
     <div className="space-y-5 pb-16 min-w-0">
       <header className="flex flex-col gap-2">
         <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2"><BookOpen className="w-5 h-5 text-primary-600" /> {model.info.title || 'Tài liệu API'}</h2>
-        <p className="text-sm text-gray-500 max-w-3xl">Mọi endpoint của backend, sinh trực tiếp từ mã nguồn mỗi lần mở trang. Bấm một dòng để xem quyền, tham số, body, dữ liệu trả về và lệnh cURL mẫu.</p>
+        <p className="text-sm text-gray-500 max-w-3xl">Tất cả endpoint của backend, sinh trực tiếp từ mã nguồn mỗi lần mở trang. Bấm một dòng để xem quyền, tham số, body, dữ liệu trả về và lệnh cURL mẫu.</p>
         <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-gray-500 tabular-nums">
           <span><b className="text-gray-900">{model.ops.length}</b> endpoint</span>
           <span>v1: <b className="text-gray-900">{count((op) => op.version === 'v1')}</b> · v2: <b className="text-gray-900">{count((op) => op.version === 'v2')}</b></span>

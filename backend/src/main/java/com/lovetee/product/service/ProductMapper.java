@@ -70,6 +70,11 @@ public class ProductMapper {
         List<ProductVariant> sellable = variantsOf(product, true);
         Category category = product.getCategory();
         PriceRange prices = priceRange(product, sellable);
+        List<ProductVariant> costed = shopView ? List.of()
+                : sellable.stream().filter(variant -> variant.getCostPrice() != null).toList();
+        PriceRange costs = range(costed.stream().map(ProductVariant::getCostPrice).toList());
+        PriceRange margins = range(costed.stream()
+                .map(variant -> variant.getEffectivePrice().subtract(variant.getCostPrice())).toList());
         return ProductSummaryResponse.builder()
                 .productId(product.getProductId())
                 .productCode(product.getProductCode())
@@ -80,6 +85,10 @@ public class ProductMapper {
                 .priceBase(product.getPriceBase())
                 .minPrice(prices.min())
                 .maxPrice(prices.max())
+                .minCost(costs.min())
+                .maxCost(costs.max())
+                .minMargin(margins.min())
+                .maxMargin(margins.max())
                 .thumbnailUrl(thumbnailUrl(product))
                 .allowCustomization(product.getAllowCustomization())
                 .isActive(product.getIsActive())
@@ -136,6 +145,7 @@ public class ProductMapper {
                 .color(variant.getColor())
                 .price(variant.getEffectivePrice())
                 .priceOverride(variant.getPriceOverride())
+                .costPrice(shopView ? null : variant.getCostPrice())
                 .weightG(variant.getWeightG())
                 .stockQuantity(shopView ? level.available() : level.stock())
                 .reservedQuantity(shopView ? null : level.reserved())
@@ -181,6 +191,11 @@ public class ProductMapper {
         }
         List<BigDecimal> prices = variants.stream().map(ProductVariant::getEffectivePrice).toList();
         return new PriceRange(Collections.min(prices), Collections.max(prices));
+    }
+
+    /** Min and max of the values; both null when there are none. */
+    private static PriceRange range(List<BigDecimal> values) {
+        return values.isEmpty() ? new PriceRange(null, null) : new PriceRange(Collections.min(values), Collections.max(values));
     }
 
     private record PriceRange(BigDecimal min, BigDecimal max) {

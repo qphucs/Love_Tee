@@ -25,6 +25,12 @@ public class ProductSummaryResponse {
     private BigDecimal priceBase;
     private BigDecimal minPrice;
     private BigDecimal maxPrice;
+    /** Admin only: cost range (giá vốn) of the variants on sale that were received at least once; null = never received. */
+    private BigDecimal minCost;
+    private BigDecimal maxCost;
+    /** Admin only: profit per unit (sale price − cost) range over the same variants. */
+    private BigDecimal minMargin;
+    private BigDecimal maxMargin;
     private String thumbnailUrl;
     private Boolean allowCustomization;
     private Boolean isActive;

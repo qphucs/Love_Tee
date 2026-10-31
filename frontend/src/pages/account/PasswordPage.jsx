@@ -61,7 +61,7 @@ const PasswordPage = () => {
     setSaving(true);
     const ok = await confirm({
       title: 'Đổi mật khẩu?',
-      message: 'Sau khi đổi, bạn và mọi thiết bị đang đăng nhập sẽ phải đăng nhập lại bằng mật khẩu mới.',
+      message: 'Sau khi đổi, bạn và tất cả thiết bị đang đăng nhập sẽ phải đăng nhập lại bằng mật khẩu mới.',
       confirmText: 'Đổi mật khẩu',
       onConfirm: async () => {
         try {

@@ -38,11 +38,11 @@ public final class PosDtos {
     }
 
     /**
-     * expectedCash = initialCash + cash taken in the shift (up to now while open). difference = actual - expected
+     * expectedCash = initialCash + cash taken - cash given back for returns in the shift (up to now while open). difference = actual - expected
      * (closed shifts). payments: successful amounts per method (cash, bank_transfer, card_pos).
      */
     public record ShiftView(Integer shiftId, Integer staffId, String staffName,
-                            LocalDateTime openedAt, LocalDateTime closedAt, BigDecimal initialCash, BigDecimal cashSales,
+                            LocalDateTime openedAt, LocalDateTime closedAt, BigDecimal initialCash, BigDecimal cashSales, BigDecimal cashRefunds,
                             BigDecimal expectedCash, BigDecimal actualCash, BigDecimal difference, long invoiceCount,
                             BigDecimal totalSales, Map<String, BigDecimal> payments, String note, boolean open) {
     }

@@ -85,6 +85,17 @@ const useListQuery = ({ defaults = {}, prefix = '', defaultSize, fetcher, deps =
 
   const reload = useCallback(() => setReloadKey((key) => key + 1), []);
 
+  /** Same query again in the background (no loading state, no error toast): for lists that follow new records. */
+  const refresh = useCallback(async () => {
+    const [query, queryPage, querySize, , queryEnabled] = JSON.parse(queryKey);
+    if (!queryEnabled || !fetcherRef.current) return;
+    try {
+      setResult(await fetcherRef.current({ ...query, page: queryPage, size: querySize }, { silent: true }));
+    } catch {
+      // the next refresh tries again; the list on screen stays as it was
+    }
+  }, [queryKey]);
+
   return {
     ...list,
     keyword,
@@ -93,6 +104,7 @@ const useListQuery = ({ defaults = {}, prefix = '', defaultSize, fetcher, deps =
     error,
     loading,
     reload,
+    refresh,
     search: {
       value: text,
       onChange: setText,

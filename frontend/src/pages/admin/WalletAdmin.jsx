@@ -97,7 +97,7 @@ const WithdrawalsTab = ({ onChanged }) => {
       <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col md:flex-row gap-3">
         <SearchBox {...list.search} className="flex-1" placeholder="Tìm theo mã LTRUT…" ariaLabel="Tìm yêu cầu rút" />
         <select value={list.params.status} onChange={(event) => list.setParams({ status: event.target.value })} aria-label="Trạng thái" className={selectClass}>
-          <option value="">Mọi trạng thái</option>
+          <option value="">Tất cả trạng thái</option>
           <option value="pending">Chờ duyệt</option>
           <option value="approved">Đã duyệt – chờ chuyển</option>
           <option value="completed">Đã chuyển</option>
@@ -192,7 +192,7 @@ const TopupsTab = ({ onChanged }) => {
       <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col md:flex-row gap-3">
         <SearchBox {...list.search} className="flex-1" placeholder="Tìm theo mã LTNAP…" ariaLabel="Tìm lệnh nạp" />
         <select value={list.params.status} onChange={(event) => list.setParams({ status: event.target.value })} aria-label="Trạng thái" className={selectClass}>
-          <option value="">Mọi trạng thái</option>
+          <option value="">Tất cả trạng thái</option>
           <option value="mismatch">Sai số tiền – cần xử lý</option>
           <option value="pending">Chờ chuyển khoản</option>
           <option value="completed">Đã cộng vào ví</option>
@@ -200,7 +200,7 @@ const TopupsTab = ({ onChanged }) => {
           <option value="cancelled">Đã huỷ</option>
         </select>
         <select value={list.params.late} onChange={(event) => list.setParams({ late: event.target.value })} aria-label="Về sau hạn" className={selectClass}>
-          <option value="">Mọi thời điểm</option>
+          <option value="">Tất cả thời điểm</option>
           <option value="true">Tiền về sau hạn</option>
         </select>
       </div>
@@ -257,7 +257,7 @@ const TransfersTab = () => {
       <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col md:flex-row gap-3 md:items-center">
         <p className="flex-1 text-sm text-gray-500">Mỗi giao dịch của cổng thanh toán được ghi một lần; gửi lại không cộng ví lần hai.</p>
         <select value={list.params.result} onChange={(event) => list.setParams({ result: event.target.value })} aria-label="Kết quả" className={selectClass}>
-          <option value="">Mọi kết quả</option>
+          <option value="">Tất cả kết quả</option>
           {Object.entries(TRANSFER_RESULT).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
         </select>
       </div>

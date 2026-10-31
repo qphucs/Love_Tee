@@ -56,7 +56,7 @@ public class StockQuery {
                    v.is_active AS variant_active, p.is_active AS product_active
             """;
 
-    /** sort key (field,direction) -> ORDER BY. Unknown keys fall back to the product name. */
+    /** sort key (field,direction) -> ORDER BY. Unknown keys fall back to the product name; none = newest first. */
     private static final Map<String, String> SORTS = Map.of(
             "code", "p.product_code",
             "sku", "v.sku",
@@ -131,16 +131,17 @@ public class StockQuery {
         return where.toString();
     }
 
-    /** sort = "stock,asc" | "code,desc" ... (a whitelist, never raw SQL from the client). */
+    /**
+     * sort = "stock,asc" | "code,desc" ... (a whitelist, never raw SQL from the client). No sort: newest products first
+     * (a product just created is the one that needs its first receipt).
+     */
     private static String orderBy(String sort) {
-        String column = "p.product_name";
-        String direction = "ASC";
+        String column = "p.product_id";
+        String direction = "DESC";
         if (sort != null && !sort.isBlank()) {
             String[] parts = sort.trim().toLowerCase(Locale.ROOT).split(",");
-            column = SORTS.getOrDefault(parts[0], column);
-            if (parts.length > 1 && parts[1].equals("desc")) {
-                direction = "DESC";
-            }
+            column = SORTS.getOrDefault(parts[0], "p.product_name");
+            direction = parts.length > 1 && parts[1].equals("desc") ? "DESC" : "ASC";
         }
         // tie-breakers without the sorted column (SQL Server refuses a column twice in ORDER BY)
         String sortColumn = column;

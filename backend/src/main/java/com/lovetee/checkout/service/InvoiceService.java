@@ -118,7 +118,9 @@ public class InvoiceService {
                     .build());
         }
 
-        InvoiceTotals totals = calculateTotals(customerId, subtotal, BigDecimal.ZERO, request.getVoucherCodes(), true);
+        // same fee as the checkout preview: zone of the chosen address, weight of the ordered lines
+        BigDecimal shippingFee = checkoutService.shippingQuote(customerId, request.getAddressId(), cartItems, subtotal).fee();
+        InvoiceTotals totals = calculateTotals(customerId, subtotal, BigDecimal.ZERO, shippingFee, request.getVoucherCodes(), true);
 
         Invoice invoice = Invoice.builder()
                 .invoiceCode(invoiceCodeGenerator.nextCode())
@@ -162,8 +164,14 @@ public class InvoiceService {
     @Transactional(readOnly = true)
     public InvoiceTotals calculateTotals(Long customerId, BigDecimal subtotal, BigDecimal customizationFee,
                                         List<String> voucherCodes, boolean strict) {
+        return calculateTotals(customerId, subtotal, customizationFee, shippingFeePolicy.calculate(subtotal), voucherCodes, strict);
+    }
+
+    /** Same, with the shipping fee already computed (zone and weight known). */
+    @Transactional(readOnly = true)
+    public InvoiceTotals calculateTotals(Long customerId, BigDecimal subtotal, BigDecimal customizationFee,
+                                        BigDecimal shippingFee, List<String> voucherCodes, boolean strict) {
         BigDecimal customization = customizationFee == null ? BigDecimal.ZERO : customizationFee;
-        BigDecimal shippingFee = shippingFeePolicy.calculate(subtotal);
         List<AppliedVoucherResponse> appliedVouchers = checkoutService.applyVouchers(
                 customerId, voucherCodes, subtotal, shippingFee, strict);
         BigDecimal discountAmount = appliedVouchers.stream()

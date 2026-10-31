@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Loader2, Trash2 } from 'lucide-react';
 import Modal from '../ui/Modal';
-import { QuantityInput } from '../ui/NumberInput';
+import { MoneyInput, QuantityInput } from '../ui/NumberInput';
+import { formatCurrency } from '../../utils/formatCurrency';
 import SearchBox from '../shared/SearchBox';
 import Highlight from '../shared/Highlight';
 import { inventoryApi } from '../../services/storeApi';
@@ -12,7 +13,7 @@ import { CHECK_FIELDS_MESSAGE } from '../../services/apiClient';
 import { formatNumber } from '../../utils/numberFormat';
 
 export const DOCUMENT_TYPES = {
-  import: { label: 'Phiếu nhập kho', short: 'Nhập kho', quantity: 'Số lượng nhập', reason: 'Ghi chú', reasonRequired: false },
+  import: { label: 'Phiếu nhập hàng', short: 'Nhập hàng', quantity: 'Số lượng nhập', reason: 'Ghi chú', reasonRequired: false },
   adjust: { label: 'Phiếu kiểm kê (điều chỉnh)', short: 'Kiểm kê', quantity: 'Số lượng thực tế', reason: 'Lý do điều chỉnh', reasonRequired: true },
   dispose: { label: 'Phiếu xuất huỷ', short: 'Xuất huỷ', quantity: 'Số lượng huỷ', reason: 'Lý do xuất huỷ', reasonRequired: true },
 };
@@ -117,6 +118,12 @@ const DocumentFormModal = ({ initial, isAdmin, onClose, onSaved }) => {
     setErrors((current) => ({ ...current, lines: undefined }));
   };
 
+  // import only: purchase price of one unit (giá nhập), the variant cost (giá vốn) becomes the average
+  const updateCost = (variantId, value) => {
+    setLines((current) => current.map((line) => (line.row.variantId === variantId ? { ...line, unitCost: value } : line)));
+    setErrors((current) => ({ ...current, [`cost-${variantId}`]: undefined }));
+  };
+
   const updateQuantity = (variantId, value) => {
     setLines((current) => current.map((line) => (line.row.variantId === variantId ? { ...line, quantity: value } : line)));
     setErrors((current) => ({ ...current, [variantId]: undefined }));
@@ -129,11 +136,14 @@ const DocumentFormModal = ({ initial, isAdmin, onClose, onSaved }) => {
       const value = quantity;
       if (value === null || !Number.isInteger(value)) next[row.variantId] = 'Nhập số lượng';
       else if (type !== 'adjust' && value < 1) next[row.variantId] = 'Số lượng phải lớn hơn 0';
-      else if (type === 'dispose' && value > row.stock) next[row.variantId] = `Không vượt quá tồn kho ${row.stock}`;
+      else if (type === 'dispose' && value > row.stock) next[row.variantId] = `Không vượt quá số tồn ${row.stock}`;
       else if (type !== 'dispose' && !row.active) next[row.variantId] = 'Sản phẩm đang ngừng kinh doanh';
     });
+    if (type === 'import') {
+      lines.forEach(({ row, unitCost }) => { if (!unitCost || unitCost <= 0) next[`cost-${row.variantId}`] = 'Nhập giá nhập'; });
+    }
     if (type === 'adjust' && lines.length && lines.every(({ row, quantity }) => quantity === row.stock)) {
-      next.lines = 'Số lượng thực tế bằng tồn hiện tại ở mọi dòng, không có gì để điều chỉnh';
+      next.lines = 'Số lượng thực tế bằng tồn hiện tại ở tất cả các dòng, không có gì để điều chỉnh';
     }
     if (config.reasonRequired && !note.trim()) next.note = `Vui lòng nhập ${config.reason.toLowerCase()}`;
     setErrors(next);
@@ -143,7 +153,7 @@ const DocumentFormModal = ({ initial, isAdmin, onClose, onSaved }) => {
 
   /** Summary of the document in the confirmation box (lines and total quantity). */
   const summary = () => {
-    const where = 'Kho cửa hàng';
+    const where = 'Hàng tại cửa hàng';
     if (type === 'adjust') {
       const changed = lines.filter(({ row, quantity }) => quantity !== row.stock);
       const delta = changed.reduce((sum, { row, quantity }) => sum + (quantity - row.stock), 0);
@@ -156,6 +166,7 @@ const DocumentFormModal = ({ initial, isAdmin, onClose, onSaved }) => {
     return [
       `${where}: ${lines.length} dòng, tổng ${formatNumber(total)} sản phẩm ${type === 'import' ? 'nhập vào' : 'xuất huỷ'}.`,
       type === 'import' && supplierName.trim() && `Nhà cung cấp: ${supplierName.trim()}`,
+      type === 'import' && `Tổng tiền nhập: ${formatCurrency(lines.reduce((sum, { quantity, unitCost }) => sum + (quantity || 0) * (unitCost || 0), 0))}`,
     ];
   };
 
@@ -174,7 +185,7 @@ const DocumentFormModal = ({ initial, isAdmin, onClose, onSaved }) => {
           type,
           supplierName: type === 'import' ? supplierName.trim() || null : null,
           note: note.trim() || null,
-          lines: lines.map(({ row, quantity }) => ({ variantId: row.variantId, quantity })),
+          lines: lines.map(({ row, quantity, unitCost }) => ({ variantId: row.variantId, quantity, unitCost: type === 'import' ? unitCost : null })),
         });
       },
     });
@@ -219,12 +230,13 @@ const DocumentFormModal = ({ initial, isAdmin, onClose, onSaved }) => {
                   <th className="px-3 py-2 font-medium">Sản phẩm</th>
                   <th className="px-3 py-2 font-medium text-right">Tồn hiện tại</th>
                   <th className="px-3 py-2 font-medium">{config.quantity}</th>
+                  {type === 'import' && <th className="px-3 py-2 font-medium">Giá nhập / cái</th>}
                   <th className="px-3 py-2 font-medium text-right">Sau phiếu</th>
                   <th className="px-3 py-2" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
-                {lines.map(({ row, quantity }) => {
+                {lines.map(({ row, quantity, unitCost }) => {
                   const value = quantity;
                   const after = value === null ? null : type === 'import' ? row.stock + value : type === 'dispose' ? row.stock - value : value;
                   return (
@@ -237,10 +249,18 @@ const DocumentFormModal = ({ initial, isAdmin, onClose, onSaved }) => {
                       <td className="px-3 py-2">
                         <QuantityInput value={quantity} onValueChange={(next) => updateQuantity(row.variantId, next)}
                           min={type === 'adjust' ? 0 : 1} max={type === 'dispose' ? row.stock : 999999}
-                          messages={type === 'dispose' ? { max: `Không vượt quá tồn kho ${row.stock}` } : undefined}
+                          messages={type === 'dispose' ? { max: `Không vượt quá số tồn ${row.stock}` } : undefined}
                           aria-label={`${config.quantity} ${row.sku}`} error={errors[row.variantId]}
                           className="w-28 px-2 py-1.5 border border-gray-200 rounded-lg" />
                       </td>
+                      {type === 'import' && (
+                        <td className="px-3 py-2">
+                          <MoneyInput value={unitCost ?? null} onValueChange={(next) => updateCost(row.variantId, next)} min={0}
+                            aria-label={`Giá nhập ${row.sku}`} label={`Giá nhập ${row.sku}`} error={errors[`cost-${row.variantId}`]}
+                            className="w-36 px-2 py-1.5 border border-gray-200 rounded-lg text-right" />
+                          {row.costPrice != null && <p className="text-[11px] text-gray-400 mt-0.5">Giá vốn hiện tại {formatCurrency(row.costPrice)}</p>}
+                        </td>
+                      )}
                       <td className="px-3 py-2 text-right">
                         {after === null ? '—' : (
                           <span className={after < 0 ? 'text-red-600 font-semibold' : 'font-semibold'}>

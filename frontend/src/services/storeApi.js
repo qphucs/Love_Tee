@@ -24,6 +24,12 @@ export const posApi = {
   getCurrentShift: () => apiV2.get('/pos/shifts/current'),
   openShift: (initialCash) => apiV2.post('/pos/shifts', { initialCash }),
   closeShift: (shiftId, actualCash, note) => apiV2.post(`/pos/shifts/${shiftId}/actions/close`, { actualCash, note }),
+  /** Lịch sử ca: params staffId (admin), from, to (yyyy-MM-dd), page, size -> page of ShiftView, newest first. */
+  getShifts: (params, options) => apiV2.get('/pos/shifts', { params, ...options }),
+  /** Đổi / trả: the counter invoice of a code with what can still come back. */
+  getReturnable: (invoiceCode) => apiV2.get(`/pos/returns/invoices/${encodeURIComponent(invoiceCode)}`),
+  /** { invoiceId, lines: [{ invoiceDetailId, quantity }], reason, refundMethod, exchangeItems?, payments? } -> { returned, exchangeInvoice } */
+  createReturn: (payload) => apiV2.post('/pos/returns', payload),
   /** Products with variants: stock on hand and reserved (held for pending online orders). */
   getProducts: async (keyword, options) => (await apiV2.get('/pos/products', { params: { keyword }, ...options })) || [],
   /** Exact SKU or barcode (scanner + Enter); 404 when unknown. */

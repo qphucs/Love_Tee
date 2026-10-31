@@ -47,11 +47,12 @@ public class StoreCustomerV2Controller {
      * sort: code | name | createdAt | orders | spent | points with ,asc / ,desc.
      */
     @Operation(summary = "Danh sách khách hàng",
-            description = "status: active | blocked; type: online | counter; sort: code | name | createdAt | orders | spent | points. v1: GET /admin|staff/customers")
+            description = "status: active | blocked; type: online | counter; couple: in_love | single; sort: code | name | createdAt | orders | spent | points | loveDays. v1: GET /admin|staff/customers")
     @GetMapping
     public V2Page<CustomerSummary> list(@RequestParam(required = false) String keyword,
                                         @RequestParam(required = false) String status,
                                         @RequestParam(required = false) String type,
+                                        @RequestParam(required = false) String couple,
                                         @RequestParam(required = false) String sort,
                                         @RequestParam(defaultValue = "0") int page,
                                         @RequestParam(defaultValue = "10") int size) {
@@ -59,7 +60,8 @@ public class StoreCustomerV2Controller {
         return V2Page.of(customerService.search(securityUtils.getCurrentUser(), keyword,
                 V2Params.oneOf("status", status, List.of("active", "blocked")),
                 V2Params.oneOf("type", type, List.of("online", "counter")),
-                V2Params.sort(sort, List.of("code", "name", "createdAt", "orders", "spent", "points")),
+                V2Params.oneOf("couple", couple, List.of("in_love", "single")),
+                V2Params.sort(sort, List.of("code", "name", "createdAt", "orders", "spent", "points", "loveDays")),
                 paging.page(), paging.size()));
     }
 

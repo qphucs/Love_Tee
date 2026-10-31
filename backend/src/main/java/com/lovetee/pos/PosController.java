@@ -48,7 +48,7 @@ public class PosController {
 
     /** keyword: product name, SKU or barcode. */
     @Operation(summary = "Tìm sản phẩm bán tại quầy",
-            description = "keyword: tên, SKU hoặc mã vạch. stock = tồn kho, reserved = đang giữ cho đơn online chờ xác nhận; không có sản phẩm đã ngừng bán.")
+            description = "keyword: tên, SKU hoặc mã vạch. stock = số tồn, reserved = đang giữ cho đơn online chờ xác nhận; không có sản phẩm đã ngừng bán.")
     @GetMapping("/products")
     public ApiResponse<List<PosProduct>> getProducts(@RequestParam(required = false) String keyword) {
         return ApiResponse.success(posService.products(securityUtils.getCurrentUser(), keyword));

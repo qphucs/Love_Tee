@@ -46,7 +46,7 @@ public final class ApiDocGroups {
     public static final String CUSTOMER = "Khách hàng";
     public static final String CUSTOMER_DESC = "Cùng API cho /admin và /staff: nhân viên chỉ sửa tên + SĐT; hồ sơ khách của tài khoản quản trị không khoá được ở đây.";
     public static final String STOCK = "Kho hàng";
-    public static final String STOCK_DESC = "Một kho chung cho đơn online và bán tại quầy: tồn, hàng giữ cho đơn online, phiếu nhập / kiểm kê / xuất huỷ và lịch sử kho. Xuất huỷ chỉ admin.";
+    public static final String STOCK_DESC = "Một nguồn hàng chung cho đơn online và bán tại quầy: tồn, hàng giữ cho đơn online, phiếu nhập / kiểm kê / xuất huỷ và lịch sử xuất nhập. Xuất huỷ chỉ admin.";
     public static final String ADMIN_CATEGORY = "Danh mục";
     public static final String ADMIN_CATEGORY_DESC = "Mã DM0001 tự sinh. Không tắt được khi còn sản phẩm đang bán hoặc danh mục con đang hoạt động.";
     public static final String ADMIN_PRODUCT = "Sản phẩm & biến thể";

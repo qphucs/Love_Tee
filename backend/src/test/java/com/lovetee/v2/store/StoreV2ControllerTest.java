@@ -55,7 +55,8 @@ class StoreV2ControllerTest {
         when(securityUtils.getCurrentUser()).thenReturn(STAFF);
         mvc = MockMvcBuilders.standaloneSetup(
                         new PosV2Controller(posService, mock(com.lovetee.voucher.service.VoucherService.class),
-                                mock(com.lovetee.pos.service.PosTransferService.class), java.util.Optional.empty(), securityUtils),
+                                mock(com.lovetee.pos.service.PosTransferService.class), mock(com.lovetee.pos.service.PosReturnService.class),
+                                java.util.Optional.empty(), securityUtils),
                         new StoreInvoiceV2Controller(invoiceService, securityUtils),
                         new StoreCustomerV2Controller(customerService, securityUtils),
                         new InventoryV2Controller(stockService, documentService, securityUtils))
@@ -150,7 +151,7 @@ class StoreV2ControllerTest {
         mvc.perform(get("/api/v2/staff/inventory/movements").param("type", "adjust_down")).andExpect(status().isOk());
         mvc.perform(get("/api/v2/staff/inventory/movements").param("type", "steal")).andExpect(status().isBadRequest());
 
-        DocumentSummary summary = new DocumentSummary(15, "PN000015", "import", "Phiếu nhập kho",
+        DocumentSummary summary = new DocumentSummary(15, "PN000015", "import", "Phiếu nhập hàng",
                 "NCC", null, 1, 5, 20, "Lê Thu Ngân", null);
         when(documentService.create(eq(STAFF), any(DocumentRequest.class))).thenReturn(new DocumentDetail(summary, List.of()));
         mvc.perform(post("/api/v2/staff/inventory/documents").contentType(MediaType.APPLICATION_JSON)

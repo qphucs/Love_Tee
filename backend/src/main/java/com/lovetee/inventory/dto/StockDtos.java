@@ -50,7 +50,7 @@ public final class StockDtos {
     public record Actor(Integer accountId, String name) {
     }
 
-    /** A stock document in the "Phiếu kho" list. totalQuantity = sum of |change| of its lines. */
+    /** A stock document in the "Phiếu xuất nhập" list. totalQuantity = sum of |change| of its lines. */
     public record DocumentSummary(Integer documentId, String documentCode, String documentType, String typeLabel,
                                   String supplierName, String note, int lineCount, int totalQuantity,
                                   Integer createdByAccountId, String createdByName, LocalDateTime createdAt) {
@@ -64,7 +64,7 @@ public final class StockDtos {
     /** One SKU of a document: quantity before, change and quantity after. */
     public record DocumentLine(Integer movementId, Integer variantId, String sku, Long productId, String productCode,
                                String productName, String size, String color, int quantityBefore, int changeQty,
-                               int qtyAfter) {
+                               int qtyAfter, java.math.BigDecimal unitCost) {
     }
 
     public record DocumentDetail(DocumentSummary document, List<DocumentLine> lines) {
@@ -77,7 +77,7 @@ public final class StockDtos {
     @Data
     public static class DocumentRequest {
         @NotBlank(message = "Vui lòng chọn loại phiếu")
-        @Pattern(regexp = "^(import|adjust|dispose)$", message = "Loại phiếu phải là nhập kho, kiểm kê hoặc xuất huỷ")
+        @Pattern(regexp = "^(import|adjust|dispose)$", message = "Loại phiếu phải là nhập hàng, kiểm kê hoặc xuất huỷ")
         private String type;
 
         @Size(max = 150, message = "Nhà cung cấp tối đa 150 ký tự")
@@ -103,6 +103,11 @@ public final class StockDtos {
         @Min(value = 0, message = "Số lượng không được âm")
         @Max(value = 100000, message = "Số lượng tối đa 100.000")
         private Integer quantity;
+
+        /** import only (required): purchase price of one unit (giá nhập); the variant cost becomes the average. */
+        @DecimalMin(value = "0", inclusive = false, message = "Giá nhập phải lớn hơn 0")
+        @Digits(integer = 13, fraction = 2, message = "Giá nhập không hợp lệ")
+        private java.math.BigDecimal unitCost;
     }
 
     /** "Nhập hàng" of one SKU from the stock list (a one-line receipt). */
@@ -115,6 +120,11 @@ public final class StockDtos {
         @Min(value = 1, message = "Số lượng nhập phải lớn hơn 0")
         @Max(value = 100000, message = "Số lượng nhập tối đa 100.000")
         private Integer quantity;
+
+        @NotNull(message = "Vui lòng nhập giá nhập")
+        @DecimalMin(value = "0", inclusive = false, message = "Giá nhập phải lớn hơn 0")
+        @Digits(integer = 13, fraction = 2, message = "Giá nhập không hợp lệ")
+        private java.math.BigDecimal unitCost;
 
         @Size(max = 255, message = "Ghi chú tối đa 255 ký tự")
         private String reason;
