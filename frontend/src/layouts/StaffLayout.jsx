@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Heart, LogOut, Menu, ReceiptText, Settings, Store, Users, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Heart, History, LogOut, Menu, ReceiptText, Settings, Store, Users, X } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
 import useLogout from '../hooks/useLogout';
 import useStoreInfo from '../hooks/useStoreInfo';
@@ -17,11 +17,12 @@ const STAFF_MENU = [
   { name: 'Bán hàng tại quầy', path: '/staff/pos', icon: Store },
   { name: 'Quản lý hóa đơn', path: '/staff/invoices', icon: ReceiptText },
   { name: 'Quản lý khách hàng', path: '/staff/customers', icon: Users },
+  { name: 'Lịch sử ca', path: '/staff/shifts', icon: History },
 ];
 
 /**
  * Layout of the counter (/staff): collapsible sidebar with the 3 areas, header with the staff member, the shop name
- * (/store-info) and sign out. The shift is kept in the background (no cash count) and shared with the POS page. On phones the sidebar becomes a menu.
+ * (/store-info) and sign out. The open shift (opened and closed with a cash count at the counter) is shared with the POS page. On phones the sidebar becomes a menu.
  */
 const StaffLayout = () => {
   const { user, isAdmin } = useAuth();

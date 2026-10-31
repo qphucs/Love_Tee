@@ -6,6 +6,8 @@ import com.lovetee.common.util.SecurityUtils;
 import com.lovetee.pos.dto.PosDtos.*;
 import com.lovetee.common.exception.ResourceNotFoundException;
 import com.lovetee.pos.service.PosService;
+import com.lovetee.pos.service.PosReturnService;
+import com.lovetee.pos.dto.PosReturnDtos;
 import com.lovetee.pos.service.PosTransferService;
 import com.lovetee.pos.service.PosTransferSimulator;
 import com.lovetee.voucher.dto.response.AvailableVoucherResponse;
@@ -17,6 +19,9 @@ import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
 import java.net.URI;
+import java.time.LocalDate;
+import com.lovetee.v2.common.V2Page;
+import com.lovetee.v2.common.V2Paging;
 import java.util.List;
 import com.lovetee.common.apidoc.ApiDocGroups;
 import io.swagger.v3.oas.annotations.Operation;
@@ -33,6 +38,7 @@ public class PosV2Controller {
     private final PosService posService;
     private final VoucherService voucherService;
     private final PosTransferService posTransferService;
+    private final PosReturnService posReturnService;
     /** Absent in prod (@Profile("!prod")). */
     private final java.util.Optional<PosTransferSimulator> simulator;
     private final SecurityUtils securityUtils;
@@ -63,6 +69,40 @@ public class PosV2Controller {
     @PostMapping("/shifts/{shiftId}/actions/close")
     public ShiftView closeShift(@PathVariable Integer shiftId, @Valid @RequestBody CloseShiftRequest request) {
         return posService.closeShift(securityUtils.getCurrentUser(), shiftId, request);
+    }
+
+    /** Đổi / trả: the counter invoice of the code (typed or scanned from the receipt) and what can still come back. */
+    @Operation(summary = "Hoá đơn để đổi / trả",
+            description = "Theo mã hoá đơn: từng dòng đã bán, đã trả, còn trả được, giá trị 1 cái (đã trừ phần giảm giá); "
+                    + "returnable = false kèm reason khi không đổi / trả được (không phải hoá đơn quầy, đã huỷ / hoàn tiền, quá 7 ngày).")
+    @GetMapping("/returns/invoices/{invoiceCode}")
+    public PosReturnDtos.ReturnableInvoice returnableInvoice(@PathVariable String invoiceCode) {
+        return posReturnService.returnable(securityUtils.getCurrentUser(), invoiceCode);
+    }
+
+    /** A return (money back) or an exchange (new goods on a new invoice paid first by the goods given back). */
+    @Operation(summary = "Lập phiếu đổi / trả",
+            description = "201. { invoiceId, lines: [{ invoiceDetailId, quantity }], reason, refundMethod (cash | bank_transfer), "
+                    + "exchangeItems?: [{ variantId, quantity }], payments?: phần khách trả thêm khi đổi sang hàng đắt hơn }. "
+                    + "Hàng trả cộng lại tồn; tiền mặt hoàn trừ vào két của ca đang mở.",
+            responses = {@ApiResponse(responseCode = "201", description = "Đã tạo")})
+    @PostMapping("/returns")
+    public ResponseEntity<PosReturnDtos.ReturnResult> createReturn(@Valid @RequestBody PosReturnDtos.ReturnRequest request) {
+        return ResponseEntity.status(201).body(posReturnService.createReturn(securityUtils.getCurrentUser(), request));
+    }
+
+    /** "Lịch sử ca": the admin sees every seller (staffId filters one), a seller only their own shifts. */
+    @Operation(summary = "Lịch sử ca",
+            description = "Ca mở trong from..to (yyyy-MM-dd), mới nhất trước; tiền đầu ca, tiền mặt thu, phải có, đếm được, lệch, ghi chú. "
+                    + "Admin xem mọi thu ngân (staffId lọc một người), nhân viên chỉ xem ca của mình.")
+    @GetMapping("/shifts")
+    public V2Page<ShiftView> shiftHistory(@RequestParam(required = false) Integer staffId,
+                                          @RequestParam(required = false) LocalDate from,
+                                          @RequestParam(required = false) LocalDate to,
+                                          @RequestParam(defaultValue = "0") int page,
+                                          @RequestParam(defaultValue = "10") int size) {
+        V2Paging paging = V2Paging.of(page, size);
+        return V2Page.of(posService.shiftHistory(securityUtils.getCurrentUser(), staffId, from, to, paging.page(), paging.size()));
     }
 
     /** keyword: product name, SKU or barcode; products for sale with their stock and the quantity held for online orders. */

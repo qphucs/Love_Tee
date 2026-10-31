@@ -58,7 +58,8 @@ class InvoiceStatusServiceTest {
         walletPayments = new InvoiceWalletPayments(wallet.service, banks, customers, clock);
         service = new InvoiceStatusService(invoiceRepository, historyRepository,
                 new InvoiceStockService(stock.service), customers,
-                mock(NotificationService.class), voucherService, walletPayments, clock);
+                mock(NotificationService.class), voucherService, walletPayments,
+                mock(com.lovetee.pos.repository.PosReturnRepository.class), clock);
     }
 
     private InMemoryWallet wallet;

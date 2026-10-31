@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  AlertTriangle, ChevronDown, Maximize2, Minimize2, PackageX, Plus, Printer,
+  AlertTriangle, ChevronDown, LockKeyhole, Maximize2, RotateCcw, Minimize2, PackageX, Plus, Printer,
   ShoppingCart, Ticket,
   Trash2, UserPlus, UserRound, X,
 } from 'lucide-react';
@@ -21,6 +21,9 @@ import useReceiptPrinter, { PrintStatus } from '../../components/invoices/useRec
 import { CustomerFormModal } from '../../components/customers/CustomerBoard';
 import PosPaymentModal from '../../components/pos/PosPaymentModal';
 import CoupleInsight from '../../components/pos/CoupleInsight';
+import ReturnModal from '../../components/pos/ReturnModal';
+import { CloseShiftModal, OpenShiftForm, ShiftReportModal } from '../../components/pos/ShiftDialogs';
+import { formatDateTime } from '../../utils/formatDate';
 import { PAY_METHODS } from '../../components/pos/payMethods';
 import { posApi, staffCustomerApi } from '../../services/storeApi';
 import { assetUrl } from '../../services/apiClient';
@@ -32,25 +35,6 @@ const reservedText = (warning) => `${warning.sku} (${warning.size} / ${warning.c
 
 
 
-/**
- * Staff only sell: no cash count at the start or the end of a shift. When the seller has no open shift, one is
- * opened silently with 0 initial cash (the backend still needs a shift to attach the counter invoices to).
- */
-const AutoOpenShift = ({ onOpened, onRetry }) => {
-  const [error, setError] = useState('');
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let cancelled = false;
-    posApi.openShift(0)
-      .then((opened) => { if (!cancelled) onOpened(opened); })
-      .catch((err) => { if (!cancelled) setError(err.message); });
-    return () => { cancelled = true; };
-  }, [onOpened, attempt]);
-
-  if (error) return <ErrorState title="Không thể bán tại quầy" message={error} onRetry={() => { setError(''); setAttempt((n) => n + 1); onRetry(); }} />;
-  return <Loading text="Đang chuẩn bị quầy bán hàng..." />;
-};
 
 /**
  * Sale tabs ("Đơn 1 | Đơn 2 | +"): several customers served at once, each tab with its own cart, customer and voucher.
@@ -412,6 +396,34 @@ const StaffPos = () => {
     searchRef.current?.focus();
   };
 
+  // ---- đổi / trả: the return changes the stock and the drawer, so the products and the shift are read again
+  const [returning, setReturning] = useState(false);
+  const [exchangeReceipt, setExchangeReceipt] = useState(null); // new invoice of an exchange, for its receipt
+  const returnDone = ({ returned, exchangeInvoice }) => {
+    setReturning(false);
+    const refund = Number(returned.refundAmount);
+    toast.success(`${returned.returnCode}: nhận lại hàng ${formatCurrency(returned.returnedValue)}${refund > 0
+      ? `, hoàn khách ${formatCurrency(refund)} (${returned.refundMethod === 'cash' ? 'tiền mặt' : 'chuyển khoản'})` : ''}`);
+    if (exchangeInvoice) setExchangeReceipt(exchangeInvoice);
+    loadProducts();
+    refreshShift();
+  };
+
+  // ---- closing the shift: the figures are read again first (sales of other tabs, refunds), unpaid tabs block it
+  const [closingShift, setClosingShift] = useState(false);
+  const [closedShift, setClosedShift] = useState(null); // report of the shift just closed
+  const unpaidTabs = liveTabs.filter((tab) => tab.cart.length > 0).length;
+  const startClosingShift = async () => {
+    await refreshShift();
+    setClosingShift(true);
+  };
+  const shiftClosed = (closed) => {
+    setClosingShift(false);
+    setClosedShift(closed);
+    setShift(null);
+    toast.success(`Đã chốt ca #${closed.shiftId}`);
+  };
+
   /** confirmReserved: the seller confirmed selling goods held for pending online orders. */
   const pay = async (payments, confirmReserved = false) => {
     setPayBusy(true);
@@ -443,7 +455,15 @@ const StaffPos = () => {
 
   if (shift === undefined) return <Loading text="Đang kiểm tra ca làm việc..." />;
   if (shiftError && !shift) return <ErrorState title="Không thể bán tại quầy" message={shiftError} onRetry={refreshShift} />;
-  if (!shift) return <AutoOpenShift onOpened={setShift} onRetry={refreshShift} />;
+  // no open shift: the seller counts the drawer and opens one (the report of the shift just closed stays on screen)
+  if (!shift) {
+    return (
+      <>
+        <OpenShiftForm onOpened={(opened) => { setShift(opened); toast.success(`Đã mở ca #${opened.shiftId}`); }} />
+        {closedShift && <ShiftReportModal shift={closedShift} onClose={() => setClosedShift(null)} />}
+      </>
+    );
+  }
 
   const rejected = quote?.rejectedVouchers || [];
   const reservedWarnings = quote?.reservedWarnings || [];
@@ -463,6 +483,15 @@ const StaffPos = () => {
               className="shrink-0 px-3 rounded-xl border border-gray-200 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 inline-flex items-center gap-1.5">
               {fullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
               <span className="hidden sm:inline">{fullscreen ? 'Thu nhỏ' : 'Phóng to'}</span>
+            </button>
+            <button type="button" onClick={() => setReturning(true)} title="Khách mang hàng đã mua tới đổi size / màu hoặc trả lại"
+              className="shrink-0 px-3 rounded-xl border border-gray-200 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 inline-flex items-center gap-1.5">
+              <RotateCcw className="w-4 h-4" /> <span className="hidden sm:inline">Đổi / trả</span>
+            </button>
+            <button type="button" onClick={startClosingShift}
+              title={`Ca #${shift.shiftId} mở lúc ${formatDateTime(shift.openedAt, { seconds: false })} · ${shift.invoiceCount} hoá đơn · tiền mặt phải có ${formatCurrency(shift.expectedCash)}`}
+              className="shrink-0 px-3 rounded-xl border border-gray-200 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 inline-flex items-center gap-1.5">
+              <LockKeyhole className="w-4 h-4" /> <span className="hidden sm:inline">Chốt ca</span>
             </button>
           </div>
           {productsLoading && !products.length ? <Loading text="Đang tải sản phẩm..." /> : products.length === 0 ? (
@@ -764,6 +793,20 @@ const StaffPos = () => {
           </div>
         )}
       </Modal>
+
+      {returning && <ReturnModal onClose={() => setReturning(false)} onDone={returnDone} />}
+      <Modal open={Boolean(exchangeReceipt)} size="sm" title="Đổi hàng xong" onClose={() => setExchangeReceipt(null)}
+        footer={(
+          <>
+            <button type="button" onClick={() => printReceipt(exchangeReceipt)} className="px-4 py-2 rounded-xl border border-gray-200 text-sm inline-flex items-center gap-2">
+              <Printer className="w-4 h-4" /> In hoá đơn đổi
+            </button>
+            <button type="button" onClick={() => setExchangeReceipt(null)} className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-semibold">Xong</button>
+          </>
+        )}>
+        {exchangeReceipt && <Receipt detail={exchangeReceipt} />}
+      </Modal>
+      {closingShift && <CloseShiftModal shift={shift} unpaidTabs={unpaidTabs} onClose={() => setClosingShift(false)} onClosed={shiftClosed} />}
 
       <PosPaymentModal open={paying} reservedText={reservedText} total={total} method={payMethod} busy={payBusy} error={payError} onClose={() => setPaying(false)} onPay={pay}
         reservedWarnings={reservedWarnings} />

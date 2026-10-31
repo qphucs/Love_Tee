@@ -275,7 +275,8 @@ public class InventoryService {
         boolean hasSale = false;
         for (StockMovement movement : movements) {
             StockMovementType type = StockMovementType.fromCode(movement.getType()).orElse(null);
-            if (type == null || (!type.isSale() && type != StockMovementType.CANCEL_RESTORE)) {
+            // goods already given back at the counter (pos_return) are not outstanding any more
+            if (type == null || (!type.isSale() && type != StockMovementType.CANCEL_RESTORE && type != StockMovementType.POS_RETURN)) {
                 continue;
             }
             hasSale |= type.isSale();

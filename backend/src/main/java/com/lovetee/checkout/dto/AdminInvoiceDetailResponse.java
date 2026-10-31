@@ -29,6 +29,14 @@ public class AdminInvoiceDetailResponse {
     private List<StatusOption> allowedNextStatuses;
     /** Carriers to pick from when the order moves to shipping (the tracking code is generated). */
     private List<ShippingCarrierOption> shippingCarriers;
+    /** Wish printed on the receipt when the customer is in a couple ("Chúc Thư & Huy sắp tròn 3 năm yêu!"); else null. */
+    private String loveNote;
+    /** Returns / exchanges made at the counter on this invoice (pos_returns), oldest first. */
+    private List<ReturnSummary> returns;
+
+    public record ReturnSummary(String returnCode, java.time.LocalDateTime createdAt, BigDecimal returnedValue,
+                                BigDecimal refundAmount, String refundMethod, Integer exchangeInvoiceId, String reason) {
+    }
 
     public record Customer(Long customerId, String customerCode, String fullName, String phone, String email) {
     }

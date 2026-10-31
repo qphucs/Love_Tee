@@ -9,6 +9,7 @@ sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -b -i database/migrations
 sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -b -i database/migrations/012_pos_transfer.sql
 sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -b -i database/migrations/013_cost_price.sql
 sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -b -i database/migrations/014_couple_greetings.sql
+sqlcmd -S localhost -U sa -P <password> -C -f 65001 -I -b -i database/migrations/015_pos_returns.sql
 ```
 Migration nào đã chạy rồi thì chạy lại cũng không sao (an toàn khi chạy nhiều lần).
 Muốn có QR chuyển khoản ở quầy: Admin → Cài đặt → Cửa hàng, khai báo ngân hàng và số tài khoản nhận tiền.
@@ -55,6 +56,11 @@ Mục tiêu: nhân viên biết khách **đang yêu ai, yêu bao lâu, sắp t�
 - **Chi tiết cặp đôi (admin)**: phần "Thấu hiểu cặp đôi" gồm mốc sắp tới, chi tiêu của hai người từ khi yêu, size từng người, và **dòng thời gian** (ghép đôi → các mốc đạt được → các đơn đã mua).
 - **Lịch kỷ niệm** (Love Milestone → tab Lịch kỷ niệm): các cặp sắp tới mốc trong 7 / 30 / 90 ngày. Nút **Gửi lời chúc** có lời chúc soạn sẵn (sửa được), có thể **tặng kèm voucher** dùng chung cho cặp. Cả hai khách nhận thông báo. **Mỗi mốc chỉ gửi một lần** để không làm phiền khách. Lịch sử lưu ở bảng `couple_greetings` (migration 014).
 - Nguyên tắc: shop **không tự ghép đôi** hai khách, vì cặp đôi dùng chung điểm và voucher nên hai người phải tự đồng ý trên web.
+
+## 5b. Bán tại quầy (bổ sung)
+- **Mở ca / chốt ca**: mở ca phải đếm tiền đầu ca. Chốt ca đếm két theo mệnh giá, hệ thống so với tiền phải có = đầu ca + tiền mặt thu − tiền mặt hoàn khách; lệch thì bắt ghi lý do. In phiếu chốt ca. Trang **Lịch sử ca** (nhân viên xem ca mình, admin xem tất cả, ca lệch tô đỏ). Còn đơn chưa thanh toán ở các tab thì không cho chốt ca.
+- **Đổi / trả tại quầy** (migration 015): hoá đơn tại quầy đã hoàn thành, trong 7 ngày. Trả từng món / số lượng; tiền hoàn = giá đã trừ phần giảm giá; hàng trả cộng lại tồn; tiền mặt hoàn trừ vào két ca đang mở. Đổi size / màu: tạo hoá đơn mới trả trước bằng hàng khách trả, khách bù thêm hoặc shop hoàn phần chênh. Hoá đơn đã có phiếu trả thì không hoàn cả hoá đơn nữa.
+- **Hoá đơn in có lời chúc cặp đôi**: "Chúc Thư & Huy sắp tròn 3 năm yêu! Còn 5 ngày nữa." (mốc trong 30 ngày) hoặc "Cảm ơn … ngày bên nhau".
 
 ## 6. Kiểm thử
 - Test mới: doanh thu theo kỳ, xuất Excel, hoàn tiền trả hàng về tồn, QR chuyển khoản, giá vốn bình quân và chặn bán dưới giá vốn, phiếu nhập bắt buộc giá nhập, mốc tiếp theo của cặp đôi (3 trường hợp).

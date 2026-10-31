@@ -50,6 +50,7 @@ public class InvoiceStatusService {
     private final NotificationService notificationService;
     private final VoucherService voucherService;
     private final InvoiceWalletPayments walletPayments;
+    private final com.lovetee.pos.repository.PosReturnRepository returnRepository;
     private final Clock clock;
 
     /**
@@ -132,6 +133,10 @@ public class InvoiceStatusService {
         }
         if (target == InvoiceStatus.REFUNDED && isBlank(note)) {
             throw new BadRequestException("Vui lòng nhập lý do hoàn tiền");
+        }
+        // goods already given back at the counter were refunded there: refunding the whole invoice would pay them twice
+        if (target == InvoiceStatus.REFUNDED && returnRepository.existsByInvoiceId(invoice.getInvoiceId().intValue())) {
+            throw new ConflictException("Hoá đơn đã có phiếu đổi / trả tại quầy: trả tiếp các món còn lại ở màn Đổi / trả, không hoàn cả hoá đơn");
         }
 
         if (InvoiceStatusPolicy.deductsStock(current, target)) {
