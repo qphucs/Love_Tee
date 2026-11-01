@@ -232,7 +232,7 @@ const StaffPos = () => {
       addVariant(variant, product?.productName || variant.sku);
       setKeyword('');
     } catch (err) {
-      // not a barcode / SKU: the list below already shows the products matching the text
+      // not a SKU: the list below already shows the products matching the text
       if (err.status !== 404) toast.error(err.message);
     }
   };
@@ -478,7 +478,7 @@ const StaffPos = () => {
             <SearchBox ref={searchRef} value={keyword} autoFocus onChange={setKeyword} onSubmit={scan}
               onClear={() => setKeyword('')} pending={productsLoading || keyword.trim() !== searchedKeyword}
               onCompositionStart={() => setComposing(true)} onCompositionEnd={(event) => { setComposing(false); setKeyword(event.currentTarget.value); }}
-              placeholder="Tìm theo tên, SKU, mã vạch… (quét mã rồi Enter)" ariaLabel="Tìm sản phẩm hoặc quét mã" className="flex-1 min-w-0" />
+              placeholder="Tìm theo tên, ID, SKU… (quét SKU rồi Enter)" ariaLabel="Tìm sản phẩm hoặc quét mã" className="flex-1 min-w-0" />
             <button type="button" onClick={toggleFullscreen} title={fullscreen ? 'Thu nhỏ (Esc)' : 'Phóng to toàn màn hình'}
               className="shrink-0 px-3 rounded-xl border border-gray-200 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 inline-flex items-center gap-1.5">
               {fullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
@@ -648,7 +648,7 @@ const StaffPos = () => {
                 </button>
               )}
             </div>
-            {cart.length === 0 ? <p className="text-sm text-gray-500 py-6 text-center">Chọn sản phẩm hoặc quét mã vạch để thêm.</p> : (
+            {cart.length === 0 ? <p className="text-sm text-gray-500 py-6 text-center">Chọn sản phẩm hoặc quét SKU để thêm.</p> : (
               <ul className="divide-y divide-gray-100 max-h-72 overflow-y-auto lg:max-h-none lg:overflow-visible">
                 {cart.map((item) => {
                   const line = quote?.lines.find((quoted) => quoted.variantId === item.variantId);

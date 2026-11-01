@@ -6,7 +6,7 @@ Database: SQL Server, `CouplesClothingDB_Reviewed`.
 
 | Situation | Run |
 |---|---|
-| **New installation** (empty server) | `database/LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql` only. It already contains every change below (structure v12). |
+| **New installation** (empty server) | `database/LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql` only. It already contains every change below (structure v18). |
 | **Existing database** created with an older version of the schema | The migrations below, in order, that have not been applied yet. |
 
 Every migration is **idempotent**: running it again on a database that already has the change does nothing harmful.
@@ -32,6 +32,7 @@ Always **back up the database** before running a migration on real data.
 | `015_pos_returns.sql` | Returns and exchanges at the counter. `pos_returns` (TH000001: invoice, shift, staff, `returned_value`, `refund_amount` + `refund_method` cash / bank_transfer, `exchange_invoice_id`, reason) + `pos_return_lines`; stock movement type `pos_return`, payment method `exchange`. Within 7 days of a counter sale. Stops without changing anything when the database is not v14. |
 | `016_stock_export.sql` | "Phiếu xuất hàng" of Quản lý xuất nhập tồn (renumbered from 011). `stock_documents.document_type` + `export` (`CK_stock_documents_type`), `stock_movements.type` + `export` (`CK_stock_movements_type`), and `document_code` (computed, dropped and created again) gets the prefix `PX` next to PN / PK / PH; the codes of the existing documents do not change. No table is added: the report reads the stock ledger. Stops without changing anything when the database is not v10. |
 | `017_payment_hold_and_stock_guard.sql` | Payment hold of online orders (renumbered from 012). `invoices.payment_expires_at` (+ `IX_invoices_payment_expiry`): until when an order waiting for a bank transfer keeps its goods; orders waiting today get 2 hours. `UX_stock_movements_once`: one `online_sale` / `pos_sale` / `cancel_restore` movement per invoice and SKU. Stops without changing anything when the database is not v11 or the ledger already holds a duplicate (query 5 of `checks/stock_invariant.sql` lists them). |
+| `018_product_name_unique.sql` | Unique product names. `dbo.fn_product_name_key` (no spaces around, single spaces inside, lower case), `products.product_name_key` (computed PERSISTED) and `UX_products_name_key`; discontinued products count. `product_variants.barcode` stays but is no longer used. Stops without adding the column when two products already share a name (the message lists them) or when the database is not v17. |
 | `005_admin_crud.sql` | Admin CRUD, soft delete only. Generated codes as PERSISTED computed columns: `categories.category_code` (DM0001), `products.product_code` (SP000001), `stock_documents.document_code` (PN / PK / PH + 6 digits); `categories.image_url` / `created_at` / `updated_at`; `stores.created_at` / `updated_at` and `UX_stores_active_warehouse` (at most one active warehouse); table `stock_documents` (stock receipts, stocktakes, disposals) and `stock_movements.document_id`; stock movement types `dispose` and `discontinue`; `milestones.milestone_code` (CM001). |
 
 ### Notes on 002

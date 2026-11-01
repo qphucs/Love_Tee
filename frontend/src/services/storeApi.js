@@ -34,7 +34,7 @@ export const posApi = {
   createReturn: (payload) => apiV2.post('/pos/returns', payload),
   /** Products with variants: stock on hand and reserved (held for pending online orders). */
   getProducts: async (keyword, options) => (await apiV2.get('/pos/products', { params: { keyword }, ...options })) || [],
-  /** Exact SKU or barcode (scanner + Enter); 404 when unknown. */
+  /** Exact SKU (scanner + Enter); 404 when unknown. */
   lookup: (code, options) => apiV2.get(`/pos/variants/by-code/${encodeURIComponent(code)}`, options),
   /** order: { customerId, items: [{ variantId, quantity }], voucherCodes } → prices computed by the backend */
   quote: (order) => apiV2.post('/pos/quote', order),

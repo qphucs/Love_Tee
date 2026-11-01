@@ -98,7 +98,7 @@ public class StockReportQuery {
         // by default only the SKUs that matter in the period: some stock before, a movement, or some stock at the end
         where.append("  AND (:includeEmpty = 1 OR COALESCE(a.opening, 0) <> 0 OR COALESCE(a.moves, 0) > 0 OR COALESCE(a.closing, 0) <> 0)\n");
         if (criteria.keyword() != null && !criteria.keyword().isBlank()) {
-            where.append("  AND ").append(KeywordSearch.sqlAnyContains("keyword", "p.product_code", "v.sku", "p.product_name", "v.barcode"))
+            where.append("  AND ").append(KeywordSearch.sqlAnyContains("keyword", "p.product_code", "v.sku", "p.product_name"))
                     .append('\n');
         }
         if (criteria.categoryIds() != null) {

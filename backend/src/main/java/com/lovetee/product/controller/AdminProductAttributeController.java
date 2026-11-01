@@ -72,8 +72,8 @@ public class AdminProductAttributeController {
         return new ApiResponse<>(true, "Đã thêm màu " + color.name(), color);
     }
 
-    @Operation(summary = "Sửa mã màu và thứ tự hiển thị của màu",
-            description = "Tên màu không đổi được vì đã nằm trong SKU của các biến thể.")
+    @Operation(summary = "Sửa tên, mã màu và thứ tự hiển thị của màu",
+            description = "name bỏ trống = giữ tên cũ; trùng màu khác (không phân biệt hoa thường) → 409. Đổi tên chỉ đổi chữ hiển thị: SKU của biến thể đã có giữ nguyên, hoá đơn cũ giữ tên cũ, biến thể tạo sau dùng tên mới.")
     @PutMapping("/product-colors/{colorId}")
     public ApiResponse<ColorResponse> updateColor(@PathVariable Integer colorId, @Valid @RequestBody ColorUpdateRequest request) {
         return new ApiResponse<>(true, "Đã cập nhật màu", attributeService.updateColor(colorId, request));

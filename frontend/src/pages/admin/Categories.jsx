@@ -16,6 +16,7 @@ import useConfirm from '../../hooks/useConfirm';
 import useToast from '../../hooks/useToast';
 import useUnsavedChanges, { isDirty } from '../../hooks/useUnsavedChanges';
 import SearchBox from '../../components/shared/SearchBox';
+import IdField from '../../components/admin/IdField';
 import Highlight from '../../components/shared/Highlight';
 import NoResults from '../../components/shared/NoResults';
 import { slugify } from '../../utils/searchText';
@@ -54,7 +55,7 @@ const CategoryProducts = ({ categoryId }) => {
     <div className="border border-gray-100 rounded-xl overflow-hidden">
       <table className="w-full text-sm">
         <thead className="bg-gray-50 text-gray-500 text-left">
-          <tr><th className="px-3 py-2 font-medium">Mã</th><th className="px-3 py-2 font-medium">Sản phẩm</th><th className="px-3 py-2 font-medium text-right">Giá</th><th className="px-3 py-2 font-medium text-right">Tồn</th></tr>
+          <tr><th className="px-3 py-2 font-medium">ID</th><th className="px-3 py-2 font-medium">Sản phẩm</th><th className="px-3 py-2 font-medium text-right">Giá</th><th className="px-3 py-2 font-medium text-right">Tồn</th></tr>
         </thead>
         <tbody className="divide-y divide-gray-50">
           {result.items.map((product) => (
@@ -237,8 +238,8 @@ const Categories = () => {
             <table className="w-full text-left text-sm whitespace-nowrap">
               <thead className="bg-gray-50 text-gray-500">
                 <tr>
+                  <SortHeader field="code" label="ID" sort={params.sort} onSort={(sort) => setParams({ sort })} />
                   <th className="px-4 py-3 font-medium">Ảnh</th>
-                  <SortHeader field="code" label="Mã" sort={params.sort} onSort={(sort) => setParams({ sort })} />
                   <SortHeader field="name" label="Tên danh mục" sort={params.sort} onSort={(sort) => setParams({ sort })} />
                   <th className="px-4 py-3 font-medium text-right">SP đang bán</th>
                   <th className="px-4 py-3 font-medium">Trạng thái</th>
@@ -249,8 +250,8 @@ const Categories = () => {
               <tbody className="divide-y divide-gray-100">
                 {items.map((category) => (
                   <tr key={category.categoryId} className={`hover:bg-gray-50`}>
-                    <td className="px-4 py-3"><Thumb url={category.imageUrl} name={category.categoryName} /></td>
                     <td className="px-4 py-3 font-mono text-xs text-gray-700"><Highlight text={category.categoryCode} keyword={keyword} /></td>
+                    <td className="px-4 py-3"><Thumb url={category.imageUrl} name={category.categoryName} /></td>
                     <td className="px-4 py-3">
                       <div className="flex items-start gap-1.5">
                         <div>
@@ -298,10 +299,7 @@ const Categories = () => {
         {editing && (
           <form id="category-form" onSubmit={save} noValidate className="space-y-4 text-sm">
             {formErrors.form && <p className="text-red-600 bg-red-50 rounded-lg p-2">{formErrors.form}</p>}
-            <div>
-              <span className="block font-medium text-gray-700 mb-1">Mã danh mục</span>
-              <p className="font-mono text-gray-900">{editing.category?.categoryCode || 'Tự sinh khi lưu (DM0001, DM0002...)'}</p>
-            </div>
+            <IdField value={editing.category?.categoryCode ?? null} />
             <label className="block">
               <span className="font-medium text-gray-700">Tên danh mục *</span>
               <input value={editing.form.categoryName} maxLength={100} onChange={(event) => updateForm('categoryName', event.target.value)} className={`${inputClass} mt-1`} />

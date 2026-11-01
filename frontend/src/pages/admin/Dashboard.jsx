@@ -393,7 +393,7 @@ const Dashboard = () => {
           <table className="w-full text-left text-sm min-w-[640px]">
             <thead className="bg-gray-50 text-gray-500">
               <tr>
-                <th className="px-6 py-3 font-medium">Mã đơn</th>
+                <th className="px-6 py-3 font-medium">ID</th>
                 <th className="px-6 py-3 font-medium">Khách hàng</th>
                 <th className="px-6 py-3 font-medium">Ngày đặt</th>
                 <th className="px-6 py-3 font-medium text-right">Tổng tiền</th>

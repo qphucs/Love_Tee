@@ -27,8 +27,9 @@ import java.util.regex.Pattern;
 
 /**
  * The sizes and colours the admin can choose for a product ("Size & màu sắc"). Never deleted: turning one off hides it
- * from the product form while the variants that already use it keep it. A name never changes after it was created (it is
- * in the SKU of the variants); a size has only a position, a colour also its colour code.
+ * from the product form while the variants that already use it keep it. The name of a size never changes (it is in the
+ * SKU of the variants and means what it says). The name of a colour can: the variants store the colour as text and show
+ * the new name in the same transaction, their SKU stays. Invoices keep the name of the day (snapshot).
  */
 @Service
 @RequiredArgsConstructor
@@ -97,9 +98,7 @@ public class ProductAttributeService {
 
     public ColorResponse createColor(ColorCreateRequest request) {
         String name = request.name().trim();
-        if (!COLOR_NAME.matcher(name).matches()) {
-            throw new BadRequestException("Tên màu chỉ gồm chữ, số, khoảng trắng, dấu ' và - (tối đa 50 ký tự)");
-        }
+        refuseBadColorName(name);
         if (colorRepository.existsByColorNameIgnoreCase(name)) {
             throw new ConflictException("Màu \"" + name + "\" đã có trong danh sách");
         }
@@ -114,7 +113,11 @@ public class ProductAttributeService {
 
     public ColorResponse updateColor(Integer colorId, ColorUpdateRequest request) {
         ProductColor color = findColor(colorId);
-        color.setHexCode(normalizedHex(request.hexCode()));
+        String hexCode = normalizedHex(request.hexCode());
+        if (request.name() != null && !request.name().isBlank()) {
+            rename(color, request.name().trim());
+        }
+        color.setHexCode(hexCode);
         if (request.displayOrder() != null) {
             color.setDisplayOrder(request.displayOrder());
         }
@@ -143,6 +146,27 @@ public class ProductAttributeService {
 
     private ProductColor findColor(Integer colorId) {
         return colorRepository.findById(colorId).orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy màu"));
+    }
+
+    private void rename(ProductColor color, String name) {
+        String current = color.getColorName();
+        if (name.equals(current)) {
+            return;
+        }
+        refuseBadColorName(name);
+        // only the case changes: still the same colour; otherwise neither a colour nor a variant may have the name already
+        if (!name.equalsIgnoreCase(current)
+                && (colorRepository.existsByColorNameIgnoreCase(name) || variantRepository.existsByColorIgnoreCase(name))) {
+            throw new ConflictException("Màu \"" + name + "\" đã có trong danh sách");
+        }
+        variantRepository.renameColor(current, name);
+        color.setColorName(name);
+    }
+
+    private static void refuseBadColorName(String name) {
+        if (!COLOR_NAME.matcher(name).matches()) {
+            throw new BadRequestException("Tên màu chỉ gồm chữ, số, khoảng trắng, dấu ' và - (tối đa 50 ký tự)");
+        }
     }
 
     private static String normalizedHex(String hexCode) {

@@ -2,7 +2,9 @@ package com.lovetee.product.repository;
 
 import com.lovetee.product.entity.ProductVariant;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -14,9 +16,15 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
 
     boolean existsBySkuAndVariantIdNot(String sku, Long variantId);
 
-    boolean existsByBarcode(String barcode);
+    boolean existsByColorIgnoreCase(String color);
 
-    boolean existsByBarcodeAndVariantIdNot(String barcode, Long variantId);
+    /** A renamed colour: the variants keep their SKU and show the new name (they store the colour as text). */
+    @Modifying
+    @Query(value = """
+            UPDATE product_variants SET color = :to
+            WHERE LOWER(LTRIM(RTRIM(color))) = LOWER(LTRIM(RTRIM(:from)))
+            """, nativeQuery = true)
+    int renameColor(@Param("from") String from, @Param("to") String to);
 
     /** (size text in lower case, number of active variants of products on sale that use it). */
     @Query(value = """

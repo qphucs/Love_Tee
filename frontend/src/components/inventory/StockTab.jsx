@@ -68,7 +68,7 @@ const StockTab = ({ isAdmin, reloadKey, onNewDocument, onHistory }) => {
           <option value="">Tất cả danh mục</option>
           {toCategoryTree(categories).map((category) => <option key={category.categoryId} value={category.categoryId}>{categoryOptionLabel(category)}</option>)}
         </select>
-        <SearchBox {...stockList.search} className="flex-1" placeholder="Tìm theo mã SP, SKU, tên, mã vạch…" ariaLabel="Tìm sản phẩm" />
+        <SearchBox {...stockList.search} className="flex-1" placeholder="Tìm theo tên, ID, SKU…" ariaLabel="Tìm sản phẩm" />
       </div>
 
       <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
@@ -81,8 +81,8 @@ const StockTab = ({ isAdmin, reloadKey, onNewDocument, onHistory }) => {
             <table className="w-full text-sm min-w-[1000px]">
               <thead className="bg-gray-50 text-gray-500 text-left">
                 <tr>
-                  <SortHeader field="code" label="Mã SP" sort={params.sort} onSort={onSort} />
-                  <SortHeader field="sku" label="SKU" sort={params.sort} onSort={onSort} />
+                  <SortHeader field="sku" label="ID" sort={params.sort} onSort={onSort} />
+                  <SortHeader field="code" label="ID sản phẩm" sort={params.sort} onSort={onSort} />
                   <SortHeader field="name" label="Tên sản phẩm" sort={params.sort} onSort={onSort} />
                   <th className="px-4 py-3 font-medium">Size</th>
                   <th className="px-4 py-3 font-medium">Màu</th>
@@ -94,8 +94,8 @@ const StockTab = ({ isAdmin, reloadKey, onNewDocument, onHistory }) => {
               <tbody className="divide-y divide-gray-50">
                 {rows.map((row) => (
                   <tr key={row.variantId} className={row.active ? '' : 'opacity-60'}>
+                    <td className="px-4 py-3 font-mono text-xs"><Highlight text={row.sku} keyword={keyword} /></td>
                     <td className="px-4 py-3 font-mono text-xs"><Highlight text={row.productCode} keyword={keyword} /></td>
-                    <td className="px-4 py-3 font-mono text-xs"><Highlight text={row.sku} keyword={keyword} />{row.barcode && <p className="text-gray-400"><Highlight text={row.barcode} keyword={keyword} /></p>}</td>
                     <td className="px-4 py-3">
                       <p className="font-medium text-gray-900"><Highlight text={row.productName} keyword={keyword} /></p>
                       {!row.active && <p className="text-[11px] text-gray-500">Ngừng kinh doanh</p>}

@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Plus, Edit, Power, Palette, Ruler, Loader2 } from 'lucide-react';
+import { Plus, Edit, Power, Palette, Ruler, Loader2, AlertCircle } from 'lucide-react';
 import { adminAttributeApi } from '../../services/adminApi';
 import StatusBadge from '../../components/admin/StatusBadge';
+import IdField from '../../components/admin/IdField';
 import Modal from '../../components/ui/Modal';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
@@ -24,8 +25,8 @@ const DEFAULT_HEX = '#E11D48';
 
 /**
  * "Size & màu sắc" of Quản lý sản phẩm: the lists the product form chooses from. Entries are never deleted, only turned
- * off (hidden from the form; variants that use them keep them); a name cannot change because it is in the SKU of the
- * variants, a colour keeps its code (the swatch the shop shows) and a position that can be edited.
+ * off (hidden from the form; variants that use them keep them). The name of a colour can change: only the text shown, the
+ * SKUs of the variants stay. The name of a size cannot. A colour also has its code (the swatch the shop shows).
  */
 const ProductAttributes = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -66,11 +67,11 @@ const ProductAttributes = () => {
     const { entry, form } = editing;
     const name = form.name.trim();
     const order = form.displayOrder.trim() === '' ? null : Number(form.displayOrder);
-    if (!entry) {
+    if (!entry || isColors) {
       if (!name) return setFormError(`Vui lòng nhập tên ${noun}.`);
       if (!isColors && !SIZE_NAME.test(name)) return setFormError('Size chỉ gồm chữ, số, khoảng trắng và . / + - (tối đa 10 ký tự).');
       if (isColors && name.length > 50) return setFormError('Tên màu tối đa 50 ký tự.');
-      if (rows.some((row) => nameOf(row).toLowerCase() === name.toLowerCase())) return setFormError(`${isColors ? 'Màu' : 'Size'} "${name}" đã có trong danh sách.`);
+      if (rows.some((row) => row !== entry && nameOf(row).toLowerCase() === name.toLowerCase())) return setFormError(`${isColors ? 'Màu' : 'Size'} "${name}" đã có trong danh sách.`);
     }
     if (isColors && !HEX.test(form.hexCode)) return setFormError('Mã màu phải có dạng #RRGGBB, ví dụ #E11D48.');
     if (order !== null && (!Number.isInteger(order) || order < 0)) return setFormError('Thứ tự phải là số nguyên không âm.');
@@ -79,14 +80,14 @@ const ProductAttributes = () => {
     try {
       if (isColors) {
         const hexCode = form.hexCode.toUpperCase();
-        if (entry) await adminAttributeApi.updateColor(entry.colorId, { hexCode, displayOrder: order });
+        if (entry) await adminAttributeApi.updateColor(entry.colorId, { name, hexCode, displayOrder: order });
         else await adminAttributeApi.createColor({ name, hexCode, displayOrder: order });
       } else if (entry) {
         await adminAttributeApi.updateSize(entry.sizeId, { displayOrder: order });
       } else {
         await adminAttributeApi.createSize({ name, displayOrder: order });
       }
-      toast.success(entry ? `Đã cập nhật ${noun} ${entry.name}` : `Đã thêm ${noun} ${name}`);
+      toast.success(entry ? `Đã cập nhật ${noun} ${name}` : `Đã thêm ${noun} ${name}`);
       setEditing(null);
       reload();
     } catch (err) {
@@ -126,7 +127,7 @@ const ProductAttributes = () => {
         <div>
           <h2 className="text-xl font-bold text-gray-900">Size & màu sắc</h2>
           <p className="text-sm text-gray-500">
-            Các size và màu bạn chọn khi tạo sản phẩm hoặc thêm biến thể. Không xoá, chỉ tắt; tên không đổi được vì đã nằm trong SKU.
+            Các size và màu bạn chọn khi tạo sản phẩm hoặc thêm biến thể. Không xoá, chỉ tắt. Đổi tên màu không làm đổi ID (SKU) của biến thể; tên size không đổi được.
           </p>
         </div>
         <button type="button" onClick={() => openForm(null)}
@@ -160,6 +161,7 @@ const ProductAttributes = () => {
             <table className="w-full text-left text-sm whitespace-nowrap">
               <thead className="bg-gray-50 text-gray-500">
                 <tr>
+                  <th className="px-4 py-3 font-medium">ID</th>
                   <th className="px-4 py-3 font-medium">{isColors ? 'Màu' : 'Size'}</th>
                   {isColors && <th className="px-4 py-3 font-medium">Mã màu</th>}
                   <th className="px-4 py-3 font-medium text-right">Thứ tự</th>
@@ -171,6 +173,7 @@ const ProductAttributes = () => {
               <tbody className="divide-y divide-gray-100">
                 {pageItems.map((entry) => (
                   <tr key={idOf(entry)} className={`hover:bg-gray-50 ${entry.isActive ? '' : 'bg-gray-50/60 text-gray-500'}`}>
+                    <td className="px-4 py-3 font-mono text-xs text-gray-600">{idOf(entry)}</td>
                     <td className="px-4 py-3 font-medium text-gray-900">
                       <span className="inline-flex items-center gap-3">
                         {isColors && (
@@ -186,7 +189,7 @@ const ProductAttributes = () => {
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-1 text-gray-400">
                         <button type="button" onClick={() => openForm(entry)} className="p-1.5 hover:text-primary-600"
-                          title={isColors ? 'Sửa mã màu và thứ tự' : 'Sửa thứ tự'} aria-label={`Sửa ${noun} ${entry.name}`}><Edit className="w-4 h-4" /></button>
+                          title={isColors ? 'Sửa tên, mã màu và thứ tự' : 'Sửa thứ tự'} aria-label={`Sửa ${noun} ${entry.name}`}><Edit className="w-4 h-4" /></button>
                         <button type="button" onClick={() => toggle(entry)}
                           className={`p-1.5 ${entry.isActive ? 'hover:text-red-600' : 'hover:text-green-600'}`}
                           title={entry.isActive ? `Tắt ${noun}` : `Bật ${noun}`}
@@ -215,15 +218,22 @@ const ProductAttributes = () => {
         {editing && (
           <form id="attribute-form" onSubmit={save} noValidate className="space-y-4 text-sm">
             {formError && <p role="alert" className="text-red-600 bg-red-50 rounded-lg p-2">{formError}</p>}
+            <IdField value={editing.entry ? idOf(editing.entry) : null} />
             <label className="block">
-              <span className="font-medium text-gray-700">{isColors ? 'Tên màu' : 'Tên size'} {!editing.entry && '*'}</span>
-              <input value={editing.form.name} maxLength={isColors ? 50 : 10} disabled={Boolean(editing.entry)} autoFocus={!editing.entry}
+              <span className="font-medium text-gray-700">{isColors ? 'Tên màu' : 'Tên size'} {(!editing.entry || isColors) && '*'}</span>
+              <input value={editing.form.name} maxLength={isColors ? 50 : 10} disabled={Boolean(editing.entry) && !isColors} autoFocus={!editing.entry || isColors}
                 onChange={(event) => updateForm('name', event.target.value)}
                 className={`${inputClass} mt-1 disabled:opacity-60`} placeholder={isColors ? 'VD: Xanh rêu' : 'VD: 3XL'} />
-              {editing.entry
-                ? <span className="text-xs text-gray-400">Tên không đổi được vì đã nằm trong SKU của các biến thể.</span>
-                : <span className="text-xs text-gray-400">{isColors ? 'Tối đa 50 ký tự.' : 'Tối đa 10 ký tự: chữ, số, khoảng trắng và . / + -'}</span>}
+              {editing.entry && !isColors
+                ? <span className="text-xs text-gray-500">Tên size không đổi được vì đã nằm trong ID (SKU) của các biến thể.</span>
+                : <span className="text-xs text-gray-500">{editing.entry ? `Tên cũ: "${editing.entry.name}". Không được trùng tên màu khác.` : isColors ? 'Tối đa 50 ký tự.' : 'Tối đa 10 ký tự: chữ, số, khoảng trắng và . / + -'}</span>}
             </label>
+            {editing.entry && isColors && editing.form.name.trim() !== editing.entry.name && (
+              <p className="flex gap-2 rounded-lg bg-amber-50 text-amber-800 p-3 text-xs">
+                <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Đổi tên chỉ đổi chữ hiển thị. {editing.entry.variantCount} biến thể đang dùng màu này giữ nguyên ID; biến thể tạo mới sẽ dùng tên mới.</span>
+              </p>
+            )}
             {isColors && (
               <div>
                 <span className="font-medium text-gray-700">Mã màu *</span>

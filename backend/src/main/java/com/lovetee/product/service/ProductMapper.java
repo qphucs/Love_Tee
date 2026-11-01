@@ -139,7 +139,6 @@ public class ProductMapper {
         return ProductVariantResponse.builder()
                 .variantId(variant.getVariantId())
                 .sku(variant.getSku())
-                .barcode(variant.getBarcode())
                 .gender(variant.getGender())
                 .size(variant.getSize())
                 .color(variant.getColor())

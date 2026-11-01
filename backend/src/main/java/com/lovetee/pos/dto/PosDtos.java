@@ -50,7 +50,7 @@ public final class PosDtos {
     // ---------------------------------------------------------------- catalogue
 
     /** stock: on hand (the counter sells it); reserved: held by online orders waiting for confirmation. */
-    public record PosVariant(Integer variantId, String sku, String barcode, String size, String color, BigDecimal price,
+    public record PosVariant(Integer variantId, String sku, String size, String color, BigDecimal price,
                              int stock, int reserved) {
     }
 

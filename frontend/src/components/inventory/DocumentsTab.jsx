@@ -178,7 +178,7 @@ const DocumentsTab = ({ kind = 'import', isAdmin, reloadKey, onNewDocument }) =>
             <table className="w-full text-sm min-w-[820px]">
               <thead className="bg-gray-50 text-gray-500 text-left">
                 <tr>
-                  <th className="px-4 py-3 font-medium">Mã phiếu</th>
+                  <th className="px-4 py-3 font-medium">ID</th>
                   {config.typeOptions && <th className="px-4 py-3 font-medium">Loại</th>}
                   <th className="px-4 py-3 font-medium text-right">Số dòng</th>
                   <th className="px-4 py-3 font-medium text-right">Số lượng</th>

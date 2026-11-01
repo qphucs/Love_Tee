@@ -98,6 +98,10 @@
 --   movement per invoice and SKU: goods are never taken or given back twice).
 --   Upgrade a v16 database with database/migrations/017_payment_hold_and_stock_guard.sql.
 --
+-- v18 (unique product names): dbo.fn_product_name_key, products.product_name_key (PERSISTED) and UX_products_name_key:
+--   spaces and case do not count, discontinued products do. product_variants.barcode is no longer used (the column stays).
+--   Upgrade a v17 database with database/migrations/018_product_name_unique.sql.
+--
 -- Note:
 --   This script creates a review database to avoid overwriting old work.
 --   After final approval, you can rename CouplesClothingDB_Reviewed
@@ -366,6 +370,20 @@ CREATE TABLE categories (
 
 CREATE UNIQUE INDEX UX_categories_category_code ON categories(category_code);
 
+GO
+-- v18: a product name without spaces around it, single spaces inside, in lower case
+CREATE FUNCTION dbo.fn_product_name_key (@name NVARCHAR(200))
+RETURNS NVARCHAR(200)
+WITH SCHEMABINDING
+AS
+BEGIN
+    DECLARE @key NVARCHAR(200) = REPLACE(REPLACE(REPLACE(REPLACE(@name, NCHAR(9), N' '), NCHAR(10), N' '), NCHAR(13), N' '), NCHAR(160), N' ');
+    WHILE CHARINDEX(N'  ', @key) > 0
+        SET @key = REPLACE(@key, N'  ', N' ');
+    RETURN LOWER(LTRIM(RTRIM(@key)));
+END
+GO
+
 CREATE TABLE products (
     product_id INT IDENTITY(1,1) PRIMARY KEY,
     category_id INT NOT NULL,
@@ -380,6 +398,8 @@ CREATE TABLE products (
     deleted_at DATETIME2 NULL,
     -- v5: generated code SP000001
     product_code AS ('SP' + RIGHT('000000' + CAST(product_id AS VARCHAR(10)), 6)) PERSISTED,
+    -- v18: the key that makes a name unique
+    product_name_key AS dbo.fn_product_name_key(product_name) PERSISTED,
 
     CONSTRAINT FK_products_categories
         FOREIGN KEY (category_id) REFERENCES categories(category_id),
@@ -387,6 +407,7 @@ CREATE TABLE products (
 );
 
 CREATE UNIQUE INDEX UX_products_product_code ON products(product_code);
+CREATE UNIQUE INDEX UX_products_name_key ON products(product_name_key);
 
 CREATE TABLE product_images (
     image_id INT IDENTITY(1,1) PRIMARY KEY,

@@ -22,7 +22,7 @@ public final class StockDtos {
      * available = stock - reserved (what customers can still order, never below 0). active = the SKU can be sold.
      */
     public record StockRow(Integer variantId, Long productId, String productCode, String productName, String sku,
-                           String barcode, String size, String color, BigDecimal price, int stock, int reserved,
+                           String size, String color, BigDecimal price, int stock, int reserved,
                            int available, String shelfLocation, boolean active) {
     }
 

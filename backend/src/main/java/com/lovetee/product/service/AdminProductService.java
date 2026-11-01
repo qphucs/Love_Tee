@@ -18,6 +18,7 @@ import com.lovetee.product.dto.ProductSummaryResponse;
 import com.lovetee.product.dto.ProductVariantResponse;
 import com.lovetee.product.dto.admin.*;
 import com.lovetee.product.dto.admin.AdminProductDtos.DiscontinueCheck;
+import com.lovetee.product.dto.admin.AdminProductDtos.NameCheck;
 import com.lovetee.product.dto.admin.AdminProductDtos.ProductSaleRow;
 import com.lovetee.product.dto.admin.AdminProductDtos.StatusChangeResult;
 import com.lovetee.product.entity.Product;
@@ -107,6 +108,8 @@ public class AdminProductService {
 
     /** A new product has no stock: every variant starts at 0 and is filled by a stock receipt. */
     public ProductDetailResponse createProduct(ProductUpsertRequest request) {
+        String name = ProductNames.clean(request.getProductName());
+        refuseDuplicateName(name, null);
         Category category = findCategory(request.getCategoryId());
         boolean active = request.getIsActive() == null || request.getIsActive();
         if (active && !Boolean.TRUE.equals(category.getIsActive())) {
@@ -115,8 +118,8 @@ public class AdminProductService {
         Product product = Product.builder()
                 .categoryId(category.getCategoryId().longValue())
                 .category(category)
-                .productName(request.getProductName().trim())
-                .slug(resolveProductSlug(request.getSlug(), request.getProductName(), null))
+                .productName(name)
+                .slug(resolveProductSlug(request.getSlug(), name, null))
                 .description(blankToNull(request.getDescription()))
                 .priceBase(request.getPriceBase())
                 .allowCustomization(Boolean.TRUE.equals(request.getAllowCustomization()))
@@ -146,14 +149,16 @@ public class AdminProductService {
     /** Information and price only: the status changes through PUT /status (discontinue / reactivate). */
     public ProductDetailResponse updateProduct(Long productId, ProductUpsertRequest request) {
         Product product = findProduct(productId);
+        String name = ProductNames.clean(request.getProductName());
+        refuseDuplicateName(name, productId);
         Category category = findCategory(request.getCategoryId());
         if (Boolean.TRUE.equals(product.getIsActive()) && !Boolean.TRUE.equals(category.getIsActive())) {
             throw new ConflictException("Danh mục \"" + category.getCategoryName() + "\" đang ngừng hoạt động");
         }
         product.setCategoryId(category.getCategoryId().longValue());
         product.setCategory(category);
-        product.setProductName(request.getProductName().trim());
-        product.setSlug(resolveProductSlug(request.getSlug(), request.getProductName(), productId));
+        product.setProductName(name);
+        product.setSlug(resolveProductSlug(request.getSlug(), name, productId));
         product.setDescription(blankToNull(request.getDescription()));
         product.setPriceBase(request.getPriceBase());
         if (request.getAllowCustomization() != null) {
@@ -162,6 +167,14 @@ public class AdminProductService {
         refuseBelowCost(product.getVariants(), request.getConfirmBelowCost());
         productRepository.save(product);
         return productMapper.toDetail(product, false);
+    }
+
+    /** The product form asks while the admin types; excludedId = the product being edited. */
+    @Transactional(readOnly = true)
+    public NameCheck checkName(String name, Long excludedId) {
+        return productRepository.findOtherWithName(ProductNames.clean(name), excludedId)
+                .map(other -> new NameCheck(false, other.getProductCode(), other.getProductName(), duplicateNameMessage(other)))
+                .orElse(new NameCheck(true, null, null, null));
     }
 
     /** What "Ngừng kinh doanh" of the product would do (dialog), or why it is blocked. */
@@ -227,14 +240,27 @@ public class AdminProductService {
 
     public ProductVariantResponse addVariant(Long productId, VariantUpsertRequest request) {
         Product product = lockProduct(productId);
-        if (!Boolean.TRUE.equals(product.getIsActive())) {
-            throw new ConflictException("Sản phẩm " + product.getProductCode() + " đang ngừng kinh doanh, hãy kinh doanh "
-                    + "lại trước khi thêm biến thể");
-        }
+        refuseWhenDiscontinued(product);
         return toVariantResponse(createVariant(product, request));
     }
 
-    /** Barcode, price and weight only: the SKU and its gender / size / color never change. */
+    /** One colour in several sizes: all of them or none (one size the product already has refuses the whole request). */
+    public List<ProductVariantResponse> addVariants(Long productId, VariantBatchRequest request) {
+        Product product = lockProduct(productId);
+        refuseWhenDiscontinued(product);
+        List<ProductVariant> created = new ArrayList<>();
+        for (String size : request.getSizes()) {
+            VariantUpsertRequest variant = new VariantUpsertRequest();
+            variant.setGender("unisex");
+            variant.setSize(size);
+            variant.setColor(request.getColor());
+            variant.setPriceOverride(request.getPriceOverride());
+            created.add(createVariant(product, variant));
+        }
+        return created.stream().map(this::toVariantResponse).toList();
+    }
+
+    /** Price and weight only: the SKU and its gender / size / color never change. */
     public ProductVariantResponse updateVariant(Long variantId, VariantUpsertRequest request) {
         ProductVariant variant = findVariant(variantId);
         boolean sameOption = variant.getGender().equals(request.getGender())
@@ -244,11 +270,6 @@ public class AdminProductService {
             throw new BadRequestException("Không đổi được giới tính, size hoặc màu của " + variant.getSku()
                     + " (chúng tạo nên mã SKU). Hãy ngừng biến thể này và thêm biến thể mới");
         }
-        String barcode = blankToNull(request.getBarcode());
-        if (barcode != null && variantRepository.existsByBarcodeAndVariantIdNot(barcode, variantId)) {
-            throw new ConflictException("Mã vạch " + barcode + " đã được dùng cho sản phẩm khác");
-        }
-        variant.setBarcode(barcode);
         variant.setPriceOverride(request.getPriceOverride());
         if (request.getWeightG() != null) {
             variant.setWeightG(request.getWeightG());
@@ -368,10 +389,6 @@ public class AdminProductService {
     // ---------------------------------------------------------------- helpers
 
     private ProductVariant createVariant(Product product, VariantUpsertRequest request) {
-        String barcode = blankToNull(request.getBarcode());
-        if (barcode != null && variantRepository.existsByBarcode(barcode)) {
-            throw new ConflictException("Mã vạch " + barcode + " đã được dùng cho sản phẩm khác");
-        }
         ensureUniqueOption(product, request);
         String size = request.getSize().trim();
         String color = request.getColor().trim();
@@ -381,7 +398,6 @@ public class AdminProductService {
         ProductVariant variant = ProductVariant.builder()
                 .product(product)
                 .sku(sku)
-                .barcode(barcode)
                 .gender(request.getGender())
                 .size(size)
                 .color(color)
@@ -409,24 +425,32 @@ public class AdminProductService {
         return variants.stream().map(variant -> variant.getVariantId().intValue()).toList();
     }
 
-    /** A product cannot have two variants with the same gender + size + color. */
+    /** A product cannot have two variants with the same size + color, also when one of them is discontinued. */
     private void ensureUniqueOption(Product product, VariantUpsertRequest request) {
         boolean duplicate = product.getVariants().stream()
-                .anyMatch(existing -> existing.getGender().equals(request.getGender())
-                        && existing.getSize().equalsIgnoreCase(request.getSize().trim())
+                .anyMatch(existing -> existing.getSize().equalsIgnoreCase(request.getSize().trim())
                         && existing.getColor().equalsIgnoreCase(request.getColor().trim()));
         if (duplicate) {
             throw new ConflictException("Sản phẩm đã có biến thể " + request.getSize().trim() + " / "
-                    + request.getColor().trim() + " / " + genderLabel(request.getGender()));
+                    + request.getColor().trim());
         }
     }
 
-    private static String genderLabel(String gender) {
-        return switch (gender) {
-            case "male" -> "Nam";
-            case "female" -> "Nữ";
-            default -> "Unisex";
-        };
+    private static void refuseWhenDiscontinued(Product product) {
+        if (!Boolean.TRUE.equals(product.getIsActive())) {
+            throw new ConflictException("Sản phẩm " + product.getProductCode() + " đang ngừng kinh doanh, hãy kinh doanh "
+                    + "lại trước khi thêm biến thể");
+        }
+    }
+
+    private void refuseDuplicateName(String name, Long productId) {
+        productRepository.findOtherWithName(name, productId).ifPresent(other -> {
+            throw new ConflictException(duplicateNameMessage(other));
+        });
+    }
+
+    private static String duplicateNameMessage(Product other) {
+        return "Tên sản phẩm đã tồn tại: " + other.getProductCode() + " · " + other.getProductName();
     }
 
     private String resolveProductSlug(String requestedSlug, String productName, Long currentProductId) {

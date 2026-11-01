@@ -105,16 +105,16 @@ public class PosV2Controller {
         return V2Page.of(posService.shiftHistory(securityUtils.getCurrentUser(), staffId, from, to, paging.page(), paging.size()));
     }
 
-    /** keyword: product name, SKU or barcode; products for sale with their stock and the quantity held for online orders. */
+    /** keyword: product name or SKU; products for sale with their stock and the quantity held for online orders. */
     @Operation(summary = "Tìm sản phẩm bán tại quầy",
-            description = "Mảng; keyword: tên, SKU, mã vạch. v1: GET /pos/products")
+            description = "Mảng; keyword: tên, SKU. v1: GET /pos/products")
     @GetMapping("/products")
     public List<PosProduct> products(@RequestParam(required = false) String keyword) {
         return posService.products(securityUtils.getCurrentUser(), keyword);
     }
 
-    /** Exact SKU or barcode (scanner + Enter); 404 when nothing matches. */
-    @Operation(summary = "Tra SKU / mã vạch (máy quét)",
+    /** Exact SKU (scanner + Enter); 404 when nothing matches. */
+    @Operation(summary = "Tra SKU (máy quét)",
             description = "Không có → 404. v1: GET /pos/variants/lookup?code=")
     @GetMapping("/variants/by-code/{code}")
     public PosVariant variantByCode(@PathVariable String code) {

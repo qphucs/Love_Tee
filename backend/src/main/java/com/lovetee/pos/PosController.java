@@ -46,17 +46,17 @@ public class PosController {
         return new ApiResponse<>(true, "Đã đóng ca", posService.closeShift(securityUtils.getCurrentUser(), shiftId, request));
     }
 
-    /** keyword: product name, SKU or barcode. */
+    /** keyword: product name or SKU. */
     @Operation(summary = "Tìm sản phẩm bán tại quầy",
-            description = "keyword: tên, SKU hoặc mã vạch. stock = số tồn, reserved = đang giữ cho đơn online chờ xác nhận; không có sản phẩm đã ngừng bán.")
+            description = "keyword: tên hoặc SKU. stock = số tồn, reserved = đang giữ cho đơn online chờ xác nhận; không có sản phẩm đã ngừng bán.")
     @GetMapping("/products")
     public ApiResponse<List<PosProduct>> getProducts(@RequestParam(required = false) String keyword) {
         return ApiResponse.success(posService.products(securityUtils.getCurrentUser(), keyword));
     }
 
-    /** Exact SKU or barcode (scanner + Enter). */
-    @Operation(summary = "Tra SKU / mã vạch (máy quét)",
-            description = "Khớp chính xác SKU hoặc mã vạch.")
+    /** Exact SKU (scanner + Enter). */
+    @Operation(summary = "Tra SKU (máy quét)",
+            description = "Khớp chính xác SKU.")
     @GetMapping("/variants/lookup")
     public ApiResponse<PosVariant> lookup(@RequestParam String code) {
         return ApiResponse.success(posService.lookup(securityUtils.getCurrentUser(), code));

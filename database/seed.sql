@@ -17,11 +17,11 @@ INSERT INTO product_images (product_id, image_url, is_thumbnail, display_order) 
 (3, 'https://picsum.photos/400/400?3', 1, 1);
 
 -- Seed Variants
-INSERT INTO product_variants (product_id, sku, barcode, gender, size, color, price_override, weight_g, is_active) VALUES 
-(1, 'TEE-NAM-M-BLK', '893000000001', 'male', 'M', 'black', NULL, 200, 1),
-(1, 'TEE-NAM-L-BLK', '893000000002', 'male', 'L', 'black', NULL, 200, 1),
-(2, 'TEE-NU-S-WHT', '893000000003', 'female', 'S', 'white', NULL, 150, 1),
-(3, 'TEE-CAP-M-WHT', '893000000004', 'unisex', 'M', 'white', NULL, 300, 1);
+INSERT INTO product_variants (product_id, sku, gender, size, color, price_override, weight_g, is_active) VALUES 
+(1, 'TEE-NAM-M-BLK', 'male', 'M', 'black', NULL, 200, 1),
+(1, 'TEE-NAM-L-BLK', 'male', 'L', 'black', NULL, 200, 1),
+(2, 'TEE-NU-S-WHT', 'female', 'S', 'white', NULL, 150, 1),
+(3, 'TEE-CAP-M-WHT', 'unisex', 'M', 'white', NULL, 300, 1);
 
 -- Shop information (the install script already inserts the one row; this only fills it in)
 UPDATE store_settings SET store_name = N'LoveTee', address = N'123 CMT8, Q10, HCM' WHERE store_settings_id = 1;

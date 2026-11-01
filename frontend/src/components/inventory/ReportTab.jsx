@@ -119,7 +119,7 @@ const ReportTab = ({ onHistory }) => {
           </label>
         </div>
         <div className="flex flex-col lg:flex-row gap-3 lg:items-center">
-          <SearchBox {...reportList.search} className="flex-1" placeholder="Tìm theo mã SP, tên, SKU, mã vạch…" ariaLabel="Tìm sản phẩm trong báo cáo" />
+          <SearchBox {...reportList.search} className="flex-1" placeholder="Tìm theo tên, ID, SKU…" ariaLabel="Tìm sản phẩm trong báo cáo" />
           <select value={params.category} onChange={(event) => setParams({ category: event.target.value })} aria-label="Lọc theo danh mục"
             className="px-3 py-2 border border-gray-200 rounded-xl bg-white text-sm">
             <option value="">Mọi danh mục</option>
@@ -160,6 +160,7 @@ const ReportTab = ({ onHistory }) => {
             <table className="w-full text-sm min-w-[880px]">
               <thead className="bg-gray-50 text-gray-500 text-left">
                 <tr>
+                  <th className="px-4 py-3 font-medium">ID</th>
                   <th className="px-4 py-3 font-medium">Sản phẩm</th>
                   <th className="px-3 py-3 font-medium text-right">Tồn đầu kỳ</th>
                   <th className="px-3 py-3 font-medium text-right">Nhập hàng</th>
@@ -176,6 +177,8 @@ const ReportTab = ({ onHistory }) => {
                     <td className="px-4 py-3">
                       <button type="button" onClick={() => onHistory?.(row)} className="font-mono text-xs text-primary-600 hover:underline text-left"
                         title="Xem lịch sử xuất nhập của SKU này"><Highlight text={row.sku} keyword={keyword} /></button>
+                    </td>
+                    <td className="px-4 py-3">
                       <p className="text-xs text-gray-500"><Highlight text={row.productName} keyword={keyword} /> · {row.size}/{row.color}</p>
                     </td>
                     <td className="px-3 py-3 text-right"><Qty value={row.opening} /></td>

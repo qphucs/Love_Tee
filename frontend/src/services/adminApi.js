@@ -15,8 +15,12 @@ export const adminUploadApi = {
 };
 
 export const adminProductApi = {
+  /** Is this name free? excludeId: the product being edited → { available, productCode, productName, message } */
+  checkName: (name, excludeId) => data(apiClient.get('/admin/products/name-check', { params: { name, excludeId }, silent: true })),
+  /** One colour in several sizes, all or none: { color, sizes, priceOverride } → the new variants */
+  addVariants: (productId, payload) => data(apiClient.post(`/admin/products/${productId}/variants/batch`, payload)),
   /**
-   * params: keyword (name, code, SKU, barcode), categoryId (with sub-categories), status (active|inactive),
+   * params: keyword (name, code, SKU), categoryId (with sub-categories), status (active|inactive),
    * stock (in|low|out), allowCustomization, sort (createdAt|price|stock|name|code,asc|desc), page (zero-based), size
    */
   getProducts: (params, options) => data(apiClient.get('/admin/products', { params, ...options })),
@@ -64,7 +68,7 @@ export const adminAttributeApi = {
   /** Every colour { colorId, name, hexCode, displayOrder, isActive, variantCount, createdAt }. */
   getColors: () => data(apiClient.get('/admin/product-colors')),
   createColor: (payload) => data(apiClient.post('/admin/product-colors', payload)), // { name, hexCode, displayOrder? }
-  updateColor: (colorId, payload) => data(apiClient.put(`/admin/product-colors/${colorId}`, payload)), // { hexCode, displayOrder }
+  updateColor: (colorId, payload) => data(apiClient.put(`/admin/product-colors/${colorId}`, payload)), // { name, hexCode, displayOrder }
   updateColorStatus: (colorId, isActive) => data(apiClient.put(`/admin/product-colors/${colorId}/status`, { isActive })),
 };
 

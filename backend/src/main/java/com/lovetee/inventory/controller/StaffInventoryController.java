@@ -36,9 +36,9 @@ public class StaffInventoryController {
     private final StockDocumentService documentService;
     private final SecurityUtils securityUtils;
 
-    /** filter: all | low (1-5 left) | out (0). keyword: product name / code, SKU, barcode. sort: code|sku|name|stock,asc|desc. */
+    /** filter: all | low (1-5 left) | out (0). keyword: product name / code, SKU. sort: code|sku|name|stock,asc|desc. */
     @Operation(summary = "Số tồn",
-            description = "Mỗi SKU: tồn (stock), đang giữ cho đơn online chờ xác nhận (reserved) và có thể bán (available = stock − reserved). filter: all | low (còn 1–5) | out (hết hàng); keyword: tên / mã SP, SKU, mã vạch; sort: code | sku | name | stock.")
+            description = "Mỗi SKU: tồn (stock), đang giữ cho đơn online chờ xác nhận (reserved) và có thể bán (available = stock − reserved). filter: all | low (còn 1–5) | out (hết hàng); keyword: tên / mã SP, SKU; sort: code | sku | name | stock.")
     @GetMapping
     public ApiResponse<StockList> getStock(@RequestParam(required = false) String keyword,
                                            @RequestParam(required = false) String filter,

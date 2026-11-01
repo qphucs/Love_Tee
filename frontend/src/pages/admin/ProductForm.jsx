@@ -6,6 +6,7 @@ import { assetUrl } from '../../services/apiClient';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
 import StatusBadge from '../../components/admin/StatusBadge';
+import IdField from '../../components/admin/IdField';
 import { MoneyInput } from '../../components/ui/NumberInput';
 import useAttributeOptions from '../../hooks/useAttributeOptions';
 import useProductStatusChange from '../../hooks/useProductStatusChange';
@@ -53,6 +54,7 @@ const ProductFormContent = () => {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [nameCheck, setNameCheck] = useState(null); // { name, message } of the last duplicate the server found
   const toast = useToast();
   const confirm = useConfirm();
   const changeStatus = useProductStatusChange();
@@ -117,6 +119,23 @@ const ProductFormContent = () => {
     }
   };
 
+  // Same name as another product: asked 400 ms after the last key; the answer counts only for the text it was asked for
+  const typedName = info.productName.trim();
+  const nameConflict = nameCheck?.name === typedName ? nameCheck.message : null;
+  useEffect(() => {
+    if (!typedName) return undefined;
+    let stale = false;
+    const timer = setTimeout(async () => {
+      try {
+        const answer = await adminProductApi.checkName(typedName, isEdit ? id : undefined);
+        if (!stale) setNameCheck(answer.available ? null : { name: typedName, message: answer.message });
+      } catch {
+        // the save still checks it
+      }
+    }, 400);
+    return () => { stale = true; clearTimeout(timer); };
+  }, [typedName, id, isEdit]);
+
   // unsaved information (and, when creating, variants or images not sent yet)
   const dirty = isDirty(info, savedInfo) || (!isEdit && (newVariants.length > 0 || imageUrls.length > 0));
   const { release } = useUnsavedChanges(dirty);
@@ -158,7 +177,7 @@ const ProductFormContent = () => {
     selectedSizes.forEach((size) => {
       selectedColors.forEach((color) => {
         const key = `${DEFAULT_GENDER}|${size}|${color}`.toLowerCase();
-        if (!existing.has(key)) generated.push({ key, gender: DEFAULT_GENDER, size, color, barcode: '', priceOverride: null });
+        if (!existing.has(key)) generated.push({ key, gender: DEFAULT_GENDER, size, color, priceOverride: null });
       });
     });
     setNewVariants([...newVariants, ...generated]);
@@ -199,17 +218,7 @@ const ProductFormContent = () => {
   // ------------------------------------------------------------ submit
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (!validateInfo()) return;
-    const badBarcode = newVariants.find((variant) => variant.barcode && !/^[0-9A-Za-z-]+$/.test(variant.barcode.trim()));
-    if (badBarcode) {
-      toast.error(`Mã vạch của ${badBarcode.size} / ${badBarcode.color} chỉ gồm chữ, số và dấu gạch ngang.`);
-      return;
-    }
-    const barcodes = newVariants.map((variant) => variant.barcode.trim()).filter(Boolean);
-    if (new Set(barcodes).size !== barcodes.length) {
-      toast.error('Hai biến thể không được trùng mã vạch.');
-      return;
-    }
+    if (!validateInfo() || nameConflict) return;
     setSaving(true);
     try {
       if (isEdit) {
@@ -226,7 +235,6 @@ const ProductFormContent = () => {
             gender: variant.gender,
             size: variant.size,
             color: variant.color,
-            barcode: variant.barcode.trim() || null,
             priceOverride: toNumberOrNull(variant.priceOverride),
           })),
           imageUrls,
@@ -236,8 +244,9 @@ const ProductFormContent = () => {
         toast.success(`Đã tạo sản phẩm ${created.productCode} "${created.productName}". Số tồn đang là 0, hãy lập phiếu nhập hàng để bán.`);
         navigate(`/admin/products/${created.productId}/edit`, { replace: true });
       }
-    } catch {
+    } catch (err) {
       // apiClient showed the error; the form keeps what was typed
+      if (err.status === 409 && err.message?.startsWith('Tên sản phẩm đã tồn tại')) setNameCheck({ name: typedName, message: err.message });
     } finally {
       setSaving(false);
     }
@@ -303,14 +312,11 @@ const ProductFormContent = () => {
           <form id="product-info-form" onSubmit={handleSubmit} noValidate className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-5">
             <h3 className="text-lg font-semibold text-gray-900">Thông tin cơ bản</h3>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              <div>
-                <span className="block text-sm font-medium text-gray-700 mb-1.5">Mã sản phẩm</span>
-                <p className="py-2.5 font-mono text-sm text-gray-900">{isEdit ? product?.productCode || '—' : 'Tự sinh sau khi lưu'}</p>
-              </div>
+              <IdField value={isEdit ? product?.productCode : null} />
               <div className="md:col-span-2">
                 <label htmlFor="productName" className="block text-sm font-medium text-gray-700 mb-1.5">Tên sản phẩm <span className="text-red-500">*</span></label>
                 <input id="productName" name="productName" value={info.productName} maxLength={200} onChange={changeInfo} className={inputClass} placeholder="VD: Áo thun đôi Forever" />
-                {fieldErrors.productName && <p className="text-xs text-red-500 mt-1">{fieldErrors.productName}</p>}
+                {(fieldErrors.productName || nameConflict) && <p role="alert" className="text-xs text-red-500 mt-1">{fieldErrors.productName || nameConflict}</p>}
               </div>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -434,8 +440,8 @@ const ProductFormContent = () => {
                     <table className="w-full text-sm whitespace-nowrap">
                       <thead className="bg-gray-50 text-gray-500 text-left">
                         <tr>
+                          <th className="px-3 py-2 font-medium">ID</th>
                           <th className="px-3 py-2 font-medium">Biến thể</th>
-                          <th className="px-3 py-2 font-medium">Mã vạch</th>
                           <th className="px-3 py-2 font-medium">Giá riêng (trống = giá chung)</th>
                           <th className="px-3 py-2" />
                         </tr>
@@ -443,10 +449,8 @@ const ProductFormContent = () => {
                       <tbody className="divide-y divide-gray-100">
                         {newVariants.map((variant) => (
                           <tr key={variant.key}>
+                            <td className="px-3 py-2 text-xs text-gray-500">Tự sinh sau khi lưu</td>
                             <td className="px-3 py-2">{variant.size} / {variant.color}</td>
-                            <td className="px-3 py-2">
-                              <input value={variant.barcode} maxLength={50} onChange={(e) => updateNewVariant(variant.key, 'barcode', e.target.value)} className="w-36 px-2 py-1.5 border border-gray-200 rounded-lg" placeholder="Không bắt buộc" />
-                            </td>
                             <td className="px-3 py-2">
                               <MoneyInput value={variant.priceOverride} onValueChange={(value) => updateNewVariant(variant.key, 'priceOverride', value)} min={0} label="Giá riêng" aria-label={`Giá riêng ${variant.size} / ${variant.color}`} className="w-28 px-2 py-1.5 border border-gray-200 rounded-lg" placeholder="Theo giá chung" />
                             </td>
@@ -527,7 +531,7 @@ const ProductFormContent = () => {
                 <Link to="/admin/inventory?tab=documents&new=import" className="text-primary-600 text-xs hover:underline">Lập phiếu nhập hàng →</Link>
               </div>
             )}
-            <button type="submit" form="product-info-form" disabled={saving}
+            <button type="submit" form="product-info-form" disabled={saving || Boolean(nameConflict)}
               className="w-full py-3 rounded-xl bg-primary-600 text-white font-medium flex items-center justify-center gap-2 hover:bg-primary-700 disabled:opacity-60">
               {saving && <Loader2 className="w-4 h-4 animate-spin" />}
               {isEdit ? 'Lưu thông tin' : 'Tạo sản phẩm'}

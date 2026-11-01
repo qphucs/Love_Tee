@@ -54,7 +54,7 @@ public class InventoryV2Controller {
                             StockCounts counts) {
     }
 
-    /** filter: all | low (1-5 left) | out (0); keyword: product name / code, SKU, barcode; sort: code | sku | name | stock. */
+    /** filter: all | low (1-5 left) | out (0); keyword: product name / code, SKU; sort: code | sku | name | stock. */
     @Operation(summary = "Số tồn",
             description = "Trang v2 kèm counts; mỗi dòng có stock, reserved (giữ cho đơn online chờ xác nhận), available = stock − reserved. filter: all | low | out; sort: code | sku | name | stock. v1: GET /staff/inventory ({ page, counts })")
     @GetMapping

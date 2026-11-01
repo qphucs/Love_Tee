@@ -5,7 +5,8 @@ import { adminProductApi } from '../../../services/adminApi';
 import formatCurrency from '../../../utils/formatCurrency';
 import StatusBadge from '../../../components/admin/StatusBadge';
 import Modal from '../../../components/ui/Modal';
-import NumberInput, { MoneyInput } from '../../../components/ui/NumberInput';
+import { MoneyInput } from '../../../components/ui/NumberInput';
+import IdField from '../../../components/admin/IdField';
 import useAttributeOptions from '../../../hooks/useAttributeOptions';
 import useProductStatusChange from '../../../hooks/useProductStatusChange';
 import useToast from '../../../hooks/useToast';
@@ -13,10 +14,12 @@ import useConfirm from '../../../hooks/useConfirm';
 import { saveConfirmingLoss } from '../../../utils/belowCost';
 import useUnsavedChanges, { isDirty } from '../../../hooks/useUnsavedChanges';
 import { CHECK_FIELDS_MESSAGE } from '../../../services/apiClient';
-import { DEFAULT_GENDER, genderSuffix, inputClass } from './productFormOptions';
+import { genderSuffix, inputClass } from './productFormOptions';
 
-// priceOverride / weightG are numbers (null = empty)
-const EMPTY_VARIANT = { barcode: '', gender: DEFAULT_GENDER, size: '', color: '', priceOverride: null, weightG: 300 };
+// priceOverride is a number (null = empty)
+const EMPTY_VARIANT = { color: '', sizes: [], priceOverride: null };
+const sameText = (a, b) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase();
+const chipClass = (on) => `inline-flex items-center justify-center gap-2 min-w-12 h-10 px-3.5 rounded-lg border text-sm ${on ? 'border-primary-600 bg-primary-50 text-primary-700 font-semibold' : 'border-gray-200 bg-white text-gray-700 hover:border-primary-300'}`;
 
 const RESERVED_HELP = 'Đang giữ cho các đơn online chờ xác nhận. Hàng chỉ bị trừ khi đơn được xác nhận.';
 const AVAILABLE_HELP = 'Có thể bán = Số tồn − Đang giữ: số khách còn đặt online được.';
@@ -43,11 +46,18 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
   const openForm = (variant) => {
     setFormError('');
     const form = variant
-      ? { barcode: variant.barcode || '', gender: variant.gender, size: variant.size, color: variant.color,
-        priceOverride: variant.priceOverride == null ? null : Number(variant.priceOverride), weightG: variant.weightG ?? 300 }
+      ? { priceOverride: variant.priceOverride == null ? null : Number(variant.priceOverride) }
       : { ...EMPTY_VARIANT };
     setEditing({ variant, form, initial: form });
   };
+
+  /** Sizes of the list this colour does not have yet on this product (a discontinued variant still has it). */
+  const missingSizes = (color) => attributes.activeSizes.filter((size) => !variants.some((variant) => sameText(variant.size, size.name) && sameText(variant.color, color)));
+  const selectableColors = attributes.activeColors.filter((color) => missingSizes(color.name).length > 0);
+
+  const toggleSize = (size) => updateForm('sizes', editing.form.sizes.includes(size)
+    ? editing.form.sizes.filter((item) => item !== size)
+    : [...editing.form.sizes, size]);
 
   const updateForm = (name, value) => {
     setEditing((previous) => ({ ...previous, form: { ...previous.form, [name]: value } }));
@@ -61,34 +71,19 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
       setFormError(message);
       toast.error(CHECK_FIELDS_MESSAGE);
     };
-    if (!form.size.trim() || !form.color.trim()) return invalid('Vui lòng nhập size và màu.');
-    if (form.size.trim().length > 10) return invalid('Size tối đa 10 ký tự.');
-    if (form.barcode && !/^[0-9A-Za-z-]+$/.test(form.barcode.trim())) return invalid('Mã vạch chỉ gồm chữ, số và dấu gạch ngang.');
+    if (!variant && (!form.color || form.sizes.length === 0)) return invalid('Vui lòng chọn màu và ít nhất một size.');
     if (form.priceOverride != null && form.priceOverride < 0) return invalid('Giá riêng không được âm.');
-    if (form.weightG != null && form.weightG < 1) return invalid('Khối lượng phải lớn hơn 0.');
-    if (!variant && variants.some((existing) => existing.gender === form.gender
-      && existing.size.toLowerCase() === form.size.trim().toLowerCase()
-      && existing.color.toLowerCase() === form.color.trim().toLowerCase())) {
-      return invalid('Sản phẩm đã có biến thể cùng size và màu.');
-    }
-    const payload = {
-      barcode: form.barcode.trim() || null,
-      gender: form.gender,
-      size: form.size.trim(),
-      color: form.color.trim(),
-      priceOverride: form.priceOverride,
-      weightG: form.weightG,
-    };
     setSaving(true);
     try {
       const saved = variant
         ? await saveConfirmingLoss((confirmBelowCost) => adminProductApi.updateVariant(variant.variantId,
-          { ...payload, confirmBelowCost }, confirmBelowCost ? undefined : { silent: true }), confirm)
-        : await adminProductApi.addVariant(productId, payload);
+          { gender: variant.gender, size: variant.size, color: variant.color, priceOverride: form.priceOverride, confirmBelowCost },
+          confirmBelowCost ? undefined : { silent: true }), confirm)
+        : await adminProductApi.addVariants(productId, form);
       if (!saved) return;
       release();
       setEditing(null);
-      toast.success(variant ? `Đã lưu biến thể ${saved.sku}` : `Đã thêm biến thể ${saved.sku} (tồn 0, hãy nhập hàng để bán)`);
+      toast.success(variant ? `Đã lưu biến thể ${saved.sku}` : `Đã thêm ${saved.length} biến thể (số lượng 0, hãy nhập hàng để bán)`);
       await onChanged();
     } catch (err) {
       setFormError(err.message);
@@ -108,7 +103,7 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
       <div className="flex items-center justify-between gap-3 mb-5">
         <div>
           <h3 className="text-lg font-semibold text-gray-900">Biến thể & số tồn</h3>
-          <p className="text-xs text-gray-500">SKU tự sinh và không đổi. Số tồn chỉ thay đổi qua phiếu xuất nhập, bán hàng và huỷ đơn.</p>
+          <p className="text-xs text-gray-500">ID (SKU) tự sinh và không đổi. Số tồn chỉ thay đổi qua phiếu xuất nhập, bán hàng và huỷ đơn.</p>
         </div>
         <button type="button" onClick={() => openForm(null)} disabled={!productActive}
           title={productActive ? 'Thêm biến thể' : 'Sản phẩm đang ngừng kinh doanh'}
@@ -126,7 +121,7 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
           <table className="w-full text-sm text-left">
             <thead className="bg-gray-50 text-gray-500 whitespace-nowrap">
               <tr>
-                <th className="px-3 py-3 font-medium">SKU</th>
+                <th className="px-3 py-3 font-medium">ID</th>
                 <th className="px-3 py-3 font-medium">Size / Màu</th>
                 <th className="px-3 py-3 font-medium">Giá bán</th>
                 <th className="px-3 py-3 font-medium" title="Giá vốn = bình quân các lần nhập hàng; lãi = giá bán − giá vốn">Giá vốn / Lãi</th>
@@ -147,7 +142,6 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
                   <tr key={variant.variantId} className={variant.isActive ? '' : 'bg-gray-50/60'}>
                     <td className="px-3 py-3 font-mono text-xs text-gray-700 whitespace-nowrap">
                       {variant.sku}
-                      {variant.barcode && <p className="text-gray-400">{variant.barcode}</p>}
                     </td>
                     <td className="px-3 py-3 whitespace-nowrap">{variant.size} / {variant.color}{genderSuffix(variant.gender)}</td>
                     <td className="px-3 py-3 whitespace-nowrap">
@@ -229,32 +223,44 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
         {editing && (
           <form id="variant-form" onSubmit={saveVariant} noValidate className="space-y-4 text-sm">
             {formError && <p className="text-red-600 bg-red-50 rounded-lg p-2">{formError}</p>}
-            <div>
-              <span className="block font-medium text-gray-700 mb-1">SKU</span>
-              <p className="font-mono text-gray-900">{editing.variant?.sku || `Tự sinh: ${product.productCode}-{MÀU}-{SIZE}`}</p>
-            </div>
+            {editing.variant ? <IdField value={editing.variant.sku} /> : null}
             {editing.variant ? (
               <div className="rounded-xl bg-gray-50 p-3 text-gray-700">
                 {editing.variant.size} / {editing.variant.color}{genderSuffix(editing.variant.gender)}
                 <p className="text-xs text-gray-500 mt-1">Size và màu tạo nên SKU nên không đổi được. Cần khác thì ngừng biến thể này và thêm biến thể mới.</p>
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-3">
-                <label className="block">
-                  <span className="text-gray-700 font-medium">Size *</span>
-                  <select value={editing.form.size} onChange={(e) => updateForm('size', e.target.value)} className={`${inputClass} mt-1`}>
-                    <option value="">-- Chọn size --</option>
-                    {attributes.activeSizes.map((size) => <option key={size.sizeId} value={size.name}>{size.name}</option>)}
-                  </select>
-                </label>
-                <label className="block">
-                  <span className="text-gray-700 font-medium">Màu *</span>
-                  <select value={editing.form.color} onChange={(e) => updateForm('color', e.target.value)} className={`${inputClass} mt-1`}>
-                    <option value="">-- Chọn màu --</option>
-                    {attributes.activeColors.map((color) => <option key={color.colorId} value={color.name}>{color.name}</option>)}
-                  </select>
-                </label>
-                <p className="col-span-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
+              <div className="space-y-4">
+                <p className="rounded-lg bg-gray-50 px-3 py-2.5 text-gray-600">
+                  Chỉ hiện size và màu <strong>chưa có</strong>.{variants.length > 0 && <> Đã có: {variants.map((variant) => `${variant.size}/${variant.color}`).join(', ')}.</>}
+                </p>
+                <div>
+                  <p className="font-semibold text-gray-800 mb-2">1. Chọn màu <span className="text-primary-600">*</span></p>
+                  {selectableColors.length === 0 && !attributes.loading && <p className="text-amber-700">Sản phẩm đã có đủ mọi tổ hợp size và màu đang dùng.</p>}
+                  <div className="flex flex-wrap gap-2">
+                    {selectableColors.map((color) => (
+                      <button key={color.colorId} type="button" aria-pressed={sameText(editing.form.color, color.name)}
+                        onClick={() => setEditing((previous) => ({ ...previous, form: { ...previous.form, color: color.name, sizes: [] } }))}
+                        className={chipClass(sameText(editing.form.color, color.name))}>
+                        <span className="w-3.5 h-3.5 rounded-full border border-gray-300 keep-round" style={{ backgroundColor: color.hexCode }} aria-hidden="true" />
+                        {color.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {editing.form.color && (
+                  <div>
+                    <p className="font-semibold text-gray-800 mb-2">2. Chọn size còn thiếu của màu {editing.form.color} <span className="text-primary-600">*</span></p>
+                    <div className="flex flex-wrap gap-2">
+                      {missingSizes(editing.form.color).map((size) => (
+                        <button key={size.sizeId} type="button" aria-pressed={editing.form.sizes.includes(size.name)} onClick={() => toggleSize(size.name)}
+                          className={chipClass(editing.form.sizes.includes(size.name))}>{size.name}</button>
+                      ))}
+                    </div>
+                    <p className="mt-2 text-xs text-gray-500">Chọn được nhiều size. Sẽ tạo: <strong className="text-gray-900">{editing.form.sizes.length ? editing.form.sizes.map((size) => `${size}/${editing.form.color}`).join(', ') : 'chưa chọn size'}</strong></p>
+                  </div>
+                )}
+                <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
                   Chưa có size hoặc màu cần dùng?
                   <Link to="/admin/product-attributes" target="_blank" rel="noopener" className="font-medium text-primary-600 hover:underline">Thêm trong "Size & màu sắc"</Link>
                   <button type="button" onClick={attributes.reload} disabled={attributes.loading}
@@ -262,24 +268,15 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
                 </p>
               </div>
             )}
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block">
-                <span className="text-gray-700 font-medium">Mã vạch</span>
-                <input value={editing.form.barcode} maxLength={50} onChange={(e) => updateForm('barcode', e.target.value)} className={`${inputClass} mt-1`} placeholder="Không bắt buộc" />
-              </label>
-              <label className="block">
-                <span className="text-gray-700 font-medium">Khối lượng (g)</span>
-                <NumberInput value={editing.form.weightG} onValueChange={(value) => updateForm('weightG', value)} min={1} max={100000}
-                  suffix="g" label="Khối lượng" className={`${inputClass} mt-1`} />
-              </label>
-              <label className="block col-span-2">
-                <span className="text-gray-700 font-medium">Giá riêng (₫) — để trống = theo giá chung</span>
-                <MoneyInput value={editing.form.priceOverride} onValueChange={(value) => updateForm('priceOverride', value)} min={0}
-                  label="Giá riêng" className={`${inputClass} mt-1`} placeholder={`Để trống = giá chung ${formatCurrency(priceBase)}`} />
-                <span className="text-xs text-gray-400">Đổi giá không ảnh hưởng hoá đơn cũ.</span>
-              </label>
-            </div>
-            {!editing.variant && <p className="text-xs text-gray-500">Biến thể mới có số tồn 0. Lập phiếu nhập hàng để bán.</p>}
+            <label className="block">
+              <span className="text-gray-700 font-medium">Giá bán riêng (₫)</span>
+              <MoneyInput value={editing.form.priceOverride} onValueChange={(value) => updateForm('priceOverride', value)} min={0}
+                label="Giá riêng" className={`${inputClass} mt-1`} placeholder={`Để trống = giá chung ${formatCurrency(priceBase)}`} />
+              <span className="text-xs text-gray-500">Đổi giá không ảnh hưởng hoá đơn cũ.</span>
+            </label>
+            {!editing.variant && (
+              <p className="text-xs text-gray-500">ID (SKU) tự sinh: {product.productCode}-{'{MÀU}'}-{'{SIZE}'}. Biến thể mới có số lượng 0, lập phiếu nhập hàng để bán.</p>
+            )}
           </form>
         )}
       </Modal>

@@ -18,6 +18,10 @@ public final class AdminProductDtos {
                                    boolean blocked) {
     }
 
+    /** Can this name be used? When not: the product that has it and the message to show. */
+    public record NameCheck(boolean available, String productCode, String productName, String message) {
+    }
+
     /** Result of a discontinuation or of a reactivation. */
     public record StatusChangeResult(String code, boolean active, int skuWrittenOff, int unitsWrittenOff,
                                      int variantsChanged) {

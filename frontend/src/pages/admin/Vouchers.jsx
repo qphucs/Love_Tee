@@ -251,7 +251,8 @@ const Vouchers = () => {
             <table className="w-full min-w-[1080px] text-sm">
               <thead className="bg-gray-50 text-gray-500 text-left">
                 <tr>
-                  <SortHeader field="code" label="Mã / tên" sort={params.sort} onSort={onSort} />
+                  <SortHeader field="code" label="ID" sort={params.sort} onSort={onSort} />
+                  <th className="px-4 py-3 font-medium">Tên</th>
                   <th className="px-4 py-3 font-medium">Loại</th>
                   <th className="px-4 py-3 font-medium">Điều kiện</th>
                   <th className="px-4 py-3 font-medium">Phạm vi</th>
@@ -269,7 +270,9 @@ const Vouchers = () => {
                     <tr key={voucher.voucherId} className="align-top">
                       <td className="px-4 py-3">
                         <button type="button" onClick={() => setViewing(voucher.voucherId)} className="font-mono font-semibold text-gray-900 hover:text-primary-600"><Highlight text={voucher.code} keyword={keyword} /></button>
-                        <p className="text-xs text-gray-500 w-48"><Highlight text={voucher.title} keyword={keyword} /></p>
+                      </td>
+                      <td className="px-4 py-3">
+                        <p className="text-xs text-gray-700 w-48"><Highlight text={voucher.title} keyword={keyword} /></p>
                         {voucher.linkedMilestones.length > 0 && (
                           <p className="text-[11px] text-pink-600 mt-0.5">Quà cột mốc: {voucher.linkedMilestones.map((m) => m.milestoneName).join(', ')}</p>
                         )}

@@ -113,10 +113,10 @@ public class AdminProductQuery {
     private static String where(Criteria criteria) {
         StringBuilder where = new StringBuilder();
         if (criteria.keyword() != null && !criteria.keyword().isBlank()) {
-            // product code, name, slug, or the SKU / barcode of one of its variants (no case, no marks)
+            // product code, name, slug, or the SKU of one of its variants (no case, no marks)
             where.append("  AND (").append(KeywordSearch.sqlAnyContains("keyword", "p.product_code", "p.product_name", "p.slug"))
                     .append(" OR EXISTS (SELECT 1 FROM product_variants kv WHERE kv.product_id = p.product_id AND ")
-                    .append(KeywordSearch.sqlAnyContains("keyword", "kv.sku", "kv.barcode")).append("))\n");
+                    .append(KeywordSearch.sqlAnyContains("keyword", "kv.sku")).append("))\n");
         }
         if (criteria.categoryIds() != null) {
             where.append("  AND p.category_id IN (:categoryIds)\n");

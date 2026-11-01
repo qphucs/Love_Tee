@@ -131,7 +131,7 @@ class StoreV2ControllerTest {
 
     @Test
     void stockPageAndDocuments() throws Exception {
-        StockRow row = new StockRow(3, 1L, "SP000001", "Móc khoá", "MK-WOOD", null, "Free", "Wood",
+        StockRow row = new StockRow(3, 1L, "SP000001", "Móc khoá", "MK-WOOD", "Free", "Wood",
                 BigDecimal.valueOf(50000), 30, 4, 26, null, true);
         when(stockService.list(eq(STAFF), any(), any(), any(), any(), anyInt(), anyInt()))
                 .thenReturn(new StockList(PageResponse.of(List.of(row), 0, 10, 1),

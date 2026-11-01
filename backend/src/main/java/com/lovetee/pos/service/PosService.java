@@ -164,7 +164,7 @@ public class PosService {
 
     // ---------------------------------------------------------------- catalogue
 
-    /** Sellable products with their variants and stock. keyword: name, SKU or barcode. */
+    /** Sellable products with their variants and stock. keyword: name or SKU. */
     @Transactional(readOnly = true)
     public List<PosProduct> products(AuthenticatedUser user, String keyword) {
         StaffMember seller = staffAccessService.sellerOf(user);
@@ -185,12 +185,12 @@ public class PosService {
         }).toList();
     }
 
-    /** Scanner / exact code: SKU or barcode of a sellable variant, with its stock. */
+    /** Scanner / exact code: SKU of a sellable variant, with its stock. */
     @Transactional(readOnly = true)
     public PosVariant lookup(AuthenticatedUser user, String code) {
         StaffMember seller = staffAccessService.sellerOf(user);
         if (code == null || code.isBlank()) {
-            throw new BadRequestException("Vui lòng nhập mã SKU hoặc mã vạch");
+            throw new BadRequestException("Vui lòng nhập mã SKU");
         }
         return stockQuery.findByCode(code).map(PosService::toVariant)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm có mã \"" + code.trim() + "\""));
@@ -422,7 +422,7 @@ public class PosService {
     }
 
     private static PosVariant toVariant(StockRow row) {
-        return new PosVariant(row.variantId(), row.sku(), row.barcode(), row.size(), row.color(), row.price(), row.stock(),
+        return new PosVariant(row.variantId(), row.sku(), row.size(), row.color(), row.price(), row.stock(),
                 row.reserved());
     }
 

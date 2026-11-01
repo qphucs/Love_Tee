@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Edit, Eye, Trash2, RotateCcw, ImageOff, PackageSearch, Tag, SlidersHorizontal, ChevronDown } from 'lucide-react';
+import { Plus, Edit, Eye, Trash2, RotateCcw, ImageOff, PackageSearch, Tag, ChevronDown } from 'lucide-react';
 import { adminCategoryApi, adminProductApi } from '../../services/adminApi';
 import { assetUrl } from '../../services/apiClient';
 import formatCurrency from '../../utils/formatCurrency';
@@ -20,7 +20,7 @@ const selectClass = 'w-full bg-white border border-warm-200 rounded-xl pl-3 pr-9
 
 /** Select with the small label above it and a chevron, as in the design. */
 const FilterSelect = ({ label, children, ...props }) => (
-  <label className="block min-w-[10rem] flex-1">
+  <label className="block min-w-0">
     <span className="block text-xs text-warm-500 mb-1">{label}</span>
     <span className="relative block">
       <select className={selectClass} {...props}>{children}</select>
@@ -59,7 +59,6 @@ const ProductManagement = () => {
   const [statistics, setStatistics] = useState(null);
   const [categories, setCategories] = useState([]);
   const [zoomed, setZoomed] = useState(null); // { url, name } of the thumbnail opened full size
-  const [advanced, setAdvanced] = useState(Boolean(params.custom));
 
   const loadStatistics = useCallback(() => {
     adminProductApi.getStatistics().then(setStatistics).catch(() => setStatistics(null));
@@ -96,11 +95,11 @@ const ProductManagement = () => {
       </div>
 
       <div className="bg-white rounded-2xl border border-warm-200/70 p-4 sm:p-5 space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-end gap-4">
-          <div className="lg:w-[26rem] lg:max-w-[40%] w-full">
-            <SearchBox {...list.search} placeholder="Tìm kiếm theo tên, mã sản phẩm…" ariaLabel="Tìm sản phẩm" />
+        <div className="grid gap-3 items-end [grid-template-columns:repeat(auto-fit,minmax(170px,1fr))]">
+          <div className="min-w-0 sm:col-span-2">
+            <span className="block text-xs text-warm-500 mb-1">Tìm kiếm</span>
+            <SearchBox {...list.search} placeholder="Tên, ID sản phẩm…" ariaLabel="Tìm sản phẩm" />
           </div>
-          <div className="flex flex-wrap gap-3 flex-1">
             <FilterSelect label="Danh mục" value={params.categoryId} onChange={(event) => setParams({ categoryId: event.target.value })} aria-label="Lọc theo danh mục">
               <option value="">Tất cả danh mục</option>
               {toCategoryTree(categories).map((category) => (
@@ -112,33 +111,24 @@ const ProductManagement = () => {
               <option value="active">Đang kinh doanh</option>
               <option value="inactive">Ngừng kinh doanh</option>
             </FilterSelect>
-            <FilterSelect label="Số tồn" value={params.stock} onChange={(event) => setParams({ stock: event.target.value })} aria-label="Lọc theo số tồn">
-              <option value="">Tất cả mức tồn</option>
+            <FilterSelect label="Số lượng" value={params.stock} onChange={(event) => setParams({ stock: event.target.value })} aria-label="Lọc theo số lượng">
+              <option value="">Tất cả mức số lượng</option>
               <option value="in">Còn hàng (&gt; 5)</option>
               <option value="low">Sắp hết (1–5)</option>
               <option value="out">Hết hàng</option>
             </FilterSelect>
-          </div>
-          <button type="button" onClick={() => setAdvanced((value) => !value)} aria-expanded={advanced}
-            className="inline-flex items-center justify-center gap-2 h-[42px] px-4 rounded-xl border border-primary-300 text-primary-600 text-sm font-medium hover:bg-primary-50 whitespace-nowrap">
-            <SlidersHorizontal className="w-4 h-4" /> Bộ lọc nâng cao
-          </button>
-        </div>
-        {advanced && (
-          <div className="flex flex-wrap gap-3 pt-4 border-t border-warm-100">
             <FilterSelect label="Cho phép custom" value={params.custom} onChange={(event) => setParams({ custom: event.target.value })} aria-label="Lọc theo cho phép custom">
               <option value="">Tất cả</option>
               <option value="true">Cho phép custom</option>
               <option value="false">Không custom</option>
             </FilterSelect>
-            <dl className="flex flex-wrap gap-x-8 gap-y-2 items-end text-sm ml-auto">
+        </div>
+        <dl className="flex flex-wrap gap-x-8 gap-y-2 pt-4 border-t border-warm-100 text-sm">
               <div><dt className="text-xs text-warm-500">Tổng sản phẩm</dt><dd className="font-bold text-gray-900">{statistics?.totalProducts ?? '—'}</dd></div>
               <div><dt className="text-xs text-warm-500">Đang kinh doanh</dt><dd className="font-bold text-emerald-600">{statistics?.activeProducts ?? '—'}</dd></div>
               <div><dt className="text-xs text-warm-500">Ngừng kinh doanh</dt><dd className="font-bold text-gray-500">{statistics?.inactiveProducts ?? '—'}</dd></div>
               <div><dt className="text-xs text-warm-500">Biến thể hết hàng</dt><dd className="font-bold text-red-600">{statistics?.outOfStockVariants ?? '—'}</dd></div>
-            </dl>
-          </div>
-        )}
+        </dl>
       </div>
 
       <div className="bg-white rounded-2xl border border-warm-200/70 overflow-hidden">
@@ -153,23 +143,23 @@ const ProductManagement = () => {
             <table className="w-full text-left text-sm whitespace-nowrap">
               <thead className="bg-primary-50/70 text-gray-800">
                 <tr>
-                  <th className="px-4 py-3.5 font-semibold w-14">STT</th>
+                  <SortHeader field="code" label="ID" sort={params.sort} onSort={onSort} />
                   <th className="px-4 py-3.5 font-semibold">Hình ảnh</th>
                   <SortHeader field="name" label="Tên sản phẩm" sort={params.sort} onSort={onSort} />
                   <th className="px-4 py-3.5 font-semibold">Danh mục</th>
                   <SortHeader field="price" label="Giá bán" sort={params.sort} onSort={onSort} />
                   <th className="px-4 py-3.5 font-semibold" title="Giá vốn = bình quân các lần nhập hàng; lãi = giá bán − giá vốn, tính trên 1 cái">Giá vốn / Lãi</th>
-                  <SortHeader field="stock" label="Số tồn" sort={params.sort} onSort={onSort} />
+                  <SortHeader field="stock" label="Số lượng" sort={params.sort} onSort={onSort} />
                   <th className="px-4 py-3.5 font-semibold">Trạng thái</th>
                   <th className="px-4 py-3.5 font-semibold text-center">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-warm-100">
-                {items.map((product, index) => {
+                {items.map((product) => {
                   const [pill, dot, label] = STATUS_PILL[stockState(product)];
                   return (
                     <tr key={product.productId} className={`hover:bg-primary-50/30 ${product.isActive ? '' : 'bg-gray-50/60'}`}>
-                      <td className="px-4 py-3 text-gray-600 tabular-nums">{result.page * result.size + index + 1}</td>
+                      <td className="px-4 py-3 font-mono text-xs text-gray-600"><Highlight text={product.productCode} keyword={keyword} /></td>
                       <td className="px-4 py-3">
                         {product.thumbnailUrl ? (
                           <button type="button" onClick={() => setZoomed({ url: assetUrl(product.thumbnailUrl), name: product.productName })}
@@ -185,8 +175,7 @@ const ProductManagement = () => {
                       </td>
                       <td className="px-4 py-3">
                         <Link to={`/admin/products/${product.productId}/edit`} className="font-semibold text-gray-900 hover:text-primary-600 max-w-[260px] truncate block"><Highlight text={product.productName} keyword={keyword} /></Link>
-                        <span className="font-mono text-xs text-warm-500"><Highlight text={product.productCode} keyword={keyword} /></span>
-                        {product.allowCustomization && <span className="ml-2 text-[11px] text-violet-600">Cho phép custom</span>}
+                        {product.allowCustomization && <span className="text-[11px] text-violet-600">Cho phép custom</span>}
                       </td>
                       <td className="px-4 py-3">
                         {product.categoryName

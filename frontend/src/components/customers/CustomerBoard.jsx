@@ -22,6 +22,7 @@ import { SOON_DAYS } from '../pos/CoupleInsight';
 import { INVOICE_STATUS } from '../../utils/invoiceStatus';
 import { CHANNEL_LABELS } from '../invoices/invoiceLabels';
 import CustomerWalletSection from '../wallet/CustomerWalletSection';
+import IdField from '../admin/IdField';
 
 const PHONE = /^0\d{9}$/;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -98,10 +99,7 @@ export const CustomerFormModal = ({ open, customer, api, onClose, onSaved, initi
         </>
       )}>
       <div className="space-y-3 text-sm">
-        <div>
-          <span className="block text-gray-700 mb-1">Mã khách hàng</span>
-          <p className="font-mono">{customer?.customerCode || 'Tự sinh khi lưu (CUS + số)'}</p>
-        </div>
+        <IdField value={customer?.customerCode ?? null} />
         <div>
           <label htmlFor="customerName" className="block text-gray-700 mb-1">Họ tên *</label>
           <input id="customerName" value={form.fullName} maxLength={100} onChange={set('fullName')} className="input-field py-2" autoFocus />
@@ -389,7 +387,7 @@ const CustomerBoard = ({ api, isAdmin = false }) => {
             <table className="w-full text-sm min-w-[980px]">
               <thead className="bg-gray-50 text-gray-500 text-left">
                 <tr>
-                  <SortHeader field="code" label="Mã" sort={params.sort} onSort={onSort} first="desc" />
+                  <SortHeader field="code" label="ID" sort={params.sort} onSort={onSort} first="desc" />
                   <SortHeader field="name" label="Họ tên" sort={params.sort} onSort={onSort} />
                   <th className="px-4 py-3 font-medium">SĐT</th>
                   <th className="px-4 py-3 font-medium">Email</th>

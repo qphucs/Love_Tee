@@ -9,12 +9,15 @@ import com.lovetee.product.dto.ProductSummaryResponse;
 import com.lovetee.product.dto.ProductVariantResponse;
 import com.lovetee.product.dto.admin.*;
 import com.lovetee.product.dto.admin.AdminProductDtos.DiscontinueCheck;
+import com.lovetee.product.dto.admin.AdminProductDtos.NameCheck;
 import com.lovetee.product.dto.admin.AdminProductDtos.ProductSaleRow;
 import com.lovetee.product.dto.admin.AdminProductDtos.StatusChangeResult;
 import com.lovetee.product.service.AdminProductService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 import com.lovetee.common.apidoc.ApiDocGroups;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -33,12 +36,12 @@ public class AdminProductController {
     private final AdminProductService adminProductService;
 
     /**
-     * Filters: keyword (name, code, slug, SKU, barcode), categoryId (with its sub-categories), status (active |
+     * Filters: keyword (name, code, slug, SKU), categoryId (with its sub-categories), status (active |
      * inactive), stock (in | low | out), allowCustomization. sort: createdAt | price | stock | name | code with ,asc /
      * ,desc. Paging: page (zero-based), size (pageSize is still accepted).
      */
     @Operation(summary = "Danh sách sản phẩm",
-            description = "keyword: tên, mã, slug, SKU, mã vạch; categoryId (gồm danh mục con); status; stock: in | low | out; allowCustomization; sort: createdAt | price | stock | name | code.")
+            description = "keyword: tên, mã, slug, SKU; categoryId (gồm danh mục con); status; stock: in | low | out; allowCustomization; sort: createdAt | price | stock | name | code.")
     @GetMapping("/products")
     public ApiResponse<PageResponse<ProductSummaryResponse>> getProducts(
             @RequestParam(required = false) String keyword,
@@ -62,6 +65,13 @@ public class AdminProductController {
         return ApiResponse.success(adminProductService.getStatistics());
     }
 
+    @Operation(summary = "Kiểm tra tên sản phẩm có trùng không",
+            description = "So sánh sau khi bỏ khoảng trắng thừa, không phân biệt hoa thường, tính cả sản phẩm đã ngừng kinh doanh. excludeId: sản phẩm đang sửa.")
+    @GetMapping("/products/name-check")
+    public ApiResponse<NameCheck> checkName(@RequestParam String name, @RequestParam(required = false) Long excludeId) {
+        return ApiResponse.success(adminProductService.checkName(name, excludeId));
+    }
+
     @Operation(summary = "Chi tiết sản phẩm",
             description = "Biến thể kèm tồn theo từng cửa hàng / kho, ảnh, ngày tạo / cập nhật.")
     @GetMapping("/products/{productId}")
@@ -80,7 +90,7 @@ public class AdminProductController {
     }
 
     @Operation(summary = "Thêm sản phẩm",
-            description = "Tồn ban đầu luôn 0 (nhập qua phiếu xuất nhập). SKU = {mã SP}-{MÀU}-{SIZE}, biến thể Nam / Nữ thêm -NAM / -NU.")
+            description = "Tên không trùng sản phẩm khác (409, tính cả sản phẩm đã ngừng). Tồn ban đầu luôn 0 (nhập qua phiếu xuất nhập). SKU = {mã SP}-{MÀU}-{SIZE}, biến thể Nam / Nữ thêm -NAM / -NU.")
     @PostMapping("/products")
     public ApiResponse<ProductDetailResponse> createProduct(@Valid @RequestBody ProductUpsertRequest request) {
         ProductDetailResponse product = adminProductService.createProduct(request);
@@ -88,7 +98,7 @@ public class AdminProductController {
     }
 
     @Operation(summary = "Sửa sản phẩm",
-            description = "Đổi giá không ảnh hưởng hoá đơn cũ.")
+            description = "Tên không trùng sản phẩm khác (409). Đổi giá không ảnh hưởng hoá đơn cũ.")
     @PutMapping("/products/{productId}")
     public ApiResponse<ProductDetailResponse> updateProduct(
             @PathVariable Long productId,
@@ -120,7 +130,7 @@ public class AdminProductController {
     }
 
     @Operation(summary = "Thêm biến thể",
-            description = "Không trùng tổ hợp màu + size + giới tính.")
+            description = "Không trùng tổ hợp màu + size (409), kể cả biến thể đã ngừng.")
     @PostMapping("/products/{productId}/variants")
     public ApiResponse<ProductVariantResponse> addVariant(
             @PathVariable Long productId,
@@ -129,8 +139,18 @@ public class AdminProductController {
         return new ApiResponse<>(true, "Đã thêm biến thể " + variant.getSku(), variant);
     }
 
+    @Operation(summary = "Thêm nhiều biến thể cùng màu",
+            description = "Một màu, nhiều size, tạo tất cả hoặc không tạo gì: có size đã tồn tại thì 409. Biến thể mới có số lượng 0, nặng 300 g.")
+    @PostMapping("/products/{productId}/variants/batch")
+    public ApiResponse<List<ProductVariantResponse>> addVariants(
+            @PathVariable Long productId,
+            @Valid @RequestBody VariantBatchRequest request) {
+        List<ProductVariantResponse> variants = adminProductService.addVariants(productId, request);
+        return new ApiResponse<>(true, "Đã thêm " + variants.size() + " biến thể", variants);
+    }
+
     @Operation(summary = "Sửa biến thể",
-            description = "Size, màu, giới tính khoá sau khi tạo; sửa được giá riêng, mã vạch, cân nặng.")
+            description = "Size, màu, giới tính khoá sau khi tạo; sửa được giá riêng, cân nặng.")
     @PutMapping("/product-variants/{variantId}")
     public ApiResponse<ProductVariantResponse> updateVariant(
             @PathVariable Long variantId,

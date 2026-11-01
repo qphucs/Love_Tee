@@ -7,6 +7,7 @@ import useUnsavedChanges, { isDirty } from '../../../hooks/useUnsavedChanges';
 import { CHECK_FIELDS_MESSAGE } from '../../../services/apiClient';
 import { adminMilestoneApi, adminVoucherApi } from '../../../services/adminApi';
 import { REWARD_TYPES } from '../../../utils/loveRewardOptions';
+import IdField from '../../../components/admin/IdField';
 
 // requiredDays / rewardPoints are numbers (null = empty)
 const emptyForm = { milestoneName: '', requiredDays: null, rewardType: 'voucher', voucherId: '', rewardPoints: null, description: '', isActive: true };
@@ -113,10 +114,7 @@ const MilestoneFormModal = ({ open, milestone, readOnly = false, onClose, onSave
         </p>
       )}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="sm:col-span-2">
-          <span className="block text-sm font-medium text-gray-700 mb-1">Mã cột mốc</span>
-          <p className="font-mono text-sm text-gray-900">{milestone?.milestoneCode || 'Tự sinh khi lưu (CM + số)'}</p>
-        </div>
+        <IdField className="sm:col-span-2" value={milestone?.milestoneCode ?? null} />
         <div className="sm:col-span-2">
           <label htmlFor="milestoneName" className="block text-sm font-medium text-gray-700 mb-1">Tên cột mốc</label>
           <input id="milestoneName" value={form.milestoneName} maxLength={100} disabled={readOnly}

@@ -14,7 +14,6 @@ import java.math.BigDecimal;
 public class ProductVariantResponse {
     private Long variantId;
     private String sku;
-    private String barcode;
     /** male, female, unisex */
     private String gender;
     private String size;

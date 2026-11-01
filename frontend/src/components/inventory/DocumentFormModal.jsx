@@ -29,7 +29,7 @@ const EXPORT_REASONS = ['Trả hàng nhà cung cấp', 'Xuất dùng nội bộ 
 const MAX_LINES = 200;
 
 /**
- * Search box that adds SKUs to the document (product code, name, SKU or barcode): 300 ms after the last
+ * Search box that adds SKUs to the document (product code, name or SKU): 300 ms after the last
  * key, the previous request cancelled, nothing sent during an IME composition.
  */
 const SkuPicker = ({ onPick, excluded }) => {
@@ -72,7 +72,7 @@ const SkuPicker = ({ onPick, excluded }) => {
       <SearchBox value={keyword} onChange={(value) => { setKeyword(value); setOpen(true); }} onClear={clear} onSubmit={() => {}}
         pending={searching || (keyword.trim().length >= 2 && keyword.trim() !== searched)}
         onCompositionStart={() => setComposing(true)} onCompositionEnd={(event) => { setComposing(false); setKeyword(event.currentTarget.value); }}
-        placeholder="Thêm sản phẩm: gõ mã SP, tên, SKU hoặc mã vạch…" ariaLabel="Tìm sản phẩm để thêm vào phiếu" />
+        placeholder="Thêm sản phẩm: gõ tên, ID, SKU…" ariaLabel="Tìm sản phẩm để thêm vào phiếu" />
       {open && searched && rows.length === 0 && !searching && (
         <p className="absolute z-10 mt-1 w-full bg-white border border-gray-200 rounded-xl shadow-lg text-sm text-gray-500 px-3 py-2">
           Không tìm thấy kết quả cho "{searched}"

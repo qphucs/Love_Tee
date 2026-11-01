@@ -1,0 +1,55 @@
+package com.lovetee.v2.admin;
+
+import com.lovetee.common.apidoc.ApiDocGroups;
+import com.lovetee.common.response.ApiVersion;
+import com.lovetee.product.dto.ProductVariantResponse;
+import com.lovetee.product.dto.admin.AdminProductDtos.NameCheck;
+import com.lovetee.product.dto.admin.ProductAttributeDtos.ColorResponse;
+import com.lovetee.product.dto.admin.ProductAttributeDtos.ColorUpdateRequest;
+import com.lovetee.product.dto.admin.VariantBatchRequest;
+import com.lovetee.product.service.AdminProductService;
+import com.lovetee.product.service.ProductAttributeService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+/**
+ * API v2 of the admin product rules that changed; the rest of the admin area moves to v2 in its stage 3. Same services
+ * and same rights as /api/v1/admin (ApiAccessRules).
+ */
+@Tag(name = ApiDocGroups.ADMIN_PRODUCT, description = ApiDocGroups.ADMIN_PRODUCT_DESC)
+@RestController
+@RequestMapping(ApiVersion.V2 + "/admin")
+@RequiredArgsConstructor
+public class AdminProductV2Controller {
+
+    private final AdminProductService adminProductService;
+    private final ProductAttributeService attributeService;
+
+    @Operation(summary = "Kiểm tra tên sản phẩm có trùng không",
+            description = "Như v1: GET /admin/products/name-check")
+    @GetMapping("/products/name-check")
+    public NameCheck checkName(@RequestParam String name, @RequestParam(required = false) Long excludeId) {
+        return adminProductService.checkName(name, excludeId);
+    }
+
+    @Operation(summary = "Thêm nhiều biến thể cùng màu",
+            description = "201 và mảng biến thể; có size đã tồn tại → 409, không tạo gì. v1: POST /admin/products/{id}/variants/batch")
+    @PostMapping("/products/{productId}/variants/batch")
+    @ResponseStatus(HttpStatus.CREATED)
+    public List<ProductVariantResponse> addVariants(@PathVariable Long productId, @Valid @RequestBody VariantBatchRequest request) {
+        return adminProductService.addVariants(productId, request);
+    }
+
+    @Operation(summary = "Sửa tên, mã màu và thứ tự hiển thị của màu",
+            description = "Trùng màu khác → 409. SKU của biến thể đã có giữ nguyên. v1: PUT /admin/product-colors/{id}")
+    @PutMapping("/product-colors/{colorId}")
+    public ColorResponse updateColor(@PathVariable Integer colorId, @Valid @RequestBody ColorUpdateRequest request) {
+        return attributeService.updateColor(colorId, request);
+    }
+}

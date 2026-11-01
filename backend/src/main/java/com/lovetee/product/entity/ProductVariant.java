@@ -28,6 +28,7 @@ public class ProductVariant {
     @Column(name = "sku", nullable = false, unique = true, length = 50)
     private String sku;
 
+    /** Not used any more: the column keeps old values, nothing reads or writes it. */
     @Column(name = "barcode", length = 50)
     private String barcode;
 

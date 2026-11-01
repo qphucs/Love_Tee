@@ -37,8 +37,12 @@ public final class ProductAttributeDtos {
     public record SizeUpdateRequest(@Min(value = 0, message = "Thứ tự không được âm") Integer displayOrder) {
     }
 
-    /** The name never changes; the colour code and the position can. */
+    /**
+     * name empty = keep it. A new name changes what is shown only: the SKUs of the variants stay as they are, new variants
+     * use the new name.
+     */
     public record ColorUpdateRequest(
+            @Size(max = 50, message = "Tên màu tối đa 50 ký tự") String name,
             @NotBlank(message = "Vui lòng chọn mã màu") String hexCode,
             @Min(value = 0, message = "Thứ tự không được âm") Integer displayOrder) {
     }

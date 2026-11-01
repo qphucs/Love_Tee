@@ -107,7 +107,7 @@ const WithdrawalsTab = ({ onChanged }) => {
       </div>
       <ListFrame list={list} emptyText="Không có yêu cầu rút nào" minWidth="min-w-[1080px]" head={(
         <>
-          <th className={th}>Mã</th><th className={th}>Khách</th><th className={th}>Chuyển tới</th>
+          <th className={th}>ID</th><th className={th}>Khách</th><th className={th}>Chuyển tới</th>
           <th className={`${th} text-right`}>Số tiền</th><th className={th}>Trạng thái</th><th className={th}>Thời gian</th><th className={th}>Xử lý</th>
         </>
       )}>
@@ -206,7 +206,7 @@ const TopupsTab = ({ onChanged }) => {
       </div>
       <ListFrame list={list} emptyText="Không có lệnh nạp nào" minWidth="min-w-[980px]" head={(
         <>
-          <th className={th}>Mã</th><th className={th}>Khách</th><th className={`${th} text-right`}>Số tiền lệnh</th>
+          <th className={th}>ID</th><th className={th}>Khách</th><th className={`${th} text-right`}>Số tiền lệnh</th>
           <th className={`${th} text-right`}>Thực nhận</th><th className={th}>Trạng thái</th><th className={th}>Thời gian</th><th className={th}>Xử lý</th>
         </>
       )}>

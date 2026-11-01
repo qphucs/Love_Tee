@@ -7,7 +7,7 @@ dạng phản hồi, mã lỗi); v2 chuẩn hoá cách gọi theo REST. Frontend
 |---|---|---|
 | 1 | Công khai và khách hàng: đăng nhập, tài khoản, sản phẩm, giỏ hàng, đặt hàng, đơn của tôi, ví voucher, Love Day, thông báo | **xong**, frontend phía khách đã dùng v2 |
 | 2 | Cửa hàng: POS, hoá đơn, khách hàng, kho (`/pos/**`, `/staff/**`, dùng chung cho admin) | **xong**, trang `/staff/*` và Hoá đơn / Khách hàng / Kho của admin đã dùng v2 |
-| 3 | Quản trị: danh mục, sản phẩm, cửa hàng & kho, nhân viên, voucher, Love Milestone, tải ảnh | chưa làm |
+| 3 | Quản trị: danh mục, sản phẩm, cửa hàng & kho, nhân viên, voucher, Love Milestone, tải ảnh | chưa làm, trừ các API sản phẩm mới ở mục 3a |
 
 Module áo custom (`/custom-requests`, yêu cầu custom và bảng phí của admin) **chưa có v2**: frontend custom vẫn gọi v1.
 
@@ -113,6 +113,14 @@ Module áo custom (`/custom-requests`, yêu cầu custom và bảng phí của a
 Không đưa sang v2 (API rỗng của v1, chưa có nghiệp vụ): `/product-bundles`, `/payment-transactions/cod`,
 `/payment-transactions/bank-transfer`.
 
+## 3a. Quản trị sản phẩm: các API đã có v2
+
+| Đường dẫn | Mã | v1 | Ghi chú |
+|---|---|---|---|
+| `GET /admin/products/name-check` | 200 | như v1 | `name`, `excludeId`; trả `{ available, productCode, productName, message }` |
+| `POST /admin/products/{productId}/variants/batch` | 201 | như v1 | `{ color, sizes[], priceOverride? }`; trả mảng biến thể; có size đã tồn tại → 409, không tạo gì |
+| `PUT /admin/product-colors/{colorId}` | 200 | như v1 | `{ name?, hexCode, displayOrder? }`; trùng màu khác → 409; SKU giữ nguyên |
+
 ## 3. Giai đoạn 2: khu cửa hàng (nhân viên và admin)
 
 v1 có hai đường dẫn cho cùng một API (`/admin/invoices` và `/staff/invoices`, `/admin/customers` và `/staff/customers`).
@@ -124,8 +132,8 @@ admin: mọi cửa hàng). Việc chỉ admin được làm (khoá khách, xuấ
 | `GET /pos/shifts/current` | 200 / 204 | `GET /pos/shifts/current` (data null) | 204 khi chưa mở ca |
 | `POST /pos/shifts` | 201 | `POST /pos/shifts/open` | `{ "initialCash": 500000 }`; đang có ca mở → 409 |
 | `POST /pos/shifts/{shiftId}/actions/close` | 200 | `PUT /pos/shifts/{id}/close` | `{ "actualCash", "note" }`, trả tiền dự kiến và chênh lệch |
-| `GET /pos/products` | 200 | như v1 | mảng; `keyword`: tên, SKU, mã vạch |
-| `GET /pos/variants/by-code/{code}` | 200 | `GET /pos/variants/lookup?code=` | máy quét: SKU hoặc mã vạch đúng; không có → 404 |
+| `GET /pos/products` | 200 | như v1 | mảng; `keyword`: tên, SKU |
+| `GET /pos/variants/by-code/{code}` | 200 | `GET /pos/variants/lookup?code=` | máy quét: SKU đúng; không có → 404 |
 | `POST /pos/quote` | 200 | như v1 | giá và voucher do server tính, không lưu gì |
 | `POST /pos/invoices` | 201 | như v1 | `Location: /api/v2/staff/invoices/{id}`, trả chi tiết hoá đơn (in bill) |
 | `GET /staff/invoices` | 200 | `GET /admin/invoices`, `/staff/invoices` | `keyword` (mã), `customerPhone`, `status`, `paymentStatus`, `channel` (online \| pos), `storeId` (admin), `fromDate`, `toDate`, `sort`: createdAt (mặc định giảm dần) \| grandTotal \| code; `size` mặc định 20 |

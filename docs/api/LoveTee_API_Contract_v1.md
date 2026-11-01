@@ -713,7 +713,7 @@ backend sinh, cả hai không sửa được (gửi kèm trong body cũng bị b
 12.1. Admin danh sách sản phẩm (phân trang ở server)
 GET /admin/products?keyword=&categoryId=&status=active|inactive&stock=in|low|out&allowCustomization=&sort=&page=0&size=10
 Role: ADMIN
-keyword: tên, mã SP, slug, SKU, mã vạch. categoryId gồm cả danh mục con. stock: in (> 5), low (1–5), out (0) theo tổng
+keyword: tên, mã SP, slug, SKU. categoryId gồm cả danh mục con. stock: in (> 5), low (1–5), out (0) theo tổng
 tồn các biến thể đang bán ở mọi cửa hàng/kho. sort: createdAt | price | stock | name | code kèm ,asc / ,desc.
 Response: { items (= content), page, size, totalItems (= totalElements), totalPages }; mỗi dòng có productCode,
 thumbnailUrl, categoryName, minPrice, maxPrice, variantCount, totalStock, isActive, createdAt.
@@ -759,12 +759,16 @@ PUT /admin/product-images/{imageId}   { "isThumbnail": true } | { "isActive": fa
 Role: ADMIN
 
 12.6. Biến thể
-POST /admin/products/{productId}/variants   { "gender": "unisex", "size": "M", "color": "Đen", "barcode": "", "priceOverride": null, "weightG": 300 }
-PUT /admin/product-variants/{variantId}   (chỉ đổi barcode, priceOverride, weightG; đổi size/màu/giới tính → 400)
+POST /admin/products/{productId}/variants   { "gender": "unisex", "size": "M", "color": "Đen", "priceOverride": null, "weightG": 300 }
+POST /admin/products/{productId}/variants/batch   { "color": "Đen", "sizes": ["L", "XL"], "priceOverride": null }  (tạo tất cả hoặc không tạo gì)
+PUT /admin/product-variants/{variantId}   (chỉ đổi priceOverride, weightG; đổi size/màu/giới tính → 400)
 GET /admin/product-variants/{variantId}/discontinue-check
 PUT /admin/product-variants/{variantId}/status   { "isActive": false }  (ngừng như 12.4 nhưng chỉ cho SKU đó)
-Role: ADMIN. SKU = {mã SP}-{MÀU}-{SIZE}(-NAM|-NU) không dấu, viết hoa; trùng màu + size + giới tính trong một sản phẩm → 409;
-mã vạch tuỳ chọn, không trùng (409).
+Role: ADMIN. SKU = {mã SP}-{MÀU}-{SIZE}(-NAM|-NU) không dấu, viết hoa; trùng màu + size trong một sản phẩm → 409 (kể cả biến thể đã ngừng).
+
+Tên sản phẩm không trùng (tạo và sửa → 409 "Tên sản phẩm đã tồn tại: {ID} · {tên}"): bỏ khoảng trắng thừa, không phân biệt hoa thường, tính cả sản phẩm đã ngừng.
+GET /admin/products/name-check?name=&excludeId=   → { available, productCode, productName, message }
+PUT /admin/product-colors/{colorId}   { "name": "Trắng kem", "hexCode": "#FFF8EC", "displayOrder": 9 }  (name bỏ trống = giữ tên; trùng màu khác → 409; SKU đã có giữ nguyên, hoá đơn cũ giữ tên cũ)
 
 12.7. Lịch sử bán của sản phẩm
 GET /admin/products/{productId}/sales?page=&size=   (dòng hoá đơn, giá là snapshot của hoá đơn)
@@ -863,8 +867,8 @@ Request: { "actualCash": 1200000, "note": "Đủ tiền" }
 Response: expectedCash = initialCash + tiền mặt thu trong ca, difference = actualCash - expectedCash. Ca đã đóng không bán tiếp.
 
 15.4. Sản phẩm và tồn kho tại cửa hàng
-GET /pos/products?keyword=   (tên, SKU, mã vạch; sản phẩm/biến thể đang bán)
-GET /pos/variants/lookup?code=ATTY-M-W   (máy quét: SKU hoặc mã vạch chính xác)
+GET /pos/products?keyword=   (tên, SKU; sản phẩm/biến thể đang bán)
+GET /pos/variants/lookup?code=ATTY-M-W   (máy quét: SKU chính xác)
 
 15.5. Tính tiền giỏ tại quầy
 POST /pos/quote

@@ -44,7 +44,7 @@ const ShiftHistory = () => {
             <table className="w-full text-sm min-w-[900px]">
               <thead className="bg-gray-50 text-gray-500 text-left">
                 <tr>
-                  <th className="px-4 py-3 font-medium">Ca</th>
+                  <th className="px-4 py-3 font-medium">ID</th>
                   <th className="px-4 py-3 font-medium">Thu ngân</th>
                   <th className="px-4 py-3 font-medium">Thời gian</th>
                   <th className="px-4 py-3 font-medium text-right">Hoá đơn</th>
@@ -59,7 +59,7 @@ const ShiftHistory = () => {
                   const off = shift.difference != null && Number(shift.difference) !== 0;
                   return (
                     <tr key={shift.shiftId} onClick={() => setSelected(shift)} className={`cursor-pointer hover:bg-gray-50 ${off ? 'bg-red-50/40' : ''}`}>
-                      <td className="px-4 py-3 font-mono">#{shift.shiftId}</td>
+                      <td className="px-4 py-3 font-mono text-xs">{shift.shiftId}</td>
                       <td className="px-4 py-3">{shift.staffName}</td>
                       <td className="px-4 py-3 text-xs text-gray-600">
                         {formatDateTime(shift.openedAt, { seconds: false })}

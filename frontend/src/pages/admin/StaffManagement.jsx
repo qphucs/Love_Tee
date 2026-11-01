@@ -22,6 +22,7 @@ import Highlight from '../../components/shared/Highlight';
 import NoResults from '../../components/shared/NoResults';
 import { CHECK_FIELDS_MESSAGE } from '../../services/apiClient';
 import usePaged from '../../hooks/usePaged';
+import IdField from '../../components/admin/IdField';
 import { formatDateTime } from '../../utils/formatDate';
 
 const PHONE = /^0\d{9}$/;
@@ -101,7 +102,7 @@ const StaffFormModal = ({ staff, positions, onClose, onSaved }) => {
       )}>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
         {errors.form && <p className="sm:col-span-2 text-red-600 bg-red-50 rounded-lg p-2">{errors.form}</p>}
-        <div><span className="block text-gray-700 mb-1">Mã nhân viên</span><p className="font-mono py-2">{staff?.staffCode || 'Tự sinh khi lưu (NV + số)'}</p></div>
+        <IdField value={staff?.staffCode ?? null} />
         <div><span className="block text-gray-700 mb-1">Vai trò</span><p className="py-2">{staff ? ROLE_LABELS[staff.role] || staff.role : ROLE_LABELS.staff}</p></div>
         <label className="block"><span className="text-gray-700">Họ và tên *</span>
           <input value={form.fullName} maxLength={100} onChange={set('fullName')} className="input-field py-2 mt-1" />
@@ -187,13 +188,13 @@ const ShiftList = ({ staffId }) => {
       <div className="overflow-x-auto">
         <table className="w-full text-sm min-w-[620px]">
           <thead className="bg-gray-50 text-gray-500 text-left">
-            <tr><th className="px-3 py-2 font-medium">Ca</th><th className="px-3 py-2 font-medium">Mở / đóng</th><th className="px-3 py-2 font-medium text-right">Hoá đơn</th>
+            <tr><th className="px-3 py-2 font-medium">ID</th><th className="px-3 py-2 font-medium">Mở / đóng</th><th className="px-3 py-2 font-medium text-right">Hoá đơn</th>
               <th className="px-3 py-2 font-medium text-right">Doanh thu</th><th className="px-3 py-2 font-medium text-right">Tiền mặt dự kiến / thực tế</th></tr>
           </thead>
           <tbody className="divide-y divide-gray-50">
             {result.items.map((shift) => (
               <tr key={shift.shiftId}>
-                <td className="px-3 py-2">#{shift.shiftId}</td>
+                <td className="px-3 py-2 font-mono text-xs">{shift.shiftId}</td>
                 <td className="px-3 py-2 text-xs text-gray-600">{formatDateTime(shift.openedAt, { seconds: false })}<br />{shift.closedAt ? formatDateTime(shift.closedAt, { seconds: false }) : <span className="text-emerald-600 font-medium">Đang mở</span>}</td>
                 <td className="px-3 py-2 text-right">{shift.invoiceCount}</td>
                 <td className="px-3 py-2 text-right"><MoneyText value={shift.revenue} /></td>
@@ -402,7 +403,7 @@ const StaffManagement = () => {
             <table className="w-full text-left text-sm whitespace-nowrap">
               <thead className="bg-gray-50 text-gray-500">
                 <tr>
-                  <SortHeader field="code" label="Mã" sort={params.sort} onSort={(sort) => setParams({ sort })} />
+                  <SortHeader field="code" label="ID" sort={params.sort} onSort={(sort) => setParams({ sort })} />
                   <SortHeader field="name" label="Họ tên" sort={params.sort} onSort={(sort) => setParams({ sort })} />
                   <th className="px-4 py-3 font-medium">Liên hệ</th>
                   <th className="px-4 py-3 font-medium">Chức vụ / vai trò</th>

@@ -96,7 +96,7 @@ const MilestonesTab = () => {
                 <div className={`flex-1 min-w-0 bg-white rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center gap-3 ${milestone.isActive ? 'border-gray-100' : 'border-dashed border-gray-200 opacity-70'}`}>
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs text-gray-500"><Highlight text={milestone.milestoneCode} keyword={keyword} /></span>
+                      <span className="font-mono text-xs text-gray-500">ID <Highlight text={milestone.milestoneCode} keyword={keyword} /></span>
                       <button type="button" onClick={() => setViewing(milestone.milestoneId)} className="font-semibold text-gray-900 hover:text-primary-600 text-left"><Highlight text={milestone.milestoneName} keyword={keyword} /></button>
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-pinky-50 text-xs text-primary-700"><Icon className="w-3 h-3" /> {milestone.rewardTypeLabel}</span>
                       {!milestone.isActive && <span className="px-2 py-0.5 rounded-full bg-gray-100 text-xs text-gray-500">Đã tắt</span>}
@@ -182,6 +182,7 @@ const CouplesTab = () => {
             <table className="w-full text-sm">
               <thead className="bg-gray-50 text-gray-500 text-left">
                 <tr>
+                  <th className="px-4 py-3 font-medium">ID</th>
                   <th className="px-4 py-3 font-medium">Cặp đôi</th>
                   <th className="px-4 py-3 font-medium">Thành viên</th>
                   <th className="px-4 py-3 font-medium">Bên nhau từ</th>
@@ -196,6 +197,7 @@ const CouplesTab = () => {
                   const state = COUPLE_STATUS[couple.status] || { label: couple.status, className: 'bg-gray-100 text-gray-600' };
                   return (
                     <tr key={couple.coupleId} onClick={() => setSelected(couple.coupleId)} className="cursor-pointer hover:bg-gray-50">
+                      <td className="px-4 py-3 font-mono text-xs text-gray-600">{couple.coupleId}</td>
                       <td className="px-4 py-3">
                         <button type="button" onClick={(event) => { event.stopPropagation(); setSelected(couple.coupleId); }} className="font-semibold text-gray-900 hover:text-primary-600 text-left">
                           {couple.coupleName ? <Highlight text={couple.coupleName} keyword={keyword} /> : `Cặp đôi #${couple.coupleId}`}

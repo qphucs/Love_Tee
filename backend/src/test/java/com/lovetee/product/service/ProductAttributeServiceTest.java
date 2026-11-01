@@ -100,7 +100,7 @@ class ProductAttributeServiceTest {
         ProductColor red = ProductColor.builder().colorId(4).colorName("Đỏ").hexCode("#E11D48").displayOrder(4).isActive(true).build();
         when(colors.findById(4)).thenReturn(Optional.of(red));
 
-        ColorResponse updated = service.updateColor(4, new ColorUpdateRequest("#b91c1c", 2));
+        ColorResponse updated = service.updateColor(4, new ColorUpdateRequest(null, "#b91c1c", 2));
 
         assertThat(updated.name()).isEqualTo("Đỏ");
         assertThat(updated.hexCode()).isEqualTo("#B91C1C");

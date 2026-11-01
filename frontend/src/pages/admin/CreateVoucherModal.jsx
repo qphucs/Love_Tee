@@ -8,6 +8,7 @@ import { CHECK_FIELDS_MESSAGE } from '../../services/apiClient';
 import { adminVoucherApi } from '../../services/adminApi';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { DISCOUNT_TYPES } from '../../utils/loveRewardOptions';
+import IdField from '../../components/admin/IdField';
 
 const toInput = (value) => (value ? String(value).slice(0, 16) : '');
 // amounts are kept as numbers (null = empty) while typing; <NumberInput> shows them with thousand dots
@@ -159,14 +160,14 @@ const CreateVoucherModal = ({ open, voucher, readOnly = false, onClose, onSaved 
       )}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label htmlFor="voucherCode" className="block text-sm font-medium text-gray-700 mb-1">Mã voucher</label>
-          {voucher ? (
-            <p className="py-2 font-mono font-semibold text-gray-900">{voucher.code} <span className="font-sans font-normal text-xs text-gray-400">(không đổi được)</span></p>
-          ) : (
+          {voucher ? <IdField value={voucher.code} /> : (
+            <>
+            <label htmlFor="voucherCode" className="block text-sm font-medium text-gray-700 mb-1">ID (mã voucher)</label>
             <input id="voucherCode" value={form.code} disabled={readOnly} maxLength={30} autoCapitalize="characters" spellCheck={false}
               onChange={(event) => set('code')(event.target.value)}
               onBlur={() => set('code')(form.code.trim().toUpperCase())}
               className={`${fieldClass} font-mono uppercase`} placeholder="Để trống để tự sinh VC000001" />
+            </>
           )}
           {error('code')}
         </div>

@@ -167,7 +167,7 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
             <table className="w-full text-sm min-w-[720px]">
               <thead className="bg-gray-50 text-gray-500 text-left">
                 <tr>
-                  <th className="px-4 py-3 font-medium">Mã hóa đơn</th>
+                  <th className="px-4 py-3 font-medium">ID</th>
                   <th className="px-4 py-3 font-medium">Kênh</th>
                   <th className="px-4 py-3 font-medium">Khách hàng</th>
                   <th className="px-4 py-3 font-medium text-right">Tổng tiền</th>
