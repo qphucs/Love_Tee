@@ -97,6 +97,7 @@ const ProductDetail = () => {
     const variant = product.variants?.find((item) => item.variantId === pending.variantId);
     if (!variant) return;
     setSelectedColor(variant.color);
+    setSelectedImage(0);
     setSelectedVariantId(variant.variantId);
     setQuantity(pending.quantity);
     addToCart({ variantId: variant.variantId, quantity: pending.quantity, buyNow: pending.buyNow });
@@ -104,6 +105,7 @@ const ProductDetail = () => {
 
   const handleSelectColor = (color) => {
     setSelectedColor(color);
+    setSelectedImage(0);
     const sameColor = variants.filter((variant) => variant.color === color);
     const next = sameColor.find((variant) => variant.stockQuantity > 0) || sameColor[0];
     setSelectedVariantId(next?.variantId ?? null);
@@ -152,7 +154,9 @@ const ProductDetail = () => {
     );
   }
 
-  const images = product.images || [];
+  // the gallery of the chosen colour; a colour without images shows the main images
+  const colorGroup = (product.colorImages || []).find((group) => group.color.toLowerCase() === selectedColor.toLowerCase());
+  const images = colorGroup?.images.length ? colorGroup.images : product.images || [];
   const currentImage = images[selectedImage]?.imageUrl || product.thumbnailUrl;
   const price = selectedVariant?.price ?? product.minPrice ?? product.priceBase;
   const canBuy = Boolean(selectedVariant) && stock > 0;

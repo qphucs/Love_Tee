@@ -2,10 +2,14 @@ package com.lovetee.v2.admin;
 
 import com.lovetee.common.apidoc.ApiDocGroups;
 import com.lovetee.common.response.ApiVersion;
+import com.lovetee.product.dto.ProductDetailResponse;
+import com.lovetee.product.dto.ProductImageResponse;
 import com.lovetee.product.dto.ProductVariantResponse;
 import com.lovetee.product.dto.admin.AdminProductDtos.NameCheck;
 import com.lovetee.product.dto.admin.ProductAttributeDtos.ColorResponse;
 import com.lovetee.product.dto.admin.ProductAttributeDtos.ColorUpdateRequest;
+import com.lovetee.product.dto.admin.ProductImageRequest;
+import com.lovetee.product.dto.admin.ProductUpsertRequest;
 import com.lovetee.product.dto.admin.VariantBatchRequest;
 import com.lovetee.product.service.AdminProductService;
 import com.lovetee.product.service.ProductAttributeService;
@@ -36,6 +40,22 @@ public class AdminProductV2Controller {
     @GetMapping("/products/name-check")
     public NameCheck checkName(@RequestParam String name, @RequestParam(required = false) Long excludeId) {
         return adminProductService.checkName(name, excludeId);
+    }
+
+    @Operation(summary = "Thêm sản phẩm",
+            description = "201. Kèm biến thể, ảnh, ảnh theo màu và phiếu nhập đầu tiên (initialImport) trong một transaction. v1: POST /admin/products")
+    @PostMapping("/products")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ProductDetailResponse createProduct(@Valid @RequestBody ProductUpsertRequest request) {
+        return adminProductService.createProduct(request);
+    }
+
+    @Operation(summary = "Thêm ảnh sản phẩm",
+            description = "201. colorId trống = ảnh chính, có colorId = ảnh theo màu. v1: POST /admin/products/{id}/images")
+    @PostMapping("/products/{productId}/images")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ProductImageResponse addImage(@PathVariable Long productId, @Valid @RequestBody ProductImageRequest request) {
+        return adminProductService.addImage(productId, request);
     }
 
     @Operation(summary = "Thêm nhiều biến thể cùng màu",

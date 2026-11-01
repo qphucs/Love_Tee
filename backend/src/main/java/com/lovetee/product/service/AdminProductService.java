@@ -10,8 +10,11 @@ import com.lovetee.common.response.PageResponse;
 import com.lovetee.common.util.Paging;
 import com.lovetee.common.util.SecurityUtils;
 import com.lovetee.common.util.SlugUtils;
+import com.lovetee.inventory.dto.StockDtos.DocumentLineRequest;
+import com.lovetee.inventory.dto.StockDtos.DocumentRequest;
 import com.lovetee.inventory.service.InventoryService;
 import com.lovetee.inventory.service.InventoryService.WriteOff;
+import com.lovetee.inventory.service.StockDocumentService;
 import com.lovetee.product.dto.ProductDetailResponse;
 import com.lovetee.product.dto.ProductImageResponse;
 import com.lovetee.product.dto.ProductSummaryResponse;
@@ -22,9 +25,11 @@ import com.lovetee.product.dto.admin.AdminProductDtos.NameCheck;
 import com.lovetee.product.dto.admin.AdminProductDtos.ProductSaleRow;
 import com.lovetee.product.dto.admin.AdminProductDtos.StatusChangeResult;
 import com.lovetee.product.entity.Product;
+import com.lovetee.product.entity.ProductColor;
 import com.lovetee.product.entity.ProductImage;
 import com.lovetee.product.entity.ProductVariant;
 import com.lovetee.product.repository.AdminProductQuery;
+import com.lovetee.product.repository.ProductColorRepository;
 import com.lovetee.product.repository.ProductImageRepository;
 import com.lovetee.product.repository.ProductRepository;
 import com.lovetee.product.repository.ProductVariantRepository;
@@ -66,6 +71,8 @@ public class AdminProductService {
     private final InventoryService inventoryService;
     private final SecurityUtils securityUtils;
     private final EntityManager entityManager;
+    private final ProductColorRepository colorRepository;
+    private final StockDocumentService stockDocumentService;
 
     // ---------------------------------------------------------------- products
 
@@ -106,7 +113,10 @@ public class AdminProductService {
         return productMapper.toDetail(findProduct(productId), false);
     }
 
-    /** A new product has no stock: every variant starts at 0 and is filled by a stock receipt. */
+    /**
+     * A new product with its variants, images and, when sent, its first stock receipt, in one transaction: any failure
+     * leaves nothing. Without a receipt every variant starts at 0 and is filled by a stock receipt later.
+     */
     public ProductDetailResponse createProduct(ProductUpsertRequest request) {
         String name = ProductNames.clean(request.getProductName());
         refuseDuplicateName(name, null);
@@ -142,8 +152,46 @@ public class AdminProductService {
             product.getImages().add(image);
             image.setProduct(product);
         }
+        int colorImageOrder = 0;
+        for (ProductUpsertRequest.ColorImage colorImage : request.getColorImages()) {
+            ProductImage image = ProductImage.builder()
+                    .product(product)
+                    .imageUrl(colorImage.getImageUrl().trim())
+                    .color(colorOfVariants(product, colorImage.getColor()))
+                    .isThumbnail(false)
+                    .displayOrder(colorImageOrder++)
+                    .isActive(true)
+                    .build();
+            product.getImages().add(image);
+        }
         productRepository.saveAndFlush(product);
-        return productMapper.toDetail(product, false);
+        String documentCode = request.getInitialImport() == null ? null : receiveFirstStock(product, request.getInitialImport());
+        ProductDetailResponse detail = productMapper.toDetail(product, false);
+        detail.setImportDocumentCode(documentCode);
+        return detail;
+    }
+
+    /** Lines name a variant by size and colour (it has no id before this request): the usual receipt from here on. */
+    private String receiveFirstStock(Product product, ProductImportRequest request) {
+        DocumentRequest document = new DocumentRequest();
+        document.setType("import");
+        document.setDeclaredQuantity(request.getDeclaredQuantity());
+        document.setSupplierName(request.getSupplierName());
+        document.setNote(request.getNote());
+        document.setLines(request.getLines().stream().map(line -> {
+            ProductVariant variant = product.getVariants().stream()
+                    .filter(candidate -> candidate.getSize().equalsIgnoreCase(line.getSize().trim())
+                            && candidate.getColor().equalsIgnoreCase(line.getColor().trim()))
+                    .findFirst()
+                    .orElseThrow(() -> new BadRequestException("Phiếu nhập có dòng " + line.getSize().trim() + " / "
+                            + line.getColor().trim() + " nhưng sản phẩm không có biến thể này"));
+            DocumentLineRequest received = new DocumentLineRequest();
+            received.setVariantId(variant.getVariantId().intValue());
+            received.setQuantity(line.getQuantity());
+            received.setUnitCost(line.getUnitCost());
+            return received;
+        }).toList());
+        return stockDocumentService.create(securityUtils.getCurrentUser(), document).document().documentCode();
     }
 
     /** Information and price only: the status changes through PUT /status (discontinue / reactivate). */
@@ -341,8 +389,14 @@ public class AdminProductService {
 
     public ProductImageResponse addImage(Long productId, ProductImageRequest request) {
         Product product = findProduct(productId);
-        boolean hasActiveImage = product.getImages().stream().anyMatch(image -> Boolean.TRUE.equals(image.getIsActive()));
-        boolean makeThumbnail = Boolean.TRUE.equals(request.getIsThumbnail()) || !hasActiveImage;
+        ProductColor color = request.getColorId() == null ? null : colorOfVariants(product, colorRepository.findById(request.getColorId())
+                .orElseThrow(() -> new BadRequestException("Không tìm thấy màu #" + request.getColorId())).getColorName());
+        if (color != null && Boolean.TRUE.equals(request.getIsThumbnail())) {
+            throw new BadRequestException(COLOR_IMAGE_NOT_THUMBNAIL);
+        }
+        boolean hasActiveImage = product.getImages().stream()
+                .anyMatch(image -> image.getColor() == null && Boolean.TRUE.equals(image.getIsActive()));
+        boolean makeThumbnail = color == null && (Boolean.TRUE.equals(request.getIsThumbnail()) || !hasActiveImage);
         if (makeThumbnail) {
             clearThumbnail(product);
         }
@@ -353,6 +407,7 @@ public class AdminProductService {
         ProductImage image = ProductImage.builder()
                 .product(product)
                 .imageUrl(request.getImageUrl().trim())
+                .color(color)
                 .isThumbnail(makeThumbnail)
                 .displayOrder(request.getDisplayOrder() != null ? request.getDisplayOrder() : nextOrder)
                 .isActive(true)
@@ -373,6 +428,9 @@ public class AdminProductService {
             }
         }
         if (Boolean.TRUE.equals(request.getIsThumbnail())) {
+            if (image.getColor() != null) {
+                throw new BadRequestException(COLOR_IMAGE_NOT_THUMBNAIL);
+            }
             if (!Boolean.TRUE.equals(image.getIsActive())) {
                 throw new BadRequestException("Không thể đặt ảnh đã gỡ làm ảnh đại diện");
             }
@@ -387,6 +445,19 @@ public class AdminProductService {
     }
 
     // ---------------------------------------------------------------- helpers
+
+    private static final String COLOR_IMAGE_NOT_THUMBNAIL = "Ảnh đại diện phải là ảnh chính, không phải ảnh theo màu";
+
+    /** The colour of the list with this name: the product must have a variant in it. */
+    private ProductColor colorOfVariants(Product product, String name) {
+        ProductColor color = colorRepository.findFirstByColorNameIgnoreCase(name.trim())
+                .orElseThrow(() -> new BadRequestException("Màu \"" + name.trim() + "\" không có trong danh sách màu"));
+        boolean used = product.getVariants().stream().anyMatch(variant -> variant.getColor().equalsIgnoreCase(color.getColorName()));
+        if (!used) {
+            throw new BadRequestException("Sản phẩm chưa có biến thể màu " + color.getColorName());
+        }
+        return color;
+    }
 
     private ProductVariant createVariant(Product product, VariantUpsertRequest request) {
         ensureUniqueOption(product, request);

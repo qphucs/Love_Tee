@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Trash2, Loader2, Wand2, ImagePlus, RotateCcw, RefreshCw, ExternalLink } from 'lucide-react';
+import { ArrowLeft, Trash2, Loader2, ImagePlus, RotateCcw, RefreshCw, ExternalLink, PackagePlus } from 'lucide-react';
 import { adminCategoryApi, adminProductApi, adminUploadApi } from '../../services/adminApi';
 import { assetUrl } from '../../services/apiClient';
 import Loading from '../../components/shared/Loading';
@@ -18,23 +18,52 @@ import { CHECK_FIELDS_MESSAGE } from '../../services/apiClient';
 import { slugify } from '../../utils/searchText';
 import ProductVariantsSection from './product/ProductVariantsSection';
 import ProductImagesSection from './product/ProductImagesSection';
+import ProductImportModal from './product/ProductImportModal';
 import { ProductSalesSection, ProductStockHistorySection } from './product/ProductHistorySections';
 import { formatDateTime } from '../../utils/formatDate';
 import { toCategoryTree, categoryOptionLabel } from '../../utils/categoryTree';
-import { DEFAULT_GENDER, inputClass, toNumberOrNull } from './product/productFormOptions';
+import formatCurrency from '../../utils/formatCurrency';
+import { DEFAULT_GENDER, inputClass, marginOf, toNumberOrNull } from './product/productFormOptions';
 
 // priceBase is a number (null while empty)
 const EMPTY_INFO = { categoryId: '', productName: '', slug: '', description: '', priceBase: null, allowCustomization: false };
 
 const TABS = [
-  { key: 'variants', label: 'Biến thể & số tồn' },
+  { key: 'variants', label: 'Biến thể & số lượng' },
   { key: 'images', label: 'Hình ảnh' },
   { key: 'sales', label: 'Lịch sử bán' },
   { key: 'stock', label: 'Lịch sử xuất nhập' },
 ];
 
+const costsOf = (variants) => (variants || []).filter((variant) => variant.isActive && variant.costPrice != null).map((variant) => Number(variant.costPrice));
+
+/** "200.000 ₫" or "180.000 ₫ - 200.000 ₫" when the variants cost differently; null before the first receipt. */
+const costRange = (variants) => {
+  const costs = costsOf(variants);
+  if (costs.length === 0) return null;
+  const [min, max] = [Math.min(...costs), Math.max(...costs)];
+  return min === max ? formatCurrency(min) : `${formatCurrency(min)} - ${formatCurrency(max)}`;
+};
+
+/** Margin of one unit at the general price: from what was typed (new product) or from the cost of the variants. */
+const PriceMargin = ({ price, variants, cost }) => {
+  const costs = variants ? costsOf(variants) : cost > 0 ? [Number(cost)] : [];
+  if (price == null || costs.length === 0) return null;
+  const [low, high] = [marginOf(price, Math.max(...costs)), marginOf(price, Math.min(...costs))];
+  return (
+    <p className={`mt-1.5 text-sm font-medium ${low.loss ? 'text-red-600' : 'text-emerald-700'}`}>
+      Tiền lời / cái: {low.text}{low.text !== high.text && ` đến ${high.text}`}
+    </p>
+  );
+};
+
+const MarginCell = ({ price, cost }) => {
+  const margin = price != null && cost > 0 ? marginOf(price, cost) : null;
+  return <td className={`px-3 py-2 text-xs font-semibold ${margin?.loss ? 'text-red-600' : 'text-emerald-700'}`}>{margin ? margin.text : '—'}</td>;
+};
+
 /**
- * /admin/products/add creates a product (stock 0: it is filled by a stock receipt);
+ * /admin/products/add creates a product, its variants (size × colour), images and, when wanted, the first stock receipt in one request;
  * /admin/products/:id/edit is the product page: information, variants with the stock of each store, images,
  * recent sales and the stock history of every SKU. The product code and the SKUs are generated.
  */
@@ -64,7 +93,13 @@ const ProductFormContent = () => {
   const [selectedSizes, setSelectedSizes] = useState([]);
   const [selectedColors, setSelectedColors] = useState([]);
   const attributes = useAttributeOptions(); // sizes and colours to choose from ("Size & màu sắc")
-  const [newVariants, setNewVariants] = useState([]);
+  const [removedVariants, setRemovedVariants] = useState([]); // keys taken out of size × colour
+  const [newPrices, setNewPrices] = useState({}); // key → own sale price
+  const [purchasePrice, setPurchasePrice] = useState(null); // giá gốc: starts the first receipt, works out the margin
+  const [draftImport, setDraftImport] = useState(null); // answers of the import modal, sent with the product
+  const [importOpen, setImportOpen] = useState(false);
+  const [colorImageUrls, setColorImageUrls] = useState({}); // colour → urls
+  const uploadColor = useRef(null); // the colour the next chosen file is for; null = main image
   const [imageUrls, setImageUrls] = useState([]);
   const [imageUrlInput, setImageUrlInput] = useState('');
   const [uploading, setUploading] = useState(false);
@@ -136,6 +171,14 @@ const ProductFormContent = () => {
     return () => { stale = true; clearTimeout(timer); };
   }, [typedName, id, isEdit]);
 
+  const newVariants = useMemo(() => selectedSizes
+    .flatMap((size) => selectedColors.map((color) => ({ key: `${size}|${color}`.toLowerCase(), gender: DEFAULT_GENDER, size, color })))
+    .filter((variant) => !removedVariants.includes(variant.key)), [selectedSizes, selectedColors, removedVariants]);
+  const newColors = [...new Set(newVariants.map((variant) => variant.color))];
+  const importLines = (draftImport?.lines || []).filter((line) => newVariants.some((variant) => variant.key === line.key));
+  const importTotal = importLines.reduce((sum, line) => sum + line.quantity, 0);
+  const importAmount = importLines.reduce((sum, line) => sum + line.quantity * line.unitCost, 0);
+
   // unsaved information (and, when creating, variants or images not sent yet)
   const dirty = isDirty(info, savedInfo) || (!isEdit && (newVariants.length > 0 || imageUrls.length > 0));
   const { release } = useUnsavedChanges(dirty);
@@ -168,23 +211,15 @@ const ProductFormContent = () => {
   });
 
   // ------------------------------------------------------------ create-mode helpers
-  const toggleInList = (list, setList, value) =>
-    setList(list.includes(value) ? list.filter((item) => item !== value) : [...list, value]);
-
-  const generateVariants = () => {
-    const existing = new Set(newVariants.map((v) => `${v.gender}|${v.size}|${v.color}`.toLowerCase()));
-    const generated = [];
-    selectedSizes.forEach((size) => {
-      selectedColors.forEach((color) => {
-        const key = `${DEFAULT_GENDER}|${size}|${color}`.toLowerCase();
-        if (!existing.has(key)) generated.push({ key, gender: DEFAULT_GENDER, size, color, priceOverride: null });
-      });
-    });
-    setNewVariants([...newVariants, ...generated]);
+  // the variant table follows size × colour; a chip chosen again brings back the lines taken out of it
+  const toggleSize = (size) => {
+    setSelectedSizes((list) => (list.includes(size) ? list.filter((item) => item !== size) : [...list, size]));
+    setRemovedVariants((list) => list.filter((key) => !key.startsWith(`${size}|`.toLowerCase())));
   };
-
-  const updateNewVariant = (key, field, value) =>
-    setNewVariants(newVariants.map((variant) => (variant.key === key ? { ...variant, [field]: value } : variant)));
+  const toggleColor = (color) => {
+    setSelectedColors((list) => (list.includes(color) ? list.filter((item) => item !== color) : [...list, color]));
+    setRemovedVariants((list) => list.filter((key) => !key.endsWith(`|${color}`.toLowerCase())));
+  };
 
   const addImageUrl = () => {
     const url = imageUrlInput.trim();
@@ -196,12 +231,19 @@ const ProductFormContent = () => {
     setImageUrlInput('');
   };
 
+  const chooseFile = (color) => {
+    uploadColor.current = color;
+    fileRef.current?.click();
+  };
+
   const uploadImage = async (file) => {
     if (!file) return;
     setUploading(true);
+    const color = uploadColor.current;
     try {
       const { url } = await adminUploadApi.uploadImage(file, 'products');
-      setImageUrls((current) => [...current, url]);
+      if (color) setColorImageUrls((current) => ({ ...current, [color]: [...(current[color] || []), url] }));
+      else setImageUrls((current) => [...current, url]);
     } catch {
       // apiClient showed the error
     } finally {
@@ -235,13 +277,25 @@ const ProductFormContent = () => {
             gender: variant.gender,
             size: variant.size,
             color: variant.color,
-            priceOverride: toNumberOrNull(variant.priceOverride),
+            priceOverride: toNumberOrNull(newPrices[variant.key]),
           })),
           imageUrls,
+          colorImages: newColors.flatMap((color) => (colorImageUrls[color] || []).map((imageUrl) => ({ color, imageUrl }))),
+          initialImport: importLines.length === 0 ? null : {
+            declaredQuantity: draftImport.declaredQuantity,
+            supplierName: draftImport.supplierName,
+            note: draftImport.note,
+            lines: importLines.map(({ key, quantity, unitCost }) => {
+              const variant = newVariants.find((item) => item.key === key);
+              return { size: variant.size, color: variant.color, quantity, unitCost };
+            }),
+          },
         });
         release();
         // the toast stays while the page changes
-        toast.success(`Đã tạo sản phẩm ${created.productCode} "${created.productName}". Số tồn đang là 0, hãy lập phiếu nhập hàng để bán.`);
+        toast.success(created.importDocumentCode
+          ? `Đã tạo sản phẩm ${created.productCode} "${created.productName}" và lập phiếu ${created.importDocumentCode}.`
+          : `Đã tạo sản phẩm ${created.productCode} "${created.productName}". Số lượng đang là 0, hãy nhập kho để bán.`);
         navigate(`/admin/products/${created.productId}/edit`, { replace: true });
       }
     } catch (err) {
@@ -363,7 +417,7 @@ const ProductFormContent = () => {
                   onShowHistory={(variantId) => setTab('stock', { sku: String(variantId) })} />
               )}
               {tab === 'images' && (
-                <ProductImagesSection productId={product?.productId} images={product?.images || []} onChanged={reloadProduct} onNotice={notify} />
+                <ProductImagesSection product={product} onChanged={reloadProduct} onNotice={notify} />
               )}
               {tab === 'sales' && (
                 <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
@@ -384,13 +438,13 @@ const ProductFormContent = () => {
               <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-5">
                 <div>
                   <h3 className="text-lg font-semibold text-gray-900">Biến thể (size × màu)</h3>
-                  <p className="text-xs text-gray-500">SKU tự sinh dạng mã-sản-phẩm-MÀU-SIZE. Số tồn ban đầu là 0.</p>
+                  <p className="text-xs text-gray-500">Chọn size và màu, bảng biến thể tự cập nhật. ID (SKU) tự sinh dạng ID-MÀU-SIZE khi lưu.</p>
                 </div>
                 <div>
                   <p className="text-sm font-medium text-gray-700 mb-2">Size</p>
                   <div className="flex flex-wrap gap-2">
                     {attributes.activeSizes.map(({ name: size }) => (
-                      <button key={size} type="button" onClick={() => toggleInList(selectedSizes, setSelectedSizes, size)}
+                      <button key={size} type="button" onClick={() => toggleSize(size)}
                         aria-pressed={selectedSizes.includes(size)}
                         className={`min-w-10 h-10 px-3 rounded-xl border text-sm font-medium ${selectedSizes.includes(size) ? 'border-primary-500 bg-primary-50 text-primary-600' : 'border-gray-200 text-gray-600'}`}>
                         {size}
@@ -405,7 +459,7 @@ const ProductFormContent = () => {
                   <p className="text-sm font-medium text-gray-700 mb-2">Màu</p>
                   <div className="flex flex-wrap gap-2 mb-2">
                     {attributes.activeColors.map(({ name: color, hexCode }) => (
-                      <button key={color} type="button" onClick={() => toggleInList(selectedColors, setSelectedColors, color)}
+                      <button key={color} type="button" onClick={() => toggleColor(color)}
                         aria-pressed={selectedColors.includes(color)}
                         className={`h-10 px-3 rounded-xl border text-sm inline-flex items-center gap-2 ${selectedColors.includes(color) ? 'border-primary-500 bg-primary-50 text-primary-600' : 'border-gray-200 text-gray-600'}`}>
                         <span className="w-4 h-4 rounded-full border border-gray-300 keep-round" style={{ backgroundColor: hexCode }} aria-hidden="true" />
@@ -428,13 +482,6 @@ const ProductFormContent = () => {
                     </button>
                   </p>
                 </div>
-                <div className="flex flex-wrap items-end gap-3">
-                  <button type="button" disabled={!selectedSizes.length || !selectedColors.length} onClick={generateVariants}
-                    className="h-11 px-4 rounded-xl bg-gray-900 text-white text-sm font-medium flex items-center gap-2 disabled:opacity-40">
-                    <Wand2 className="w-4 h-4" /> Tạo biến thể
-                  </button>
-                </div>
-
                 {newVariants.length > 0 && (
                   <div className="overflow-x-auto border border-gray-100 rounded-xl">
                     <table className="w-full text-sm whitespace-nowrap">
@@ -442,7 +489,8 @@ const ProductFormContent = () => {
                         <tr>
                           <th className="px-3 py-2 font-medium">ID</th>
                           <th className="px-3 py-2 font-medium">Biến thể</th>
-                          <th className="px-3 py-2 font-medium">Giá riêng (trống = giá chung)</th>
+                          <th className="px-3 py-2 font-medium">Giá bán riêng (trống = giá chung)</th>
+                          <th className="px-3 py-2 font-medium">Lãi</th>
                           <th className="px-3 py-2" />
                         </tr>
                       </thead>
@@ -452,10 +500,11 @@ const ProductFormContent = () => {
                             <td className="px-3 py-2 text-xs text-gray-500">Tự sinh sau khi lưu</td>
                             <td className="px-3 py-2">{variant.size} / {variant.color}</td>
                             <td className="px-3 py-2">
-                              <MoneyInput value={variant.priceOverride} onValueChange={(value) => updateNewVariant(variant.key, 'priceOverride', value)} min={0} label="Giá riêng" aria-label={`Giá riêng ${variant.size} / ${variant.color}`} className="w-28 px-2 py-1.5 border border-gray-200 rounded-lg" placeholder="Theo giá chung" />
+                              <MoneyInput value={newPrices[variant.key] ?? null} onValueChange={(value) => setNewPrices((current) => ({ ...current, [variant.key]: value }))} min={0} label="Giá riêng" aria-label={`Giá riêng ${variant.size} / ${variant.color}`} className="w-32 px-2 py-1.5 border border-gray-200 rounded-lg" placeholder="Theo giá chung" />
                             </td>
+                            <MarginCell price={newPrices[variant.key] ?? info.priceBase} cost={purchasePrice} />
                             <td className="px-3 py-2 text-right">
-                              <button type="button" onClick={() => setNewVariants(newVariants.filter((item) => item.key !== variant.key))}
+                              <button type="button" onClick={() => setRemovedVariants((list) => [...list, variant.key])}
                                 className="p-1 text-gray-400 hover:text-red-600" aria-label="Bỏ biến thể khỏi danh sách" title="Bỏ khỏi danh sách (chưa lưu)">
                                 <Trash2 className="w-4 h-4" />
                               </button>
@@ -466,13 +515,42 @@ const ProductFormContent = () => {
                     </table>
                   </div>
                 )}
+
+                <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary-100 bg-primary-50/50 p-4">
+                  <PackagePlus className="w-5 h-5 text-primary-600 shrink-0" aria-hidden="true" />
+                  <div className="flex-1 min-w-[14rem] text-sm">
+                    <p className="font-semibold text-gray-900">
+                      Số lượng nhập kho: {importLines.length ? `${importTotal} / ${draftImport.declaredQuantity} cái · ${formatCurrency(importAmount)}` : 'chưa nhập'}
+                    </p>
+                    <p className="text-xs text-gray-600">{newVariants.length} biến thể. Bấm Nhập kho để nhập tổng số lượng, giá gốc và chia cho từng biến thể. Phiếu nhập được lưu cùng lúc với sản phẩm.</p>
+                  </div>
+                  {importLines.length > 0 && (
+                    <button type="button" onClick={() => setDraftImport(null)} className="text-xs font-medium text-gray-600 hover:text-red-600">Bỏ phiếu</button>
+                  )}
+                  <button type="button" disabled={newVariants.length === 0} onClick={() => setImportOpen(true)}
+                    className="px-3 py-2 rounded-xl border border-primary-600 bg-white text-primary-600 text-sm font-medium hover:bg-primary-50 disabled:opacity-40">
+                    Nhập kho
+                  </button>
+                </div>
               </div>
+
+              {importOpen && (
+                <ProductImportModal productName={info.productName.trim()} priceBase={info.priceBase} initial={draftImport} initialCost={purchasePrice}
+                  rows={newVariants.map((variant) => ({ key: variant.key, label: `${variant.size} / ${variant.color}`, stock: 0 }))}
+                  onClose={() => setImportOpen(false)}
+                  onSave={(answers) => {
+                    setDraftImport(answers);
+                    if (answers.commonCost) setPurchasePrice(answers.commonCost);
+                    setImportOpen(false);
+                  }} />
+              )}
 
               <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-4">
                 <h3 className="text-lg font-semibold text-gray-900">Hình ảnh</h3>
                 <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(event) => uploadImage(event.target.files?.[0])} />
+                <h4 className="font-semibold text-sm text-gray-900">Ảnh chính</h4>
                 <div className="flex flex-col sm:flex-row gap-2">
-                  <button type="button" disabled={uploading} onClick={() => fileRef.current?.click()}
+                  <button type="button" disabled={uploading} onClick={() => chooseFile(null)}
                     className="shrink-0 px-4 py-2 rounded-xl border border-gray-200 text-gray-700 text-sm font-medium inline-flex items-center gap-2 hover:bg-gray-50 disabled:opacity-50">
                     {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImagePlus className="w-4 h-4" />} Tải ảnh lên
                   </button>
@@ -495,6 +573,27 @@ const ProductFormContent = () => {
                     ))}
                   </div>
                 )}
+                <h4 className="font-semibold text-sm text-gray-900 pt-2">Ảnh theo màu <span className="font-normal text-gray-500">(theo các màu đã chọn ở trên)</span></h4>
+                {newColors.length === 0 && <p className="text-sm text-gray-500">Chọn size và màu để thêm ảnh theo màu.</p>}
+                {newColors.map((color) => (
+                  <div key={color} className="flex flex-wrap items-center gap-3 border border-gray-100 rounded-xl p-3">
+                    <p className="w-24 font-semibold text-sm text-gray-900">{color}</p>
+                    {(colorImageUrls[color] || []).map((url) => (
+                      <div key={url} className="relative w-20 h-20 rounded-lg overflow-hidden border border-gray-100">
+                        <img src={assetUrl(url)} alt={`Ảnh màu ${color}`} className="w-full h-full object-cover bg-gray-100" />
+                        <button type="button" onClick={() => setColorImageUrls((current) => ({ ...current, [color]: current[color].filter((item) => item !== url) }))}
+                          className="absolute top-1 right-1 p-1 rounded-lg bg-white/90 text-gray-600 hover:text-red-600" aria-label={`Bỏ ảnh màu ${color}`}>
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                    <button type="button" disabled={uploading} onClick={() => chooseFile(color)}
+                      className="px-3 py-2 rounded-xl border border-dashed border-gray-300 text-gray-700 text-xs font-medium inline-flex items-center gap-1 hover:border-primary-300 disabled:opacity-50">
+                      <ImagePlus className="w-3.5 h-3.5" /> Thêm ảnh
+                    </button>
+                    <span className="text-xs text-gray-500">Dùng cho mọi size màu {color}</span>
+                  </div>
+                ))}
               </div>
             </>
           )}
@@ -503,11 +602,24 @@ const ProductFormContent = () => {
         <div className="space-y-6">
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-5 lg:sticky lg:top-4">
             <h3 className="text-lg font-semibold text-gray-900">Giá & tuỳ chọn</h3>
+            {isEdit ? (
+              <p className="flex justify-between gap-3 rounded-xl bg-gray-50 px-3.5 py-3 text-sm">
+                <span className="text-gray-600">Giá vốn (từ phiếu nhập)</span>
+                <strong>{costRange(product?.variants) || 'Chưa nhập kho'}</strong>
+              </p>
+            ) : (
+              <div>
+                <label htmlFor="purchasePrice" className="block text-sm font-medium text-gray-700 mb-1.5">Giá gốc / giá nhập (₫)</label>
+                <MoneyInput id="purchasePrice" value={purchasePrice} min={0} label="Giá gốc" className={inputClass} placeholder="200.000" onValueChange={setPurchasePrice} />
+                <p className="mt-1.5 text-xs text-gray-500">Ghi vào phiếu nhập kho đầu tiên</p>
+              </div>
+            )}
             <div>
               <label htmlFor="priceBase" className="block text-sm font-medium text-gray-700 mb-1.5">Giá bán chung (₫) <span className="text-red-500">*</span></label>
               <MoneyInput id="priceBase" value={info.priceBase} min={0} allowEmpty={false} label="Giá bán" className={inputClass} placeholder="250.000"
                 error={fieldErrors.priceBase}
                 onValueChange={(value) => { setInfo((previous) => ({ ...previous, priceBase: value })); setFieldErrors((previous) => ({ ...previous, priceBase: undefined })); }} />
+              <PriceMargin price={info.priceBase} variants={isEdit ? product?.variants : null} cost={purchasePrice} />
               {isEdit && product?.variants?.length > 0 && (() => {
                 // which variants actually sell at this price: those without their own price (giá riêng)
                 const shared = product.variants.filter((variant) => variant.priceOverride == null).length;
@@ -526,9 +638,8 @@ const ProductFormContent = () => {
             </label>
             {isEdit && (
               <div className="rounded-xl bg-gray-50 p-3 text-sm space-y-1">
-                <p className="flex justify-between"><span className="text-gray-500">Tổng tồn (biến thể đang bán)</span><strong>{product?.totalStock}</strong></p>
+                <p className="flex justify-between"><span className="text-gray-500">Tổng số lượng (biến thể đang bán)</span><strong>{product?.totalStock}</strong></p>
                 <p className="flex justify-between"><span className="text-gray-500">Số biến thể</span><strong>{product?.variants?.length || 0}</strong></p>
-                <Link to="/admin/inventory?tab=documents&new=import" className="text-primary-600 text-xs hover:underline">Lập phiếu nhập hàng →</Link>
               </div>
             )}
             <button type="submit" form="product-info-form" disabled={saving || Boolean(nameConflict)}
@@ -536,7 +647,7 @@ const ProductFormContent = () => {
               {saving && <Loader2 className="w-4 h-4 animate-spin" />}
               {isEdit ? 'Lưu thông tin' : 'Tạo sản phẩm'}
             </button>
-            {!isEdit && <p className="text-xs text-gray-500">Sản phẩm mới có số tồn 0. Sau khi tạo, lập phiếu nhập hàng ở mục Quản lý xuất nhập tồn để bán.</p>}
+            {!isEdit && <p className="text-xs text-gray-500">Lưu sản phẩm, các biến thể và phiếu nhập kho trong cùng một lần. Chưa nhập kho thì sản phẩm có số lượng 0.</p>}
           </div>
         </div>
       </div>

@@ -66,7 +66,7 @@ class StockDocumentServiceTest {
         });
         StockHistoryQuery history = mock(StockHistoryQuery.class);
         when(history.findDocument(anyInt())).thenReturn(Optional.of(new DocumentSummary(41, "PN000041", "import", "Phiếu nhập hàng",
-                null, null, 1, 1, 1, null, InMemoryStock.NOW)));
+                null, null, 1, 1, null, 1, null, InMemoryStock.NOW)));
         AccountDirectory directory = mock(AccountDirectory.class);
         when(directory.displayNames(any())).thenReturn(new HashMap<>());
         service = new StockDocumentService(stock.service, documentRepository, access, stock.variantRepository, history,
@@ -85,6 +85,21 @@ class StockDocumentServiceTest {
             assertThat(movement.getDocumentId()).isEqualTo(41);
             assertThat(movement.getReason()).startsWith("Nhập hàng PN000041");
         });
+    }
+
+    @Test
+    void aReceiptMayShareLessThanItsDeclaredTotalButNeverMore() {
+        DocumentRequest over = request("import", null, line(10, 15), line(11, 6));
+        over.setDeclaredQuantity(20);
+        assertThatThrownBy(() -> service.create(ADMIN, over)).isInstanceOf(BadRequestException.class)
+                .hasMessage("Số lượng các biến thể (21) vượt tổng số lượng nhập (20) 1 cái");
+        assertThat(stock.movements).isEmpty();
+
+        DocumentRequest under = request("import", null, line(10, 3));
+        under.setDeclaredQuantity(20);
+        service.create(ADMIN, under);
+        assertThat(stock.quantity(10)).isEqualTo(8);
+        verify(documentRepository).saveAndFlush(argThat(document -> document.getDeclaredQuantity() == 20));
     }
 
     @Test

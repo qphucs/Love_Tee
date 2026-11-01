@@ -2,11 +2,13 @@ package com.lovetee.product.service;
 
 import com.lovetee.category.Category;
 import com.lovetee.category.dto.CategoryResponse;
+import com.lovetee.product.dto.ProductColorImagesResponse;
 import com.lovetee.product.dto.ProductDetailResponse;
 import com.lovetee.product.dto.ProductImageResponse;
 import com.lovetee.product.dto.ProductSummaryResponse;
 import com.lovetee.product.dto.ProductVariantResponse;
 import com.lovetee.product.entity.Product;
+import com.lovetee.product.entity.ProductColor;
 import com.lovetee.product.entity.ProductImage;
 import com.lovetee.product.entity.ProductVariant;
 import com.lovetee.inventory.service.InventoryService;
@@ -125,7 +127,8 @@ public class ProductMapper {
                     StockLevel level = levels.getOrDefault(v.getVariantId(), StockLevel.NONE);
                     return shopView ? level.available() : level.stock();
                 }).sum())
-                .images(sortedImages(product, shopView).stream().map(this::toImage).toList())
+                .images(sortedImages(product, shopView).stream().filter(image -> image.getColor() == null).map(this::toImage).toList())
+                .colorImages(colorImages(product, shopView))
                 .variants(variants.stream()
                         .map(v -> toVariant(v, levels.getOrDefault(v.getVariantId(), StockLevel.NONE), shopView))
                         .toList())
@@ -160,13 +163,31 @@ public class ProductMapper {
                 .isThumbnail(image.getIsThumbnail())
                 .displayOrder(image.getDisplayOrder())
                 .isActive(image.getIsActive())
+                .colorId(image.getColor() == null ? null : image.getColor().getColorId())
                 .build();
+    }
+
+    /** Images grouped by colour, in the order of the colour list. */
+    private List<ProductColorImagesResponse> colorImages(Product product, boolean activeOnly) {
+        Map<ProductColor, List<ProductImageResponse>> groups = new LinkedHashMap<>();
+        sortedImages(product, activeOnly).stream().filter(image -> image.getColor() != null)
+                .forEach(image -> groups.computeIfAbsent(image.getColor(), color -> new ArrayList<>()).add(toImage(image)));
+        return groups.entrySet().stream()
+                .sorted(Comparator.comparing(entry -> entry.getKey().getDisplayOrder(), Comparator.nullsLast(Comparator.naturalOrder())))
+                .map(entry -> ProductColorImagesResponse.builder()
+                        .colorId(entry.getKey().getColorId())
+                        .color(entry.getKey().getColorName())
+                        .hexCode(entry.getKey().getHexCode())
+                        .images(entry.getValue())
+                        .build())
+                .toList();
     }
 
     private List<ProductImage> sortedImages(Product product, boolean activeOnly) {
         return product.getImages().stream()
                 .filter(image -> !activeOnly || Boolean.TRUE.equals(image.getIsActive()))
                 .sorted(Comparator.comparing((ProductImage image) -> !Boolean.TRUE.equals(image.getIsActive()))
+                        .thenComparing(image -> image.getColor() != null)
                         .thenComparing(image -> !Boolean.TRUE.equals(image.getIsThumbnail()))
                         .thenComparing(image -> Optional.ofNullable(image.getDisplayOrder()).orElse(0))
                         .thenComparing(ProductImage::getImageId, Comparator.nullsLast(Comparator.naturalOrder())))
@@ -178,7 +199,7 @@ public class ProductMapper {
         return thumbnailUrl(product);
     }
 
-    /** Thumbnail shown in lists: an active thumbnail image, otherwise the first active image. */
+    /** Thumbnail shown in lists: an active thumbnail image, otherwise the first active main image, otherwise one of a colour. */
     private String thumbnailUrl(Product product) {
         List<ProductImage> images = sortedImages(product, true);
         return images.isEmpty() ? null : images.get(0).getImageUrl();

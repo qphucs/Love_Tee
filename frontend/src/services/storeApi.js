@@ -69,7 +69,7 @@ export const inventoryApi = {
   getDocuments: (params, options) => apiV2.get('/staff/inventory/documents', { params, ...options }),
   /** { document, lines } */
   getDocument: (documentId) => apiV2.get(`/staff/inventory/documents/${documentId}`),
-  /** { type, supplierName, note, lines: [{ variantId, quantity }] } (adjust: quantity = counted) → { document, lines } (201) */
+  /** { type, supplierName, note, declaredQuantity (import), lines: [{ variantId, quantity, unitCost }] } (adjust: quantity = counted) → { document, lines } (201) */
   createDocument: (payload) => apiV2.post('/staff/inventory/documents', payload),
   /**
    * "Xuất nhập tồn" of a period: params fromDate, toDate (yyyy-MM-dd; default this month until today), keyword, categoryId,

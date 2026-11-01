@@ -87,6 +87,7 @@ export const DocumentDetailModal = ({ documentId, onClose }) => {
           <DetailGrid rows={[
             ['Mã phiếu', <span key="code" className="font-mono">{document.documentCode}</span>],
             document.supplierName && ['Nhà cung cấp', document.supplierName],
+            document.declaredQuantity != null && ['Tổng số lượng khai báo', `${document.declaredQuantity} (đã chia ${document.totalQuantity})`],
             ['Ghi chú / lý do', document.note],
             ['Người lập', document.createdByName],
             ['Thời gian', formatDateTime(document.createdAt)],

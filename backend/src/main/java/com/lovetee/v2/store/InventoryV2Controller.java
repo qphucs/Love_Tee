@@ -142,7 +142,7 @@ public class InventoryV2Controller {
      * stock, reason). One transaction: a wrong line writes nothing. 201 with the document (code PN / PX / PK / PH + 6 digits).
      */
     @Operation(summary = "Lập phiếu xuất nhập nhiều dòng",
-            description = "201 + Location; xuất hàng và xuất huỷ chỉ admin. v1: POST /staff/inventory/documents",
+            description = "201 + Location; xuất hàng và xuất huỷ chỉ admin. Phiếu nhập có thể gửi declaredQuantity (tổng khai báo): các dòng vượt tổng → 400, ít hơn thì phần chưa chia không vào kho. v1: POST /staff/inventory/documents",
             responses = {@ApiResponse(responseCode = "201", description = "Đã tạo (header Location trỏ tới tài nguyên mới)")})
     @PostMapping("/documents")
     public ResponseEntity<DocumentDetail> createDocument(@Valid @RequestBody DocumentRequest request) {

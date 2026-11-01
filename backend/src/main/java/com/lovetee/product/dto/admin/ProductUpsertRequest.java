@@ -51,4 +51,22 @@ public class ProductUpsertRequest {
     /** Create only: uploaded images (/uploads/...) or http(s) URLs; the first one becomes the thumbnail. */
     private List<@NotBlank(message = "Đường dẫn ảnh không được để trống") @Pattern(regexp = "^(https?://|/uploads/).+",
             message = "Ảnh phải là ảnh tải lên hoặc đường dẫn http(s)") String> imageUrls = new ArrayList<>();
+
+    /** Create only: images of the colours the new variants have. */
+    @Valid
+    private List<ColorImage> colorImages = new ArrayList<>();
+
+    /** Create only: the first stock receipt; empty = the product starts with quantity 0. */
+    @Valid
+    private ProductImportRequest initialImport;
+
+    @Data
+    public static class ColorImage {
+        @NotBlank(message = "Vui lòng chọn màu của ảnh")
+        private String color;
+
+        @NotBlank(message = "Đường dẫn ảnh không được để trống")
+        @Pattern(regexp = "^(https?://|/uploads/).+", message = "Ảnh phải là ảnh tải lên hoặc đường dẫn http(s)")
+        private String imageUrl;
+    }
 }

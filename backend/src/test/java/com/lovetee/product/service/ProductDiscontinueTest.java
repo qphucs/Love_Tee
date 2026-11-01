@@ -56,7 +56,9 @@ class ProductDiscontinueTest {
         when(securityUtils.getCurrentAccountId()).thenReturn(7);
         service = new AdminProductService(productRepository, variantRepository, mock(ProductImageRepository.class),
                 mock(CategoryRepository.class), mock(CategoryTree.class), productQuery, mock(ProductMapper.class),
-                stock.service, securityUtils, mock(EntityManager.class));
+                stock.service, securityUtils, mock(EntityManager.class),
+                mock(com.lovetee.product.repository.ProductColorRepository.class),
+                mock(com.lovetee.inventory.service.StockDocumentService.class));
     }
 
     @Test

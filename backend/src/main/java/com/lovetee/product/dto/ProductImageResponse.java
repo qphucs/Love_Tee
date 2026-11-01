@@ -15,4 +15,6 @@ public class ProductImageResponse {
     private Boolean isThumbnail;
     private Integer displayOrder;
     private Boolean isActive;
+    /** null = main image of the product. */
+    private Integer colorId;
 }

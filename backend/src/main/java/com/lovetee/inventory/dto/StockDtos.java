@@ -51,14 +51,17 @@ public final class StockDtos {
     public record Actor(Integer accountId, String name) {
     }
 
-    /** A stock document in the "Phiếu xuất nhập" list. totalQuantity = sum of |change| of its lines. */
+    /**
+     * A stock document in the "Phiếu xuất nhập" list. totalQuantity = sum of |change| of its lines; declaredQuantity = the
+     * total a receipt was opened with (null when not declared).
+     */
     public record DocumentSummary(Integer documentId, String documentCode, String documentType, String typeLabel,
                                   String supplierName, String note, int lineCount, int totalQuantity,
-                                  Integer createdByAccountId, String createdByName, LocalDateTime createdAt) {
+                                  Integer declaredQuantity, Integer createdByAccountId, String createdByName, LocalDateTime createdAt) {
 
         public DocumentSummary withCreatedByName(String name) {
             return new DocumentSummary(documentId, documentCode, documentType, typeLabel, supplierName, note, lineCount,
-                    totalQuantity, createdByAccountId, name, createdAt);
+                    totalQuantity, declaredQuantity, createdByAccountId, name, createdAt);
         }
     }
 
@@ -88,6 +91,10 @@ public final class StockDtos {
         /** Note of a receipt, required reason of a stocktake or a disposal. */
         @Size(max = 255, message = "Ghi chú tối đa 255 ký tự")
         private String note;
+
+        /** Import only: "Tổng số lượng nhập". The lines may share less (the rest does not enter the stock), never more. */
+        @Min(value = 1, message = "Tổng số lượng nhập phải lớn hơn 0")
+        private Integer declaredQuantity;
 
         @NotEmpty(message = "Phiếu cần ít nhất một sản phẩm")
         @Size(max = 200, message = "Một phiếu tối đa 200 dòng")

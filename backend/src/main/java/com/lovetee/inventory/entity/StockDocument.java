@@ -39,6 +39,10 @@ public class StockDocument {
     @Column(name = "note", length = 255)
     private String note;
 
+    /** Receipt: the total it was opened with; only what was shared out to variants enters the stock. */
+    @Column(name = "declared_quantity", updatable = false)
+    private Integer declaredQuantity;
+
     @Column(name = "created_by_account_id", nullable = false, updatable = false)
     private Integer createdByAccountId;
 

@@ -34,6 +34,12 @@ public class ProductImage {
     @Builder.Default
     private Integer displayOrder = 0;
 
+    /** null = main image of the product; otherwise the image of this colour, shared by every size of it. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "color_id")
+    @JsonIgnore
+    private ProductColor color;
+
     /** false = removed by the admin (soft delete). Column added by database/migrations/001_product_images_is_active.sql. */
     @Column(name = "is_active", nullable = false)
     @Builder.Default

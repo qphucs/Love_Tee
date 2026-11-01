@@ -102,6 +102,10 @@
 --   spaces and case do not count, discontinued products do. product_variants.barcode is no longer used (the column stays).
 --   Upgrade a v17 database with database/migrations/018_product_name_unique.sql.
 --
+-- v19 (first stock at the product page, images per colour): stock_documents.declared_quantity ("Tổng số lượng nhập" of a
+--   receipt) and product_images.color_id (NULL = main image, otherwise the image of one colour).
+--   Upgrade a v18 database with database/migrations/019_stock_declared_and_color_images.sql.
+--
 -- Note:
 --   This script creates a review database to avoid overwriting old work.
 --   After final approval, you can rename CouplesClothingDB_Reviewed
@@ -417,6 +421,8 @@ CREATE TABLE product_images (
     display_order INT NOT NULL DEFAULT 0,
     -- 0 = image removed by admin (soft delete), see database/migrations/001_product_images_is_active.sql
     is_active BIT NOT NULL CONSTRAINT DF_product_images_is_active DEFAULT 1,
+    -- v19: NULL = main image of the product, otherwise the image of this colour (foreign key after product_colors)
+    color_id INT NULL,
 
     CONSTRAINT FK_product_images_products
         FOREIGN KEY (product_id) REFERENCES products(product_id) ON DELETE CASCADE
@@ -945,11 +951,14 @@ CREATE TABLE stock_documents (
     document_type VARCHAR(20) NOT NULL,
     supplier_name NVARCHAR(150) NULL,
     note NVARCHAR(255) NULL,
+    -- v19: "Tổng số lượng nhập" of a receipt; only what was shared out to the variants enters the stock
+    declared_quantity INT NULL,
     created_by_account_id INT NOT NULL,
     created_at DATETIME2(0) NOT NULL CONSTRAINT DF_stock_documents_created_at DEFAULT SYSDATETIME(),
 
     CONSTRAINT FK_stock_documents_accounts
         FOREIGN KEY (created_by_account_id) REFERENCES accounts(account_id),
+    CONSTRAINT CK_stock_documents_declared_quantity CHECK (declared_quantity IS NULL OR declared_quantity > 0),
     CONSTRAINT CK_stock_documents_type CHECK (document_type IN ('import', 'export', 'adjust', 'dispose'))
 );
 
@@ -1324,6 +1333,9 @@ CREATE TABLE product_colors (
     CONSTRAINT CK_product_colors_display_order CHECK (display_order >= 0)
 );
 CREATE UNIQUE INDEX UX_product_colors_name ON product_colors(color_name);
+-- v19: images per colour
+ALTER TABLE product_images ADD CONSTRAINT FK_product_images_colors FOREIGN KEY (color_id) REFERENCES product_colors(color_id);
+CREATE INDEX IX_product_images_product_color ON product_images(product_id, color_id);
 
 -- v12: QR bank transfer at the counter. A request LTQ000123 of the exact amount is shown as a VietQR of the shop account;
 -- the payment webhook (shared with the wallet top-ups) reports the money (paid); one paid transfer pays one counter invoice.

@@ -754,9 +754,14 @@ giỏ hàng đang chứa báo "Sản phẩm đã ngừng bán", checkout/preview
 12.5. Ảnh sản phẩm
 POST /admin/uploads/images?folder=products|categories   (multipart, field file: JPG/PNG/WEBP ≤ 5MB, ≥ 200×200)
 → { "url": "/uploads/products/2026/10/uuid.jpg" }
-POST /admin/products/{productId}/images   { "imageUrl": "/uploads/... hoặc https://...", "isThumbnail": false }
+POST /admin/products/{productId}/images   { "imageUrl": "/uploads/... hoặc https://...", "isThumbnail": false, "colorId": null }  (colorId trống = ảnh chính; có = ảnh theo màu, sản phẩm phải có biến thể màu đó, không làm ảnh đại diện)
 PUT /admin/product-images/{imageId}   { "isThumbnail": true } | { "isActive": false } (gỡ ảnh, xoá mềm)
 Role: ADMIN
+
+POST /admin/products nhận thêm: "colorImages": [{ "color": "Trắng", "imageUrl": "/uploads/..." }] và phiếu nhập đầu tiên
+"initialImport": { "declaredQuantity": 20, "supplierName": null, "note": null, "lines": [{ "size": "M", "color": "Trắng", "quantity": 6, "unitCost": 120000 }] }
+Sản phẩm, biến thể, ảnh và phiếu ghi trong một transaction; lỗi bất kỳ không lưu gì. Phản hồi có importDocumentCode.
+Chi tiết sản phẩm (admin và cửa hàng): "images" chỉ là ảnh chính; "colorImages": [{ colorId, color, hexCode, images }] là ảnh theo màu.
 
 12.6. Biến thể
 POST /admin/products/{productId}/variants   { "gender": "unisex", "size": "M", "color": "Đen", "priceOverride": null, "weightG": 300 }
@@ -900,7 +905,8 @@ GET /staff/inventory?filter=all|low|out&categoryId=&keyword=&sort=code|sku|name|
 GET /staff/inventory/sku/{variantId}?storeId=   (tồn một SKU tại cửa hàng)
 POST /staff/inventory/documents
 { "type": "import|adjust|dispose", "storeId": 2, "supplierName": "Xưởng may", "note": "Lý do / ghi chú",
-  "lines": [{ "variantId": 1, "quantity": 10 }] }
+  "declaredQuantity": 20, "lines": [{ "variantId": 1, "quantity": 10 }] }
+  declaredQuantity (chỉ phiếu nhập, tuỳ chọn) = tổng số lượng nhập: các dòng vượt tổng → 400; ít hơn thì phần chưa chia không vào kho.
   import: số lượng nhập > 0; adjust: số lượng thực tế ≥ 0, bắt buộc lý do (chỉ ghi dòng có chênh lệch); dispose: số lượng > 0,
   không vượt tồn, bắt buộc lý do, CHỈ ADMIN. Một phiếu và mọi dòng ghi trong một transaction (một dòng lỗi → không ghi gì).
   Mã phiếu PN / PK / PH + 6 số sinh tự động. Sản phẩm/biến thể đang ngừng kinh doanh không nhập/kiểm kê được (409).

@@ -90,7 +90,7 @@ public class AdminProductController {
     }
 
     @Operation(summary = "Thêm sản phẩm",
-            description = "Tên không trùng sản phẩm khác (409, tính cả sản phẩm đã ngừng). Tồn ban đầu luôn 0 (nhập qua phiếu xuất nhập). SKU = {mã SP}-{MÀU}-{SIZE}, biến thể Nam / Nữ thêm -NAM / -NU.")
+            description = "Tên không trùng sản phẩm khác (409, tính cả sản phẩm đã ngừng). SKU = {mã SP}-{MÀU}-{SIZE}, biến thể Nam / Nữ thêm -NAM / -NU. Gửi được kèm colorImages và initialImport (phiếu nhập đầu tiên): tất cả trong một transaction, lỗi bất kỳ không lưu gì; không có initialImport thì số lượng 0.")
     @PostMapping("/products")
     public ApiResponse<ProductDetailResponse> createProduct(@Valid @RequestBody ProductUpsertRequest request) {
         ProductDetailResponse product = adminProductService.createProduct(request);
@@ -177,7 +177,8 @@ public class AdminProductController {
         return new ApiResponse<>(true, message, result);
     }
 
-    @Operation(summary = "Thêm ảnh sản phẩm")
+    @Operation(summary = "Thêm ảnh sản phẩm",
+            description = "colorId trống = ảnh chính; có colorId = ảnh theo màu, dùng chung mọi size của màu đó (sản phẩm phải có biến thể màu này; không làm ảnh đại diện được).")
     @PostMapping("/products/{productId}/images")
     public ApiResponse<ProductImageResponse> addImage(
             @PathVariable Long productId,
@@ -186,7 +187,7 @@ public class AdminProductController {
     }
 
     @Operation(summary = "Sửa ảnh sản phẩm",
-            description = "Ảnh đại diện, thứ tự, ẩn / hiện (không xoá cứng).")
+            description = "Ảnh đại diện (chỉ ảnh chính), thứ tự, ẩn / hiện (không xoá cứng).")
     @PutMapping("/product-images/{imageId}")
     public ApiResponse<ProductImageResponse> updateImage(
             @PathVariable Long imageId,

@@ -15,6 +15,9 @@ public class ProductImageRequest {
 
     private Boolean isThumbnail;
 
+    /** Empty = main image of the product; otherwise a colour the product has a variant in. */
+    private Integer colorId;
+
     @Min(value = 0, message = "Thứ tự hiển thị không được âm")
     private Integer displayOrder;
 }

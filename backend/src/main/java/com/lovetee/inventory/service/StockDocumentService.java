@@ -73,11 +73,14 @@ public class StockDocumentService {
             });
         }
         checkLines(type, request.getLines());
+        Integer declared = type == StockDocumentType.IMPORT ? request.getDeclaredQuantity() : null;
+        refuseOverDeclared(declared, request.getLines());
 
         StockDocument document = documentRepository.saveAndFlush(StockDocument.builder()
                 .documentType(type.getCode())
                 .supplierName(supplier)
                 .note(note)
+                .declaredQuantity(declared)
                 .createdByAccountId(user.accountId())
                 .createdAt(LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS))
                 .build());
@@ -168,6 +171,18 @@ public class StockDocumentService {
     }
 
     // ---------------------------------------------------------------- helpers
+
+    /** What the variants receive may be less than the declared total (the rest stays out of the stock), never more. */
+    private static void refuseOverDeclared(Integer declared, List<DocumentLineRequest> lines) {
+        if (declared == null) {
+            return;
+        }
+        int allocated = lines.stream().mapToInt(DocumentLineRequest::getQuantity).sum();
+        if (allocated > declared) {
+            throw new BadRequestException("Số lượng các biến thể (" + allocated + ") vượt tổng số lượng nhập (" + declared + ") "
+                    + (allocated - declared) + " cái");
+        }
+    }
 
     /** Distinct SKUs, quantities by type, and no discontinued SKU in a receipt or a stocktake. */
     private void checkLines(StockDocumentType type, List<DocumentLineRequest> lines) {

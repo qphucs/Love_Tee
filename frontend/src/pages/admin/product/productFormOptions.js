@@ -1,3 +1,5 @@
+import formatCurrency from '../../../utils/formatCurrency';
+
 // Shared options of the admin product form.
 export const SIZE_PRESETS = ['S', 'M', 'L', 'XL', 'XXL', 'Free'];
 export const COLOR_PRESETS = ['Trắng', 'Đen', 'Hồng', 'Đỏ', 'Xanh', 'Vàng'];
@@ -11,6 +13,13 @@ export const GENDER_LABELS = Object.fromEntries(GENDER_OPTIONS.map((option) => [
 // Products no longer have a gender: new variants are always 'unisex' (the backend still stores one). Variants created
 // earlier as male / female keep their label so they stay distinguishable.
 export const DEFAULT_GENDER = 'unisex';
+
+/** "Lãi 50.000 ₫ (20%)" / "Lỗ ...": the percentage is of the sale price. */
+export const marginOf = (price, cost) => {
+  const amount = Number(price) - Number(cost);
+  const percent = Number(price) > 0 ? Math.round((Math.abs(amount) / Number(price)) * 100) : 0;
+  return { loss: amount < 0, text: `${amount < 0 ? 'Lỗ' : 'Lãi'} ${formatCurrency(Math.abs(amount))} (${percent}%)` };
+};
 export const genderSuffix = (gender) => (gender && gender !== DEFAULT_GENDER ? ` / ${GENDER_LABELS[gender] || gender}` : '');
 
 export const inputClass =

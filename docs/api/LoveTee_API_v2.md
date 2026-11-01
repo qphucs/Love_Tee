@@ -117,6 +117,8 @@ Không đưa sang v2 (API rỗng của v1, chưa có nghiệp vụ): `/product-b
 
 | Đường dẫn | Mã | v1 | Ghi chú |
 |---|---|---|---|
+| `POST /admin/products` | 201 | như v1 | kèm biến thể, ảnh, `colorImages`, `initialImport` (phiếu nhập đầu tiên) trong một transaction; trả chi tiết sản phẩm + `importDocumentCode` |
+| `POST /admin/products/{productId}/images` | 201 | như v1 | `colorId` trống = ảnh chính, có = ảnh theo màu |
 | `GET /admin/products/name-check` | 200 | như v1 | `name`, `excludeId`; trả `{ available, productCode, productName, message }` |
 | `POST /admin/products/{productId}/variants/batch` | 201 | như v1 | `{ color, sizes[], priceOverride? }`; trả mảng biến thể; có size đã tồn tại → 409, không tạo gì |
 | `PUT /admin/product-colors/{colorId}` | 200 | như v1 | `{ name?, hexCode, displayOrder? }`; trùng màu khác → 409; SKU giữ nguyên |

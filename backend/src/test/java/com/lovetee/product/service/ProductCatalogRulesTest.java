@@ -5,7 +5,18 @@ import com.lovetee.category.CategoryRepository;
 import com.lovetee.category.CategoryTree;
 import com.lovetee.common.exception.ConflictException;
 import com.lovetee.common.util.SecurityUtils;
+import com.lovetee.inventory.dto.StockDtos.DocumentDetail;
+import com.lovetee.inventory.dto.StockDtos.DocumentRequest;
+import com.lovetee.inventory.dto.StockDtos.DocumentSummary;
 import com.lovetee.inventory.service.InMemoryStock;
+import com.lovetee.inventory.service.StockDocumentService;
+import com.lovetee.common.exception.BadRequestException;
+import com.lovetee.product.dto.ProductDetailResponse;
+import com.lovetee.product.dto.admin.ProductImageRequest;
+import com.lovetee.product.dto.admin.ProductImageUpdateRequest;
+import com.lovetee.product.dto.admin.ProductImportRequest;
+import com.lovetee.product.entity.ProductImage;
+import org.mockito.ArgumentCaptor;
 import com.lovetee.product.dto.admin.ProductAttributeDtos.ColorUpdateRequest;
 import com.lovetee.product.dto.admin.ProductUpsertRequest;
 import com.lovetee.product.dto.admin.VariantBatchRequest;
@@ -30,6 +41,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /** Unique product names, variants without duplicates (one colour, several sizes at once), colours that can be renamed. */
@@ -40,6 +52,10 @@ class ProductCatalogRulesTest {
     private final CategoryRepository categories = mock(CategoryRepository.class);
     private final ProductColorRepository colors = mock(ProductColorRepository.class);
     private final ProductAttributeService attributes = new ProductAttributeService(mock(ProductSizeRepository.class), colors, variants);
+    private final StockDocumentService documents = mock(StockDocumentService.class);
+    private final SecurityUtils securityUtils = mock(SecurityUtils.class);
+    private final ProductImageRepository images = mock(ProductImageRepository.class);
+    private final ProductMapper mapper = mock(ProductMapper.class);
     private Product product;
     private AdminProductService service;
 
@@ -58,9 +74,9 @@ class ProductCatalogRulesTest {
         when(variants.save(any(ProductVariant.class))).thenAnswer(call -> call.getArgument(0));
         when(variants.saveAndFlush(any(ProductVariant.class))).thenAnswer(call -> call.getArgument(0));
         when(colors.saveAndFlush(any(ProductColor.class))).thenAnswer(call -> call.getArgument(0));
-        service = new AdminProductService(products, variants, mock(ProductImageRepository.class), categories,
-                mock(CategoryTree.class), mock(AdminProductQuery.class), mock(ProductMapper.class), new InMemoryStock().service,
-                mock(SecurityUtils.class), mock(EntityManager.class));
+        service = new AdminProductService(products, variants, images, categories,
+                mock(CategoryTree.class), mock(AdminProductQuery.class), mapper, new InMemoryStock().service,
+                securityUtils, mock(EntityManager.class), colors, documents);
     }
 
     @Test
@@ -172,6 +188,109 @@ class ProductCatalogRulesTest {
         assertThat(attributes.updateColor(9, new ColorUpdateRequest("White", "#FFFFFF", 9)).name()).isEqualTo("White");
 
         verify(variants).renameColor("white", "White");
+    }
+
+    /** A new product arrives without id: the repository gives it one and the variants get theirs. */
+    private ProductUpsertRequest newProductWithVariantsAndStock() {
+        when(products.saveAndFlush(any(Product.class))).thenAnswer(call -> {
+            Product saved = call.getArgument(0);
+            if (saved.getProductId() == null) {
+                saved.setProductId(20L);
+                saved.setProductCode("SP000020");
+            }
+            return saved;
+        });
+        long[] nextId = {100};
+        when(variants.saveAndFlush(any(ProductVariant.class))).thenAnswer(call -> {
+            ProductVariant variant = call.getArgument(0);
+            variant.setVariantId(nextId[0]++);
+            return variant;
+        });
+        when(mapper.toDetail(any(), eq(false))).thenReturn(new ProductDetailResponse());
+        ProductUpsertRequest request = request("Áo mới");
+        VariantUpsertRequest small = new VariantUpsertRequest();
+        small.setGender("unisex");
+        small.setSize("S");
+        small.setColor("Trắng");
+        VariantUpsertRequest medium = new VariantUpsertRequest();
+        medium.setGender("unisex");
+        medium.setSize("M");
+        medium.setColor("Trắng");
+        request.setVariants(List.of(small, medium));
+        return request;
+    }
+
+    private static ProductImportRequest.Line importLine(String size, String color, int quantity) {
+        ProductImportRequest.Line line = new ProductImportRequest.Line();
+        line.setSize(size);
+        line.setColor(color);
+        line.setQuantity(quantity);
+        line.setUnitCost(new BigDecimal("120000"));
+        return line;
+    }
+
+    @Test
+    void aNewProductIsReceivedInTheSameRequest() {
+        ProductUpsertRequest request = newProductWithVariantsAndStock();
+        ProductImportRequest receipt = new ProductImportRequest();
+        receipt.setDeclaredQuantity(10);
+        receipt.setSupplierName("Xưởng may");
+        receipt.setLines(List.of(importLine("m", "trắng", 6)));
+        request.setInitialImport(receipt);
+        when(documents.create(any(), any())).thenReturn(new DocumentDetail(new DocumentSummary(41, "PN000041", "import",
+                "Phiếu nhập hàng", null, null, 1, 6, 10, 1, null, null), List.of()));
+
+        assertThat(service.createProduct(request).getImportDocumentCode()).isEqualTo("PN000041");
+
+        ArgumentCaptor<DocumentRequest> sent = ArgumentCaptor.forClass(DocumentRequest.class);
+        verify(documents).create(any(), sent.capture());
+        assertThat(sent.getValue().getDeclaredQuantity()).isEqualTo(10);
+        assertThat(sent.getValue().getLines()).singleElement().satisfies(line -> {
+            assertThat(line.getVariantId()).isEqualTo(101);
+            assertThat(line.getQuantity()).isEqualTo(6);
+        });
+    }
+
+    @Test
+    void aReceiptLineWithoutItsVariantFailsTheWholeCreation() {
+        ProductUpsertRequest request = newProductWithVariantsAndStock();
+        ProductImportRequest receipt = new ProductImportRequest();
+        receipt.setDeclaredQuantity(10);
+        receipt.setLines(List.of(importLine("XL", "Trắng", 6)));
+        request.setInitialImport(receipt);
+
+        assertThatThrownBy(() -> service.createProduct(request)).isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("XL / Trắng");
+        verify(documents, never()).create(any(), any());
+    }
+
+    @Test
+    void aColourImageNeedsAVariantOfThatColourAndIsNeverTheThumbnail() {
+        ProductColor white = ProductColor.builder().colorId(9).colorName("White").hexCode("#FFFFFF").displayOrder(9).build();
+        ProductColor black = ProductColor.builder().colorId(7).colorName("Black").hexCode("#111111").displayOrder(7).build();
+        when(colors.findById(9)).thenReturn(Optional.of(white));
+        when(colors.findById(7)).thenReturn(Optional.of(black));
+        when(colors.findFirstByColorNameIgnoreCase("White")).thenReturn(Optional.of(white));
+        when(colors.findFirstByColorNameIgnoreCase("Black")).thenReturn(Optional.of(black));
+        when(images.save(any(ProductImage.class))).thenAnswer(call -> call.getArgument(0));
+
+        ProductImageRequest image = new ProductImageRequest();
+        image.setImageUrl("/uploads/a.jpg");
+        image.setColorId(7);
+        assertThatThrownBy(() -> service.addImage(5L, image)).isInstanceOf(BadRequestException.class)
+                .hasMessage("Sản phẩm chưa có biến thể màu Black");
+
+        image.setColorId(9);
+        service.addImage(5L, image);
+        ProductImage added = product.getImages().get(0);
+        assertThat(added.getColor()).isSameAs(white);
+        assertThat(added.getIsThumbnail()).isFalse();
+
+        added.setImageId(1L);
+        when(images.findById(1L)).thenReturn(Optional.of(added));
+        ProductImageUpdateRequest thumbnail = new ProductImageUpdateRequest();
+        thumbnail.setIsThumbnail(true);
+        assertThatThrownBy(() -> service.updateImage(1L, thumbnail)).isInstanceOf(BadRequestException.class);
     }
 
     private static ProductUpsertRequest request(String name) {

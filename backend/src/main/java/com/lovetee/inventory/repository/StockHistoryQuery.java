@@ -55,7 +55,7 @@ public class StockHistoryQuery {
             rs.getInt("created_by_account_id"), null);
 
     private static final String DOCUMENT_SELECT = """
-            SELECT d.document_id, d.document_code, d.document_type, d.supplier_name, d.note, d.created_by_account_id, d.created_at,
+            SELECT d.document_id, d.document_code, d.document_type, d.supplier_name, d.note, d.declared_quantity, d.created_by_account_id, d.created_at,
                    (SELECT COUNT(*) FROM stock_movements m WHERE m.document_id = d.document_id) AS line_count,
                    (SELECT COALESCE(SUM(ABS(m.change_qty)), 0) FROM stock_movements m
                     WHERE m.document_id = d.document_id) AS total_quantity
@@ -71,7 +71,7 @@ public class StockHistoryQuery {
             StockDocumentType.fromCode(rs.getString("document_type")).map(StockDocumentType::getLabel)
                     .orElse(rs.getString("document_type")),
             rs.getString("supplier_name"), rs.getString("note"), rs.getInt("line_count"), rs.getInt("total_quantity"),
-            rs.getInt("created_by_account_id"), null, toLocal(rs.getTimestamp("created_at")));
+            (Integer) rs.getObject("declared_quantity"), rs.getInt("created_by_account_id"), null, toLocal(rs.getTimestamp("created_at")));
 
     private final NamedParameterJdbcTemplate jdbc;
 

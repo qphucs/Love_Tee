@@ -28,7 +28,11 @@ public class ProductDetailResponse {
     private Boolean allowCustomization;
     private Boolean isActive;
     private Integer totalStock;
+    /** Main images: shown when the chosen colour has no image of its own. */
     private List<ProductImageResponse> images;
+    private List<ProductColorImagesResponse> colorImages;
+    /** Only in the answer of a creation with its first stock receipt. */
+    private String importDocumentCode;
     private List<ProductVariantResponse> variants;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
