@@ -233,18 +233,18 @@ class ProductCatalogRulesTest {
     void aNewProductIsReceivedInTheSameRequest() {
         ProductUpsertRequest request = newProductWithVariantsAndStock();
         ProductImportRequest receipt = new ProductImportRequest();
-        receipt.setDeclaredQuantity(10);
+        receipt.setDeclaredQuantity(6);
         receipt.setSupplierName("Xưởng may");
         receipt.setLines(List.of(importLine("m", "trắng", 6)));
         request.setInitialImport(receipt);
         when(documents.create(any(), any())).thenReturn(new DocumentDetail(new DocumentSummary(41, "PN000041", "import",
-                "Phiếu nhập hàng", null, null, 1, 6, 10, 1, null, null), List.of()));
+                "Phiếu nhập hàng", null, null, 1, 6, 6, 1, null, null), List.of()));
 
         assertThat(service.createProduct(request).getImportDocumentCode()).isEqualTo("PN000041");
 
         ArgumentCaptor<DocumentRequest> sent = ArgumentCaptor.forClass(DocumentRequest.class);
         verify(documents).create(any(), sent.capture());
-        assertThat(sent.getValue().getDeclaredQuantity()).isEqualTo(10);
+        assertThat(sent.getValue().getDeclaredQuantity()).isEqualTo(6);
         assertThat(sent.getValue().getLines()).singleElement().satisfies(line -> {
             assertThat(line.getVariantId()).isEqualTo(101);
             assertThat(line.getQuantity()).isEqualTo(6);

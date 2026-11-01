@@ -7,8 +7,8 @@ import useUnsavedChanges from '../../../hooks/useUnsavedChanges';
 import { inputClass, marginOf } from './productFormOptions';
 
 /**
- * "Lập phiếu nhập hàng" at the product page. A total is declared, then shared out to the variants: over the total nothing
- * can be saved, under it only what was shared enters the stock. Every line costs the price of the receipt unless it has its own.
+ * "Lập phiếu nhập hàng" at the product page. A total is declared, then shared out to the variants: it is saved only when they
+ * add up to exactly the total. Every line costs the price of the receipt unless it has its own.
  * rows: [{ key, sku, label, stock }]; initial: what a former onSave gave (the form of a new product keeps it until it is saved).
  * onSave receives the answers and the lines [{ key, quantity, unitCost }]; it closes the modal itself, a thrown error keeps it open.
  */
@@ -29,7 +29,7 @@ const ProductImportModal = ({ productName, productCode, priceBase, rows, initial
   const total = declaredQuantity || 0;
   const over = allocated > total;
   const under = allocated < total;
-  const blocked = over || total === 0 || allocated === 0;
+  const blocked = total === 0 || allocated !== total;
   const dirty = Boolean(declaredQuantity || allocated || supplierName.trim() || note.trim());
   const { guardClose, release } = useUnsavedChanges(dirty && !initial);
   const close = guardClose(onClose);
@@ -38,8 +38,9 @@ const ProductImportModal = ({ productName, productCode, priceBase, rows, initial
     ? ['bg-amber-50 text-amber-800', 'bg-amber-500', 'text-amber-700'] : ['bg-emerald-50 text-emerald-700', 'bg-emerald-600', 'text-emerald-700'];
   const status = total === 0 ? 'Nhập tổng số lượng rồi chia cho các biến thể.'
     : over ? `Số lượng các biến thể (${allocated}) vượt tổng số lượng nhập (${total}) ${allocated - total} cái. Giảm số lượng biến thể hoặc tăng tổng số lượng.`
-      : under ? `Còn ${total - allocated} cái chưa chia cho biến thể nào. Bạn vẫn lưu được, phần chưa chia sẽ không vào kho.`
+      : under ? `Số lượng các biến thể (${allocated}) chưa đủ tổng số lượng nhập (${total}), còn thiếu ${total - allocated} cái. Phải chia đủ mới lưu được phiếu.`
         : `Đã chia đủ ${total} cái cho các biến thể.`;
+  const shortStatus = total === 0 ? 'Chưa nhập tổng số lượng' : over ? `Vượt ${allocated - total} cái` : under ? `Còn thiếu ${total - allocated} cái` : 'Đã chia đủ';
 
   const submit = async () => {
     const missing = shared.find((row) => !(costOf(row.key) > 0));
@@ -66,9 +67,12 @@ const ProductImportModal = ({ productName, productCode, priceBase, rows, initial
     <Modal open size="xl" onClose={close} closeDisabled={saving} title="Lập phiếu nhập hàng"
       footer={(
         <>
-          <p className="mr-auto text-sm text-gray-600">Tổng tiền phiếu: <strong className="text-gray-900">{formatCurrency(amount)}</strong></p>
+          <div className="mr-auto text-sm text-gray-600">
+            <p>Tổng tiền phiếu: <strong className="text-gray-900">{formatCurrency(amount)}</strong></p>
+            <p className={`font-medium ${total === 0 ? 'text-gray-500' : tone[2]}`}>Đã chia {allocated} / {total}: {shortStatus}</p>
+          </div>
           <button type="button" onClick={close} disabled={saving} className="px-4 py-2 rounded-xl border border-gray-200 text-sm text-gray-600">Hủy</button>
-          <button type="button" onClick={submit} disabled={saving || blocked}
+          <button type="button" onClick={submit} disabled={saving || blocked} title={blocked ? status : undefined}
             className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-medium inline-flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
             {saving && <Loader2 className="w-4 h-4 animate-spin" />} Lưu phiếu
           </button>

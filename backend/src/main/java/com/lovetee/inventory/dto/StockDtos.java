@@ -92,7 +92,7 @@ public final class StockDtos {
         @Size(max = 255, message = "Ghi chú tối đa 255 ký tự")
         private String note;
 
-        /** Import only: "Tổng số lượng nhập". The lines may share less (the rest does not enter the stock), never more. */
+        /** Import only: "Tổng số lượng nhập". The quantities of the lines must add up to exactly this total. */
         @Min(value = 1, message = "Tổng số lượng nhập phải lớn hơn 0")
         private Integer declaredQuantity;
 

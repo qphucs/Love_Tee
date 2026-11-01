@@ -22,6 +22,7 @@ import java.util.List;
 @Data
 public class ProductImportRequest {
 
+    /** The quantities of the lines must add up to exactly this total. */
     @NotNull(message = "Vui lòng nhập tổng số lượng nhập")
     @Min(value = 1, message = "Tổng số lượng nhập phải lớn hơn 0")
     private Integer declaredQuantity;

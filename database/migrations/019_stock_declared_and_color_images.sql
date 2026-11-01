@@ -6,8 +6,8 @@
 -- Safe to run multiple times (idempotent). BACK UP THE DATABASE BEFORE RUNNING.
 --
 -- What it does:
---   1. stock_documents.declared_quantity: the total the receipt was opened with ("Tổng số lượng nhập"). Only what was
---      shared out to the variants enters the stock; NULL = not declared (documents written before, other types).
+--   1. stock_documents.declared_quantity: the total the receipt was opened with ("Tổng số lượng nhập"); the backend
+--      requires its lines to add up to it. NULL = not declared (documents written before, other types).
 --   2. product_images.color_id: NULL = main image of the product, otherwise the image of one colour, shared by every size
 --      of that colour. A foreign key to product_colors, which keeps its id when a colour is renamed.
 -- =====================================================================

@@ -759,7 +759,7 @@ Role: ADMIN
 
 POST và PUT /admin/products nhận thêm "allowPair": true, "pairPrice": 459000 (trống = 2 × giá bán; cần ít nhất một biến thể đang bán, nếu không 409; PUT bỏ trống allowPair = giữ nguyên). POST /admin/products nhận thêm: "colorImages": [{ "color": "Trắng", "imageUrl": "/uploads/..." }] và phiếu nhập đầu tiên
 "initialImport": { "declaredQuantity": 20, "supplierName": null, "note": null, "lines": [{ "size": "M", "color": "Trắng", "quantity": 6, "unitCost": 120000 }] }
-Sản phẩm, biến thể, ảnh và phiếu ghi trong một transaction; lỗi bất kỳ không lưu gì. Phản hồi có importDocumentCode.
+Tổng các dòng phải bằng declaredQuantity (lệch → 400). Sản phẩm, biến thể, ảnh và phiếu ghi trong một transaction; lỗi bất kỳ không lưu gì. Phản hồi có importDocumentCode.
 Chi tiết sản phẩm (admin và cửa hàng): "images" chỉ là ảnh chính; "colorImages": [{ colorId, color, hexCode, images }] là ảnh theo màu.
 
 12.6. Biến thể
@@ -905,7 +905,7 @@ GET /staff/inventory/sku/{variantId}?storeId=   (tồn một SKU tại cửa hà
 POST /staff/inventory/documents
 { "type": "import|adjust|dispose", "storeId": 2, "supplierName": "Xưởng may", "note": "Lý do / ghi chú",
   "declaredQuantity": 20, "lines": [{ "variantId": 1, "quantity": 10 }] }
-  declaredQuantity (chỉ phiếu nhập, tuỳ chọn) = tổng số lượng nhập: các dòng vượt tổng → 400; ít hơn thì phần chưa chia không vào kho.
+  declaredQuantity (chỉ phiếu nhập, tuỳ chọn) = tổng số lượng nhập: tổng các dòng phải bằng đúng số này, lệch → 400.
   import: số lượng nhập > 0; adjust: số lượng thực tế ≥ 0, bắt buộc lý do (chỉ ghi dòng có chênh lệch); dispose: số lượng > 0,
   không vượt tồn, bắt buộc lý do, CHỈ ADMIN. Một phiếu và mọi dòng ghi trong một transaction (một dòng lỗi → không ghi gì).
   Mã phiếu PN / PK / PH + 6 số sinh tự động. Sản phẩm/biến thể đang ngừng kinh doanh không nhập/kiểm kê được (409).

@@ -88,7 +88,7 @@ class StockDocumentServiceTest {
     }
 
     @Test
-    void aReceiptMayShareLessThanItsDeclaredTotalButNeverMore() {
+    void theVariantsMustAddUpToExactlyTheDeclaredTotal() {
         DocumentRequest over = request("import", null, line(10, 15), line(11, 6));
         over.setDeclaredQuantity(20);
         assertThatThrownBy(() -> service.create(ADMIN, over)).isInstanceOf(BadRequestException.class)
@@ -97,8 +97,15 @@ class StockDocumentServiceTest {
 
         DocumentRequest under = request("import", null, line(10, 3));
         under.setDeclaredQuantity(20);
-        service.create(ADMIN, under);
-        assertThat(stock.quantity(10)).isEqualTo(8);
+        assertThatThrownBy(() -> service.create(ADMIN, under)).isInstanceOf(BadRequestException.class)
+                .hasMessage("Số lượng các biến thể (3) chưa đủ tổng số lượng nhập (20), còn thiếu 17 cái");
+        assertThat(stock.movements).isEmpty();
+
+        DocumentRequest exact = request("import", null, line(10, 15), line(11, 5));
+        exact.setDeclaredQuantity(20);
+        service.create(ADMIN, exact);
+        assertThat(stock.quantity(10)).isEqualTo(20);
+        assertThat(stock.quantity(11)).isEqualTo(7);
         verify(documentRepository).saveAndFlush(argThat(document -> document.getDeclaredQuantity() == 20));
     }
 

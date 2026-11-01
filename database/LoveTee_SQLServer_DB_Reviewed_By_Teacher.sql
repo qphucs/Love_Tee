@@ -964,7 +964,7 @@ CREATE TABLE stock_documents (
     document_type VARCHAR(20) NOT NULL,
     supplier_name NVARCHAR(150) NULL,
     note NVARCHAR(255) NULL,
-    -- v19: "Tổng số lượng nhập" of a receipt; only what was shared out to the variants enters the stock
+    -- v19: "Tổng số lượng nhập" of a receipt; the backend requires its lines to add up to it
     declared_quantity INT NULL,
     created_by_account_id INT NOT NULL,
     created_at DATETIME2(0) NOT NULL CONSTRAINT DF_stock_documents_created_at DEFAULT SYSDATETIME(),

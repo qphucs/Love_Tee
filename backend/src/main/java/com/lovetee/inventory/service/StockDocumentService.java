@@ -74,7 +74,7 @@ public class StockDocumentService {
         }
         checkLines(type, request.getLines());
         Integer declared = type == StockDocumentType.IMPORT ? request.getDeclaredQuantity() : null;
-        refuseOverDeclared(declared, request.getLines());
+        refuseUnevenTotal(declared, request.getLines());
 
         StockDocument document = documentRepository.saveAndFlush(StockDocument.builder()
                 .documentType(type.getCode())
@@ -172,8 +172,8 @@ public class StockDocumentService {
 
     // ---------------------------------------------------------------- helpers
 
-    /** What the variants receive may be less than the declared total (the rest stays out of the stock), never more. */
-    private static void refuseOverDeclared(Integer declared, List<DocumentLineRequest> lines) {
+    /** The quantities of the variants must add up to exactly the declared total. */
+    private static void refuseUnevenTotal(Integer declared, List<DocumentLineRequest> lines) {
         if (declared == null) {
             return;
         }
@@ -181,6 +181,10 @@ public class StockDocumentService {
         if (allocated > declared) {
             throw new BadRequestException("Số lượng các biến thể (" + allocated + ") vượt tổng số lượng nhập (" + declared + ") "
                     + (allocated - declared) + " cái");
+        }
+        if (allocated < declared) {
+            throw new BadRequestException("Số lượng các biến thể (" + allocated + ") chưa đủ tổng số lượng nhập (" + declared + "), còn thiếu "
+                    + (declared - allocated) + " cái");
         }
     }
 

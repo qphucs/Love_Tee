@@ -39,7 +39,7 @@ public class StockDocument {
     @Column(name = "note", length = 255)
     private String note;
 
-    /** Receipt: the total it was opened with; only what was shared out to variants enters the stock. */
+    /** Receipt: "Tổng số lượng nhập", the quantities of its lines add up to it. */
     @Column(name = "declared_quantity", updatable = false)
     private Integer declaredQuantity;
 

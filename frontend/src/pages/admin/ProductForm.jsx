@@ -197,6 +197,8 @@ const ProductFormContent = () => {
   const importLines = (draftImport?.lines || []).filter((line) => newVariants.some((variant) => variant.key === line.key));
   const importTotal = importLines.reduce((sum, line) => sum + line.quantity, 0);
   const importAmount = importLines.reduce((sum, line) => sum + line.quantity * line.unitCost, 0);
+  // a variant taken out of the table after the receipt was written: its quantity is gone, the receipt must be shared again
+  const importUneven = importLines.length > 0 && importTotal !== draftImport.declaredQuantity;
 
   // unsaved information (and, when creating, variants or images not sent yet)
   const dirty = isDirty(info, savedInfo) || (!isEdit && (newVariants.length > 0 || imageUrls.length > 0));
@@ -282,6 +284,10 @@ const ProductFormContent = () => {
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (!validateInfo() || nameConflict) return;
+    if (importUneven) {
+      toast.error(`Phiếu nhập kho mới chia ${importTotal} / ${draftImport.declaredQuantity} cái. Hãy mở Nhập kho và chia đủ.`);
+      return;
+    }
     setSaving(true);
     try {
       if (isEdit) {
@@ -543,6 +549,7 @@ const ProductFormContent = () => {
                     <p className="font-semibold text-gray-900">
                       Số lượng nhập kho: {importLines.length ? `${importTotal} / ${draftImport.declaredQuantity} cái · ${formatCurrency(importAmount)}` : 'chưa nhập'}
                     </p>
+                    {importUneven && <p role="alert" className="text-xs font-medium text-red-600">Số lượng các biến thể ({importTotal}) không bằng tổng số lượng nhập ({draftImport.declaredQuantity}). Hãy mở Nhập kho và chia đủ.</p>}
                     <p className="text-xs text-gray-600">{newVariants.length} biến thể. Bấm Nhập kho để nhập tổng số lượng, giá gốc và chia cho từng biến thể. Phiếu nhập được lưu cùng lúc với sản phẩm.</p>
                   </div>
                   {importLines.length > 0 && (
@@ -686,7 +693,7 @@ const ProductFormContent = () => {
                 <p className="flex justify-between"><span className="text-gray-500">Số biến thể</span><strong>{product?.variants?.length || 0}</strong></p>
               </div>
             )}
-            <button type="submit" form="product-info-form" disabled={saving || Boolean(nameConflict)}
+            <button type="submit" form="product-info-form" disabled={saving || Boolean(nameConflict) || importUneven}
               className="w-full py-3 rounded-xl bg-primary-600 text-white font-medium flex items-center justify-center gap-2 hover:bg-primary-700 disabled:opacity-60">
               {saving && <Loader2 className="w-4 h-4 animate-spin" />}
               {isEdit ? 'Lưu thông tin' : 'Tạo sản phẩm'}
