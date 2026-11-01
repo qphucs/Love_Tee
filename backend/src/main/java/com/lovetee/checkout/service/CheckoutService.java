@@ -34,9 +34,6 @@ public class CheckoutService {
     private final ShippingFeePolicy shippingFeePolicy;
     private final MyAddressService myAddressService;
 
-    /** Weight counted for a set of the cart (its variants are not weighed one by one). */
-    static final int BUNDLE_WEIGHT_GRAMS = 600;
-
     /**
      * Shipping fee of cart lines delivered to an address of the customer's book (addressId null = not chosen yet:
      * estimate): zone of its province, total weight of the lines.
@@ -47,12 +44,11 @@ public class CheckoutService {
         return shippingFeePolicy.quote(subtotal, provinceCode, weightOf(items));
     }
 
-    /** Grams of the lines: variant weight x quantity, a set counts BUNDLE_WEIGHT_GRAMS. */
+    /** Grams of the lines: variant weight x quantity. */
     static int weightOf(List<CartItem> items) {
         int grams = 0;
         for (CartItem item : items) {
-            int unit = item.getVariant() != null && item.getVariant().getWeightG() != null ? item.getVariant().getWeightG()
-                    : item.getBundle() != null ? BUNDLE_WEIGHT_GRAMS : 0;
+            int unit = item.getVariant() != null && item.getVariant().getWeightG() != null ? item.getVariant().getWeightG() : 0;
             grams += unit * item.getQuantity();
         }
         return grams;

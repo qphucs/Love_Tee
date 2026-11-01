@@ -105,6 +105,7 @@ public class AdminProductService {
                 .activeProducts(active)
                 .inactiveProducts(total - active)
                 .outOfStockVariants(variantRepository.countActiveVariantsOutOfStock())
+                .pairProducts(productRepository.countByAllowPairTrueAndDeletedAtIsNull())
                 .build();
     }
 
@@ -141,6 +142,7 @@ public class AdminProductService {
         for (VariantUpsertRequest variantRequest : request.getVariants()) {
             createVariant(product, variantRequest);
         }
+        applyPairSettings(product, request);
         List<String> imageUrls = request.getImageUrls();
         for (int index = 0; index < imageUrls.size(); index++) {
             ProductImage image = ProductImage.builder()
@@ -212,6 +214,7 @@ public class AdminProductService {
         if (request.getAllowCustomization() != null) {
             product.setAllowCustomization(request.getAllowCustomization());
         }
+        applyPairSettings(product, request);
         refuseBelowCost(product.getVariants(), request.getConfirmBelowCost());
         productRepository.save(product);
         return productMapper.toDetail(product, false);
@@ -505,6 +508,19 @@ public class AdminProductService {
             throw new ConflictException("Sản phẩm đã có biến thể " + request.getSize().trim() + " / "
                     + request.getColor().trim());
         }
+    }
+
+    /** Pair settings of the form; a pair needs at least one variant on sale. */
+    private static void applyPairSettings(Product product, ProductUpsertRequest request) {
+        if (request.getAllowPair() == null) {
+            return;
+        }
+        boolean onSale = product.getVariants().stream().anyMatch(variant -> Boolean.TRUE.equals(variant.getIsActive()));
+        if (request.getAllowPair() && !onSale) {
+            throw new ConflictException("Sản phẩm cần ít nhất một biến thể đang bán mới bật được mua theo cặp");
+        }
+        product.setAllowPair(request.getAllowPair());
+        product.setPairPrice(request.getPairPrice());
     }
 
     private static void refuseWhenDiscontinued(Product product) {

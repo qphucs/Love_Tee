@@ -1,5 +1,6 @@
 package com.lovetee.checkout.service;
 
+import com.lovetee.cart.dto.AddPairToCartRequest;
 import com.lovetee.cart.dto.AddToCartRequest;
 import com.lovetee.cart.service.CartService;
 import com.lovetee.checkout.dto.MyOrderDtos.*;
@@ -93,14 +94,14 @@ public class MyOrderService {
     }
 
     /**
-     * "Mua lại": every shirt / set of the order goes back into the cart (same quantity, today's price). Custom shirts,
+     * "Mua lại": every shirt / pair of the order goes back into the cart (same quantity, today's price). Custom shirts,
      * products no longer sold and lines without enough stock are skipped with the reason. Each line is added on its
      * own (one failure does not undo the others).
      */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ReorderResult reorder(Long customerId, Long invoiceId) {
         List<Map<String, Object>> rows = jdbc.queryForList("""
-                SELECT d.variant_id, d.bundle_id, d.custom_request_id, d.product_name_snapshot, d.option_snapshot, d.quantity
+                SELECT d.variant_id, d.pair_group_id, d.custom_request_id, d.product_name_snapshot, d.option_snapshot, d.quantity
                 FROM invoice_details d JOIN invoices i ON i.invoice_id = d.invoice_id
                 WHERE d.invoice_id = :invoiceId AND i.customer_id = :customerId
                 ORDER BY d.invoice_detail_id
@@ -111,6 +112,7 @@ public class MyOrderService {
         int addedLines = 0;
         int addedQuantity = 0;
         List<SkippedLine> skipped = new ArrayList<>();
+        Set<String> pairsDone = new HashSet<>();
         for (Map<String, Object> row : rows) {
             String name = (String) row.get("product_name_snapshot")
                     + (row.get("option_snapshot") == null ? "" : " (" + row.get("option_snapshot") + ")");
@@ -120,14 +122,30 @@ public class MyOrderService {
                 continue;
             }
             Long variantId = row.get("variant_id") == null ? null : ((Number) row.get("variant_id")).longValue();
-            Long bundleId = row.get("bundle_id") == null ? null : ((Number) row.get("bundle_id")).longValue();
-            if (variantId == null && bundleId == null) {
+            if (variantId == null) {
                 skipped.add(new SkippedLine(name, "Sản phẩm không còn trong hệ thống"));
                 continue;
             }
+            String pairGroupId = (String) row.get("pair_group_id");
+            if (pairGroupId != null) {
+                // the two lines of a pair go back together, once
+                if (!pairsDone.add(pairGroupId)) {
+                    continue;
+                }
+                List<Long> shirts = rows.stream().filter(other -> pairGroupId.equals(other.get("pair_group_id")))
+                        .map(other -> ((Number) other.get("variant_id")).longValue()).toList();
+                try {
+                    cartService.addPair(customerId, AddPairToCartRequest.builder().firstVariantId(shirts.get(0))
+                            .secondVariantId(shirts.get(1)).quantity(quantity).build());
+                    addedLines += 2;
+                    addedQuantity += 2 * quantity;
+                } catch (RuntimeException e) {
+                    skipped.add(new SkippedLine(name, reasonOf(e)));
+                }
+                continue;
+            }
             try {
-                cartService.addItem(customerId, AddToCartRequest.builder().variantId(variantId).bundleId(bundleId)
-                        .quantity(quantity).build());
+                cartService.addItem(customerId, AddToCartRequest.builder().variantId(variantId).quantity(quantity).build());
                 addedLines++;
                 addedQuantity += quantity;
             } catch (RuntimeException e) {
@@ -147,7 +165,7 @@ public class MyOrderService {
         Map<Long, List<Map<String, Object>>> byInvoice = new HashMap<>();
         jdbc.queryForList("""
                 SELECT d.invoice_id, d.product_name_snapshot, d.option_snapshot, d.quantity, d.line_total,
-                       d.variant_id, d.bundle_id, d.custom_request_id,
+                       d.variant_id, d.custom_request_id,
                        (SELECT TOP 1 pi.image_url FROM product_variants v
                         JOIN product_images pi ON pi.product_id = v.product_id AND pi.is_active = 1
                         WHERE v.variant_id = d.variant_id
@@ -181,7 +199,7 @@ public class MyOrderService {
                 (String) line.get("image_url"), line.get("custom_request_id") != null)).toList();
         int items = mine.stream().mapToInt(line -> ((Number) line.get("quantity")).intValue()).sum();
         boolean reorderable = mine.stream().anyMatch(line -> line.get("custom_request_id") == null
-                && (line.get("variant_id") != null || line.get("bundle_id") != null));
+                && line.get("variant_id") != null);
 
         List<Map<String, Object>> paid = payments.getOrDefault(id, List.of());
         String method = paid.stream().map(p -> (String) p.get("payment_method"))
@@ -214,7 +232,7 @@ public class MyOrderService {
     /** The message of a cart refusal, in Vietnamese for the few English messages of the cart module. */
     private static String reasonOf(RuntimeException e) {
         String message = e.getMessage() == null ? "" : e.getMessage();
-        if (message.startsWith("Product variant not found") || message.startsWith("Product bundle not found")) {
+        if (message.startsWith("Product variant not found")) {
             return "Sản phẩm không còn trong hệ thống";
         }
         return message.isBlank() ? "Không thêm được vào giỏ" : message;

@@ -1,5 +1,6 @@
 package com.lovetee.v2.shop;
 
+import com.lovetee.cart.dto.AddPairToCartRequest;
 import com.lovetee.cart.dto.AddToCartRequest;
 import com.lovetee.cart.dto.CartItemResponse;
 import com.lovetee.cart.dto.CartResponse;
@@ -18,6 +19,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
+import java.util.List;
 import java.util.List;
 import com.lovetee.common.apidoc.ApiDocGroups;
 import io.swagger.v3.oas.annotations.Operation;
@@ -40,6 +42,15 @@ public class CartV2Controller {
     @GetMapping("/cart")
     public CartResponse cart() {
         return cartService.getCart(securityUtils.getCurrentCustomerId());
+    }
+
+    /** 201 with the two lines of the pair. */
+    @Operation(summary = "Thêm một cặp áo vào giỏ",
+            description = "201. { firstVariantId, secondVariantId, quantity }: hai biến thể của cùng sản phẩm cho phép mua cặp; quantity = số cặp. Trả 2 dòng cùng pairGroupId. v1: POST /cart/pairs")
+    @PostMapping("/cart/pairs")
+    @ResponseStatus(HttpStatus.CREATED)
+    public List<CartItemResponse> addPair(@Valid @RequestBody AddPairToCartRequest request) {
+        return cartService.addPair(securityUtils.getCurrentCustomerId(), request);
     }
 
     /** 201 with the line (adding a variant already in the cart raises its quantity). */

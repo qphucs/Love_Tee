@@ -15,7 +15,6 @@ import java.util.List;
 import com.lovetee.common.apidoc.ApiDocGroups;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import com.lovetee.common.apidoc.ApiFlag;
 
 /** Public catalogue endpoints, open to guests. */
 @Tag(name = ApiDocGroups.CATALOG, description = ApiDocGroups.CATALOG_DESC)
@@ -53,21 +52,5 @@ public class ProductController {
     @GetMapping("/products/{productId}")
     public ApiResponse<ProductDetailResponse> getProduct(@PathVariable Long productId) {
         return ApiResponse.success(productService.getProduct(productId));
-    }
-
-    @Operation(summary = "Danh sách combo sản phẩm",
-            description = "Chưa có nghiệp vụ combo: luôn trả danh sách rỗng.")
-    @ApiFlag("stub")
-    @GetMapping("/product-bundles")
-    public ApiResponse<Object> getBundles() {
-        return ApiResponse.success(List.of());
-    }
-
-    @Operation(summary = "Chi tiết combo",
-            description = "Chưa có nghiệp vụ combo: luôn trả null.")
-    @ApiFlag("stub")
-    @GetMapping("/product-bundles/{bundleId}")
-    public ApiResponse<Object> getBundle(@PathVariable String bundleId) {
-        return ApiResponse.success(null);
     }
 }

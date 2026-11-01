@@ -62,13 +62,11 @@ public class InvoiceStockService {
                 inventoryService.change(variantId, -quantity, type, reason, invoiceId, actorAccountId));
     }
 
-    /** Total quantity per variant (a custom couple set may contain the same variant twice). */
+    /** Total quantity per variant (a pair may contain the same variant twice). */
     static Map<Integer, Integer> quantitiesByVariant(Invoice invoice) {
         Map<Integer, Integer> quantities = new TreeMap<>();
         for (InvoiceDetail detail : invoice.getDetails()) {
             if (detail.getVariant() == null) {
-                // Bundle lines: bundles are not sold yet, so there is no bundle stock to move.
-                log.warn("Invoice {} line {} has no variant; stock not moved", invoice.getInvoiceCode(), detail.getInvoiceDetailId());
                 continue;
             }
             quantities.merge(detail.getVariant().getVariantId().intValue(), detail.getQuantity(), Integer::sum);

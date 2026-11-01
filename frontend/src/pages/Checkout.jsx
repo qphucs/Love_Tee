@@ -360,6 +360,7 @@ const Checkout = () => {
                       <div className="flex-1 text-sm">
                         <p className="font-medium text-gray-900 line-clamp-1">{item.productName}</p>
                         <p className="text-xs text-gray-400">
+                          {item.pairGroupId && <span className="mr-1 font-semibold text-pink-600">Mua cặp ·</span>}
                           {item.color} | {item.size}
                         </p>
                         <p className="font-semibold text-gray-900 mt-1">

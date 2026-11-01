@@ -41,7 +41,6 @@ public final class ApiAccessRules {
             new Rule(HttpMethod.GET, List.of(
                     "/api/v1/products/**",
                     "/api/v1/categories/**",
-                    "/api/v1/product-bundles/**",
                     "/api/v1/milestones",
                     "/api/v1/store-info",
                     "/api/v1/address/**",

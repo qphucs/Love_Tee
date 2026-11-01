@@ -7,9 +7,7 @@ import com.lovetee.cart.repository.CartItemRepository;
 import com.lovetee.category.Category;
 import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.product.entity.Product;
-import com.lovetee.product.entity.ProductBundle;
 import com.lovetee.product.entity.ProductVariant;
-import com.lovetee.product.repository.ProductBundleRepository;
 import com.lovetee.product.repository.ProductVariantRepository;
 import com.lovetee.product.service.ProductMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,7 +32,7 @@ class CartVariantChangeTest {
     private final CartItemRepository repository = mock(CartItemRepository.class);
     private final ProductVariantRepository variantRepository = mock(ProductVariantRepository.class);
     private final ProductMapper productMapper = mock(ProductMapper.class);
-    private final CartService service = new CartService(repository, variantRepository, mock(ProductBundleRepository.class), productMapper);
+    private final CartService service = new CartService(repository, variantRepository, productMapper);
 
     private ProductVariant black;
     private ProductVariant white;
@@ -58,7 +56,7 @@ class CartVariantChangeTest {
         line = CartItem.builder().cartItemId(10L).customerId(CUSTOMER).variant(black).quantity(1).build();
 
         when(repository.findByCartItemIdAndCustomerId(10L, CUSTOMER)).thenReturn(Optional.of(line));
-        when(repository.findByCustomerIdAndVariant_VariantId(eq(CUSTOMER), anyLong())).thenReturn(Optional.empty());
+        when(repository.findByCustomerIdAndVariant_VariantIdAndPairGroupIdIsNull(eq(CUSTOMER), anyLong())).thenReturn(Optional.empty());
         when(repository.save(any(CartItem.class))).thenAnswer(call -> call.getArgument(0));
         when(variantRepository.findById(102L)).thenReturn(Optional.of(white));
         when(variantRepository.findById(201L)).thenReturn(Optional.of(otherProduct));
@@ -84,7 +82,7 @@ class CartVariantChangeTest {
     @Test
     void aVariantAlreadyInTheCartAbsorbsTheLine() {
         CartItem existing = CartItem.builder().cartItemId(11L).customerId(CUSTOMER).variant(white).quantity(1).build();
-        when(repository.findByCustomerIdAndVariant_VariantId(CUSTOMER, 102L)).thenReturn(Optional.of(existing));
+        when(repository.findByCustomerIdAndVariant_VariantIdAndPairGroupIdIsNull(CUSTOMER, 102L)).thenReturn(Optional.of(existing));
 
         CartItemResponse response = service.updateItem(CUSTOMER, 10L, request(2, 102L));
 
@@ -96,7 +94,7 @@ class CartVariantChangeTest {
     @Test
     void mergingStillRespectsTheStock() {
         CartItem existing = CartItem.builder().cartItemId(11L).customerId(CUSTOMER).variant(white).quantity(9).build();
-        when(repository.findByCustomerIdAndVariant_VariantId(CUSTOMER, 102L)).thenReturn(Optional.of(existing));
+        when(repository.findByCustomerIdAndVariant_VariantIdAndPairGroupIdIsNull(CUSTOMER, 102L)).thenReturn(Optional.of(existing));
 
         assertThatThrownBy(() -> service.updateItem(CUSTOMER, 10L, request(2, 102L)))
                 .isInstanceOf(BadRequestException.class).hasMessageContaining("Chỉ còn 10");
@@ -132,15 +130,5 @@ class CartVariantChangeTest {
         assertThat(line.getVariant()).isSameAs(black);
         assertThat(line.getQuantity()).isEqualTo(5);
         verify(variantRepository, never()).findById(101L);
-    }
-
-    @Test
-    void aBundleLineHasNoColourOrSize() {
-        ProductBundle bundle = ProductBundle.builder().bundleId(1L).bundleName("Set đôi").bundlePrice(new BigDecimal("500000")).build();
-        CartItem bundleLine = CartItem.builder().cartItemId(12L).customerId(CUSTOMER).bundle(bundle).quantity(1).build();
-        when(repository.findByCartItemIdAndCustomerId(12L, CUSTOMER)).thenReturn(Optional.of(bundleLine));
-
-        assertThatThrownBy(() -> service.updateItem(CUSTOMER, 12L, request(1, 102L)))
-                .isInstanceOf(BadRequestException.class);
     }
 }

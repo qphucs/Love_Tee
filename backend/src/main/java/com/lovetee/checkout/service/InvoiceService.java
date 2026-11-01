@@ -17,7 +17,6 @@ import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ResourceNotFoundException;
 import com.lovetee.inventory.service.InventoryService;
 import com.lovetee.myaccount.service.MyAddressService;
-import com.lovetee.product.entity.ProductBundle;
 import com.lovetee.product.entity.ProductVariant;
 import com.lovetee.voucher.service.AppliedVoucher;
 import com.lovetee.voucher.service.VoucherService;
@@ -78,37 +77,30 @@ public class InvoiceService {
 
         BigDecimal subtotal = BigDecimal.ZERO;
         List<InvoiceDetail> details = new ArrayList<>();
+        Map<String, List<CartItem>> pairs = CartService.pairGroups(cartItems);
 
         for (CartItem item : cartItems) {
-            BigDecimal unitPrice = BigDecimal.ZERO;
-            String productName = "Sản phẩm";
-            String sku = "";
-            String option = "";
             ProductVariant variant = item.getVariant();
-            ProductBundle bundle = item.getBundle();
-
-            if (variant != null) {
-                if (!CartService.isSellable(variant)) {
-                    throw new ConflictException("Sản phẩm \"" + (variant.getProduct() != null ? variant.getProduct().getProductName() : variant.getSku())
-                            + "\" (" + variant.getSize() + " / " + variant.getColor() + ") đã ngừng bán, vui lòng xoá khỏi giỏ hàng");
-                }
-                unitPrice = variant.getEffectivePrice();
-                productName = variant.getProduct() != null ? variant.getProduct().getProductName() : "Áo thun LoveTee";
-                sku = variant.getSku();
-                option = "Size: " + variant.getSize() + " | Màu: " + variant.getColor();
-            } else if (bundle != null) {
-                unitPrice = bundle.getBundlePrice();
-                productName = bundle.getBundleName();
-                sku = "BUNDLE-" + bundle.getBundleId();
-                option = "Set đồ đôi";
+            if (!CartService.isSellable(variant)) {
+                throw new ConflictException("Sản phẩm \"" + (variant != null && variant.getProduct() != null ? variant.getProduct().getProductName() : "trong giỏ")
+                        + "\"" + (variant != null ? " (" + variant.getSize() + " / " + variant.getColor() + ")" : "") + " đã ngừng bán, vui lòng xoá khỏi giỏ hàng");
             }
+            boolean pair = item.getPairGroupId() != null;
+            if (pair && !CartService.isPairSellable(pairs.get(item.getPairGroupId()))) {
+                throw new ConflictException("Sản phẩm \"" + variant.getProduct().getProductName() + "\" không còn bán theo cặp, vui lòng xoá khỏi giỏ hàng");
+            }
+            // a pair: the two lines share the pair price (the odd đồng goes to the second one), the invoice keeps it
+            BigDecimal unitPrice = CartService.unitPriceOf(item, pairs);
+            String productName = variant.getProduct().getProductName();
+            String sku = variant.getSku();
+            String option = (pair ? "Mua cặp | " : "") + "Size: " + variant.getSize() + " | Màu: " + variant.getColor();
 
             BigDecimal lineTotal = unitPrice.multiply(BigDecimal.valueOf(item.getQuantity()));
             subtotal = subtotal.add(lineTotal);
 
             details.add(InvoiceDetail.builder()
                     .variant(variant)
-                    .bundle(bundle)
+                    .pairGroupId(item.getPairGroupId())
                     .productNameSnapshot(productName)
                     .skuSnapshot(sku)
                     .optionSnapshot(option)

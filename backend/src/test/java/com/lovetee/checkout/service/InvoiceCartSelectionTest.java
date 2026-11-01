@@ -12,7 +12,10 @@ import com.lovetee.checkout.repository.InvoiceRepository;
 import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.inventory.service.InventoryService;
 import com.lovetee.myaccount.service.MyAddressService;
-import com.lovetee.product.entity.ProductBundle;
+import com.lovetee.category.Category;
+import com.lovetee.checkout.entity.InvoiceDetail;
+import com.lovetee.product.entity.Product;
+import com.lovetee.product.entity.ProductVariant;
 import com.lovetee.voucher.service.VoucherService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,6 +42,7 @@ class InvoiceCartSelectionTest {
     private final CheckoutService checkoutService = mock(CheckoutService.class);
     private final InvoiceCodeGenerator codeGenerator = mock(InvoiceCodeGenerator.class);
     private InvoiceService service;
+    private Product product;
     private CartItem first;
     private CartItem second;
 
@@ -49,9 +53,12 @@ class InvoiceCartSelectionTest {
                 mock(InvoiceStatusService.class), mock(AccountDirectory.class), mock(InventoryService.class),
                 mock(MyAddressService.class), mock(InvoiceWalletPayments.class));
 
-        ProductBundle bundle = ProductBundle.builder().bundleId(1L).bundleName("Set đôi").bundlePrice(new BigDecimal("250000")).build();
-        first = CartItem.builder().cartItemId(10L).customerId(CUSTOMER).bundle(bundle).quantity(2).build();
-        second = CartItem.builder().cartItemId(11L).customerId(CUSTOMER).bundle(bundle).quantity(1).build();
+        product = Product.builder().productId(1L).productName("Áo đôi").priceBase(new BigDecimal("250000")).isActive(true)
+                .allowPair(true).pairPrice(new BigDecimal("459001"))
+                .category(Category.builder().categoryId(1).categoryName("Áo").isActive(true).build()).build();
+        ProductVariant variant = shirt(100L);
+        first = CartItem.builder().cartItemId(10L).customerId(CUSTOMER).variant(variant).quantity(2).build();
+        second = CartItem.builder().cartItemId(11L).customerId(CUSTOMER).variant(variant).quantity(1).build();
 
         when(codeGenerator.nextCode()).thenReturn("INV000001");
         when(shippingFeePolicy.calculate(any())).thenReturn(BigDecimal.ZERO);
@@ -63,6 +70,41 @@ class InvoiceCartSelectionTest {
             invoice.setInvoiceId(5L);
             return invoice;
         });
+    }
+
+    private ProductVariant shirt(long id) {
+        return ProductVariant.builder().variantId(id).product(product).size("M").color("Đen").sku("SKU" + id).isActive(true).build();
+    }
+
+    @Test
+    void aPairIsOrderedAtThePairPriceSharedOnItsTwoLines() {
+        CartItem one = CartItem.builder().cartItemId(20L).customerId(CUSTOMER).variant(shirt(100L)).pairGroupId("p").quantity(2).build();
+        CartItem two = CartItem.builder().cartItemId(21L).customerId(CUSTOMER).variant(shirt(101L)).pairGroupId("p").quantity(2).build();
+        when(cartService.selectItems(CUSTOMER, null)).thenReturn(List.of(one, two));
+
+        CreateInvoiceResponse response = service.createInvoice(CUSTOMER, request(null));
+
+        assertThat(response.getGrandTotal()).isEqualByComparingTo("918002");
+        ArgumentCaptor<Invoice> saved = ArgumentCaptor.forClass(Invoice.class);
+        verify(invoiceRepository).save(saved.capture());
+        List<InvoiceDetail> lines = saved.getValue().getDetails();
+        assertThat(lines).extracting(InvoiceDetail::getUnitPrice).usingComparatorForType(BigDecimal::compareTo, BigDecimal.class)
+                .containsExactly(new BigDecimal("229500"), new BigDecimal("229501"));
+        assertThat(lines).allSatisfy(line -> {
+            assertThat(line.getPairGroupId()).isEqualTo("p");
+            assertThat(line.getOptionSnapshot()).startsWith("Mua cặp | ");
+        });
+    }
+
+    @Test
+    void aPairOfAProductThatStoppedSellingPairsIsRefused() {
+        product.setAllowPair(false);
+        CartItem one = CartItem.builder().cartItemId(20L).customerId(CUSTOMER).variant(shirt(100L)).pairGroupId("p").quantity(1).build();
+        CartItem two = CartItem.builder().cartItemId(21L).customerId(CUSTOMER).variant(shirt(101L)).pairGroupId("p").quantity(1).build();
+        when(cartService.selectItems(CUSTOMER, null)).thenReturn(List.of(one, two));
+
+        assertThatThrownBy(() -> service.createInvoice(CUSTOMER, request(null)))
+                .isInstanceOf(com.lovetee.common.exception.ConflictException.class).hasMessageContaining("theo cặp");
     }
 
     private static CreateInvoiceRequest request(List<Long> cartItemIds) {

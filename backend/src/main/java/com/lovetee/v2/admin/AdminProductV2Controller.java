@@ -43,11 +43,18 @@ public class AdminProductV2Controller {
     }
 
     @Operation(summary = "Thêm sản phẩm",
-            description = "201. Kèm biến thể, ảnh, ảnh theo màu và phiếu nhập đầu tiên (initialImport) trong một transaction. v1: POST /admin/products")
+            description = "201. Kèm biến thể, ảnh, ảnh theo màu, allowPair + pairPrice và phiếu nhập đầu tiên (initialImport) trong một transaction. v1: POST /admin/products")
     @PostMapping("/products")
     @ResponseStatus(HttpStatus.CREATED)
     public ProductDetailResponse createProduct(@Valid @RequestBody ProductUpsertRequest request) {
         return adminProductService.createProduct(request);
+    }
+
+    @Operation(summary = "Sửa sản phẩm",
+            description = "Tên không trùng (409); allowPair + pairPrice cho mua theo cặp, cần biến thể đang bán (409). v1: PUT /admin/products/{id}")
+    @PutMapping("/products/{productId}")
+    public ProductDetailResponse updateProduct(@PathVariable Long productId, @Valid @RequestBody ProductUpsertRequest request) {
+        return adminProductService.updateProduct(productId, request);
     }
 
     @Operation(summary = "Thêm ảnh sản phẩm",

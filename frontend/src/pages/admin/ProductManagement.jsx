@@ -128,6 +128,7 @@ const ProductManagement = () => {
               <div><dt className="text-xs text-warm-500">Đang kinh doanh</dt><dd className="font-bold text-emerald-600">{statistics?.activeProducts ?? '—'}</dd></div>
               <div><dt className="text-xs text-warm-500">Ngừng kinh doanh</dt><dd className="font-bold text-gray-500">{statistics?.inactiveProducts ?? '—'}</dd></div>
               <div><dt className="text-xs text-warm-500">Biến thể hết hàng</dt><dd className="font-bold text-red-600">{statistics?.outOfStockVariants ?? '—'}</dd></div>
+              <div><dt className="text-xs text-warm-500">Bán được theo cặp</dt><dd className="font-bold text-primary-600">{statistics?.pairProducts ?? '—'}</dd></div>
         </dl>
       </div>
 
@@ -150,6 +151,7 @@ const ProductManagement = () => {
                   <SortHeader field="price" label="Giá bán" sort={params.sort} onSort={onSort} />
                   <th className="px-4 py-3.5 font-semibold" title="Giá vốn = bình quân các lần nhập hàng; lãi = giá bán − giá vốn, tính trên 1 cái">Giá vốn / Lãi</th>
                   <SortHeader field="stock" label="Số lượng" sort={params.sort} onSort={onSort} />
+                  <th className="px-4 py-3.5 font-semibold">Bán theo</th>
                   <th className="px-4 py-3.5 font-semibold">Trạng thái</th>
                   <th className="px-4 py-3.5 font-semibold text-center">Thao tác</th>
                 </tr>
@@ -205,6 +207,14 @@ const ProductManagement = () => {
                         )}
                       </td>
                       <td className="px-4 py-3 text-gray-800 tabular-nums">{product.totalStock}</td>
+                      <td className="px-4 py-3">
+                        {product.allowPair ? (
+                          <>
+                            <span className="text-gray-800">Lẻ + Cặp</span>
+                            <p className="text-xs text-warm-500">Giá cặp {formatCurrency(product.effectivePairPrice)}</p>
+                          </>
+                        ) : <span className="text-gray-600">Chỉ bán lẻ</span>}
+                      </td>
                       <td className="px-4 py-3">
                         <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${pill}`}>
                           <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />{label}

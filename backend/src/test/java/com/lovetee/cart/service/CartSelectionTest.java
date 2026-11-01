@@ -5,8 +5,9 @@ import com.lovetee.cart.entity.CartItem;
 import com.lovetee.cart.repository.CartItemRepository;
 import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ConflictException;
-import com.lovetee.product.entity.ProductBundle;
-import com.lovetee.product.repository.ProductBundleRepository;
+import com.lovetee.category.Category;
+import com.lovetee.product.entity.Product;
+import com.lovetee.product.entity.ProductVariant;
 import com.lovetee.product.repository.ProductVariantRepository;
 import com.lovetee.product.service.ProductMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,9 +15,11 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -26,16 +29,19 @@ class CartSelectionTest {
     private static final long CUSTOMER = 7L;
 
     private final CartItemRepository repository = mock(CartItemRepository.class);
-    private final CartService service = new CartService(repository, mock(ProductVariantRepository.class),
-            mock(ProductBundleRepository.class), mock(ProductMapper.class));
+    private final ProductMapper mapper = mock(ProductMapper.class);
+    private final CartService service = new CartService(repository, mock(ProductVariantRepository.class), mapper);
     private CartItem first;
     private CartItem second;
 
     @BeforeEach
     void setUp() {
-        ProductBundle bundle = ProductBundle.builder().bundleId(1L).bundleName("Set đôi").bundlePrice(new BigDecimal("250000")).build();
-        first = CartItem.builder().cartItemId(10L).customerId(CUSTOMER).bundle(bundle).quantity(2).build();
-        second = CartItem.builder().cartItemId(11L).customerId(CUSTOMER).bundle(bundle).quantity(1).build();
+        Category category = Category.builder().categoryId(1).categoryName("Áo").isActive(true).build();
+        Product product = Product.builder().productId(1L).productName("Áo đôi").priceBase(new BigDecimal("250000")).isActive(true).category(category).build();
+        ProductVariant variant = ProductVariant.builder().variantId(100L).product(product).size("M").color("Đen").sku("SKU").isActive(true).build();
+        when(mapper.availableByVariantId(any())).thenReturn(Map.of(100L, 50));
+        first = CartItem.builder().cartItemId(10L).customerId(CUSTOMER).variant(variant).quantity(2).build();
+        second = CartItem.builder().cartItemId(11L).customerId(CUSTOMER).variant(variant).quantity(1).build();
         when(repository.findByCustomerIdOrderByUpdatedAtDesc(CUSTOMER)).thenReturn(List.of(first, second));
     }
 

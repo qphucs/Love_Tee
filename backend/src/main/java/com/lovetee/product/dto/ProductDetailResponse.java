@@ -26,6 +26,11 @@ public class ProductDetailResponse {
     private BigDecimal maxPrice;
     private String thumbnailUrl;
     private Boolean allowCustomization;
+    private Boolean allowPair;
+    /** The price the admin set; null = two times the general price. */
+    private BigDecimal pairPrice;
+    /** What a pair costs. */
+    private BigDecimal effectivePairPrice;
     private Boolean isActive;
     private Integer totalStock;
     /** Main images: shown when the chosen colour has no image of its own. */

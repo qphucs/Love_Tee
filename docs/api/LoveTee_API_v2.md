@@ -84,7 +84,8 @@ Module áo custom (`/custom-requests`, yêu cầu custom và bảng phí của a
 | `GET /milestones` | 200 | `GET /milestones` | mảng |
 | `GET /cart` | 200 | `GET /cart` | |
 | `POST /cart/items` | 201 | `POST /cart/items` | `Location: /api/v2/cart/items/{id}` |
-| `PATCH /cart/items/{cartItemId}` | 200 | `PUT /cart/items/{id}` | `{ "quantity": 2 }` |
+| `POST /cart/pairs` | 201 | `POST /cart/pairs` | `{ "firstVariantId", "secondVariantId", "quantity" }`: mảng 2 dòng cùng `pairGroupId` |
+| `PATCH /cart/items/{cartItemId}` | 200 | `PUT /cart/items/{id}` | `{ "quantity": 2 }`; dòng của cặp: đổi số lượng cả cặp, `DELETE` xoá cả cặp |
 | `DELETE /cart/items/{cartItemId}` | 204 | `DELETE /cart/items/{id}` | |
 | `DELETE /cart/items` | 204 | `DELETE /cart` | xoá hết giỏ |
 | `POST /checkout/preview` | 200 | `POST /checkout/preview` | |
@@ -110,7 +111,7 @@ Module áo custom (`/custom-requests`, yêu cầu custom và bảng phí của a
 | `PATCH /me/notifications/{notificationId}` | 200 | `PUT /me/notifications/{id}/read` | `{ "read": true }` (`false` → 400) |
 | `POST /me/notifications/actions/mark-all-read` | 200 | `PUT /me/notifications/read-all` | `{ "updatedCount": 4 }` |
 
-Không đưa sang v2 (API rỗng của v1, chưa có nghiệp vụ): `/product-bundles`, `/payment-transactions/cod`,
+Không đưa sang v2 (API rỗng của v1, chưa có nghiệp vụ): `/payment-transactions/cod`,
 `/payment-transactions/bank-transfer`.
 
 ## 3a. Quản trị sản phẩm: các API đã có v2
@@ -118,6 +119,7 @@ Không đưa sang v2 (API rỗng của v1, chưa có nghiệp vụ): `/product-b
 | Đường dẫn | Mã | v1 | Ghi chú |
 |---|---|---|---|
 | `POST /admin/products` | 201 | như v1 | kèm biến thể, ảnh, `colorImages`, `initialImport` (phiếu nhập đầu tiên) trong một transaction; trả chi tiết sản phẩm + `importDocumentCode` |
+| `PUT /admin/products/{productId}` | 200 | như v1 | tên không trùng; `allowPair`, `pairPrice` |
 | `POST /admin/products/{productId}/images` | 201 | như v1 | `colorId` trống = ảnh chính, có = ảnh theo màu |
 | `GET /admin/products/name-check` | 200 | như v1 | `name`, `excludeId`; trả `{ available, productCode, productName, message }` |
 | `POST /admin/products/{productId}/variants/batch` | 201 | như v1 | `{ color, sizes[], priceOverride? }`; trả mảng biến thể; có size đã tồn tại → 409, không tạo gì |

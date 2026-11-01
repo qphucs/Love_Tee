@@ -106,6 +106,10 @@
 --   receipt) and product_images.color_id (NULL = main image, otherwise the image of one colour).
 --   Upgrade a v18 database with database/migrations/019_stock_declared_and_color_images.sql.
 --
+-- v20 (buy as a pair): products.allow_pair and pair_price (NULL = 2 x price_base), cart_items.pair_group_id and
+--   invoice_details.pair_group_id. product_bundles, bundle_items and bundle_id are no longer used.
+--   Upgrade a v19 database with database/migrations/020_buy_as_pair.sql.
+--
 -- Note:
 --   This script creates a review database to avoid overwriting old work.
 --   After final approval, you can rename CouplesClothingDB_Reviewed
@@ -396,6 +400,9 @@ CREATE TABLE products (
     description NVARCHAR(MAX) NULL,
     price_base DECIMAL(15,2) NOT NULL,
     allow_customization BIT NOT NULL DEFAULT 0,
+    -- v20: can be bought as a pair; pair_price NULL = 2 x price_base
+    allow_pair BIT NOT NULL CONSTRAINT DF_products_allow_pair DEFAULT 0,
+    pair_price DECIMAL(15,2) NULL,
     is_active BIT NOT NULL DEFAULT 1,
     created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
     updated_at DATETIME2 NOT NULL DEFAULT GETDATE(),
@@ -407,7 +414,8 @@ CREATE TABLE products (
 
     CONSTRAINT FK_products_categories
         FOREIGN KEY (category_id) REFERENCES categories(category_id),
-    CONSTRAINT CK_products_price_base CHECK (price_base >= 0)
+    CONSTRAINT CK_products_price_base CHECK (price_base >= 0),
+    CONSTRAINT CK_products_pair_price CHECK (pair_price IS NULL OR pair_price >= 0)
 );
 
 CREATE UNIQUE INDEX UX_products_product_code ON products(product_code);
@@ -499,6 +507,8 @@ CREATE TABLE cart_items (
     customer_id INT NOT NULL,
     variant_id INT NULL,
     bundle_id INT NULL,
+    -- v20: the two lines of one pair share it
+    pair_group_id VARCHAR(36) NULL,
     quantity INT NOT NULL DEFAULT 1,
     updated_at DATETIME2 NOT NULL DEFAULT GETDATE(),
 
@@ -514,6 +524,7 @@ CREATE TABLE cart_items (
     ),
     CONSTRAINT CK_cart_items_quantity CHECK (quantity > 0)
 );
+CREATE INDEX IX_cart_items_pair_group ON cart_items(customer_id, pair_group_id) WHERE pair_group_id IS NOT NULL;
 
 -- One custom request = one set of 1 or 2 shirts of the same product.
 -- Column order matches a v1 database upgraded by migration 002.
@@ -842,6 +853,8 @@ CREATE TABLE invoice_details (
     variant_id INT NULL,
     bundle_id INT NULL,
     custom_request_id INT NULL,
+    -- v20: the two lines of one pair share it
+    pair_group_id VARCHAR(36) NULL,
 
     product_name_snapshot NVARCHAR(200) NOT NULL,
     sku_snapshot VARCHAR(50) NULL,

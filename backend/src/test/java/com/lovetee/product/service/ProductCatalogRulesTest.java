@@ -293,6 +293,32 @@ class ProductCatalogRulesTest {
         assertThatThrownBy(() -> service.updateImage(1L, thumbnail)).isInstanceOf(BadRequestException.class);
     }
 
+    @Test
+    void pairSellingNeedsAVariantOnSale() {
+        ProductUpsertRequest on = request("Áo thun Forever");
+        on.setAllowPair(true);
+        on.setPairPrice(new BigDecimal("459000"));
+
+        service.updateProduct(5L, on);
+        assertThat(product.getAllowPair()).isTrue();
+        assertThat(product.getEffectivePairPrice()).isEqualByComparingTo("459000");
+
+        product.getVariants().get(0).setIsActive(false);
+        assertThatThrownBy(() -> service.updateProduct(5L, on)).isInstanceOf(ConflictException.class)
+                .hasMessageContaining("mua theo cặp");
+    }
+
+    @Test
+    void withoutPairFieldsAnUpdateLeavesThePairSettings() {
+        product.setAllowPair(true);
+        product.setPairPrice(new BigDecimal("459000"));
+
+        service.updateProduct(5L, request("Áo thun Forever"));
+
+        assertThat(product.getAllowPair()).isTrue();
+        assertThat(product.getPairPrice()).isEqualByComparingTo("459000");
+    }
+
     private static ProductUpsertRequest request(String name) {
         ProductUpsertRequest request = new ProductUpsertRequest();
         request.setCategoryId(3);

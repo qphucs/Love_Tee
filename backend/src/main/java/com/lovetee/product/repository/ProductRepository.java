@@ -34,6 +34,8 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
 
     long countByDeletedAtIsNull();
 
+    long countByAllowPairTrueAndDeletedAtIsNull();
+
     long countByIsActiveTrueAndDeletedAtIsNull();
 
     long countByCategoryIdAndIsActiveTrueAndDeletedAtIsNull(Long categoryId);
