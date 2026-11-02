@@ -177,7 +177,7 @@ const Home = () => {
   return (
     <div className="w-full overflow-x-hidden font-sans">
       {/* 1. Hero banner: copy on the left, photo filling the right half */}
-      <section className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-10 pt-4">
+      <section className="w-full px-4 sm:px-6 lg:px-10 pt-4">
         <div className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-primary-50 via-warm-50 to-primary-100/70 border border-warm-200 min-h-[420px] lg:min-h-[470px]">
           <AnimatePresence mode="wait">
             {HERO_SLIDES.map((slide, index) => {
@@ -226,7 +226,7 @@ const Home = () => {
       </section>
 
       {/* 6. Featured products: centered title, category pills, 5 columns */}
-      <section className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-10 mt-12 sm:mt-14">
+      <section className="w-full px-4 sm:px-6 lg:px-10 mt-12 sm:mt-14">
         <div className="text-center">
           <div className="flex items-center justify-center gap-3 text-xs font-bold tracking-[0.2em] uppercase text-primary-600">
             <span className="hidden sm:block h-px w-16 bg-primary-300" /> Love Tee Collection <span className="hidden sm:block h-px w-16 bg-primary-300" />
@@ -279,7 +279,7 @@ const Home = () => {
       </section>
 
       {/* 5. Promotional Mega Center & Interactive Coupons (Khuyến mãi) */}
-      <section className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-10 mt-14 sm:mt-18">
+      <section className="w-full px-4 sm:px-6 lg:px-10 mt-14 sm:mt-18">
         <div className="bg-gradient-to-br from-rose-900 via-primary-950 to-gray-950 rounded-3xl p-6 sm:p-10 lg:p-12 text-white relative overflow-hidden shadow-xl">
           {/* Background sparkles */}
           <div className="absolute top-0 right-0 w-96 h-96 bg-primary-500/20 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 pointer-events-none" />
@@ -348,7 +348,7 @@ const Home = () => {
       </section>
 
       {/* 7. Couple Custom Studio Feature Section */}
-      <section className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-10 mt-16 sm:mt-20">
+      <section className="w-full px-4 sm:px-6 lg:px-10 mt-16 sm:mt-20">
         <div className="bg-gradient-to-r from-pinky-100/70 via-rose-50 to-lavender-100/70 rounded-3xl p-6 sm:p-10 lg:p-14 border border-rose-200/70 shadow-sm flex flex-col lg:flex-row items-center justify-between gap-10">
           <div className="flex-1 space-y-6">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/80 border border-rose-200 text-primary-600 font-bold text-xs">
@@ -401,7 +401,7 @@ const Home = () => {
       </section>
 
       {/* 8. Love Day Tracker Spotlight */}
-      <section className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-10 mt-16 sm:mt-20">
+      <section className="w-full px-4 sm:px-6 lg:px-10 mt-16 sm:mt-20">
         <div className="bg-gradient-to-r from-rose-500 via-primary-600 to-pinky-500 rounded-3xl p-6 sm:p-10 lg:p-12 text-white flex flex-col lg:flex-row items-center justify-between gap-8 shadow-xl">
           <div className="flex-1 space-y-5 text-center lg:text-left">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 text-white text-xs font-bold">

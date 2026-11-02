@@ -194,7 +194,7 @@ const ProductDetail = () => {
 
   if (loadError) {
     return (
-      <div className="max-w-7xl mx-auto px-4 py-16">
+      <div className="w-full px-4 sm:px-6 lg:px-10 py-16">
         {loadError.status === 404 ? (
           <EmptyState
             icon={PackageX}
@@ -228,7 +228,7 @@ const ProductDetail = () => {
   const canBuy = Boolean(selectedVariant) && stock > 0;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div className="w-full px-4 sm:px-6 lg:px-10 py-8">
       <nav className="text-sm text-gray-500 mb-8">
         <Link to="/" className="hover:text-primary-600">Trang chủ</Link>
         <span className="mx-2">/</span>
@@ -245,9 +245,9 @@ const ProductDetail = () => {
         <span className="text-gray-900 font-medium">{product.productName}</span>
       </nav>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 mb-16">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,5fr)_minmax(0,4fr)] gap-8 lg:gap-12 mb-16">
         <div className="space-y-4">
-          <div className="aspect-[4/5] bg-gray-100 rounded-3xl overflow-hidden">
+          <div className="aspect-[4/5] lg:aspect-square xl:aspect-[5/4] 2xl:aspect-[4/3] bg-gray-100 rounded-3xl overflow-hidden">
             {isPair ? (
               <div className="grid grid-cols-2 gap-1 h-full">
                 {pairShirts.map((shirt, index) => (imageOfColor(shirt.color) ? (
@@ -266,7 +266,7 @@ const ProductDetail = () => {
           </div>
           {isPair && <p className="text-sm text-gray-500">Ảnh màu {pairShirts[0].color} + {pairShirts[1].color}</p>}
           {!isPair && images.length > 1 && (
-            <div className="grid grid-cols-4 gap-4">
+            <div className="grid grid-cols-4 md:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
               {images.map((image, index) => (
                 <button
                   key={image.imageId}
@@ -446,7 +446,7 @@ const ProductDetail = () => {
 
       <div className="border-t border-gray-100 pt-12">
         <h2 className="text-lg font-semibold text-gray-900 mb-4">Chi tiết sản phẩm</h2>
-        <p className="text-gray-600 whitespace-pre-line">
+        <p className="text-gray-600 whitespace-pre-line max-w-4xl">
           {product.description || 'Sản phẩm chưa có mô tả chi tiết.'}
         </p>
       </div>

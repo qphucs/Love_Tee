@@ -88,8 +88,8 @@ const PasswordPage = () => {
         <h2 className="text-2xl font-bold text-warm-900">Đổi mật khẩu</h2>
         <p className="text-sm text-warm-600 mt-1">Dùng mật khẩu riêng cho LoveTee, không trùng với mật khẩu email hay ngân hàng.</p>
       </header>
-      <Card padding="md" className="max-w-xl">
-        <form onSubmit={submit} noValidate className="space-y-5">
+      <Card padding="md">
+        <form onSubmit={submit} noValidate className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-10 items-start">
           <PasswordField label="Mật khẩu hiện tại" value={form.oldPassword} onChange={set('oldPassword')} error={errors.oldPassword} />
           <div>
             <PasswordField label="Mật khẩu mới" value={form.newPassword} onChange={set('newPassword')} error={errors.newPassword}
@@ -113,9 +113,11 @@ const PasswordPage = () => {
               })}
             </ul>
           </div>
-          <PasswordField label="Nhập lại mật khẩu mới" value={form.repeat} onChange={set('repeat')} error={errors.repeat}
-            autoComplete="new-password" />
-          <Button type="submit" icon={KeyRound} loading={saving} disabled={!dirty}>Đổi mật khẩu</Button>
+          <div className="space-y-5">
+            <PasswordField label="Nhập lại mật khẩu mới" value={form.repeat} onChange={set('repeat')} error={errors.repeat}
+              autoComplete="new-password" />
+            <Button type="submit" icon={KeyRound} loading={saving} disabled={!dirty}>Đổi mật khẩu</Button>
+          </div>
         </form>
       </Card>
     </div>

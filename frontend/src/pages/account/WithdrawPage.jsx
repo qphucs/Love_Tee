@@ -82,7 +82,7 @@ const WithdrawPage = () => {
   };
 
   return (
-    <div className="space-y-5 max-w-xl">
+    <div className="space-y-5">
       <Link to="/me/wallet" className="inline-flex items-center gap-1 text-sm text-warm-600 hover:text-primary-600">
         <ArrowLeft className="w-4 h-4" /> Ví LoveTee
       </Link>
@@ -100,7 +100,8 @@ const WithdrawPage = () => {
             {accounts.length ? 'Xem tài khoản ngân hàng' : 'Liên kết tài khoản'}</Button></Link>} />
       ) : (
         <Card padding="md">
-          <form onSubmit={submit} noValidate className="space-y-5">
+          <form onSubmit={submit} noValidate className="grid grid-cols-1 xl:grid-cols-2 gap-6 xl:gap-12 items-start">
+            <div className="space-y-5">
             <div>
               <label htmlFor="withdrawAmount" className="block text-sm font-semibold text-warm-800 mb-1.5">Số tiền rút</label>
               <div className="flex gap-2 items-start">
@@ -115,6 +116,9 @@ const WithdrawPage = () => {
               </p>
             </div>
 
+            </div>
+
+            <div className="space-y-5">
             <fieldset>
               <legend className="block text-sm font-semibold text-warm-800 mb-1.5">Nhận tiền vào</legend>
               <div className="space-y-2">
@@ -143,6 +147,7 @@ const WithdrawPage = () => {
             <div className="flex flex-wrap items-center gap-3">
               <Button type="submit" size="lg" icon={ArrowUpRight}>Rút tiền</Button>
               <span className="inline-flex items-center gap-1 text-xs text-warm-500"><ShieldCheck className="w-4 h-4" /> Chỉ chuyển về tài khoản đứng tên bạn</span>
+            </div>
             </div>
           </form>
         </Card>

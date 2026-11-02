@@ -132,7 +132,7 @@ const MyVouchers = () => {
             actionText={tab === 'available' ? 'Đến Love Day' : undefined} actionLink={tab === 'available' ? '/loveday' : undefined} />
         ) : (
           <>
-            <div className="space-y-3">
+            <div className="grid grid-cols-1 2xl:grid-cols-2 gap-3 items-start">
               {vouchers.map((voucher) => <VoucherCard key={voucher.customerVoucherId} voucher={voucher} tab={tab} />)}
             </div>
             <Pagination page={result.page} size={result.size} totalItems={result.totalItems} totalPages={result.totalPages}
