@@ -163,7 +163,7 @@ const ProductImportModal = ({ productName, productCode, priceBase, rows, initial
             <input value={note} maxLength={255} onChange={(event) => setNote(event.target.value)} className={`${inputClass} mt-1`} placeholder="VD: Hàng về đợt 2" />
           </label>
         </div>
-        <p className="text-xs text-gray-500">Mã phiếu tự sinh khi lưu (PN + 6 số). Phiếu đã lưu không sửa được; sai sót thì lập phiếu kiểm kê.</p>
+        <p className="text-xs text-gray-500">Mã phiếu tự sinh khi lưu (PN + 6 số). Phiếu đã lưu không sửa được, hãy kiểm tra kỹ trước khi lưu.</p>
       </div>
     </Modal>
   );

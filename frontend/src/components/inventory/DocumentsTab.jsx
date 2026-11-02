@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { FileSearch, PackageMinus, PackagePlus, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { FileSearch, PackageMinus, PackagePlus, Trash2 } from 'lucide-react';
 import Modal from '../ui/Modal';
 import Loading from '../shared/Loading';
 import ErrorState from '../shared/ErrorState';
@@ -16,19 +16,17 @@ import { DOCUMENT_TYPES } from './DocumentFormModal';
 const TYPE_BADGES = {
   import: 'bg-emerald-50 text-emerald-700',
   export: 'bg-orange-50 text-orange-700',
-  adjust: 'bg-amber-50 text-amber-700',
   dispose: 'bg-red-50 text-red-700',
 };
 
 const BUTTON_TONES = {
   emerald: 'bg-emerald-600 hover:bg-emerald-700',
   orange: 'bg-orange-500 hover:bg-orange-600',
-  amber: 'bg-amber-500 hover:bg-amber-600',
   red: 'bg-red-600 hover:bg-red-700',
 };
 
 /**
- * The three document tabs of "Xuất nhập tồn". prefix keeps each tab's filters apart in the URL; type is what the list
+ * The two document tabs of "Xuất nhập tồn". prefix keeps each tab's filters apart in the URL; type is what the list
  * asks for ("out" = every issue: export + dispose); typeOptions lets the person narrow a group of types;
  * buttons are the documents that can be written from the tab (adminOnly: the admin only).
  */
@@ -53,14 +51,6 @@ const KINDS = {
       { type: 'dispose', label: 'Xuất huỷ hàng hỏng', icon: Trash2, tone: 'red', adminOnly: true },
     ],
     staffNote: 'Chỉ quản trị viên được lập phiếu xuất hàng và xuất huỷ; bạn xem được danh sách phiếu.',
-  },
-  stocktake: {
-    prefix: 'stk',
-    type: 'adjust',
-    search: 'Tìm theo mã phiếu, lý do…',
-    detailHeader: 'Lý do kiểm kê',
-    empty: 'Chưa có phiếu kiểm kê nào',
-    buttons: [{ type: 'adjust', label: 'Lập phiếu kiểm kê', icon: SlidersHorizontal, tone: 'amber' }],
   },
 };
 
@@ -121,8 +111,8 @@ export const DocumentDetailModal = ({ documentId, onClose }) => {
 };
 
 /**
- * "Nhập hàng", "Xuất hàng" and "Kiểm kê" of Xuất nhập tồn: the stock documents of one kind, newest first, with the button
- * that writes a new one. kind: import | export | stocktake. Writing an issue or a disposal is for the admin.
+ * "Nhập hàng" and "Xuất hàng" of Xuất nhập tồn: the stock documents of one kind, newest first, with the button that
+ * writes a new one. kind: import | export. Writing an issue or a disposal is for the admin.
  */
 const DocumentsTab = ({ kind = 'import', isAdmin, reloadKey, onNewDocument }) => {
   const config = KINDS[kind] || KINDS.import;

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { History, Info, PackageMinus, PackagePlus, PackageSearch, SlidersHorizontal } from 'lucide-react';
+import { History, Info, PackageMinus, PackagePlus, PackageSearch } from 'lucide-react';
 import Loading from '../shared/Loading';
 import ErrorState from '../shared/ErrorState';
 import Pagination from '../shared/Pagination';
@@ -33,7 +33,7 @@ const HelpHeader = ({ label, help }) => (
 /**
  * "Số tồn" of the one shop: product code, SKU, name, size, color, stock on hand, held for pending online orders,
  * what can still be sold, shelf. Filters "Sắp hết" / "Hết hàng" (on hand) and category; row actions open a one-line
- * stock document (receipt, stocktake, disposal for the admin) or the history.
+ * stock document (receipt, disposal for the admin) or the history.
  */
 const StockTab = ({ isAdmin, reloadKey, onNewDocument, onHistory }) => {
   const stockList = useListQuery({
@@ -108,8 +108,6 @@ const StockTab = ({ isAdmin, reloadKey, onNewDocument, onHistory }) => {
                       <div className="flex justify-end gap-1">
                         <button type="button" disabled={!row.active} onClick={() => onNewDocument('import', [row])} title={row.active ? 'Nhập hàng' : 'Ngừng kinh doanh: không nhập được'}
                           aria-label={`Nhập hàng ${row.sku}`} className="p-2 rounded-lg text-emerald-600 hover:bg-emerald-50 disabled:opacity-30"><PackagePlus className="w-4 h-4" /></button>
-                        <button type="button" disabled={!row.active} onClick={() => onNewDocument('adjust', [row])} title="Điều chỉnh kiểm kê"
-                          aria-label={`Điều chỉnh ${row.sku}`} className="p-2 rounded-lg text-amber-600 hover:bg-amber-50 disabled:opacity-30"><SlidersHorizontal className="w-4 h-4" /></button>
                         {isAdmin && (
                           <button type="button" disabled={row.stock === 0} onClick={() => onNewDocument('dispose', [row])} title="Xuất huỷ"
                             aria-label={`Xuất huỷ ${row.sku}`} className="p-2 rounded-lg text-red-600 hover:bg-red-50 disabled:opacity-30"><PackageMinus className="w-4 h-4" /></button>

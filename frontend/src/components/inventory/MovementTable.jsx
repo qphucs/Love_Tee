@@ -5,8 +5,7 @@ import { formatDateTime } from '../../utils/formatDate';
 export const MOVEMENT_TYPES = [
   { value: 'import', label: 'Nhập hàng' },
   { value: 'export', label: 'Xuất hàng' },
-  { value: 'adjust', label: 'Điều chỉnh kiểm kê' },
-  { value: 'adjust_down', label: 'Điều chỉnh giảm' },
+  { value: 'adjust', label: 'Kiểm kê (cũ)' },
   { value: 'dispose', label: 'Xuất huỷ' },
   { value: 'discontinue', label: 'Ngừng kinh doanh' },
   { value: 'pos_sale', label: 'Bán tại quầy' },

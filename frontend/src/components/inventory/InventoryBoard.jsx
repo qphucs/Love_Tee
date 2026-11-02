@@ -3,7 +3,6 @@ import { useSearchParams } from 'react-router-dom';
 import toast from '../feedback/toastStore';
 import StockTab from './StockTab';
 import DocumentsTab from './DocumentsTab';
-import ReportTab from './ReportTab';
 import HistoryTab from './HistoryTab';
 import DocumentFormModal from './DocumentFormModal';
 import { inventoryApi } from '../../services/storeApi';
@@ -12,8 +11,6 @@ const TABS = [
   { key: 'stock', label: 'Số tồn' },
   { key: 'import', label: 'Nhập hàng' },
   { key: 'export', label: 'Xuất hàng' },
-  { key: 'stocktake', label: 'Kiểm kê' },
-  { key: 'report', label: 'Báo cáo' },
   { key: 'history', label: 'Lịch sử' },
 ];
 
@@ -22,8 +19,8 @@ const TAB_ALIASES = { documents: 'import' };
 
 /**
  * "Xuất nhập tồn": the one stock of the shop (online orders and the counter sell from it). "Số tồn" (what is on the
- * shelf now), "Nhập hàng" (receipts), "Xuất hàng" (issues and disposals, admin), "Kiểm kê" (stocktakes), "Báo cáo" (tồn đầu,
- * nhập, xuất, tồn cuối of a period) and "Lịch sử" (the ledger). Tab and filters stay in the URL.
+ * shelf now), "Nhập hàng" (receipts), "Xuất hàng" (issues and disposals, admin) and "Lịch sử" (the ledger). Tab and
+ * filters stay in the URL.
  * ?tab=import&new=import&variantId=12 opens a receipt with that SKU (link "Nhập hàng" of the product page).
  */
 const InventoryBoard = ({ isAdmin = false }) => {
@@ -79,8 +76,7 @@ const InventoryBoard = ({ isAdmin = false }) => {
       <div>
         <h2 className="text-xl font-bold text-gray-900">Quản lý xuất nhập tồn</h2>
         <p className="text-sm text-gray-500 mt-1">
-          Một nguồn hàng chung cho đơn online và bán tại quầy. Nhập, xuất và kiểm kê đều lập bằng phiếu; bán hàng và huỷ đơn tự cập
-          nhật số tồn. Tất cả thay đổi được ghi vào lịch sử và cộng lại thành báo cáo xuất nhập tồn theo kỳ.
+          Nhập và xuất đều lập bằng phiếu; bán hàng và huỷ đơn tự cập nhật số tồn. Tất cả thay đổi được ghi vào lịch sử.
         </p>
       </div>
 
@@ -99,8 +95,6 @@ const InventoryBoard = ({ isAdmin = false }) => {
       )}
       {tab === 'import' && <DocumentsTab kind="import" isAdmin={isAdmin} reloadKey={reloadKey} onNewDocument={openDocument} />}
       {tab === 'export' && <DocumentsTab kind="export" isAdmin={isAdmin} reloadKey={reloadKey} onNewDocument={openDocument} />}
-      {tab === 'stocktake' && <DocumentsTab kind="stocktake" isAdmin={isAdmin} reloadKey={reloadKey} onNewDocument={openDocument} />}
-      {tab === 'report' && <ReportTab key={reloadKey} onHistory={openHistory} />}
       {tab === 'history' && <HistoryTab reloadKey={reloadKey} />}
 
       {form && <DocumentFormModal initial={form} isAdmin={isAdmin} onClose={() => setForm(null)} onSaved={saved} />}
