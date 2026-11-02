@@ -64,9 +64,9 @@ class StoreV2ControllerTest {
     }
 
     @Test
-    void posShiftAndCheckout() throws Exception {
-        when(posService.currentShift(STAFF)).thenReturn(null);
-        mvc.perform(get("/api/v2/pos/shifts/current")).andExpect(status().isNoContent());
+    void posCheckoutWithoutShift() throws Exception {
+        // no shift any more: the endpoints of the former cash-desk shifts are gone
+        mvc.perform(get("/api/v2/pos/shifts/current")).andExpect(status().isNotFound());
 
         InvoiceDetailResponse invoice = new InvoiceDetailResponse();
         invoice.setInvoiceId(55L);

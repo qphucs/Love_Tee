@@ -258,7 +258,7 @@ class ApiDocumentationTest {
             assertThat(status(call[0], call[1], "ADMIN")).as(shopping + " as admin").isNotIn(401, 403);
             assertThat(status(call[0], call[1], "CUSTOMER")).as(shopping + " as customer").isNotIn(401, 403);
         }
-        for (String counter : List.of("POST /api/v1/pos/shifts/open", "POST /api/v1/pos/invoices", "GET /api/v1/staff/invoices")) {
+        for (String counter : List.of("POST /api/v1/pos/quote", "POST /api/v1/pos/invoices", "GET /api/v1/staff/invoices")) {
             String[] call = counter.split(" ");
             assertThat(status(call[0], call[1], "ADMIN")).as(counter + " as admin").isNotIn(401, 403);
             assertThat(status(call[0], call[1], "STAFF")).as(counter + " as staff").isNotIn(401, 403);
