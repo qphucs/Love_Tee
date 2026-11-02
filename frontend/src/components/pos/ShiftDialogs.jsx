@@ -74,13 +74,16 @@ export const OpenShiftForm = ({ onOpened }) => {
  */
 export const CloseShiftModal = ({ shift, unpaidTabs, onClose, onClosed }) => {
   const [counts, setCounts] = useState({});
-  const [typed, setTyped] = useState(null); // total typed directly instead of counting notes
+  // total typed directly instead of counting notes; undefined = not typed (the notes count). Emptied while typing it
+  // is 0 ₫, never the note total again (that made the box refill itself while the seller deleted it)
+  const [typed, setTyped] = useState(undefined);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   const counted = useMemo(() => NOTES.reduce((sum, value) => sum + value * (counts[value] || 0), 0), [counts]);
-  const actual = typed ?? (Object.values(counts).some(Boolean) ? counted : null);
+  const notesActual = Object.values(counts).some(Boolean) ? counted : null;
+  const actual = typed === undefined ? notesActual : (typed ?? 0);
   const expected = Number(shift.expectedCash) || 0;
   const difference = actual == null ? null : actual - expected;
 
@@ -136,14 +139,14 @@ export const CloseShiftModal = ({ shift, unpaidTabs, onClose, onClosed }) => {
               <label key={value} className="flex items-center gap-2 rounded-lg border border-gray-100 px-2 py-1.5">
                 <span className="w-16 text-xs text-gray-600">{formatCurrency(value)}</span>
                 <QuantityInput value={counts[value] ?? null} min={0} allowEmpty label={`Số tờ ${value}`}
-                  onValueChange={(count) => { setTyped(null); setCounts((current) => ({ ...current, [value]: count })); }}
+                  onValueChange={(count) => { setTyped(undefined); setCounts((current) => ({ ...current, [value]: count })); }}
                   className="w-full px-2 py-1 border border-gray-200 rounded-md text-right" placeholder="0" />
               </label>
             ))}
           </div>
           <label className="block mt-3">
             <span className="text-gray-600">Hoặc nhập tổng tiền đếm được</span>
-            <MoneyInput value={typed ?? (actual ?? null)} onValueChange={(value) => setTyped(value)} min={0} label="Tiền đếm được"
+            <MoneyInput value={typed === undefined ? notesActual : typed} onValueChange={(value) => setTyped(value ?? null)} min={0} label="Tiền đếm được"
               className="mt-1 w-full input-field" placeholder="0" />
           </label>
         </div>

@@ -349,8 +349,20 @@ public class VoucherService {
                     : owned.stream().filter(cv -> !CustomerVoucherStatus.USED.is(cv.getStatus()))
                     .max(Comparator.comparing(CustomerVoucher::getExpiresAt, Comparator.nullsFirst(Comparator.naturalOrder())))
                     .orElse(null);
+            // below the minimum: what the voucher would give at the minimum, when nothing else stops it there
+            BigDecimal reachMin = null;
+            BigDecimal reachDiscount = null;
+            if (result.reason() == VoucherEligibility.Reason.MIN_VALUE) {
+                VoucherEligibility.Result atMin = VoucherEligibility.evaluate(new VoucherEligibility.Input(voucher, now,
+                        voucher.getMinInvoiceValue(), shippingFee, customerId, couple.coupleId(), couple.hasPartner(), owned));
+                if (atMin.valid()) {
+                    reachMin = voucher.getMinInvoiceValue();
+                    reachDiscount = atMin.discountAmount();
+                }
+            }
             options.add(new VoucherOption(voucher, record, result.valid(),
-                    result.valid() ? null : expiredOwn ? "Đã hết hạn" : result.message(), result.discountAmount()));
+                    result.valid() ? null : expiredOwn ? "Đã hết hạn" : result.message(), result.discountAmount(),
+                    reachMin, reachDiscount));
         }
         Set<VoucherOption> recommended = new HashSet<>();
         bestOf(options, VoucherDiscountType::reducesGoods).ifPresent(recommended::add);
@@ -371,7 +383,8 @@ public class VoucherService {
                             record == null ? "public" : record.source(),
                             record == null ? null : milestoneName(milestoneNames, record),
                             record == null ? null : record.getExpiresAt(),
-                            option.eligible(), option.reason(), option.discount(), recommended.contains(option));
+                            option.eligible(), option.reason(), option.discount(), recommended.contains(option),
+                            option.minInvoiceValue(), option.discountIfReached());
                 })
                 .toList();
     }
@@ -391,13 +404,13 @@ public class VoucherService {
                     return new AvailableVoucherResponse(voucher.getVoucherId(), null, voucher.getCode(),
                             voucher.getTitle(), voucher.getDiscountType(), VoucherDiscountCalculator.describe(voucher),
                             VoucherDiscountCalculator.conditions(voucher), voucher.getIsCoupleOnly(),
-                            isPublic ? "public" : "private", null, null, false, reason, BigDecimal.ZERO, false);
+                            isPublic ? "public" : "private", null, null, false, reason, BigDecimal.ZERO, false, null, null);
                 })
                 .toList();
     }
 
     private record VoucherOption(Voucher voucher, CustomerVoucher record, boolean eligible, String reason,
-                                 BigDecimal discount) {
+                                 BigDecimal discount, BigDecimal minInvoiceValue, BigDecimal discountIfReached) {
     }
 
     /** The usable option of a kind that takes the most off this order (none when nothing is taken off). */

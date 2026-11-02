@@ -7,6 +7,8 @@ import java.time.LocalDateTime;
  * Item of GET /checkout/vouchers: vouchers the customer could use for this
  * order (own and couple vouchers, public codes not used yet). eligible = false with the reason when it cannot be used
  * for this order; discountAmount: the discount for this order; recommended: biggest discount of its kind.
+ * minInvoiceValue / discountIfReached: only when the subtotal is below the voucher's minimum and the voucher would be
+ * usable at that minimum: the minimum and the discount it gives there ("Gợi ý mua thêm" at the counter); null otherwise.
  */
 public record AvailableVoucherResponse(
         Integer voucherId,
@@ -23,5 +25,7 @@ public record AvailableVoucherResponse(
         boolean eligible,
         String reason,
         BigDecimal discountAmount,
-        boolean recommended) {
+        boolean recommended,
+        BigDecimal minInvoiceValue,
+        BigDecimal discountIfReached) {
 }

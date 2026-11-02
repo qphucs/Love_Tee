@@ -9,6 +9,7 @@ import desktop from '../services/desktop';
 import { posApi } from '../services/storeApi';
 import { ROLE_LABELS } from '../utils/constants';
 import { StaffShiftContext } from './staffShiftContext';
+import AreaSwitcher from './AreaSwitcher';
 
 const COLLAPSE_KEY = 'lovetee_staff_menu_collapsed';
 
@@ -24,7 +25,7 @@ const STAFF_MENU = [
  * (/store-info) and sign out. The open shift (opened and closed with a cash count at the counter) is shared with the POS page. On phones the sidebar becomes a menu.
  */
 const StaffLayout = () => {
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const logoutWithConfirm = useLogout();
   const storeInfo = useStoreInfo();
   const [posCartCount, setPosCartCount] = useState(0);
@@ -151,8 +152,9 @@ const StaffLayout = () => {
           <div className="flex items-center gap-3 text-sm min-w-0">
             <div className="hidden md:block text-right min-w-0">
               <p className="font-medium text-gray-900 truncate">{user?.fullName}</p>
-              <p className="text-xs text-gray-500 truncate">{storeInfo.storeName}</p>
+              <p className="text-xs text-gray-500 truncate">{storeInfo.storeName}{isAdmin ? ' · Quản trị viên' : ''}</p>
             </div>
+            {isAdmin && <AreaSwitcher current="staff" />}
             {desktop.available && (
               <button type="button" onClick={desktop.openSettings} title="Cài đặt máy bán hàng (Ctrl+Shift+S)" aria-label="Cài đặt máy bán hàng"
                 className="p-2 rounded-xl border border-gray-200 text-gray-500 hover:text-primary-600 hover:border-primary-200">
