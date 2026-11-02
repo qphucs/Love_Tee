@@ -9,8 +9,7 @@ import {
  * - Doanh thu
  * - Quản lý hóa đơn
  * - Quản lý sản phẩm (Sản phẩm, Danh mục, Size & màu sắc, Quản lý xuất nhập tồn)
- * - Quản lý nhân viên
- * - Quản lý khách hàng
+ * - Quản lý người dùng (Nhân viên, Khách hàng, Lịch sử ca thu ngân)
  * - Quản lý voucher (Voucher, Love Milestone)
  * - Yêu cầu custom (Yêu cầu custom, Mẫu khách đã làm)
  * - Cài đặt (Phân quyền và vai trò, Cài đặt hệ thống, Thông báo, Tài liệu API, UI Kit & Design)
@@ -21,7 +20,6 @@ export const ADMIN_MENU_GROUPS = [
     items: [
       { name: 'Doanh thu', path: '/admin', icon: TrendingUp, end: true },
       { name: 'Quản lý hóa đơn', path: '/admin/invoices', icon: ReceiptText },
-      { name: 'Lịch sử ca thu ngân', path: '/admin/shifts', icon: History },
       {
         name: 'Quản lý sản phẩm',
         id: 'catalog',
@@ -33,8 +31,16 @@ export const ADMIN_MENU_GROUPS = [
           { name: 'Quản lý xuất nhập tồn', path: '/admin/inventory', icon: Boxes },
         ],
       },
-      { name: 'Quản lý nhân viên', path: '/admin/staff', icon: UserCheck },
-      { name: 'Quản lý khách hàng', path: '/admin/customers', icon: Users },
+      {
+        name: 'Quản lý người dùng',
+        id: 'users-menu',
+        icon: Users,
+        children: [
+          { name: 'Nhân viên', path: '/admin/staff', icon: UserCheck },
+          { name: 'Khách hàng', path: '/admin/customers', icon: Users },
+          { name: 'Lịch sử ca thu ngân', path: '/admin/shifts', icon: History },
+        ],
+      },
       {
         name: 'Quản lý voucher',
         id: 'voucher-menu',
