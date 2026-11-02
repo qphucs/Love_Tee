@@ -24,7 +24,7 @@ Backend la lop chan that (SecurityConfig + kiem tra pham vi cua hang trong servi
 | Chức năng | customer | staff | admin |
 |---|---|---|---|
 | Giao diện mua sắm (trang chủ, giỏ, Love Day…) | có | KHÔNG (tự chuyển về /staff/pos) | giữ như hiện tại |
-| Bán hàng tại quầy (POS), mở/đóng ca | không | có (cửa hàng của mình) | có |
+| Bán hàng tại quầy (POS): đăng nhập là bán, không có ca | không | có (cửa hàng của mình) | có, kèm nút "Chuyển khu vực" |
 | Hoá đơn | đơn của mình | xem + xử lý đơn online, hoá đơn POS của cửa hàng mình; không hoàn tiền | toàn quyền, kể cả hoàn tiền |
 | Xuất nhập tồn (kho) | không | xem tồn, lập phiếu nhập kho, xem phiếu và lịch sử | toàn quyền: thêm phiếu xuất kho, xuất huỷ, cửa hàng & kho |
 | Khách hàng | không | tìm, xem, tạo mới, sửa tên/SĐT | toàn quyền, kể cả khoá |
@@ -39,6 +39,17 @@ Backend la lop chan that (SecurityConfig + kiem tra pham vi cua hang trong servi
   trang chủ của vai trò mình (customer kèm thông báo không có quyền).
 - Token cấp cho vai trò cũ (`manager`, `pos_staff` trước migration 004) bị từ chối (401): đăng nhập lại.
 
+## Bán hàng tại quầy (POS)
+
+- Nhân viên hoặc admin **đăng nhập là bán được ngay**, không có mở ca, đổi ca, chốt ca hay lịch sử ca. Hoá đơn POS mới và
+  phiếu đổi / trả mới để `shift_id` NULL; ca và `shift_id` của hoá đơn cũ vẫn giữ trong database (migration 021).
+- Trang `/staff/pos`: ô tìm kiếm (tên, ID, SKU; quét SKU rồi Enter) và nút **Đổi / trả** trên lưới sản phẩm; bên phải là
+  các tab đơn, khách hàng, giỏ, voucher và thanh toán.
+- Thanh toán tại quầy: **Tiền mặt**, **Chuyển khoản** (QR) hoặc kết hợp hai cách. Thẻ (`card_pos`) không còn nhận: API trả
+  400 cho hoá đơn mới; hoá đơn cũ trả bằng thẻ vẫn hiện nhãn "Thẻ (máy POS)".
+- Admin thấy nút **Chuyển khu vực** ở header POS (Quản trị / Bán tại quầy / Cửa hàng online), giống header Quản trị;
+  nhân viên không thấy nút này.
+
 ## Dữ liệu: xoá mềm, mã tự sinh, kho
 
 - **Hệ thống dùng xoá mềm.** Không có API xoá dữ liệu nghiệp vụ (chỉ giỏ hàng xoá được dòng). Mỗi bảng có trạng thái
@@ -47,8 +58,8 @@ Backend la lop chan that (SecurityConfig + kiem tra pham vi cua hang trong servi
     transaction: tắt sản phẩm và mọi biến thể, đưa tồn kho mọi SKU ở mọi nơi về 0 (mỗi dòng ghi một biến động
     `discontinue`). "Kinh doanh lại" bật lại với tồn 0, phải nhập kho mới bán được. Biến thể ngừng tương tự cho SKU đó.
   - Danh mục không tắt được khi còn sản phẩm đang bán hoặc danh mục con đang hoạt động. Cửa hàng không tắt được khi còn
-    nhân viên hoặc ca đang mở; luôn có đúng một kho tổng đang hoạt động (kho của đơn online).
-  - Khách hàng chỉ khoá / mở khoá (điểm không sửa tay). Nhân viên: "nghỉ việc" khoá tài khoản (không được khi đang có ca mở),
+    nhân viên; luôn có đúng một kho tổng đang hoạt động (kho của đơn online).
+  - Khách hàng chỉ khoá / mở khoá (điểm không sửa tay). Nhân viên: "nghỉ việc" khoá tài khoản,
     email đăng nhập không đổi, admin đặt lại được mật khẩu. Voucher, cột mốc: bật / tắt. Voucher đã dùng hoặc đã cấp chỉ
     được gia hạn ngày kết thúc, tăng giới hạn lượt dùng hoặc bật / tắt.
 - **Mã tự sinh, không sửa được:** danh mục DM0001, sản phẩm SP000001, cột mốc CM001 (cột tính toán trong SQL Server), khách

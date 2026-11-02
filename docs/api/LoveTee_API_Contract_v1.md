@@ -58,7 +58,7 @@ ADMIN   Quản trị hệ thống
 1.5.1. Ma trận quyền (nguồn sự thật: SecurityConfig + kiểm tra phạm vi trong service)
 Chức năng   customer    staff   admin
 Giao diện mua sắm (trang chủ, giỏ, Love Day...)  có  KHÔNG (tự chuyển về /staff/pos)   giữ như cũ
-Bán hàng tại quầy (POS), mở/đóng ca    không   có (cửa hàng của mình)  có (cần hồ sơ nhân viên gắn cửa hàng)
+Bán hàng tại quầy (POS), không có ca    không   có (cửa hàng của mình)  có (cần hồ sơ nhân viên gắn cửa hàng)
 Hóa đơn    đơn của mình    xem + xử lý đơn online, hóa đơn POS của cửa hàng mình; không hoàn tiền    toàn quyền, kể cả hoàn tiền
 Kho hàng    không   xem + nhập/điều chỉnh tại cửa hàng mình    toàn quyền, mọi cửa hàng
 Khách hàng  không   tìm, xem, tạo mới, sửa tên/SĐT  toàn quyền, kể cả khóa
@@ -74,7 +74,7 @@ Invoice channel online, pos
 Invoice status  pending, confirmed, processing, shipping, completed, cancelled, refunded
 Payment status  unpaid, partial, paid, refunded
 Payment transaction status  pending, success, failed, refunded
-Payment method  cod, cash, bank_transfer, vnpay, momo, card_pos
+Payment method  cod, cash, bank_transfer, vnpay, momo (card_pos chỉ còn ở hoá đơn cũ, quầy không nhận nữa)
 Shipping status not_required, pending, shipping, delivered, failed, returned
 Custom status   submitted, reviewing, revision_required, approved, rejected, printing, completed
 
@@ -515,7 +515,7 @@ JSON
   "transactionNote": "Khách chuyển khoản tại quầy"
 }
 7.3. POS thu tiền nhiều hình thức
-Không còn endpoint riêng: các khoản thanh toán gửi cùng lúc tạo hóa đơn tại quầy (POST /pos/invoices, mục 15.6),
+Không còn endpoint riêng: các khoản thanh toán gửi cùng lúc tạo hóa đơn tại quầy (POST /pos/invoices, mục 15.3),
 tổng phải bằng đúng số tiền phải trả; tiền mặt có cashGiven, backend tính changeAmount.
 
 Logic backend:
@@ -707,7 +707,7 @@ Role: ADMIN
 Admin Product APIs
 Bảng liên quan: categories, products, product_images, product_variants, store_inventories, stock_movements
 Hệ thống dùng xoá mềm: không có DELETE. Mã sản phẩm product_code (SP000001) do SQL Server sinh (cột tính toán), SKU do
-backend sinh, cả hai không sửa được (gửi kèm trong body cũng bị bỏ qua). Tồn kho không sửa ở đây (xem 15.7 phiếu kho).
+backend sinh, cả hai không sửa được (gửi kèm trong body cũng bị bỏ qua). Tồn kho không sửa ở đây (xem 15.4 phiếu kho).
 
 12.1. Admin danh sách sản phẩm (phân trang ở server)
 GET /admin/products?keyword=&categoryId=&status=active|inactive&stock=in|low|out&allowCustomization=&sort=&page=0&size=10
@@ -776,7 +776,7 @@ PUT /admin/product-colors/{colorId}   { "name": "Trắng kem", "hexCode": "#FFF8
 
 12.7. Lịch sử bán của sản phẩm
 GET /admin/products/{productId}/sales?page=&size=   (dòng hoá đơn, giá là snapshot của hoá đơn)
-Lịch sử kho của sản phẩm / một SKU: GET /staff/inventory/movements?productId=&variantId=&storeId= (15.7)
+Lịch sử kho của sản phẩm / một SKU: GET /staff/inventory/movements?productId=&variantId=&storeId= (15.4)
 
 12.8. (Đã gỡ) PUT /admin/inventories — tồn kho chỉ thay đổi qua phiếu kho, bán hàng, huỷ đơn và ngừng kinh doanh.
 Admin Category APIs
@@ -818,7 +818,7 @@ toDate  2026-09-30
 14.2. Chi tiết hóa đơn
 GET /admin/invoices/{invoiceId} | GET /staff/invoices/{invoiceId}
 Role: STAFF, ADMIN
-Response: invoice (dòng hàng, người mua, người nhận, vận đơn, lịch sử kèm updatedByName), customer, store, seller, shiftId,
+Response: invoice (dòng hàng, người mua, người nhận, vận đơn, lịch sử kèm updatedByName), customer, store, seller, shiftId (chỉ hoá đơn cũ thời còn ca, hoá đơn mới null),
 vouchers, payments, allowedNextStatuses [{ code, label, needsShipment, needsReason }]. Ngoài phạm vi → 404.
 
 14.3. Cập nhật trạng thái hóa đơn
@@ -850,36 +850,22 @@ JSON
   "trackingCode": "GHN123456"
 }
 Store counter APIs (khu nhân viên /staff)
-Bảng liên quan: stores, staff_profiles, pos_shifts, invoices, invoice_details, invoice_vouchers, payment_transactions,
+Bảng liên quan: stores, staff_profiles, invoices, invoice_details, invoice_vouchers, payment_transactions,
 invoice_histories, store_inventories, stock_movements, customer_profiles
 Cửa hàng luôn lấy từ staff_profiles của người đăng nhập, không nhận storeId từ client (staff gửi storeId khác → 403).
+Không có ca bán hàng: nhân viên và admin đăng nhập là bán được ngay. Các API ca cũ (/pos/shifts/current, /pos/shifts/open,
+/pos/shifts/{shiftId}/close) đã bỏ; hoá đơn và phiếu đổi / trả mới để shift_id NULL, hoá đơn cũ giữ shift_id.
 
-15.1. Ca hiện tại
-GET /pos/shifts/current
-Role: STAFF, ADMIN (ADMIN cần hồ sơ nhân viên gắn cửa hàng)
-Response: null hoặc { shiftId, storeName, staffName, openedAt, initialCash, cashSales, expectedCash, invoiceCount, totalSales, payments }
-
-15.2. Mở ca
-POST /pos/shifts/open
-Role: STAFF, ADMIN
-Request: { "initialCash": 1000000 }   (mỗi nhân viên chỉ 1 ca đang mở, UX_pos_shifts_staff_open)
-
-15.3. Đóng ca
-PUT /pos/shifts/{shiftId}/close
-Role: STAFF, ADMIN (ca của chính mình)
-Request: { "actualCash": 1200000, "note": "Đủ tiền" }
-Response: expectedCash = initialCash + tiền mặt thu trong ca, difference = actualCash - expectedCash. Ca đã đóng không bán tiếp.
-
-15.4. Sản phẩm và tồn kho tại cửa hàng
+15.1. Sản phẩm và tồn kho tại cửa hàng
 GET /pos/products?keyword=   (tên, SKU; sản phẩm/biến thể đang bán)
 GET /pos/variants/lookup?code=ATTY-M-W   (máy quét: SKU chính xác)
 
-15.5. Tính tiền giỏ tại quầy
+15.2. Tính tiền giỏ tại quầy
 POST /pos/quote
 Request: { "customerId": 30, "items": [{ "variantId": 1, "quantity": 2 }], "voucherCodes": ["LOVE10"] }
 Response: lines (giá lấy từ DB), subtotal, discount, total, appliedVouchers, rejectedVouchers. Voucher cần chọn khách.
 
-15.6. Thanh toán (tạo hóa đơn tại quầy)
+15.3. Thanh toán (tạo hóa đơn tại quầy)
 POST /pos/invoices
 Role: STAFF, ADMIN
 Request:
@@ -894,12 +880,12 @@ JSON
     { "method": "bank_transfer", "amount": 300000, "note": "QR-001" }
   ]
 }
-Một transaction: invoice (pos, completed, paid, store_id, seller_staff_id, shift_id, buyer snapshot hoặc "Khách lẻ"),
+Một transaction: invoice (pos, completed, paid, store_id, seller_staff_id, buyer snapshot hoặc "Khách lẻ"),
 invoice_details, payment_transactions (success), invoice_vouchers + voucher đã dùng, trừ store_inventories (khóa dòng,
-thiếu hàng → 409 và không tạo gì) + stock_movements pos_sale, invoice_histories. Phương thức: cash, bank_transfer, card_pos;
+thiếu hàng → 409 và không tạo gì) + stock_movements pos_sale, invoice_histories. Phương thức: cash, bank_transfer (card_pos → 400 "Cửa hàng không còn nhận thanh toán bằng thẻ...");
 tổng phải bằng đúng số phải trả. Response: chi tiết hóa đơn như 14.2 (để in hóa đơn 80mm).
 
-15.7. Kho hàng (tồn kho, phiếu kho, lịch sử)
+15.4. Kho hàng (tồn kho, phiếu kho, lịch sử)
 GET /staff/inventory?filter=all|low|out&categoryId=&keyword=&sort=code|sku|name|stock,asc|desc&page=&size=&storeId=(ADMIN)
 GET /staff/inventory/sku/{variantId}?storeId=   (tồn một SKU tại cửa hàng)
 POST /staff/inventory/documents
@@ -920,7 +906,7 @@ POST /staff/inventory/import: phiếu nhập một dòng (giữ cho màn hình c
 Role: STAFF (cửa hàng của mình; storeId khác → 403, phiếu của cửa hàng khác → 404), ADMIN (mọi cửa hàng; danh sách không
 có storeId = mọi cửa hàng). Không cho tồn âm; bất biến store_inventories.stock_quantity = SUM(stock_movements.change_qty).
 
-15.7b. Cửa hàng & kho (ADMIN)
+15.4b. Cửa hàng & kho (ADMIN)
 GET /admin/stores?includeInactive=   (cho ô chọn)
 GET /admin/stores/search?keyword=&status=&type=warehouse|store&sort=code|name|createdAt,asc|desc&page=&size=
 POST /admin/stores   { "storeName": "LoveTee Đà Nẵng", "phone": "02363888999", "address": "...", "isWarehouse": false }
@@ -929,7 +915,7 @@ PUT /admin/stores/{storeId}/status   { "isActive": false }
 Mã cửa hàng mới: CH + số (CH004). Đúng một kho tổng đang hoạt động (kho thứ hai → 409; không tắt / không chuyển kho tổng
 duy nhất thành cửa hàng). Không tắt cửa hàng còn nhân viên đang làm hoặc ca bán hàng đang mở (409 kèm số lượng).
 
-15.8. Khách hàng
+15.5. Khách hàng
 GET /staff/customers?keyword=&status=&type=&sort=&page=&size=   (mã, tên, SĐT, email; như 17.1)
 GET /staff/customers/{customerId}   (thông tin, địa chỉ, voucher, cặp đôi), /staff/customers/{id}/invoices (trong phạm vi người xem)
 POST /staff/customers   { "fullName": "Khách Mới", "phone": "0911222333", "email": null, "gender": null }   (account_id NULL)
@@ -958,7 +944,7 @@ JSON
 Admin Customer APIs
 Khách hàng: mã CUS + 6 số tự sinh, không xoá (chỉ khoá / mở), điểm không sửa tay, SĐT và email không trùng.
 
-17.1. Danh sách khách hàng (phân trang ở server, cùng service với /staff/customers, mục 15.8)
+17.1. Danh sách khách hàng (phân trang ở server, cùng service với /staff/customers, mục 15.5)
 GET /admin/customers?keyword=&status=active|blocked&type=online|counter&sort=code|name|createdAt|orders|spent|points,asc|desc&page=0&size=10
 Role: ADMIN (STAFF dùng /staff/customers). keyword: mã, tên, SĐT, email. Mỗi dòng: customerCode, fullName, phone, email,
 gender, dob, totalPoints, status, hasAccount (khách online), orderCount (hoá đơn không huỷ / hoàn), totalSpent (tổng
@@ -979,7 +965,7 @@ PUT /admin/customers/{customerId}/status   { "status": "blocked" | "active" }
 Role: ADMIN. Khách bị khoá không đăng nhập được.
 
 Admin Staff APIs
-Bảng liên quan: accounts, staff_profiles, pos_shifts, invoices
+Bảng liên quan: accounts, staff_profiles, invoices
 
 18.1. Danh sách nhân viên (phân trang ở server)
 GET /admin/staff?keyword=&status=true|false&position=&storeId=&sort=staffCode|fullName|createdAt,asc|desc&page=0&size=10
@@ -1008,12 +994,11 @@ Role: ADMIN
 
 18.4. Nghỉ việc / làm lại
 PUT /admin/staff/{staffId}/status   { "isActive": false }
-Role: ADMIN. Nghỉ việc khoá tài khoản (không đăng nhập, không mở ca). 409 khi nhân viên đang có ca mở hoặc admin tự khoá
+Role: ADMIN. Nghỉ việc khoá tài khoản (không đăng nhập, không bán tại quầy). 409 khi admin tự khoá
 chính mình; làm lại cần cửa hàng đang hoạt động.
 
-18.5. Chi tiết, ca, mật khẩu, Excel
-GET /admin/staff/{staffId}   → { staff, sales { invoiceCount, revenue, monthInvoiceCount, monthRevenue }, openShift }
-GET /admin/staff/{staffId}/shifts?page=&size=   (ca: mở / đóng, tiền mặt dự kiến / thực tế / chênh lệch, số hoá đơn, doanh thu)
+18.5. Chi tiết, mật khẩu, Excel
+GET /admin/staff/{staffId}   → { staff, sales { invoiceCount, revenue, monthInvoiceCount, monthRevenue } }
 POST /admin/staff/{staffId}/reset-password   { "newPassword": "abc123", "confirmPassword": "abc123" }
 GET /admin/staff/export?... (xlsx), GET /admin/staff/import-template (xlsx mẫu), POST /admin/staff/import (multipart file)
 
@@ -1145,8 +1130,6 @@ Custom request.
 
 Phase 3 - Sau khi MVP ổn định
 
-POS shift.
-
 POS invoice.
 
 Multi payment at POS.
@@ -1200,7 +1183,7 @@ Frontend page   API cần dùng
 /admin/custom   GET /admin/custom-requests, PUT /admin/custom-requests/{id}/status
 /admin/customers    GET /admin/customers, GET /admin/customers/{id}, /{id}/invoices, POST, PUT, PUT /admin/customers/{id}/status
 /admin/inventory    GET /staff/inventory?storeId=, /staff/inventory/documents (GET, POST), /movements, /actors, /admin/stores (search, POST, PUT, status)
-/staff/pos  GET /pos/shifts/current, POST /pos/shifts/open, PUT /pos/shifts/{id}/close, GET /pos/products, GET /pos/variants/lookup, POST /pos/quote, POST /pos/invoices
+/staff/pos  GET /pos/products, GET /pos/variants/lookup, POST /pos/quote, POST /pos/invoices
 /staff/invoices GET /staff/invoices, GET /staff/invoices/{id}, PUT /staff/invoices/{id}/status
 /staff/inventory    GET /staff/inventory, /staff/inventory/documents (nhập kho, xuất kho, xuất huỷ), /staff/inventory/movements
 /staff/customers    GET/POST /staff/customers, GET/PUT /staff/customers/{id}

@@ -131,15 +131,15 @@ v1 có hai đường dẫn cho cùng một API (`/admin/invoices` và `/staff/in
 v2 chỉ còn **một đường dẫn `/staff/...`** cho cả nhân viên và admin; server tự áp phạm vi (nhân viên: cửa hàng của mình;
 admin: mọi cửa hàng). Việc chỉ admin được làm (khoá khách, xuất huỷ, hoàn tiền) bị chặn 403 với nhân viên.
 
+Bán tại quầy không còn ca: nhân viên và admin đăng nhập là bán được. Các API ca cũ (`/pos/shifts/current`, `POST /pos/shifts`,
+`/pos/shifts/{id}/actions/close`, `GET /pos/shifts`) đã bỏ (404). Thanh toán bằng thẻ (`card_pos`) không còn nhận (400).
+
 | v2 | Mã thành công | v1 tương ứng | Ghi chú |
 |---|---|---|---|
-| `GET /pos/shifts/current` | 200 / 204 | `GET /pos/shifts/current` (data null) | 204 khi chưa mở ca |
-| `POST /pos/shifts` | 201 | `POST /pos/shifts/open` | `{ "initialCash": 500000 }`; đang có ca mở → 409 |
-| `POST /pos/shifts/{shiftId}/actions/close` | 200 | `PUT /pos/shifts/{id}/close` | `{ "actualCash", "note" }`, trả tiền dự kiến và chênh lệch |
 | `GET /pos/products` | 200 | như v1 | mảng; `keyword`: tên, SKU |
 | `GET /pos/variants/by-code/{code}` | 200 | `GET /pos/variants/lookup?code=` | máy quét: SKU đúng; không có → 404 |
 | `POST /pos/quote` | 200 | như v1 | giá và voucher do server tính, không lưu gì |
-| `POST /pos/invoices` | 201 | như v1 | `Location: /api/v2/staff/invoices/{id}`, trả chi tiết hoá đơn (in bill) |
+| `POST /pos/invoices` | 201 | như v1 | `Location: /api/v2/staff/invoices/{id}`, trả chi tiết hoá đơn (in bill); không cần mở ca; `payments[].method`: `cash` hoặc `bank_transfer`, `card_pos` → 400 |
 | `GET /staff/invoices` | 200 | `GET /admin/invoices`, `/staff/invoices` | `keyword` (mã), `customerPhone`, `status`, `paymentStatus`, `channel` (online \| pos), `storeId` (admin), `fromDate`, `toDate`, `sort`: createdAt (mặc định giảm dần) \| grandTotal \| code; `size` mặc định 20 |
 | `GET /staff/invoices/{invoiceId}` | 200 | như v1 | gồm `allowedNextStatuses`; ngoài phạm vi → 404 |
 | `PATCH /staff/invoices/{invoiceId}` | 200 | `PUT …/{id}/status` (`invoiceStatus`) | `{ "status", "note", "carrierName", "trackingCode" }`; chuyển sai bước → 409. Đơn đang giao hủy được (giao thất bại, cần `note`): hàng về kho, `shippingStatus` = `returned`. Đơn chờ chuyển khoản chưa xác nhận (confirmed) được khi chưa có tiền → 409 |
