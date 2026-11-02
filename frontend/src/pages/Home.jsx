@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  CalendarHeart, Gift, ArrowRight, ShoppingBag, Truck,
-  RotateCcw, Flame, Clock, Copy, Check,
-  ChevronLeft, ChevronRight, Wallet, Tag, Palette, CheckCircle2
+  CalendarHeart, Gift, ArrowRight, ShoppingBag,
+  Flame, Clock, Copy, Check,
+  ChevronLeft, ChevronRight, Tag, Palette, CheckCircle2
 } from 'lucide-react';
 import ProductCard from '../components/ui/ProductCard';
 import Loading from '../components/shared/Loading';
@@ -69,30 +69,6 @@ const HERO_SLIDES = [
   },
 ];
 
-// Value Proposition Bar
-const VALUE_PROPS = [
-  {
-    icon: Truck,
-    title: 'Miễn phí giao hàng',
-    desc: 'Cho tất cả đơn hàng từ 499.000₫ toàn quốc',
-  },
-  {
-    icon: RotateCcw,
-    title: 'Đổi trả trong 30 ngày',
-    desc: 'Hỗ trợ đổi size & mẫu miễn phí tận nhà',
-  },
-  {
-    icon: Palette,
-    title: 'Thiết kế theo yêu cầu',
-    desc: 'Thêu tên, in ngày kỷ niệm & hình riêng',
-  },
-  {
-    icon: Wallet,
-    title: 'Ví LoveTee & Quà tặng',
-    desc: 'Thanh toán 1-chạm & tích điểm ngày yêu',
-  },
-];
-
 // Promotional Coupons
 const PROMO_COUPONS = [
   {
@@ -130,7 +106,7 @@ const FEATURED_COUNT = 5;
 const FEATURED_ROW_CLASSES = ['', '', 'hidden md:block', 'hidden xl:block', 'hidden xl:block'];
 
 const Home = () => {
-  const { user, isAuthenticated } = useAuth();
+  const { isAuthenticated } = useAuth();
   const { refreshCart } = useCart();
   const toast = useToast();
   const navigate = useNavigate();
@@ -248,77 +224,6 @@ const Home = () => {
           </div>
         </div>
       </section>
-
-      {/* 2. Benefits strip right under the banner */}
-      <section className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-10 mt-4">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-5 bg-primary-50/60 rounded-2xl px-5 py-4 border border-primary-100">
-          {VALUE_PROPS.map((vp) => {
-            const Icon = vp.icon;
-            return (
-              <div key={vp.title} className="flex items-center gap-3 lg:justify-center">
-                <Icon className="w-8 h-8 text-primary-600 shrink-0" strokeWidth={1.75} />
-                <div>
-                  <h3 className="font-bold text-warm-900 text-sm leading-tight">{vp.title}</h3>
-                  <p className="text-xs text-warm-500 mt-0.5">{vp.desc}</p>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* 3. Customer Quick Account & Couple Status Hub */}
-      {isAuthenticated && (
-        <section className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-10 mt-8">
-          <div className="bg-gradient-to-r from-rose-50 via-pinky-50/60 to-warm-50 rounded-3xl p-5 sm:p-6 border border-rose-100/80 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-primary-600 to-rose-400 text-white font-extrabold flex items-center justify-center text-lg shadow-sm">
-                {(user?.fullName || 'U').charAt(0).toUpperCase()}
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h4 className="font-extrabold text-gray-900 text-base">
-                    Xin chào, {user?.fullName || 'Bạn'}!
-                  </h4>
-                  <span className="px-2.5 py-0.5 rounded-full bg-primary-100 text-primary-700 text-xs font-semibold">
-                    Cặp đôi thành viên
-                  </span>
-                </div>
-                <p className="text-xs text-gray-600 mt-0.5">
-                  ID LoveTee: <span className="font-mono font-bold text-primary-600">{user?.loveId || 'Chưa liên kết'}</span> · Chúc hai bạn một ngày mua sắm thật ngọt ngào!
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
-              <Link
-                to="/me/orders"
-                className="px-4 py-2 bg-white hover:bg-rose-50 rounded-xl border border-rose-200 text-xs font-bold text-gray-700 shadow-2xs transition-colors flex items-center gap-1.5"
-              >
-                <ShoppingBag size={14} className="text-primary-500" /> Đơn mua của tôi
-              </Link>
-              <Link
-                to="/loveday"
-                className="px-4 py-2 bg-white hover:bg-rose-50 rounded-xl border border-rose-200 text-xs font-bold text-gray-700 shadow-2xs transition-colors flex items-center gap-1.5"
-              >
-                <CalendarHeart size={14} className="text-primary-500" /> Cột mốc Love Day
-              </Link>
-              <Link
-                to="/me/wallet"
-                className="px-4 py-2 bg-white hover:bg-rose-50 rounded-xl border border-rose-200 text-xs font-bold text-gray-700 shadow-2xs transition-colors flex items-center gap-1.5"
-              >
-                <Wallet size={14} className="text-primary-500" /> Ví LoveTee
-              </Link>
-              <Link
-                to="/me"
-                className="px-4 py-2 bg-gradient-to-r from-primary-600 to-rose-500 text-white rounded-xl text-xs font-bold shadow-xs transition-colors flex items-center gap-1"
-              >
-                Tài khoản <ArrowRight size={13} />
-              </Link>
-            </div>
-          </div>
-        </section>
-      )}
 
       {/* 6. Featured products: centered title, category pills, 5 columns */}
       <section className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-10 mt-12 sm:mt-14">
