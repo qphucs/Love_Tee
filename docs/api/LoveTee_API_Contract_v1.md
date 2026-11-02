@@ -903,20 +903,20 @@ tổng phải bằng đúng số phải trả. Response: chi tiết hóa đơn n
 GET /staff/inventory?filter=all|low|out&categoryId=&keyword=&sort=code|sku|name|stock,asc|desc&page=&size=&storeId=(ADMIN)
 GET /staff/inventory/sku/{variantId}?storeId=   (tồn một SKU tại cửa hàng)
 POST /staff/inventory/documents
-{ "type": "import|adjust|dispose", "storeId": 2, "supplierName": "Xưởng may", "note": "Lý do / ghi chú",
+{ "type": "import|export|dispose", "storeId": 2, "supplierName": "Xưởng may", "note": "Lý do / ghi chú",
   "declaredQuantity": 20, "lines": [{ "variantId": 1, "quantity": 10 }] }
   declaredQuantity (chỉ phiếu nhập, tuỳ chọn) = tổng số lượng nhập: tổng các dòng phải bằng đúng số này, lệch → 400.
-  import: số lượng nhập > 0; adjust: số lượng thực tế ≥ 0, bắt buộc lý do (chỉ ghi dòng có chênh lệch); dispose: số lượng > 0,
-  không vượt tồn, bắt buộc lý do, CHỈ ADMIN. Một phiếu và mọi dòng ghi trong một transaction (một dòng lỗi → không ghi gì).
-  Mã phiếu PN / PK / PH + 6 số sinh tự động. Sản phẩm/biến thể đang ngừng kinh doanh không nhập/kiểm kê được (409).
+  import: số lượng nhập > 0; export / dispose: số lượng > 0, không vượt tồn, bắt buộc lý do, CHỈ ADMIN. type adjust
+  (kiểm kê) không còn lập được → 400 "Không còn lập phiếu kiểm kê". Một phiếu và mọi dòng ghi trong một transaction (một dòng lỗi → không ghi gì).
+  Mã phiếu PN / PX / PH + 6 số sinh tự động. Sản phẩm/biến thể đang ngừng kinh doanh không nhập được (409).
 GET /staff/inventory/documents?type=&keyword=&fromDate=&toDate=&actorId=&storeId=&page=&size=
 GET /staff/inventory/documents/{documentId}   → { document, lines: [{ sku, quantityBefore, changeQty, qtyAfter }] }
 GET /staff/inventory/movements?storeId=&variantId=&productId=&keyword=&type=&fromDate=&toDate=&actorId=&page=&size=
-  type: import | adjust | dispose | discontinue | pos_sale | online_sale | cancel_restore, hoặc adjust_down
-  (kiểm kê làm giảm tồn: "Điều chỉnh giảm"); actorId: người thực hiện
+  type: import | export | adjust (kiểm kê cũ) | dispose | discontinue | pos_sale | online_sale | cancel_restore;
+  actorId: người thực hiện
 GET /staff/inventory/{variantId}/movements?storeId=&page=&size=
 GET /staff/inventory/actors?storeId=   (người đã thay đổi kho, cho bộ lọc)
-POST /staff/inventory/import và /adjust: phiếu một dòng (giữ cho màn hình cũ).
+POST /staff/inventory/import: phiếu nhập một dòng (giữ cho màn hình cũ).
 Role: STAFF (cửa hàng của mình; storeId khác → 403, phiếu của cửa hàng khác → 404), ADMIN (mọi cửa hàng; danh sách không
 có storeId = mọi cửa hàng). Không cho tồn âm; bất biến store_inventories.stock_quantity = SUM(stock_movements.change_qty).
 
@@ -1202,7 +1202,7 @@ Frontend page   API cần dùng
 /admin/inventory    GET /staff/inventory?storeId=, /staff/inventory/documents (GET, POST), /movements, /actors, /admin/stores (search, POST, PUT, status)
 /staff/pos  GET /pos/shifts/current, POST /pos/shifts/open, PUT /pos/shifts/{id}/close, GET /pos/products, GET /pos/variants/lookup, POST /pos/quote, POST /pos/invoices
 /staff/invoices GET /staff/invoices, GET /staff/invoices/{id}, PUT /staff/invoices/{id}/status
-/staff/inventory    GET /staff/inventory, /staff/inventory/documents (nhập kho, kiểm kê), /staff/inventory/movements
+/staff/inventory    GET /staff/inventory, /staff/inventory/documents (nhập kho, xuất kho, xuất huỷ), /staff/inventory/movements
 /staff/customers    GET/POST /staff/customers, GET/PUT /staff/customers/{id}
 /admin/vouchers GET/POST/PUT /admin/vouchers
 /admin/milestones   GET/POST/PUT /admin/milestones
