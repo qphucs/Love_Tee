@@ -181,7 +181,9 @@ class ApiDocumentationTest {
                     continue;
                 }
                 assertThat(methods).as("an HTTP method on " + pattern).isNotEmpty();
-                methods.forEach(method -> handlers.add(method.name() + " " + pattern));
+                // the spec writes {id:\d+} as {id}
+                String path = pattern.replaceAll("\\{(\\w+):[^}]+}", "{$1}");
+                methods.forEach(method -> handlers.add(method.name() + " " + path));
             }
         }
         JsonNode spec = spec();
