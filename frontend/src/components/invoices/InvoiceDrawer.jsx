@@ -202,6 +202,13 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
   const invoice = detail?.invoice;
   const isPos = invoice?.invoiceChannel === 'pos';
   const customRequestIds = invoice ? [...new Set(invoice.items.map((item) => item.customRequestId).filter(Boolean))] : [];
+  // counter returns (đổi / trả): units given back per invoice line and the value taken off the invoice
+  const returns = detail?.returns || [];
+  const returnedOf = {};
+  returns.forEach((item) => (item.lines || []).forEach((line) => {
+    returnedOf[line.invoiceDetailId] = (returnedOf[line.invoiceDetailId] || 0) + line.quantity;
+  }));
+  const returnedTotal = returns.reduce((sum, item) => sum + Number(item.returnedValue || 0), 0);
 
   return (
     <div className="fixed inset-0 z-40 flex justify-end">
@@ -316,6 +323,9 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
                         </p>
                         {item.option && <p className="text-xs text-gray-500 break-words">{item.option}</p>}
                         <p className="text-xs text-gray-400">SKU {item.sku} · SL {item.quantity} × <MoneyText value={item.unitPrice} /></p>
+                        {returnedOf[item.invoiceDetailId] > 0 && (
+                          <p className="text-xs font-semibold text-amber-700">Đã trả {returnedOf[item.invoiceDetailId]}/{item.quantity}</p>
+                        )}
                       </div>
                       <MoneyText value={item.lineTotal} className="font-semibold text-gray-900 shrink-0" />
                     </li>
@@ -334,6 +344,49 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
                   <div className="flex justify-between pt-2 border-t border-gray-100 text-base"><dt className="font-semibold">Tổng</dt><dd><MoneyText value={invoice.grandTotal} className="font-bold text-primary-600" /></dd></div>
                 </dl>
               </section>
+
+              {returns.length > 0 && (
+                <section>
+                  <h3 className="font-semibold text-gray-900 mb-2 flex items-center gap-2">
+                    Đổi / trả
+                    <span className="text-xs font-semibold rounded-full bg-amber-50 text-amber-700 px-2 py-0.5">
+                      {returnedTotal >= Number(invoice.grandTotal) ? 'Đã trả hết' : 'Đã trả 1 phần'}
+                    </span>
+                  </h3>
+                  <ul className="space-y-2 text-sm">
+                    {returns.map((item) => (
+                      <li key={item.returnCode} className="border border-amber-100 bg-amber-50/40 rounded-2xl p-3 space-y-1.5">
+                        <div className="flex justify-between gap-3">
+                          <p className="font-semibold text-gray-900">
+                            <span className="font-mono">{item.returnCode}</span>
+                            <span className="ml-2 font-normal text-gray-500">{formatDateTime(item.createdAt)} · {item.staffName}</span>
+                          </p>
+                          <span className="font-semibold text-gray-900 shrink-0">-<MoneyText value={item.returnedValue} /></span>
+                        </div>
+                        <ul className="text-xs text-gray-600 space-y-0.5">
+                          {(item.lines || []).map((line) => (
+                            <li key={`${item.returnCode}-${line.invoiceDetailId}`} className="flex justify-between gap-3">
+                              <span>{line.productName}{line.option ? ` (${line.option})` : ''} · <span className="font-mono">{line.sku}</span> × {line.quantity}</span>
+                              <MoneyText value={line.returnedValue} />
+                            </li>
+                          ))}
+                        </ul>
+                        <p className="text-xs text-gray-600">
+                          {Number(item.refundAmount) > 0
+                            ? <>Hoàn khách <strong><MoneyText value={item.refundAmount} /></strong> ({PAYMENT_METHOD_LABELS[item.refundMethod] || item.refundMethod})</>
+                            : 'Không hoàn tiền'}
+                          {item.exchangeInvoiceCode && <> · đổi sang hoá đơn <span className="font-mono font-semibold">{item.exchangeInvoiceCode}</span></>}
+                        </p>
+                        {item.reason && <p className="text-xs text-gray-500">Lý do: {item.reason}</p>}
+                      </li>
+                    ))}
+                  </ul>
+                  <dl className="mt-3 ml-auto max-w-xs text-sm space-y-1">
+                    <div className="flex justify-between"><dt className="text-gray-500">Tổng hàng trả</dt><dd>-<MoneyText value={returnedTotal} /></dd></div>
+                    <div className="flex justify-between font-semibold"><dt>Còn lại sau trả</dt><dd><MoneyText value={Math.max(0, Number(invoice.grandTotal) - returnedTotal)} /></dd></div>
+                  </dl>
+                </section>
+              )}
 
               {detail.vouchers?.length > 0 && (
                 <section>

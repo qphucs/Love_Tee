@@ -12,6 +12,7 @@ import MoneyText from '../shared/MoneyText';
 import InvoiceDrawer, { StatusBadge } from './InvoiceDrawer';
 import { INVOICE_STATUS, PAYMENT_STATUS } from '../../utils/invoiceStatus';
 import { formatDateTime } from '../../utils/formatDate';
+import { formatCurrency } from '../../utils/formatCurrency';
 import { CHANNEL_LABELS } from './invoiceLabels';
 
 const PAGE_SIZE = 20;
@@ -204,7 +205,15 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
                       <p className="text-xs text-gray-500"><Highlight text={row.customerPhone} keyword={keyword} />{row.customerCode ? <> · <Highlight text={row.customerCode} keyword={keyword} /></> : null}</p>
                     </td>
                     <td className="px-4 py-3 text-right"><MoneyText value={row.grandTotal} className="font-semibold text-gray-900" /></td>
-                    <td className="px-4 py-3"><StatusBadge status={row.invoiceStatus} label={row.invoiceStatusLabel} /></td>
+                    <td className="px-4 py-3">
+                      <StatusBadge status={row.invoiceStatus} label={row.invoiceStatusLabel} />
+                      {Number(row.returnedAmount) > 0 && (
+                        <span title={`Khách đã trả ${formatCurrency(row.returnedAmount)}`}
+                          className="block mt-1 w-fit text-[11px] font-semibold rounded-full bg-amber-50 text-amber-700 px-2 py-0.5 whitespace-nowrap">
+                          {Number(row.returnedAmount) >= Number(row.grandTotal) ? 'Đã trả hết' : 'Đã trả 1 phần'}
+                        </span>
+                      )}
+                    </td>
                     <td className="px-4 py-3 text-xs text-gray-600">{PAYMENT_STATUS[row.paymentStatus] || row.paymentStatus}</td>
                     <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{formatDateTime(row.createdAt)}</td>
                   </tr>

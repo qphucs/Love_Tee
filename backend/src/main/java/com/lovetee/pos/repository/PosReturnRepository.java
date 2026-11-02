@@ -21,6 +21,13 @@ public interface PosReturnRepository extends JpaRepository<PosReturn, Integer> {
             """)
     List<Object[]> returnedQuantities(@Param("invoiceId") Integer invoiceId);
 
+    /** [invoice_id, value given back] of the invoices among invoiceIds that have returns (one page of the invoice list). */
+    @Query("""
+            SELECT r.invoiceId, SUM(r.returnedValue) FROM PosReturn r
+            WHERE r.invoiceId IN :invoiceIds GROUP BY r.invoiceId
+            """)
+    List<Object[]> returnedValuesOf(@Param("invoiceIds") java.util.Collection<Integer> invoiceIds);
+
     /** Cash given back to customers during a shift (it leaves the drawer). */
     @Query("""
             SELECT COALESCE(SUM(r.refundAmount), 0) FROM PosReturn r
