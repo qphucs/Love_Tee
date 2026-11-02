@@ -96,8 +96,12 @@ public class PosReturnService {
         Map<Long, InvoiceDetail> details = new HashMap<>();
         invoice.getDetails().forEach(detail -> details.put(detail.getInvoiceDetailId(), detail));
         Map<Long, Integer> asked = new TreeMap<>();
+        Set<Long> defective = new HashSet<>(); // lines whose units are torn / dirty: disposed, not sold again
         for (ReturnLineRequest line : request.getLines()) {
             asked.merge(line.getInvoiceDetailId(), line.getQuantity(), Integer::sum);
+            if (line.isDefective()) {
+                defective.add(line.getInvoiceDetailId());
+            }
         }
 
         BigDecimal factor = discountFactor(invoice);
@@ -177,6 +181,13 @@ public class PosReturnService {
             String reason = "Khách trả hàng " + saved.getReturnCode() + " (hoá đơn " + invoice.getInvoiceCode() + ")";
             inventoryService.change(line.getVariantId(), line.getQuantity(), StockMovementType.POS_RETURN, reason,
                     invoice.getInvoiceId().intValue(), user.accountId());
+            if (defective.contains(line.getInvoiceDetailId())) {
+                // back in the ledger, then out at once: a torn / dirty item is never counted as stock to sell
+                inventoryService.change(line.getVariantId(), -line.getQuantity(), StockMovementType.DISPOSE,
+                        "Hàng lỗi khách trả " + saved.getReturnCode() + " (" + saved.getReason() + ")",
+                        invoice.getInvoiceId().intValue(), user.accountId());
+                continue;
+            }
             boolean sellable = variantRepository.findById(line.getVariantId().longValue())
                     .map(variant -> Boolean.TRUE.equals(variant.getIsActive()) && variant.getProduct() != null
                             && Boolean.TRUE.equals(variant.getProduct().getIsActive()))

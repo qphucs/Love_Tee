@@ -45,6 +45,9 @@ public final class PosReturnDtos {
         @NotNull(message = "Vui lòng nhập số lượng trả")
         @Min(value = 1, message = "Số lượng trả phải lớn hơn 0")
         private Integer quantity;
+
+        /** Torn, dirty or broken: the units come back and leave at once as disposed (never sold again). */
+        private boolean defective;
     }
 
     /**
