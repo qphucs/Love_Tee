@@ -21,7 +21,6 @@ import SearchBox from '../../components/shared/SearchBox';
 import Highlight from '../../components/shared/Highlight';
 import NoResults from '../../components/shared/NoResults';
 import { CHECK_FIELDS_MESSAGE } from '../../services/apiClient';
-import usePaged from '../../hooks/usePaged';
 import IdField from '../../components/admin/IdField';
 import { formatDateTime } from '../../utils/formatDate';
 
@@ -177,44 +176,7 @@ const ResetPasswordModal = ({ staff, onClose, onDone }) => {
   );
 };
 
-/** POS shifts of the staff member, page by page. */
-const ShiftList = ({ staffId }) => {
-  const { result, error, setPage, setSize } = usePaged((page, size) => staffApi.getShifts(staffId, { page, size }).then((response) => response.data), String(staffId));
-  if (error) return <ErrorState title="Không tải được ca bán hàng" message={error.message} />;
-  if (!result) return <Loading text="Đang tải ca..." />;
-  if (!result.items.length) return <p className="text-gray-500">Chưa có ca bán hàng.</p>;
-  return (
-    <div className="border border-gray-100 rounded-xl overflow-hidden">
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm min-w-[620px]">
-          <thead className="bg-gray-50 text-gray-500 text-left">
-            <tr><th className="px-3 py-2 font-medium">ID</th><th className="px-3 py-2 font-medium">Mở / đóng</th><th className="px-3 py-2 font-medium text-right">Hoá đơn</th>
-              <th className="px-3 py-2 font-medium text-right">Doanh thu</th><th className="px-3 py-2 font-medium text-right">Tiền mặt dự kiến / thực tế</th></tr>
-          </thead>
-          <tbody className="divide-y divide-gray-50">
-            {result.items.map((shift) => (
-              <tr key={shift.shiftId}>
-                <td className="px-3 py-2 font-mono text-xs">{shift.shiftId}</td>
-                <td className="px-3 py-2 text-xs text-gray-600">{formatDateTime(shift.openedAt, { seconds: false })}<br />{shift.closedAt ? formatDateTime(shift.closedAt, { seconds: false }) : <span className="text-emerald-600 font-medium">Đang mở</span>}</td>
-                <td className="px-3 py-2 text-right">{shift.invoiceCount}</td>
-                <td className="px-3 py-2 text-right"><MoneyText value={shift.revenue} /></td>
-                <td className="px-3 py-2 text-right text-xs">
-                  {shift.expectedCash == null ? '—' : <><MoneyText value={shift.expectedCash} /> / <MoneyText value={shift.actualCash} /></>}
-                  {shift.difference != null && Number(shift.difference) !== 0 && (
-                    <p className={Number(shift.difference) < 0 ? 'text-red-600' : 'text-amber-600'}>Lệch <MoneyText value={shift.difference} /></p>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <Pagination page={result.page} size={result.size} totalItems={result.totalItems} totalPages={result.totalPages} onPageChange={setPage} onSizeChange={setSize} />
-    </div>
-  );
-};
-
-/** Detail: information, POS sales and the recent shifts. */
+/** Detail: information and POS sales. */
 const StaffDrawer = ({ staffId, onClose, onEdit, onReset }) => {
   const [detail, setDetail] = useState(null);
   const [error, setError] = useState(null);
@@ -244,16 +206,9 @@ const StaffDrawer = ({ staffId, onClose, onEdit, onReset }) => {
             ['Tài khoản', staff.accountStatus === 'active' ? 'Đăng nhập được' : 'Đã khoá'],
             ['Ngày tạo', formatDateTime(staff.createdAt, { seconds: false })],
           ]} />
-          {detail.openShift && (
-            <p className="rounded-xl bg-emerald-50 text-emerald-700 p-3">Đang mở ca #{detail.openShift.shiftId} từ {formatDateTime(detail.openShift.openedAt, { seconds: false })}.</p>
-          )}
           <section className="grid grid-cols-2 gap-3">
             <div className="rounded-xl bg-gray-50 p-3"><p className="text-gray-500">Doanh số tại quầy (tháng này)</p><MoneyText value={detail.sales.monthRevenue} className="text-lg font-bold text-gray-900" /><p className="text-xs text-gray-500">{detail.sales.monthInvoiceCount} hoá đơn</p></div>
             <div className="rounded-xl bg-gray-50 p-3"><p className="text-gray-500">Doanh số tại quầy (tất cả)</p><MoneyText value={detail.sales.revenue} className="text-lg font-bold text-gray-900" /><p className="text-xs text-gray-500">{detail.sales.invoiceCount} hoá đơn</p></div>
-          </section>
-          <section>
-            <h3 className="font-semibold text-gray-900 mb-2">Các ca gần đây</h3>
-            <ShiftList staffId={staffId} />
           </section>
         </div>
       )}
@@ -303,8 +258,7 @@ const StaffManagement = () => {
   const toggleStaff = async (staff) => {
     const ok = await confirm(staff.isActive ? {
       title: `Cho ${staff.staffCode} · ${staff.fullName} nghỉ việc?`,
-      message: 'Tài khoản bị khoá, không đăng nhập và không mở ca được. Dữ liệu, hoá đơn và lịch sử vẫn giữ nguyên.',
-      details: ['Không thực hiện được nếu nhân viên đang có ca bán hàng mở.'],
+      message: 'Tài khoản bị khoá, không đăng nhập và không bán tại quầy được. Dữ liệu, hoá đơn và lịch sử vẫn giữ nguyên.',
       confirmText: 'Cho nghỉ việc',
       tone: 'danger',
       onConfirm: () => staffApi.updateStaffStatus(staff.staffId, false),

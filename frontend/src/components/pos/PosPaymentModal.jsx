@@ -9,7 +9,7 @@ import { posApi } from '../../services/storeApi';
 
 const MODES = [...PAY_METHODS, { code: 'split', label: 'Kết hợp', icon: Layers }];
 /** "Kết hợp": where the rest of the amount goes first when the cashier types another method. */
-const SPLIT_FILL_ORDER = ['bank_transfer', 'card_pos', 'cash'];
+const SPLIT_FILL_ORDER = ['bank_transfer', 'cash'];
 
 /** Notes a customer usually hands over for this amount: the exact amount, rounded up, then the next big notes. */
 const cashSuggestions = (amount) => [
@@ -24,14 +24,14 @@ const cashSuggestions = (amount) => [
 /**
  * Payment at the counter, the way a cashier works:
  * - one method (the one chosen in the counter panel): cash = type what the customer hands over, the change is computed
- *   and too little is refused; transfer / card = the money has to be seen received (tick) before paying;
+ *   and too little is refused; transfer = the money has to be seen received (tick) before paying;
  * - "Kết hợp": the amount split over several methods, which must add up exactly to the amount due.
  * "Thanh toán" asks "Bạn có chắc chắn muốn thanh toán?" with the summary before anything is saved.
  * reservedWarnings: selling goods held for pending online orders (asked again in the confirmation).
  */
 const PosPaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, error, reservedWarnings = [], reservedText }) => {
   const [mode, setMode] = useState(method);
-  const [amounts, setAmounts] = useState({ cash: null, bank_transfer: null, card_pos: null });
+  const [amounts, setAmounts] = useState({ cash: null, bank_transfer: null });
   const [cashGiven, setCashGiven] = useState(null);
   const [received, setReceived] = useState(false);
   const [reference, setReference] = useState('');
@@ -45,7 +45,7 @@ const PosPaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, e
   useEffect(() => {
     if (!open) return;
     setMode(method);
-    setAmounts({ cash: null, bank_transfer: null, card_pos: null, [method]: total });
+    setAmounts({ cash: null, bank_transfer: null, [method]: total });
     setCashGiven(null);
     setReceived(false);
     setReference('');
@@ -93,25 +93,25 @@ const PosPaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, e
   const qrPaid = transfer?.status === 'paid';
 
   const split = mode === 'split';
-  const lines = split ? amounts : { cash: 0, bank_transfer: 0, card_pos: 0, [mode]: total };
+  const lines = split ? amounts : { cash: 0, bank_transfer: 0, [mode]: total };
   const paid = PAY_METHODS.reduce((sum, item) => sum + (lines[item.code] || 0), 0);
   const remaining = total - paid;
   const cash = lines.cash || 0;
   const given = cashGiven ?? (split ? cash : null);
   const change = given == null ? null : given - cash;
-  const nonCash = (lines.bank_transfer || 0) + (lines.card_pos || 0);
+  const nonCash = lines.bank_transfer || 0;
   const cashOk = cash === 0 || (given != null && given >= cash);
   const valid = total > 0 && remaining === 0 && cashOk && (nonCash === 0 || received);
 
   const problem = remaining > 0 ? `Còn thiếu ${formatCurrency(remaining)}`
     : remaining < 0 ? `Thừa ${formatCurrency(-remaining)} so với số phải trả`
       : !cashOk ? (given == null ? 'Nhập số tiền khách đưa' : `Khách đưa thiếu ${formatCurrency(cash - given)}`)
-        : nonCash > 0 && !received ? 'Xác nhận đã nhận tiền chuyển khoản / quẹt thẻ'
+        : nonCash > 0 && !received ? 'Xác nhận đã nhận tiền chuyển khoản'
           : null;
 
   /**
    * "Kết hợp": the cashier types some methods, the rest of the amount goes by itself into the first method not typed
-   * (transfer, then card, then cash). Typing 500.000 cash fills 880.000 transfer for a 1.380.000 order.
+   * (transfer, then cash). Typing 500.000 cash fills 880.000 transfer for a 1.380.000 order.
    */
   const [typed, setTyped] = useState([]);
   const setAmount = (code, value) => {
@@ -134,7 +134,7 @@ const PosPaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, e
     setReceived(false);
     if (code === 'split') {
       setTyped([]);
-      setAmounts({ cash: null, bank_transfer: null, card_pos: null });
+      setAmounts({ cash: null, bank_transfer: null });
     }
   };
 
@@ -197,7 +197,7 @@ const PosPaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, e
         <p className="text-3xl font-extrabold text-primary-600">{formatCurrency(total)}</p>
       </div>
 
-      <div className="grid grid-cols-4 gap-2 mb-4" role="radiogroup" aria-label="Phương thức thanh toán">
+      <div className="grid grid-cols-3 gap-2 mb-4" role="radiogroup" aria-label="Phương thức thanh toán">
         {MODES.map(({ code, label, icon: Icon }) => (
           <button key={code} type="button" role="radio" aria-checked={mode === code} onClick={() => chooseMode(code)}
             className={`h-14 rounded-xl border text-xs font-semibold flex flex-col items-center justify-center gap-1 transition ${mode === code
@@ -282,16 +282,6 @@ const PosPaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, e
           )
         )}
 
-        {mode === 'card_pos' && (
-          <>
-            <p className="text-sm text-gray-600 bg-gray-50 rounded-xl p-3">
-              Nhập <b className="text-gray-900">{formatCurrency(total)}</b> trên máy POS và cho khách quẹt / chạm thẻ.
-            </p>
-            {receivedBox('Máy POS báo giao dịch thành công')}
-            {referenceInput}
-          </>
-        )}
-
         {split && (
           <>
             {PAY_METHODS.map(({ code, label, icon: Icon }) => (
@@ -315,7 +305,7 @@ const PosPaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, e
                 <span className="w-24 shrink-0" />
               </div>
             )}
-            {nonCash > 0 && receivedBox('Đã nhận đủ phần chuyển khoản / quẹt thẻ')}
+            {nonCash > 0 && receivedBox('Đã nhận đủ phần chuyển khoản')}
             {nonCash > 0 && referenceInput}
           </>
         )}

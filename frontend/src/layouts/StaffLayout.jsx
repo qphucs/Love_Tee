@@ -1,14 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Heart, History, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ReceiptText, Settings, Store, Users, X } from 'lucide-react';
+import { Heart, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ReceiptText, Settings, Store, Users, X } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
 import useLogout from '../hooks/useLogout';
 import useStoreInfo from '../hooks/useStoreInfo';
 import UnsavedChangesGuard from '../components/feedback/UnsavedChangesGuard';
 import desktop from '../services/desktop';
-import { posApi } from '../services/storeApi';
 import { ROLE_LABELS } from '../utils/constants';
-import { StaffShiftContext } from './staffShiftContext';
+import AreaSwitcher from './AreaSwitcher';
+import { StaffPosContext } from './staffPosContext';
 
 const COLLAPSE_KEY = 'lovetee_staff_menu_collapsed';
 
@@ -16,15 +16,15 @@ const STAFF_MENU = [
   { name: 'Bán hàng tại quầy', path: '/staff/pos', icon: Store },
   { name: 'Quản lý hóa đơn', path: '/staff/invoices', icon: ReceiptText },
   { name: 'Quản lý khách hàng', path: '/staff/customers', icon: Users },
-  { name: 'Lịch sử ca', path: '/staff/shifts', icon: History },
 ];
 
 /**
  * Layout of the counter (/staff): collapsible sidebar with the 3 areas, header with the staff member, the shop name
- * (/store-info) and sign out. The open shift (opened and closed with a cash count at the counter) is shared with the POS page. On phones the sidebar becomes a menu.
+ * (/store-info), "Chuyển khu vực" for an admin and sign out. Signing in is enough to sell: there is no cash-desk shift.
+ * On phones the sidebar becomes a menu.
  */
 const StaffLayout = () => {
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const logoutWithConfirm = useLogout();
   const storeInfo = useStoreInfo();
   const [posCartCount, setPosCartCount] = useState(0);
@@ -40,23 +40,6 @@ const StaffLayout = () => {
     return next;
   });
 
-  const [shift, setShift] = useState(undefined); // undefined = loading, null = no open shift
-  const [shiftError, setShiftError] = useState(null);
-
-  const refreshShift = useCallback(async () => {
-    try {
-      setShift(await posApi.getCurrentShift());
-      setShiftError(null);
-    } catch (err) {
-      setShift(null);
-      setShiftError(err.message);
-    }
-  }, []);
-
-  useEffect(() => {
-    refreshShift();
-  }, [refreshShift]);
-
   useEffect(() => {
     setMenuOpen(false);
   }, [location.pathname]);
@@ -68,7 +51,7 @@ const StaffLayout = () => {
     ].filter(Boolean),
   });
 
-  const shiftContext = useMemo(() => ({ shift, shiftError, setShift, refreshShift, setPosCartCount }), [shift, shiftError, refreshShift]);
+  const posContext = useMemo(() => ({ setPosCartCount }), []);
   const current = STAFF_MENU.find((item) => location.pathname.startsWith(item.path));
 
   const sidebar = (
@@ -153,6 +136,7 @@ const StaffLayout = () => {
               <p className="font-medium text-gray-900 truncate">{user?.fullName}</p>
               <p className="text-xs text-gray-500 truncate">{storeInfo.storeName}</p>
             </div>
+            {isAdmin && <AreaSwitcher current="staff" />}
             {desktop.available && (
               <button type="button" onClick={desktop.openSettings} title="Cài đặt máy bán hàng (Ctrl+Shift+S)" aria-label="Cài đặt máy bán hàng"
                 className="p-2 rounded-xl border border-gray-200 text-gray-500 hover:text-primary-600 hover:border-primary-200">
@@ -166,10 +150,10 @@ const StaffLayout = () => {
         </header>
 
         <main className="flex-1 overflow-x-hidden overflow-y-auto bg-gray-50 p-4 sm:p-6">
-          <StaffShiftContext.Provider value={shiftContext}>
+          <StaffPosContext.Provider value={posContext}>
             <UnsavedChangesGuard />
             <Outlet />
-          </StaffShiftContext.Provider>
+          </StaffPosContext.Provider>
         </main>
       </div>
     </div>

@@ -22,12 +22,6 @@ export const staffInvoiceApi = storeInvoiceApi;
 
 /** Selling at the counter. One stock shared with the online shop. */
 export const posApi = {
-  /** The open shift of the signed-in seller or null (204). */
-  getCurrentShift: () => apiV2.get('/pos/shifts/current'),
-  openShift: (initialCash) => apiV2.post('/pos/shifts', { initialCash }),
-  closeShift: (shiftId, actualCash, note) => apiV2.post(`/pos/shifts/${shiftId}/actions/close`, { actualCash, note }),
-  /** Lịch sử ca: params staffId (admin), from, to (yyyy-MM-dd), page, size -> page of ShiftView, newest first. */
-  getShifts: (params, options) => apiV2.get('/pos/shifts', { params, ...options }),
   /** Đổi / trả: the counter invoice of a code with what can still come back. */
   getReturnable: (invoiceCode) => apiV2.get(`/pos/returns/invoices/${encodeURIComponent(invoiceCode)}`),
   /** { invoiceId, lines: [{ invoiceDetailId, quantity }], reason, refundMethod, exchangeItems?, payments? } -> { returned, exchangeInvoice } */

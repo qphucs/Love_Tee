@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  AlertTriangle, ChevronDown, LockKeyhole, Maximize2, RotateCcw, Minimize2, PackageX, Plus, Printer,
+  AlertTriangle, ChevronDown, RotateCcw, PackageX, Plus, Printer,
   ShoppingCart, Ticket,
   Trash2, UserPlus, UserRound, X,
 } from 'lucide-react';
@@ -14,7 +14,6 @@ import useAuth from '../../hooks/useAuth';
 import useToast from '../../hooks/useToast';
 import { SEARCH_DEBOUNCE_MS } from '../../hooks/useListQuery';
 import Loading from '../../components/shared/Loading';
-import ErrorState from '../../components/shared/ErrorState';
 import MoneyText from '../../components/shared/MoneyText';
 import Receipt from '../../components/invoices/Receipt';
 import useReceiptPrinter, { PrintStatus } from '../../components/invoices/useReceiptPrinter';
@@ -22,13 +21,11 @@ import { CustomerFormModal } from '../../components/customers/CustomerBoard';
 import PosPaymentModal from '../../components/pos/PosPaymentModal';
 import CoupleInsight from '../../components/pos/CoupleInsight';
 import ReturnModal from '../../components/pos/ReturnModal';
-import { CloseShiftModal, OpenShiftForm, ShiftReportModal } from '../../components/pos/ShiftDialogs';
-import { formatDateTime } from '../../utils/formatDate';
 import { PAY_METHODS } from '../../components/pos/payMethods';
 import { posApi, staffCustomerApi } from '../../services/storeApi';
 import { assetUrl } from '../../services/apiClient';
 import { formatCurrency } from '../../utils/formatCurrency';
-import { useStaffShift } from '../../layouts/staffShiftContext';
+import { useStaffPos } from '../../layouts/staffPosContext';
 
 /** "SKU (M / Đen): tồn 6, đang giữ 6, bán 1 sẽ còn 5" (a quote warning of the backend). */
 const reservedText = (warning) => `${warning.sku} (${warning.size} / ${warning.color}): tồn ${warning.stock}, đang giữ cho đơn online ${warning.reserved}, bán ${warning.quantity} sẽ còn ${warning.stock - warning.quantity}`;
@@ -73,7 +70,7 @@ const StaffPos = () => {
   const [tabs, setTabs] = useState(initial.tabs); // the active tab's data lives in cart / customer / voucherCodes
   const [activeId, setActiveId] = useState(initial.activeId);
   const { print: printReceipt, status: printStatus, reset: resetPrint } = useReceiptPrinter();
-  const { shift, shiftError, setShift, refreshShift, setPosCartCount } = useStaffShift();
+  const { setPosCartCount } = useStaffPos();
   const toast = useToast();
   const navigate = useNavigate();
   const confirm = useConfirm();
@@ -128,17 +125,6 @@ const StaffPos = () => {
   const [quoteError, setQuoteError] = useState('');
   const [paying, setPaying] = useState(false);
   const [payMethod, setPayMethod] = useState('cash'); // chosen before "Thanh toán", filled in the payment box
-  // "Phóng to": the counter on the whole screen (browser Fullscreen API; Esc or the button again leaves it)
-  const [fullscreen, setFullscreen] = useState(() => Boolean(document.fullscreenElement));
-  useEffect(() => {
-    const sync = () => setFullscreen(Boolean(document.fullscreenElement));
-    document.addEventListener('fullscreenchange', sync);
-    return () => document.removeEventListener('fullscreenchange', sync);
-  }, []);
-  const toggleFullscreen = () => {
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    else document.documentElement.requestFullscreen?.().catch(() => toast.warning('Trình duyệt không cho phóng to toàn màn hình'));
-  };
   const [payBusy, setPayBusy] = useState(false);
   const [payError, setPayError] = useState('');
   const [receipt, setReceipt] = useState(null);
@@ -147,9 +133,8 @@ const StaffPos = () => {
   const loadProducts = useCallback(() => setReloadProductsKey((key) => key + 1), []);
 
   // products: 300 ms after the last key (never during an IME composition), the previous request cancelled
-  const hasShift = Boolean(shift);
   useEffect(() => {
-    if (!hasShift || composing) return undefined;
+    if (composing) return undefined;
     const search = keyword.trim();
     const controller = new AbortController();
     const timer = setTimeout(() => {
@@ -163,7 +148,7 @@ const StaffPos = () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [keyword, hasShift, composing, reloadProductsKey]);
+  }, [keyword, composing, reloadProductsKey]);
 
   // every tab with the active one's live data: what is saved and what the tab bar shows
   const liveTabs = tabs.map((tab) => (tab.id === activeId ? { ...tab, cart, customer, voucherCodes } : tab));
@@ -392,11 +377,10 @@ const StaffPos = () => {
     removeTab(activeId);
     setReceipt(null);
     loadProducts();
-    refreshShift();
     searchRef.current?.focus();
   };
 
-  // ---- đổi / trả: the return changes the stock and the drawer, so the products and the shift are read again
+  // ---- đổi / trả: the return changes the stock, so the products are read again
   const [returning, setReturning] = useState(false);
   const [exchangeReceipt, setExchangeReceipt] = useState(null); // new invoice of an exchange, for its receipt
   const returnDone = ({ returned, exchangeInvoice }) => {
@@ -406,22 +390,6 @@ const StaffPos = () => {
       ? `, hoàn khách ${formatCurrency(refund)} (${returned.refundMethod === 'cash' ? 'tiền mặt' : 'chuyển khoản'})` : ''}`);
     if (exchangeInvoice) setExchangeReceipt(exchangeInvoice);
     loadProducts();
-    refreshShift();
-  };
-
-  // ---- closing the shift: the figures are read again first (sales of other tabs, refunds), unpaid tabs block it
-  const [closingShift, setClosingShift] = useState(false);
-  const [closedShift, setClosedShift] = useState(null); // report of the shift just closed
-  const unpaidTabs = liveTabs.filter((tab) => tab.cart.length > 0).length;
-  const startClosingShift = async () => {
-    await refreshShift();
-    setClosingShift(true);
-  };
-  const shiftClosed = (closed) => {
-    setClosingShift(false);
-    setClosedShift(closed);
-    setShift(null);
-    toast.success(`Đã chốt ca #${closed.shiftId}`);
   };
 
   /** confirmReserved: the seller confirmed selling goods held for pending online orders. */
@@ -440,7 +408,6 @@ const StaffPos = () => {
       setReceipt(detail);
       toast.success(`Thanh toán thành công ${detail?.invoice?.invoiceCode || ''}`.trim());
       if (tabs.length > 1) toast.info(`Còn ${tabs.length - 1} đơn đang chờ ở các tab phía trên`);
-      refreshShift();
       // in the desktop app the receipt goes straight to the thermal printer when "Tự in" is on
       printReceipt(detail, 'paid');
     } catch (err) {
@@ -452,18 +419,6 @@ const StaffPos = () => {
       setPayBusy(false);
     }
   };
-
-  if (shift === undefined) return <Loading text="Đang kiểm tra ca làm việc..." />;
-  if (shiftError && !shift) return <ErrorState title="Không thể bán tại quầy" message={shiftError} onRetry={refreshShift} />;
-  // no open shift: the seller counts the drawer and opens one (the report of the shift just closed stays on screen)
-  if (!shift) {
-    return (
-      <>
-        <OpenShiftForm onOpened={(opened) => { setShift(opened); toast.success(`Đã mở ca #${opened.shiftId}`); }} />
-        {closedShift && <ShiftReportModal shift={closedShift} onClose={() => setClosedShift(null)} />}
-      </>
-    );
-  }
 
   const rejected = quote?.rejectedVouchers || [];
   const reservedWarnings = quote?.reservedWarnings || [];
@@ -479,19 +434,9 @@ const StaffPos = () => {
               onClear={() => setKeyword('')} pending={productsLoading || keyword.trim() !== searchedKeyword}
               onCompositionStart={() => setComposing(true)} onCompositionEnd={(event) => { setComposing(false); setKeyword(event.currentTarget.value); }}
               placeholder="Tìm theo tên, ID, SKU… (quét SKU rồi Enter)" ariaLabel="Tìm sản phẩm hoặc quét mã" className="flex-1 min-w-0" />
-            <button type="button" onClick={toggleFullscreen} title={fullscreen ? 'Thu nhỏ (Esc)' : 'Phóng to toàn màn hình'}
-              className="shrink-0 px-3 rounded-xl border border-gray-200 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 inline-flex items-center gap-1.5">
-              {fullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-              <span className="hidden sm:inline">{fullscreen ? 'Thu nhỏ' : 'Phóng to'}</span>
-            </button>
             <button type="button" onClick={() => setReturning(true)} title="Khách mang hàng đã mua tới đổi size / màu hoặc trả lại"
               className="shrink-0 px-3 rounded-xl border border-gray-200 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 inline-flex items-center gap-1.5">
               <RotateCcw className="w-4 h-4" /> <span className="hidden sm:inline">Đổi / trả</span>
-            </button>
-            <button type="button" onClick={startClosingShift}
-              title={`Ca #${shift.shiftId} mở lúc ${formatDateTime(shift.openedAt, { seconds: false })} · ${shift.invoiceCount} hoá đơn · tiền mặt phải có ${formatCurrency(shift.expectedCash)}`}
-              className="shrink-0 px-3 rounded-xl border border-gray-200 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 inline-flex items-center gap-1.5">
-              <LockKeyhole className="w-4 h-4" /> <span className="hidden sm:inline">Chốt ca</span>
             </button>
           </div>
           {productsLoading && !products.length ? <Loading text="Đang tải sản phẩm..." /> : products.length === 0 ? (
@@ -748,7 +693,7 @@ const StaffPos = () => {
           )}
           <div>
             <p className="text-xs font-medium text-gray-500 mb-1.5">Phương thức thanh toán</p>
-            <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Phương thức thanh toán">
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Phương thức thanh toán">
               {PAY_METHODS.map(({ code, label, icon: Icon }) => (
                 <button key={code} type="button" role="radio" aria-checked={payMethod === code} onClick={() => setPayMethod(code)}
                   className={`h-11 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition ${payMethod === code
@@ -806,7 +751,6 @@ const StaffPos = () => {
         )}>
         {exchangeReceipt && <Receipt detail={exchangeReceipt} />}
       </Modal>
-      {closingShift && <CloseShiftModal shift={shift} unpaidTabs={unpaidTabs} onClose={() => setClosingShift(false)} onClosed={shiftClosed} />}
 
       <PosPaymentModal open={paying} reservedText={reservedText} total={total} method={payMethod} busy={payBusy} error={payError} onClose={() => setPaying(false)} onPay={pay}
         reservedWarnings={reservedWarnings} />
