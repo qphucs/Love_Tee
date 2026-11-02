@@ -3,6 +3,7 @@ package com.lovetee.dashboard;
 import com.lovetee.checkout.entity.InvoiceStatus;
 import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.dashboard.DashboardDtos.CoupleRevenue;
+import com.lovetee.dashboard.DashboardDtos.CounterReturns;
 import com.lovetee.dashboard.DashboardDtos.ExcelReport;
 import com.lovetee.dashboard.DashboardDtos.NetRevenue;
 import com.lovetee.dashboard.DashboardDtos.Overview;
@@ -146,8 +147,9 @@ class DashboardServiceTest {
             Sheet overview = workbook.getSheet(DashboardExcelExporter.SHEET_OVERVIEW);
             assertThat(overview.getRow(4).getCell(1).getNumericCellValue()).isEqualTo(930_000);
             assertThat(overview.getRow(7).getCell(1).getNumericCellValue()).as("average per invoice").isEqualTo(465_000);
-            assertThat(overview.getRow(16).getCell(0).getStringCellValue()).isEqualTo("= Doanh thu thuần");
-            assertThat(overview.getRow(21).getCell(0).getStringCellValue()).isEqualTo("Lượt dùng voucher Love Day");
+            assertThat(overview.getRow(16).getCell(0).getStringCellValue()).startsWith("− Khách trả hàng tại quầy");
+            assertThat(overview.getRow(17).getCell(0).getStringCellValue()).isEqualTo("= Doanh thu thuần");
+            assertThat(overview.getRow(22).getCell(0).getStringCellValue()).isEqualTo("Lượt dùng voucher Love Day");
 
             assertThat(workbook.getSheet(DashboardExcelExporter.SHEET_PRODUCTS).getRow(1).getCell(2).getStringCellValue())
                     .isEqualTo("Áo Thun Tình Yêu");
@@ -188,6 +190,25 @@ class DashboardServiceTest {
         Overview empty = service.overview("30d");
         assertThat(empty.netRevenue()).isEqualTo(NetRevenue.EMPTY);
         assertThat(empty.coupleRevenue()).isEqualTo(CoupleRevenue.EMPTY);
+    }
+
+    @Test
+    void counterReturnsComeOffTheRevenueAndTheNetOfThePeriodTheyCameBackIn() {
+        LocalDateTime from = day(2026, 10, 24), to = day(2026, 10, 31), previous = day(2026, 10, 17);
+        when(query.revenue(from, to)).thenReturn(BigDecimal.valueOf(930_000));
+        when(query.revenue(previous, from)).thenReturn(BigDecimal.valueOf(500_000));
+        when(query.netRevenue(from, to)).thenReturn(NetRevenue.of(BigDecimal.valueOf(950_000), BigDecimal.ZERO,
+                BigDecimal.valueOf(20_000), BigDecimal.ZERO, 0));
+        when(query.counterReturns(from, to)).thenReturn(new CounterReturns(BigDecimal.valueOf(150_000), 2));
+        when(query.counterReturns(previous, from)).thenReturn(new CounterReturns(BigDecimal.valueOf(50_000), 1));
+
+        Overview overview = service.overview("7d");
+
+        assertThat(overview.kpis().revenue()).isEqualByComparingTo("780000");
+        assertThat(overview.kpis().previousRevenue()).isEqualByComparingTo("450000");
+        assertThat(overview.netRevenue().returns()).isEqualByComparingTo("150000");
+        assertThat(overview.netRevenue().returnCount()).isEqualTo(2);
+        assertThat(overview.netRevenue().net()).as("net = revenue KPI").isEqualByComparingTo("780000");
     }
 
     @Test

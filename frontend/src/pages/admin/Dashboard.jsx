@@ -121,19 +121,21 @@ const NetRevenueCard = ({ net }) => {
   const gross = Number(net.gross);
   const discounts = Number(net.discounts);
   const refunds = Number(net.refunds);
+  const returns = Number(net.returns || 0);
   const scale = Math.max(1, gross);
   const steps = [
     { label: 'Tiền hàng', value: goods, start: 0, kind: 'total' },
     { label: '+ Phí vận chuyển', value: shipping, start: goods, kind: 'add' },
     { label: '− Giảm giá (voucher)', value: discounts, start: gross - discounts, kind: 'minus' },
     { label: `− Hoàn tiền (${net.refundedInvoices} hoá đơn)`, value: refunds, start: gross - discounts - refunds, kind: 'minus' },
+    { label: `− Khách trả hàng tại quầy (${net.returnCount || 0} phiếu)`, value: returns, start: gross - discounts - refunds - returns, kind: 'minus' },
     { label: '= Doanh thu thuần', value: Number(net.net), start: 0, kind: 'result' },
   ];
   const color = { total: 'bg-gray-800', add: 'bg-gray-400', minus: 'bg-primary-200', result: 'bg-primary-600' };
   return (
     <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
       <h3 className="font-bold text-gray-900 mb-1">Doanh thu thuần</h3>
-      <p className="text-xs text-gray-500 mb-4">Doanh thu gộp − giảm giá − hàng bán bị trả lại (hoàn tiền), theo ngày hoàn thành đơn.</p>
+      <p className="text-xs text-gray-500 mb-4">Doanh thu gộp − giảm giá − hoàn tiền (theo ngày hoàn thành đơn) − khách trả hàng tại quầy (theo ngày trả).</p>
       <ul className="space-y-3 text-sm">
         {steps.map((step) => (
           <li key={step.label}>
@@ -260,7 +262,7 @@ const Dashboard = () => {
         <div>
           <h2 className="text-xl font-bold text-gray-900">Tổng quan cửa hàng</h2>
           <p className="text-sm text-gray-500 mt-1">
-            Từ {formatDate(data.from)} đến {formatDate(data.to)}. Doanh thu tính đơn đã hoàn thành và đã thanh toán (online + tại quầy), theo ngày hoàn thành.
+            Từ {formatDate(data.from)} đến {formatDate(data.to)}. Doanh thu tính đơn đã hoàn thành và đã thanh toán (online + tại quầy), theo ngày hoàn thành, trừ hàng khách trả tại quầy (theo ngày trả).
           </p>
         </div>
         <div className="flex items-center gap-2.5">

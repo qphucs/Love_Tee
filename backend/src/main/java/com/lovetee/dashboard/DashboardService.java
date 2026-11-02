@@ -63,14 +63,18 @@ public class DashboardService {
         Period p = period(range);
         LocalDateTime start = p.start(), end = p.end(), previousStart = p.previousStart();
 
-        Kpis kpis = new Kpis(query.revenue(start, end), query.revenue(previousStart, start),
+        // goods given back at the counter come off the revenue of the day they came back
+        CounterReturns returns = returnsOf(start, end);
+        Kpis kpis = new Kpis(revenueOf(start, end).subtract(returns.value()),
+                revenueOf(previousStart, start).subtract(returnsOf(previousStart, start).value()),
                 query.orders(start, end), query.orders(previousStart, start), query.pendingOnlineOrders(),
                 query.openCustomInquiries(), query.newCouples(start, end), query.newCouples(previousStart, start));
 
-        NetRevenue net = query.netRevenue(start, end);
+        NetRevenue sold = query.netRevenue(start, end);
+        NetRevenue net = (sold == null ? NetRevenue.EMPTY : sold).withReturns(returns);
         CoupleRevenue couples = query.coupleRevenue(start, end);
         return new Overview(p.key(), p.from(), p.to(), kpis,
-                net == null ? NetRevenue.EMPTY : net, couples == null ? CoupleRevenue.EMPTY : couples,
+                net, couples == null ? CoupleRevenue.EMPTY : couples,
                 revenueSeries(p.from(), p.to(), p.monthly(), query.revenueByPeriod(start, end, p.monthly())),
                 byStatus(query.onlineOrdersByStatus()), query.topProducts(start, end, LIST_SIZE),
                 query.lowStock(RECENT_SIZE), query.topVouchers(start, end, LIST_SIZE),
@@ -88,6 +92,16 @@ public class DashboardService {
                 query.topProducts(p.start(), p.end(), EXPORT_PRODUCTS));
         String fileName = "bao-cao-doanh-thu-" + p.from() + "-den-" + p.to() + ".xlsx";
         return new ExcelReport(fileName, content);
+    }
+
+    private BigDecimal revenueOf(LocalDateTime from, LocalDateTime to) {
+        BigDecimal revenue = query.revenue(from, to);
+        return revenue == null ? BigDecimal.ZERO : revenue;
+    }
+
+    private CounterReturns returnsOf(LocalDateTime from, LocalDateTime to) {
+        CounterReturns returns = query.counterReturns(from, to);
+        return returns == null ? CounterReturns.NONE : returns;
     }
 
     /** Every day / month of the period, 0 where nothing was sold. */

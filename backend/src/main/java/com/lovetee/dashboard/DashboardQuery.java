@@ -53,6 +53,15 @@ public class DashboardQuery {
                         rs.getBigDecimal("discounts"), rs.getBigDecimal("refunds"), rs.getLong("refunded_invoices")));
     }
 
+    /** Counter returns made in [from, to) (by pos_returns.created_at, the day the goods came back). */
+    public CounterReturns counterReturns(LocalDateTime from, LocalDateTime to) {
+        return jdbc.queryForObject("""
+                SELECT COALESCE(SUM(r.returned_value), 0) AS value, COUNT(*) AS returns
+                FROM pos_returns r
+                WHERE r.created_at >= :from AND r.created_at < :to
+                """, period(from, to), (rs, n) -> new CounterReturns(rs.getBigDecimal("value"), rs.getLong("returns")));
+    }
+
     /** Couple revenue: invoices of customers in a couple paired before the invoice was completed (and not ended then). */
     private static final String OF_A_COUPLE = """
              EXISTS (SELECT 1 FROM couples cp

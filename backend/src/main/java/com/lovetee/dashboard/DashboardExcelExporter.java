@@ -49,7 +49,7 @@ public class DashboardExcelExporter {
         Row title = sheet.createRow(0);
         text(title, 0, "BÁO CÁO DOANH THU LOVETEE", styles.title);
         text(sheet.createRow(1), 0, "Từ " + overview.from().format(DATE) + " đến " + overview.to().format(DATE)
-                + ". Doanh thu = đơn đã hoàn thành và đã thanh toán (online + tại quầy), theo ngày hoàn thành.", styles.text);
+                + ". Doanh thu = đơn đã hoàn thành và đã thanh toán (online + tại quầy), theo ngày hoàn thành, trừ hàng khách trả tại quầy theo ngày trả.", styles.text);
 
         header(sheet.createRow(3), styles, "Chỉ số", "Kỳ này", "Kỳ trước");
         moneyRow(sheet.createRow(4), styles, "Doanh thu", kpis.revenue(), kpis.previousRevenue());
@@ -68,14 +68,15 @@ public class DashboardExcelExporter {
         moneyRow(sheet.createRow(13), styles, "= Doanh thu gộp", net.gross(), null);
         moneyRow(sheet.createRow(14), styles, "− Giảm giá (voucher)", net.discounts(), null);
         moneyRow(sheet.createRow(15), styles, "− Hoàn tiền (" + net.refundedInvoices() + " hoá đơn)", net.refunds(), null);
-        moneyRow(sheet.createRow(16), styles, "= Doanh thu thuần", net.net(), null);
+        moneyRow(sheet.createRow(16), styles, "− Khách trả hàng tại quầy (" + net.returnCount() + " phiếu, theo ngày trả)", net.returns(), null);
+        moneyRow(sheet.createRow(17), styles, "= Doanh thu thuần", net.net(), null);
 
         CoupleRevenue couples = overview.coupleRevenue();
-        header(sheet.createRow(18), styles, "Cặp đôi & Love Day", "Kỳ này");
-        moneyRow(sheet.createRow(19), styles, "Doanh thu từ khách đang có cặp đôi", couples.revenue(), null);
-        countRow(sheet.createRow(20), styles, "Số hoá đơn của cặp đôi", couples.invoices(), null);
-        countRow(sheet.createRow(21), styles, "Lượt dùng voucher Love Day", couples.loveDayVoucherUses(), null);
-        moneyRow(sheet.createRow(22), styles, "Tiền giảm từ voucher Love Day", couples.loveDayDiscount(), null);
+        header(sheet.createRow(19), styles, "Cặp đôi & Love Day", "Kỳ này");
+        moneyRow(sheet.createRow(20), styles, "Doanh thu từ khách đang có cặp đôi", couples.revenue(), null);
+        countRow(sheet.createRow(21), styles, "Số hoá đơn của cặp đôi", couples.invoices(), null);
+        countRow(sheet.createRow(22), styles, "Lượt dùng voucher Love Day", couples.loveDayVoucherUses(), null);
+        moneyRow(sheet.createRow(23), styles, "Tiền giảm từ voucher Love Day", couples.loveDayDiscount(), null);
         autosize(sheet, 3);
     }
 
