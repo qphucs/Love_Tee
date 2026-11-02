@@ -152,12 +152,13 @@ const Cart = () => {
       const data = await cartApi.getCart();
       setItems(data?.items || []);
       setPriceVersion((version) => version + 1);
-    } catch {
-      // the next visit loads the cart again
+    } catch (err) {
+      toast.warning(`Đã thêm vào giỏ nhưng chưa tải lại được giỏ hàng (${err?.message || 'lỗi kết nối'}). Hãy tải lại trang.`);
     }
     refreshCart();
-  }, [refreshCart]);
+  }, [refreshCart, toast]);
   const cartProductNames = items.map((item) => item.productName).filter(Boolean);
+  const cartProductIds = items.map((item) => item.productId).filter(Boolean);
 
   // Price the ticked lines when the cart is loaded and each time the ticks change (the applied vouchers are kept).
   useEffect(() => {
@@ -352,7 +353,7 @@ const Cart = () => {
           actionText="Khám phá bộ sưu tập"
           actionLink="/products"
         />
-        <CartSuggestions excludeNames={cartProductNames} onAdded={reloadItems} />
+        <CartSuggestions excludeIds={cartProductIds} excludeNames={cartProductNames} onAdded={reloadItems} />
       </div>
     );
   }
@@ -651,7 +652,7 @@ const Cart = () => {
         </div>
       </div>
 
-      <CartSuggestions excludeNames={cartProductNames} onAdded={reloadItems} />
+      <CartSuggestions excludeIds={cartProductIds} excludeNames={cartProductNames} onAdded={reloadItems} />
 
       <CartItemEditModal item={editing} open={Boolean(editing)} onClose={() => setEditing(null)} onSaved={reloadItems} />
 

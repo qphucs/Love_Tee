@@ -11,12 +11,19 @@ const ROW_CLASSES = ['', '', 'hidden md:block', 'hidden xl:block', 'hidden xl:bl
 
 /**
  * "Có thể bạn cũng thích": newest products under the cart, one row, each with "Thêm vào giỏ" (colour and size are
- * picked in a small window). Products already in the cart (excludeNames) and sold-out ones are left out.
+ * picked in a small window). Products already in the cart (excludeIds, excludeNames) and sold-out ones are left out; a
+ * product just added leaves the row at once, before the cart has been read again.
  * onAdded: called after a product was added, so the cart page reloads its lines.
  */
-const CartSuggestions = ({ excludeNames = [], onAdded }) => {
+const CartSuggestions = ({ excludeIds = [], excludeNames = [], onAdded }) => {
   const [products, setProducts] = useState([]);
   const [picking, setPicking] = useState(null);
+  const [added, setAdded] = useState([]); // product ids added from this row
+
+  const markAdded = () => {
+    if (picking) setAdded((current) => [...current, picking.productId]);
+    onAdded?.();
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -28,10 +35,14 @@ const CartSuggestions = ({ excludeNames = [], onAdded }) => {
   }, []);
 
   const excludeKey = excludeNames.join('|');
+  const excludeIdKey = excludeIds.join('|');
+  const addedKey = added.join('|');
   const shown = useMemo(() => {
-    const inCart = new Set(excludeKey ? excludeKey.split('|') : []);
-    return products.filter((product) => Number(product.totalStock) > 0 && !inCart.has(product.productName)).slice(0, COUNT);
-  }, [products, excludeKey]);
+    const namesInCart = new Set(excludeKey ? excludeKey.split('|') : []);
+    const idsOut = new Set([...(excludeIdKey ? excludeIdKey.split('|') : []), ...(addedKey ? addedKey.split('|') : [])].map(String));
+    return products.filter((product) => Number(product.totalStock) > 0
+      && !idsOut.has(String(product.productId)) && !namesInCart.has(product.productName)).slice(0, COUNT);
+  }, [products, excludeKey, excludeIdKey, addedKey]);
 
   if (shown.length === 0 && !picking) return null;
 
@@ -59,7 +70,7 @@ const CartSuggestions = ({ excludeNames = [], onAdded }) => {
         ))}
       </div>
 
-      <QuickAddModal product={picking} open={Boolean(picking)} onClose={() => setPicking(null)} onAdded={onAdded} />
+      <QuickAddModal product={picking} open={Boolean(picking)} onClose={() => setPicking(null)} onAdded={markAdded} />
     </section>
   );
 };
