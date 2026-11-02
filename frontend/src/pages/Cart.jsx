@@ -319,7 +319,7 @@ const Cart = () => {
 
   if (loading) {
     return (
-      <div className="w-full px-4 sm:px-6 lg:px-10 py-16">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
         <Loading text="Đang tải giỏ hàng của bạn..." />
       </div>
     );
@@ -327,7 +327,7 @@ const Cart = () => {
 
   if (error) {
     return (
-      <div className="w-full px-4 sm:px-6 lg:px-10 py-16 text-center">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 text-center">
         <div className="bg-red-50 text-red-600 p-6 rounded-2xl max-w-md mx-auto flex flex-col items-center gap-3">
           <AlertCircle className="w-10 h-10" />
           <p className="font-medium">{error}</p>
@@ -344,7 +344,7 @@ const Cart = () => {
 
   if (!items || items.length === 0) {
     return (
-      <div className="w-full px-4 sm:px-6 lg:px-10 py-16">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
         <EmptyState
           icon={ShoppingBag}
           title="Giỏ hàng của bạn đang trống"
@@ -370,7 +370,7 @@ const Cart = () => {
   const shipProgress = Math.min(100, Math.round((subtotal / freeShipThreshold) * 100));
 
   return (
-    <div className="w-full px-4 sm:px-6 lg:px-10 py-12">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
       <h1 className="text-3xl font-bold text-gray-900 mb-8 text-center">Giỏ hàng của bạn</h1>
 
       {/* Stepper */}

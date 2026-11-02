@@ -194,7 +194,7 @@ const ProductDetail = () => {
 
   if (loadError) {
     return (
-      <div className="w-full px-4 sm:px-6 lg:px-10 py-16">
+      <div className="max-w-7xl mx-auto px-4 py-16">
         {loadError.status === 404 ? (
           <EmptyState
             icon={PackageX}
@@ -228,7 +228,7 @@ const ProductDetail = () => {
   const canBuy = Boolean(selectedVariant) && stock > 0;
 
   return (
-    <div className="w-full px-4 sm:px-6 lg:px-10 py-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <nav className="text-sm text-gray-500 mb-8">
         <Link to="/" className="hover:text-primary-600">Trang chủ</Link>
         <span className="mx-2">/</span>
