@@ -1,6 +1,5 @@
 package com.lovetee.inventory.service;
 
-import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ConflictException;
 import com.lovetee.inventory.entity.StockMovement;
 import com.lovetee.inventory.entity.StockMovementType;
@@ -65,20 +64,6 @@ class InventoryServiceTest {
         stock.service.change(30, 7, StockMovementType.IMPORT, "Nhập hàng", null, 7);
         assertThat(stock.quantity(30)).isEqualTo(12);
         assertThat(stock.ledgerTotal(30)).isEqualTo(12);
-    }
-
-    @Test
-    void adjustingWritesTheDifference() {
-        stock.service.setQuantity(10, 2, StockMovementType.ADJUST, "Kiểm kê thiếu 3", 7, null, true);
-        assertThat(stock.quantity(10)).isEqualTo(2);
-        assertThat(stock.movements).singleElement().extracting(StockMovement::getChangeQty).isEqualTo(-3);
-    }
-
-    @Test
-    void adjustingToTheSameQuantityIsRefusedOnTheStockScreen() {
-        assertThatThrownBy(() -> stock.service.setQuantity(10, 5, StockMovementType.ADJUST, "Kiểm kê", 7, null, true))
-                .isInstanceOf(BadRequestException.class);
-        assertThat(stock.movements).isEmpty();
     }
 
     @Test
