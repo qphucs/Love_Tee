@@ -15,19 +15,20 @@ import CoupleSetup from './loveday/CoupleSetup';
 import PendingCouple from './loveday/PendingCouple';
 import ActiveCouple from './loveday/ActiveCouple';
 import ClaimResultModal from './loveday/ClaimResultModal';
+import PageContainer from '../components/layout/PageContainer';
 
 const Hero = ({ title, subtitle }) => (
   <div className="relative bg-gradient-to-b from-pinky-100 to-lavender-50 pt-14 pb-10 overflow-hidden">
     <div className="absolute top-10 left-10 w-32 h-32 bg-primary-200 rounded-full blur-3xl opacity-30" />
     <div className="absolute top-20 right-20 w-48 h-48 bg-purple-200 rounded-full blur-3xl opacity-30" />
-    <div className="relative max-w-3xl mx-auto px-4 text-center">
+    <PageContainer className="relative text-center">
       <motion.div animate={{ scale: [1, 1.15, 1] }} transition={{ repeat: Infinity, duration: 2 }}
         className="mx-auto w-16 h-16 bg-white rounded-full shadow-lg flex items-center justify-center mb-5">
         <Heart className="w-8 h-8 text-primary-500 fill-primary-500" />
       </motion.div>
       <h1 className="text-3xl sm:text-4xl font-bold text-gray-900">{title}</h1>
-      <p className="mt-3 text-gray-600">{subtitle}</p>
-    </div>
+      <p className="mt-3 text-gray-600 max-w-3xl mx-auto">{subtitle}</p>
+    </PageContainer>
   </div>
 );
 
@@ -127,8 +128,8 @@ const LoveDay = () => {
       <div className="bg-lavender-50 min-h-screen pb-16">
         <Hero title="Love Day - Đếm ngày yêu, nhận quà cột mốc"
           subtitle="Tạo hồ sơ cặp đôi cùng người ấy, LoveTee đếm từng ngày bên nhau và tặng voucher, điểm thưởng ở mỗi cột mốc." />
-        <div className="max-w-4xl mx-auto px-4 space-y-6">
-          {error ? <ErrorState title="Không tải được cột mốc" message={error.message} onRetry={load} /> : <MilestoneList milestones={milestones} />}
+        <PageContainer className="space-y-6">
+          {error ? <ErrorState title="Không tải được cột mốc" message={error.message} onRetry={load} /> : <MilestoneList milestones={milestones} columns="sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" />}
           <div className="text-center">
             {isAuthenticated ? (
               <p className="text-sm text-gray-500">Love Day dành cho tài khoản khách hàng.</p>
@@ -138,7 +139,7 @@ const LoveDay = () => {
               </Link>
             )}
           </div>
-        </div>
+        </PageContainer>
       </div>
     );
   }
@@ -149,7 +150,7 @@ const LoveDay = () => {
       {status !== 'active' && (
         <Hero title="Love Day" subtitle="Mời người ấy ghép đôi để bắt đầu đếm ngày yêu và nhận quà ở mỗi cột mốc." />
       )}
-      <div className={`max-w-4xl mx-auto px-4 space-y-6 ${status === 'active' ? 'pt-10' : ''}`}>
+      <PageContainer className={`space-y-6 ${status === 'active' ? 'pt-10' : ''}`}>
         {error ? (
           <ErrorState title="Không tải được Love Day" message={error.message} onRetry={load} />
         ) : status === 'active' ? (
@@ -158,26 +159,28 @@ const LoveDay = () => {
             onLeave={leave} />
         ) : status === 'pending' ? (
           <>
-            <PendingCouple couple={couple} busy={busy}
-              onCancel={() => cancelInvitation(couple.coupleId)} onResend={resend(couple.coupleId)} />
-            <MilestoneList milestones={milestones} />
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
+              <PendingCouple couple={couple} busy={busy}
+                onCancel={() => cancelInvitation(couple.coupleId)} onResend={resend(couple.coupleId)} />
+              <MilestoneList milestones={milestones} columns="sm:grid-cols-2" />
+            </div>
           </>
         ) : (
-          <>
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
             <CoupleSetup invitations={invitations} busy={busy} myLoveId={myId.loveId} loveIdChangesLeft={myId.changesLeft}
               onLoveIdChanged={(loveId, changesLeft) => { setMyId({ loveId, changesLeft }); refreshUser().catch(() => {}); }}
               onCreate={invite}
               onAccept={accept}
               onDecline={decline} />
-            <MilestoneList milestones={milestones} />
-          </>
+            <MilestoneList milestones={milestones} columns="sm:grid-cols-2" />
+          </div>
         )}
         {status === 'active' && (
           <p className="text-center text-sm text-gray-500">
             <Gift className="inline w-4 h-4 text-primary-500" /> Voucher nhận được nằm trong <Link to="/me/vouchers" className="text-primary-600 font-medium hover:underline">Ví voucher</Link>, dùng chung cho cả hai.
           </p>
         )}
-      </div>
+      </PageContainer>
 
       <ClaimResultModal result={claimResult} onClose={() => setClaimResult(null)} />
 

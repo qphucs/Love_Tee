@@ -140,7 +140,7 @@ const OrdersPage = () => {
                   action={list.keyword ? <Button variant="outline" onClick={list.search.onClear}>Xoá tìm kiếm</Button>
                     : <Link to="/products"><Button>Khám phá áo đôi</Button></Link>} />
               ) : (
-                <ul className="space-y-4">
+                <ul className="grid grid-cols-1 2xl:grid-cols-2 gap-4 items-start">
                   {result.page.items.map((order, index) => (
                     <OrderCard key={order.invoiceId} order={order} index={index} onCancel={cancel} onReorder={reorder} />
                   ))}

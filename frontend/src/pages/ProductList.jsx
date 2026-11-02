@@ -10,6 +10,7 @@ import EmptyState from '../components/shared/EmptyState';
 import Pagination from '../components/shared/Pagination';
 import { getCategories, getProducts, PRODUCT_SORTS } from '../services/productApi';
 import { toCategoryTree } from '../utils/categoryTree';
+import PageContainer from '../components/layout/PageContainer';
 
 /** Products per page of the grid (?perPage=24); multiples of the 2 / 3 / 4 columns. */
 const PAGE_SIZES = [12, 24, 48];
@@ -127,13 +128,13 @@ const ProductList = () => {
   const totalPages = result?.totalPages || 0;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <PageContainer className="py-8">
       <nav className="text-sm text-gray-500 mb-8">
         Trang chủ <span className="mx-2">/</span> <span className="text-gray-900 font-medium">Bộ sưu tập</span>
       </nav>
 
       <div className="flex flex-col lg:flex-row gap-8">
-        <aside className="w-full lg:w-64 flex-shrink-0">
+        <aside className="w-full lg:w-72 flex-shrink-0">
           <div className="bg-white p-6 rounded-2xl shadow-soft border border-gray-100">
             <div className="flex items-center justify-between mb-6 pb-4 border-b border-gray-100">
               <span className="flex items-center gap-2 font-bold text-gray-900">
@@ -294,7 +295,7 @@ const ProductList = () => {
               actionLink="/products"
             />
           ) : (
-            <div className={`grid gap-6 ${view === 'grid' ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2'}`}>
+            <div className={`grid gap-6 ${view === 'grid' ? 'grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 min-[1800px]:grid-cols-6' : 'grid-cols-1 xl:grid-cols-2'}`}>
               {items.map((product) => (
                 <ProductCard key={product.productId} product={product} />
               ))}
@@ -309,7 +310,7 @@ const ProductList = () => {
           )}
         </div>
       </div>
-    </div>
+    </PageContainer>
   );
 };
 

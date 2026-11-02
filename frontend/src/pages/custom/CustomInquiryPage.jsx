@@ -12,6 +12,7 @@ import { assetUrl, CHECK_FIELDS_MESSAGE } from '../../services/apiClient';
 import { customInquiryApi, buildInquiryForm } from '../../services/customInquiryApi';
 import { getProductById } from '../../services/productApi';
 import { loginPathFor } from '../../routes/routePaths';
+import PageContainer from '../../components/layout/PageContainer';
 import {
   COLOR_OPTIONS, DEFAULT_HOTLINE, PRICE_GUIDE, QUANTITY_OPTIONS, SIZE_OPTIONS, STEPS, STYLE_OPTIONS,
   formatFileSize, formatPhone, isValidPhone, normalizePhone, sizesText, telLink, zaloLink,
@@ -241,7 +242,7 @@ const CustomInquiryPage = () => {
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+    <PageContainer className="py-8 sm:py-10">
       {/* ------------------------------------------------------------ intro */}
       <header className="mb-8">
         <p className="text-xs font-bold uppercase tracking-widest text-primary-600 mb-2">Áo custom LoveTee</p>
@@ -277,11 +278,11 @@ const CustomInquiryPage = () => {
             <h2 className="text-xl font-extrabold text-ink">Mẫu khách đã làm</h2>
             <p className="text-xs text-warm-500 hidden sm:block">Chưa có ý tưởng? Chọn một mẫu để shop làm tương tự.</p>
           </div>
-          <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2 -mx-4 px-4 snap-x">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8 gap-3">
             {samples.map((item) => {
               const chosen = sample?.sampleId === item.sampleId;
               return (
-                <div key={item.sampleId} className={`snap-start shrink-0 w-44 sm:w-52 bg-white rounded-[18px] shadow-soft overflow-hidden ${chosen ? 'ring-2 ring-primary-600' : ''}`}>
+                <div key={item.sampleId} className={`min-w-0 bg-white rounded-[18px] shadow-soft overflow-hidden ${chosen ? 'ring-2 ring-primary-600' : ''}`}>
                   <img src={assetUrl(item.imageUrl)} alt={item.title} loading="lazy" className="w-full aspect-square object-cover" />
                   <div className="p-3">
                     <p className="text-sm font-semibold text-ink line-clamp-2 min-h-10">{item.title}</p>
@@ -308,9 +309,9 @@ const CustomInquiryPage = () => {
             <p className="text-sm text-warm-500 mt-4">Hoặc gọi ngay <a href={telLink(hotline)} className="font-bold text-primary-600">{formatPhone(hotline)}</a></p>
           </div>
         ) : (
-          <form onSubmit={submit} noValidate className="space-y-4 pb-24 lg:pb-0">
+          <form onSubmit={submit} noValidate className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start pb-24 lg:pb-0">
             {submitError && (
-              <div role="alert" className="rounded-[14px] bg-danger-50 text-danger-700 text-sm p-4">{submitError}</div>
+              <div role="alert" className="lg:col-span-2 rounded-[14px] bg-danger-50 text-danger-700 text-sm p-4">{submitError}</div>
             )}
 
             <Section number={1} title="Ảnh tham khảo" hint={`Tối đa ${maxImages} ảnh · JPG, PNG, WEBP, HEIC · mỗi ảnh đến ${maxImageMb}MB · không bắt buộc`}>
@@ -453,8 +454,8 @@ const CustomInquiryPage = () => {
             </Section>
 
             {/* always visible at the bottom of the phone screen; in place on a large screen */}
-            <div className="fixed lg:static inset-x-0 bottom-0 z-40 bg-white/95 lg:bg-transparent backdrop-blur lg:backdrop-blur-none border-t border-warm-200 lg:border-0 p-3 lg:p-0">
-              <div className="max-w-6xl mx-auto flex items-center gap-3">
+            <div className="lg:col-span-2 fixed lg:static inset-x-0 bottom-0 z-40 bg-white/95 lg:bg-transparent backdrop-blur lg:backdrop-blur-none border-t border-warm-200 lg:border-0 p-3 lg:p-0">
+              <div className="flex items-center gap-3">
                 <a href={zaloLink(hotline)} target="_blank" rel="noreferrer" aria-label="Nhắn Zalo cho shop"
                   className="lg:hidden w-12 h-12 shrink-0 rounded-[14px] bg-warm-100 flex items-center justify-center text-ink">
                   <MessageCircle className="w-5 h-5" />
@@ -481,7 +482,7 @@ const CustomInquiryPage = () => {
           </a>
         </div>
       </div>
-    </div>
+    </PageContainer>
   );
 };
 
