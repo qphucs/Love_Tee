@@ -31,7 +31,8 @@ const HERO_SLIDES = [
     ctaSecondaryLink: '/products?allowCustomization=true',
     badgeText: 'Đánh giá 5 sao từ +5,000 cặp đôi',
     badgeValue: 'Best Seller 2024',
-    image: 'https://images.unsplash.com/photo-1517423568366-8b83523034fd?q=80&w=1200&auto=format&fit=crop',
+    image: '/hero/couple-tee.jpg',
+    imageAlt: 'Áo thun đôi LoveTee màu trắng và đen thêu trái tim Love',
     gradient: 'from-rose-500/10 via-pinky-100/30 to-warm-50',
   },
   {
@@ -46,7 +47,8 @@ const HERO_SLIDES = [
     ctaSecondaryLink: '/products',
     badgeText: 'Thiết kế theo yêu cầu',
     badgeValue: 'In & giao trong 48h',
-    image: 'https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?q=80&w=1200&auto=format&fit=crop',
+    image: '/hero/couple-cap.jpg',
+    imageAlt: 'Nón đôi LoveTee màu trắng và đen thêu trái tim Love',
     gradient: 'from-pinky-500/10 via-rose-100/30 to-warm-50',
   },
   {
@@ -61,7 +63,8 @@ const HERO_SLIDES = [
     ctaSecondaryLink: '/me/vouchers',
     badgeText: 'Ưu đãi độc quyền cặp đôi',
     badgeValue: 'Voucher tới 500K',
-    image: 'https://images.unsplash.com/photo-1529333166437-7750a6dd5a70?q=80&w=1200&auto=format&fit=crop',
+    image: '/hero/couple-hoodie.jpg',
+    imageAlt: 'Áo hoodie đôi LoveTee màu trắng và đen thêu trái tim Love',
     gradient: 'from-lavender-500/10 via-rose-100/30 to-warm-50',
   },
 ];
@@ -221,9 +224,9 @@ const Home = () => {
                       <Link to={slide.ctaSecondaryLink} className="btn-secondary !rounded-full !px-6 !py-3 text-sm">{slide.ctaSecondary}</Link>
                     </div>
                   </div>
-                  <div className="lg:w-1/2 h-64 sm:h-80 lg:h-auto relative">
-                    <img src={slide.image} alt={slide.title}
-                      className="absolute inset-0 w-full h-full object-cover lg:[mask-image:linear-gradient(to_right,transparent,black_28%)]" />
+                  {/* the whole product on white (the photos have a white background), fading into the banner on the left */}
+                  <div className="lg:w-1/2 h-64 sm:h-80 lg:h-auto relative bg-white lg:[mask-image:linear-gradient(to_right,transparent,black_28%)]">
+                    <img src={slide.image} alt={slide.imageAlt} className="absolute inset-0 w-full h-full object-contain" />
                   </div>
                 </motion.div>
               );
