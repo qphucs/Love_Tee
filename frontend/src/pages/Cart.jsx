@@ -157,8 +157,6 @@ const Cart = () => {
     }
     refreshCart();
   }, [refreshCart, toast]);
-  const cartProductNames = items.map((item) => item.productName).filter(Boolean);
-  const cartProductIds = items.map((item) => item.productId).filter(Boolean);
 
   // Price the ticked lines when the cart is loaded and each time the ticks change (the applied vouchers are kept).
   useEffect(() => {
@@ -353,7 +351,7 @@ const Cart = () => {
           actionText="Khám phá bộ sưu tập"
           actionLink="/products"
         />
-        <CartSuggestions excludeIds={cartProductIds} excludeNames={cartProductNames} onAdded={reloadItems} />
+        <CartSuggestions onAdded={reloadItems} />
       </div>
     );
   }
@@ -652,7 +650,7 @@ const Cart = () => {
         </div>
       </div>
 
-      <CartSuggestions excludeIds={cartProductIds} excludeNames={cartProductNames} onAdded={reloadItems} />
+      <CartSuggestions onAdded={reloadItems} />
 
       <CartItemEditModal item={editing} open={Boolean(editing)} onClose={() => setEditing(null)} onSaved={reloadItems} />
 

@@ -11,38 +11,26 @@ const ROW_CLASSES = ['', '', 'hidden md:block', 'hidden xl:block', 'hidden xl:bl
 
 /**
  * "Có thể bạn cũng thích": newest products under the cart, one row, each with "Thêm vào giỏ" (colour and size are
- * picked in a small window). Products already in the cart (excludeIds, excludeNames) and sold-out ones are left out; a
- * product just added leaves the row at once, before the cart has been read again.
+ * picked in a small window). Only sold-out products are left out: one already in the cart stays in the row (the customer may
+ * want another colour or size of it).
  * onAdded: called after a product was added, so the cart page reloads its lines.
  */
-const CartSuggestions = ({ excludeIds = [], excludeNames = [], onAdded }) => {
-  const [products, setProducts] = useState([]);
-  const [picking, setPicking] = useState(null);
-  const [added, setAdded] = useState([]); // product ids added from this row
+// kept between the two layouts of the cart page (empty / with lines), so the row does not blink when a product is added
+let cachedProducts = [];
 
-  const markAdded = () => {
-    if (picking) setAdded((current) => [...current, picking.productId]);
-    onAdded?.();
-  };
+const CartSuggestions = ({ onAdded }) => {
+  const [products, setProducts] = useState(cachedProducts);
+  const [picking, setPicking] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
-    // more than shown: the ones already in the cart are filtered out on the client
     getProducts({ size: 20, sort: 'createdAt,desc' })
-      .then((data) => { if (!cancelled) setProducts(data?.items || []); })
+      .then((data) => { if (!cancelled) { cachedProducts = data?.items || []; setProducts(cachedProducts); } })
       .catch(() => { if (!cancelled) setProducts([]); });
     return () => { cancelled = true; };
   }, []);
 
-  const excludeKey = excludeNames.join('|');
-  const excludeIdKey = excludeIds.join('|');
-  const addedKey = added.join('|');
-  const shown = useMemo(() => {
-    const namesInCart = new Set(excludeKey ? excludeKey.split('|') : []);
-    const idsOut = new Set([...(excludeIdKey ? excludeIdKey.split('|') : []), ...(addedKey ? addedKey.split('|') : [])].map(String));
-    return products.filter((product) => Number(product.totalStock) > 0
-      && !idsOut.has(String(product.productId)) && !namesInCart.has(product.productName)).slice(0, COUNT);
-  }, [products, excludeKey, excludeIdKey, addedKey]);
+  const shown = useMemo(() => products.filter((product) => Number(product.totalStock) > 0).slice(0, COUNT), [products]);
 
   if (shown.length === 0 && !picking) return null;
 
@@ -70,7 +58,7 @@ const CartSuggestions = ({ excludeIds = [], excludeNames = [], onAdded }) => {
         ))}
       </div>
 
-      <QuickAddModal product={picking} open={Boolean(picking)} onClose={() => setPicking(null)} onAdded={markAdded} />
+      <QuickAddModal product={picking} open={Boolean(picking)} onClose={() => setPicking(null)} onAdded={onAdded} />
     </section>
   );
 };
