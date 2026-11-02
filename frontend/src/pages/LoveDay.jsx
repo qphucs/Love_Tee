@@ -127,7 +127,7 @@ const LoveDay = () => {
       <div className="bg-lavender-50 min-h-screen pb-16">
         <Hero title="Love Day - Đếm ngày yêu, nhận quà cột mốc"
           subtitle="Tạo hồ sơ cặp đôi cùng người ấy, LoveTee đếm từng ngày bên nhau và tặng voucher, điểm thưởng ở mỗi cột mốc." />
-        <div className="max-w-4xl mx-auto px-4 space-y-6">
+        <div className="w-full px-4 sm:px-6 lg:px-10 space-y-6">
           {error ? <ErrorState title="Không tải được cột mốc" message={error.message} onRetry={load} /> : <MilestoneList milestones={milestones} />}
           <div className="text-center">
             {isAuthenticated ? (
@@ -149,7 +149,7 @@ const LoveDay = () => {
       {status !== 'active' && (
         <Hero title="Love Day" subtitle="Mời người ấy ghép đôi để bắt đầu đếm ngày yêu và nhận quà ở mỗi cột mốc." />
       )}
-      <div className={`max-w-4xl mx-auto px-4 space-y-6 ${status === 'active' ? 'pt-10' : ''}`}>
+      <div className={`w-full px-4 sm:px-6 lg:px-10 space-y-6 ${status === 'active' ? 'pt-10' : ''}`}>
         {error ? (
           <ErrorState title="Không tải được Love Day" message={error.message} onRetry={load} />
         ) : status === 'active' ? (

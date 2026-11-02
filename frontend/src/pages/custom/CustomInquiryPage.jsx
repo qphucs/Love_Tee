@@ -241,7 +241,7 @@ const CustomInquiryPage = () => {
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+    <div className="w-full px-4 sm:px-6 lg:px-10 py-8 sm:py-10">
       {/* ------------------------------------------------------------ intro */}
       <header className="mb-8">
         <p className="text-xs font-bold uppercase tracking-widest text-primary-600 mb-2">Áo custom LoveTee</p>
@@ -454,7 +454,7 @@ const CustomInquiryPage = () => {
 
             {/* always visible at the bottom of the phone screen; in place on a large screen */}
             <div className="fixed lg:static inset-x-0 bottom-0 z-40 bg-white/95 lg:bg-transparent backdrop-blur lg:backdrop-blur-none border-t border-warm-200 lg:border-0 p-3 lg:p-0">
-              <div className="max-w-6xl mx-auto flex items-center gap-3">
+              <div className="w-full flex items-center gap-3">
                 <a href={zaloLink(hotline)} target="_blank" rel="noreferrer" aria-label="Nhắn Zalo cho shop"
                   className="lg:hidden w-12 h-12 shrink-0 rounded-[14px] bg-warm-100 flex items-center justify-center text-ink">
                   <MessageCircle className="w-5 h-5" />

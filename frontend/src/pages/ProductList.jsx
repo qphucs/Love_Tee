@@ -127,7 +127,7 @@ const ProductList = () => {
   const totalPages = result?.totalPages || 0;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div className="w-full px-4 sm:px-6 lg:px-10 py-8">
       <nav className="text-sm text-gray-500 mb-8">
         Trang chủ <span className="mx-2">/</span> <span className="text-gray-900 font-medium">Bộ sưu tập</span>
       </nav>
