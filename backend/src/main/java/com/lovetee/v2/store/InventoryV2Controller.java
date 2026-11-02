@@ -69,7 +69,7 @@ public class InventoryV2Controller {
     /** One SKU (stock 0 when it was never stocked). */
     @Operation(summary = "Tồn của một SKU",
             description = "v1: GET /staff/inventory/sku/{id}")
-    @GetMapping("/{variantId}")
+    @GetMapping("/{variantId:\\d+}")
     public StockRow sku(@PathVariable Integer variantId) {
         return stockQueryService.row(securityUtils.getCurrentUser(), variantId);
     }
