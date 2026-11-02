@@ -33,7 +33,7 @@ public class Invoice {
     @Column(name = "seller_staff_id")
     private Integer sellerStaffId;
 
-    /** POS: pos_shifts.shift_id of the shift the sale belongs to. */
+    /** POS: pos_shifts.shift_id, only on counter sales made while cash-desk shifts existed (new sales: NULL). */
     @Column(name = "shift_id")
     private Integer shiftId;
 

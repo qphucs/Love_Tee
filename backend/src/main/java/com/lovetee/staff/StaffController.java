@@ -3,7 +3,6 @@ package com.lovetee.staff;
 import com.lovetee.common.response.ApiResponse;
 import com.lovetee.common.response.PageResponse;
 import com.lovetee.staff.dto.StaffDtos.ResetPasswordRequest;
-import com.lovetee.staff.dto.StaffDtos.ShiftRow;
 import com.lovetee.staff.dto.StaffDtos.StaffDetail;
 import com.lovetee.staff.dto.*;
 import jakarta.validation.Valid;
@@ -61,21 +60,12 @@ public class StaffController {
         return ApiResponse.success(staffService.getStaffPage(keyword, status, position, pageable));
     }
 
-    /** Information, POS sales and the open shift. */
+    /** Information and POS sales. */
     @Operation(summary = "Chi tiết nhân viên",
-            description = "Thông tin, doanh số tại quầy (tổng + tháng này) và ca đang mở.")
+            description = "Thông tin và doanh số tại quầy (tổng + tháng này).")
     @GetMapping("/{id}")
     public ApiResponse<StaffDetail> getStaffById(@PathVariable("id") Integer id) {
         return ApiResponse.success(staffService.getStaffDetail(id));
-    }
-
-    @Operation(summary = "Ca làm của nhân viên",
-            description = "Giờ mở / đóng, tiền mặt dự kiến / thực tế / chênh lệch, số hoá đơn, doanh thu. Phân trang.")
-    @GetMapping("/{id}/shifts")
-    public ApiResponse<PageResponse<ShiftRow>> getShifts(@PathVariable("id") Integer id,
-                                                         @RequestParam(defaultValue = "0") int page,
-                                                         @RequestParam(defaultValue = "10") int size) {
-        return ApiResponse.success(staffService.getShifts(id, page, size));
     }
 
     @Operation(summary = "Đặt lại mật khẩu nhân viên",
@@ -115,7 +105,7 @@ public class StaffController {
     }
 
     @Operation(summary = "Nghỉ việc / làm lại",
-            description = "isActive = false khoá tài khoản (không đăng nhập, không mở ca). 409 khi đang có ca mở hoặc admin tự khoá chính mình; làm lại cần cửa hàng đang hoạt động.")
+            description = "isActive = false khoá tài khoản (không đăng nhập, không bán tại quầy). 409 khi admin tự khoá chính mình; làm lại cần cửa hàng đang hoạt động.")
     @PutMapping("/{id}/status")
     public ApiResponse<StaffResponse> updateStaffStatusPut(
             @PathVariable("id") Integer id,

@@ -6,7 +6,7 @@ Database: SQL Server, `CouplesClothingDB_Reviewed`.
 
 | Situation | Run |
 |---|---|
-| **New installation** (empty server) | `database/LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql` only. It already contains every change below (structure v20). |
+| **New installation** (empty server) | `database/LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql` only. It already contains every change below (structure v21). |
 | **Existing database** created with an older version of the schema | The migrations below, in order, that have not been applied yet. |
 
 Every migration is **idempotent**: running it again on a database that already has the change does nothing harmful.
@@ -35,6 +35,7 @@ Always **back up the database** before running a migration on real data.
 | `018_product_name_unique.sql` | Unique product names. `dbo.fn_product_name_key` (no spaces around, single spaces inside, lower case), `products.product_name_key` (computed PERSISTED) and `UX_products_name_key`; discontinued products count. `product_variants.barcode` stays but is no longer used. Stops without adding the column when two products already share a name (the message lists them) or when the database is not v17. |
 | `019_stock_declared_and_color_images.sql` | `stock_documents.declared_quantity` ("Tổng số lượng nhập" of a receipt; the backend requires its lines to add up to it) and `product_images.color_id` (NULL = main image, otherwise one colour; foreign key to `product_colors`, `IX_product_images_product_color`). Stops without changing anything when the database is not v18. |
 | `020_buy_as_pair.sql` | Buy a product as a pair. `products.allow_pair`, `products.pair_price` (NULL = 2 x `price_base`, `CK_products_pair_price`), `cart_items.pair_group_id` (`IX_cart_items_pair_group`) and `invoice_details.pair_group_id`. The former set tables and `bundle_id` columns are not touched, nothing uses them any more. Stops without changing anything when the database is not v19. |
+| `021_pos_without_shifts.sql` | Selling at the counter without cash-desk shifts: `pos_returns.shift_id` becomes NULL-able (`IX_pos_returns_shift` and `FK_pos_returns_shift` dropped and created again). New counter invoices and returns have no shift; `pos_shifts` and the shift of older invoices and returns are kept. `card_pos` stays in `CK_payment_transactions_method` for older invoices (the backend refuses it for new ones). Stops without changing anything when the database is not v20. |
 | `005_admin_crud.sql` | Admin CRUD, soft delete only. Generated codes as PERSISTED computed columns: `categories.category_code` (DM0001), `products.product_code` (SP000001), `stock_documents.document_code` (PN / PK / PH + 6 digits); `categories.image_url` / `created_at` / `updated_at`; `stores.created_at` / `updated_at` and `UX_stores_active_warehouse` (at most one active warehouse); table `stock_documents` (stock receipts, stocktakes, disposals) and `stock_movements.document_id`; stock movement types `dispose` and `discontinue`; `milestones.milestone_code` (CM001). |
 
 ### Notes on 002

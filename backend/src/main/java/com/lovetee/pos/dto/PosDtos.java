@@ -5,46 +5,13 @@ import jakarta.validation.constraints.*;
 import lombok.Data;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 /** Requests and responses of the counter (/api/v1/pos/**). */
 public final class PosDtos {
 
     private PosDtos() {
-    }
-
-    // ---------------------------------------------------------------- shifts
-
-    @Data
-    public static class OpenShiftRequest {
-        @NotNull(message = "Vui lòng nhập tiền mặt đầu ca")
-        @DecimalMin(value = "0", message = "Tiền mặt đầu ca không được âm")
-        @DecimalMax(value = "1000000000", message = "Tiền mặt đầu ca quá lớn")
-        private BigDecimal initialCash;
-    }
-
-    @Data
-    public static class CloseShiftRequest {
-        @NotNull(message = "Vui lòng nhập tiền mặt thực tế")
-        @DecimalMin(value = "0", message = "Tiền mặt thực tế không được âm")
-        @DecimalMax(value = "1000000000", message = "Tiền mặt thực tế quá lớn")
-        private BigDecimal actualCash;
-
-        @Size(max = 1000, message = "Ghi chú tối đa 1000 ký tự")
-        private String note;
-    }
-
-    /**
-     * expectedCash = initialCash + cash taken - cash given back for returns in the shift (up to now while open). difference = actual - expected
-     * (closed shifts). payments: successful amounts per method (cash, bank_transfer, card_pos).
-     */
-    public record ShiftView(Integer shiftId, Integer staffId, String staffName,
-                            LocalDateTime openedAt, LocalDateTime closedAt, BigDecimal initialCash, BigDecimal cashSales, BigDecimal cashRefunds,
-                            BigDecimal expectedCash, BigDecimal actualCash, BigDecimal difference, long invoiceCount,
-                            BigDecimal totalSales, Map<String, BigDecimal> payments, String note, boolean open) {
     }
 
     // ---------------------------------------------------------------- catalogue
@@ -73,7 +40,7 @@ public final class PosDtos {
 
     @Data
     public static class PaymentLine {
-        /** cash | bank_transfer | card_pos */
+        /** cash | bank_transfer (card_pos is refused for new invoices) */
         @NotBlank(message = "Vui lòng chọn phương thức thanh toán")
         private String method;
 

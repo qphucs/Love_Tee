@@ -5,9 +5,8 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 
-/** Staff detail, POS shifts and password reset (admin staff management). */
+/** Staff detail and password reset (admin staff management). */
 public final class StaffDtos {
 
     private StaffDtos() {
@@ -17,17 +16,7 @@ public final class StaffDtos {
     public record StaffSales(long invoiceCount, BigDecimal revenue, long monthInvoiceCount, BigDecimal monthRevenue) {
     }
 
-    /** The shift still open, if any (the staff member cannot leave while it is open). */
-    public record OpenShift(Integer shiftId, LocalDateTime openedAt) {
-    }
-
-    public record StaffDetail(StaffResponse staff, StaffSales sales, OpenShift openShift) {
-    }
-
-    /** One POS shift: cash counted at closing vs expected, and what was sold during the shift. */
-    public record ShiftRow(Integer shiftId, LocalDateTime openedAt, LocalDateTime closedAt,
-                           BigDecimal initialCash, BigDecimal expectedCash, BigDecimal actualCash, BigDecimal difference,
-                           long invoiceCount, BigDecimal revenue) {
+    public record StaffDetail(StaffResponse staff, StaffSales sales) {
     }
 
     /** The admin sets a new password for the staff member (told to them in person). */

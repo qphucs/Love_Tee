@@ -19,9 +19,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
 import java.net.URI;
-import java.time.LocalDate;
-import com.lovetee.v2.common.V2Page;
-import com.lovetee.v2.common.V2Paging;
 import java.util.List;
 import com.lovetee.common.apidoc.ApiDocGroups;
 import io.swagger.v3.oas.annotations.Operation;
@@ -43,34 +40,6 @@ public class PosV2Controller {
     private final java.util.Optional<PosTransferSimulator> simulator;
     private final SecurityUtils securityUtils;
 
-    /** The open shift of the signed-in seller; 204 when there is none. */
-    @Operation(summary = "Ca đang mở của tôi",
-            description = "204 khi chưa mở ca (v1 trả data = null). v1: GET /pos/shifts/current",
-            responses = {@ApiResponse(responseCode = "200", description = "Thành công"), @ApiResponse(responseCode = "204", description = "Không có nội dung")})
-    @GetMapping("/shifts/current")
-    public ResponseEntity<ShiftView> currentShift() {
-        ShiftView shift = posService.currentShift(securityUtils.getCurrentUser());
-        return shift == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(shift);
-    }
-
-    /** Opens a shift with the cash in the drawer: 201 (409 when one is already open). */
-    @Operation(summary = "Mở ca",
-            description = "201. { initialCash }; đang có ca mở → 409. v1: POST /pos/shifts/open",
-            responses = {@ApiResponse(responseCode = "201", description = "Đã tạo (header Location trỏ tới tài nguyên mới)")})
-    @PostMapping("/shifts")
-    public ResponseEntity<ShiftView> openShift(@Valid @RequestBody OpenShiftRequest request) {
-        ShiftView shift = posService.openShift(securityUtils.getCurrentUser(), request);
-        return ResponseEntity.created(URI.create(ApiVersion.V2 + "/pos/shifts/current")).body(shift);
-    }
-
-    /** Counted cash and note; the expected cash and the difference are computed by the server. */
-    @Operation(summary = "Đóng ca",
-            description = "Hành động: { actualCash, note }; trả tiền dự kiến và chênh lệch. v1: PUT /pos/shifts/{id}/close")
-    @PostMapping("/shifts/{shiftId}/actions/close")
-    public ShiftView closeShift(@PathVariable Integer shiftId, @Valid @RequestBody CloseShiftRequest request) {
-        return posService.closeShift(securityUtils.getCurrentUser(), shiftId, request);
-    }
-
     /** Đổi / trả: the counter invoice of the code (typed or scanned from the receipt) and what can still come back. */
     @Operation(summary = "Hoá đơn để đổi / trả",
             description = "Theo mã hoá đơn: từng dòng đã bán, đã trả, còn trả được, giá trị 1 cái (đã trừ phần giảm giá); "
@@ -84,25 +53,11 @@ public class PosV2Controller {
     @Operation(summary = "Lập phiếu đổi / trả",
             description = "201. { invoiceId, lines: [{ invoiceDetailId, quantity }], reason, refundMethod (cash | bank_transfer), "
                     + "exchangeItems?: [{ variantId, quantity }], payments?: phần khách trả thêm khi đổi sang hàng đắt hơn }. "
-                    + "Hàng trả cộng lại tồn; tiền mặt hoàn trừ vào két của ca đang mở.",
+                    + "Hàng trả cộng lại tồn.",
             responses = {@ApiResponse(responseCode = "201", description = "Đã tạo")})
     @PostMapping("/returns")
     public ResponseEntity<PosReturnDtos.ReturnResult> createReturn(@Valid @RequestBody PosReturnDtos.ReturnRequest request) {
         return ResponseEntity.status(201).body(posReturnService.createReturn(securityUtils.getCurrentUser(), request));
-    }
-
-    /** "Lịch sử ca": the admin sees every seller (staffId filters one), a seller only their own shifts. */
-    @Operation(summary = "Lịch sử ca",
-            description = "Ca mở trong from..to (yyyy-MM-dd), mới nhất trước; tiền đầu ca, tiền mặt thu, phải có, đếm được, lệch, ghi chú. "
-                    + "Admin xem mọi thu ngân (staffId lọc một người), nhân viên chỉ xem ca của mình.")
-    @GetMapping("/shifts")
-    public V2Page<ShiftView> shiftHistory(@RequestParam(required = false) Integer staffId,
-                                          @RequestParam(required = false) LocalDate from,
-                                          @RequestParam(required = false) LocalDate to,
-                                          @RequestParam(defaultValue = "0") int page,
-                                          @RequestParam(defaultValue = "10") int size) {
-        V2Paging paging = V2Paging.of(page, size);
-        return V2Page.of(posService.shiftHistory(securityUtils.getCurrentUser(), staffId, from, to, paging.page(), paging.size()));
     }
 
     /** keyword: product name or SKU; products for sale with their stock and the quantity held for online orders. */
@@ -190,7 +145,7 @@ public class PosV2Controller {
 
     /** Pays the counter cart: 201 with the invoice detail (receipt), stock taken in the same transaction. */
     @Operation(summary = "Lập hoá đơn tại quầy",
-            description = "201 + Location /api/v2/staff/invoices/{id}; trả chi tiết để in bill. v1: POST /pos/invoices",
+            description = "201 + Location /api/v2/staff/invoices/{id}; trả chi tiết để in bill. Không cần mở ca. payments[].method: cash | bank_transfer (card_pos → 400). v1: POST /pos/invoices",
             responses = {@ApiResponse(responseCode = "201", description = "Đã tạo (header Location trỏ tới tài nguyên mới)")})
     @PostMapping("/invoices")
     public ResponseEntity<AdminInvoiceDetailResponse> checkout(@Valid @RequestBody OrderRequest request) {

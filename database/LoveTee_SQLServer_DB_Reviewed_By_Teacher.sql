@@ -110,6 +110,11 @@
 --   invoice_details.pair_group_id. product_bundles, bundle_items and bundle_id are no longer used.
 --   Upgrade a v19 database with database/migrations/020_buy_as_pair.sql.
 --
+-- v21 (selling without cash-desk shifts): pos_returns.shift_id is NULL-able like invoices.shift_id; new counter invoices
+--   and returns have no shift. pos_shifts and its rows stay (older invoices keep their shift). card_pos stays allowed
+--   in the database for older invoices; the backend refuses it for new ones.
+--   Upgrade a v20 database with database/migrations/021_pos_without_shifts.sql.
+--
 -- Note:
 --   This script creates a review database to avoid overwriting old work.
 --   After final approval, you can rename CouplesClothingDB_Reviewed
@@ -1401,13 +1406,13 @@ CREATE TABLE couple_greetings (
 );
 CREATE INDEX IX_couple_greetings_couple ON couple_greetings(couple_id, moment_days);
 
--- v15: returns and exchanges at the counter (within 7 days of a counter sale, in the seller's shift). returned_value =
+-- v15: returns and exchanges at the counter (within 7 days of a counter sale; v21: shift_id NULL, no shift any more). returned_value =
 -- value of the goods given back; refund_amount = money given back (cash / bank transfer) after an exchange took its part.
 CREATE TABLE pos_returns (
     return_id INT IDENTITY(1,1) CONSTRAINT PK_pos_returns PRIMARY KEY,
     return_code AS ('TH' + RIGHT('000000' + CAST(return_id AS VARCHAR(10)), 6)) PERSISTED,
     invoice_id INT NOT NULL,
-    shift_id INT NOT NULL,
+    shift_id INT NULL,
     staff_id INT NOT NULL,
     returned_value DECIMAL(15,2) NOT NULL,
     refund_amount DECIMAL(15,2) NOT NULL,
