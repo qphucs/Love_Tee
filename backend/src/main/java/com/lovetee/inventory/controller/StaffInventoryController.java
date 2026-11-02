@@ -9,9 +9,6 @@ import com.lovetee.inventory.service.StockQueryService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
@@ -21,8 +18,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
- * Stock of the shop (one stock, staff and admin): "Xuất nhập tồn". Staff write receipts and stocktakes; issues and
- * disposals are admin only; everybody reads the stock, the history and the report.
+ * Stock of the shop (one stock, staff and admin): "Xuất nhập tồn". Staff write receipts; issues and disposals are
+ * admin only; everybody reads the stock, the documents and the history.
  * reserved = quantity held by online orders waiting for confirmation, available = stock - reserved.
  * Prices and products are not editable here. Paging: page (zero-based), size.
  */
@@ -66,14 +63,6 @@ public class StaffInventoryController {
         return new ApiResponse<>(true, "Đã nhập hàng", documentService.importOne(securityUtils.getCurrentUser(), request));
     }
 
-    /** One-line stocktake from the stock list. */
-    @Operation(summary = "Kiểm kê nhanh một SKU",
-            description = "Tạo phiếu kiểm kê một dòng (PK...) với số thực tế và lý do bắt buộc.")
-    @PostMapping("/adjust")
-    public ApiResponse<StockRow> adjust(@Valid @RequestBody AdjustRequest request) {
-        return new ApiResponse<>(true, "Đã điều chỉnh số tồn", documentService.adjustOne(securityUtils.getCurrentUser(), request));
-    }
-
     /** History of one SKU. */
     @Operation(summary = "Lịch sử xuất nhập của một SKU",
             description = "Mới nhất trước; phân trang page + size.")
@@ -86,11 +75,11 @@ public class StaffInventoryController {
     }
 
     /**
-     * Stock history. type: import | export | adjust | dispose | discontinue | pos_sale | online_sale | cancel_restore, or
-     * adjust_down (stocktakes that lowered the stock); actorId: the person.
+     * Stock history. type: import | export | adjust (old stock counts) | dispose | discontinue | pos_sale | online_sale |
+     * cancel_restore; actorId: the person.
      */
     @Operation(summary = "Lịch sử xuất nhập",
-            description = "type: import | export | adjust | dispose | discontinue | pos_sale | online_sale | cancel_restore, hoặc adjust_down (\"Điều chỉnh giảm\": kiểm kê làm giảm tồn); actorId: người thực hiện; keyword: SKU, mã SP, mã phiếu, mã hoá đơn.")
+            description = "type: import | export | adjust (dòng cũ) | dispose | discontinue | pos_sale | online_sale | cancel_restore; actorId: người thực hiện; keyword: SKU, mã SP, mã phiếu, mã hoá đơn.")
     @GetMapping("/movements")
     public ApiResponse<PageResponse<MovementRow>> searchMovements(
             @RequestParam(required = false) Integer variantId,
@@ -138,48 +127,11 @@ public class StaffInventoryController {
     }
 
     @Operation(summary = "Lập phiếu xuất nhập nhiều dòng",
-            description = "Phiếu nhập (> 0, nhà cung cấp), xuất hàng (chỉ admin, không vượt tồn, lý do), kiểm kê (số thực tế, lý do), xuất huỷ (chỉ admin, không vượt tồn, lý do). Một dòng lỗi thì cả phiếu không ghi gì.")
+            description = "Phiếu nhập (> 0, nhà cung cấp), xuất hàng (chỉ admin, không vượt tồn, lý do), xuất huỷ (chỉ admin, không vượt tồn, lý do). Một dòng lỗi thì cả phiếu không ghi gì.")
     @PostMapping("/documents")
     public ApiResponse<DocumentDetail> createDocument(@Valid @RequestBody DocumentRequest request) {
         DocumentDetail created = documentService.create(securityUtils.getCurrentUser(), request);
         return new ApiResponse<>(true, "Đã lập " + created.document().typeLabel().toLowerCase() + " "
                 + created.document().documentCode(), created);
-    }
-
-    /**
-     * "Xuất nhập tồn" of a period: opening stock, received, returned, sold, other out, stocktake adjustment and closing stock
-     * of every SKU that matters in the period, with the totals of the whole filtered report.
-     */
-    @Operation(summary = "Báo cáo xuất nhập tồn",
-            description = "Từng SKU trong khoảng ngày (mặc định từ đầu tháng đến hôm nay): tồn đầu kỳ, nhập hàng, hàng trả về (huỷ đơn, hoàn tiền, khách trả tại quầy), xuất bán, xuất khác (xuất hàng, xuất huỷ, ngừng kinh doanh), kiểm kê (+/-) và tồn cuối kỳ, kèm tổng của cả báo cáo. Tồn đầu + nhập + hoàn − bán − xuất khác + kiểm kê = tồn cuối. includeEmpty: cả SKU không phát sinh; keyword, categoryId để lọc.")
-    @GetMapping("/report")
-    public ApiResponse<StockReport> getReport(
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
-            @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) Integer categoryId,
-            @RequestParam(defaultValue = "false") boolean includeEmpty,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
-        return ApiResponse.success(stockQueryService.report(securityUtils.getCurrentUser(), fromDate, toDate, keyword,
-                categoryId, includeEmpty, page, size));
-    }
-
-    /** The same report as a CSV file (Excel). */
-    @Operation(summary = "Tải báo cáo xuất nhập tồn (CSV)",
-            description = "Cùng bộ lọc với báo cáo, trả file .csv mở được bằng Excel (UTF-8, ngăn cách dấu chấm phẩy). Tối đa 5.000 SKU mỗi lần.")
-    @GetMapping("/report/export")
-    public ResponseEntity<byte[]> exportReport(
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
-            @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) Integer categoryId,
-            @RequestParam(defaultValue = "false") boolean includeEmpty) {
-        ReportFile file = stockQueryService.reportFile(securityUtils.getCurrentUser(), fromDate, toDate, keyword,
-                categoryId, includeEmpty);
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + file.fileName() + "\"")
-                .contentType(new MediaType("text", "csv", java.nio.charset.StandardCharsets.UTF_8))
-                .body(file.content());
     }
 }
