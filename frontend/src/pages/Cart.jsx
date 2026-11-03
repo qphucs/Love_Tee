@@ -6,7 +6,7 @@ import Checkbox from '../components/ui/Checkbox';
 import useConfirm from '../hooks/useConfirm';
 import useToast from '../hooks/useToast';
 import { cartApi } from '../services/cartApi';
-import { assetUrl } from '../services/apiClient';
+import ProductThumb from '../components/pos/ProductThumb';
 import voucherApi from '../services/voucherApi';
 import VoucherPickerModal from '../components/shared/VoucherPickerModal';
 import { formatCurrency } from '../utils/formatCurrency';
@@ -16,7 +16,6 @@ import CartSuggestions from '../components/shared/CartSuggestions';
 import CartItemEditModal from '../components/shared/CartItemEditModal';
 import useCart from '../hooks/useCart';
 
-const FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=500&auto=format&fit=crop&q=60';
 
 /** The two lines of a pair as one block: one tick, one quantity, removed together. */
 const PairCartBlock = ({ lines, selected, busy, quantitySync, onToggle, onQuantity, onRemove }) => {
@@ -43,7 +42,7 @@ const PairCartBlock = ({ lines, selected, busy, quantitySync, onToggle, onQuanti
           <div className="grid gap-2 sm:grid-cols-2">
             {lines.map((line, index) => (
               <div key={line.cartItemId} className="flex items-center gap-3 rounded-xl bg-white border border-gray-100 p-2">
-                <img src={assetUrl(line.imageUrl) || FALLBACK_IMAGE} alt="" className="w-12 h-14 object-cover rounded-lg bg-gray-50" />
+                <ProductThumb url={line.imageUrl} name={first.productName} className="w-12 h-14 shrink-0 rounded-lg" />
                 <p className="text-sm text-gray-700">
                   <span className="block font-medium text-gray-900">Áo {index + 1}</span>
                   {line.color} / {line.size}
@@ -455,7 +454,6 @@ const Cart = () => {
                         onQuantity={(quantity) => handleUpdatePair(item, quantity)} onRemove={() => handleRemovePair(block.lines)} />
                     );
                   }
-                  const displayImage = assetUrl(item.imageUrl) || FALLBACK_IMAGE;
 
                   return (
                     <div
@@ -477,11 +475,7 @@ const Cart = () => {
                         aria-label={`Xem chi tiết ${item.productName || 'sản phẩm'}`}
                         className="w-24 h-28 bg-gray-50 rounded-xl overflow-hidden flex-shrink-0 border border-gray-100 enabled:cursor-pointer enabled:hover:border-pink-300 transition-colors"
                       >
-                        <img
-                          src={displayImage}
-                          alt=""
-                          className="w-full h-full object-cover"
-                        />
+                        <ProductThumb url={item.imageUrl} name={item.productName} className="w-full h-full rounded-none" />
                       </button>
                       <div className="flex-1 flex flex-col justify-between">
                         <div>

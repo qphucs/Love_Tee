@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Truck, CreditCard, Wallet, MapPin, CheckCircle2, AlertCircle, ShoppingBag } from 'lucide-react';
 import { cartApi } from '../services/cartApi';
-import { assetUrl } from '../services/apiClient';
+import ProductThumb from '../components/pos/ProductThumb';
 import { invoiceApi } from '../services/invoiceApi';
 import { formatCurrency } from '../utils/formatCurrency';
 import Loading from '../components/shared/Loading';
@@ -347,16 +347,10 @@ const Checkout = () => {
             <div className="space-y-4 mb-6 max-h-60 overflow-y-auto pr-1">
               {cartItems.length > 0 ? (
                 cartItems.map((item) => {
-                  const fallbackImg =
-                    'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=500&auto=format&fit=crop&q=60';
                   return (
                     <div key={item.cartItemId} className="flex gap-3">
                       <div className="w-14 h-16 bg-gray-50 rounded-lg overflow-hidden flex-shrink-0 relative border border-gray-100">
-                        <img
-                          src={assetUrl(item.imageUrl) || fallbackImg}
-                          alt={item.productName}
-                          className="w-full h-full object-cover"
-                        />
+                        <ProductThumb url={item.imageUrl} name={item.productName} className="w-full h-full rounded-none" />
                         <span className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-pink-600 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
                           {item.quantity}
                         </span>
