@@ -134,7 +134,7 @@ const StaffLayout = () => {
           <div className="flex items-center gap-3 text-sm min-w-0">
             <div className="hidden md:block text-right min-w-0">
               <p className="font-medium text-gray-900 truncate">{user?.fullName}</p>
-              <p className="text-xs text-gray-500 truncate">{storeInfo.storeName}</p>
+              <p className="text-xs text-gray-500 truncate">{storeInfo.storeName}{isAdmin ? ' · Quản trị viên' : ''}</p>
             </div>
             {isAdmin && <AreaSwitcher current="staff" />}
             {desktop.available && (

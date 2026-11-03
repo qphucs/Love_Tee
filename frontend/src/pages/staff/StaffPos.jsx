@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  AlertTriangle, ChevronDown, RotateCcw, PackageX, Plus, Printer,
-  ShoppingCart, Ticket,
+  AlertTriangle, Camera, CheckCircle2, ChevronDown, FileText, Lightbulb, Maximize2, RotateCcw, Minimize2,
+  PackageSearch, Plus, Printer, ShoppingCart, Ticket,
   Trash2, UserPlus, UserRound, X,
 } from 'lucide-react';
 import Modal from '../../components/ui/Modal';
@@ -13,17 +13,18 @@ import useConfirm from '../../hooks/useConfirm';
 import useAuth from '../../hooks/useAuth';
 import useToast from '../../hooks/useToast';
 import { SEARCH_DEBOUNCE_MS } from '../../hooks/useListQuery';
-import Loading from '../../components/shared/Loading';
 import MoneyText from '../../components/shared/MoneyText';
 import Receipt from '../../components/invoices/Receipt';
 import useReceiptPrinter, { PrintStatus } from '../../components/invoices/useReceiptPrinter';
 import { CustomerFormModal } from '../../components/customers/CustomerBoard';
 import PosPaymentModal from '../../components/pos/PosPaymentModal';
 import CoupleInsight from '../../components/pos/CoupleInsight';
+import ProductThumb from '../../components/pos/ProductThumb';
+import PosProductPicker from '../../components/pos/PosProductPicker';
+import CameraScanModal from '../../components/pos/CameraScanModal';
 import ReturnModal from '../../components/pos/ReturnModal';
 import { PAY_METHODS } from '../../components/pos/payMethods';
 import { posApi, staffCustomerApi } from '../../services/storeApi';
-import { assetUrl } from '../../services/apiClient';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { useStaffPos } from '../../layouts/staffPosContext';
 
@@ -80,7 +81,9 @@ const StaffPos = () => {
   const [products, setProducts] = useState([]);
   const [productsLoading, setProductsLoading] = useState(false);
   const [reloadProductsKey, setReloadProductsKey] = useState(0);
-  const [picked, setPicked] = useState(null); // product whose variants are shown
+  const [pickerOpen, setPickerOpen] = useState(false); // "Chọn sản phẩm": table of products, then size / colour
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false); // "Thao tác": Phóng to, Đổi / trả
   const [cart, setCart] = useState(initialTab.cart);
   const [customer, setCustomer] = useState(initialTab.customer);
   const [phone, setPhone] = useState('');
@@ -125,10 +128,20 @@ const StaffPos = () => {
   const [quoteError, setQuoteError] = useState('');
   const [paying, setPaying] = useState(false);
   const [payMethod, setPayMethod] = useState('cash'); // chosen before "Thanh toán", filled in the payment box
+  // "Phóng to": the counter on the whole screen (browser Fullscreen API; Esc or the button again leaves it)
+  const [fullscreen, setFullscreen] = useState(() => Boolean(document.fullscreenElement));
+  useEffect(() => {
+    const sync = () => setFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', sync);
+    return () => document.removeEventListener('fullscreenchange', sync);
+  }, []);
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else document.documentElement.requestFullscreen?.().catch(() => toast.warning('Trình duyệt không cho phóng to toàn màn hình'));
+  };
   const [payBusy, setPayBusy] = useState(false);
   const [payError, setPayError] = useState('');
   const [receipt, setReceipt] = useState(null);
-  const searchRef = useRef(null);
 
   const loadProducts = useCallback(() => setReloadProductsKey((key) => key + 1), []);
 
@@ -192,7 +205,7 @@ const StaffPos = () => {
     return () => controller.abort();
   }, [customerId, quoteSubtotal]);
 
-  const addVariant = (variant, productName) => {
+  const addVariant = (variant, productName, thumbnailUrl = null) => {
     if (variant.stock <= 0) {
       toast.warning(`${variant.sku} đã hết hàng`);
       return;
@@ -204,21 +217,22 @@ const StaffPos = () => {
     }
     setCart((current) => (current.some((item) => item.variantId === variant.variantId)
       ? current.map((item) => (item.variantId === variant.variantId ? { ...item, quantity: item.quantity + 1 } : item))
-      : [...current, { ...variant, productName, quantity: 1 }]));
+      : [...current, { ...variant, productName, thumbnailUrl, quantity: 1 }]));
   };
 
-  // Scanner: the code arrives followed by Enter
-  const scan = async () => {
-    const code = keyword.trim();
+  // "Quét mã" (camera): each code read is a SKU added like a pick in "Chọn sản phẩm"
+  const scan = async (raw) => {
+    const code = raw.trim();
     if (!code) return;
     try {
       const variant = await posApi.lookup(code, { silent: true });
-      const product = products.find((item) => item.variants.some((v) => v.variantId === variant.variantId));
-      addVariant(variant, product?.productName || variant.sku);
-      setKeyword('');
+      const has = (item) => item.variants.some((v) => v.variantId === variant.variantId);
+      const product = products.find(has) || (await posApi.getProducts(variant.sku).catch(() => [])).find(has);
+      addVariant(variant, product?.productName || variant.sku, product?.thumbnailUrl);
     } catch (err) {
-      // not a SKU: the list below already shows the products matching the text
-      if (err.status !== 404) toast.error(err.message);
+      // a scanned code of a discontinued or unknown item must not just do nothing
+      if (err.status === 404) toast.warning(`Không có sản phẩm đang bán với mã "${code}" (sai mã, chưa có hoặc đã ngừng kinh doanh)`);
+      else toast.error(err.message);
     }
   };
 
@@ -260,7 +274,6 @@ const StaffPos = () => {
     const tab = newTabOf(Math.max(...tabs.map((item) => item.no)) + 1);
     setTabs([...liveTabs, tab]);
     showTab(tab);
-    searchRef.current?.focus();
   };
 
   /** Removes a tab (paid or dropped); the neighbour on the left is shown, a new empty one when it was the last. */
@@ -377,7 +390,6 @@ const StaffPos = () => {
     removeTab(activeId);
     setReceipt(null);
     loadProducts();
-    searchRef.current?.focus();
   };
 
   // ---- đổi / trả: the return changes the stock, so the products are read again
@@ -424,77 +436,154 @@ const StaffPos = () => {
   const reservedWarnings = quote?.reservedWarnings || [];
   const total = Number(quote?.total ?? 0);
 
+  // "Gợi ý mua thêm": discount vouchers of the chosen customer still below their "Đơn từ ...", each with what is missing
+  // (on the subtotal, as the voucher rule checks it) and how much more it would take off than the voucher applied now
+  const currentDiscount = Number(quote?.discount ?? 0);
+  const upsell = customer && cart.length && quote ? voucherOptions
+    .filter((option) => option.minInvoiceValue != null && Number(option.discountIfReached) > currentDiscount)
+    .map((option) => ({ ...option, need: Number(option.minInvoiceValue) - quoteSubtotal, more: Number(option.discountIfReached) - currentDiscount }))
+    .filter((option) => option.need > 0)
+    .sort((a, b) => a.need - b.need)
+    .slice(0, 3) : [];
+  const card = 'bg-white rounded-2xl border border-gray-100 p-4';
+  const menuItem = 'w-full text-left px-3 py-2 text-sm hover:bg-gray-50 inline-flex items-center gap-2';
+
   return (
     <div className="space-y-4">
       {/* one screen, no page scroll on a computer: header 4rem + main padding 3rem; each column scrolls inside itself */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:h-[calc(100dvh-7rem)]">
-        <section className="lg:col-span-6 xl:col-span-7 flex flex-col gap-3 min-h-0">
-          <div className="flex gap-2">
-            <SearchBox ref={searchRef} value={keyword} autoFocus onChange={setKeyword} onSubmit={scan}
-              onClear={() => setKeyword('')} pending={productsLoading || keyword.trim() !== searchedKeyword}
-              onCompositionStart={() => setComposing(true)} onCompositionEnd={(event) => { setComposing(false); setKeyword(event.currentTarget.value); }}
-              placeholder="Tìm theo tên, ID, SKU… (quét SKU rồi Enter)" ariaLabel="Tìm sản phẩm hoặc quét mã" className="flex-1 min-w-0" />
-            <button type="button" onClick={() => setReturning(true)} title="Khách mang hàng đã mua tới đổi size / màu hoặc trả lại"
-              className="shrink-0 px-3 rounded-xl border border-gray-200 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 inline-flex items-center gap-1.5">
-              <RotateCcw className="w-4 h-4" /> <span className="hidden sm:inline">Đổi / trả</span>
-            </button>
-          </div>
-          {productsLoading && !products.length ? <Loading text="Đang tải sản phẩm..." /> : products.length === 0 ? (
-            <p className="text-center text-sm text-gray-500 py-12 bg-white rounded-2xl border border-gray-100">
-              {searchedKeyword ? `Không tìm thấy kết quả cho "${searchedKeyword}"` : 'Không tìm thấy sản phẩm.'}
-            </p>
-          ) : (
-            <div className={`grid grid-cols-2 sm:grid-cols-3 gap-3 content-start lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:pr-1 ${productsLoading ? 'opacity-60' : ''}`}>
-              {products.map((product) => (
-                <button key={product.productId} type="button" onClick={() => setPicked(product)}
-                  className={`text-left bg-white rounded-2xl border p-2 hover:border-primary-300 hover:shadow-sm transition ${product.totalStock === 0 ? 'opacity-60' : 'border-gray-100'}`}>
-                  <div className="aspect-square rounded-xl bg-pinky-50 overflow-hidden flex items-center justify-center">
-                    {product.thumbnailUrl ? <img src={assetUrl(product.thumbnailUrl)} alt="" className="w-full h-full object-cover" loading="lazy" />
-                      : <ShoppingCart className="w-8 h-8 text-primary-200" />}
-                  </div>
-                  <p className="mt-2 text-sm font-medium text-gray-900 line-clamp-2"><Highlight text={product.productName} keyword={searchedKeyword} /></p>
-                  <p className="text-xs text-primary-600 font-semibold">
-                    {formatCurrency(product.minPrice)}{Number(product.maxPrice) !== Number(product.minPrice) ? ` – ${formatCurrency(product.maxPrice)}` : ''}
-                  </p>
-                  <p className={`text-[11px] ${product.totalStock === 0 ? 'text-red-600' : 'text-gray-500'}`}>
-                    {product.totalStock === 0 ? 'Hết hàng' : `Còn ${product.totalStock} · ${product.variants.length} biến thể`}
-                  </p>
-                </button>
-              ))}
+        <section className="lg:col-span-7 xl:col-span-8 flex flex-col gap-4 min-h-0">
+          <div className={card}>
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <h2 className="text-sm font-semibold text-primary-700 inline-flex items-center gap-2">
+                <FileText className="w-4 h-4" /> Hóa đơn chờ <span className="font-normal text-gray-400">({tabs.length}/{MAX_TABS})</span>
+              </h2>
+              <div className="flex items-center gap-2">
+                <div className="relative" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false); }}>
+                  <button type="button" onClick={() => setMenuOpen((open) => !open)} aria-expanded={menuOpen} aria-haspopup="menu"
+                    className="px-3 py-1.5 rounded-xl border border-gray-200 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 inline-flex items-center gap-1.5">
+                    <span className="relative flex w-2 h-2"><span className="absolute inset-0 rounded-full bg-red-500 animate-ping opacity-60" /><span className="relative w-2 h-2 rounded-full bg-red-500" /></span>
+                    Thao tác <ChevronDown className="w-4 h-4 text-gray-400" />
+                  </button>
+                  {menuOpen && (
+                    <div role="menu" className="absolute z-40 right-0 top-full mt-1 w-64 bg-white rounded-xl shadow-xl border border-gray-100 py-1">
+                      <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); toggleFullscreen(); }} className={menuItem}>
+                        {fullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />} {fullscreen ? 'Thu nhỏ (Esc)' : 'Phóng to toàn màn hình'}
+                      </button>
+                      <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setReturning(true); }} className={menuItem}>
+                        <RotateCcw className="w-4 h-4" /> Đổi / trả hàng
+                      </button>
+                    </div>
+                  )}
+                </div>
+                <button type="button" onClick={addTab} title="Đơn mới cho khách tiếp theo; đơn đang bán vẫn giữ"
+                  className="btn-primary px-3 py-1.5 text-sm inline-flex items-center gap-1.5"><Plus className="w-4 h-4" /> Tạo hóa đơn mới</button>
+              </div>
             </div>
-          )}
+            <div className="flex gap-3 overflow-x-auto pb-1" role="tablist" aria-label="Các đơn đang bán">
+              {liveTabs.map((tab) => {
+                const active = tab.id === activeId;
+                const units = unitsOf(tab.cart);
+                return (
+                  <div key={tab.id} role="presentation"
+                    className={`relative shrink-0 w-44 rounded-xl border p-3 transition ${active ? 'border-primary-400 bg-primary-50/60 ring-1 ring-primary-400' : 'border-gray-200 bg-white hover:border-primary-200'}`}>
+                    <button type="button" role="tab" aria-selected={active} onClick={() => switchTab(tab.id)} className="block w-full text-left pr-5">
+                      <span className="block text-sm font-semibold text-gray-900">Đơn {tab.no}</span>
+                      <span className="block text-xs text-gray-500 truncate">{tab.customer?.fullName || 'Khách lẻ'}</span>
+                      <span className={`inline-block mt-1.5 text-[11px] font-medium rounded-full px-2 py-0.5 ${active ? 'bg-primary-100 text-primary-700'
+                        : units > 0 ? 'bg-amber-50 text-amber-700' : 'bg-gray-100 text-gray-500'}`}>
+                        {active ? 'Đang bán' : units > 0 ? 'Chờ xử lý' : 'Trống'}
+                      </span>
+                      <span className="block mt-1 text-xs text-gray-500">{units} sản phẩm</span>
+                    </button>
+                    <button type="button" onClick={() => closeTab(tab)} aria-label={`Đóng Đơn ${tab.no}`} title="Đóng đơn"
+                      className="absolute top-2 right-2 p-1 rounded text-gray-400 hover:text-red-600 hover:bg-red-50"><Trash2 className="w-3.5 h-3.5" /></button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className={`${card} flex-1 min-h-0 flex flex-col`}>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h2 className="text-sm font-semibold text-primary-700 inline-flex items-center gap-2"><ShoppingCart className="w-4 h-4" /> Giỏ hàng
+                {cart.length > 0 && <span className="text-xs font-normal text-gray-400">({unitsOf(cart)} sản phẩm)</span>}
+              </h2>
+              <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
+                <button type="button" onClick={() => setCameraOpen(true)} title="Quét mã QR / mã vạch bằng camera"
+                  className="px-3 py-1.5 rounded-xl border border-gray-200 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 inline-flex items-center gap-1.5">
+                  <Camera className="w-4 h-4" /> Quét mã
+                </button>
+                <button type="button" onClick={() => setPickerOpen(true)} className="btn-primary px-3 py-1.5 text-sm inline-flex items-center gap-1.5">
+                  <PackageSearch className="w-4 h-4" /> Chọn sản phẩm
+                </button>
+                {cart.length > 0 && (
+                  <button type="button" onClick={clearCart} className="px-2 py-1.5 text-xs text-gray-500 hover:text-red-600 inline-flex items-center gap-1">
+                    <Trash2 className="w-3.5 h-3.5" /> Xoá giỏ
+                  </button>
+                )}
+              </div>
+            </div>
+            {cart.length === 0 ? <p className="text-sm text-gray-500 py-10 text-center">Bấm “Chọn sản phẩm” hoặc quét mã để thêm vào giỏ.</p> : (
+              <div className="flex-1 min-h-0 overflow-auto rounded-xl border border-gray-100">
+                <table className="w-full text-sm">
+                  <thead className="bg-gray-50 text-xs text-gray-500 sticky top-0 z-10">
+                    <tr>
+                      <th className="px-3 py-2 text-left w-16">Ảnh</th>
+                      <th className="px-3 py-2 text-left">Sản phẩm</th>
+                      <th className="px-3 py-2 text-left">Thông số</th>
+                      <th className="px-3 py-2 text-right">Đơn giá</th>
+                      <th className="px-3 py-2 text-center">Số lượng</th>
+                      <th className="px-3 py-2 text-right">Thành tiền</th>
+                      <th className="px-3 py-2" />
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {cart.map((item) => {
+                      const line = quote?.lines.find((quoted) => quoted.variantId === item.variantId);
+                      return (
+                        <tr key={item.variantId}>
+                          <td className="px-3 py-2"><ProductThumb url={item.thumbnailUrl} name={item.productName} className="w-12 h-12" /></td>
+                          <td className="px-3 py-2 min-w-[10rem]">
+                            <p className="font-medium text-gray-900">{item.productName}</p>
+                            <p className="text-xs font-mono text-gray-500">{item.sku}</p>
+                          </td>
+                          <td className="px-3 py-2">
+                            <span className="inline-block mr-1 mb-1 text-[11px] font-medium rounded-md bg-sky-50 text-sky-700 px-1.5 py-0.5">Size {item.size}</span>
+                            <span className="inline-block text-[11px] font-medium rounded-md bg-rose-50 text-rose-700 px-1.5 py-0.5">{item.color}</span>
+                          </td>
+                          <td className="px-3 py-2 text-right whitespace-nowrap"><MoneyText value={line?.unitPrice ?? item.price} /></td>
+                          <td className="px-3 py-2">
+                            <div className="flex flex-col items-center gap-0.5">
+                              <QuantityStepper value={item.quantity} min={1} max={item.stock} size="sm" label={`Số lượng ${item.sku}`}
+                                onCommit={(quantity) => setQuantity(item.variantId, quantity)} />
+                              <span className="text-[11px] text-gray-400">còn {item.stock}</span>
+                            </div>
+                          </td>
+                          <td className="px-3 py-2 text-right whitespace-nowrap font-semibold text-primary-600"><MoneyText value={line?.lineTotal ?? item.price * item.quantity} /></td>
+                          <td className="px-3 py-2 text-right">
+                            <button type="button" onClick={() => removeLine(item.variantId)} className="p-1 text-gray-400 hover:text-red-600" aria-label={`Bỏ ${item.sku} khỏi giỏ`}><Trash2 className="w-4 h-4" /></button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </section>
 
-        <section className="lg:col-span-6 xl:col-span-5 bg-white rounded-2xl border border-gray-100 min-h-0 flex flex-col overflow-hidden">
-          <div className="shrink-0 flex items-end gap-1 px-2 pt-2 bg-gray-50 border-b border-gray-200 overflow-x-auto" role="tablist" aria-label="Các đơn đang bán">
-            {liveTabs.map((tab) => {
-              const active = tab.id === activeId;
-              const units = unitsOf(tab.cart);
-              return (
-                <div key={tab.id} role="presentation"
-                  className={`group shrink-0 flex items-center max-w-[11rem] rounded-t-xl border border-b-0 text-xs ${active
-                    ? 'bg-white border-gray-200 text-gray-900 -mb-px pb-px'
-                    : 'bg-gray-100 border-transparent text-gray-600 hover:bg-gray-200'}`}>
-                  <button type="button" role="tab" aria-selected={active} onClick={() => switchTab(tab.id)}
-                    title={tab.customer?.fullName || 'Khách lẻ'} className="min-w-0 pl-3 pr-1 py-2 text-left">
-                    <span className={`block font-semibold truncate ${active ? 'text-primary-600' : ''}`}>
-                      Đơn {tab.no}{units > 0 && <span className="font-normal text-gray-500"> · {units} SP</span>}
-                    </span>
-                    {tab.customer && <span className="block text-[11px] text-gray-500 truncate">{tab.customer.fullName}</span>}
-                  </button>
-                  <button type="button" onClick={() => closeTab(tab)} aria-label={`Đóng Đơn ${tab.no}`} title="Đóng đơn"
-                    className="p-1 mr-1 rounded text-gray-400 hover:text-red-600 hover:bg-red-50"><X className="w-3.5 h-3.5" /></button>
-                </div>
-              );
-            })}
-            <button type="button" onClick={addTab} aria-label="Thêm đơn mới" title="Thêm đơn mới cho khách tiếp theo"
-              className="shrink-0 mb-1 ml-1 w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-600 hover:bg-gray-200">
-              <Plus className="w-4 h-4" />
-            </button>
-          </div>
-          <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-gray-100">
-          <div className="p-4">
-            <h2 className="text-sm font-semibold text-gray-900 mb-3 inline-flex items-center gap-2"><UserRound className="w-4 h-4 text-primary-500" /> Khách hàng</h2>
+        <section className="lg:col-span-5 xl:col-span-4 min-h-0 flex flex-col gap-3">
+          <div className="flex-1 min-h-0 overflow-y-auto space-y-3 lg:pr-1">
+          <div className={card}>
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <h2 className="text-sm font-semibold text-primary-700 inline-flex items-center gap-2"><UserRound className="w-4 h-4" /> Khách hàng</h2>
+              <button type="button" onClick={() => setCreatingCustomer(true)}
+                className="px-2.5 py-1 rounded-lg bg-primary-50 text-primary-700 text-xs font-semibold hover:bg-primary-100 inline-flex items-center gap-1">
+                <UserPlus className="w-3.5 h-3.5" /> Thêm khách hàng
+              </button>
+            </div>
             {customer ? (
               <div className="flex items-center justify-between gap-2 bg-pinky-50 rounded-xl px-3 py-2 text-sm">
                 <div>
@@ -582,54 +671,56 @@ const StaffPos = () => {
             )}
           </div>
 
-          <div className="p-4">
-            <div className="flex items-center justify-between mb-2">
-              <h2 className="text-sm font-semibold text-gray-900 inline-flex items-center gap-2"><ShoppingCart className="w-4 h-4 text-primary-500" /> Giỏ hàng
-                {cart.length > 0 && <span className="text-xs font-normal text-gray-400">({cart.reduce((sum, item) => sum + item.quantity, 0)} sản phẩm)</span>}
-              </h2>
-              {cart.length > 0 && (
-                <button type="button" onClick={clearCart} className="text-xs text-gray-500 hover:text-red-600 inline-flex items-center gap-1">
-                  <Trash2 className="w-3.5 h-3.5" /> Xoá giỏ
+          <div className={card}>
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <h2 className="text-sm font-semibold text-primary-700 inline-flex items-center gap-2"><Ticket className="w-4 h-4" /> Voucher</h2>
+              {customer && cart.length > 0 && <span className="text-[11px] font-medium rounded-full bg-amber-50 text-amber-700 px-2 py-0.5">Tự động đề xuất</span>}
+            </div>
+            <div className="relative space-y-2">
+              {voucherCodes.map((code) => {
+                const applied = quote?.appliedVouchers.find((voucher) => voucher.code === code);
+                const refused = rejected.find((voucher) => voucher.code === code);
+                const option = voucherOptions.find((item) => item.code === code);
+                return refused ? (
+                  <div key={code} className="text-xs px-3 py-2 rounded-xl bg-red-50 text-red-700 flex justify-between items-center gap-2">
+                    <span className="min-w-0"><strong className="font-mono">{code}</strong> · {refused.message}</span>
+                    <button type="button" onClick={() => setVoucherCodes([])} aria-label={`Gỡ ${code}`} className="p-0.5 rounded hover:bg-black/5"><X className="w-3.5 h-3.5" /></button>
+                  </div>
+                ) : (
+                  <div key={code} className="rounded-xl border border-green-200 bg-green-50 px-3 py-2.5 text-sm text-green-900">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="font-semibold inline-flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4 text-green-600" />
+                        Đang áp dụng voucher{option?.recommended ? ' tốt nhất' : ''}</p>
+                      <span className="inline-flex gap-1 shrink-0">
+                        <button type="button" onClick={() => setVoucherOpen((open) => !open)} className="px-2 py-0.5 rounded-md text-xs font-semibold text-green-800 hover:bg-green-100">Đổi</button>
+                        <button type="button" onClick={() => setVoucherCodes([])} aria-label={`Gỡ ${code}`} className="p-0.5 rounded hover:bg-green-100"><X className="w-3.5 h-3.5" /></button>
+                      </span>
+                    </div>
+                    <div className="mt-1 flex items-center justify-between gap-2">
+                      <span className="font-mono font-semibold">{code}</span>
+                      {option?.summary && <span className="text-[11px] rounded-md bg-white/70 border border-green-200 px-1.5 py-0.5 truncate">{option.summary}</span>}
+                    </div>
+                    <div className="mt-1 flex justify-between text-xs">
+                      <span className="text-green-700">Giá trị giảm</span>
+                      <strong>{applied ? `-${formatCurrency(applied.discountAmount)}` : 'đang tính...'}</strong>
+                    </div>
+                  </div>
+                );
+              })}
+              {!voucherCodes.length && (
+                <button type="button" onClick={() => setVoucherOpen((open) => !open)}
+                  aria-expanded={voucherOpen} aria-haspopup="listbox"
+                  className="w-full input-field py-2 pl-9 pr-8 text-left text-sm relative">
+                  <Ticket className="w-4 h-4 text-primary-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  {!customer ? `Voucher (${voucherOptions.length}) · chọn khách để áp dụng`
+                    : !cart.length ? 'Thêm sản phẩm để áp dụng voucher'
+                      : usableVouchers > 0 ? `Chọn voucher (${usableVouchers} dùng được)` : 'Không có voucher dùng được'}
+                  <ChevronDown className="w-4 h-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2" />
                 </button>
               )}
-            </div>
-            {cart.length === 0 ? <p className="text-sm text-gray-500 py-6 text-center">Chọn sản phẩm hoặc quét SKU để thêm.</p> : (
-              <ul className="divide-y divide-gray-100 max-h-72 overflow-y-auto lg:max-h-none lg:overflow-visible">
-                {cart.map((item) => {
-                  const line = quote?.lines.find((quoted) => quoted.variantId === item.variantId);
-                  return (
-                    <li key={item.variantId} className="py-2 flex items-center gap-2 text-sm">
-                      <div className="flex-1 min-w-0">
-                        <p className="font-medium text-gray-900 truncate">{item.productName}</p>
-                        <p className="text-xs text-gray-500">{item.size} / {item.color} · <span className="font-mono">{item.sku}</span> · còn {item.stock}</p>
-                      </div>
-                      <QuantityStepper value={item.quantity} min={1} max={item.stock} size="sm" label={`Số lượng ${item.sku}`}
-                        onCommit={(quantity) => setQuantity(item.variantId, quantity)} />
-                      <MoneyText value={line?.lineTotal ?? item.price * item.quantity} className="w-24 text-right font-semibold" />
-                      <button type="button" onClick={() => removeLine(item.variantId)} className="p-1 text-gray-400 hover:text-red-600" aria-label={`Bỏ ${item.sku} khỏi giỏ`}><Trash2 className="w-4 h-4" /></button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
-          </div>
-
-          <div className="shrink-0 p-4 space-y-3 border-t border-gray-200 bg-gray-50/60 shadow-[0_-4px_12px_-6px_rgba(0,0,0,0.08)]">
-            <div className="relative">
-              <button type="button" onClick={() => setVoucherOpen((open) => !open)}
-                aria-expanded={voucherOpen} aria-haspopup="listbox"
-                className="w-full input-field py-2 pl-9 pr-8 text-left text-sm relative">
-                <Ticket className="w-4 h-4 text-primary-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                {!customer ? `Voucher (${voucherOptions.length}) · chọn khách để áp dụng`
-                  : !cart.length ? 'Thêm sản phẩm để áp dụng voucher'
-                    : voucherCodes.length ? `Đổi voucher (${usableVouchers} mã khác dùng được)`
-                      : usableVouchers > 0 ? `Chọn voucher (${usableVouchers} dùng được)` : 'Không có voucher dùng được'}
-                <ChevronDown className="w-4 h-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2" />
-              </button>
               {voucherOpen && (
                 <ul role="listbox" aria-label="Voucher của khách"
-                  className="absolute z-30 bottom-full mb-1 w-full max-h-80 overflow-y-auto bg-white border border-gray-200 rounded-xl shadow-xl py-1">
+                  className="absolute z-30 top-full mt-1 w-full max-h-80 overflow-y-auto bg-white border border-gray-200 rounded-xl shadow-xl py-1">
                   {voucherOptions.length === 0 && <li className="px-3 py-2 text-sm text-gray-500">Không có voucher nào đang chạy.</li>}
                   {[...voucherOptions].sort((a, b) => Number(b.eligible) - Number(a.eligible)).map((option) => {
                     const chosen = voucherCodes.includes(option.code);
@@ -659,85 +750,78 @@ const StaffPos = () => {
                 </ul>
               )}
             </div>
-            {voucherCodes.map((code) => {
-              const applied = quote?.appliedVouchers.find((voucher) => voucher.code === code);
-              const refused = rejected.find((voucher) => voucher.code === code);
-              return (
-                <div key={code} className={`text-xs px-3 py-2 rounded-lg flex justify-between items-center gap-2 ${refused ? 'bg-red-50 text-red-700' : 'bg-green-50 text-green-800'}`}>
-                  <span className="inline-flex items-center gap-1.5 min-w-0">
-                    <Ticket className="w-3.5 h-3.5 shrink-0" />
-                    <strong className="font-mono">{code}</strong>
-                    <span className="truncate">{refused ? `· ${refused.message}` : applied ? 'đang áp dụng' : 'đang tính...'}</span>
-                  </span>
-                  <span className="inline-flex items-center gap-2 shrink-0">
-                    {applied && !refused && <strong>-{formatCurrency(applied.discountAmount)}</strong>}
-                    <button type="button" onClick={() => setVoucherCodes((current) => current.filter((item) => item !== code))} aria-label={`Gỡ ${code}`}
-                      className="p-0.5 rounded hover:bg-black/5"><X className="w-3.5 h-3.5" /></button>
-                  </span>
-                </div>
-              );
-            })}
+          </div>
 
-            <dl className="text-sm space-y-1 bg-white border border-gray-100 rounded-xl px-3 py-2.5">
-              <div className="flex justify-between"><dt className="text-gray-500">Tạm tính</dt><dd className="font-medium"><MoneyText value={quote?.subtotal ?? 0} /></dd></div>
-              <div className="flex justify-between text-green-600"><dt>Giảm giá</dt><dd className="font-medium">-<MoneyText value={quote?.discount ?? 0} /></dd></div>
-              <div className="flex justify-between items-baseline pt-1.5 border-t border-gray-200 text-lg font-bold"><dt>Khách cần trả</dt><dd className="text-primary-600 text-xl"><MoneyText value={total} /></dd></div>
-            </dl>
-          {quoteError && <p className="text-sm text-red-600">{quoteError}</p>}
-          {reservedWarnings.length > 0 && (
-            <div className="text-xs rounded-xl bg-amber-50 text-amber-800 p-3 space-y-1" role="status">
-              <p className="font-semibold inline-flex items-center gap-1"><AlertTriangle className="w-3.5 h-3.5" /> Bán lấn vào hàng đang giữ cho đơn online</p>
-              {reservedWarnings.map((warning) => <p key={warning.variantId}>{reservedText(warning)}</p>)}
-              <p>Đơn online chờ xác nhận có thể không đủ hàng. Khi thanh toán bạn cần xác nhận lại.</p>
+          {upsell.length > 0 && (
+            <div className={card}>
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <h2 className="text-sm font-semibold text-primary-700 inline-flex items-center gap-2"><Lightbulb className="w-4 h-4" /> Gợi ý mua thêm</h2>
+                <span className="text-[11px] font-medium rounded-full bg-amber-50 text-amber-700 px-2 py-0.5">{upsell.length} đề xuất</span>
+              </div>
+              <ul className="space-y-2">
+                {upsell.map((option) => (
+                  <li key={option.code} className="rounded-xl border border-gray-100 px-3 py-2 text-sm">
+                    <p className="flex items-center justify-between gap-2">
+                      <span className="font-mono font-semibold text-gray-900">{option.code}</span>
+                      <span className="text-[11px] text-gray-500 truncate">{option.summary}</span>
+                    </p>
+                    <p className="mt-1 flex justify-between text-xs"><span className="text-gray-500">Cần mua thêm</span><strong>{formatCurrency(option.need)}</strong></p>
+                    <p className="flex justify-between text-xs"><span className="text-gray-500">Giảm thêm</span><strong className="text-green-600">+{formatCurrency(option.more)}</strong></p>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
-          <div>
-            <p className="text-xs font-medium text-gray-500 mb-1.5">Phương thức thanh toán</p>
-            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Phương thức thanh toán">
+
+          <div className={`${card} space-y-3`}>
+            <dl className="text-sm space-y-1">
+              <div className="flex justify-between"><dt className="text-gray-500">Tạm tính</dt><dd className="font-medium"><MoneyText value={quote?.subtotal ?? 0} /></dd></div>
+              <div className="flex justify-between text-green-600"><dt>Giảm giá</dt><dd className="font-medium">-<MoneyText value={quote?.discount ?? 0} /></dd></div>
+              <div className="flex justify-between items-baseline pt-1.5 border-t border-gray-200 text-base font-bold"><dt>Khách cần trả</dt><dd className="text-primary-600 text-lg"><MoneyText value={total} /></dd></div>
+            </dl>
+            {quoteError && <p className="text-sm text-red-600">{quoteError}</p>}
+            {reservedWarnings.length > 0 && (
+              <div className="text-xs rounded-xl bg-amber-50 text-amber-800 p-3 space-y-1" role="status">
+                <p className="font-semibold inline-flex items-center gap-1"><AlertTriangle className="w-3.5 h-3.5" /> Bán lấn vào hàng đang giữ cho đơn online</p>
+                {reservedWarnings.map((warning) => <p key={warning.variantId}>{reservedText(warning)}</p>)}
+                <p>Đơn online chờ xác nhận có thể không đủ hàng. Khi thanh toán bạn cần xác nhận lại.</p>
+              </div>
+            )}
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Phương thức thanh toán">
               {PAY_METHODS.map(({ code, label, icon: Icon }) => (
                 <button key={code} type="button" role="radio" aria-checked={payMethod === code} onClick={() => setPayMethod(code)}
-                  className={`h-11 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition ${payMethod === code
+                  className={`px-3 py-1.5 rounded-full border text-xs font-semibold inline-flex items-center gap-1.5 transition ${payMethod === code
                     ? 'border-primary-600 bg-primary-50 text-primary-700 ring-1 ring-primary-600'
                     : 'border-gray-200 text-gray-600 hover:border-gray-300 hover:bg-gray-50'}`}>
-                  <Icon className="w-4 h-4" /> {label.replace(' (máy POS)', '')}
+                  <Icon className="w-3.5 h-3.5" /> {label.replace(' (máy POS)', '')}
                 </button>
               ))}
             </div>
           </div>
-          <button type="button" disabled={!cart.length || !quote || Boolean(quoteError) || rejected.length > 0}
-            onClick={() => { setPayError(''); setPaying(true); }}
-            className="btn-primary w-full py-3 text-base disabled:opacity-50">
-            Thanh toán{cart.length > 0 && quote ? ` · ${formatCurrency(total)}` : ''}
-          </button>
-          {rejected.length > 0 && <p className="text-xs text-red-600">Gỡ các voucher không dùng được trước khi thanh toán.</p>}
+          </div>
+
+          <div className="shrink-0">
+            <button type="button" disabled={!cart.length || !quote || Boolean(quoteError) || rejected.length > 0}
+              onClick={() => { setPayError(''); setPaying(true); }}
+              className="btn-primary w-full py-3.5 text-base font-bold shadow-lg disabled:opacity-50 flex items-center justify-between px-5">
+              <span>Thanh toán</span>
+              <span>{cart.length > 0 && quote ? formatCurrency(total) : ''}</span>
+            </button>
+            {rejected.length > 0 && <p className="mt-1 text-xs text-red-600">Gỡ các voucher không dùng được trước khi thanh toán.</p>}
           </div>
         </section>
       </div>
 
-      <Modal open={Boolean(picked)} size="md" title={picked?.productName || ''} onClose={() => setPicked(null)}
-        footer={<button type="button" onClick={() => setPicked(null)} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Xong</button>}>
-        {picked && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            {picked.variants.map((variant) => (
-              <button key={variant.variantId} type="button" disabled={variant.stock === 0} onClick={() => addVariant(variant, picked.productName)}
-                className="text-left rounded-xl border border-gray-200 p-3 hover:border-primary-300 disabled:opacity-50 disabled:cursor-not-allowed">
-                <p className="font-semibold text-gray-900">{variant.size} · {variant.color}</p>
-                {sizeTags(variant.size).map((tag) => (
-                  <span key={tag} className="inline-block mr-1 text-[10px] font-semibold text-rose-700 bg-rose-50 rounded px-1.5">{tag}</span>
-                ))}
-                <p className="text-xs font-mono text-gray-500">{variant.sku}</p>
-                <p className="text-sm text-primary-600 font-semibold">{formatCurrency(variant.price)}</p>
-                <p className={`text-xs ${variant.stock === 0 ? 'text-red-600 inline-flex items-center gap-1' : 'text-gray-500'}`}>
-                  {variant.stock === 0 ? <><PackageX className="w-3.5 h-3.5" /> Hết hàng</> : `Còn ${variant.stock}`}
-                </p>
-                {variant.reserved > 0 && (
-                  <p className="text-[11px] text-amber-700" title="Đang giữ cho đơn online chờ xác nhận">Đang giữ {variant.reserved} cho đơn online</p>
-                )}
-              </button>
-            ))}
-          </div>
-        )}
-      </Modal>
+      <PosProductPicker open={pickerOpen} onClose={() => setPickerOpen(false)}
+        search={{
+          keyword,
+          setKeyword,
+          onCompositionStart: () => setComposing(true),
+          onCompositionEnd: (event) => { setComposing(false); setKeyword(event.currentTarget.value); },
+        }}
+        products={products} loading={productsLoading} searchedKeyword={searchedKeyword} cart={cart} sizeTags={sizeTags}
+        onAdd={(variant, product) => addVariant(variant, product.productName, product.thumbnailUrl)} />
+      <CameraScanModal open={cameraOpen} onClose={() => setCameraOpen(false)} onCode={scan} />
 
       {returning && <ReturnModal onClose={() => setReturning(false)} onDone={returnDone} />}
       <Modal open={Boolean(exchangeReceipt)} size="sm" title="Đổi hàng xong" onClose={() => setExchangeReceipt(null)}
@@ -773,7 +857,7 @@ const StaffPos = () => {
         <PrintStatus status={printStatus} />
       </Modal>
 
-      <CustomerFormModal open={creatingCustomer} api={staffCustomerApi} initialPhone={phone} onClose={() => setCreatingCustomer(false)}
+      <CustomerFormModal open={creatingCustomer} api={staffCustomerApi} initialPhone={/^[\d\s.-]+$/.test(phone.trim()) ? phone.replace(/\D/g, '') : ''}onClose={() => setCreatingCustomer(false)}
         onSaved={(saved) => { setCreatingCustomer(false); setCustomer(saved); setPhoneMessage(''); toast.success(`Đã thêm khách hàng ${saved.customerCode} · ${saved.fullName}`); }} />
 
 
