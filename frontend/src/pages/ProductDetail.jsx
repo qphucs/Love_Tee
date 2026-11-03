@@ -26,7 +26,7 @@ const ProductDetail = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { isAuthenticated, canShop, initializing } = useAuth();
-  const { refreshCart } = useCart();
+  const { refreshCart, setItemsSelected } = useCart();
 
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -73,6 +73,15 @@ const ProductDetail = () => {
   const selectedVariant = variants.find((variant) => variant.variantId === selectedVariantId) || null;
   const stock = selectedVariant?.stockQuantity ?? 0;
 
+  // "Mua ngay": the cart page opens with only the line(s) just added ticked, the other lines stay in the cart un-ticked
+  const openCartWithOnly = useCallback(async (cartItemIds) => {
+    const cart = await cartApi.getCart();
+    const others = (cart?.items || []).map((item) => item.cartItemId).filter((id) => !cartItemIds.includes(id));
+    setItemsSelected(others, false);
+    setItemsSelected(cartItemIds, true);
+    navigate('/cart');
+  }, [navigate, setItemsSelected]);
+
   const addToCart = useCallback(
     async ({ variantId, quantity: amount, buyNow }) => {
       setAdding(true);
@@ -80,8 +89,7 @@ const ProductDetail = () => {
         const line = await cartApi.addToCart({ variantId, quantity: amount });
         await refreshCart();
         if (buyNow) {
-          // only this line is ordered, whatever else is ticked in the cart
-          navigate('/checkout', { state: { cartItemIds: [line.cartItemId] } });
+          await openCartWithOnly([line.cartItemId]);
           return;
         }
         toast.success(`Đã thêm ${amount} sản phẩm vào giỏ hàng`);
@@ -91,7 +99,7 @@ const ProductDetail = () => {
         setAdding(false);
       }
     },
-    [navigate, refreshCart, toast]
+    [openCartWithOnly, refreshCart, toast]
   );
 
   const addPairToCart = useCallback(
@@ -101,7 +109,7 @@ const ProductDetail = () => {
         const lines = await cartApi.addPair({ firstVariantId, secondVariantId, quantity: 1 });
         await refreshCart();
         if (buyNow) {
-          navigate('/checkout', { state: { cartItemIds: lines.map((line) => line.cartItemId) } });
+          await openCartWithOnly(lines.map((line) => line.cartItemId));
           return;
         }
         toast.success('Đã thêm cặp áo vào giỏ hàng');
@@ -111,7 +119,7 @@ const ProductDetail = () => {
         setAdding(false);
       }
     },
-    [navigate, refreshCart, toast]
+    [openCartWithOnly, refreshCart, toast]
   );
 
   // Finish the "add to cart" a guest started before being sent to the login page.
