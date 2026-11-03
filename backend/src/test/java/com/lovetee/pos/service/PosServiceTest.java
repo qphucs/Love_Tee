@@ -16,8 +16,6 @@ import com.lovetee.inventory.entity.StockMovement;
 import com.lovetee.inventory.repository.StockQuery;
 import com.lovetee.inventory.service.InMemoryStock;
 import com.lovetee.pos.dto.PosDtos.*;
-import com.lovetee.pos.entity.PosShift;
-import com.lovetee.pos.repository.PosShiftRepository;
 import com.lovetee.product.entity.Product;
 import com.lovetee.product.entity.ProductVariant;
 import com.lovetee.product.repository.ProductRepository;
@@ -51,7 +49,6 @@ class PosServiceTest {
     private static final AuthenticatedUser ADMIN = new AuthenticatedUser(1, "admin@lovetee.com", "admin", 40L);
 
     private InMemoryStock stock;
-    private PosShiftRepository shiftRepository;
     private ProductVariantRepository variantRepository;
     private CustomerProfileRepository customerRepository;
     private VoucherService voucherService;
@@ -59,15 +56,10 @@ class PosServiceTest {
     private InvoiceStatusService statusService;
     private PosService service;
     private StaffAccessService access;
-    private final PosShift shift = PosShift.builder().shiftId(3).staffId(2)
-            .initialCash(BigDecimal.valueOf(1_000_000)).build();
 
     @BeforeEach
     void setUp() {
         stock = new InMemoryStock().stock(1, 20).stock(2, 1);
-        shiftRepository = mock(PosShiftRepository.class);
-        when(shiftRepository.findOpenByStaffId(2)).thenReturn(Optional.of(shift));
-        when(shiftRepository.findForUpdate(3)).thenReturn(Optional.of(shift));
         access = mock(StaffAccessService.class);
         StaffMember seller = new StaffMember(5, "staff", 2, "Lê Thu Ngân");
         when(access.sellerOf(POS1)).thenReturn(seller);
@@ -93,13 +85,10 @@ class PosServiceTest {
         statusService = mock(InvoiceStatusService.class);
         ShopInvoiceService shopInvoiceService = mock(ShopInvoiceService.class);
         when(shopInvoiceService.toDetail(any(), anyBoolean())).thenReturn(new AdminInvoiceDetailResponse());
-        com.lovetee.pos.repository.PosReturnRepository returns = mock(com.lovetee.pos.repository.PosReturnRepository.class);
-        when(returns.cashRefundsOf(any())).thenReturn(BigDecimal.ZERO);
-        when(returns.returnedValueOf(any())).thenReturn(BigDecimal.ZERO);
-        service = new PosService(shiftRepository, access, mock(StockQuery.class), mock(ProductRepository.class),
+        service = new PosService(access, mock(StockQuery.class), mock(ProductRepository.class),
                 variantRepository, mock(ProductMapper.class), customerRepository, voucherService, invoiceRepository, codes,
-                new InvoiceStockService(stock.service), statusService, mock(com.lovetee.staff.StaffProfileRepository.class), shopInvoiceService, mock(PosTransferService.class),
-                returns, Clock.fixed(InMemoryStock.NOW.atZone(InMemoryStock.VN).toInstant(), InMemoryStock.VN));
+                new InvoiceStockService(stock.service), statusService, shopInvoiceService, mock(PosTransferService.class),
+                Clock.fixed(InMemoryStock.NOW.atZone(InMemoryStock.VN).toInstant(), InMemoryStock.VN));
     }
 
     private static OrderItem item(int variantId, int quantity) {
@@ -144,7 +133,7 @@ class PosServiceTest {
         assertThat(invoice.getInvoiceStatus()).isEqualTo("completed");
         assertThat(invoice.getPaymentStatus()).isEqualTo("paid");
         assertThat(invoice.getSellerStaffId()).isEqualTo(2);
-        assertThat(invoice.getShiftId()).isEqualTo(3);
+        assertThat(invoice.getShiftId()).isNull();
         assertThat(invoice.getBuyerName()).isEqualTo("Khách Mới");
         assertThat(invoice.getGrandTotal()).isEqualByComparingTo("500000");
         assertThat(invoice.getDetails()).singleElement().satisfies(line -> {
@@ -181,11 +170,10 @@ class PosServiceTest {
     }
 
     @Test
-    void noSaleWithoutAnOpenShift() {
-        when(shiftRepository.findOpenByStaffId(2)).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> service.checkout(POS1, order(List.of(item(1, 1)), List.of(pay("cash", 250_000, null)))))
-                .isInstanceOf(ConflictException.class).hasMessageContaining("mở ca");
-        verify(invoiceRepository, never()).save(any());
+    void signingInIsEnoughToSellNoShiftIsNeeded() {
+        service.checkout(POS1, order(List.of(item(1, 1)), List.of(pay("cash", 250_000, null))));
+        assertThat(savedInvoice().getShiftId()).isNull();
+        assertThat(stock.quantity(1)).isEqualTo(19);
     }
 
     @Test
@@ -197,26 +185,11 @@ class PosServiceTest {
     }
 
     @Test
-    void theAdminOpensAShiftAndSellsAtTheCounterFromTheSameStock() {
-        PosShift adminShift = PosShift.builder().shiftId(8).staffId(9).initialCash(BigDecimal.ZERO).build();
-        when(shiftRepository.findOpenByStaffId(9)).thenReturn(Optional.empty());
-        when(shiftRepository.saveAndFlush(any(PosShift.class))).thenReturn(adminShift);
-        OpenShiftRequest open = new OpenShiftRequest();
-        open.setInitialCash(BigDecimal.ZERO);
-
-        service.openShift(ADMIN, open);
-        ArgumentCaptor<PosShift> opened = ArgumentCaptor.forClass(PosShift.class);
-        verify(shiftRepository).saveAndFlush(opened.capture());
-        assertThat(opened.getValue().getStaffId()).isEqualTo(9);
-
-        // pos1 keeps their own shift open at the same time (one open shift per person, several people)
-        when(shiftRepository.findOpenByStaffId(9)).thenReturn(Optional.of(adminShift));
-        when(shiftRepository.findForUpdate(8)).thenReturn(Optional.of(adminShift));
+    void theAdminSellsAtTheCounterFromTheSameStock() {
         service.checkout(ADMIN, order(List.of(item(1, 3)), List.of(pay("cash", 750_000, null))));
 
         Invoice invoice = savedInvoice();
         assertThat(invoice.getSellerStaffId()).isEqualTo(9);
-        assertThat(invoice.getShiftId()).isEqualTo(8);
         assertThat(stock.quantity(1)).isEqualTo(17);
         verify(statusService).recordCreation(invoice, 1, "Bán tại quầy");
     }
@@ -224,7 +197,7 @@ class PosServiceTest {
     @Test
     void walkInCustomerIsKhachLe() {
         when(voucherService.applyCodes(any(), any(), any(), any(), anyBoolean())).thenReturn(new VoucherApplication(List.of(), List.of()));
-        service.checkout(POS1, order(List.of(item(1, 1)), List.of(pay("card_pos", 250_000, null))));
+        service.checkout(POS1, order(List.of(item(1, 1)), List.of(pay("bank_transfer", 250_000, null))));
         assertThat(savedInvoice().getBuyerName()).isEqualTo("Khách lẻ");
         assertThat(savedInvoice().getCustomerId()).isNull();
     }
@@ -237,8 +210,16 @@ class PosServiceTest {
         @Test
         void severalMethodsMustAddUpToTheTotal() {
             List<PaymentTransaction> payments = PosService.payments(
-                    List.of(pay("cash", 200_000, 200_000L), pay("bank_transfer", 200_000, null), pay("card_pos", 100_000, null)), total);
-            assertThat(payments).hasSize(3);
+                    List.of(pay("cash", 200_000, 200_000L), pay("bank_transfer", 300_000, null)), total);
+            assertThat(payments).hasSize(2);
+        }
+
+        @Test
+        void aCardIsNoLongerAccepted() {
+            assertThatThrownBy(() -> PosService.payments(List.of(pay("card_pos", 500_000, null)), total))
+                    .isInstanceOf(BadRequestException.class).hasMessageContaining("không còn nhận thanh toán bằng thẻ");
+            assertThatThrownBy(() -> PosService.payments(List.of(pay("cash", 200_000, null), pay("CARD_POS", 300_000, null)), total))
+                    .isInstanceOf(BadRequestException.class).hasMessageContaining("thẻ");
         }
 
         @Test

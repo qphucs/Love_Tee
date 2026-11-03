@@ -9,8 +9,6 @@ import com.lovetee.common.exception.ResourceNotFoundException;
 import com.lovetee.common.response.PageResponse;
 import com.lovetee.common.util.Paging;
 import com.lovetee.common.util.SecurityUtils;
-import com.lovetee.pos.entity.PosShift;
-import com.lovetee.pos.repository.PosShiftRepository;
 import com.lovetee.staff.dto.StaffDtos.*;
 import com.lovetee.staff.dto.*;
 import com.lovetee.security.Roles;
@@ -36,8 +34,7 @@ import java.util.regex.Pattern;
 
 /**
  * Staff management (admin). Creating a staff member creates their sign-in account with the role staff. Everybody works
- * in the one shop. "Nghỉ việc" (inactive) locks the account; it is refused while the person has an open
- * POS shift. The code is generated (NV + id, older codes such as POS001 are kept) and the sign-in email never changes;
+ * in the one shop. "Nghỉ việc" (inactive) locks the account. The code is generated (NV + id, older codes such as POS001 are kept) and the sign-in email never changes;
  * the admin can set a new password. Nothing is deleted.
  */
 @Service
@@ -48,7 +45,6 @@ public class StaffService {
     private final StaffProfileRepository staffRepository;
     private final AccountRepository accountRepository;
     private final PasswordEncoder passwordEncoder;
-    private final PosShiftRepository shiftRepository;
     private final StaffQuery staffQuery;
     private final SecurityUtils securityUtils;
     private final Clock clock;
@@ -89,25 +85,12 @@ public class StaffService {
         return mapToResponse(find(staffId));
     }
 
-    /** Information, POS sales (all time and this month) and the shift still open. */
+    /** Information and POS sales (all time and this month). */
     @Transactional(readOnly = true)
     public StaffDetail getStaffDetail(Integer staffId) {
         StaffProfile staff = find(staffId);
         LocalDateTime monthStart = LocalDateTime.now(clock).withDayOfMonth(1).toLocalDate().atStartOfDay();
-        OpenShift open = shiftRepository.findOpenByStaffId(staffId)
-                .map((PosShift shift) -> new OpenShift(shift.getShiftId(), shift.getOpenedAt()))
-                .orElse(null);
-        return new StaffDetail(mapToResponse(staff), staffQuery.sales(staffId, monthStart), open);
-    }
-
-    /** POS shifts of the staff member, newest first. */
-    @Transactional(readOnly = true)
-    public PageResponse<ShiftRow> getShifts(Integer staffId, int page, int size) {
-        find(staffId);
-        int pageSize = Paging.size(size);
-        int pageIndex = Paging.page(page);
-        return PageResponse.of(staffQuery.shifts(staffId, pageIndex * pageSize, pageSize), pageIndex, pageSize,
-                staffQuery.countShifts(staffId));
+        return new StaffDetail(mapToResponse(staff), staffQuery.sales(staffId, monthStart));
     }
 
     @Transactional(readOnly = true)
@@ -190,7 +173,7 @@ public class StaffService {
 
     /**
      * true = đang làm (account unlocked); false = nghỉ việc (account locked, sign-in refused).
-     * Refused while the person has an open POS shift, and for the signed-in admin themself.
+     * Refused for the signed-in admin themself.
      */
     @Transactional
     public StaffResponse updateStaffStatus(Integer staffId, Boolean isActive) {
@@ -201,10 +184,6 @@ public class StaffService {
             if (account != null && account.getAccountId().equals(securityUtils.getCurrentAccountId())) {
                 throw new ConflictException("Không thể tự chuyển tài khoản của chính mình sang nghỉ việc");
             }
-            shiftRepository.findOpenByStaffId(staffId).ifPresent(shift -> {
-                throw new ConflictException(staff.getFullName() + " đang có ca bán hàng mở (ca #" + shift.getShiftId()
-                        + "). Hãy đóng ca trước khi chuyển sang nghỉ việc");
-            });
         }
         staff.setIsActive(active);
         if (account != null) {

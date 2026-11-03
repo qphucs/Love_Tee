@@ -10,7 +10,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * pos_returns (migration 015): goods of a counter invoice brought back, in the shift of the seller.
+ * pos_returns (migration 015): goods of a counter invoice brought back. shift_id: the cash-desk shift of returns made
+ * before shifts were dropped (NULL since migration 021).
  * returnedValue = value of the goods given back; refundAmount = money given back (cash / bank transfer) after an
  * exchange took its part; exchangeInvoiceId = the new invoice of an exchange.
  */
@@ -36,7 +37,7 @@ public class PosReturn {
     @Column(name = "invoice_id", nullable = false)
     private Integer invoiceId;
 
-    @Column(name = "shift_id", nullable = false)
+    @Column(name = "shift_id")
     private Integer shiftId;
 
     @Column(name = "staff_id", nullable = false)

@@ -10,7 +10,7 @@ const PERMISSION_GROUPS = [
     group: 'Bán hàng & Đơn hàng',
     permissions: [
       { name: 'Mua hàng trực tuyến', customer: true, staff: false, admin: true, note: 'Nhân viên mở trang mua sắm sẽ được chuyển về POS' },
-      { name: 'Bán hàng tại quầy (POS)', customer: false, staff: true, admin: true, note: 'Yêu cầu mở ca làm việc của nhân viên' },
+      { name: 'Bán hàng tại quầy (POS)', customer: false, staff: true, admin: true, note: 'Đăng nhập là bán được, không cần mở ca; thanh toán tiền mặt hoặc chuyển khoản' },
       { name: 'Xem lịch sử đơn hàng cá nhân', customer: true, staff: false, admin: true, note: 'Tra cứu trong mục Tài khoản' },
       { name: 'Xử lý đơn online & hoá đơn POS', customer: false, staff: true, admin: true, note: 'Xác nhận, giao hàng, hoàn tất; nhân viên chỉ xem hoá đơn POS của cửa hàng mình' },
       { name: 'Huỷ đơn hàng', customer: true, staff: true, admin: true, note: 'Khách tự huỷ đơn của mình khi còn chờ xác nhận / đã xác nhận' },
@@ -24,7 +24,7 @@ const PERMISSION_GROUPS = [
       { name: 'Thêm mới / Chỉnh sửa sản phẩm', customer: false, staff: false, admin: true, note: 'Quản trị viên cấu hình biến thể, màu sắc, giá bán' },
       { name: 'Quản lý danh mục & phân cấp', customer: false, staff: false, admin: true, note: 'Tạo mã danh mục, hình ảnh minh họa' },
       { name: 'Kiểm tra số tồn & Tra cứu', customer: false, staff: true, admin: true, note: 'Nhân viên tra cứu số lượng tồn khi bán' },
-      { name: 'Nhập hàng & Kiểm kê', customer: false, staff: true, admin: true, note: 'Nhân viên lập phiếu tại cửa hàng của mình; admin ở tất cả cửa hàng' },
+      { name: 'Nhập hàng', customer: false, staff: true, admin: true, note: 'Nhân viên lập phiếu tại cửa hàng của mình; admin ở tất cả cửa hàng' },
       { name: 'Xuất huỷ hàng hỏng', customer: false, staff: false, admin: true, note: 'Chỉ Quản trị viên được lập phiếu xuất huỷ' },
     ],
   },
@@ -78,7 +78,7 @@ const ROLES_INFO = [
     name: 'Nhân viên cửa hàng',
     badge: 'bg-blue-100 text-blue-800 border-blue-200',
     icon: UserCheck,
-    desc: 'Đội ngũ trực quầy bán lẻ: mở/đóng ca bán hàng POS, xử lý đơn online, nhập hàng / kiểm kê và quản lý khách hàng tại cửa hàng của mình.',
+    desc: 'Đội ngũ trực quầy bán lẻ: bán hàng tại quầy (POS), xử lý đơn online, nhập hàng và quản lý khách hàng tại cửa hàng của mình.',
     count: 'Nhân sự bán lẻ',
   },
   {

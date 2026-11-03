@@ -133,26 +133,6 @@ public class InventoryService {
         return total.divide(BigDecimal.valueOf((long) stockBefore + quantity), 0, java.math.RoundingMode.HALF_UP);
     }
 
-    /**
-     * Sets the counted quantity (stocktake). Same quantity: nothing is written (rejectUnchanged = true refuses it,
-     * for a one-line stocktake where a reason was typed for a difference). Returns the stock before.
-     */
-    public int setQuantity(Integer variantId, int quantity, StockMovementType type, String reason,
-                           Integer actorAccountId, Integer documentId, boolean rejectUnchanged) {
-        if (quantity < 0) {
-            throw new BadRequestException("Số tồn không được âm");
-        }
-        int current = quantityOf(inventoryRepository.findForUpdate(variantId).orElse(null));
-        if (quantity == current) {
-            if (rejectUnchanged) {
-                throw new BadRequestException("Số lượng thực tế bằng tồn hiện tại (" + current + "), không cần điều chỉnh");
-            }
-        } else {
-            change(variantId, quantity - current, type, reason, null, documentId, actorAccountId);
-        }
-        return current;
-    }
-
     /** Shelf of a stock row (not a stock change: no movement). */
     public void updateShelf(Integer variantId, String shelfLocation) {
         Inventory row = inventoryRepository.findForUpdate(variantId)

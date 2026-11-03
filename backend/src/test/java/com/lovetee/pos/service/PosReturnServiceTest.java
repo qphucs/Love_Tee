@@ -9,9 +9,7 @@ import com.lovetee.inventory.service.InventoryService;
 import com.lovetee.pos.dto.PosReturnDtos.ReturnLineRequest;
 import com.lovetee.pos.dto.PosReturnDtos.ReturnRequest;
 import com.lovetee.pos.entity.PosReturn;
-import com.lovetee.pos.entity.PosShift;
 import com.lovetee.pos.repository.PosReturnRepository;
-import com.lovetee.pos.repository.PosShiftRepository;
 import com.lovetee.product.entity.Product;
 import com.lovetee.product.entity.ProductVariant;
 import com.lovetee.product.repository.ProductVariantRepository;
@@ -45,7 +43,6 @@ class PosReturnServiceTest {
 
     private final InvoiceRepository invoiceRepository = mock(InvoiceRepository.class);
     private final PosReturnRepository returnRepository = mock(PosReturnRepository.class);
-    private final PosShiftRepository shiftRepository = mock(PosShiftRepository.class);
     private final StaffAccessService staffAccessService = mock(StaffAccessService.class);
     private final InventoryService inventoryService = mock(InventoryService.class);
     private final ProductVariantRepository variantRepository = mock(ProductVariantRepository.class);
@@ -54,13 +51,10 @@ class PosReturnServiceTest {
     @BeforeEach
     void setUp() {
         Clock clock = Clock.fixed(Instant.parse("2026-11-02T08:00:00Z"), ZONE);
-        service = new PosReturnService(invoiceRepository, returnRepository, shiftRepository, staffAccessService,
+        service = new PosReturnService(invoiceRepository, returnRepository, staffAccessService,
                 mock(StaffProfileRepository.class), inventoryService, variantRepository, mock(PosService.class),
                 mock(ShopInvoiceService.class), clock);
         when(staffAccessService.sellerOf(STAFF)).thenReturn(new StaffMember(20, "staff", 5, "Lê Thu Ngân"));
-        PosShift shift = PosShift.builder().shiftId(7).build();
-        when(shiftRepository.findOpenByStaffId(5)).thenReturn(Optional.of(shift));
-        when(shiftRepository.findForUpdate(7)).thenReturn(Optional.of(shift));
         when(returnRepository.saveAndFlush(any(PosReturn.class))).thenAnswer(call -> call.getArgument(0));
 
         Invoice invoice = Invoice.builder().invoiceId(48L).invoiceCode("INV202611020002").invoiceChannel("pos")

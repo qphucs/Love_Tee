@@ -93,11 +93,6 @@ export const StatusBadge = ({ type, status, label, ...props }) => {
     expired: { variant: 'danger', label: 'Hết hạn', dot: true },
   };
 
-  const SHIFT_STATUS = {
-    open: { variant: 'success', label: 'Đang mở', dot: true },
-    closed: { variant: 'neutral', label: 'Đã đóng ca', dot: true },
-  };
-
   const COUPLE_STATUS = {
     pending: { variant: 'warning', label: 'Đang mời', dot: true },
     active: { variant: 'primary', label: 'Đã ghép đôi', dot: true },
@@ -110,7 +105,6 @@ export const StatusBadge = ({ type, status, label, ...props }) => {
   if (type === 'invoice' && INVOICE_STATUS[status]) config = INVOICE_STATUS[status];
   else if (type === 'stock' && STOCK_STATUS[status]) config = STOCK_STATUS[status];
   else if (type === 'voucher' && VOUCHER_STATUS[status]) config = VOUCHER_STATUS[status];
-  else if (type === 'shift' && SHIFT_STATUS[status]) config = SHIFT_STATUS[status];
   else if (type === 'couple' && COUPLE_STATUS[status]) config = COUPLE_STATUS[status];
 
   return (

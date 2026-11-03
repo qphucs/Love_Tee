@@ -304,7 +304,7 @@ Table stock_documents {
   }
 
   Note: '''
-  CK_stock_documents_type: ([document_type]="dispose" OR [document_type]="adjust" OR [document_type]="import")
+  CK_stock_documents_type: ([document_type]="dispose" OR [document_type]="adjust" OR [document_type]="export" OR [document_type]="import")
   '''
 }
 
@@ -374,7 +374,7 @@ Table stock_movements {
 
   Note: '''
   CK_stock_movements_qty: ([change_qty]<>(0) AND [qty_after]>=(0))
-  CK_stock_movements_type: ([type]="cancel_restore" OR [type]="online_sale" OR [type]="pos_sale" OR [type]="discontinue" OR [type]="dispose" OR [type]="adjust" OR [type]="import")
+  CK_stock_movements_type: ([type]="pos_return" OR [type]="cancel_restore" OR [type]="online_sale" OR [type]="pos_sale" OR [type]="discontinue" OR [type]="dispose" OR [type]="adjust" OR [type]="export" OR [type]="import")
   '''
 }
 

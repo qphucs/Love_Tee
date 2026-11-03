@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  CalendarHeart, Gift, ArrowRight, ShoppingBag, Truck,
-  RotateCcw, Flame, Clock, Copy, Check,
-  ChevronLeft, ChevronRight, Wallet, Tag, Palette, CheckCircle2
+  CalendarHeart, Gift, ArrowRight, ShoppingBag,
+  Flame, Clock, Copy, Check,
+  ChevronLeft, ChevronRight, Tag, Palette, CheckCircle2
 } from 'lucide-react';
 import ProductCard from '../components/ui/ProductCard';
 import Loading from '../components/shared/Loading';
@@ -31,7 +31,8 @@ const HERO_SLIDES = [
     ctaSecondaryLink: '/products?allowCustomization=true',
     badgeText: 'Đánh giá 5 sao từ +5,000 cặp đôi',
     badgeValue: 'Best Seller 2024',
-    image: 'https://images.unsplash.com/photo-1517423568366-8b83523034fd?q=80&w=1200&auto=format&fit=crop',
+    image: '/hero/couple-tee.jpg',
+    imageAlt: 'Áo thun đôi LoveTee màu trắng và đen thêu trái tim Love',
     gradient: 'from-rose-500/10 via-pinky-100/30 to-warm-50',
   },
   {
@@ -46,7 +47,8 @@ const HERO_SLIDES = [
     ctaSecondaryLink: '/products',
     badgeText: 'Thiết kế theo yêu cầu',
     badgeValue: 'In & giao trong 48h',
-    image: 'https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?q=80&w=1200&auto=format&fit=crop',
+    image: '/hero/couple-cap.jpg',
+    imageAlt: 'Nón đôi LoveTee màu trắng và đen thêu trái tim Love',
     gradient: 'from-pinky-500/10 via-rose-100/30 to-warm-50',
   },
   {
@@ -61,32 +63,9 @@ const HERO_SLIDES = [
     ctaSecondaryLink: '/me/vouchers',
     badgeText: 'Ưu đãi độc quyền cặp đôi',
     badgeValue: 'Voucher tới 500K',
-    image: 'https://images.unsplash.com/photo-1529333166437-7750a6dd5a70?q=80&w=1200&auto=format&fit=crop',
+    image: '/hero/couple-hoodie.jpg',
+    imageAlt: 'Áo hoodie đôi LoveTee màu trắng và đen thêu trái tim Love',
     gradient: 'from-lavender-500/10 via-rose-100/30 to-warm-50',
-  },
-];
-
-// Value Proposition Bar
-const VALUE_PROPS = [
-  {
-    icon: Truck,
-    title: 'Miễn phí giao hàng',
-    desc: 'Cho tất cả đơn hàng từ 499.000₫ toàn quốc',
-  },
-  {
-    icon: RotateCcw,
-    title: 'Đổi trả trong 30 ngày',
-    desc: 'Hỗ trợ đổi size & mẫu miễn phí tận nhà',
-  },
-  {
-    icon: Palette,
-    title: 'Thiết kế theo yêu cầu',
-    desc: 'Thêu tên, in ngày kỷ niệm & hình riêng',
-  },
-  {
-    icon: Wallet,
-    title: 'Ví LoveTee & Quà tặng',
-    desc: 'Thanh toán 1-chạm & tích điểm ngày yêu',
   },
 ];
 
@@ -127,7 +106,7 @@ const FEATURED_COUNT = 5;
 const FEATURED_ROW_CLASSES = ['', '', 'hidden md:block', 'hidden xl:block', 'hidden xl:block'];
 
 const Home = () => {
-  const { user, isAuthenticated } = useAuth();
+  const { isAuthenticated } = useAuth();
   const { refreshCart } = useCart();
   const toast = useToast();
   const navigate = useNavigate();
@@ -198,7 +177,7 @@ const Home = () => {
   return (
     <div className="w-full overflow-x-hidden font-sans">
       {/* 1. Hero banner: copy on the left, photo filling the right half */}
-      <section className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-10 pt-4">
+      <section className="w-full px-4 sm:px-6 lg:px-10 pt-4">
         <div className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-primary-50 via-warm-50 to-primary-100/70 border border-warm-200 min-h-[420px] lg:min-h-[470px]">
           <AnimatePresence mode="wait">
             {HERO_SLIDES.map((slide, index) => {
@@ -221,9 +200,9 @@ const Home = () => {
                       <Link to={slide.ctaSecondaryLink} className="btn-secondary !rounded-full !px-6 !py-3 text-sm">{slide.ctaSecondary}</Link>
                     </div>
                   </div>
-                  <div className="lg:w-1/2 h-64 sm:h-80 lg:h-auto relative">
-                    <img src={slide.image} alt={slide.title}
-                      className="absolute inset-0 w-full h-full object-cover lg:[mask-image:linear-gradient(to_right,transparent,black_28%)]" />
+                  {/* the whole product on white (the photos have a white background), fading into the banner on the left */}
+                  <div className="lg:w-1/2 h-64 sm:h-80 lg:h-auto relative bg-white lg:[mask-image:linear-gradient(to_right,transparent,black_28%)]">
+                    <img src={slide.image} alt={slide.imageAlt} className="absolute inset-0 w-full h-full object-contain" />
                   </div>
                 </motion.div>
               );
@@ -246,79 +225,8 @@ const Home = () => {
         </div>
       </section>
 
-      {/* 2. Benefits strip right under the banner */}
-      <section className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-10 mt-4">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-5 bg-primary-50/60 rounded-2xl px-5 py-4 border border-primary-100">
-          {VALUE_PROPS.map((vp) => {
-            const Icon = vp.icon;
-            return (
-              <div key={vp.title} className="flex items-center gap-3 lg:justify-center">
-                <Icon className="w-8 h-8 text-primary-600 shrink-0" strokeWidth={1.75} />
-                <div>
-                  <h3 className="font-bold text-warm-900 text-sm leading-tight">{vp.title}</h3>
-                  <p className="text-xs text-warm-500 mt-0.5">{vp.desc}</p>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* 3. Customer Quick Account & Couple Status Hub */}
-      {isAuthenticated && (
-        <section className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-10 mt-8">
-          <div className="bg-gradient-to-r from-rose-50 via-pinky-50/60 to-warm-50 rounded-3xl p-5 sm:p-6 border border-rose-100/80 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-primary-600 to-rose-400 text-white font-extrabold flex items-center justify-center text-lg shadow-sm">
-                {(user?.fullName || 'U').charAt(0).toUpperCase()}
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h4 className="font-extrabold text-gray-900 text-base">
-                    Xin chào, {user?.fullName || 'Bạn'}!
-                  </h4>
-                  <span className="px-2.5 py-0.5 rounded-full bg-primary-100 text-primary-700 text-xs font-semibold">
-                    Cặp đôi thành viên
-                  </span>
-                </div>
-                <p className="text-xs text-gray-600 mt-0.5">
-                  ID LoveTee: <span className="font-mono font-bold text-primary-600">{user?.loveId || 'Chưa liên kết'}</span> · Chúc hai bạn một ngày mua sắm thật ngọt ngào!
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
-              <Link
-                to="/me/orders"
-                className="px-4 py-2 bg-white hover:bg-rose-50 rounded-xl border border-rose-200 text-xs font-bold text-gray-700 shadow-2xs transition-colors flex items-center gap-1.5"
-              >
-                <ShoppingBag size={14} className="text-primary-500" /> Đơn mua của tôi
-              </Link>
-              <Link
-                to="/loveday"
-                className="px-4 py-2 bg-white hover:bg-rose-50 rounded-xl border border-rose-200 text-xs font-bold text-gray-700 shadow-2xs transition-colors flex items-center gap-1.5"
-              >
-                <CalendarHeart size={14} className="text-primary-500" /> Cột mốc Love Day
-              </Link>
-              <Link
-                to="/me/wallet"
-                className="px-4 py-2 bg-white hover:bg-rose-50 rounded-xl border border-rose-200 text-xs font-bold text-gray-700 shadow-2xs transition-colors flex items-center gap-1.5"
-              >
-                <Wallet size={14} className="text-primary-500" /> Ví LoveTee
-              </Link>
-              <Link
-                to="/me"
-                className="px-4 py-2 bg-gradient-to-r from-primary-600 to-rose-500 text-white rounded-xl text-xs font-bold shadow-xs transition-colors flex items-center gap-1"
-              >
-                Tài khoản <ArrowRight size={13} />
-              </Link>
-            </div>
-          </div>
-        </section>
-      )}
-
       {/* 6. Featured products: centered title, category pills, 5 columns */}
-      <section className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-10 mt-12 sm:mt-14">
+      <section className="w-full px-4 sm:px-6 lg:px-10 mt-12 sm:mt-14">
         <div className="text-center">
           <div className="flex items-center justify-center gap-3 text-xs font-bold tracking-[0.2em] uppercase text-primary-600">
             <span className="hidden sm:block h-px w-16 bg-primary-300" /> Love Tee Collection <span className="hidden sm:block h-px w-16 bg-primary-300" />
@@ -371,7 +279,7 @@ const Home = () => {
       </section>
 
       {/* 5. Promotional Mega Center & Interactive Coupons (Khuyến mãi) */}
-      <section className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-10 mt-14 sm:mt-18">
+      <section className="w-full px-4 sm:px-6 lg:px-10 mt-14 sm:mt-18">
         <div className="bg-gradient-to-br from-rose-900 via-primary-950 to-gray-950 rounded-3xl p-6 sm:p-10 lg:p-12 text-white relative overflow-hidden shadow-xl">
           {/* Background sparkles */}
           <div className="absolute top-0 right-0 w-96 h-96 bg-primary-500/20 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 pointer-events-none" />
@@ -440,7 +348,7 @@ const Home = () => {
       </section>
 
       {/* 7. Couple Custom Studio Feature Section */}
-      <section className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-10 mt-16 sm:mt-20">
+      <section className="w-full px-4 sm:px-6 lg:px-10 mt-16 sm:mt-20">
         <div className="bg-gradient-to-r from-pinky-100/70 via-rose-50 to-lavender-100/70 rounded-3xl p-6 sm:p-10 lg:p-14 border border-rose-200/70 shadow-sm flex flex-col lg:flex-row items-center justify-between gap-10">
           <div className="flex-1 space-y-6">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/80 border border-rose-200 text-primary-600 font-bold text-xs">
@@ -493,7 +401,7 @@ const Home = () => {
       </section>
 
       {/* 8. Love Day Tracker Spotlight */}
-      <section className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-10 mt-16 sm:mt-20">
+      <section className="w-full px-4 sm:px-6 lg:px-10 mt-16 sm:mt-20">
         <div className="bg-gradient-to-r from-rose-500 via-primary-600 to-pinky-500 rounded-3xl p-6 sm:p-10 lg:p-12 text-white flex flex-col lg:flex-row items-center justify-between gap-8 shadow-xl">
           <div className="flex-1 space-y-5 text-center lg:text-left">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 text-white text-xs font-bold">

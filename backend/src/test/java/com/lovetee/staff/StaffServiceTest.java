@@ -5,8 +5,6 @@ import com.lovetee.account.AccountRepository;
 import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ConflictException;
 import com.lovetee.common.util.SecurityUtils;
-import com.lovetee.pos.entity.PosShift;
-import com.lovetee.pos.repository.PosShiftRepository;
 import com.lovetee.staff.dto.CreateStaffRequest;
 import com.lovetee.staff.dto.StaffDtos.ResetPasswordRequest;
 import com.lovetee.staff.dto.StaffResponse;
@@ -28,7 +26,6 @@ class StaffServiceTest {
 
     private final StaffProfileRepository staffRepository = mock(StaffProfileRepository.class);
     private final AccountRepository accountRepository = mock(AccountRepository.class);
-    private final PosShiftRepository shiftRepository = mock(PosShiftRepository.class);
     private final SecurityUtils securityUtils = mock(SecurityUtils.class);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
     private StaffService service;
@@ -36,7 +33,7 @@ class StaffServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new StaffService(staffRepository, accountRepository, encoder, shiftRepository,
+        service = new StaffService(staffRepository, accountRepository, encoder,
                 mock(StaffQuery.class), securityUtils, Clock.systemDefaultZone());
         when(staffRepository.codeFor(anyInt())).thenCallRealMethod();
         when(accountRepository.save(any(Account.class))).thenAnswer(call -> {
@@ -90,13 +87,6 @@ class StaffServiceTest {
         service.updateStaffStatus(2, false);
         assertThat(pos1.getIsActive()).isFalse();
         assertThat(pos1.getAccount().getStatus()).isEqualTo("blocked");
-    }
-
-    @Test
-    void nobodyLeavesWithAnOpenShift() {
-        when(shiftRepository.findOpenByStaffId(2)).thenReturn(Optional.of(PosShift.builder().shiftId(5).build()));
-        assertThatThrownBy(() -> service.updateStaffStatus(2, false)).isInstanceOf(ConflictException.class).hasMessageContaining("ca #5");
-        assertThat(pos1.getAccount().getStatus()).isEqualTo("active");
     }
 
     @Test

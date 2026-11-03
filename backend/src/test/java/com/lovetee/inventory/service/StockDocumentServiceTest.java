@@ -117,23 +117,11 @@ class StockDocumentServiceTest {
     }
 
     @Test
-    void aStocktakeWritesOnlyTheDifferencesAndNeedsAReason() {
-        assertThatThrownBy(() -> service.create(ADMIN, request("adjust", " ", line(10, 4))))
-                .isInstanceOf(BadRequestException.class).hasMessageContaining("lý do");
-
-        service.create(ADMIN, request("adjust", "Kiểm kê cuối tháng", line(10, 4), line(11, 2)));
-
-        assertThat(stock.quantity(10)).isEqualTo(4);
-        assertThat(stock.movements).singleElement().satisfies(movement -> {
-            assertThat(movement.getChangeQty()).isEqualTo(-1);
-            assertThat(movement.getType()).isEqualTo("adjust");
-        });
-    }
-
-    @Test
-    void aStocktakeThatChangesNothingIsRefused() {
-        assertThatThrownBy(() -> service.create(ADMIN, request("adjust", "Kiểm kê", line(10, 5))))
-                .isInstanceOf(BadRequestException.class).hasMessageContaining("bằng tồn hiện tại (5)");
+    void anAdjustDocumentIsRefused() {
+        assertThatThrownBy(() -> service.create(ADMIN, request("adjust", "Kiểm kê cuối tháng", line(10, 4))))
+                .isInstanceOf(BadRequestException.class).hasMessage("Không còn lập phiếu kiểm kê");
+        assertThat(stock.quantity(10)).isEqualTo(5);
+        assertThat(stock.movements).isEmpty();
     }
 
     @Test

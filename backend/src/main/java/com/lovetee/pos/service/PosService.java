@@ -13,17 +13,11 @@ import com.lovetee.checkout.service.ShopInvoiceService;
 import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ConflictException;
 import com.lovetee.common.exception.ResourceNotFoundException;
-import com.lovetee.common.response.PageResponse;
-import com.lovetee.common.util.MoneyFormat;
-import com.lovetee.common.util.Paging;
 import com.lovetee.customer.entity.CustomerProfile;
 import com.lovetee.customer.repository.CustomerProfileRepository;
 import com.lovetee.inventory.dto.StockDtos.StockRow;
 import com.lovetee.inventory.repository.StockQuery;
 import com.lovetee.pos.dto.PosDtos.*;
-import com.lovetee.pos.entity.PosShift;
-import com.lovetee.pos.repository.PosShiftRepository;
-import com.lovetee.pos.repository.PosReturnRepository;
 import com.lovetee.product.entity.Product;
 import com.lovetee.product.entity.ProductVariant;
 import com.lovetee.product.repository.ProductRepository;
@@ -32,9 +26,6 @@ import com.lovetee.product.service.ProductMapper;
 import com.lovetee.security.AuthenticatedUser;
 import com.lovetee.staff.StaffAccessService;
 import com.lovetee.staff.StaffAccessService.StaffMember;
-import com.lovetee.staff.StaffProfileRepository;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import com.lovetee.voucher.service.AppliedVoucher;
 import com.lovetee.voucher.service.VoucherApplication;
 import com.lovetee.voucher.service.VoucherService;
@@ -45,7 +36,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Clock;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
@@ -65,13 +55,14 @@ import java.util.stream.Collectors;
 public class PosService {
 
     /** Methods accepted at the counter (CK_payment_transactions_method). */
-    public static final Set<String> COUNTER_METHODS = Set.of("cash", "bank_transfer", "card_pos");
+    public static final Set<String> COUNTER_METHODS = Set.of("cash", "bank_transfer");
+    /** Card at the counter: no longer accepted for new invoices (older invoices paid by card keep their label). */
+    static final String CARD = "card_pos";
     /** Part of an exchange invoice paid by the goods the customer gave back (no money moves). */
     public static final String EXCHANGE = "exchange";
     static final String WALK_IN = "Khách lẻ";
     private static final int PRODUCT_LIMIT = 300;
 
-    private final PosShiftRepository shiftRepository;
     private final StaffAccessService staffAccessService;
     private final StockQuery stockQuery;
     private final ProductRepository productRepository;
@@ -83,84 +74,9 @@ public class PosService {
     private final InvoiceCodeGenerator invoiceCodeGenerator;
     private final InvoiceStockService invoiceStockService;
     private final InvoiceStatusService invoiceStatusService;
-    private final StaffProfileRepository staffProfileRepository;
     private final ShopInvoiceService shopInvoiceService;
     private final PosTransferService posTransferService;
-    private final PosReturnRepository returnRepository;
     private final Clock clock;
-
-    // ---------------------------------------------------------------- shifts
-
-    /** The open shift of the signed-in seller, or null. */
-    @Transactional(readOnly = true)
-    public ShiftView currentShift(AuthenticatedUser user) {
-        StaffMember seller = staffAccessService.sellerOf(user);
-        return shiftRepository.findOpenByStaffId(seller.staffId()).map(shift -> view(shift, seller)).orElse(null);
-    }
-
-    public ShiftView openShift(AuthenticatedUser user, OpenShiftRequest request) {
-        StaffMember seller = staffAccessService.sellerOf(user);
-        if (shiftRepository.findOpenByStaffId(seller.staffId()).isPresent()) {
-            throw new ConflictException("Bạn đang có một ca chưa đóng. Hãy đóng ca đó trước khi mở ca mới.");
-        }
-        // UX_pos_shifts_staff_open is the last guard against a double click
-        PosShift shift = shiftRepository.saveAndFlush(PosShift.builder()
-                .staffId(seller.staffId())
-                .openedAt(now())
-                .initialCash(request.getInitialCash())
-                .build());
-        log.info("Staff {} opened shift {} with {}", seller.staffId(), shift.getShiftId(), request.getInitialCash());
-        return view(shift, seller);
-    }
-
-    /** Closes the seller's own shift: expected cash is computed, the counted cash and the note are recorded. */
-    public ShiftView closeShift(AuthenticatedUser user, Integer shiftId, CloseShiftRequest request) {
-        StaffMember seller = staffAccessService.sellerOf(user);
-        PosShift shift = shiftRepository.findForUpdate(shiftId)
-                .filter(found -> Objects.equals(found.getStaffId(), seller.staffId()))
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy ca #" + shiftId));
-        if (!shift.isOpen()) {
-            throw new ConflictException("Ca này đã đóng");
-        }
-        BigDecimal expected = shift.getInitialCash().add(shiftRepository.cashOf(shiftId)).subtract(returnRepository.cashRefundsOf(shiftId));
-        String note = request.getNote() == null || request.getNote().isBlank() ? null : request.getNote().trim();
-        // a drawer that does not match must be explained (who counted wrong, change given twice...): the admin reads it
-        if (request.getActualCash().compareTo(expected) != 0 && note == null) {
-            BigDecimal difference = request.getActualCash().subtract(expected);
-            throw new BadRequestException(String.format("Tiền đếm %s %s so với hệ thống, vui lòng ghi lý do trước khi chốt ca",
-                    difference.signum() > 0 ? "dư" : "thiếu", MoneyFormat.vnd(difference.abs())));
-        }
-        shift.setExpectedCash(expected);
-        shift.setActualCash(request.getActualCash());
-        shift.setNote(note);
-        shift.setClosedAt(now());
-        shiftRepository.save(shift);
-        log.info("Staff {} closed shift {}: expected {}, actual {}", seller.staffId(), shiftId, shift.getExpectedCash(),
-                shift.getActualCash());
-        return view(shift, seller);
-    }
-
-    /**
-     * "Lịch sử ca": shifts opened between from and to (dates, inclusive), newest first. The admin sees every seller
-     * (staffId filters one); a seller sees only their own shifts.
-     */
-    @Transactional(readOnly = true)
-    public PageResponse<ShiftView> shiftHistory(AuthenticatedUser user, Integer staffId, LocalDate from, LocalDate to,
-                                                int page, int size) {
-        StaffMember member = staffAccessService.memberOf(user);
-        Integer onlyStaff = member.isAdmin() ? staffId : staffAccessService.sellerOf(user).staffId();
-        int pageSize = Paging.size(size);
-        int pageIndex = Paging.page(page);
-        Page<PosShift> shifts = shiftRepository.findHistory(onlyStaff,
-                from == null ? null : from.atStartOfDay(), to == null ? null : to.plusDays(1).atStartOfDay(),
-                PageRequest.of(pageIndex, pageSize));
-        Map<Integer, String> names = new HashMap<>();
-        staffProfileRepository.findAllById(shifts.map(PosShift::getStaffId).toSet())
-                .forEach(profile -> names.put(profile.getStaffId(), profile.getFullName()));
-        return PageResponse.of(shifts.map(shift -> view(shift, new StaffMember(null, null, shift.getStaffId(),
-                names.getOrDefault(shift.getStaffId(), "Nhân viên #" + shift.getStaffId())))).getContent(),
-                pageIndex, pageSize, shifts.getTotalElements());
-    }
 
     // ---------------------------------------------------------------- catalogue
 
@@ -223,10 +139,6 @@ public class PosService {
      */
     Invoice checkout(AuthenticatedUser user, OrderRequest request, BigDecimal exchangeCredit) {
         StaffMember seller = staffAccessService.sellerOf(user);
-        PosShift shift = shiftRepository.findOpenByStaffId(seller.staffId())
-                .flatMap(open -> shiftRepository.findForUpdate(open.getShiftId()))
-                .filter(PosShift::isOpen)
-                .orElseThrow(() -> new ConflictException("Chưa mở ca: hãy mở ca trước khi bán hàng"));
         Priced priced = price(seller, request, true);
         if (!priced.quote().reservedWarnings().isEmpty() && !request.isConfirmReserved()) {
             throw new ConflictException("Bán lấn vào hàng đang giữ cho đơn online chờ xác nhận, cần nhân viên xác nhận: "
@@ -240,7 +152,6 @@ public class PosService {
                 .invoiceCode(invoiceCodeGenerator.nextCode())
                 .invoiceChannel("pos")
                 .sellerStaffId(seller.staffId())
-                .shiftId(shift.getShiftId())
                 .customerId(priced.customer() == null ? null : priced.customer().getCustomerId())
                 .buyerName(priced.customer() == null ? WALK_IN : priced.customer().getFullName())
                 .buyerPhone(priced.customer() == null ? null : priced.customer().getPhone())
@@ -370,6 +281,9 @@ public class PosService {
         }
         for (PaymentLine line : given) {
             String method = line.getMethod() == null ? "" : line.getMethod().trim().toLowerCase(Locale.ROOT);
+            if (CARD.equals(method)) {
+                throw new BadRequestException("Cửa hàng không còn nhận thanh toán bằng thẻ, vui lòng chọn tiền mặt hoặc chuyển khoản");
+            }
             if (!COUNTER_METHODS.contains(method)) {
                 throw new BadRequestException("Phương thức thanh toán không hợp lệ: " + line.getMethod());
             }
@@ -401,24 +315,6 @@ public class PosService {
                     paid.stripTrailingZeros().toPlainString(), total.stripTrailingZeros().toPlainString()));
         }
         return payments;
-    }
-
-    private ShiftView view(PosShift shift, StaffMember seller) {
-        Map<String, BigDecimal> payments = new TreeMap<>();
-        for (Object[] row : shiftRepository.paymentsByMethod(shift.getShiftId())) {
-            payments.put((String) row[0], (BigDecimal) row[1]);
-        }
-        Object[] sales = shiftRepository.salesOf(shift.getShiftId()).stream().findFirst().orElse(new Object[]{0, BigDecimal.ZERO});
-        payments.remove(EXCHANGE); // goods given back for an exchange: no money in the drawer
-        BigDecimal cash = payments.getOrDefault("cash", BigDecimal.ZERO);
-        BigDecimal cashRefunds = returnRepository.cashRefundsOf(shift.getShiftId());
-        BigDecimal expected = shift.isOpen() ? shift.getInitialCash().add(cash).subtract(cashRefunds) : shift.getExpectedCash();
-        BigDecimal difference = shift.isOpen() || shift.getActualCash() == null ? null
-                : shift.getActualCash().subtract(shift.getExpectedCash());
-        return new ShiftView(shift.getShiftId(), shift.getStaffId(), seller.staffName(), shift.getOpenedAt(), shift.getClosedAt(), shift.getInitialCash(), cash,
-                cashRefunds, expected, shift.getActualCash(), difference, ((Number) sales[0]).longValue(),
-                (sales[1] == null ? BigDecimal.ZERO : (BigDecimal) sales[1]).subtract(returnRepository.returnedValueOf(shift.getShiftId())),
-                payments, shift.getNote(), shift.isOpen());
     }
 
     private static PosVariant toVariant(StockRow row) {

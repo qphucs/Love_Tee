@@ -131,15 +131,15 @@ v1 có hai đường dẫn cho cùng một API (`/admin/invoices` và `/staff/in
 v2 chỉ còn **một đường dẫn `/staff/...`** cho cả nhân viên và admin; server tự áp phạm vi (nhân viên: cửa hàng của mình;
 admin: mọi cửa hàng). Việc chỉ admin được làm (khoá khách, xuất huỷ, hoàn tiền) bị chặn 403 với nhân viên.
 
+Bán tại quầy không còn ca: nhân viên và admin đăng nhập là bán được. Các API ca cũ (`/pos/shifts/current`, `POST /pos/shifts`,
+`/pos/shifts/{id}/actions/close`, `GET /pos/shifts`) đã bỏ (404). Thanh toán bằng thẻ (`card_pos`) không còn nhận (400).
+
 | v2 | Mã thành công | v1 tương ứng | Ghi chú |
 |---|---|---|---|
-| `GET /pos/shifts/current` | 200 / 204 | `GET /pos/shifts/current` (data null) | 204 khi chưa mở ca |
-| `POST /pos/shifts` | 201 | `POST /pos/shifts/open` | `{ "initialCash": 500000 }`; đang có ca mở → 409 |
-| `POST /pos/shifts/{shiftId}/actions/close` | 200 | `PUT /pos/shifts/{id}/close` | `{ "actualCash", "note" }`, trả tiền dự kiến và chênh lệch |
 | `GET /pos/products` | 200 | như v1 | mảng; `keyword`: tên, SKU |
 | `GET /pos/variants/by-code/{code}` | 200 | `GET /pos/variants/lookup?code=` | máy quét: SKU đúng; không có → 404 |
 | `POST /pos/quote` | 200 | như v1 | giá và voucher do server tính, không lưu gì |
-| `POST /pos/invoices` | 201 | như v1 | `Location: /api/v2/staff/invoices/{id}`, trả chi tiết hoá đơn (in bill) |
+| `POST /pos/invoices` | 201 | như v1 | `Location: /api/v2/staff/invoices/{id}`, trả chi tiết hoá đơn (in bill); không cần mở ca; `payments[].method`: `cash` hoặc `bank_transfer`, `card_pos` → 400 |
 | `GET /staff/invoices` | 200 | `GET /admin/invoices`, `/staff/invoices` | `keyword` (mã), `customerPhone`, `status`, `paymentStatus`, `channel` (online \| pos), `storeId` (admin), `fromDate`, `toDate`, `sort`: createdAt (mặc định giảm dần) \| grandTotal \| code; `size` mặc định 20 |
 | `GET /staff/invoices/{invoiceId}` | 200 | như v1 | gồm `allowedNextStatuses`; ngoài phạm vi → 404 |
 | `PATCH /staff/invoices/{invoiceId}` | 200 | `PUT …/{id}/status` (`invoiceStatus`) | `{ "status", "note", "carrierName", "trackingCode" }`; chuyển sai bước → 409. Đơn đang giao hủy được (giao thất bại, cần `note`): hàng về kho, `shippingStatus` = `returned`. Đơn chờ chuyển khoản chưa xác nhận (confirmed) được khi chưa có tiền → 409 |
@@ -152,15 +152,13 @@ admin: mọi cửa hàng). Việc chỉ admin được làm (khoá khách, xuấ
 | `PATCH /staff/customers/{customerId}` | 200 | `PUT /admin/customers/{id}/status` | `{ "status": "blocked" \| "active" }`, **chỉ admin** (nhân viên → 403) |
 | `GET /staff/inventory` | 200 | như v1 (`{ storeId, storeName, page, counts }`) | trang v2 kèm `store` và `counts`: `{ items, page, size, totalItems, totalPages, store: { storeId, storeCode, storeName }, counts: { total, low, out } }`; `filter`: all \| low \| out; `sort`: code \| sku \| name \| stock |
 | `GET /staff/inventory/{variantId}` | 200 | `GET /staff/inventory/sku/{id}` | một SKU ở cửa hàng (`storeId` cho admin) |
-| `GET /staff/inventory/movements` | 200 | như v1 | `type` thêm `adjust_down` (Điều chỉnh giảm) và `export` (Xuất kho), `actorId`; giá trị lạ → 400 |
+| `GET /staff/inventory/movements` | 200 | như v1 | `type` thêm `export` (Xuất kho), `actorId`; `adjust` chỉ còn là dòng kiểm kê cũ; giá trị lạ → 400 |
 | `GET /staff/inventory/actors` | 200 | như v1 | mảng người đã thay đổi tồn |
-| `GET /staff/inventory/documents` | 200 | như v1 | `type`: import \| export \| adjust \| dispose, hoặc `out` (mọi phiếu xuất: export + dispose) |
+| `GET /staff/inventory/documents` | 200 | như v1 | `type`: import \| export \| dispose, hoặc `out` (mọi phiếu xuất: export + dispose) |
 | `GET /staff/inventory/documents/{documentId}` | 200 | như v1 | |
-| `POST /staff/inventory/documents` | 201 | như v1 | `Location: …/documents/{id}`, trả phiếu (mã PN / PX / PK / PH); `type` `export` (phiếu xuất kho) và `dispose` chỉ admin, lý do bắt buộc, không vượt tồn |
-| `GET /staff/inventory/report` | 200 | `GET /staff/inventory/report` | Báo cáo xuất nhập tồn của một kỳ: `fromDate`, `toDate` (mặc định đầu tháng đến hôm nay), `keyword`, `categoryId`, `includeEmpty`, `page`, `size`. Trang v2 `{ items, page, size, totalItems, totalPages, fromDate, toDate, totals }`; mỗi SKU: `opening`, `received`, `returned`, `sold`, `otherOut`, `adjustment`, `closing` (opening + received + returned − sold − otherOut + adjustment = closing); `totals` là tổng của cả báo cáo |
-| `GET /staff/inventory/report/export` | 200 | `GET /staff/inventory/report/export` | Cùng bộ lọc, trả file `.csv` (UTF-8 có BOM, ngăn cách `;`, mở được bằng Excel); tối đa 5.000 SKU, quá thì 400 |
+| `POST /staff/inventory/documents` | 201 | như v1 | `Location: …/documents/{id}`, trả phiếu (mã PN / PX / PH); `type` `export` (phiếu xuất kho) và `dispose` chỉ admin, lý do bắt buộc, không vượt tồn; `adjust` → 400 "Không còn lập phiếu kiểm kê" |
 
-Không đưa sang v2: `POST /staff/inventory/import`, `POST /staff/inventory/adjust` (nhập / kiểm kê nhanh một dòng; frontend dùng
+Không đưa sang v2: `POST /staff/inventory/import` (nhập nhanh một dòng; frontend dùng
 phiếu kho) và `GET /staff/inventory/{variantId}/movements` (dùng `/movements?variantId=`).
 
 ## 4. Mã nguồn

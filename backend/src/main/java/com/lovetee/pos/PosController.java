@@ -24,28 +24,6 @@ public class PosController {
     private final PosService posService;
     private final SecurityUtils securityUtils;
 
-    /** The open shift of the signed-in seller; data null when there is none. */
-    @Operation(summary = "Ca đang mở của tôi",
-            description = "data = null khi chưa mở ca.")
-    @GetMapping("/shifts/current")
-    public ApiResponse<ShiftView> getCurrentShift() {
-        return ApiResponse.success(posService.currentShift(securityUtils.getCurrentUser()));
-    }
-
-    @Operation(summary = "Mở ca",
-            description = "Nhập tiền mặt đầu ca. Nhân viên đã nghỉ việc không mở ca được.")
-    @PostMapping("/shifts/open")
-    public ApiResponse<ShiftView> openShift(@Valid @RequestBody OpenShiftRequest request) {
-        return new ApiResponse<>(true, "Đã mở ca", posService.openShift(securityUtils.getCurrentUser(), request));
-    }
-
-    @Operation(summary = "Đóng ca",
-            description = "Nhập tiền mặt thực tế; hệ thống tính tiền dự kiến và chênh lệch.")
-    @PutMapping("/shifts/{shiftId}/close")
-    public ApiResponse<ShiftView> closeShift(@PathVariable Integer shiftId, @Valid @RequestBody CloseShiftRequest request) {
-        return new ApiResponse<>(true, "Đã đóng ca", posService.closeShift(securityUtils.getCurrentUser(), shiftId, request));
-    }
-
     /** keyword: product name or SKU. */
     @Operation(summary = "Tìm sản phẩm bán tại quầy",
             description = "keyword: tên hoặc SKU. stock = số tồn, reserved = đang giữ cho đơn online chờ xác nhận; không có sản phẩm đã ngừng bán.")
@@ -71,7 +49,7 @@ public class PosController {
     }
 
     @Operation(summary = "Lập hoá đơn tại quầy",
-            description = "Cần ca đang mở. Trừ tồn cửa hàng và ghi sổ kho (pos_sale) trong cùng một transaction.")
+            description = "Nhân viên đăng nhập là bán được, không cần mở ca. Thanh toán: cash, bank_transfer (thẻ card_pos không còn nhận → 400). Trừ tồn cửa hàng và ghi sổ kho (pos_sale) trong cùng một transaction.")
     @PostMapping("/invoices")
     public ApiResponse<AdminInvoiceDetailResponse> checkout(@Valid @RequestBody OrderRequest request) {
         return new ApiResponse<>(true, "Thanh toán thành công", posService.checkout(securityUtils.getCurrentUser(), request));

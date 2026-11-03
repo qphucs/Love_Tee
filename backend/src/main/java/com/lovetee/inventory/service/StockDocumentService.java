@@ -34,10 +34,10 @@ import java.util.stream.Collectors;
 
 /**
  * Stock documents: "Phiếu nhập hàng" (quantity received > 0 with its purchase price, supplier / note), "Phiếu xuất hàng"
- * (quantity issued > 0, at most the stock, reason required, admin only), "Phiếu kiểm kê" (quantity counted, reason
- * required) and "Phiếu xuất huỷ" (quantity thrown away > 0, at most the stock, reason required, admin only).
+ * (quantity issued > 0, at most the stock, reason required, admin only) and "Phiếu xuất huỷ" (quantity thrown away > 0,
+ * at most the stock, reason required, admin only). Old stock counts (PK) are only read: no new one can be written.
  * A document and all its lines (stock_movements with its document_id) are written in one transaction: a line that
- * fails cancels the whole document. Discontinued products cannot be received or counted (turn them on first).
+ * fails cancels the whole document. Discontinued products cannot be received (turn them on first).
  */
 @Slf4j
 @Service
@@ -58,6 +58,9 @@ public class StockDocumentService {
     public DocumentDetail create(AuthenticatedUser user, DocumentRequest request) {
         StockDocumentType type = StockDocumentType.fromCode(request.getType())
                 .orElseThrow(() -> new BadRequestException("Loại phiếu không hợp lệ: " + request.getType()));
+        if (type == StockDocumentType.ADJUST) {
+            throw new BadRequestException("Không còn lập phiếu kiểm kê");
+        }
         if (type.takesOut() && !staffAccessService.memberOf(user).isAdmin()) {
             throw new ForbiddenException(type == StockDocumentType.DISPOSE
                     ? "Chỉ quản trị viên được lập phiếu xuất huỷ" : "Chỉ quản trị viên được lập phiếu xuất hàng");
@@ -66,11 +69,8 @@ public class StockDocumentService {
         String note = trimToNull(request.getNote());
         String supplier = type == StockDocumentType.IMPORT ? trimToNull(request.getSupplierName()) : null;
         if (type != StockDocumentType.IMPORT && note == null) {
-            throw new BadRequestException(switch (type) {
-                case ADJUST -> "Vui lòng nhập lý do điều chỉnh";
-                case EXPORT -> "Vui lòng nhập lý do xuất hàng";
-                default -> "Vui lòng nhập lý do xuất huỷ";
-            });
+            throw new BadRequestException(type == StockDocumentType.EXPORT
+                    ? "Vui lòng nhập lý do xuất hàng" : "Vui lòng nhập lý do xuất huỷ");
         }
         checkLines(type, request.getLines());
         Integer declared = type == StockDocumentType.IMPORT ? request.getDeclaredQuantity() : null;
@@ -86,8 +86,6 @@ public class StockDocumentService {
                 .build());
         String reason = reasonOf(type, document.getDocumentCode(), supplier, note);
 
-        int changed = 0;
-        int unchangedStock = 0;
         // lines in variant order: stock rows are always locked in the same order (no deadlock)
         List<DocumentLineRequest> lines = request.getLines().stream()
                 .sorted(Comparator.comparing(DocumentLineRequest::getVariantId)).toList();
@@ -95,26 +93,11 @@ public class StockDocumentService {
             switch (type) {
                 case IMPORT -> inventoryService.receive(line.getVariantId(), line.getQuantity(), line.getUnitCost(),
                         reason, document.getDocumentId(), user.accountId());
-                case DISPOSE, EXPORT -> inventoryService.change(line.getVariantId(), -line.getQuantity(),
+                default -> inventoryService.change(line.getVariantId(), -line.getQuantity(),
                         type.getMovementType(), reason, null, document.getDocumentId(), user.accountId());
-                case ADJUST -> {
-                    int before = inventoryService.setQuantity(line.getVariantId(), line.getQuantity(),
-                            type.getMovementType(), reason, user.accountId(), document.getDocumentId(), false);
-                    if (before == line.getQuantity()) {
-                        unchangedStock = before;
-                        continue;
-                    }
-                }
             }
-            changed++;
         }
-        if (changed == 0) {
-            // only a stocktake can change nothing; the transaction (and the document) is rolled back
-            throw new BadRequestException(lines.size() == 1
-                    ? "Số lượng thực tế bằng tồn hiện tại (" + unchangedStock + "), không cần điều chỉnh"
-                    : "Số lượng thực tế bằng tồn hiện tại ở tất cả các dòng, không có gì để điều chỉnh");
-        }
-        log.info("Account {} wrote {} {} ({} line(s))", user.accountId(), type.getLabel(), document.getDocumentCode(), changed);
+        log.info("Account {} wrote {} {} ({} line(s))", user.accountId(), type.getLabel(), document.getDocumentCode(), lines.size());
         inventoryRepository.flush();
         return detail(document.getDocumentId());
     }
@@ -131,16 +114,6 @@ public class StockDocumentService {
         if (request.getShelfLocation() != null) {
             inventoryService.updateShelf(request.getVariantId(), request.getShelfLocation());
         }
-        return row(request.getVariantId());
-    }
-
-    /** "Điều chỉnh" of one SKU from the stock list: a one-line stocktake. */
-    public StockRow adjustOne(AuthenticatedUser user, AdjustRequest request) {
-        DocumentRequest document = new DocumentRequest();
-        document.setType(StockDocumentType.ADJUST.getCode());
-        document.setNote(request.getReason());
-        document.setLines(List.of(line(request.getVariantId(), request.getActualQuantity())));
-        create(user, document);
         return row(request.getVariantId());
     }
 
@@ -188,14 +161,14 @@ public class StockDocumentService {
         }
     }
 
-    /** Distinct SKUs, quantities by type, and no discontinued SKU in a receipt or a stocktake. */
+    /** Distinct SKUs, quantities above 0, and no discontinued SKU in a receipt. */
     private void checkLines(StockDocumentType type, List<DocumentLineRequest> lines) {
         Set<Integer> seen = new HashSet<>();
         for (DocumentLineRequest line : lines) {
             if (!seen.add(line.getVariantId())) {
                 throw new BadRequestException("Một sản phẩm chỉ được có một dòng trong phiếu (#" + line.getVariantId() + ")");
             }
-            if (type != StockDocumentType.ADJUST && line.getQuantity() < 1) {
+            if (line.getQuantity() < 1) {
                 throw new BadRequestException(switch (type) {
                     case IMPORT -> "Số lượng nhập phải lớn hơn 0";
                     case EXPORT -> "Số lượng xuất phải lớn hơn 0";
@@ -218,7 +191,7 @@ public class StockDocumentService {
                     && Boolean.TRUE.equals(variant.getProduct().getIsActive()) && variant.getProduct().getDeletedAt() == null;
             if (!sellable && !type.takesOut()) {
                 throw new ConflictException(variant.getSku() + " thuộc sản phẩm đang ngừng kinh doanh. Hãy kinh doanh lại "
-                        + "sản phẩm/biến thể trước khi " + (type == StockDocumentType.IMPORT ? "nhập hàng" : "kiểm kê"));
+                        + "sản phẩm/biến thể trước khi nhập hàng");
             }
         }
     }

@@ -104,17 +104,21 @@ const Checkout = () => {
       return;
     }
 
-    if (walletPart > 0) {
-      const ok = await confirm({
-        title: `Thanh toán ${formatCurrency(walletPart)} từ Ví LoveTee?`,
-        message: restToPay > 0
-          ? `Ví bị trừ ngay khi đặt; ${formatCurrency(restToPay)} còn lại ${paymentMethod === 'cod' ? 'trả khi nhận hàng' : 'chuyển khoản'}.`
-          : 'Ví trả đủ đơn hàng này; ví bị trừ ngay khi đặt.',
-        details: ['Nếu đơn bị huỷ, phần đã trả bằng ví được hoàn lại vào ví ngay.'],
-        confirmText: 'Đặt hàng',
-      });
-      if (!ok) return;
-    }
+    const restMethod = paymentMethod === 'cod' ? 'trả khi nhận hàng' : 'chuyển khoản';
+    const ok = await confirm({
+      title: walletPart > 0 ? `Thanh toán ${formatCurrency(walletPart)} từ Ví LoveTee?` : 'Xác nhận đặt hàng?',
+      message: walletPart > 0
+        ? (restToPay > 0
+          ? `Ví bị trừ ngay khi đặt; ${formatCurrency(restToPay)} còn lại ${restMethod}.`
+          : 'Ví trả đủ đơn hàng này; ví bị trừ ngay khi đặt.')
+        : `Bạn đặt ${cartItems.length} sản phẩm, tổng thanh toán ${formatCurrency(grandTotal)} (${restMethod}).`,
+      details: [
+        `Giao đến: ${deliveryAddress.fullAddress}`,
+        walletPart > 0 && 'Nếu đơn bị huỷ, phần đã trả bằng ví được hoàn lại vào ví ngay.',
+      ].filter(Boolean),
+      confirmText: 'Đặt hàng',
+    });
+    if (!ok) return;
 
     try {
       setSubmitting(true);
@@ -140,7 +144,7 @@ const Checkout = () => {
 
   if (loading) {
     return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+      <div className="w-full px-4 sm:px-6 lg:px-10 py-16">
         <Loading text="Đang tải thông tin thanh toán..." />
       </div>
     );
@@ -148,7 +152,7 @@ const Checkout = () => {
 
   if (loadError) {
     return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+      <div className="w-full px-4 sm:px-6 lg:px-10 py-16">
         <ErrorState title="Không tải được thông tin thanh toán" message={loadError} onRetry={loadCheckoutData} />
       </div>
     );
@@ -156,7 +160,7 @@ const Checkout = () => {
 
   if (!orderData && cartItems.length === 0) {
     return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+      <div className="w-full px-4 sm:px-6 lg:px-10 py-16">
         <EmptyState
           icon={ShoppingBag}
           title="Chưa có sản phẩm để thanh toán"
@@ -228,7 +232,7 @@ const Checkout = () => {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+    <div className="w-full px-4 sm:px-6 lg:px-10 py-12">
       {/* Stepper */}
       <div className="flex items-center justify-center mb-12 max-w-2xl mx-auto">
         <div className="flex flex-col items-center">

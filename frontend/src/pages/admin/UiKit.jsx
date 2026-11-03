@@ -293,7 +293,6 @@ export default function UiKit() {
             <StatusBadge type="invoice" status="cancelled" />
             <StatusBadge type="stock" status="low_stock" />
             <StatusBadge type="voucher" status="active" />
-            <StatusBadge type="shift" status="open" />
             <StatusBadge type="couple" status="active" />
           </div>
         </div>

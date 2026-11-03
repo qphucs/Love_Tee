@@ -22,8 +22,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * The admin uses every area of the shop: administration, the counter (a staff profile: shifts and invoices carry a
- * seller) and shopping (a customer profile: cart, orders, vouchers, couple). Both profiles are created for every active
+ * The admin uses every area of the shop: administration, the counter (a staff profile: invoices carry a seller)
+ * and shopping (a customer profile: cart, orders, vouchers, couple). Both profiles are created for every active
  * admin at startup and, for an admin created later, on their first request.
  * <p>
  * Creation runs in its own transaction. account_id is UNIQUE in both tables, so when two first requests race one

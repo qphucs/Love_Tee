@@ -62,7 +62,6 @@ import ProductAttributes from '../pages/admin/ProductAttributes';
 import StaffPos from '../pages/staff/StaffPos';
 import StaffInvoices from '../pages/staff/StaffInvoices';
 import StaffCustomers from '../pages/staff/StaffCustomers';
-import ShiftHistory from '../pages/staff/ShiftHistory';
 
 // Data router (createBrowserRouter) so pages can use useBlocker, e.g. the unsaved-changes guard of the custom form.
 // Areas by role (RequireRole sends other roles to their own home): shop "/" (guests, customers, the admin, who also
@@ -129,7 +128,6 @@ const routes = createRoutesFromElements(
       <Route path="pos" element={<StaffPos />} />
       <Route path="invoices" element={<StaffInvoices />} />
       <Route path="customers" element={<StaffCustomers />} />
-      <Route path="shifts" element={<ShiftHistory />} />
       <Route path="*" element={<Navigate to="/staff/pos" replace />} />
       </Route>
     </Route>
@@ -147,7 +145,6 @@ const routes = createRoutesFromElements(
       <Route path="categories" element={<Categories />} />
       <Route path="wallet" element={<WalletAdmin />} />
       <Route path="invoices" element={<Invoices />} />
-      <Route path="shifts" element={<ShiftHistory />} />
       <Route path="invoices/details" element={<Invoices isDetailsView />} />
       <Route path="custom" element={<CustomInquiries />} />
       <Route path="custom/samples" element={<CustomSamples />} />

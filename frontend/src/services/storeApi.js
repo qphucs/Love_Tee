@@ -22,12 +22,6 @@ export const staffInvoiceApi = storeInvoiceApi;
 
 /** Selling at the counter. One stock shared with the online shop. */
 export const posApi = {
-  /** The open shift of the signed-in seller or null (204). */
-  getCurrentShift: () => apiV2.get('/pos/shifts/current'),
-  openShift: (initialCash) => apiV2.post('/pos/shifts', { initialCash }),
-  closeShift: (shiftId, actualCash, note) => apiV2.post(`/pos/shifts/${shiftId}/actions/close`, { actualCash, note }),
-  /** Lịch sử ca: params staffId (admin), from, to (yyyy-MM-dd), page, size -> page of ShiftView, newest first. */
-  getShifts: (params, options) => apiV2.get('/pos/shifts', { params, ...options }),
   /** Đổi / trả: the counter invoice of a code with what can still come back. */
   getReturnable: (invoiceCode) => apiV2.get(`/pos/returns/invoices/${encodeURIComponent(invoiceCode)}`),
   /** { invoiceId, lines: [{ invoiceDetailId, quantity }], reason, refundMethod, exchangeItems?, payments? } -> { returned, exchangeInvoice } */
@@ -51,7 +45,7 @@ export const posApi = {
 
 /**
  * The one stock of the shop ("Xuất nhập tồn"). stock = on hand, reserved = held for online orders waiting for
- * confirmation, available = stock - reserved. Staff: receipts and stocktakes; the admin: issues and disposals too.
+ * confirmation, available = stock - reserved. Staff: receipts; the admin: issues and disposals too.
  */
 export const inventoryApi = {
   /**
@@ -65,20 +59,12 @@ export const inventoryApi = {
   searchMovements: (params, options) => apiV2.get('/staff/inventory/movements', { params, ...options }),
   /** [{ accountId, name }] who changed stock */
   getActors: () => apiV2.get('/staff/inventory/actors'),
-  /** Documents: params type (import | export | adjust | dispose | out = every issue), keyword, fromDate, toDate, actorId, page, size */
+  /** Documents: params type (import | export | dispose | out = every issue), keyword, fromDate, toDate, actorId, page, size */
   getDocuments: (params, options) => apiV2.get('/staff/inventory/documents', { params, ...options }),
   /** { document, lines } */
   getDocument: (documentId) => apiV2.get(`/staff/inventory/documents/${documentId}`),
-  /** { type, supplierName, note, declaredQuantity (import), lines: [{ variantId, quantity, unitCost }] } (adjust: quantity = counted) → { document, lines } (201) */
+  /** { type, supplierName, note, declaredQuantity (import), lines: [{ variantId, quantity, unitCost }] }, type import | export | dispose → { document, lines } (201) */
   createDocument: (payload) => apiV2.post('/staff/inventory/documents', payload),
-  /**
-   * "Xuất nhập tồn" of a period: params fromDate, toDate (yyyy-MM-dd; default this month until today), keyword, categoryId,
-   * includeEmpty, page, size → { items: [{ sku, opening, received, returned, sold, otherOut, adjustment, closing, ... }],
-   * page, size, totalItems, totalPages, fromDate, toDate, totals }
-   */
-  getReport: (params, options) => apiV2.get('/staff/inventory/report', { params, ...options }),
-  /** The same report as a CSV file for Excel (same params without paging) → { blob, fileName } */
-  downloadReport: (params) => apiV2.get('/staff/inventory/report/export', { params, responseType: 'blob' }),
 };
 
 /** Customers: staff change name and phone; the admin edits everything and locks (never the profile of an admin). */

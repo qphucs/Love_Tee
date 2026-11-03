@@ -19,10 +19,8 @@ export const staffApi = {
   // 2. Danh sách nhân viên + phân trang + tìm kiếm/lọc
   getStaffList: (params, options) => apiClient.get('/admin/staff', { params, ...options }),
 
-  // 3. Chi tiết nhân viên: { staff, sales, openShift }
+  // 3. Chi tiết nhân viên: { staff, sales }
   getStaffById: (id) => apiClient.get(`/admin/staff/${id}`),
-  // Ca bán hàng của nhân viên (phân trang)
-  getShifts: (id, params) => apiClient.get(`/admin/staff/${id}/shifts`, { params }),
   // Đặt lại mật khẩu: { newPassword, confirmPassword }
   resetPassword: (id, payload) => apiClient.post(`/admin/staff/${id}/reset-password`, payload),
 

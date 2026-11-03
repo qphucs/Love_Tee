@@ -59,7 +59,7 @@ const TopupPage = () => {
   };
 
   return (
-    <div className="space-y-5 max-w-xl">
+    <div className="space-y-5">
       <Link to="/me/wallet" className="inline-flex items-center gap-1 text-sm text-warm-600 hover:text-primary-600">
         <ArrowLeft className="w-4 h-4" /> Ví LoveTee
       </Link>
@@ -75,7 +75,7 @@ const TopupPage = () => {
         </Card>
       ) : (
         <Card padding="md">
-          <form onSubmit={submit} noValidate className="space-y-5">
+          <form onSubmit={submit} noValidate className="grid grid-cols-1 xl:grid-cols-2 gap-6 xl:gap-12 items-start">
             <div>
               <label htmlFor="topupAmount" className="block text-sm font-semibold text-warm-800 mb-1.5">Số tiền muốn nạp</label>
               <MoneyInput id="topupAmount" value={amount} onValueChange={(value) => { setAmount(value); setError(''); }}
@@ -86,6 +86,7 @@ const TopupPage = () => {
                 Tối đa {limits.maxPendingTopups} lệnh nạp chờ chuyển khoản cùng lúc.
               </p>
             </div>
+            <div className="space-y-5">
             <div className="flex flex-wrap gap-2" aria-label="Chọn nhanh số tiền">
               {QUICK_AMOUNTS.map((value) => (
                 <button key={value} type="button" onClick={() => { setAmount(value); setError(''); }}
@@ -96,6 +97,7 @@ const TopupPage = () => {
               ))}
             </div>
             <Button type="submit" size="lg" icon={ArrowDownLeft} className="w-full sm:w-auto">Tiếp tục</Button>
+            </div>
           </form>
         </Card>
       )}

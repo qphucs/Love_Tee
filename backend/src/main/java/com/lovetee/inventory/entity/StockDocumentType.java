@@ -5,7 +5,7 @@ import java.util.Optional;
 
 /**
  * stock_documents.document_type: the stock documents, each with its code prefix: receipt PN, issue PX (returned to the
- * supplier, internal use, gift...), stocktake PK, disposal PH (damaged goods).
+ * supplier, internal use, gift...), old stock count PK (read only), disposal PH (damaged goods).
  */
 public enum StockDocumentType {
     IMPORT("import", "Phiếu nhập hàng", StockMovementType.IMPORT),

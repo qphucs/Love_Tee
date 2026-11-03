@@ -193,6 +193,7 @@ const ProfilePage = () => {
         <p className="text-sm text-warm-600 mt-1">Thông tin này giúp shop giao hàng đúng và giúp người ấy nhận ra bạn khi ghép đôi.</p>
       </header>
 
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-5 items-start">
       <Card padding="md">
         <form onSubmit={save} noValidate className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_220px] gap-8">
           <div className="space-y-5 order-2 md:order-1">
@@ -267,6 +268,7 @@ const ProfilePage = () => {
 
       <LoveIdCard loveId={profile.loveId} changesLeftToday={profile.loveIdChangesLeftToday}
         onChanged={(loveId, left) => applyProfile({ ...profile, loveId, loveIdChangesLeftToday: left })} />
+      </div>
 
       <AvatarCropper source={cropSource} busy={uploading} onCancel={() => setCropSource(null)} onDone={uploadCropped} />
       <SensitiveChangeModal open={changing !== null}

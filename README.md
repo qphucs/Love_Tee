@@ -24,9 +24,9 @@ Backend la lop chan that (SecurityConfig + kiem tra pham vi cua hang trong servi
 | Chức năng | customer | staff | admin |
 |---|---|---|---|
 | Giao diện mua sắm (trang chủ, giỏ, Love Day…) | có | KHÔNG (tự chuyển về /staff/pos) | giữ như hiện tại |
-| Bán hàng tại quầy (POS), mở/đóng ca | không | có (cửa hàng của mình) | có |
+| Bán hàng tại quầy (POS): đăng nhập là bán, không có ca | không | có (cửa hàng của mình) | có, kèm nút "Chuyển khu vực" |
 | Hoá đơn | đơn của mình | xem + xử lý đơn online, hoá đơn POS của cửa hàng mình; không hoàn tiền | toàn quyền, kể cả hoàn tiền |
-| Xuất nhập tồn (kho) | không | xem tồn, lập phiếu nhập kho / kiểm kê, xem lịch sử và báo cáo xuất nhập tồn | toàn quyền: thêm phiếu xuất kho, xuất huỷ, cửa hàng & kho |
+| Xuất nhập tồn (kho) | không | xem tồn, lập phiếu nhập kho, xem phiếu và lịch sử | toàn quyền: thêm phiếu xuất kho, xuất huỷ, cửa hàng & kho |
 | Khách hàng | không | tìm, xem, tạo mới, sửa tên/SĐT | toàn quyền, kể cả khoá |
 | Sản phẩm, danh mục, giá | không | chỉ xem (qua POS và kho) | có |
 | Voucher, Love Milestone, Custom, nhân viên, cài đặt, tổng quan | không | KHÔNG | có |
@@ -39,6 +39,17 @@ Backend la lop chan that (SecurityConfig + kiem tra pham vi cua hang trong servi
   trang chủ của vai trò mình (customer kèm thông báo không có quyền).
 - Token cấp cho vai trò cũ (`manager`, `pos_staff` trước migration 004) bị từ chối (401): đăng nhập lại.
 
+## Bán hàng tại quầy (POS)
+
+- Nhân viên hoặc admin **đăng nhập là bán được ngay**, không có mở ca, đổi ca, chốt ca hay lịch sử ca. Hoá đơn POS mới và
+  phiếu đổi / trả mới để `shift_id` NULL; ca và `shift_id` của hoá đơn cũ vẫn giữ trong database (migration 021).
+- Trang `/staff/pos`: ô tìm kiếm (tên, ID, SKU; quét SKU rồi Enter) và nút **Đổi / trả** trên lưới sản phẩm; bên phải là
+  các tab đơn, khách hàng, giỏ, voucher và thanh toán.
+- Thanh toán tại quầy: **Tiền mặt**, **Chuyển khoản** (QR) hoặc kết hợp hai cách. Thẻ (`card_pos`) không còn nhận: API trả
+  400 cho hoá đơn mới; hoá đơn cũ trả bằng thẻ vẫn hiện nhãn "Thẻ (máy POS)".
+- Admin thấy nút **Chuyển khu vực** ở header POS (Quản trị / Bán tại quầy / Cửa hàng online), giống header Quản trị;
+  nhân viên không thấy nút này.
+
 ## Dữ liệu: xoá mềm, mã tự sinh, kho
 
 - **Hệ thống dùng xoá mềm.** Không có API xoá dữ liệu nghiệp vụ (chỉ giỏ hàng xoá được dòng). Mỗi bảng có trạng thái
@@ -47,23 +58,20 @@ Backend la lop chan that (SecurityConfig + kiem tra pham vi cua hang trong servi
     transaction: tắt sản phẩm và mọi biến thể, đưa tồn kho mọi SKU ở mọi nơi về 0 (mỗi dòng ghi một biến động
     `discontinue`). "Kinh doanh lại" bật lại với tồn 0, phải nhập kho mới bán được. Biến thể ngừng tương tự cho SKU đó.
   - Danh mục không tắt được khi còn sản phẩm đang bán hoặc danh mục con đang hoạt động. Cửa hàng không tắt được khi còn
-    nhân viên hoặc ca đang mở; luôn có đúng một kho tổng đang hoạt động (kho của đơn online).
-  - Khách hàng chỉ khoá / mở khoá (điểm không sửa tay). Nhân viên: "nghỉ việc" khoá tài khoản (không được khi đang có ca mở),
+    nhân viên; luôn có đúng một kho tổng đang hoạt động (kho của đơn online).
+  - Khách hàng chỉ khoá / mở khoá (điểm không sửa tay). Nhân viên: "nghỉ việc" khoá tài khoản,
     email đăng nhập không đổi, admin đặt lại được mật khẩu. Voucher, cột mốc: bật / tắt. Voucher đã dùng hoặc đã cấp chỉ
     được gia hạn ngày kết thúc, tăng giới hạn lượt dùng hoặc bật / tắt.
 - **Mã tự sinh, không sửa được:** danh mục DM0001, sản phẩm SP000001, cột mốc CM001 (cột tính toán trong SQL Server), khách
   hàng CUS000001, nhân viên NV001, voucher VC000001 (hoặc mã admin đặt khi tạo), SKU
-  `{mã SP}-{MÀU}-{SIZE}` (thêm -NAM / -NU cho biến thể theo giới tính), phiếu kho PN (nhập) / PX (xuất) / PK (kiểm kê) / PH (xuất huỷ) + 6 số, cửa hàng mới CH + số.
-- **Kho là nguồn duy nhất của số lượng:** chỉ đổi qua phiếu nhập kho, phiếu xuất kho, phiếu kiểm kê, phiếu xuất huỷ,
+  `{mã SP}-{MÀU}-{SIZE}` (thêm -NAM / -NU cho biến thể theo giới tính), phiếu kho PN (nhập) / PX (xuất) / PH (xuất huỷ) + 6 số (phiếu PK kiểm kê cũ chỉ còn trong dữ liệu cũ), cửa hàng mới CH + số.
+- **Kho là nguồn duy nhất của số lượng:** chỉ đổi qua phiếu nhập kho, phiếu xuất kho, phiếu xuất huỷ,
   ngừng kinh doanh, bán tại quầy, đơn online (trừ khi xác nhận) và hoàn kho khi huỷ. Mọi thay đổi ghi `stock_movements`
   trong cùng transaction, khoá dòng tồn kho, không bao giờ âm. Bất biến `stock_quantity = SUM(change_qty)`:
   `database/checks/stock_invariant.sql` (0 dòng là đúng).
-- **Xuất nhập tồn** (`/admin/inventory`): các tab Tồn kho, Nhập kho (phiếu PN), Xuất kho (phiếu xuất kho PX: trả nhà cung cấp,
-  dùng nội bộ, tặng...; xuất huỷ PH cho hàng hỏng; chỉ admin lập, lý do bắt buộc, không vượt tồn), Kiểm kê (phiếu PK, có nút
-  thêm tất cả SKU đang bán để kiểm kê cả kệ), Báo cáo và Lịch sử (sổ kho). **Báo cáo xuất nhập tồn** cộng sổ kho theo kỳ cho
-  từng SKU: tồn đầu kỳ, nhập kho, hoàn kho (huỷ đơn), xuất bán, xuất khác (xuất kho, xuất huỷ, ngừng kinh doanh), kiểm kê (+/-)
-  và tồn cuối kỳ (tồn đầu + nhập + hoàn − bán − xuất khác ± kiểm kê = tồn cuối), có tổng của cả báo cáo và tải được file CSV
-  mở bằng Excel (`GET /api/v2/staff/inventory/report` và `/report/export`).
+- **Xuất nhập tồn** (`/admin/inventory`): 4 tab Số tồn, Nhập hàng (phiếu PN), Xuất hàng (phiếu xuất hàng PX: trả nhà cung
+  cấp, dùng nội bộ, tặng...; xuất huỷ PH cho hàng hỏng; chỉ admin lập, lý do bắt buộc, không vượt tồn) và Lịch sử (sổ kho).
+  Phiếu đã lưu không sửa được. Dòng kiểm kê cũ (loại `adjust`) vẫn hiện trong Lịch sử với nhãn "Kiểm kê (cũ)".
 - **Giữ hàng của đơn online:** đơn chờ xác nhận giữ hàng (số bán được = tồn − hàng đang giữ). Đơn trả bằng **chuyển khoản**
   chỉ giữ hàng `lovetee.order.payment-hold-minutes` phút (mặc định 120, cột `invoices.payment_expires_at`); quá hạn mà chưa có tiền,
   job mỗi phút tự huỷ đơn (nhả hàng, hoàn voucher và phần đã trả bằng ví). Nhân viên đối chiếu sao kê rồi bấm **Xác nhận đã nhận tiền**

@@ -1,7 +1,7 @@
 import {
   TrendingUp, ShoppingBag, ReceiptText, FileText, Paintbrush, Users, UserCheck, Boxes,
   Package, PackageSearch, FolderTree, Palette, Tags, Settings, CalendarHeart, BookOpen,
-  ShieldCheck, Bell, Sparkles, Images, History,
+  ShieldCheck, Bell, Sparkles, Images,
 } from 'lucide-react';
 
 /**
@@ -9,7 +9,7 @@ import {
  * - Doanh thu
  * - Quản lý hóa đơn
  * - Quản lý sản phẩm (Sản phẩm, Danh mục, Size & màu sắc, Quản lý xuất nhập tồn)
- * - Quản lý người dùng (Nhân viên, Khách hàng, Lịch sử ca thu ngân)
+ * - Quản lý người dùng (Nhân viên, Khách hàng)
  * - Quản lý voucher (Voucher, Love Milestone)
  * - Yêu cầu custom (Yêu cầu custom, Mẫu khách đã làm)
  * - Cài đặt (Phân quyền và vai trò, Cài đặt hệ thống, Thông báo, Tài liệu API, UI Kit & Design)
@@ -38,7 +38,6 @@ export const ADMIN_MENU_GROUPS = [
         children: [
           { name: 'Nhân viên', path: '/admin/staff', icon: UserCheck },
           { name: 'Khách hàng', path: '/admin/customers', icon: Users },
-          { name: 'Lịch sử ca thu ngân', path: '/admin/shifts', icon: History },
         ],
       },
       {

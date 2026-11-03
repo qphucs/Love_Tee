@@ -10,8 +10,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * The signed-in member of the shop team (staff and admin). One shop: every member sees every counter invoice and
  * every online order; the other limits of the staff role (no refund, no disposal, customers: name and phone only) are
- * checked where they apply. Selling at the counter needs an active staff profile (pos_shifts.staff_id,
- * invoices.seller_staff_id): every admin gets one automatically (AdminProfileService).
+ * checked where they apply. Selling at the counter needs an active staff profile
+ * (invoices.seller_staff_id): every admin gets one automatically (AdminProfileService).
  */
 @Service
 @RequiredArgsConstructor

@@ -6,7 +6,7 @@ import toast from '../components/feedback/toastStore';
 
 /**
  * Sign out after "Bạn có chắc muốn đăng xuất?" (every area: shop, staff, admin, POS app).
- * signOut({ to, details }): details = what will be lost (e.g. the POS cart, the open shift), shown in the box.
+ * signOut({ to, details }): details = what will be lost (e.g. the POS cart), shown in the box.
  */
 const useLogout = () => {
   const { logout } = useAuth();

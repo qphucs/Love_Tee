@@ -7,6 +7,7 @@ import { coupleApi } from '../../services/coupleApi';
 import { assetUrl } from '../../services/apiClient';
 import { copyText } from '../../utils/shareText';
 import { ACCOUNT_MENU, currentAccountItem } from './accountMenu';
+import PageContainer from '../../components/layout/PageContainer';
 
 /** Profile picture or the initials of the name. */
 export const ProfileAvatar = ({ name, url, size = 56, className = '' }) => {
@@ -129,7 +130,7 @@ const MyAccountLayout = () => {
 
   return (
     <div className="bg-warm-50/60 min-h-[70vh]">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
+      <PageContainer className="py-6 sm:py-10">
         <h1 className="sr-only">Tài khoản của tôi</h1>
         <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] gap-6 items-start">
           <aside className="hidden lg:block sticky top-24 bg-white rounded-2xl border border-warm-200/80 shadow-xs">
@@ -157,7 +158,7 @@ const MyAccountLayout = () => {
             </AnimatePresence>
           </main>
         </div>
-      </div>
+      </PageContainer>
     </div>
   );
 };

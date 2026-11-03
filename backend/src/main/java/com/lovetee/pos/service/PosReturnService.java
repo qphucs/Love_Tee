@@ -15,9 +15,7 @@ import com.lovetee.pos.dto.PosDtos.OrderRequest;
 import com.lovetee.pos.dto.PosReturnDtos.*;
 import com.lovetee.pos.entity.PosReturn;
 import com.lovetee.pos.entity.PosReturnLine;
-import com.lovetee.pos.entity.PosShift;
 import com.lovetee.pos.repository.PosReturnRepository;
-import com.lovetee.pos.repository.PosShiftRepository;
 import com.lovetee.product.repository.ProductVariantRepository;
 import com.lovetee.security.AuthenticatedUser;
 import com.lovetee.staff.StaffAccessService;
@@ -41,11 +39,11 @@ import java.util.*;
  *   <li>some units of some lines come back to stock (pos_return), never more than sold minus already returned;</li>
  *   <li>their value is what the customer paid for them: price x quantity minus their share of the invoice discount
  *       (the last return of an invoice takes what is left, so the returns add up to the invoice total exactly);</li>
- *   <li>a return gives that value back (cash leaves the drawer of the current shift, or bank transfer);</li>
+ *   <li>a return gives that value back (cash or bank transfer);</li>
  *   <li>an exchange sells the new goods on a new invoice paid first by that value ('exchange', no money); the customer
  *       pays the rest, or gets the difference back when the new goods cost less.</li>
  * </ul>
- * Everything in one transaction, in the seller's open shift. An invoice with returns is not refunded as a whole any
+ * Everything in one transaction. An invoice with returns is not refunded as a whole any
  * more (the remaining goods are returned here).
  */
 @Slf4j
@@ -60,7 +58,6 @@ public class PosReturnService {
 
     private final InvoiceRepository invoiceRepository;
     private final PosReturnRepository returnRepository;
-    private final PosShiftRepository shiftRepository;
     private final StaffAccessService staffAccessService;
     private final StaffProfileRepository staffProfileRepository;
     private final InventoryService inventoryService;
@@ -80,10 +77,6 @@ public class PosReturnService {
 
     public ReturnResult createReturn(AuthenticatedUser user, ReturnRequest request) {
         StaffMember seller = staffAccessService.sellerOf(user);
-        PosShift shift = shiftRepository.findOpenByStaffId(seller.staffId())
-                .flatMap(open -> shiftRepository.findForUpdate(open.getShiftId()))
-                .filter(PosShift::isOpen)
-                .orElseThrow(() -> new ConflictException("Chưa mở ca: hãy mở ca trước khi đổi / trả hàng"));
         // the invoice row is locked: two returns of the same invoice never count the same units twice
         Invoice invoice = invoiceRepository.findForUpdate(request.getInvoiceId())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hoá đơn #" + request.getInvoiceId()));
@@ -107,7 +100,6 @@ public class PosReturnService {
         BigDecimal factor = discountFactor(invoice);
         PosReturn posReturn = PosReturn.builder()
                 .invoiceId(invoice.getInvoiceId().intValue())
-                .shiftId(shift.getShiftId())
                 .staffId(seller.staffId())
                 .reason(request.getReason().trim())
                 .createdByAccountId(user.accountId())

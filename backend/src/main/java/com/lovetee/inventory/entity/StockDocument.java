@@ -7,7 +7,7 @@ import org.hibernate.annotations.Generated;
 import java.time.LocalDateTime;
 
 /**
- * stock_documents: one stock receipt, stocktake or disposal of the stock. Its lines are the stock_movements rows
+ * stock_documents: one stock receipt, issue, old stock count or disposal of the stock. Its lines are the stock_movements rows
  * carrying its document_id (written in the same transaction).
  */
 @Entity

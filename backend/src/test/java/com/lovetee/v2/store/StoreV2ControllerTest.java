@@ -64,9 +64,9 @@ class StoreV2ControllerTest {
     }
 
     @Test
-    void posShiftAndCheckout() throws Exception {
-        when(posService.currentShift(STAFF)).thenReturn(null);
-        mvc.perform(get("/api/v2/pos/shifts/current")).andExpect(status().isNoContent());
+    void posCheckoutWithoutShift() throws Exception {
+        // no shift any more: the endpoints of the former cash-desk shifts are gone
+        mvc.perform(get("/api/v2/pos/shifts/current")).andExpect(status().isNotFound());
 
         InvoiceDetailResponse invoice = new InvoiceDetailResponse();
         invoice.setInvoiceId(55L);
@@ -148,7 +148,7 @@ class StoreV2ControllerTest {
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("filter"));
         when(stockService.movements(eq(STAFF), any(), any(), any(), any(), any(), any(), any(), anyInt(), anyInt()))
                 .thenReturn(PageResponse.of(List.of(), 0, 10, 0));
-        mvc.perform(get("/api/v2/staff/inventory/movements").param("type", "adjust_down")).andExpect(status().isOk());
+        mvc.perform(get("/api/v2/staff/inventory/movements").param("type", "dispose")).andExpect(status().isOk());
         mvc.perform(get("/api/v2/staff/inventory/movements").param("type", "steal")).andExpect(status().isBadRequest());
 
         DocumentSummary summary = new DocumentSummary(15, "PN000015", "import", "Phiếu nhập hàng",

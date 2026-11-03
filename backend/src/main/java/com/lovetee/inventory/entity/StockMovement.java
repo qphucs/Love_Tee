@@ -40,7 +40,7 @@ public class StockMovement {
     @Column(name = "invoice_id")
     private Integer invoiceId;
 
-    /** The stock document (receipt, stocktake, disposal) this movement is a line of. */
+    /** The stock document (receipt, issue, old stock count, disposal) this movement is a line of. */
     @Column(name = "document_id")
     private Integer documentId;
 
