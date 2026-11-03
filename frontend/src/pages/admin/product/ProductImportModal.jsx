@@ -1,31 +1,26 @@
 import { useState } from 'react';
 import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import Modal from '../../../components/ui/Modal';
-import { MoneyInput, QuantityInput } from '../../../components/ui/NumberInput';
-import formatCurrency from '../../../utils/formatCurrency';
+import { QuantityInput } from '../../../components/ui/NumberInput';
 import useUnsavedChanges from '../../../hooks/useUnsavedChanges';
-import { inputClass, marginOf } from './productFormOptions';
+import { inputClass } from './productFormOptions';
 
 /**
  * "Lập phiếu nhập hàng" at the product page. A total is declared, then shared out to the variants: it is saved only when they
- * add up to exactly the total. Every line costs the price of the receipt unless it has its own.
+ * add up to exactly the total. The receipt has no prices: only quantities.
  * rows: [{ key, sku, label, stock }]; initial: what a former onSave gave (the form of a new product keeps it until it is saved).
- * onSave receives the answers and the lines [{ key, quantity, unitCost }]; it closes the modal itself, a thrown error keeps it open.
+ * onSave receives the answers and the lines [{ key, quantity }]; it closes the modal itself, a thrown error keeps it open.
  */
-const ProductImportModal = ({ productName, productCode, priceBase, rows, initial, initialCost = null, onClose, onSave }) => {
+const ProductImportModal = ({ productName, productCode, rows, initial, onClose, onSave }) => {
   const [declaredQuantity, setDeclaredQuantity] = useState(initial?.declaredQuantity ?? null);
-  const [commonCost, setCommonCost] = useState(initial?.commonCost ?? initialCost);
   const [quantities, setQuantities] = useState(initial?.quantities ?? {});
-  const [costs, setCosts] = useState(initial?.costs ?? {});
   const [supplierName, setSupplierName] = useState(initial?.supplierName ?? '');
   const [note, setNote] = useState(initial?.note ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  const costOf = (key) => costs[key] ?? commonCost;
   const shared = rows.filter((row) => quantities[row.key] > 0);
   const allocated = shared.reduce((sum, row) => sum + quantities[row.key], 0);
-  const amount = shared.reduce((sum, row) => sum + quantities[row.key] * (costOf(row.key) || 0), 0);
   const total = declaredQuantity || 0;
   const over = allocated > total;
   const under = allocated < total;
@@ -43,17 +38,12 @@ const ProductImportModal = ({ productName, productCode, priceBase, rows, initial
   const shortStatus = total === 0 ? 'Chưa nhập tổng số lượng' : over ? `Vượt ${allocated - total} cái` : under ? `Còn thiếu ${total - allocated} cái` : 'Đã chia đủ';
 
   const submit = async () => {
-    const missing = shared.find((row) => !(costOf(row.key) > 0));
-    if (missing) {
-      setError(`Vui lòng nhập giá gốc cho ${missing.label}.`);
-      return;
-    }
     setError('');
     setSaving(true);
     try {
       await onSave({
-        declaredQuantity, commonCost, quantities, costs, supplierName: supplierName.trim() || null, note: note.trim() || null,
-        lines: shared.map((row) => ({ key: row.key, quantity: quantities[row.key], unitCost: costOf(row.key) })),
+        declaredQuantity, quantities, supplierName: supplierName.trim() || null, note: note.trim() || null,
+        lines: shared.map((row) => ({ key: row.key, quantity: quantities[row.key] })),
       });
       release();
     } catch {
@@ -68,7 +58,6 @@ const ProductImportModal = ({ productName, productCode, priceBase, rows, initial
       footer={(
         <>
           <div className="mr-auto text-sm text-gray-600">
-            <p>Tổng tiền phiếu: <strong className="text-gray-900">{formatCurrency(amount)}</strong></p>
             <p className={`font-medium ${total === 0 ? 'text-gray-500' : tone[2]}`}>Đã chia {allocated} / {total}: {shortStatus}</p>
           </div>
           <button type="button" onClick={close} disabled={saving} className="px-4 py-2 rounded-xl border border-gray-200 text-sm text-gray-600">Hủy</button>
@@ -81,26 +70,11 @@ const ProductImportModal = ({ productName, productCode, priceBase, rows, initial
       <div className="space-y-4 text-sm">
         <p className="text-gray-500">{productName || 'Sản phẩm mới'} · ID {productCode || 'tự sinh sau khi lưu'}</p>
         {error && <p role="alert" className="text-red-600 bg-red-50 rounded-lg p-2">{error}</p>}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <label className="block">
-            <span className="font-semibold text-gray-800">Tổng số lượng nhập <span className="text-primary-600">*</span></span>
-            <QuantityInput value={declaredQuantity} onValueChange={setDeclaredQuantity} min={1} max={1000000} label="Tổng số lượng nhập"
-              className={`${inputClass} mt-1 font-bold`} />
-          </label>
-          <label className="block">
-            <span className="font-semibold text-gray-800">Giá gốc / cái (₫) <span className="text-primary-600">*</span></span>
-            <MoneyInput value={commonCost} onValueChange={setCommonCost} min={0} label="Giá gốc" className={`${inputClass} mt-1 font-semibold`} />
-          </label>
-          <div>
-            <span className="font-semibold text-gray-800">Giá bán chung</span>
-            <p className="mt-1 min-h-[44px] flex flex-wrap items-center justify-between gap-x-2 px-3 py-2 rounded-xl bg-gray-50">
-              <span>{formatCurrency(priceBase || 0)}</span>
-              {commonCost > 0 && priceBase != null && (
-                <span className={`font-semibold ${marginOf(priceBase, commonCost).loss ? 'text-red-600' : 'text-emerald-700'}`}>{marginOf(priceBase, commonCost).text}</span>
-              )}
-            </p>
-          </div>
-        </div>
+        <label className="block max-w-xs">
+          <span className="font-semibold text-gray-800">Tổng số lượng nhập <span className="text-primary-600">*</span></span>
+          <QuantityInput value={declaredQuantity} onValueChange={setDeclaredQuantity} min={1} max={1000000} label="Tổng số lượng nhập"
+            className={`${inputClass} mt-1 font-bold`} />
+        </label>
 
         <div className="space-y-2">
           <p className="flex justify-between font-semibold text-gray-800">
@@ -118,14 +92,13 @@ const ProductImportModal = ({ productName, productCode, priceBase, rows, initial
         </div>
 
         <div className="overflow-x-auto border border-gray-100 rounded-xl">
-          <table className="w-full min-w-[640px]">
+          <table className="w-full min-w-[520px]">
             <thead className="bg-gray-50 text-gray-600 text-left">
               <tr>
                 <th className="px-3 py-2.5 font-semibold">ID (SKU)</th>
                 <th className="px-3 py-2.5 font-semibold">Biến thể</th>
                 <th className="px-3 py-2.5 font-semibold text-right">Số lượng hiện có</th>
                 <th className="px-3 py-2.5 font-semibold">SL nhập</th>
-                <th className="px-3 py-2.5 font-semibold">Giá nhập / cái</th>
                 <th className="px-3 py-2.5 font-semibold text-right">Sau phiếu</th>
               </tr>
             </thead>
@@ -139,12 +112,6 @@ const ProductImportModal = ({ productName, productCode, priceBase, rows, initial
                     <QuantityInput value={quantities[row.key] ?? null} min={0} max={100000} label={`Số lượng nhập ${row.label}`} aria-label={`Số lượng nhập ${row.label}`}
                       onValueChange={(value) => setQuantities((current) => ({ ...current, [row.key]: value }))}
                       className={`w-24 px-2 py-1.5 border rounded-lg font-semibold ${over && quantities[row.key] > 0 ? 'border-red-300' : 'border-gray-200'}`} />
-                  </td>
-                  <td className="px-3 py-2">
-                    <MoneyInput value={costs[row.key] ?? null} min={0} label={`Giá nhập ${row.label}`} aria-label={`Giá nhập ${row.label}`}
-                      placeholder={commonCost ? new Intl.NumberFormat('vi-VN').format(commonCost) : ''}
-                      onValueChange={(value) => setCosts((current) => ({ ...current, [row.key]: value }))}
-                      className="w-32 px-2 py-1.5 border border-gray-200 rounded-lg" />
                   </td>
                   <td className="px-3 py-2 text-right font-bold">{row.stock + (quantities[row.key] || 0)}</td>
                 </tr>

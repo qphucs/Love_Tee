@@ -118,7 +118,8 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
   const saveImport = async ({ declaredQuantity, supplierName, note, lines }) => {
     const created = await inventoryApi.createDocument({
       type: 'import', declaredQuantity, supplierName, note,
-      lines: lines.map(({ key, quantity, unitCost }) => ({ variantId: key, quantity, unitCost })),
+      // the price was typed with the product: a receipt buys at the variant's own cost, so the cost stays as it is
+      lines: lines.map(({ key, quantity }) => ({ variantId: key, quantity, unitCost: variants.find((variant) => variant.variantId === key)?.costPrice })),
     });
     setImporting(false);
     toast.success(`Đã lập phiếu ${created.document.documentCode}`);
@@ -240,7 +241,7 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
       )}
 
       {importing && (
-        <ProductImportModal productName={productName} productCode={productCode} priceBase={priceBase} onClose={() => setImporting(false)} onSave={saveImport}
+        <ProductImportModal productName={productName} productCode={productCode} onClose={() => setImporting(false)} onSave={saveImport}
           rows={variants.filter((variant) => variant.isActive).map((variant) => ({
             key: variant.variantId, sku: variant.sku, label: `${variant.size} / ${variant.color}${genderSuffix(variant.gender)}`, stock: variant.stockQuantity,
           }))} />
