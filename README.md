@@ -1,5 +1,7 @@
 # LoveTee
 
+[![CI](https://github.com/qphucs/Love_Tee/actions/workflows/ci.yml/badge.svg)](https://github.com/qphucs/Love_Tee/actions/workflows/ci.yml)
+
 LoveTee la website ban ao cap doi, custom ao va Love Day reward, kem khu ban hang tai quay cho nhan vien cua hang.
 
 ## Tech stack
