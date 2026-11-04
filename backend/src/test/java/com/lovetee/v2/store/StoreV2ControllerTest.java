@@ -54,7 +54,7 @@ class StoreV2ControllerTest {
     void setUp() {
         when(securityUtils.getCurrentUser()).thenReturn(STAFF);
         mvc = MockMvcBuilders.standaloneSetup(
-                        new PosV2Controller(posService, mock(com.lovetee.voucher.service.VoucherService.class),
+                        new PosV2Controller(posService, mock(com.lovetee.pos.service.PosCartService.class), mock(com.lovetee.voucher.service.VoucherService.class),
                                 mock(com.lovetee.pos.service.PosTransferService.class), mock(com.lovetee.pos.service.PosReturnService.class),
                                 java.util.Optional.empty(), securityUtils),
                         new StoreInvoiceV2Controller(invoiceService, securityUtils),

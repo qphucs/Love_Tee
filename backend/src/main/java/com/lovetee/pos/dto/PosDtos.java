@@ -62,8 +62,12 @@ public final class PosDtos {
      * Cart of the counter. customerId: null = "Khách lẻ" (vouchers need a customer). payments: only to check out.
      * confirmReserved: the seller confirmed selling goods held by pending online orders (see Quote.reservedWarnings).
      */
+    public record CartRequest(@NotNull @Size(max=100) List<@NotNull @Valid OrderItem> items) {}
+
     @Data
     public static class OrderRequest {
+        @Pattern(regexp="[A-Za-z0-9_-]{1,80}")
+        private String cartId;
         private Long customerId;
 
         @NotEmpty(message = "Giỏ hàng đang trống")

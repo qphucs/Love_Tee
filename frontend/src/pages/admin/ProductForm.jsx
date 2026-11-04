@@ -165,6 +165,32 @@ const ProductFormContent = () => {
     loadPage();
   }, [loadPage]);
 
+  // Refresh only stock columns so unsaved product edits remain intact.
+  useEffect(() => {
+    if (!isEdit || tab !== 'variants') return undefined;
+    const controller = new AbortController();
+    let pending = false;
+    const refresh = async () => {
+      if (document.hidden || pending) return;
+      pending = true;
+      try {
+        const latest = await adminProductApi.getProduct(id, { silent: true, signal: controller.signal });
+        if (!controller.signal.aborted) setProduct((current) => current && String(current.productId) === String(id) ? {
+          ...current,
+          variants: current.variants.map((variant) => {
+            const fresh = latest.variants.find((item) => item.variantId === variant.variantId);
+            return fresh ? { ...variant, stockQuantity: fresh.stockQuantity, reservedQuantity: fresh.reservedQuantity,
+              availableQuantity: fresh.availableQuantity } : variant;
+          }),
+        } : current);
+      } catch { /* retry next time */ }
+      finally { pending = false; }
+    };
+    const timer = setInterval(refresh, 5000);
+    window.addEventListener('focus', refresh);
+    return () => { controller.abort(); clearInterval(timer); window.removeEventListener('focus', refresh); };
+  }, [id, isEdit, tab]);
+
   const reloadProduct = async () => {
     try {
       await loadProduct();

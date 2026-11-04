@@ -24,7 +24,7 @@ const EMPTY_VARIANT = { color: '', sizes: [], priceOverride: null };
 const sameText = (a, b) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase();
 const chipClass = (on) => `inline-flex items-center justify-center gap-2 min-w-12 h-10 px-3.5 rounded-lg border text-sm ${on ? 'border-primary-600 bg-primary-50 text-primary-700 font-semibold' : 'border-gray-200 bg-white text-gray-700 hover:border-primary-300'}`;
 
-const RESERVED_HELP = 'Đang giữ cho các đơn online chờ xác nhận. Hàng chỉ bị trừ khi đơn được xác nhận.';
+const RESERVED_HELP = 'Đang giữ cho đơn online chờ xác nhận và giỏ tại quầy. Hàng bị trừ khi xác nhận đơn online hoặc thanh toán tại quầy.';
 const AVAILABLE_HELP = 'Có thể bán = Số lượng − Đang giữ: số khách còn đặt online được.';
 const stockClass = (stock) => (stock === 0 ? 'text-red-600' : stock <= 5 ? 'text-amber-600' : 'text-gray-900');
 const overrideOf = (variant) => (variant.priceOverride == null ? null : Number(variant.priceOverride));

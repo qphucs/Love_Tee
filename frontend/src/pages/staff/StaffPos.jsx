@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle, Camera, CheckCircle2, ChevronDown, FileText, Lightbulb, Maximize2, RotateCcw, Minimize2,
@@ -41,7 +41,7 @@ const reservedText = (warning) => `${warning.sku} (${warning.size} / ${warning.c
 const TABS_KEY = 'lovetee_pos_tabs';
 const OLD_HELD_SALES_KEY = 'lovetee_pos_held_sales';
 const MAX_TABS = 10;
-const newTabOf = (no) => ({ id: `${Date.now()}-${no}`, no, cart: [], customer: null, voucherCodes: [] });
+const newTabOf = (no) => ({ id: crypto.randomUUID(), no, cart: [], customer: null, voucherCodes: [] });
 const readTabs = (email) => {
   try {
     const saved = JSON.parse(localStorage.getItem(`${TABS_KEY}_${email}`));
@@ -85,6 +85,10 @@ const StaffPos = () => {
   const [cameraOpen, setCameraOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false); // "Thao tác": Phóng to, Đổi / trả
   const [cart, setCart] = useState(initialTab.cart);
+  const cartLock = useRef(false);
+  const [cartBusy, setCartBusy] = useState(false);
+  const [cartRevision, setCartRevision] = useState(0);
+  const [stockHeld, setStockHeld] = useState(Boolean(initialTab.stockHeld));
   const [customer, setCustomer] = useState(initialTab.customer);
   const [phone, setPhone] = useState('');
   const [phoneMessage, setPhoneMessage] = useState('');
@@ -164,7 +168,7 @@ const StaffPos = () => {
   }, [keyword, composing, reloadProductsKey]);
 
   // every tab with the active one's live data: what is saved and what the tab bar shows
-  const liveTabs = tabs.map((tab) => (tab.id === activeId ? { ...tab, cart, customer, voucherCodes } : tab));
+  const liveTabs = tabs.map((tab) => (tab.id === activeId ? { ...tab, cart, customer, voucherCodes, stockHeld } : tab));
   const liveTabsJson = JSON.stringify({ tabs: liveTabs, activeId });
   useEffect(() => {
     try { localStorage.setItem(tabsKey, liveTabsJson); } catch { /* storage unavailable: kept for this page only */ }
@@ -177,6 +181,43 @@ const StaffPos = () => {
   }, [unpaidUnits, setPosCartCount]);
   useEffect(() => () => setPosCartCount(0), [setPosCartCount]);
 
+  // Accept a cart change only after its reservation succeeds. Old local drafts stay unreserved until edited.
+  const saveCart = async (id, next, done) => {
+    if (cartLock.current || payBusy) return false;
+    cartLock.current = true;
+    setCartBusy(true);
+    try {
+      const previous = id === activeId ? cart : tabs.find((tab) => tab.id === id)?.cart || [];
+      await posApi.updateCart(id, next.map(({ variantId, quantity }) => ({ variantId, quantity })));
+      try {
+        const saved = JSON.parse(localStorage.getItem(tabsKey));
+        if (saved?.tabs) localStorage.setItem(tabsKey, JSON.stringify({ ...saved,
+          tabs: saved.tabs.map((tab) => tab.id === id ? { ...tab, cart: next, stockHeld: true } : tab),
+        }));
+      } catch { /* local storage unavailable */ }
+      done();
+      const changes = new Map();
+      previous.forEach((item) => changes.set(item.variantId, (changes.get(item.variantId) || 0) - item.quantity));
+      next.forEach((item) => changes.set(item.variantId, (changes.get(item.variantId) || 0) + item.quantity));
+      setProducts((current) => current.map((product) => ({
+        ...product,
+        variants: product.variants.map((variant) => ({
+          ...variant,
+          reserved: Math.max(0, variant.reserved + (changes.get(variant.variantId) || 0)),
+        })),
+      })));
+      if (id === activeId && next.length) setStockHeld(true);
+      return true;
+    } catch (err) {
+      toast.error(err.message);
+      return false;
+    } finally {
+      cartLock.current = false;
+      setCartBusy(false);
+      setCartRevision((value) => value + 1);
+    }
+  };
+
   // prices, vouchers and totals always come from the backend
   useEffect(() => {
     if (!cart.length) {
@@ -186,12 +227,12 @@ const StaffPos = () => {
     }
     let cancelled = false;
     const timer = setTimeout(() => {
-      posApi.quote({ customerId: customer?.customerId ?? null, items: cart.map(({ variantId, quantity }) => ({ variantId, quantity })), voucherCodes })
+      posApi.quote({ cartId: activeId, customerId: customer?.customerId ?? null, items: cart.map(({ variantId, quantity }) => ({ variantId, quantity })), voucherCodes })
         .then((result) => { if (!cancelled) { setQuote(result); setQuoteError(''); } })
         .catch((err) => { if (!cancelled) setQuoteError(err.message); });
     }, 250);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [cart, customer, voucherCodes]);
+  }, [activeId, cart, customer, voucherCodes, cartRevision]);
 
   // vouchers of "Quản lý voucher" picked from a list instead of typed: for the chosen customer with the discount of
   // this cart; for a walk-in sale the running public ones, shown but not usable until a customer is chosen
@@ -215,9 +256,10 @@ const StaffPos = () => {
       toast.warning(`${variant.sku} chỉ còn ${variant.stock} sản phẩm`);
       return;
     }
-    setCart((current) => (current.some((item) => item.variantId === variant.variantId)
-      ? current.map((item) => (item.variantId === variant.variantId ? { ...item, quantity: item.quantity + 1 } : item))
-      : [...current, { ...variant, productName, thumbnailUrl, quantity: 1 }]));
+    const next = line
+      ? cart.map((item) => item.variantId === variant.variantId ? { ...item, quantity: item.quantity + 1 } : item)
+      : [...cart, { ...variant, productName, thumbnailUrl, quantity: 1 }];
+    return saveCart(activeId, next, () => setCart(next));
   };
 
   // "Quét mã" (camera): each code read is a SKU added like a pick in "Chọn sản phẩm"
@@ -237,15 +279,20 @@ const StaffPos = () => {
   };
 
   /** Typed or +/- quantity of a cart line (at most the stock on hand). */
-  const setQuantity = (variantId, quantity) => setCart((current) => current
-    .map((item) => (item.variantId === variantId ? { ...item, quantity: Math.min(item.stock, quantity) } : item))
-    .filter((item) => item.quantity > 0));
-  const removeLine = (variantId) => setCart((current) => current.filter((item) => item.variantId !== variantId));
+  const setQuantity = (variantId, quantity) => {
+    const next = cart.map((item) => item.variantId === variantId ? { ...item, quantity } : item).filter((item) => item.quantity > 0);
+    return saveCart(activeId, next, () => setCart(next));
+  };
+  const removeLine = (variantId) => {
+    const next = cart.filter((item) => item.variantId !== variantId);
+    return saveCart(activeId, next, () => setCart(next));
+  };
 
-  // ---- sale tabs: nothing is reserved while a tab waits; prices and stock are quoted again when it is shown
+  // ---- each updated sale tab keeps its own reservation while waiting
   /** Shows a tab: its cart, customer and voucher become the sale being made. */
   const showTab = (tab) => {
     setActiveId(tab.id);
+    setStockHeld(Boolean(tab.stockHeld));
     setCart(tab.cart);
     setCustomer(tab.customer);
     setVoucherCodes(tab.voucherCodes || []);
@@ -258,6 +305,7 @@ const StaffPos = () => {
   };
 
   const switchTab = (id) => {
+    if (cartLock.current || payBusy) return;
     if (id === activeId) return;
     const target = liveTabs.find((tab) => tab.id === id);
     if (!target) return;
@@ -267,6 +315,7 @@ const StaffPos = () => {
 
   /** "+": a new empty sale for the next customer; the current one stays in its tab. */
   const addTab = () => {
+    if (cartLock.current || payBusy) return;
     if (tabs.length >= MAX_TABS) {
       toast.warning(`Tối đa ${MAX_TABS} đơn cùng lúc: thanh toán hoặc đóng bớt một đơn`);
       return;
@@ -289,13 +338,13 @@ const StaffPos = () => {
     if (tab.cart.length) {
       const ok = await confirm({
         title: `Đóng Đơn ${tab.no}?`,
-        message: `${tab.customer?.fullName || 'Khách lẻ'}: ${unitsOf(tab.cart)} sản phẩm chưa thanh toán sẽ bị bỏ. Chưa có gì được ghi nhận nên không ảnh hưởng tồn.`,
+        message: `${tab.customer?.fullName || 'Khách lẻ'}: ${unitsOf(tab.cart)} sản phẩm chưa thanh toán sẽ bị bỏ. Hàng đang giữ của đơn này sẽ được bỏ giữ.`,
         confirmText: 'Đóng đơn',
         tone: 'danger',
       });
       if (!ok) return;
     }
-    removeTab(tab.id);
+    await saveCart(tab.id, [], () => removeTab(tab.id));
   };
 
   const clearCart = async () => {
@@ -307,9 +356,11 @@ const StaffPos = () => {
       tone: 'danger',
     });
     if (!ok) return;
-    setCart([]);
-    setVoucherCodes([]);
-    toast.info('Đã xoá giỏ hàng đang bán');
+    await saveCart(activeId, [], () => {
+      setCart([]);
+      setVoucherCodes([]);
+      toast.info('Đã xoá giỏ hàng và bỏ giữ hàng');
+    });
   };
 
   // Tự động tìm kiếm & nhận diện thông tin khách hàng khi nhập số điện thoại
@@ -387,7 +438,6 @@ const StaffPos = () => {
   /** After a payment: the paid tab is closed, the next waiting one (or a new empty one) is shown. */
   const resetSale = () => {
     resetPrint();
-    removeTab(activeId);
     setReceipt(null);
     loadProducts();
   };
@@ -406,10 +456,17 @@ const StaffPos = () => {
 
   /** confirmReserved: the seller confirmed selling goods held for pending online orders. */
   const pay = async (payments, confirmReserved = false) => {
+    if (cartLock.current || payBusy) throw new Error("Vui lòng chờ cập nhật giỏ");
+    cartLock.current = true;
     setPayBusy(true);
     setPayError('');
     try {
+      if (!stockHeld) {
+        await posApi.updateCart(activeId, cart.map(({ variantId, quantity }) => ({ variantId, quantity })));
+        setStockHeld(true);
+      }
       const detail = await posApi.checkout({
+        cartId: activeId,
         customerId: customer?.customerId ?? null,
         items: cart.map(({ variantId, quantity }) => ({ variantId, quantity })),
         voucherCodes: quote?.appliedVouchers.map((voucher) => voucher.code) || [],
@@ -417,6 +474,8 @@ const StaffPos = () => {
         confirmReserved,
       });
       setPaying(false);
+      removeTab(activeId);
+      loadProducts();
       setReceipt(detail);
       toast.success(`Thanh toán thành công ${detail?.invoice?.invoiceCode || ''}`.trim());
       if (tabs.length > 1) toast.info(`Còn ${tabs.length - 1} đơn đang chờ ở các tab phía trên`);
@@ -428,6 +487,7 @@ const StaffPos = () => {
       // the confirmation box stays open with the error
       throw err;
     } finally {
+      cartLock.current = false;
       setPayBusy(false);
     }
   };
@@ -450,8 +510,10 @@ const StaffPos = () => {
 
   return (
     <div className="space-y-4">
+      {cartBusy && <p role="status" className="text-sm text-gray-500">Đang cập nhật giữ hàng…</p>}
+      {!stockHeld && cart.length > 0 && <p className="text-sm text-amber-700">Giỏ đã lưu từ phiên bản cũ chưa giữ hàng. Hàng sẽ được giữ khi bạn thay đổi giỏ hoặc thanh toán.</p>}
       {/* one screen, no page scroll on a computer: header 4rem + main padding 3rem; each column scrolls inside itself */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:h-[calc(100dvh-7rem)]">
+      <fieldset disabled={cartBusy || payBusy} className="min-w-0 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:h-[calc(100dvh-7rem)]">
         <section className="lg:col-span-7 xl:col-span-8 flex flex-col gap-4 min-h-0">
           <div className={card}>
             <div className="flex items-center justify-between gap-2 mb-3">
@@ -555,9 +617,8 @@ const StaffPos = () => {
                           <td className="px-3 py-2 text-right whitespace-nowrap"><MoneyText value={line?.unitPrice ?? item.price} /></td>
                           <td className="px-3 py-2">
                             <div className="flex flex-col items-center gap-0.5">
-                              <QuantityStepper value={item.quantity} min={1} max={item.stock} size="sm" label={`Số lượng ${item.sku}`}
+                              <QuantityStepper key={`${item.variantId}-${cartRevision}`} disabled={cartBusy || payBusy} value={item.quantity} min={1} max={Math.min(999, line?.stock ?? item.stock)} size="sm" label={`Số lượng ${item.sku}`}
                                 onCommit={(quantity) => setQuantity(item.variantId, quantity)} />
-                              <span className="text-[11px] text-gray-400">còn {item.stock}</span>
                             </div>
                           </td>
                           <td className="px-3 py-2 text-right whitespace-nowrap font-semibold text-primary-600"><MoneyText value={line?.lineTotal ?? item.price * item.quantity} /></td>
@@ -801,7 +862,7 @@ const StaffPos = () => {
           </div>
 
           <div className="shrink-0">
-            <button type="button" disabled={!cart.length || !quote || Boolean(quoteError) || rejected.length > 0}
+            <button type="button" disabled={cartBusy || payBusy || !cart.length || !quote || Boolean(quoteError) || rejected.length > 0}
               onClick={() => { setPayError(''); setPaying(true); }}
               className="btn-primary w-full py-3.5 text-base font-bold shadow-lg disabled:opacity-50 flex items-center justify-between px-5">
               <span>Thanh toán</span>
@@ -810,7 +871,7 @@ const StaffPos = () => {
             {rejected.length > 0 && <p className="mt-1 text-xs text-red-600">Gỡ các voucher không dùng được trước khi thanh toán.</p>}
           </div>
         </section>
-      </div>
+      </fieldset>
 
       <PosProductPicker open={pickerOpen} onClose={() => setPickerOpen(false)}
         search={{
@@ -819,7 +880,7 @@ const StaffPos = () => {
           onCompositionStart: () => setComposing(true),
           onCompositionEnd: (event) => { setComposing(false); setKeyword(event.currentTarget.value); },
         }}
-        products={products} loading={productsLoading} searchedKeyword={searchedKeyword} cart={cart} sizeTags={sizeTags}
+        products={products} loading={productsLoading} busy={cartBusy || payBusy} searchedKeyword={searchedKeyword} cart={cart} sizeTags={sizeTags}
         onAdd={(variant, product) => addVariant(variant, product.productName, product.thumbnailUrl)} />
       <CameraScanModal open={cameraOpen} onClose={() => setCameraOpen(false)} onCode={scan} />
 

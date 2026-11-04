@@ -27,11 +27,11 @@ public interface InventoryRepository extends JpaRepository<Inventory, Integer> {
      * is taken only when the shop confirms them, until then it is not sellable to other customers.
      */
     @Query(value = """
-            SELECT d.variant_id, SUM(d.quantity)
-            FROM invoice_details d
-            JOIN invoices i ON i.invoice_id = d.invoice_id
-            WHERE i.invoice_channel = 'online' AND i.invoice_status = 'pending' AND d.variant_id IN (:variantIds)
-            GROUP BY d.variant_id
+            SELECT h.variant_id, SUM(h.quantity) FROM (
+                SELECT d.variant_id, d.quantity FROM invoice_details d JOIN invoices i ON i.invoice_id=d.invoice_id
+                WHERE i.invoice_channel='online' AND i.invoice_status='pending' AND d.variant_id IN (:variantIds)
+                UNION ALL SELECT variant_id,quantity FROM pos_cart_items WHERE variant_id IN (:variantIds)
+            ) h GROUP BY h.variant_id
             """, nativeQuery = true)
     List<Object[]> reservedByVariantIds(@Param("variantIds") Collection<Integer> variantIds);
 }

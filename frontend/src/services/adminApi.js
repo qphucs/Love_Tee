@@ -25,7 +25,7 @@ export const adminProductApi = {
    */
   getProducts: (params, options) => data(apiClient.get('/admin/products', { params, ...options })),
   getStatistics: () => data(apiClient.get('/admin/products/statistics')),
-  getProduct: (productId) => data(apiClient.get(`/admin/products/${productId}`)),
+  getProduct: (productId, options) => data(apiClient.get(`/admin/products/${productId}`, options)),
   createProduct: (payload) => data(apiClient.post('/admin/products', payload)),
   updateProduct: (productId, payload, options) => data(apiClient.put(`/admin/products/${productId}`, payload, options)),
   /** { code, name, skuWithStock, units, pendingInvoiceCodes, blocked } of "Ngừng kinh doanh" */

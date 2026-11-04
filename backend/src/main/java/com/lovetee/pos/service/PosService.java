@@ -76,6 +76,7 @@ public class PosService {
     private final InvoiceStatusService invoiceStatusService;
     private final ShopInvoiceService shopInvoiceService;
     private final PosTransferService posTransferService;
+    private final PosCartService posCartService;
     private final Clock clock;
 
     // ---------------------------------------------------------------- catalogue
@@ -118,7 +119,7 @@ public class PosService {
     @Transactional(readOnly = true)
     public Quote quote(AuthenticatedUser user, OrderRequest request) {
         StaffMember seller = staffAccessService.sellerOf(user);
-        return price(seller, request, false).quote();
+        return price(seller, request, false, posCartService.held(user, request.getCartId())).quote();
     }
 
     /**
@@ -139,7 +140,8 @@ public class PosService {
      */
     Invoice checkout(AuthenticatedUser user, OrderRequest request, BigDecimal exchangeCredit) {
         StaffMember seller = staffAccessService.sellerOf(user);
-        Priced priced = price(seller, request, true);
+        posCartService.consume(user, request);
+        Priced priced = price(seller, request, true, Map.of());
         if (!priced.quote().reservedWarnings().isEmpty() && !request.isConfirmReserved()) {
             throw new ConflictException("Bán lấn vào hàng đang giữ cho đơn online chờ xác nhận, cần nhân viên xác nhận: "
                     + String.join("; ", priced.quote().reservedWarnings().stream().map(ReservedWarning::message).toList()));
@@ -191,7 +193,7 @@ public class PosService {
     }
 
     /** Lines priced from the database (never from the client), merged per variant, and vouchers applied. */
-    private Priced price(StaffMember seller, OrderRequest request, boolean strict) {
+    private Priced price(StaffMember seller, OrderRequest request, boolean strict, Map<Integer,Integer> ownHold) {
         CustomerProfile customer = request.getCustomerId() == null ? null
                 : customerProfileRepository.findById(request.getCustomerId())
                         .filter(profile -> profile.getDeletedAt() == null)
@@ -218,7 +220,7 @@ public class PosService {
             subtotal = subtotal.add(lineTotal);
             StockRow row = stockQuery.findOne(entry.getKey()).orElse(null);
             int stock = row == null ? 0 : row.stock();
-            int reserved = row == null ? 0 : row.reserved();
+            int reserved = Math.max(0, (row == null ? 0 : row.reserved()) - ownHold.getOrDefault(entry.getKey(),0));
             lines.add(new QuoteLine(entry.getKey(), variant.getSku(), variant.getProduct().getProductName(), variant.getSize(),
                     variant.getColor(), unitPrice, quantity, lineTotal, stock, reserved));
             if (reserved > 0 && stock - quantity < reserved) {

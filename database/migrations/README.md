@@ -188,3 +188,11 @@ The scripts are UTF-8 without BOM. With sqlcmd always pass `-f 65001`, otherwise
 Windows code page and stored garbled, and `-I` (QUOTED_IDENTIFIER ON), required by the filtered indexes and the
 indexed computed columns.
 SSMS reads UTF-8 files correctly and has QUOTED_IDENTIFIER ON by default.
+
+
+## 022: Counter cart reservations
+Run 022_pos_cart_reservations.sql before starting the updated backend. Fresh schema includes it.
+Each cart belongs to its staff account. Its quantities contribute to reserved alongside pending online orders.
+Editing/removing a cart updates its hold; checkout consumes it in the same transaction as stock deduction.
+Old local drafts are not automatically reserved on opening POS: the screen labels them until edited or paid.
+New reservations survive navigation/reloads; remove items or close the waiting sale to release them.

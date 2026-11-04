@@ -33,6 +33,14 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 public class PosV2Controller {
 
     private final PosService posService;
+    private final com.lovetee.pos.service.PosCartService posCartService;
+
+    @PutMapping("/carts/{cartId}")
+    public ResponseEntity<Void> updateCart(@PathVariable String cartId, @Valid @RequestBody CartRequest request) {
+        posCartService.update(securityUtils.getCurrentUser(), cartId, request.items());
+        return ResponseEntity.noContent().build();
+    }
+
     private final VoucherService voucherService;
     private final PosTransferService posTransferService;
     private final PosReturnService posReturnService;

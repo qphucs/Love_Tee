@@ -41,11 +41,11 @@ public class StockQuery {
             FROM product_variants v
             JOIN products p ON p.product_id = v.product_id
             LEFT JOIN inventories i ON i.variant_id = v.variant_id
-            LEFT JOIN (SELECT d.variant_id, SUM(d.quantity) AS reserved
-                       FROM invoice_details d
-                       JOIN invoices o ON o.invoice_id = d.invoice_id
-                       WHERE o.invoice_channel = 'online' AND o.invoice_status = 'pending' AND d.variant_id IS NOT NULL
-                       GROUP BY d.variant_id) r ON r.variant_id = v.variant_id
+            LEFT JOIN (SELECT h.variant_id,SUM(h.quantity) AS reserved FROM (
+                       SELECT d.variant_id,d.quantity FROM invoice_details d JOIN invoices o ON o.invoice_id=d.invoice_id
+                       WHERE o.invoice_channel='online' AND o.invoice_status='pending' AND d.variant_id IS NOT NULL
+                       UNION ALL SELECT variant_id,quantity FROM pos_cart_items
+                       ) h GROUP BY h.variant_id) r ON r.variant_id=v.variant_id
             WHERE p.deleted_at IS NULL
             """;
 

@@ -15,7 +15,7 @@ const PAGE_SIZE = 8;
  * and adding to the cart stay in StaffPos (same stock figures as before).
  */
 const PosProductPicker = ({
-  open, onClose, search, products, loading, searchedKeyword, cart, sizeTags, onAdd,
+  open, onClose, search, products, loading, busy, searchedKeyword, cart, sizeTags, onAdd,
 }) => {
   const [page, setPage] = useState(0);
   const [product, setProduct] = useState(null); // product whose sizes / colours are shown
@@ -98,9 +98,9 @@ const PosProductPicker = ({
                   {variant.stock === 0 ? <><PackageX className="w-3.5 h-3.5" /> Hết hàng</> : `Còn ${variant.stock}`}
                   {inCart > 0 && ` · trong giỏ ${inCart}`}
                 </p>
-                {variant.reserved > 0 && <p className="text-[11px] text-amber-700">Đang giữ {variant.reserved} cho đơn online</p>}
+                {variant.reserved > 0 && <p className="text-[11px] text-amber-700">Đang giữ {variant.reserved} cho đơn online và giỏ tại quầy</p>}
               </div>
-              <button type="button" disabled={variant.stock === 0} onClick={() => onAdd(variant, product)}
+              <button type="button" disabled={busy || variant.stock === 0} onClick={() => onAdd(variant, product)}
                 className="btn-primary px-4 py-2 text-sm inline-flex items-center gap-1.5 disabled:opacity-50">
                 <Plus className="w-4 h-4" /> Thêm vào giỏ
               </button>

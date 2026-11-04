@@ -22,6 +22,7 @@ export const staffInvoiceApi = storeInvoiceApi;
 
 /** Selling at the counter. One stock shared with the online shop. */
 export const posApi = {
+  updateCart: (id, items) => apiV2.put(`/pos/carts/${encodeURIComponent(id)}`, { items }),
   /** Đổi / trả: the counter invoice of a code with what can still come back. */
   getReturnable: (invoiceCode) => apiV2.get(`/pos/returns/invoices/${encodeURIComponent(invoiceCode)}`),
   /** { invoiceId, lines: [{ invoiceDetailId, quantity }], reason, refundMethod, exchangeItems?, payments? } -> { returned, exchangeInvoice } */
