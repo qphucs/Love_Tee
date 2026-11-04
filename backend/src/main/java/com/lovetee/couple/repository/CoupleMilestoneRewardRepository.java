@@ -65,6 +65,8 @@ public interface CoupleMilestoneRewardRepository extends JpaRepository<CoupleMil
 
     boolean existsByMilestoneMilestoneId(Integer milestoneId);
 
+    boolean existsByCoupleId(Integer coupleId);
+
     /** Unclaimed rewards of a couple that broke up. */
     @Modifying
     @Query("UPDATE CoupleMilestoneReward r SET r.status = 'expired' WHERE r.coupleId = :coupleId AND r.status = 'achieved'")

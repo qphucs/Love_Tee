@@ -57,15 +57,15 @@ public class MilestoneService {
 
     /**
      * Creates an "achieved" reward for every active milestone the couple has reached (loveDays >= required_days) and
-     * not received yet, also milestones created later, and tells both members. achieved_at = paired_at + required_days.
+     * not received yet, also milestones created later, and tells both members. achieved_at follows anniversary_date.
      * Idempotent: the caller holds the couple row lock (CoupleRepository.findForUpdate), which serialises the page,
      * check-milestones and the every-minute job; UQ_couple_milestone_rewards is the last guard.
      */
     public List<CoupleMilestoneReward> checkAndGrant(Couple couple) {
-        if (!CoupleStatus.ACTIVE.is(couple.getStatus()) || couple.getPairedAt() == null) {
+        if (!CoupleStatus.ACTIVE.is(couple.getStatus()) || couple.getAnniversaryDate() == null) {
             return List.of();
         }
-        long loveDays = loveDayCalculator.loveDays(couple.getPairedAt());
+        long loveDays = loveDayCalculator.loveDays(couple.getAnniversaryDate());
         Set<Integer> received = new HashSet<>(rewardRepository.findMilestoneIdsOfCouple(couple.getCoupleId()));
         List<Milestone> due = milestoneRepository.findByIsActiveTrueOrderByRequiredDaysAsc().stream()
                 .filter(milestone -> milestone.getRequiredDays() <= loveDays)
@@ -80,7 +80,7 @@ public class MilestoneService {
                     .coupleId(couple.getCoupleId())
                     .milestone(milestone)
                     .status(MilestoneRewardStatus.ACHIEVED.getCode())
-                    .achievedAt(LoveDayCalculator.reachedAt(couple.getPairedAt(), milestone.getRequiredDays()))
+                    .achievedAt(LoveDayCalculator.reachedAt(couple.getAnniversaryDate(), milestone.getRequiredDays()))
                     .build()));
         }
         notifyReached(couple, granted);
@@ -98,7 +98,7 @@ public class MilestoneService {
         }
         List<CoupleMilestoneReward> granted = checkAndGrant(couple);
         LocalDateTime now = loveDayCalculator.now();
-        return new CheckMilestonesResponse(couple.getCoupleId(), LoveDayCalculator.loveDays(couple.getPairedAt(), now),
+        return new CheckMilestonesResponse(couple.getCoupleId(), LoveDayCalculator.loveDays(couple.getAnniversaryDate(), now),
                 assembler.rewardResponses(granted), now);
     }
 

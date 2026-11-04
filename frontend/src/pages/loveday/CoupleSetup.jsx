@@ -1,11 +1,11 @@
 import { Heart, Loader2, Mail } from 'lucide-react';
-import { formatDateTime } from '../../utils/formatDate';
+import { formatDate, formatDateTime } from '../../utils/formatDate';
 import InviteByIdForm from '../../components/couple/InviteByIdForm';
 import LoveIdCard from '../../components/account/LoveIdCard';
 
 /**
  * No couple yet: invitations received (accept / decline), the customer's own ID LoveTee (to give to the partner) and
- * the form to invite the partner by their ID. onCreate(coupleName, loveId) resolves true when sent.
+ * the form to invite the partner by their ID. onCreate(coupleName, loveId, anniversaryDate) resolves true when sent.
  */
 const CoupleSetup = ({ invitations, onCreate, onAccept, onDecline, busy, myLoveId, loveIdChangesLeft, onLoveIdChanged }) => (
   <div className="space-y-6">
@@ -20,6 +20,7 @@ const CoupleSetup = ({ invitations, onCreate, onAccept, onDecline, busy, myLoveI
               <div className="flex-1 min-w-0">
                 <p className="font-semibold text-gray-900">{invitation.inviterName} mời bạn ghép đôi</p>
                 <p className="text-sm text-gray-600">Cặp đôi: “{invitation.coupleName}”</p>
+                <p className="text-xs text-gray-500">Ngày bắt đầu yêu: <strong>{formatDate(invitation.anniversaryDate)}</strong></p>
                 <p className="text-xs text-gray-400">Gửi lúc {formatDateTime(invitation.invitedAt)} · hết hạn lúc {formatDateTime(invitation.expiresAt)}</p>
               </div>
               <div className="flex gap-2">
@@ -48,7 +49,7 @@ const CoupleSetup = ({ invitations, onCreate, onAccept, onDecline, busy, myLoveI
       </h2>
       <p className="text-sm text-gray-500 mb-5">
         Nhập ID LoveTee của người ấy (dạng LT-XXXXXX), bấm Kiểm tra để chắc đúng người, rồi gửi lời mời.
-        Bộ đếm ngày yêu bắt đầu đúng lúc người ấy chấp nhận.
+        Chọn ngày hai bạn bắt đầu yêu; ngày này sẽ được dùng để tính ngày yêu sau khi người ấy chấp nhận.
       </p>
       <InviteByIdForm onInvite={onCreate} busy={busy === 'create'} />
     </section>

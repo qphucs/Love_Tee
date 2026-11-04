@@ -1,5 +1,5 @@
 import {
-  TrendingUp, ShoppingBag, ReceiptText, FileText, Paintbrush, Users, UserCheck, Boxes,
+  TrendingUp, ReceiptText, Paintbrush, Users, UserCheck, Boxes,
   Package, PackageSearch, FolderTree, Palette, Tags, Settings, CalendarHeart, BookOpen,
   ShieldCheck, Bell, Sparkles, Images,
 } from 'lucide-react';

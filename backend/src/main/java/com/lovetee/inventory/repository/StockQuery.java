@@ -50,7 +50,7 @@ public class StockQuery {
             """;
 
     private static final String COLUMNS = """
-            SELECT v.variant_id, p.product_id, p.product_code, p.product_name, v.sku, v.size, v.color,
+            SELECT v.variant_id, p.product_id, p.product_code, p.product_name, v.sku, v.barcode, v.size, v.color,
                    COALESCE(v.price_override, p.price_base) AS price, COALESCE(i.stock_quantity, 0) AS stock,
                    COALESCE(r.reserved, 0) AS reserved, i.shelf_location,
                    v.is_active AS variant_active, p.is_active AS product_active
@@ -65,7 +65,7 @@ public class StockQuery {
 
     private static final RowMapper<StockRow> ROW = (rs, n) -> new StockRow(
             rs.getInt("variant_id"), rs.getLong("product_id"), rs.getString("product_code"), rs.getString("product_name"),
-            rs.getString("sku"), rs.getString("size"), rs.getString("color"),
+            rs.getString("sku"), rs.getString("barcode"), rs.getString("size"), rs.getString("color"),
             rs.getBigDecimal("price"), rs.getInt("stock"), rs.getInt("reserved"),
             Math.max(0, rs.getInt("stock") - rs.getInt("reserved")), rs.getString("shelf_location"),
             rs.getBoolean("variant_active") && rs.getBoolean("product_active"));
@@ -94,13 +94,15 @@ public class StockQuery {
                 (rs, n) -> new StockCounts(rs.getLong("total"), rs.getLong("low"), rs.getLong("out_of_stock")));
     }
 
-    /** Exact SKU (scanner), sellable only. */
+    /** Exact SKU or barcode for the POS scanner. */
     public Optional<StockRow> findByCode(String code) {
         String sql = COLUMNS + FROM + """
-                  AND v.is_active = 1 AND p.is_active = 1
-                  AND UPPER(v.sku) = :code
+                  AND (UPPER(v.sku) = :code OR UPPER(v.barcode) = :code)
+                ORDER BY CASE WHEN UPPER(v.sku) = :code THEN 0 ELSE 1 END, v.variant_id
                 """;
-        MapSqlParameterSource params = new MapSqlParameterSource("code", code.trim().toUpperCase(Locale.ROOT));
+        String normalized = code == null ? "" : code.trim().toUpperCase(Locale.ROOT);
+        if (normalized.isEmpty()) return Optional.empty();
+        MapSqlParameterSource params = new MapSqlParameterSource("code", normalized);
         return jdbc.query(sql, params, ROW).stream().findFirst();
     }
 
@@ -116,7 +118,7 @@ public class StockQuery {
             where.append("  AND v.is_active = 1 AND p.is_active = 1\n");
         }
         if (criteria.keyword() != null && !criteria.keyword().isBlank()) {
-            where.append("  AND ").append(KeywordSearch.sqlAnyContains("keyword", "p.product_code", "v.sku", "p.product_name"))
+            where.append("  AND ").append(KeywordSearch.sqlAnyContains("keyword", "p.product_code", "v.sku", "v.barcode", "p.product_name"))
                     .append('\n');
         }
         if (criteria.categoryIds() != null) {

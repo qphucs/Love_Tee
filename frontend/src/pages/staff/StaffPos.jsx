@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle, Camera, CheckCircle2, ChevronDown, FileText, Lightbulb, Maximize2, RotateCcw, Minimize2,
@@ -41,7 +41,12 @@ const reservedText = (warning) => `${warning.sku} (${warning.size} / ${warning.c
 const TABS_KEY = 'lovetee_pos_tabs';
 const OLD_HELD_SALES_KEY = 'lovetee_pos_held_sales';
 const MAX_TABS = 10;
+const MAX_POS_QUANTITY = 999;
 const newTabOf = (no) => ({ id: `${Date.now()}-${no}`, no, cart: [], customer: null, voucherCodes: [] });
+const announceStockChange = (result) => {
+  try { localStorage.setItem('lovetee_pos_stock_updated', String(Date.now())); } catch { /* storage unavailable */ }
+  return result;
+};
 const readTabs = (email) => {
   try {
     const saved = JSON.parse(localStorage.getItem(`${TABS_KEY}_${email}`));
@@ -142,6 +147,12 @@ const StaffPos = () => {
   const [payBusy, setPayBusy] = useState(false);
   const [payError, setPayError] = useState('');
   const [receipt, setReceipt] = useState(null);
+  const reservationQueue = useRef(Promise.resolve());
+  const enqueueReservation = useCallback((action) => {
+    const pending = reservationQueue.current.catch(() => {}).then(action);
+    reservationQueue.current = pending;
+    return pending;
+  }, []);
 
   const loadProducts = useCallback(() => setReloadProductsKey((key) => key + 1), []);
 
@@ -177,6 +188,31 @@ const StaffPos = () => {
   }, [unpaidUnits, setPosCartCount]);
   useEffect(() => () => setPosCartCount(0), [setPosCartCount]);
 
+  // Keep the active tab's quantities held in shared inventory while it remains unpaid.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const items = cart.map(({ variantId, quantity }) => ({ variantId, quantity }));
+      enqueueReservation(() => (items.length ? posApi.reserveCart(activeId, items) : posApi.releaseCart(activeId))
+        .then(announceStockChange))
+        .catch((err) => {
+        toast.error(err.message || 'Không thể giữ tồn kho cho giỏ hàng');
+        loadProducts();
+      });
+    }, 180);
+    return () => clearTimeout(timer);
+  }, [activeId, cart, enqueueReservation, loadProducts, toast]);
+
+  // A cashier may leave the POS open for a long time; renew the active tab's 30-minute hold periodically.
+  useEffect(() => {
+    if (!cart.length) return undefined;
+    const timer = setInterval(() => {
+      enqueueReservation(() => posApi.reserveCart(activeId,
+        cart.map(({ variantId, quantity }) => ({ variantId, quantity }))).then(announceStockChange))
+        .catch(() => {});
+    }, 5 * 60 * 1000);
+    return () => clearInterval(timer);
+  }, [activeId, cart, enqueueReservation]);
+
   // prices, vouchers and totals always come from the backend
   useEffect(() => {
     if (!cart.length) {
@@ -186,12 +222,12 @@ const StaffPos = () => {
     }
     let cancelled = false;
     const timer = setTimeout(() => {
-      posApi.quote({ customerId: customer?.customerId ?? null, items: cart.map(({ variantId, quantity }) => ({ variantId, quantity })), voucherCodes })
+      posApi.quote({ cartId: activeId, customerId: customer?.customerId ?? null, items: cart.map(({ variantId, quantity }) => ({ variantId, quantity })), voucherCodes })
         .then((result) => { if (!cancelled) { setQuote(result); setQuoteError(''); } })
         .catch((err) => { if (!cancelled) setQuoteError(err.message); });
     }, 250);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [cart, customer, voucherCodes]);
+  }, [activeId, cart, customer, voucherCodes]);
 
   // vouchers of "Quản lý voucher" picked from a list instead of typed: for the chosen customer with the discount of
   // this cart; for a walk-in sale the running public ones, shown but not usable until a customer is chosen
@@ -216,33 +252,33 @@ const StaffPos = () => {
       return;
     }
     setCart((current) => (current.some((item) => item.variantId === variant.variantId)
-      ? current.map((item) => (item.variantId === variant.variantId ? { ...item, quantity: item.quantity + 1 } : item))
+      ? current.map((item) => (item.variantId === variant.variantId
+        ? { ...item, quantity: Math.min(item.stock, MAX_POS_QUANTITY, item.quantity + 1) } : item))
       : [...current, { ...variant, productName, thumbnailUrl, quantity: 1 }]));
   };
 
   // "Quét mã" (camera): each code read is a SKU added like a pick in "Chọn sản phẩm"
-  const scan = async (raw) => {
+  const scan = async (raw, { silentMiss = false } = {}) => {
     const code = raw.trim();
     if (!code) return;
     try {
       const variant = await posApi.lookup(code, { silent: true });
-      const has = (item) => item.variants.some((v) => v.variantId === variant.variantId);
-      const product = products.find(has) || (await posApi.getProducts(variant.sku).catch(() => [])).find(has);
-      addVariant(variant, product?.productName || variant.sku, product?.thumbnailUrl);
+      addVariant(variant, variant.productName || variant.sku);
+      setKeyword('');
     } catch (err) {
       // a scanned code of a discontinued or unknown item must not just do nothing
-      if (err.status === 404) toast.warning(`Không có sản phẩm đang bán với mã "${code}" (sai mã, chưa có hoặc đã ngừng kinh doanh)`);
-      else toast.error(err.message);
+      if (err.status === 404 && !silentMiss) toast.warning(`Không có sản phẩm đang bán với mã "${code}" (sai mã, chưa có hoặc đã ngừng kinh doanh)`);
+      else if (err.status !== 404) toast.error(err.message);
     }
   };
 
   /** Typed or +/- quantity of a cart line (at most the stock on hand). */
   const setQuantity = (variantId, quantity) => setCart((current) => current
-    .map((item) => (item.variantId === variantId ? { ...item, quantity: Math.min(item.stock, quantity) } : item))
+    .map((item) => (item.variantId === variantId ? { ...item, quantity: Math.min(item.stock, MAX_POS_QUANTITY, quantity) } : item))
     .filter((item) => item.quantity > 0));
   const removeLine = (variantId) => setCart((current) => current.filter((item) => item.variantId !== variantId));
 
-  // ---- sale tabs: nothing is reserved while a tab waits; prices and stock are quoted again when it is shown
+  // ---- sale tabs: each tab reserves its items while it waits; prices are quoted again when it is shown
   /** Shows a tab: its cart, customer and voucher become the sale being made. */
   const showTab = (tab) => {
     setActiveId(tab.id);
@@ -278,6 +314,7 @@ const StaffPos = () => {
 
   /** Removes a tab (paid or dropped); the neighbour on the left is shown, a new empty one when it was the last. */
   const removeTab = (id) => {
+    enqueueReservation(() => posApi.releaseCart(id).then(announceStockChange)).catch(() => {});
     const index = liveTabs.findIndex((tab) => tab.id === id);
     let remaining = liveTabs.filter((tab) => tab.id !== id);
     if (!remaining.length) remaining = [newTabOf(1)];
@@ -289,7 +326,7 @@ const StaffPos = () => {
     if (tab.cart.length) {
       const ok = await confirm({
         title: `Đóng Đơn ${tab.no}?`,
-        message: `${tab.customer?.fullName || 'Khách lẻ'}: ${unitsOf(tab.cart)} sản phẩm chưa thanh toán sẽ bị bỏ. Chưa có gì được ghi nhận nên không ảnh hưởng tồn.`,
+        message: `${tab.customer?.fullName || 'Khách lẻ'}: ${unitsOf(tab.cart)} sản phẩm chưa thanh toán sẽ bị bỏ và số lượng giữ cho giỏ sẽ được trả lại.`,
         confirmText: 'Đóng đơn',
         tone: 'danger',
       });
@@ -409,7 +446,10 @@ const StaffPos = () => {
     setPayBusy(true);
     setPayError('');
     try {
+      await enqueueReservation(() => posApi.reserveCart(activeId,
+        cart.map(({ variantId, quantity }) => ({ variantId, quantity }))).then(announceStockChange));
       const detail = await posApi.checkout({
+        cartId: activeId,
         customerId: customer?.customerId ?? null,
         items: cart.map(({ variantId, quantity }) => ({ variantId, quantity })),
         voucherCodes: quote?.appliedVouchers.map((voucher) => voucher.code) || [],
@@ -816,6 +856,7 @@ const StaffPos = () => {
         search={{
           keyword,
           setKeyword,
+          onSubmit: () => scan(keyword, { silentMiss: true }),
           onCompositionStart: () => setComposing(true),
           onCompositionEnd: (event) => { setComposing(false); setKeyword(event.currentTarget.value); },
         }}

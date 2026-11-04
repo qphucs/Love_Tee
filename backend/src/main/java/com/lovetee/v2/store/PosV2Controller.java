@@ -20,6 +20,8 @@ import org.springframework.web.bind.annotation.*;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.util.List;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Size;
 import com.lovetee.common.apidoc.ApiDocGroups;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -39,6 +41,24 @@ public class PosV2Controller {
     /** Absent in prod (@Profile("!prod")). */
     private final java.util.Optional<PosTransferSimulator> simulator;
     private final SecurityUtils securityUtils;
+    private final com.lovetee.pos.service.PosCartReservationService cartReservationService;
+
+    public record CartReservationRequest(@NotEmpty @Size(max = 100) List<@Valid OrderItem> items) {}
+
+    /** Holds the selected quantities while the cashier's tab is open. */
+    @PutMapping("/carts/{cartId}/reservation")
+    public ResponseEntity<Void> reserveCart(@PathVariable @Size(max = 80) String cartId,
+                                             @Valid @RequestBody CartReservationRequest request) {
+        cartReservationService.replace(securityUtils.getCurrentUser(), cartId, request.items());
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Releases a cart's stock hold when the cashier drops the tab. */
+    @DeleteMapping("/carts/{cartId}/reservation")
+    public ResponseEntity<Void> releaseCart(@PathVariable @Size(max = 80) String cartId) {
+        cartReservationService.release(securityUtils.getCurrentUser(), cartId);
+        return ResponseEntity.noContent().build();
+    }
 
     /** Đổi / trả: the counter invoice of the code (typed or scanned from the receipt) and what can still come back. */
     @Operation(summary = "Hoá đơn để đổi / trả",

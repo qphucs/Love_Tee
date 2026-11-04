@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 
@@ -29,19 +30,19 @@ public class LoveDayCalculator {
         return LocalDateTime.now(clock.withZone(ClockConfig.SHOP_ZONE)).truncatedTo(ChronoUnit.SECONDS);
     }
 
-    public long loveDays(LocalDateTime pairedAt) {
-        return loveDays(pairedAt, now());
+    public long loveDays(LocalDate anniversaryDate) {
+        return loveDays(anniversaryDate, now());
     }
 
-    public static long loveDays(LocalDateTime pairedAt, LocalDateTime at) {
-        if (pairedAt == null || at == null || at.isBefore(pairedAt)) {
+    public static long loveDays(LocalDate anniversaryDate, LocalDateTime at) {
+        if (anniversaryDate == null || at == null || at.isBefore(anniversaryDate.atStartOfDay())) {
             return 0;
         }
-        return Duration.between(pairedAt, at).getSeconds() / SECONDS_PER_DAY;
+        return Duration.between(anniversaryDate.atStartOfDay(), at).getSeconds() / SECONDS_PER_DAY;
     }
 
-    /** When a couple reaches requiredDays: exactly requiredDays x 24 hours after paired_at. */
-    public static LocalDateTime reachedAt(LocalDateTime pairedAt, int requiredDays) {
-        return pairedAt.plusDays(requiredDays);
+    /** Milestones are reached at midnight after the chosen anniversary date plus requiredDays. */
+    public static LocalDateTime reachedAt(LocalDate anniversaryDate, int requiredDays) {
+        return anniversaryDate.atStartOfDay().plusDays(requiredDays);
     }
 }

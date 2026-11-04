@@ -57,11 +57,11 @@ const useCoupleActions = (reload) => {
     run,
     confirmAndRun,
     /** The form already confirmed (it shows who the ID belongs to). */
-    invite: (coupleName, loveId) => run('create', () => coupleApi.create(coupleName, loveId), 'Đã gửi lời mời ghép đôi'),
+    invite: (coupleName, loveId, anniversaryDate) => run('create', () => coupleApi.create(coupleName, loveId, anniversaryDate), 'Đã gửi lời mời ghép đôi'),
     /** "Mời người khác": the pending invitation is cancelled and a new one is sent. */
-    resend: (coupleId) => (coupleName, loveId) => run('resend', async () => {
+    resend: (coupleId) => (coupleName, loveId, anniversaryDate) => run('resend', async () => {
       await coupleApi.cancelInvitation(coupleId);
-      return coupleApi.create(coupleName, loveId);
+      return coupleApi.create(coupleName, loveId, anniversaryDate);
     }, 'Đã gửi lời mời ghép đôi'),
     cancelInvitation: (coupleId) => confirmAndRun({
       title: 'Huỷ lời mời ghép đôi?',
@@ -72,7 +72,7 @@ const useCoupleActions = (reload) => {
     }, () => coupleApi.cancelInvitation(coupleId), 'Đã huỷ lời mời'),
     accept: (invitation) => confirmAndRun({
       title: `Ghép đôi với ${invitation.inviterName || 'người ấy'}?`,
-      message: `Cặp đôi “${invitation.coupleName}”. Bộ đếm ngày yêu bắt đầu ngay khi bạn chấp nhận.`,
+      message: `Cặp đôi “${invitation.coupleName}”. Ngày bắt đầu yêu đã chọn: ${invitation.anniversaryDate}.`,
       details: ['Mỗi tài khoản chỉ ở trong một cặp đôi; các lời mời khác sẽ tự huỷ.'],
       confirmText: 'Chấp nhận',
     }, () => coupleApi.accept(invitation.coupleId), 'Hai bạn đã chính thức thành cặp đôi'),

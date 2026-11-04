@@ -3,7 +3,6 @@ package com.lovetee.couple.service;
 import com.lovetee.couple.entity.Milestone;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.Period;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -16,13 +15,12 @@ import java.util.List;
 public record NextLoveMoment(String name, int days, long daysLeft) {
 
     /** milestones: active ones, by required days ascending. */
-    public static NextLoveMoment of(LocalDateTime pairedAt, long loveDays, LocalDate today, List<Milestone> milestones) {
+    public static NextLoveMoment of(LocalDate anniversaryDate, long loveDays, LocalDate today, List<Milestone> milestones) {
         Milestone next = milestones.stream()
                 .filter(milestone -> milestone.getRequiredDays() != null && milestone.getRequiredDays() > loveDays)
                 .findFirst().orElse(null);
-        LocalDate pairedOn = pairedAt.toLocalDate();
-        int years = Period.between(pairedOn, today).getYears() + 1;
-        int yearDay = (int) ChronoUnit.DAYS.between(pairedOn, pairedOn.plusYears(years));
+        int years = Period.between(anniversaryDate, today).getYears() + 1;
+        int yearDay = (int) ChronoUnit.DAYS.between(anniversaryDate, anniversaryDate.plusYears(years));
         if (next == null || yearDay < next.getRequiredDays()) {
             return new NextLoveMoment("Tròn " + years + " năm yêu", yearDay, yearDay - loveDays);
         }

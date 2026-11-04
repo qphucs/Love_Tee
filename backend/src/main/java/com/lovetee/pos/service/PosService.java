@@ -76,6 +76,7 @@ public class PosService {
     private final InvoiceStatusService invoiceStatusService;
     private final ShopInvoiceService shopInvoiceService;
     private final PosTransferService posTransferService;
+    private final PosCartReservationService posCartReservationService;
     private final Clock clock;
 
     // ---------------------------------------------------------------- catalogue
@@ -101,15 +102,17 @@ public class PosService {
         }).toList();
     }
 
-    /** Scanner / exact code: SKU of a sellable variant, with its stock. */
+    /** Scanner / exact code: SKU or barcode of a variant, with its stock. */
     @Transactional(readOnly = true)
     public PosVariant lookup(AuthenticatedUser user, String code) {
         StaffMember seller = staffAccessService.sellerOf(user);
         if (code == null || code.isBlank()) {
             throw new BadRequestException("Vui lòng nhập mã SKU");
         }
-        return stockQuery.findByCode(code).map(PosService::toVariant)
+        StockRow row = stockQuery.findByCode(code)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm có mã \"" + code.trim() + "\""));
+        if (!row.active()) throw new ConflictException("Sản phẩm có mã \"" + code.trim() + "\" đã ngừng kinh doanh");
+        return toVariant(row);
     }
 
     // ---------------------------------------------------------------- order
@@ -184,6 +187,8 @@ public class PosService {
             voucherService.consume(priced.customer().getCustomerId().intValue(), saved.getInvoiceId().intValue(),
                     priced.quote().subtotal(), BigDecimal.ZERO, priced.applied());
         }
+        posCartReservationService.releaseForCheckout(user, request.getCartId(), priced.details().stream()
+                .map(detail -> detail.getVariant().getVariantId().intValue()).toList());
         invoiceStockService.deductForPosSale(saved, user.accountId());
         invoiceStatusService.recordCreation(saved, user.accountId(), "Bán tại quầy");
         log.info("POS invoice {} by staff {}: {}", saved.getInvoiceCode(), seller.staffId(), total);
@@ -318,8 +323,8 @@ public class PosService {
     }
 
     private static PosVariant toVariant(StockRow row) {
-        return new PosVariant(row.variantId(), row.sku(), row.size(), row.color(), row.price(), row.stock(),
-                row.reserved());
+        return new PosVariant(row.variantId(), row.sku(), row.barcode(), row.productName(), row.size(), row.color(),
+                row.price(), row.stock(), row.reserved());
     }
 
     private LocalDateTime now() {

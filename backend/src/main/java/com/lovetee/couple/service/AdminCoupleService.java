@@ -127,8 +127,8 @@ public class AdminCoupleService {
         }
         List<Integer> members = List.of(couple.getOwnerCustomerId(), couple.getPartnerCustomerId());
         Object[] totals = insightQuery.totals(members, couple.getPairedAt());
-        long loveDays = LoveDayCalculator.loveDays(couple.getPairedAt(), now);
-        NextLoveMoment next = NextLoveMoment.of(couple.getPairedAt(), loveDays, now.toLocalDate(),
+        long loveDays = LoveDayCalculator.loveDays(couple.getAnniversaryDate(), now);
+        NextLoveMoment next = NextLoveMoment.of(couple.getAnniversaryDate(), loveDays, now.toLocalDate(),
                 milestoneRepository.findByIsActiveTrueOrderByRequiredDaysAsc());
         return new CoupleInsightResponse((BigDecimal) totals[1], (Long) totals[0],
                 insightQuery.latest(members, couple.getPairedAt(), 10),
@@ -140,11 +140,12 @@ public class AdminCoupleService {
     private static AdminCoupleSummaryResponse summary(Couple couple, Map<Long, CustomerProfile> profiles, long[] counts,
                                                       LocalDateTime now) {
         Long loveDays = couple.getPairedAt() == null ? null
-                : LoveDayCalculator.loveDays(couple.getPairedAt(), couple.getEndedAt() != null ? couple.getEndedAt() : now);
+                : LoveDayCalculator.loveDays(couple.getAnniversaryDate(), couple.getEndedAt() != null ? couple.getEndedAt() : now);
         return new AdminCoupleSummaryResponse(couple.getCoupleId(), couple.getCoupleName(), couple.getStatus(),
                 CoupleViewAssembler.adminMember(couple.getOwnerCustomerId(), profiles),
                 CoupleViewAssembler.adminMember(couple.getPartnerCustomerId(), profiles),
-                couple.getCreatedAt(), couple.getPairedAt(), couple.getEndedAt(), loveDays, couple.getSharedPoints(),
+                couple.getCreatedAt(), couple.getPairedAt(), couple.getAnniversaryDate(), couple.getCouplePhotoUrl(),
+                couple.getEndedAt(), loveDays, couple.getSharedPoints(),
                 counts == null ? 0 : counts[0], counts == null ? 0 : counts[1],
                 CoupleStatus.PENDING.is(couple.getStatus()) ? couple.getInviteExpiresAt() : null, now);
     }

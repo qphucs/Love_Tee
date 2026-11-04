@@ -3,7 +3,7 @@ import { Heart, PartyPopper, ShoppingBag, X } from 'lucide-react';
 import { adminCoupleApi } from '../../../services/adminApi';
 import Loading from '../../../components/shared/Loading';
 import ErrorState from '../../../components/shared/ErrorState';
-import { formatDateTime } from '../../../utils/formatDate';
+import { formatDate, formatDateTime } from '../../../utils/formatDate';
 import { formatCurrency } from '../../../utils/formatCurrency';
 import { CHANNEL_LABELS } from '../../../components/invoices/invoiceLabels';
 import { COUPLE_STATUS, REWARD_STATUS } from './coupleStatus';
@@ -137,13 +137,13 @@ const CoupleDrawer = ({ coupleId, onClose }) => {
                 <Member title="Người tạo" member={couple.owner} />
                 <Member title="Người ấy" member={couple.partner} />
                 <div>
-                  <p className="text-gray-500">Bên nhau từ</p>
-                  <p className="font-medium text-gray-900">{couple.pairedAt ? formatDateTime(couple.pairedAt) : 'Chưa bắt đầu'}</p>
+                  <p className="text-gray-500">Ngày bắt đầu yêu</p>
+                  <p className="font-medium text-gray-900">{couple.anniversaryDate ? formatDate(couple.anniversaryDate) : 'Chưa bắt đầu'}</p>
                 </div>
                 <div>
                   <p className="text-gray-500">Đã yêu{couple.endedAt ? ' (đã dừng)' : ''}</p>
                   <p className="font-semibold text-primary-600">
-                    <LoveCounterText pairedAt={couple.pairedAt} serverNow={detail.serverNow} endedAt={couple.endedAt} />
+                    <LoveCounterText startDate={couple.pairedAt ? (couple.anniversaryDate || couple.pairedAt) : null} serverNow={detail.serverNow} endedAt={couple.endedAt} />
                   </p>
                 </div>
                 <div className="sm:col-span-2">

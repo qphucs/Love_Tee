@@ -22,7 +22,7 @@ public final class CustomerDtos {
      * paid invoices. hasAccount = online customer (can sign in). adminAccount = the customer profile of an admin (the
      * admin also shops): shown as "Tài khoản quản trị" and never locked from the customer pages.
      */
-    /* partnerId / partnerName / loveDays: the active couple (love days since paired_at, as the customer sees them on the
+    /* partnerId / partnerName / loveDays: the active couple (love days since anniversary_date, as the customer sees them on the
      * web); null when single. */
     public record CustomerSummary(Long customerId, String customerCode, String fullName, String phone, String email,
                                   String gender, LocalDate dob, Integer totalPoints, String status, boolean hasAccount,
@@ -45,7 +45,7 @@ public final class CustomerDtos {
     }
 
     /**
-     * The couple (active, or an invitation waiting) the customer is in. Active couple only: loveDays (since paired_at)
+     * The couple (active, or an invitation waiting) the customer is in. Active couple only: loveDays (since anniversary_date)
      * and the next Love Milestone (its name, its day and how many days are left).
      */
     public record CustomerCoupleView(Integer coupleId, String coupleName, String status, Long partnerId, String partnerName,

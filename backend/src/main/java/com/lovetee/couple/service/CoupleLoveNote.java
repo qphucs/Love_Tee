@@ -33,14 +33,14 @@ public class CoupleLoveNote {
             return Optional.empty();
         }
         return coupleRepository.findActiveCoupleOfCustomer(customerId.intValue())
-                .filter(couple -> couple.getPairedAt() != null)
+                .filter(couple -> couple.getAnniversaryDate() != null)
                 .map(this::noteOf);
     }
 
     private String noteOf(Couple couple) {
         LocalDateTime now = loveDayCalculator.now();
-        long loveDays = LoveDayCalculator.loveDays(couple.getPairedAt(), now);
-        NextLoveMoment next = NextLoveMoment.of(couple.getPairedAt(), loveDays, now.toLocalDate(),
+        long loveDays = LoveDayCalculator.loveDays(couple.getAnniversaryDate(), now);
+        NextLoveMoment next = NextLoveMoment.of(couple.getAnniversaryDate(), loveDays, now.toLocalDate(),
                 milestoneRepository.findByIsActiveTrueOrderByRequiredDaysAsc());
         return text(couple.getCoupleName(), loveDays, next);
     }

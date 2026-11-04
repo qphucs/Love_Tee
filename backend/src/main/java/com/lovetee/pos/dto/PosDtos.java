@@ -17,7 +17,8 @@ public final class PosDtos {
     // ---------------------------------------------------------------- catalogue
 
     /** stock: on hand (the counter sells it); reserved: held by online orders waiting for confirmation. */
-    public record PosVariant(Integer variantId, String sku, String size, String color, BigDecimal price,
+    public record PosVariant(Integer variantId, String sku, String barcode, String productName, String size, String color,
+                             BigDecimal price,
                              int stock, int reserved) {
     }
 
@@ -64,6 +65,9 @@ public final class PosDtos {
      */
     @Data
     public static class OrderRequest {
+        @Size(max = 80, message = "Mã giỏ hàng không hợp lệ")
+        private String cartId;
+
         private Long customerId;
 
         @NotEmpty(message = "Giỏ hàng đang trống")

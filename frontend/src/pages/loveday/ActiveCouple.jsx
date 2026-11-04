@@ -3,6 +3,7 @@ import { CheckCircle2, Gift, Heart, Loader2, Lock, LogOut, Pencil, Star, XCircle
 import { formatDate, formatDateTime, toDate } from '../../utils/formatDate';
 import { REWARD_ICONS } from '../../utils/loveRewardOptions';
 import useLoveCounter from '../../hooks/useLoveCounter';
+import CoupleProfileEditor from './CoupleProfileEditor';
 
 const pad = (value) => String(value).padStart(2, '0');
 
@@ -67,10 +68,10 @@ const TimelineItem = ({ item, onClaim, claiming }) => {
  * Active couple: love-day counter ticking every second (useLoveCounter), progress to the next milestone and the
  * milestone timeline. When the counter reaches the next milestone, onMilestoneReached is called once for it.
  */
-const ActiveCouple = ({ couple, onClaim, claiming, onRename, onLeave, onMilestoneReached }) => {
+const ActiveCouple = ({ couple, onClaim, claiming, onRename, onLeave, onMilestoneReached, onProfileChanged }) => {
   const next = couple.nextMilestone;
   const toClaim = couple.timeline.filter((item) => item.state === 'achieved').length;
-  const counter = useLoveCounter(couple.pairedAt, couple.serverNow);
+  const counter = useLoveCounter(couple.anniversaryDate || couple.pairedAt, couple.serverNow);
   const reachedRef = useRef(null);
   const reachesAt = toDate(next?.reachesAt)?.getTime();
   const reached = Boolean(counter && reachesAt && counter.nowMs >= reachesAt);
@@ -85,7 +86,9 @@ const ActiveCouple = ({ couple, onClaim, claiming, onRename, onLeave, onMileston
   const loveDays = counter?.days ?? couple.loveDays;
   const daysLeft = next ? Math.max(0, next.requiredDays - loveDays) : 0;
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-6 items-start">
+    <div className="space-y-6">
+      <CoupleProfileEditor couple={couple} onUpdated={onProfileChanged} />
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-6 items-start">
       <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-500 via-pinky-300 to-purple-300 p-8 text-white shadow-lg text-center">
         <div className="absolute -top-10 -right-10 w-40 h-40 rounded-full bg-white/10" />
         <div className="absolute -bottom-12 -left-8 w-44 h-44 rounded-full bg-white/10" />
@@ -104,7 +107,7 @@ const ActiveCouple = ({ couple, onClaim, claiming, onRename, onLeave, onMileston
               {pad(counter.hours)} giờ {pad(counter.minutes)} phút {pad(counter.seconds)} giây
             </p>
           )}
-          <p className="mt-4 text-sm text-white/90">Bên nhau từ {formatDateTime(couple.pairedAt, { seconds: false })}</p>
+          <p className="mt-4 text-sm text-white/90">Bên nhau từ {formatDate(couple.anniversaryDate || couple.pairedAt)}</p>
           <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-sm">
             <Star className="w-4 h-4" /> {couple.sharedPoints ?? 0} điểm chung
           </p>
@@ -150,6 +153,7 @@ const ActiveCouple = ({ couple, onClaim, claiming, onRename, onLeave, onMileston
           </ol>
         </section>
       )}
+      </div>
       </div>
     </div>
   );

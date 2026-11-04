@@ -23,15 +23,21 @@ public interface InventoryRepository extends JpaRepository<Inventory, Integer> {
     Optional<Inventory> findForUpdate(@Param("variantId") Integer variantId);
 
     /**
-     * Rows of [variant_id, quantity] held by online orders waiting for confirmation (invoice pending): their stock
-     * is taken only when the shop confirms them, until then it is not sellable to other customers.
+     * Rows of [variant_id, quantity] held by online orders waiting for confirmation and active POS carts.
      */
     @Query(value = """
-            SELECT d.variant_id, SUM(d.quantity)
-            FROM invoice_details d
-            JOIN invoices i ON i.invoice_id = d.invoice_id
-            WHERE i.invoice_channel = 'online' AND i.invoice_status = 'pending' AND d.variant_id IN (:variantIds)
-            GROUP BY d.variant_id
+            SELECT held.variant_id, SUM(held.quantity)
+            FROM (
+                SELECT d.variant_id, d.quantity
+                FROM invoice_details d
+                JOIN invoices i ON i.invoice_id = d.invoice_id
+                WHERE i.invoice_channel = 'online' AND i.invoice_status = 'pending' AND d.variant_id IN (:variantIds)
+                UNION ALL
+                SELECT r.variant_id, r.quantity
+                FROM pos_cart_reservations r
+                WHERE r.expires_at > SYSDATETIME() AND r.variant_id IN (:variantIds)
+            ) held
+            GROUP BY held.variant_id
             """, nativeQuery = true)
     List<Object[]> reservedByVariantIds(@Param("variantIds") Collection<Integer> variantIds);
 }

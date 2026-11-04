@@ -56,7 +56,7 @@ class StoreV2ControllerTest {
         mvc = MockMvcBuilders.standaloneSetup(
                         new PosV2Controller(posService, mock(com.lovetee.voucher.service.VoucherService.class),
                                 mock(com.lovetee.pos.service.PosTransferService.class), mock(com.lovetee.pos.service.PosReturnService.class),
-                                java.util.Optional.empty(), securityUtils),
+                                java.util.Optional.empty(), securityUtils, mock(com.lovetee.pos.service.PosCartReservationService.class)),
                         new StoreInvoiceV2Controller(invoiceService, securityUtils),
                         new StoreCustomerV2Controller(customerService, securityUtils),
                         new InventoryV2Controller(stockService, documentService, securityUtils))
@@ -131,7 +131,7 @@ class StoreV2ControllerTest {
 
     @Test
     void stockPageAndDocuments() throws Exception {
-        StockRow row = new StockRow(3, 1L, "SP000001", "Móc khoá", "MK-WOOD", "Free", "Wood",
+        StockRow row = new StockRow(3, 1L, "SP000001", "Móc khoá", "MK-WOOD", null, "Free", "Wood",
                 BigDecimal.valueOf(50000), 30, 4, 26, null, true);
         when(stockService.list(eq(STAFF), any(), any(), any(), any(), anyInt(), anyInt()))
                 .thenReturn(new StockList(PageResponse.of(List.of(row), 0, 10, 1),

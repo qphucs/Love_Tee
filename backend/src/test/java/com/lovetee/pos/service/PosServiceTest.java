@@ -88,6 +88,7 @@ class PosServiceTest {
         service = new PosService(access, mock(StockQuery.class), mock(ProductRepository.class),
                 variantRepository, mock(ProductMapper.class), customerRepository, voucherService, invoiceRepository, codes,
                 new InvoiceStockService(stock.service), statusService, shopInvoiceService, mock(PosTransferService.class),
+                mock(PosCartReservationService.class),
                 Clock.fixed(InMemoryStock.NOW.atZone(InMemoryStock.VN).toInstant(), InMemoryStock.VN));
     }
 

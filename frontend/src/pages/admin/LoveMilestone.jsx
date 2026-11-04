@@ -212,7 +212,7 @@ const CouplesTab = () => {
                         <p className="text-xs text-gray-400">Tạo lúc {formatDateTime(couple.createdAt)}</p>
                       </td>
                       <td className="px-4 py-3 text-right font-semibold whitespace-nowrap">
-                        <LoveCounterText pairedAt={couple.pairedAt} serverNow={couple.serverNow} endedAt={couple.endedAt} />
+                        <LoveCounterText startDate={couple.pairedAt ? (couple.anniversaryDate || couple.pairedAt) : null} serverNow={couple.serverNow} endedAt={couple.endedAt} />
                       </td>
                       <td className="px-4 py-3 text-right">{couple.sharedPoints}</td>
                       <td className="px-4 py-3 text-right whitespace-nowrap">{couple.claimedCount}/{couple.achievedCount}</td>

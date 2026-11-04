@@ -64,13 +64,13 @@ public class CoupleCareService {
                         Function.identity(), (first, second) -> first));
         List<CoupleMomentResponse> result = new ArrayList<>();
         for (Couple couple : couples) {
-            long loveDays = LoveDayCalculator.loveDays(couple.getPairedAt(), now);
-            NextLoveMoment next = NextLoveMoment.of(couple.getPairedAt(), loveDays, now.toLocalDate(), milestones);
+            long loveDays = LoveDayCalculator.loveDays(couple.getAnniversaryDate(), now);
+            NextLoveMoment next = NextLoveMoment.of(couple.getAnniversaryDate(), loveDays, now.toLocalDate(), milestones);
             if (next.daysLeft() > within) {
                 continue;
             }
             CoupleGreeting greeting = greetings.get(couple.getCoupleId() + ":" + next.days());
-            LocalDate momentDate = couple.getPairedAt().toLocalDate().plusDays(next.days());
+            LocalDate momentDate = couple.getAnniversaryDate().plusDays(next.days());
             result.add(new CoupleMomentResponse(couple.getCoupleId(), couple.getCoupleName(),
                     CoupleViewAssembler.adminMember(couple.getOwnerCustomerId(), profiles),
                     CoupleViewAssembler.adminMember(couple.getPartnerCustomerId(), profiles),
@@ -96,8 +96,8 @@ public class CoupleCareService {
             throw new ConflictException("Chỉ gửi lời chúc cho cặp đôi đang bên nhau");
         }
         LocalDateTime now = loveDayCalculator.now();
-        long loveDays = LoveDayCalculator.loveDays(couple.getPairedAt(), now);
-        NextLoveMoment next = NextLoveMoment.of(couple.getPairedAt(), loveDays, now.toLocalDate(),
+        long loveDays = LoveDayCalculator.loveDays(couple.getAnniversaryDate(), now);
+        NextLoveMoment next = NextLoveMoment.of(couple.getAnniversaryDate(), loveDays, now.toLocalDate(),
                 milestoneRepository.findByIsActiveTrueOrderByRequiredDaysAsc());
         if (greetingRepository.existsByCoupleIdAndMomentDays(coupleId, next.days())) {
             throw new ConflictException("Đã gửi lời chúc cho mốc \"" + next.name() + "\" của cặp đôi này rồi");

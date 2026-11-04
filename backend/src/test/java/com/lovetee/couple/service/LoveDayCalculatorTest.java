@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 
@@ -23,34 +24,32 @@ class LoveDayCalculatorTest {
     }
 
     @Test
-    void aLoveDayIsAFull24HoursAfterPairing() {
-        LocalDateTime pairedAt = LocalDateTime.of(2026, 10, 7, 20, 15, 30);
-        assertThat(LoveDayCalculator.loveDays(pairedAt, pairedAt)).isZero();
-        assertThat(LoveDayCalculator.loveDays(pairedAt, LocalDateTime.of(2026, 10, 8, 20, 15, 29))).isZero();
-        assertThat(LoveDayCalculator.loveDays(pairedAt, LocalDateTime.of(2026, 10, 8, 20, 15, 30))).isEqualTo(1);
-        // midnight does not add a day by itself
-        assertThat(LoveDayCalculator.loveDays(pairedAt, LocalDateTime.of(2026, 10, 8, 0, 0, 0))).isZero();
+    void loveDaysFollowTheSelectedCalendarDate() {
+        LocalDate anniversaryDate = LocalDate.of(2026, 10, 7);
+        assertThat(LoveDayCalculator.loveDays(anniversaryDate, LocalDateTime.of(2026, 10, 7, 20, 15, 30))).isZero();
+        assertThat(LoveDayCalculator.loveDays(anniversaryDate, LocalDateTime.of(2026, 10, 8, 0, 0, 0))).isEqualTo(1);
+        assertThat(LoveDayCalculator.loveDays(anniversaryDate, LocalDateTime.of(2026, 10, 8, 20, 15, 30))).isEqualTo(1);
     }
 
     @Test
     void longCouplesAndLeapYears() {
-        LocalDateTime pairedAt = LocalDateTime.of(2023, 1, 1, 20, 15, 30);
+        LocalDate anniversaryDate = LocalDate.of(2023, 1, 1);
         // 2023-01-01 -> 2026-10-08: 365 + 366 + 365 + 280 days
-        assertThat(at("2026-10-08T13:15:30Z").loveDays(pairedAt)).isEqualTo(1376);
-        assertThat(at("2026-10-08T13:15:29Z").loveDays(pairedAt)).isEqualTo(1375);
+        assertThat(at("2026-10-08T13:15:30Z").loveDays(anniversaryDate)).isEqualTo(1376);
+        assertThat(at("2026-10-07T16:59:59Z").loveDays(anniversaryDate)).isEqualTo(1375);
     }
 
     @Test
     void milestoneIsReachedExactlyRequiredDaysAfterPairing() {
-        LocalDateTime pairedAt = LocalDateTime.of(2023, 1, 1, 20, 15, 30);
-        assertThat(LoveDayCalculator.reachedAt(pairedAt, 365)).isEqualTo(LocalDateTime.of(2024, 1, 1, 20, 15, 30));
-        assertThat(LoveDayCalculator.loveDays(pairedAt, LoveDayCalculator.reachedAt(pairedAt, 1000))).isEqualTo(1000);
+        LocalDate anniversaryDate = LocalDate.of(2023, 1, 1);
+        assertThat(LoveDayCalculator.reachedAt(anniversaryDate, 365)).isEqualTo(LocalDateTime.of(2024, 1, 1, 0, 0));
+        assertThat(LoveDayCalculator.loveDays(anniversaryDate, LoveDayCalculator.reachedAt(anniversaryDate, 1000))).isEqualTo(1000);
     }
 
     @Test
     void futureOrMissingPairingCountsAsZero() {
         LoveDayCalculator calculator = at("2026-10-07T05:00:00Z");
-        assertThat(calculator.loveDays(LocalDateTime.of(2026, 12, 24, 0, 0))).isZero();
+        assertThat(calculator.loveDays(LocalDate.of(2026, 12, 24))).isZero();
         assertThat(calculator.loveDays(null)).isZero();
     }
 }

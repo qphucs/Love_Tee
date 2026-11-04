@@ -18,14 +18,20 @@ const normalizeLoveId = (value) => {
 
 /**
  * Invite the partner by ID LoveTee: couple name + ID, "Kiểm tra" shows who the ID belongs to (masked name, avatar),
- * then "Gửi lời mời" asks for confirmation. onInvite(coupleName, loveId) sends it (returns true on success).
+ * then "Gửi lời mời" asks for confirmation. onInvite(coupleName, loveId, anniversaryDate) sends it (true on success).
  * defaultName: couple name to start with (e.g. when inviting someone else for the same couple).
  */
-const InviteByIdForm = ({ onInvite, defaultName = '', busy = false, submitText = 'Gửi lời mời', compact = false }) => {
+const localToday = () => {
+  const date = new Date();
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+};
+
+const InviteByIdForm = ({ onInvite, defaultName = '', defaultDate = localToday(), busy = false, submitText = 'Gửi lời mời', compact = false }) => {
   const reduceMotion = useReducedMotion();
   const confirm = useConfirm();
   const [coupleName, setCoupleName] = useState(defaultName);
   const [loveId, setLoveId] = useState('');
+  const [anniversaryDate, setAnniversaryDate] = useState(defaultDate);
   const [preview, setPreview] = useState(null);
   const [checking, setChecking] = useState(false);
   const [errors, setErrors] = useState({});
@@ -62,21 +68,23 @@ const InviteByIdForm = ({ onInvite, defaultName = '', busy = false, submitText =
     const found = {};
     if (!coupleName.trim()) found.coupleName = 'Vui lòng nhập tên cặp đôi';
     else if (coupleName.trim().length > 50) found.coupleName = 'Tên cặp đôi tối đa 50 ký tự';
+    if (!anniversaryDate) found.anniversaryDate = 'Vui lòng chọn ngày bắt đầu yêu';
+    else if (anniversaryDate > localToday()) found.anniversaryDate = 'Ngày bắt đầu yêu không được ở tương lai';
     setErrors((current) => ({ ...current, ...found }));
-    if (found.coupleName) return;
+    if (Object.keys(found).length) return;
     const person = preview || await check();
     if (!person) return;
     const ok = await confirm({
       title: `Mời ${person.maskedName} ghép đôi?`,
-      message: `Cặp đôi “${coupleName.trim()}” · ID ${person.loveId}`,
+      message: `Cặp đôi “${coupleName.trim()}” · ID ${person.loveId} · bắt đầu yêu từ ${anniversaryDate}`,
       details: [
         'Lời mời có hiệu lực 7 ngày; bạn có thể huỷ khi người ấy chưa trả lời.',
-        'Bộ đếm ngày yêu bắt đầu đúng lúc người ấy chấp nhận và không chỉnh sửa được sau này.',
+        'Người ấy sẽ thấy ngày bắt đầu yêu trước khi chấp nhận. Hai bạn có thể đổi ngày trong hồ sơ cặp đôi.',
       ],
       confirmText: submitText,
     });
     if (!ok) return;
-    const sent = await onInvite(coupleName.trim(), person.loveId);
+    const sent = await onInvite(coupleName.trim(), person.loveId, anniversaryDate);
     if (sent) {
       setLoveId('');
       setPreview(null);
@@ -92,6 +100,14 @@ const InviteByIdForm = ({ onInvite, defaultName = '', busy = false, submitText =
           aria-invalid={Boolean(errors.coupleName)} className="input-field h-11" />
         {errors.coupleName ? <p className="text-xs text-red-600 mt-1">{errors.coupleName}</p>
           : <p className="text-xs text-warm-500 mt-1">Tối đa 50 ký tự, đổi được sau.</p>}
+      </div>
+      <div className={compact ? '' : 'sm:col-span-2'}>
+        <label htmlFor="coupleAnniversaryDate" className="block text-sm font-semibold text-warm-800 mb-1.5">Ngày bắt đầu yêu</label>
+        <input id="coupleAnniversaryDate" type="date" value={anniversaryDate} max={localToday()}
+          onChange={(event) => { setAnniversaryDate(event.target.value); setErrors((current) => ({ ...current, anniversaryDate: undefined })); }}
+          aria-invalid={Boolean(errors.anniversaryDate)} className="input-field h-11 max-w-xs" />
+        {errors.anniversaryDate ? <p role="alert" className="text-xs text-red-600 mt-1">{errors.anniversaryDate}</p>
+          : <p className="text-xs text-warm-500 mt-1">Ngày này dùng để tính ngày yêu và các cột mốc.</p>}
       </div>
       <div>
         <label htmlFor="inviteLoveId" className="block text-sm font-semibold text-warm-800 mb-1.5">ID LoveTee của người ấy</label>

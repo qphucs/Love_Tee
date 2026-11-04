@@ -38,7 +38,7 @@ public class CustomerQuery {
             FROM customer_profiles c
             LEFT JOIN accounts a ON a.account_id = c.account_id
             OUTER APPLY (
-                SELECT TOP 1 cp.paired_at, p.customer_id AS partner_id, p.full_name AS partner_name
+                SELECT TOP 1 cp.paired_at, cp.anniversary_date, p.customer_id AS partner_id, p.full_name AS partner_name
                 FROM couples cp
                 JOIN customer_profiles p ON p.customer_id = CASE WHEN cp.owner_customer_id = c.customer_id
                                                                  THEN cp.partner_customer_id ELSE cp.owner_customer_id END
@@ -58,7 +58,7 @@ public class CustomerQuery {
     private static final String COLUMNS = """
             SELECT c.customer_id, c.customer_code, c.full_name, c.phone, c.email, c.gender, c.dob, c.total_points,
                    c.status, c.account_id, CASE WHEN a.role = 'admin' THEN 1 ELSE 0 END AS admin_account,
-                   c.created_at, c.updated_at, s.order_count, s.total_spent, cpl.paired_at, cpl.partner_id,
+                   c.created_at, c.updated_at, s.order_count, s.total_spent, cpl.paired_at, cpl.anniversary_date, cpl.partner_id,
                    cpl.partner_name
             """;
 
@@ -69,8 +69,8 @@ public class CustomerQuery {
             "orders", "s.order_count",
             "spent", "s.total_spent",
             "points", "c.total_points",
-            // grows with the love days (earlier paired_at = more days); singles count as 0
-            "lovedays", "COALESCE(DATEDIFF_BIG(SECOND, cpl.paired_at, '2100-01-01'), 0)");
+            // grows with the love days (earlier anniversary_date = more days); singles count as 0
+            "lovedays", "COALESCE(DATEDIFF_BIG(DAY, cpl.anniversary_date, '2100-01-01'), 0)");
 
     private final NamedParameterJdbcTemplate jdbc;
     private final LoveDayCalculator loveDayCalculator;
@@ -79,6 +79,7 @@ public class CustomerQuery {
     private CustomerSummary toSummary(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
         Date dob = rs.getDate("dob");
         LocalDateTime pairedAt = toLocal(rs.getTimestamp("paired_at"));
+        Date anniversary = rs.getDate("anniversary_date");
         Number partnerId = (Number) rs.getObject("partner_id");
         return new CustomerSummary(rs.getLong("customer_id"), rs.getString("customer_code"), rs.getString("full_name"),
                 rs.getString("phone"), rs.getString("email"), rs.getString("gender"), dob == null ? null : dob.toLocalDate(),
@@ -86,7 +87,7 @@ public class CustomerQuery {
                 rs.getInt("admin_account") == 1,
                 rs.getLong("order_count"), rs.getBigDecimal("total_spent"), toLocal(rs.getTimestamp("created_at")),
                 toLocal(rs.getTimestamp("updated_at")), partnerId == null ? null : partnerId.longValue(),
-                rs.getString("partner_name"), pairedAt == null ? null : loveDayCalculator.loveDays(pairedAt));
+                rs.getString("partner_name"), anniversary == null ? null : loveDayCalculator.loveDays(anniversary.toLocalDate()));
     }
 
     public List<CustomerSummary> search(Criteria criteria, int offset, int limit) {

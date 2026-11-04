@@ -43,8 +43,8 @@ public class InventoryService {
     }
 
     /**
-     * Stock of a variant: on hand, held by online orders waiting for confirmation, and what can still be sold online
-     * (never below 0: the counter may sell goods held by a pending order after a warning).
+     * Stock of a variant: on hand, held by pending online orders and active POS carts, and what is still available
+     * (never below 0: the counter may sell goods held by a pending online order after a warning).
      */
     public record StockLevel(int stock, int reserved) {
         public static final StockLevel NONE = new StockLevel(0, 0);

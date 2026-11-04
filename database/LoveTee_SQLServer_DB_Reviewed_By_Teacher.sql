@@ -1,4 +1,5 @@
 -- =====================================================================
+-- =====================================================================
 -- LoveTee SQL Server Database - Reviewed Version
 -- Purpose:
 --   Fix teacher feedback about:
@@ -324,6 +325,7 @@ CREATE TABLE couples (
     partner_customer_id INT NULL,
     couple_name NVARCHAR(100) NULL,
     anniversary_date DATE NOT NULL,
+    couple_photo_url NVARCHAR(500) NULL,
     shared_points INT NOT NULL DEFAULT 0,
     status VARCHAR(20) NOT NULL DEFAULT 'active',
     created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
@@ -1475,3 +1477,18 @@ VALUES (N'Trắng', '#FFFFFF', 1), (N'Đen', '#111827', 2), (N'Hồng', '#FBCFE8
 --    snapshots. If product name, SKU, size, or color changes later, old invoice
 --    details still keep the original sold information.
 -- =====================================================================
+-- Temporary stock holds for unpaid POS tabs. Expired holds are ignored by inventory queries.
+CREATE TABLE pos_cart_reservations (
+    seller_staff_id INT NOT NULL,
+    cart_id VARCHAR(80) NOT NULL,
+    variant_id INT NOT NULL,
+    quantity INT NOT NULL,
+    expires_at DATETIME2(0) NOT NULL,
+    updated_at DATETIME2(0) NOT NULL CONSTRAINT DF_pos_cart_reservations_updated_at DEFAULT SYSDATETIME(),
+    CONSTRAINT PK_pos_cart_reservations PRIMARY KEY (seller_staff_id, cart_id, variant_id),
+    CONSTRAINT FK_pos_cart_reservations_staff FOREIGN KEY (seller_staff_id) REFERENCES staff_profiles(staff_id),
+    CONSTRAINT FK_pos_cart_reservations_variant FOREIGN KEY (variant_id) REFERENCES product_variants(variant_id),
+    CONSTRAINT CK_pos_cart_reservations_quantity CHECK (quantity > 0)
+);
+CREATE INDEX IX_pos_cart_reservations_variant_expiry
+    ON pos_cart_reservations(variant_id, expires_at) INCLUDE (quantity);

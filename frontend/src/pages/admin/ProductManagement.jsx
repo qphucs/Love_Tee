@@ -54,7 +54,7 @@ const ProductManagement = () => {
     defaults: { categoryId: '', status: '', stock: '', custom: '', sort: '' },
     fetcher: ({ custom, ...query }, options) => adminProductApi.getProducts({ ...query, allowCustomization: custom || undefined }, options),
   });
-  const { params, setParams, setPage, setSize, result, loading, error, keyword, reload: load } = list;
+  const { params, setParams, setPage, setSize, result, loading, error, keyword, reload: load, refresh } = list;
   const changeStatus = useProductStatusChange();
   const [statistics, setStatistics] = useState(null);
   const [categories, setCategories] = useState([]);
@@ -68,6 +68,17 @@ const ProductManagement = () => {
     loadStatistics();
     adminCategoryApi.getOptions().then(setCategories).catch(() => setCategories([]));
   }, [loadStatistics]);
+
+  // POS cart holds are shared across browser tabs; update the visible product count as soon as a cart changes.
+  useEffect(() => {
+    const onStorage = (event) => {
+      if (event.key !== 'lovetee_pos_stock_updated') return;
+      refresh();
+      loadStatistics();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [loadStatistics, refresh]);
 
   const toggleStatus = async (product) => {
     const changed = await changeStatus({ kind: 'product', id: product.productId, code: product.productCode, name: product.productName, isActive: product.isActive });

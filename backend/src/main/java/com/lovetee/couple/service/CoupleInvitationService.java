@@ -83,8 +83,8 @@ public class CoupleInvitationService {
         Couple couple = coupleRepository.save(Couple.builder()
                 .ownerCustomerId(customerId)
                 .coupleName(request.getCoupleName().trim())
-                // NOT NULL column: the creation date until the invitation is accepted
-                .anniversaryDate(now.toLocalDate())
+                // The selected relationship date is separate from paired_at, which records when the invite is accepted.
+                .anniversaryDate(request.getAnniversaryDate())
                 .status(CoupleStatus.PENDING.getCode())
                 .sharedPoints(0)
                 .createdAt(now)
@@ -144,7 +144,8 @@ public class CoupleInvitationService {
         List<ReceivedInvitationResponse> items = waiting.stream().map(couple -> {
             CustomerProfile inviter = inviters.get(couple.getOwnerCustomerId().longValue());
             return new ReceivedInvitationResponse(couple.getCoupleId(), couple.getCoupleName(),
-                    inviter == null ? null : inviter.getFullName(), couple.getCreatedAt(), couple.getInviteExpiresAt());
+                    inviter == null ? null : inviter.getFullName(), couple.getAnniversaryDate(), couple.getCreatedAt(),
+                    couple.getInviteExpiresAt());
         }).toList();
         return new CoupleInvitationsResponse(items, now);
     }
@@ -178,7 +179,6 @@ public class CoupleInvitationService {
         couple.setStatus(CoupleStatus.ACTIVE.getCode());
         couple.setPartnerCustomerId(customerId);
         couple.setPairedAt(now);
-        couple.setAnniversaryDate(now.toLocalDate());
         for (Couple other : coupleRepository.findPendingInvolving(Set.of(customerId, inviterId))) {
             if (!other.getCoupleId().equals(couple.getCoupleId())) {
                 other.setStatus(CoupleStatus.CANCELLED.getCode());
@@ -188,7 +188,7 @@ public class CoupleInvitationService {
                 notificationService.notify(inviter.getAccountId(), NotificationType.SYSTEM,
                         "Lời mời ghép đôi đã được chấp nhận",
                         me.getFullName() + " đã đồng ý ghép đôi \"" + couple.getCoupleName()
-                                + "\". Bộ đếm ngày yêu bắt đầu từ bây giờ!", null, null));
+                                + "\". Hai bạn có thể cập nhật hồ sơ cặp đôi trong Love Day.", null, null));
         log.info("Customer {} accepted couple invitation {}", customerId, coupleId);
         return assembler.myCouple(couple, customerId);
     }

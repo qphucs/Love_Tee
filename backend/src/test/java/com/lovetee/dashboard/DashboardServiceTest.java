@@ -53,9 +53,9 @@ class DashboardServiceTest {
 
     @Test
     void sevenDaysByDefaultTodayIncludedAndComparedWithTheSevenDaysBefore() {
-        when(query.revenue(day(2026, 10, 24), day(2026, 10, 31))).thenReturn(BigDecimal.valueOf(930_000));
-        when(query.revenue(day(2026, 10, 17), day(2026, 10, 24))).thenReturn(BigDecimal.valueOf(500_000));
-        when(query.orders(day(2026, 10, 24), day(2026, 10, 31))).thenReturn(2L);
+        when(query.revenue(day(2026, 10, 24), day(2026, 10, 31), "all")).thenReturn(BigDecimal.valueOf(930_000));
+        when(query.revenue(day(2026, 10, 17), day(2026, 10, 24), "all")).thenReturn(BigDecimal.valueOf(500_000));
+        when(query.orders(day(2026, 10, 24), day(2026, 10, 31), "all")).thenReturn(2L);
 
         Overview overview = service.overview(null);
 
@@ -65,7 +65,7 @@ class DashboardServiceTest {
         assertThat(overview.kpis().revenue()).isEqualByComparingTo("930000");
         assertThat(overview.kpis().previousRevenue()).isEqualByComparingTo("500000");
         assertThat(overview.kpis().orders()).isEqualTo(2);
-        verify(query).revenueByPeriod(day(2026, 10, 24), day(2026, 10, 31), false);
+        verify(query).revenueByPeriod(day(2026, 10, 24), day(2026, 10, 31), false, "all");
     }
 
     @Test
@@ -74,8 +74,8 @@ class DashboardServiceTest {
 
         assertThat(overview.from()).isEqualTo(LocalDate.of(2026, 10, 1));
         assertThat(overview.revenue()).hasSize(30);
-        verify(query).revenue(day(2026, 10, 1), day(2026, 10, 31));
-        verify(query).revenue(day(2026, 9, 1), day(2026, 10, 1));
+        verify(query).revenue(day(2026, 10, 1), day(2026, 10, 31), "all");
+        verify(query).revenue(day(2026, 9, 1), day(2026, 10, 1), "all");
     }
 
     @Test
@@ -85,14 +85,14 @@ class DashboardServiceTest {
         assertThat(overview.from()).isEqualTo(LocalDate.of(2025, 11, 1));
         assertThat(overview.revenue()).extracting(RevenuePoint::label)
                 .hasSize(12).startsWith("11/2025").endsWith("10/2026");
-        verify(query).revenue(day(2025, 11, 1), day(2026, 10, 31));
-        verify(query).revenue(day(2024, 11, 1), day(2025, 11, 1));
-        verify(query).revenueByPeriod(day(2025, 11, 1), day(2026, 10, 31), true);
+        verify(query).revenue(day(2025, 11, 1), day(2026, 10, 31), "all");
+        verify(query).revenue(day(2024, 11, 1), day(2025, 11, 1), "all");
+        verify(query).revenueByPeriod(day(2025, 11, 1), day(2026, 10, 31), true, "all");
     }
 
     @Test
     void chartHasEveryDayWithOnlineAndCounterSeparatedAndZeroWhenNothingWasSold() {
-        when(query.revenueByPeriod(day(2026, 10, 24), day(2026, 10, 31), false)).thenReturn(Map.of(
+        when(query.revenueByPeriod(day(2026, 10, 24), day(2026, 10, 31), false, "all")).thenReturn(Map.of(
                 LocalDate.of(2026, 10, 29), new BigDecimal[]{BigDecimal.valueOf(480_000), BigDecimal.valueOf(450_000)}));
 
         var points = service.overview("7d").revenue();
@@ -115,20 +115,20 @@ class DashboardServiceTest {
     @Test
     void excelReportHasFourSheetsAndItsInvoicesAddUpToTheRevenue() throws Exception {
         LocalDateTime from = day(2026, 10, 24), to = day(2026, 10, 31);
-        when(query.revenue(from, to)).thenReturn(BigDecimal.valueOf(930_000));
-        when(query.revenueByPeriod(from, to, false)).thenReturn(Map.of(
+        when(query.revenue(from, to, "all")).thenReturn(BigDecimal.valueOf(930_000));
+        when(query.revenueByPeriod(from, to, false, "all")).thenReturn(Map.of(
                 LocalDate.of(2026, 10, 29), new BigDecimal[]{BigDecimal.valueOf(480_000), BigDecimal.valueOf(450_000)}));
-        when(query.revenueInvoices(from, to)).thenReturn(List.of(
+        when(query.revenueInvoices(from, to, "all")).thenReturn(List.of(
                 new RevenueInvoice("INV-ONL-001", "online", "Quốc Anh", day(2026, 10, 27), day(2026, 10, 29),
                         BigDecimal.valueOf(500_000), BigDecimal.valueOf(50_000), BigDecimal.valueOf(30_000), BigDecimal.valueOf(480_000)),
                 new RevenueInvoice("INV-POS-001", "pos", "Khách lẻ", day(2026, 10, 29), day(2026, 10, 29),
                         BigDecimal.valueOf(450_000), BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.valueOf(450_000))));
-        when(query.topProducts(from, to, DashboardService.EXPORT_PRODUCTS)).thenReturn(List.of(
+        when(query.topProducts(from, to, DashboardService.EXPORT_PRODUCTS, "all")).thenReturn(List.of(
                 new TopProduct(1L, "SP000001", "Áo Thun Tình Yêu", 2, BigDecimal.valueOf(500_000))));
 
         ExcelReport report = service.exportExcel("7d");
 
-        assertThat(report.fileName()).isEqualTo("bao-cao-doanh-thu-2026-10-24-den-2026-10-30.xlsx");
+        assertThat(report.fileName()).isEqualTo("bao-cao-doanh-thu-all-2026-10-24-den-2026-10-30.xlsx");
         try (Workbook workbook = new XSSFWorkbook(new ByteArrayInputStream(report.content()))) {
             assertThat(workbook.getNumberOfSheets()).isEqualTo(4);
             FormulaEvaluator evaluator = workbook.getCreationHelper().createFormulaEvaluator();
@@ -177,9 +177,9 @@ class DashboardServiceTest {
     @Test
     void overviewCarriesNetAndCoupleRevenueAndZerosWhenTheQueryHasNone() {
         LocalDateTime from = day(2026, 10, 24), to = day(2026, 10, 31);
-        when(query.netRevenue(from, to)).thenReturn(NetRevenue.of(BigDecimal.valueOf(500_000), BigDecimal.valueOf(30_000),
+        when(query.netRevenue(from, to, "all")).thenReturn(NetRevenue.of(BigDecimal.valueOf(500_000), BigDecimal.valueOf(30_000),
                 BigDecimal.valueOf(50_000), BigDecimal.ZERO, 0));
-        when(query.coupleRevenue(from, to)).thenReturn(new CoupleRevenue(BigDecimal.valueOf(480_000), 1, 1, BigDecimal.valueOf(50_000)));
+        when(query.coupleRevenue(from, to, "all")).thenReturn(new CoupleRevenue(BigDecimal.valueOf(480_000), 1, 1, BigDecimal.valueOf(50_000)));
 
         Overview overview = service.overview("7d");
         assertThat(overview.netRevenue().net()).isEqualByComparingTo("480000");

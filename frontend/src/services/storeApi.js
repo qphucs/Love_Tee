@@ -32,6 +32,10 @@ export const posApi = {
   lookup: (code, options) => apiV2.get(`/pos/variants/by-code/${encodeURIComponent(code)}`, options),
   /** order: { customerId, items: [{ variantId, quantity }], voucherCodes } → prices computed by the backend */
   quote: (order) => apiV2.post('/pos/quote', order),
+  /** Reserve the current contents of one POS tab in shared inventory. */
+  reserveCart: (cartId, items) => apiV2.put(`/pos/carts/${encodeURIComponent(cartId)}/reservation`, { items }),
+  /** Release stock held by a deleted or cleared POS tab. */
+  releaseCart: (cartId) => apiV2.delete(`/pos/carts/${encodeURIComponent(cartId)}/reservation`),
   /** Vouchers of the customer for this subtotal: [{ code, title, summary, eligible, discountAmount, reason, recommended }] */
   getVouchers: (customerId, subtotal, options) => apiV2.get('/pos/vouchers', { params: { customerId, subtotal }, silent: true, ...options }),
   /** QR transfer at the counter: { transferId, transferCode, amount, status, qrImageUrl, bankName, accountNumber, accountHolder, expiresAt, canSimulate } */

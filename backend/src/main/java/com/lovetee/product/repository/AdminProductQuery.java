@@ -15,7 +15,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Admin product list (plain SQL: filters and sort on the total stock on hand of the active variants) and the
+ * Admin product list (plain SQL: filters and sort on available stock of the active variants) and the
  * sales of a product. The search returns the product ids of one page; the service loads the products.
  */
 @Repository
@@ -36,7 +36,26 @@ public class AdminProductQuery {
     private static final String FROM = """
             FROM products p
             OUTER APPLY (
-                SELECT COALESCE(SUM(i.stock_quantity), 0) AS total_stock
+                SELECT CASE WHEN COALESCE(SUM(i.stock_quantity), 0)
+                       - COALESCE((SELECT SUM(d.quantity)
+                                   FROM invoice_details d JOIN invoices oi ON oi.invoice_id = d.invoice_id
+                                   JOIN product_variants ov ON ov.variant_id = d.variant_id
+                                   WHERE ov.product_id = p.product_id AND ov.is_active = 1
+                                     AND oi.invoice_channel = 'online' AND oi.invoice_status = 'pending'), 0)
+                       - COALESCE((SELECT SUM(r.quantity)
+                                   FROM pos_cart_reservations r JOIN product_variants rv ON rv.variant_id = r.variant_id
+                                   WHERE rv.product_id = p.product_id AND rv.is_active = 1
+                                     AND r.expires_at > SYSDATETIME()), 0) < 0 THEN 0 ELSE
+                       COALESCE(SUM(i.stock_quantity), 0)
+                       - COALESCE((SELECT SUM(d.quantity)
+                                   FROM invoice_details d JOIN invoices oi ON oi.invoice_id = d.invoice_id
+                                   JOIN product_variants ov ON ov.variant_id = d.variant_id
+                                   WHERE ov.product_id = p.product_id AND ov.is_active = 1
+                                     AND oi.invoice_channel = 'online' AND oi.invoice_status = 'pending'), 0)
+                       - COALESCE((SELECT SUM(r.quantity)
+                                   FROM pos_cart_reservations r JOIN product_variants rv ON rv.variant_id = r.variant_id
+                                   WHERE rv.product_id = p.product_id AND rv.is_active = 1
+                                     AND r.expires_at > SYSDATETIME()), 0) END AS total_stock
                 FROM product_variants v
                 JOIN inventories i ON i.variant_id = v.variant_id
                 WHERE v.product_id = p.product_id AND v.is_active = 1

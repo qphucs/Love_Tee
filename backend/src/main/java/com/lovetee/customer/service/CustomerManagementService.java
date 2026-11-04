@@ -187,9 +187,9 @@ public class CustomerManagementService {
                 : couple.getOwnerCustomerId();
         CustomerProfile partner = partnerId == null ? null : customerProfileRepository.findById(partnerId.longValue()).orElse(null);
         boolean together = "active".equals(couple.getStatus()) && couple.getPairedAt() != null;
-        Long loveDays = together ? loveDayCalculator.loveDays(couple.getPairedAt()) : null;
+        Long loveDays = together ? loveDayCalculator.loveDays(couple.getAnniversaryDate()) : null;
         // what the staff can congratulate them on next (a Love Milestone or a whole year together)
-        NextLoveMoment next = loveDays == null ? null : NextLoveMoment.of(couple.getPairedAt(), loveDays,
+        NextLoveMoment next = loveDays == null ? null : NextLoveMoment.of(couple.getAnniversaryDate(), loveDays,
                 loveDayCalculator.now().toLocalDate(), milestoneRepository.findByIsActiveTrueOrderByRequiredDaysAsc());
         return new CustomerCoupleView(couple.getCoupleId(), couple.getCoupleName(), couple.getStatus(),
                 partner == null ? null : partner.getCustomerId(),
