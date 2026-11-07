@@ -164,47 +164,6 @@ const Cart = () => {
     refreshPreview(appliedCodesRef.current, selectedKey ? selectedKey.split(',').map(Number) : []);
   }, [loading, error, selectedKey, priceVersion, refreshPreview]);
 
-  // Tự động tìm và áp dụng mã giảm giá tốt nhất khi giỏ hàng được load
-  const autoVoucherCheckedRef = useRef(false);
-  useEffect(() => {
-    if (loading || error || autoVoucherCheckedRef.current || !selectedIds.length) return;
-    if (appliedVouchers.length > 0) {
-      autoVoucherCheckedRef.current = true;
-      return;
-    }
-
-    let isSubscribed = true;
-    voucherApi
-      .getCheckoutOptions(selectedIds)
-      .then(async (options) => {
-        if (!isSubscribed || !options || !options.length) return;
-        const eligible = options.filter((v) => v.eligible && Number(v.discountAmount) > 0);
-        if (!eligible.length) return;
-
-        // Chọn voucher có giá trị giảm giá cao nhất
-        const best = eligible.reduce((prev, cur) =>
-          Number(cur.discountAmount) > Number(prev.discountAmount) ? cur : prev
-        );
-
-        if (best && best.code) {
-          autoVoucherCheckedRef.current = true;
-          setVoucherInput(best.code);
-          const preview = await refreshPreview([best.code], selectedIds);
-          const rejected = preview?.rejectedVouchers?.find((item) => item.code === best.code);
-          if (!rejected && isSubscribed) {
-            toast.success('Đã tự động áp dụng mã giảm giá tốt nhất cho bạn!');
-          }
-        }
-      })
-      .catch((err) => {
-        console.warn('Auto voucher check skipped:', err?.message);
-      });
-
-    return () => {
-      isSubscribed = false;
-    };
-  }, [loading, error, selectedIds, appliedVouchers.length, refreshPreview, toast]);
-
   /** One request per settled quantity (the stepper waits 400 ms after the last key or click, or the blur). */
   const handleUpdateQuantity = async (cartItemId, newQty) => {
     if (newQty < 1) return;

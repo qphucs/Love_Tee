@@ -10,7 +10,6 @@ import ErrorState from '../components/shared/ErrorState';
 import EmptyState from '../components/shared/EmptyState';
 import MoneyText from '../components/shared/MoneyText';
 import InvoiceTimeline from '../components/shared/InvoiceTimeline';
-import ShipmentTracker from '../components/invoices/ShipmentTracker';
 import { INVOICE_STATUS, PAYMENT_STATUS } from '../utils/invoiceStatus';
 import { formatDateTime } from '../utils/formatDate';
 import { CUSTOMER_CANCEL_REASONS } from '../utils/cancelReasons';
@@ -110,9 +109,6 @@ const InvoiceDetail = () => {
             : ''}
         </p>
       )}
-
-      {/* Shipment tracking step-progress bar */}
-      <ShipmentTracker invoice={invoice} className="mb-6" />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2 space-y-6">
