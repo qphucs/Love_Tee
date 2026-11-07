@@ -70,11 +70,11 @@ const Notifications = () => {
         <EmptyState icon={Bell} title="Chưa có thông báo" description="Các cập nhật về yêu cầu custom và đơn hàng sẽ xuất hiện tại đây." actionLink={null} />
       ) : (
         <ul className="bg-white rounded-2xl border border-gray-100 divide-y divide-gray-50 overflow-hidden">
-          {items.map((notification) => {
+          {items.map((notification, index) => {
             const style = NOTIFICATION_STYLE[notification.type] || NOTIFICATION_STYLE.system;
             const Icon = style.icon;
             return (
-              <li key={notification.notificationId}>
+              <li key={notification.notificationId ?? notification.id ?? `notif-item-${index}`}>
                 <button type="button" onClick={() => open(notification)}
                   className={`w-full text-left flex gap-3 px-5 py-4 hover:bg-gray-50 ${notification.isRead ? '' : 'bg-primary-50/40'}`}>
                   <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${style.className}`}><Icon className="w-5 h-5" /></span>
