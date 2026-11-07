@@ -61,12 +61,17 @@ public class LoginAttemptLimiter {
         }
     }
 
-    /** Only a proxy we run may say who the caller is, hence the opt-in; otherwise the socket address is used. */
+    /**
+     * Only a proxy we run may say who the caller is, hence the opt-in; otherwise the socket address is used. The proxy
+     * appends the address it saw to X-Forwarded-For, so the last entry is used: the first ones are whatever the client
+     * sent itself and could be chosen freely to escape the limit.
+     */
     String clientIp(HttpServletRequest request) {
         if (trustForwardedFor) {
             String forwarded = request.getHeader("X-Forwarded-For");
             if (forwarded != null && !forwarded.isBlank()) {
-                return forwarded.split(",")[0].trim();
+                String[] hops = forwarded.split(",");
+                return hops[hops.length - 1].trim();
             }
         }
         return request.getRemoteAddr();
