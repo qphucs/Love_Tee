@@ -15,11 +15,12 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
- * Admin dashboard of the one shop: online orders and counter sales are counted together. range: 7d (default) | 30d |
- * 12m. The KPIs compare the period with the same length just before it.
+ * Admin dashboard of the one shop. range: 7d (default) | 30d | 12m; channel: all (default) | online | pos.
+ * Sales metrics compare the selected channel and period with the same channel over the preceding period.
  */
 @Service
 @RequiredArgsConstructor
@@ -60,21 +61,28 @@ public class DashboardService {
     }
 
     public Overview overview(String range) {
+        return overview(range, "all");
+    }
+
+    public Overview overview(String range, String channel) {
         Period p = period(range);
+        String selectedChannel = channel(channel);
         LocalDateTime start = p.start(), end = p.end(), previousStart = p.previousStart();
 
-        Kpis kpis = new Kpis(query.revenue(start, end), query.revenue(previousStart, start),
-                query.orders(start, end), query.orders(previousStart, start), query.pendingOnlineOrders(),
+        Kpis kpis = new Kpis(query.revenue(start, end, selectedChannel), query.revenue(previousStart, start, selectedChannel),
+                query.orders(start, end, selectedChannel), query.orders(previousStart, start, selectedChannel), query.pendingOnlineOrders(),
                 query.openCustomInquiries(), query.newCouples(start, end), query.newCouples(previousStart, start));
 
-        NetRevenue net = query.netRevenue(start, end);
-        CoupleRevenue couples = query.coupleRevenue(start, end);
-        return new Overview(p.key(), p.from(), p.to(), kpis,
-                net == null ? NetRevenue.EMPTY : net, couples == null ? CoupleRevenue.EMPTY : couples,
-                revenueSeries(p.from(), p.to(), p.monthly(), query.revenueByPeriod(start, end, p.monthly())),
-                byStatus(query.onlineOrdersByStatus()), query.topProducts(start, end, LIST_SIZE),
-                query.lowStock(RECENT_SIZE), query.topVouchers(start, end, LIST_SIZE),
-                query.recentInvoices(RECENT_SIZE).stream().map(DashboardService::withLabel).toList());
+        NetRevenue net = query.netRevenue(start, end, selectedChannel);
+        PaymentBreakdown payments = query.paymentBreakdown(start, end, selectedChannel);
+        CoupleRevenue couples = query.coupleRevenue(start, end, selectedChannel);
+        return new Overview(p.key(), selectedChannel, p.from(), p.to(), kpis,
+                net == null ? NetRevenue.EMPTY : net, payments == null ? PaymentBreakdown.EMPTY : payments,
+                couples == null ? CoupleRevenue.EMPTY : couples,
+                revenueSeries(p.from(), p.to(), p.monthly(), query.revenueByPeriod(start, end, p.monthly(), selectedChannel)),
+                byStatus(query.onlineOrdersByStatus()), query.topProducts(start, end, LIST_SIZE, selectedChannel),
+                query.lowStock(RECENT_SIZE), query.topVouchers(start, end, LIST_SIZE, selectedChannel),
+                query.recentInvoices(RECENT_SIZE, start, end, selectedChannel).stream().map(DashboardService::withLabel).toList());
     }
 
     /**
@@ -82,12 +90,25 @@ public class DashboardService {
      * add up to the revenue, for reconciliation) and every product sold.
      */
     public ExcelReport exportExcel(String range) {
+        return exportExcel(range, "all");
+    }
+
+    public ExcelReport exportExcel(String range, String channel) {
         Period p = period(range);
-        Overview overview = overview(range);
-        byte[] content = excelExporter.export(overview, query.revenueInvoices(p.start(), p.end()),
-                query.topProducts(p.start(), p.end(), EXPORT_PRODUCTS));
-        String fileName = "bao-cao-doanh-thu-" + p.from() + "-den-" + p.to() + ".xlsx";
+        String selectedChannel = channel(channel);
+        Overview overview = overview(range, selectedChannel);
+        byte[] content = excelExporter.export(overview, query.revenueInvoices(p.start(), p.end(), selectedChannel),
+                query.topProducts(p.start(), p.end(), EXPORT_PRODUCTS, selectedChannel));
+        String fileName = "bao-cao-doanh-thu-" + selectedChannel + "-" + p.from() + "-den-" + p.to() + ".xlsx";
         return new ExcelReport(fileName, content);
+    }
+
+    private static String channel(String value) {
+        String key = value == null || value.isBlank() ? "all" : value.trim().toLowerCase(Locale.ROOT);
+        if (!key.equals("all") && !key.equals("online") && !key.equals("pos")) {
+            throw new BadRequestException("channel chỉ nhận all, online hoặc pos");
+        }
+        return key;
     }
 
     /** Every day / month of the period, 0 where nothing was sold. */

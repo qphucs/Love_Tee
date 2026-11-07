@@ -6,6 +6,7 @@ import { Card, Skeleton } from '../../components/ui';
 import ErrorState from '../../components/shared/ErrorState';
 import CoupleSetup from '../loveday/CoupleSetup';
 import PendingCouple from '../loveday/PendingCouple';
+import CoupleProfileEditor from '../loveday/CoupleProfileEditor';
 import useAuth from '../../hooks/useAuth';
 import useCoupleActions from '../../hooks/useCoupleActions';
 import coupleApi from '../../services/coupleApi';
@@ -18,7 +19,7 @@ const STATE_TEXT = {
   active: 'Hai bạn đang đếm ngày yêu cùng LoveTee.',
 };
 
-/** Active couple: who, how many days, next milestone; the full counter, gifts and settings live on Love Day. */
+/** Active couple: who, how many days, next milestone and the editable profile. */
 const ActiveSummary = ({ couple, userId }) => {
   const reduceMotion = useReducedMotion();
   const partner = couple.owner?.customerId === userId ? couple.partner : couple.owner;
@@ -96,7 +97,12 @@ const CouplePage = () => {
         <p className="text-sm text-warm-600 mt-1">{STATE_TEXT[state]}</p>
       </header>
 
-      {state === 'active' && <ActiveSummary couple={couple} userId={user?.customerId} />}
+      {state === 'active' && (
+        <>
+          <ActiveSummary couple={couple} userId={user?.customerId} />
+          <CoupleProfileEditor couple={couple} onUpdated={load} />
+        </>
+      )}
       {state === 'invited' && (
         <PendingCouple couple={couple} busy={busy}
           onCancel={() => cancelInvitation(couple.coupleId)} onResend={resend(couple.coupleId)} />

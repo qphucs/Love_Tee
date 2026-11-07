@@ -1,5 +1,6 @@
 package com.lovetee.couple.dto.response;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
@@ -7,5 +8,5 @@ import java.time.LocalDateTime;
  * only, no love date, vouchers or points).
  */
 public record ReceivedInvitationResponse(Integer coupleId, String coupleName, String inviterName,
-                                         LocalDateTime invitedAt, LocalDateTime expiresAt) {
+                                         LocalDate anniversaryDate, LocalDateTime invitedAt, LocalDateTime expiresAt) {
 }

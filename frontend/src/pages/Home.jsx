@@ -12,7 +12,6 @@ import useAuth from '../hooks/useAuth';
 import useCart from '../hooks/useCart';
 import useToast from '../hooks/useToast';
 import { getCategories, getProducts } from '../services/productApi';
-import { assetUrl } from '../services/apiClient';
 import cartApi from '../services/cartApi';
 import { formatCurrency } from '../utils/formatCurrency';
 import { topLevelCategories } from '../utils/categoryTree';

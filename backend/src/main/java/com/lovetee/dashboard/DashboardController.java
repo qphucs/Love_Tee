@@ -25,22 +25,24 @@ public class DashboardController {
     private final DashboardService dashboardService;
 
     @Operation(summary = "Số liệu tổng quan",
-            description = "range: 7d (mặc định) | 30d | 12m. Doanh thu = đơn hoàn thành + đã thanh toán (online và tại quầy), "
+            description = "range: 7d (mặc định) | 30d | 12m; channel: all (mặc định) | online | pos. Doanh thu = đơn hoàn thành + đã thanh toán, "
                     + "tính theo ngày hoàn thành; "
                     + "số đơn không tính đơn huỷ / hoàn tiền; so sánh với kỳ liền trước cùng độ dài. Kèm doanh thu theo "
                     + "ngày / tháng, đơn online theo trạng thái, sản phẩm bán chạy, SKU sắp hết (theo số có thể bán), "
                     + "voucher dùng nhiều và đơn mới nhất.")
     @GetMapping
-    public ApiResponse<Overview> overview(@RequestParam(required = false) String range) {
-        return ApiResponse.success(dashboardService.overview(range));
+    public ApiResponse<Overview> overview(@RequestParam(required = false) String range,
+                                          @RequestParam(required = false) String channel) {
+        return ApiResponse.success(dashboardService.overview(range, channel));
     }
 
     @Operation(summary = "Xuất Excel báo cáo doanh thu",
-            description = "range: 7d (mặc định) | 30d | 12m. File .xlsx 4 sheet: Tổng quan, Doanh thu theo kỳ, "
+            description = "range: 7d (mặc định) | 30d | 12m; channel: all (mặc định) | online | pos. File .xlsx 4 sheet: Tổng quan, Doanh thu theo kỳ, "
                     + "Hoá đơn ghi nhận doanh thu (cột Tổng tiền cộng lại đúng bằng doanh thu, để đối soát), Sản phẩm bán chạy.")
     @GetMapping("/export")
-    public ResponseEntity<byte[]> export(@RequestParam(required = false) String range) {
-        ExcelReport report = dashboardService.exportExcel(range);
+    public ResponseEntity<byte[]> export(@RequestParam(required = false) String range,
+                                         @RequestParam(required = false) String channel) {
+        ExcelReport report = dashboardService.exportExcel(range, channel);
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + report.fileName() + "\"")
                 .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))

@@ -144,7 +144,8 @@ public class AdminCoupleService {
         return new AdminCoupleSummaryResponse(couple.getCoupleId(), couple.getCoupleName(), couple.getStatus(),
                 CoupleViewAssembler.adminMember(couple.getOwnerCustomerId(), profiles),
                 CoupleViewAssembler.adminMember(couple.getPartnerCustomerId(), profiles),
-                couple.getCreatedAt(), couple.getPairedAt(), couple.getEndedAt(), loveDays, couple.getSharedPoints(),
+                couple.getCreatedAt(), couple.getPairedAt(), couple.getAnniversaryDate(), couple.getCouplePhotoUrl(),
+                couple.getEndedAt(), loveDays, couple.getSharedPoints(),
                 counts == null ? 0 : counts[0], counts == null ? 0 : counts[1],
                 CoupleStatus.PENDING.is(couple.getStatus()) ? couple.getInviteExpiresAt() : null, now);
     }
