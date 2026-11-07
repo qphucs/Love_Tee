@@ -9,6 +9,7 @@ import desktop from '../services/desktop';
 import { ROLE_LABELS } from '../utils/constants';
 import AreaSwitcher from './AreaSwitcher';
 import { StaffPosContext } from './staffPosContext';
+import AnalyticsTracker from '../components/analytics/AnalyticsTracker';
 
 const COLLAPSE_KEY = 'lovetee_staff_menu_collapsed';
 
@@ -100,6 +101,7 @@ const StaffLayout = () => {
 
   return (
     <div className="flex h-screen bg-gray-50 overflow-hidden font-sans">
+      <AnalyticsTracker />
       {/* Mobile backdrop */}
       {menuOpen && <div className="fixed inset-0 bg-gray-900/50 z-20 lg:hidden" onClick={() => setMenuOpen(false)} />}
 

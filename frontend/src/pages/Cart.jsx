@@ -15,6 +15,7 @@ import EmptyState from '../components/shared/EmptyState';
 import CartSuggestions from '../components/shared/CartSuggestions';
 import CartItemEditModal from '../components/shared/CartItemEditModal';
 import useCart from '../hooks/useCart';
+import { trackApplyVoucher, trackBeginCheckout } from '../utils/analytics';
 
 const FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=500&auto=format&fit=crop&q=60';
 
@@ -310,6 +311,7 @@ const Cart = () => {
       if (rejected) {
         setVoucherMessage(rejected.message);
       } else {
+        trackApplyVoucher(code, check.discountAmount || 0);
         setVoucherInput('');
         setPickerOpen(false);
       }
@@ -606,7 +608,7 @@ const Cart = () => {
               <div className="flex gap-2">
                 <input
                   type="text"
-                  placeholder="Nhập mã voucher"
+                  placeholder="NHẬP MÃ VOUCHER"
                   value={voucherInput}
                   onChange={(e) => setVoucherInput(e.target.value)}
                   className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:border-pink-500 uppercase font-mono"
@@ -630,7 +632,7 @@ const Cart = () => {
                     >
                       <span>Mã <strong>{v.code}</strong> đã áp dụng</span>
                       <span className="flex items-center gap-2">
-                        -{formatCurrency(v.discountAmount)}
+                        -{formatCurrency(v.discountAmount || discount)}
                         <button type="button" onClick={() => removeVoucher(v.code)} className="text-pink-500 hover:text-pink-800" aria-label={`Gỡ voucher ${v.code}`}>
                           <X className="w-3.5 h-3.5" />
                         </button>
@@ -681,6 +683,7 @@ const Cart = () => {
             ) : (
               <Link
                 to="/checkout"
+                onClick={() => trackBeginCheckout(selectedItems, total, appliedVouchers.map((v) => v.code).join(','))}
                 state={{ voucherCodes: appliedVouchers.map((voucher) => voucher.code) }}
                 className="w-full py-4 bg-pink-600 hover:bg-pink-700 text-white font-semibold rounded-2xl shadow-md shadow-pink-200 transition flex items-center justify-center gap-2 text-lg"
               >

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
-import { ChevronRight, Package, Paintbrush, RotateCcw, ShoppingBag, Store, Wallet, XCircle } from 'lucide-react';
-import { Button, Card, EmptyState, Skeleton, Tabs } from '../../components/ui';
+import { ArrowUpDown, ChevronRight, Package, Paintbrush, RotateCcw, ShoppingBag, Store, Wallet, XCircle } from 'lucide-react';
+import { Button, Card, EmptyState, Select, Skeleton, Tabs } from '../../components/ui';
 import ErrorState from '../../components/shared/ErrorState';
 import Pagination from '../../components/shared/Pagination';
 import SearchBox from '../../components/shared/SearchBox';
@@ -24,6 +24,15 @@ const TABS = [
   { id: 'shipping', label: 'Đang giao' },
   { id: 'completed', label: 'Hoàn thành' },
   { id: 'cancelled', label: 'Đã huỷ' },
+];
+
+const SORT_OPTIONS = [
+  { value: 'newest', label: 'Mới nhất' },
+  { value: 'oldest', label: 'Cũ nhất' },
+  { value: 'name_asc', label: 'Tên sản phẩm (A-Z)' },
+  { value: 'name_desc', label: 'Tên sản phẩm (Z-A)' },
+  { value: 'price_desc', label: 'Giá trị cao nhất' },
+  { value: 'price_asc', label: 'Giá trị thấp nhất' },
 ];
 
 
@@ -92,7 +101,7 @@ const OrdersPage = () => {
   const confirm = useConfirm();
   const toast = useToast();
   const list = useListQuery({
-    defaults: { tab: 'all' },
+    defaults: { tab: 'all', sort: 'newest' },
     fetcher: (query, { signal }) => myOrdersApi.search(query, { signal }),
   });
   const { params, result, error, loading, reload, setParams, setPage, setSize } = list;
@@ -126,8 +135,26 @@ const OrdersPage = () => {
 
       <Card>
         <Tabs tabs={tabs} activeId={params.tab} onChange={(id) => setParams({ tab: id })} className="px-2" />
-        <div className="p-4 border-b border-warm-100">
-          <SearchBox {...list.search} placeholder="Tìm theo mã đơn, tên sản phẩm hoặc SKU…" ariaLabel="Tìm đơn hàng" />
+
+        <div className="p-4 border-b border-warm-100 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          <div className="flex-1 min-w-0">
+            <SearchBox {...list.search} placeholder="Tìm theo mã đơn, tên sản phẩm hoặc SKU…" ariaLabel="Tìm đơn hàng" />
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-warm-600 whitespace-nowrap">
+              <ArrowUpDown className="w-3.5 h-3.5 text-warm-400" />
+              Sắp xếp:
+            </span>
+            <div className="w-full sm:w-56">
+              <Select
+                value={params.sort || 'newest'}
+                onChange={(e) => setParams({ sort: e.target.value })}
+                options={SORT_OPTIONS}
+                size="md"
+                aria-label="Sắp xếp đơn hàng"
+              />
+            </div>
+          </div>
         </div>
         <div className={`p-4 transition-opacity ${loading && result ? 'opacity-60' : ''}`}>
           {error ? <ErrorState title="Không tải được đơn hàng" message={error.message} onRetry={reload} />

@@ -554,6 +554,61 @@ let invoices: any[] = [
       { historyId: 12, statusTo: 'processing', createdAt: '2024-01-23T11:00:00Z', note: 'Xưởng in đang hoàn thiện áo custom' },
     ],
   },
+  {
+    invoiceId: 4,
+    invoiceCode: 'HD20240104',
+    invoiceChannel: 'online',
+    invoiceStatus: 'pending',
+    paymentStatus: 'unpaid',
+    shippingStatus: 'pending',
+    carrierName: 'Giao Hàng Nhanh (GHN)',
+    trackingCode: null,
+    receiverName: 'Nguyễn Trọng Anh',
+    receiverPhone: '0901234567',
+    receiverFullAddress: '123 Lê Lợi, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh',
+    subtotalAmount: 450000,
+    customizationFee: 0,
+    discountAmount: 0,
+    shippingFee: 30000,
+    grandTotal: 480000,
+    walletAmount: 0,
+    paymentMethod: 'cod',
+    createdAt: '2024-01-24T08:00:00Z',
+    items: [
+      { invoiceDetailId: 5, productName: 'Áo Phông Đôi "Together Forever"', option: 'Size L - Đen', sku: 'TEE-TOG-BLK-L', quantity: 1, lineTotal: 450000 },
+    ],
+    histories: [
+      { historyId: 13, statusTo: 'pending', createdAt: '2024-01-24T08:00:00Z', note: 'Chờ shop xác nhận đơn hàng' },
+    ],
+  },
+  {
+    invoiceId: 5,
+    invoiceCode: 'HD20240105',
+    invoiceChannel: 'online',
+    invoiceStatus: 'cancelled',
+    paymentStatus: 'refunded',
+    shippingStatus: 'cancelled',
+    carrierName: 'Giao Hàng Tiết Kiệm (GHTK)',
+    trackingCode: null,
+    receiverName: 'Nguyễn Trọng Anh',
+    receiverPhone: '0901234567',
+    receiverFullAddress: '123 Lê Lợi, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh',
+    subtotalAmount: 399000,
+    customizationFee: 0,
+    discountAmount: 0,
+    shippingFee: 30000,
+    grandTotal: 429000,
+    walletAmount: 0,
+    paymentMethod: 'cod',
+    createdAt: '2024-01-18T11:00:00Z',
+    items: [
+      { invoiceDetailId: 6, productName: 'Áo Thun Polo Đôi "Soulmate"', option: 'Size M - Trắng', sku: 'POLO-SOUL-WHT-M', quantity: 1, lineTotal: 399000 },
+    ],
+    histories: [
+      { historyId: 14, statusTo: 'pending', createdAt: '2024-01-18T11:00:00Z', note: 'Đơn hàng mới tạo' },
+      { historyId: 15, statusTo: 'cancelled', createdAt: '2024-01-18T12:00:00Z', note: 'Khách yêu cầu huỷ đơn: Đổi ý không muốn mua nữa' },
+    ],
+  },
 ];
 
 // Wallet
@@ -561,11 +616,44 @@ let wallet = {
   balance: 350000,
   points: 150,
   transactions: [
-    { transactionId: 1, type: 'TOPUP', amount: 500000, balanceAfter: 500000, note: 'Nạp tiền qua VietQR', createdAt: '2024-01-10T10:00:00Z' },
-    { transactionId: 2, type: 'PAYMENT', amount: -150000, balanceAfter: 350000, note: 'Thanh toán đơn hàng HD20240101', createdAt: '2024-01-20T14:35:00Z' },
+    {
+      transactionId: 1,
+      type: 'topup',
+      typeLabel: 'Nạp tiền vào ví',
+      amount: 500000,
+      balanceAfter: 500000,
+      referenceType: 'TOPUP',
+      referenceId: 1,
+      referenceCode: 'LTNAP001',
+      note: 'Nạp tiền qua VietQR',
+      createdAt: '2024-01-10T10:00:00Z',
+    },
+    {
+      transactionId: 2,
+      type: 'payment_out',
+      typeLabel: 'Thanh toán đơn hàng',
+      amount: -150000,
+      balanceAfter: 350000,
+      referenceType: 'INVOICE',
+      referenceId: 1,
+      referenceCode: 'HD20240101',
+      note: 'Thanh toán đơn hàng HD20240101',
+      createdAt: '2024-01-20T14:35:00Z',
+    },
   ],
   bankAccounts: [
-    { bankAccountId: 1, bankCode: 'VCB', bankName: 'Vietcombank', accountNumber: '01234567890', accountHolder: 'NGUYEN TRONG ANH', isDefault: true },
+    {
+      bankAccountId: 1,
+      bankCode: 'VCB',
+      bankName: 'Vietcombank',
+      accountNumber: '01234567890',
+      accountNumberMasked: '****7890',
+      accountHolder: 'NGUYEN TRONG ANH',
+      isDefault: true,
+      status: 'verified',
+      statusLabel: 'Đã xác minh',
+      canSimulateVerify: false,
+    },
   ],
 };
 
@@ -678,13 +766,50 @@ app.post(['/api/v1/auth/login', '/api/v2/auth/login'], (req, res) => {
   const user = users.find((u) => u.email.toLowerCase() === (email || '').toLowerCase()) || users[0];
   const responseData = {
     accessToken: user.email,
-    refreshToken: 'mock-refresh-token',
+    refreshToken: `rt_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
     tokenType: 'Bearer',
-    expiresIn: 86400000,
+    expiresIn: 7200000, // 2 hours
     user,
   };
   if (req.path.includes('/v1/')) {
     return res.json({ success: true, message: 'Đăng nhập thành công', data: responseData });
+  }
+  return res.json(responseData);
+});
+
+// Google Authentication
+app.post(['/api/v1/auth/google', '/api/v2/auth/google'], (req, res) => {
+  const { email, fullName, avatarUrl, credential } = req.body;
+  const targetEmail = (email || 'user.google@gmail.com').toLowerCase();
+  let user = users.find((u) => u.email.toLowerCase() === targetEmail);
+
+  if (!user) {
+    user = {
+      accountId: users.length + 1,
+      email: targetEmail,
+      role: 'customer',
+      status: 'active',
+      fullName: fullName || 'Google User',
+      phone: '0901234567',
+      customerId: users.length + 1,
+      customerCode: `CUS${String(users.length + 1).padStart(3, '0')}`,
+      totalPoints: 50,
+      avatarUrl: avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=160&q=80',
+      loveId: `LT-${Math.random().toString(36).substring(2, 8).toUpperCase()}`,
+    };
+    users.push(user);
+  }
+
+  const responseData = {
+    accessToken: user.email,
+    refreshToken: `rt_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
+    tokenType: 'Bearer',
+    expiresIn: 7200000,
+    user,
+  };
+
+  if (req.path.includes('/v1/')) {
+    return res.json({ success: true, message: 'Đăng nhập Google thành công', data: responseData });
   }
   return res.json(responseData);
 });
@@ -707,9 +832,9 @@ app.post(['/api/v1/auth/register', '/api/v2/auth/register'], (req, res) => {
   users.push(newUser);
   const responseData = {
     accessToken: newUser.email,
-    refreshToken: 'mock-refresh-token',
+    refreshToken: `rt_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
     tokenType: 'Bearer',
-    expiresIn: 86400000,
+    expiresIn: 7200000,
     user: newUser,
   };
   res.status(201).json(req.path.includes('/v1/') ? { success: true, data: responseData } : responseData);
@@ -989,17 +1114,46 @@ app.post('/api/v2/checkout/preview', (req, res) => {
 
   const total = Math.max(0, subtotal - discountAmount + shippingFee);
 
+  const appliedVouchersList = (voucherCodes || []).map((code: string) => {
+    const v = vouchers.find((x) => x.code === code);
+    return v
+      ? { code: v.code, title: v.title, discountType: v.discountType, discountValue: v.discountValue }
+      : { code, title: code, discountType: 'fixed', discountValue: 0 };
+  });
+
   res.json({
+    subtotalAmount: subtotal,
     subtotal,
     discountAmount,
     shippingFee,
+    grandTotal: total,
     total,
+    appliedVouchers: appliedVouchersList,
     items: cart.items,
   });
 });
 
 app.get('/api/v2/checkout/vouchers', (req, res) => {
-  res.json(vouchers.filter((v) => v.isActive));
+  const subtotal = cart.items.reduce((sum, item) => sum + (item.price || 0) * (item.quantity || 1), 0);
+  const result = vouchers
+    .filter((v) => v.isActive)
+    .map((v) => {
+      let discountAmount = 0;
+      if (v.discountType === 'fixed') discountAmount = v.discountValue;
+      else if (v.discountType === 'percent') {
+        discountAmount = Math.min(v.maxDiscountAmount || 9999999, Math.round((subtotal * v.discountValue) / 100));
+      } else if (v.discountType === 'free_shipping') {
+        discountAmount = 30000;
+      }
+      const eligible = subtotal >= (v.minInvoiceValue || 0);
+      return {
+        ...v,
+        eligible,
+        discountAmount,
+        recommended: v.code === 'COUPLE20',
+      };
+    });
+  res.json(result);
 });
 
 app.post('/api/v2/me/invoices', (req, res) => {
@@ -1034,29 +1188,321 @@ app.post('/api/v2/me/invoices', (req, res) => {
   res.status(201).json(newInvoice);
 });
 
-app.get('/api/v2/me/invoices', (req, res) => {
-  res.json({
+// Status helpers for customer orders
+const STATUS_LABELS: Record<string, string> = {
+  pending: 'Chờ xác nhận',
+  confirmed: 'Đã xác nhận',
+  processing: 'Đang xử lý',
+  shipping: 'Đang giao',
+  completed: 'Hoàn thành',
+  cancelled: 'Đã hủy',
+  refunded: 'Đã hoàn tiền',
+};
+
+function normalizeInvoiceStatus(status: string = ''): string {
+  const s = (status || '').toLowerCase();
+  if (s === 'pending_confirmation' || s === 'pending') return 'pending';
+  if (s === 'confirmed') return 'confirmed';
+  if (s === 'processing') return 'processing';
+  if (s === 'shipping') return 'shipping';
+  if (s === 'completed') return 'completed';
+  if (s === 'cancelled' || s === 'canceled') return 'cancelled';
+  if (s === 'refunded') return 'refunded';
+  return s || 'pending';
+}
+
+function formatOrderCard(inv: any) {
+  const status = normalizeInvoiceStatus(inv.invoiceStatus || inv.status || 'pending');
+  const items = Array.isArray(inv.items) ? inv.items : [];
+  const lines = items.map((it: any) => ({
+    productName: it.productName || 'Áo thun LoveTee',
+    option: it.option || it.variantInfo || 'Size M · Đen',
+    quantity: Number(it.quantity) || 1,
+    lineTotal: Number(it.lineTotal || it.totalPrice || (it.price || 0) * (it.quantity || 1)) || 0,
+    imageUrl: it.imageUrl || it.image || null,
+    custom: Boolean(it.custom || it.customRequestId),
+  }));
+  const shownLines = lines.slice(0, 3);
+  const totalItemCount = lines.reduce((sum: number, l: any) => sum + (l.quantity || 1), 0);
+  const statusLabel = STATUS_LABELS[status] || 'Chờ xác nhận';
+  const isOnline = inv.invoiceChannel !== 'pos';
+  const canCancel = isOnline && (status === 'pending' || status === 'confirmed');
+
+  return {
+    invoiceId: inv.invoiceId,
+    invoiceCode: inv.invoiceCode || `HD${inv.invoiceId}`,
+    invoiceChannel: inv.invoiceChannel || 'online',
+    invoiceStatus: status,
+    statusLabel,
+    paymentStatus: (inv.paymentStatus || 'unpaid').toLowerCase(),
+    paymentMethod: (inv.paymentMethod || 'cod').toLowerCase(),
+    walletAmount: Number(inv.walletAmount) || 0,
+    grandTotal: Number(inv.grandTotal || inv.totalAmount) || 0,
+    itemCount: totalItemCount,
+    lines: shownLines,
+    moreLines: Math.max(0, lines.length - 3),
+    createdAt: inv.createdAt || new Date().toISOString(),
+    canCancel,
+    canReorder: true,
+  };
+}
+
+// "Đơn mua" (API v1 & v2): tabs with counts, keyword search on code/name/SKU
+app.get(['/api/v1/me/orders', '/api/v2/me/orders'], (req, res) => {
+  const isV1 = req.baseUrl?.includes('/v1') || req.originalUrl?.includes('/v1');
+  const tab = (req.query.tab as string) || 'all';
+  const sort = (req.query.sort as string) || 'newest';
+  const keyword = ((req.query.keyword as string) || '').trim().toLowerCase();
+  const page = parseInt(req.query.page as string, 10) || 0;
+  const size = parseInt(req.query.size as string, 10) || 10;
+
+  // Keyword filter
+  let matchedInvoices = invoices;
+  if (keyword) {
+    matchedInvoices = invoices.filter((inv) => {
+      const codeMatch = (inv.invoiceCode || '').toLowerCase().includes(keyword);
+      const itemsMatch = (inv.items || []).some((it: any) =>
+        (it.productName || '').toLowerCase().includes(keyword) ||
+        (it.sku || '').toLowerCase().includes(keyword)
+      );
+      return codeMatch || itemsMatch;
+    });
+  }
+
+  // Calculate counts for each tab across keyword-matched invoices
+  const counts = {
+    all: matchedInvoices.length,
+    pending: matchedInvoices.filter((inv) => normalizeInvoiceStatus(inv.invoiceStatus || inv.status) === 'pending').length,
+    processing: matchedInvoices.filter((inv) => ['confirmed', 'processing'].includes(normalizeInvoiceStatus(inv.invoiceStatus || inv.status))).length,
+    shipping: matchedInvoices.filter((inv) => normalizeInvoiceStatus(inv.invoiceStatus || inv.status) === 'shipping').length,
+    completed: matchedInvoices.filter((inv) => normalizeInvoiceStatus(inv.invoiceStatus || inv.status) === 'completed').length,
+    cancelled: matchedInvoices.filter((inv) => ['cancelled', 'refunded'].includes(normalizeInvoiceStatus(inv.invoiceStatus || inv.status))).length,
+  };
+
+  // Filter for requested tab
+  let tabFiltered = matchedInvoices;
+  if (tab === 'pending') {
+    tabFiltered = matchedInvoices.filter((inv) => normalizeInvoiceStatus(inv.invoiceStatus || inv.status) === 'pending');
+  } else if (tab === 'processing') {
+    tabFiltered = matchedInvoices.filter((inv) => ['confirmed', 'processing'].includes(normalizeInvoiceStatus(inv.invoiceStatus || inv.status)));
+  } else if (tab === 'shipping') {
+    tabFiltered = matchedInvoices.filter((inv) => normalizeInvoiceStatus(inv.invoiceStatus || inv.status) === 'shipping');
+  } else if (tab === 'completed') {
+    tabFiltered = matchedInvoices.filter((inv) => normalizeInvoiceStatus(inv.invoiceStatus || inv.status) === 'completed');
+  } else if (tab === 'cancelled') {
+    tabFiltered = matchedInvoices.filter((inv) => ['cancelled', 'refunded'].includes(normalizeInvoiceStatus(inv.invoiceStatus || inv.status)));
+  }
+
+  // Sort orders based on sort query parameter
+  const sorted = [...tabFiltered].sort((a, b) => {
+    if (sort === 'oldest') {
+      return new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime();
+    }
+    if (sort === 'name_asc') {
+      const nameA = (a.items?.[0]?.productName || '').trim();
+      const nameB = (b.items?.[0]?.productName || '').trim();
+      return nameA.localeCompare(nameB, 'vi', { sensitivity: 'base' });
+    }
+    if (sort === 'name_desc') {
+      const nameA = (a.items?.[0]?.productName || '').trim();
+      const nameB = (b.items?.[0]?.productName || '').trim();
+      return nameB.localeCompare(nameA, 'vi', { sensitivity: 'base' });
+    }
+    if (sort === 'price_desc') {
+      return (Number(b.grandTotal || b.totalAmount) || 0) - (Number(a.grandTotal || a.totalAmount) || 0);
+    }
+    if (sort === 'price_asc') {
+      return (Number(a.grandTotal || a.totalAmount) || 0) - (Number(b.grandTotal || b.totalAmount) || 0);
+    }
+    // Default: 'newest'
+    return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+  });
+
+  const offset = page * size;
+  const pagedItems = sorted.slice(offset, offset + size).map(formatOrderCard);
+  const totalItems = sorted.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / size));
+
+  const responseData = {
+    tab,
+    sort,
+    keyword: req.query.keyword || '',
+    counts,
+    page: {
+      items: pagedItems,
+      page,
+      size,
+      totalItems,
+      totalPages,
+    },
+  };
+
+  if (isV1) {
+    return res.json({
+      success: true,
+      message: 'Thành công',
+      data: responseData,
+    });
+  }
+  return res.json(responseData);
+});
+
+// "Mua lại" (reorder)
+app.post(['/api/v1/me/orders/:id/reorder', '/api/v2/me/orders/:id/reorder'], (req, res) => {
+  const isV1 = req.baseUrl?.includes('/v1') || req.originalUrl?.includes('/v1');
+  const id = Number(req.params.id);
+  const found = invoices.find((inv) => inv.invoiceId === id);
+  if (!found) {
+    return res.status(404).json(isV1 ? { success: false, message: 'Không tìm thấy đơn hàng' } : { status: 404, detail: 'Không tìm thấy đơn hàng' });
+  }
+
+  let addedLines = 0;
+  let addedQuantity = 0;
+  (found.items || []).forEach((it: any) => {
+    cart.items.push({
+      cartItemId: (cart.items.length || 0) + 1,
+      variantId: it.variantId || 1,
+      productName: it.productName || 'Sản phẩm LoveTee',
+      color: 'Đen',
+      size: 'M',
+      price: it.price || it.lineTotal || 450000,
+      quantity: it.quantity || 1,
+      totalPrice: it.lineTotal || (it.price || 450000) * (it.quantity || 1),
+    });
+    addedLines++;
+    addedQuantity += (it.quantity || 1);
+  });
+
+  const reorderResult = {
+    addedLines,
+    addedQuantity,
+    skipped: [],
+  };
+
+  if (isV1) {
+    return res.json({
+      success: true,
+      message: 'Đã thêm vào giỏ hàng',
+      data: reorderResult,
+    });
+  }
+  return res.json(reorderResult);
+});
+
+// "Tổng quan tài khoản" (/me/overview)
+app.get(['/api/v1/me/overview', '/api/v2/me/overview'], (req, res) => {
+  const isV1 = req.baseUrl?.includes('/v1') || req.originalUrl?.includes('/v1');
+  const user = getCurrentUser(req);
+
+  const counts = {
+    pending: invoices.filter((inv) => normalizeInvoiceStatus(inv.invoiceStatus || inv.status) === 'pending').length,
+    processing: invoices.filter((inv) => ['confirmed', 'processing'].includes(normalizeInvoiceStatus(inv.invoiceStatus || inv.status))).length,
+    shipping: invoices.filter((inv) => normalizeInvoiceStatus(inv.invoiceStatus || inv.status) === 'shipping').length,
+    completed: invoices.filter((inv) => normalizeInvoiceStatus(inv.invoiceStatus || inv.status) === 'completed').length,
+  };
+
+  const overviewData = {
+    profile: {
+      memberSince: '2023-01-01T00:00:00Z',
+      fullName: user.fullName || 'Nguyễn Trọng Anh',
+    },
+    wallet: {
+      balance: wallet?.balance ?? 350000,
+      pendingWithdrawals: 0,
+    },
+    vouchers: {
+      available: vouchers.length,
+      expiringSoon: 1,
+    },
+    unreadNotifications: 2,
+    openCustomInquiries: 0,
+    couple: {
+      state: 'active',
+      coupleName: 'Anh & Hiền',
+      loveDays: 365,
+      partnerName: 'Hiền',
+      nextMilestoneName: '1 Năm Yêu',
+      nextMilestoneDaysLeft: 10,
+    },
+    orders: {
+      counts,
+      recent: invoices.slice(0, 3).map(formatOrderCard),
+    },
+    suggestions: [
+      {
+        key: 'custom',
+        title: 'Thiết kế áo đôi',
+        description: 'Tự tay thiết kế áo thun đôi độc nhất cho hai bạn',
+        to: '/custom',
+      },
+      {
+        key: 'loveday',
+        title: 'Kỷ niệm ngày yêu',
+        description: 'Nhận ưu đãi độc quyền vào các ngày kỷ niệm của hai bạn',
+        to: '/me/couple',
+      },
+    ],
+  };
+
+  if (isV1) {
+    return res.json({
+      success: true,
+      message: 'Thành công',
+      data: overviewData,
+    });
+  }
+  return res.json(overviewData);
+});
+
+// Invoices list and details
+app.get(['/api/v1/me/invoices', '/api/v2/me/invoices'], (req, res) => {
+  const isV1 = req.baseUrl?.includes('/v1') || req.originalUrl?.includes('/v1');
+  const result = {
     items: invoices,
     page: 0,
     size: 20,
     totalItems: invoices.length,
     totalPages: 1,
-  });
+  };
+  if (isV1) {
+    return res.json({ success: true, message: 'Thành công', data: result });
+  }
+  res.json(result);
 });
 
-app.get('/api/v2/me/invoices/:id', (req, res) => {
+app.get(['/api/v1/me/invoices/:id', '/api/v2/me/invoices/:id'], (req, res) => {
+  const isV1 = req.baseUrl?.includes('/v1') || req.originalUrl?.includes('/v1');
   const id = Number(req.params.id);
   const found = invoices.find((inv) => inv.invoiceId === id) || invoices[0];
+  if (!found) {
+    return res.status(404).json(isV1 ? { success: false, message: 'Không tìm thấy hóa đơn' } : { status: 404, detail: 'Không tìm thấy hóa đơn' });
+  }
+  if (isV1) {
+    return res.json({ success: true, message: 'Thành công', data: found });
+  }
   res.json(found);
 });
 
-app.post('/api/v2/me/invoices/:id/actions/cancel', (req, res) => {
+app.post(['/api/v1/me/invoices/:id/actions/cancel', '/api/v2/me/invoices/:id/actions/cancel'], (req, res) => {
+  const isV1 = req.baseUrl?.includes('/v1') || req.originalUrl?.includes('/v1');
   const id = Number(req.params.id);
   const found = invoices.find((inv) => inv.invoiceId === id);
   if (found) {
+    found.invoiceStatus = 'cancelled';
     found.status = 'CANCELLED';
+    if (!found.histories) found.histories = [];
+    found.histories.push({
+      historyId: found.histories.length + 1,
+      statusTo: 'cancelled',
+      createdAt: new Date().toISOString(),
+      note: req.body?.reason ? `Khách huỷ đơn: ${req.body.reason}` : 'Khách huỷ đơn',
+    });
   }
-  res.json({ message: 'Đã hủy đơn hàng thành công', invoice: found });
+  const payload = { message: 'Đã hủy đơn hàng thành công', invoice: found };
+  if (isV1) {
+    return res.json({ success: true, message: 'Đã hủy đơn hàng thành công', data: payload });
+  }
+  res.json(payload);
 });
 
 // Couples & Love Day Helpers
@@ -1320,7 +1766,11 @@ app.post(['/api/v1/couple-milestone-rewards/:id/claim', '/api/v2/couple-rewards/
 });
 
 // Vouchers
-app.get('/api/v2/me/vouchers', (req, res) => {
+app.get(['/api/v1/me/vouchers', '/api/v2/me/vouchers'], (req, res) => {
+  const isV1 = req.baseUrl?.includes('/v1') || req.originalUrl?.includes('/v1');
+  if (isV1) {
+    return res.json({ success: true, message: 'Thành công', data: vouchers });
+  }
   res.json(vouchers);
 });
 
@@ -1378,42 +1828,463 @@ app.post('/api/v2/me/notifications/actions/mark-all-read', (req, res) => {
   res.json({ message: 'Đã đánh dấu tất cả đã đọc' });
 });
 
-// Wallet & Bank Accounts
-app.get('/api/v1/me/wallet', (req, res) => {
-  res.json({ success: true, data: wallet });
+// Wallet helpers and state
+let walletTopups: any[] = [
+  {
+    topupId: 1,
+    topupCode: 'LTNAP001',
+    amount: 500000,
+    status: 'completed',
+    statusLabel: 'Thành công',
+    receivedAmount: 500000,
+    latePayment: false,
+    createdAt: '2024-01-10T09:55:00Z',
+    completedAt: '2024-01-10T10:00:00Z',
+    expiresAt: '2024-01-10T10:25:00Z',
+    canSimulate: false,
+    instruction: null,
+  },
+];
+
+let walletWithdrawals: any[] = [];
+
+function buildWalletOverview() {
+  const pendingWithdrawals = walletWithdrawals.filter((w) => w.status === 'pending');
+  const pendingTopups = walletTopups.filter((t) => t.status === 'pending');
+  const totalTopup = walletTopups
+    .filter((t) => t.status === 'completed')
+    .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+  const totalWithdrawn = walletWithdrawals
+    .filter((w) => w.status === 'completed')
+    .reduce((sum, w) => sum + (Number(w.amount) || 0), 0);
+
+  return {
+    balance: wallet.balance,
+    totalTopup: totalTopup || 500000,
+    totalWithdrawn: totalWithdrawn || 0,
+    pendingWithdrawalCount: pendingWithdrawals.length,
+    pendingWithdrawalAmount: pendingWithdrawals.reduce((sum, w) => sum + (Number(w.amount) || 0), 0),
+    pendingTopupCount: pendingTopups.length,
+    provider: 'VIETQR',
+    demoMode: true,
+    limits: {
+      topupMin: 10000,
+      topupMax: 50000000,
+      step: 1000,
+      maxPendingTopups: 3,
+      withdrawMin: 50000,
+      withdrawDailyCount: 3,
+      withdrawDailyAmount: 20000000,
+      withdrawFee: 0,
+      maxBankAccounts: 5,
+      topupOpen: true,
+    },
+  };
+}
+
+// Wallet overview
+app.get(['/api/v1/me/wallet', '/api/v2/me/wallet'], (req, res) => {
+  const isV1 = req.baseUrl?.includes('/v1') || req.originalUrl?.includes('/v1');
+  const overview = buildWalletOverview();
+  if (isV1) {
+    return res.json({ success: true, message: 'Thành công', data: overview });
+  }
+  res.json(overview);
 });
 
-app.post('/api/v1/me/wallet/topups', (req, res) => {
-  const { amount = 100000 } = req.body;
-  wallet.balance += Number(amount);
+// Wallet transactions list
+app.get(['/api/v1/me/wallet/transactions', '/api/v2/me/wallet/transactions'], (req, res) => {
+  const isV1 = req.baseUrl?.includes('/v1') || req.originalUrl?.includes('/v1');
+  const type = req.query.type as string;
+  const page = parseInt(req.query.page as string, 10) || 0;
+  const size = parseInt(req.query.size as string, 10) || 10;
+
+  let txs = wallet.transactions.map((tx: any) => ({
+    transactionId: tx.transactionId,
+    type: tx.type?.toLowerCase() || 'topup',
+    typeLabel:
+      tx.typeLabel ||
+      (tx.type === 'TOPUP' || tx.type === 'topup'
+        ? 'Nạp tiền vào ví'
+        : tx.type === 'withdraw'
+        ? 'Rút tiền về ngân hàng'
+        : 'Thanh toán đơn hàng'),
+    amount: tx.amount,
+    balanceAfter: tx.balanceAfter ?? wallet.balance,
+    referenceType: tx.referenceType || (tx.amount > 0 ? 'TOPUP' : 'INVOICE'),
+    referenceId: tx.referenceId || 1,
+    referenceCode: tx.referenceCode || (tx.amount > 0 ? 'LTNAP001' : 'HD20240101'),
+    note: tx.note || '',
+    createdAt: tx.createdAt || new Date().toISOString(),
+  }));
+
+  if (type) {
+    txs = txs.filter((t: any) => t.type === type);
+  }
+
+  const offset = page * size;
+  const pagedItems = txs.slice(offset, offset + size);
+  const result = {
+    items: pagedItems,
+    page,
+    size,
+    totalItems: txs.length,
+    totalPages: Math.max(1, Math.ceil(txs.length / size)),
+  };
+
+  if (isV1) {
+    return res.json({ success: true, message: 'Thành công', data: result });
+  }
+  res.json(result);
+});
+
+// Create topup order
+app.post(['/api/v1/me/wallet/topups', '/api/v2/me/wallet/topups'], (req, res) => {
+  const isV1 = req.baseUrl?.includes('/v1') || req.originalUrl?.includes('/v1');
+  const amount = Number(req.body?.amount) || 100000;
+  const topupId = walletTopups.length + 1;
+  const topupCode = `LTNAP${String(topupId).padStart(6, '0')}`;
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + 30 * 60 * 1000);
+
+  const newTopup = {
+    topupId,
+    topupCode,
+    amount,
+    status: 'pending',
+    statusLabel: 'Chờ chuyển khoản',
+    receivedAmount: 0,
+    latePayment: false,
+    createdAt: now.toISOString(),
+    completedAt: null,
+    expiresAt: expiresAt.toISOString(),
+    canSimulate: true,
+    instruction: {
+      bankCode: 'VCB',
+      bankName: 'Vietcombank',
+      accountNumber: '998877665544',
+      accountHolder: 'LOVETEE SHOP',
+      amount,
+      content: topupCode,
+      transferContent: topupCode,
+      qrImageUrl: `https://api.vietqr.io/image/970436-998877665544-compact.jpg?amount=${amount}&addInfo=${topupCode}&accountName=LOVETEE%20SHOP`,
+      qrUrl: `https://api.vietqr.io/image/970436-998877665544-compact.jpg?amount=${amount}&addInfo=${topupCode}&accountName=LOVETEE%20SHOP`,
+      expiresAt: expiresAt.toISOString(),
+    },
+  };
+
+  walletTopups.unshift(newTopup);
+
+  if (isV1) {
+    return res.json({ success: true, message: 'Đã tạo lệnh nạp', data: newTopup });
+  }
+  res.status(201).json(newTopup);
+});
+
+// List topup orders
+app.get(['/api/v1/me/wallet/topups', '/api/v2/me/wallet/topups'], (req, res) => {
+  const isV1 = req.baseUrl?.includes('/v1') || req.originalUrl?.includes('/v1');
+  const page = parseInt(req.query.page as string, 10) || 0;
+  const size = parseInt(req.query.size as string, 10) || 10;
+  const offset = page * size;
+  const paged = walletTopups.slice(offset, offset + size);
+  const result = {
+    items: paged,
+    page,
+    size,
+    totalItems: walletTopups.length,
+    totalPages: Math.max(1, Math.ceil(walletTopups.length / size)),
+  };
+  if (isV1) {
+    return res.json({ success: true, message: 'Thành công', data: result });
+  }
+  res.json(result);
+});
+
+// Get single topup
+app.get(['/api/v1/me/wallet/topups/:id', '/api/v2/me/wallet/topups/:id'], (req, res) => {
+  const isV1 = req.baseUrl?.includes('/v1') || req.originalUrl?.includes('/v1');
+  const rawId = req.params.id;
+  const numId = Number(rawId);
+  let found = walletTopups.find((t) => t.topupId === numId || t.topupCode === rawId);
+
+  if (!found) {
+    const topupCode = isNaN(numId) ? rawId : `LTNAP${String(numId).padStart(6, '0')}`;
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + 30 * 60 * 1000);
+    found = {
+      topupId: isNaN(numId) ? Date.now() : numId,
+      topupCode,
+      amount: 100000,
+      status: 'pending',
+      statusLabel: 'Chờ chuyển khoản',
+      receivedAmount: 0,
+      latePayment: false,
+      createdAt: now.toISOString(),
+      completedAt: null,
+      expiresAt: expiresAt.toISOString(),
+      canSimulate: true,
+      instruction: {
+        bankCode: 'VCB',
+        bankName: 'Vietcombank',
+        accountNumber: '998877665544',
+        accountHolder: 'LOVETEE SHOP',
+        amount: 100000,
+        content: topupCode,
+        transferContent: topupCode,
+        qrImageUrl: `https://api.vietqr.io/image/970436-998877665544-compact.jpg?amount=100000&addInfo=${topupCode}&accountName=LOVETEE%20SHOP`,
+        qrUrl: `https://api.vietqr.io/image/970436-998877665544-compact.jpg?amount=100000&addInfo=${topupCode}&accountName=LOVETEE%20SHOP`,
+        expiresAt: expiresAt.toISOString(),
+      },
+    };
+    walletTopups.unshift(found);
+  } else if (!found.instruction && found.status === 'pending') {
+    const expiresAt = found.expiresAt || new Date(Date.now() + 30 * 60 * 1000).toISOString();
+    found.instruction = {
+      bankCode: 'VCB',
+      bankName: 'Vietcombank',
+      accountNumber: '998877665544',
+      accountHolder: 'LOVETEE SHOP',
+      amount: found.amount,
+      content: found.topupCode,
+      transferContent: found.topupCode,
+      qrImageUrl: `https://api.vietqr.io/image/970436-998877665544-compact.jpg?amount=${found.amount}&addInfo=${found.topupCode}&accountName=LOVETEE%20SHOP`,
+      qrUrl: `https://api.vietqr.io/image/970436-998877665544-compact.jpg?amount=${found.amount}&addInfo=${found.topupCode}&accountName=LOVETEE%20SHOP`,
+      expiresAt,
+    };
+  } else if (found.instruction) {
+    found.instruction.content = found.instruction.content || found.instruction.transferContent || found.topupCode;
+    found.instruction.qrImageUrl = found.instruction.qrImageUrl || found.instruction.qrUrl;
+  }
+  if (!found) {
+    return res.status(404).json(isV1 ? { success: false, message: 'Không tìm thấy lệnh nạp' } : { status: 404, detail: 'Không tìm thấy lệnh nạp' });
+  }
+  if (isV1) {
+    return res.json({ success: true, message: 'Thành công', data: found });
+  }
+  res.json(found);
+});
+
+// Cancel topup
+app.put(['/api/v1/me/wallet/topups/:id/cancel', '/api/v2/me/wallet/topups/:id/cancel'], (req, res) => {
+  const isV1 = req.baseUrl?.includes('/v1') || req.originalUrl?.includes('/v1');
+  const id = Number(req.params.id);
+  const found = walletTopups.find((t) => t.topupId === id);
+  if (found) {
+    found.status = 'cancelled';
+    found.statusLabel = 'Đã hủy';
+  }
+  if (isV1) {
+    return res.json({ success: true, message: 'Đã huỷ lệnh nạp', data: found });
+  }
+  res.json(found);
+});
+
+// Simulate paid for demo
+app.post(['/api/v1/me/wallet/topups/:id/simulate-paid', '/api/v2/me/wallet/topups/:id/simulate-paid'], (req, res) => {
+  const isV1 = req.baseUrl?.includes('/v1') || req.originalUrl?.includes('/v1');
+  const id = Number(req.params.id);
+  const found = walletTopups.find((t) => t.topupId === id);
+  if (found && found.status !== 'completed') {
+    found.status = 'completed';
+    found.statusLabel = 'Thành công';
+    found.receivedAmount = found.amount;
+    found.completedAt = new Date().toISOString();
+    found.canSimulate = false;
+
+    // Credit to balance
+    wallet.balance += Number(found.amount);
+    wallet.transactions.unshift({
+      transactionId: Date.now(),
+      type: 'topup',
+      typeLabel: 'Nạp tiền vào ví',
+      amount: Number(found.amount),
+      balanceAfter: wallet.balance,
+      referenceType: 'TOPUP',
+      referenceId: found.topupId,
+      referenceCode: found.topupCode,
+      note: 'Nạp tiền giả lập thành công',
+      createdAt: new Date().toISOString(),
+    });
+  }
+  const result = { success: true, message: 'Giả lập thanh toán thành công', topup: found };
+  if (isV1) {
+    return res.json({ success: true, message: 'Giả lập thanh toán thành công', data: result });
+  }
+  res.json(result);
+});
+
+// Withdrawals
+app.get(['/api/v1/me/wallet/withdrawals', '/api/v2/me/wallet/withdrawals'], (req, res) => {
+  const isV1 = req.baseUrl?.includes('/v1') || req.originalUrl?.includes('/v1');
+  const page = parseInt(req.query.page as string, 10) || 0;
+  const size = parseInt(req.query.size as string, 10) || 10;
+  const offset = page * size;
+  const paged = walletWithdrawals.slice(offset, offset + size);
+  const result = {
+    items: paged,
+    page,
+    size,
+    totalItems: walletWithdrawals.length,
+    totalPages: Math.max(1, Math.ceil(walletWithdrawals.length / size)),
+  };
+  if (isV1) {
+    return res.json({ success: true, message: 'Thành công', data: result });
+  }
+  res.json(result);
+});
+
+app.post(['/api/v1/me/wallet/withdrawals', '/api/v2/me/wallet/withdrawals'], (req, res) => {
+  const isV1 = req.baseUrl?.includes('/v1') || req.originalUrl?.includes('/v1');
+  const { amount = 50000, bankAccountId } = req.body;
+  if (Number(amount) > wallet.balance) {
+    return res.status(400).json(isV1 ? { success: false, message: 'Số dư không đủ để rút' } : { status: 400, detail: 'Số dư không đủ để rút' });
+  }
+
+  wallet.balance -= Number(amount);
+  const wid = walletWithdrawals.length + 1;
+  const withdrawal = {
+    withdrawalId: wid,
+    withdrawalCode: `LTRUT${String(wid).padStart(6, '0')}`,
+    amount: Number(amount),
+    bankAccountId,
+    accountNumberMasked: '****7890',
+    bankName: 'Vietcombank',
+    status: 'pending',
+    statusLabel: 'Chờ duyệt',
+    createdAt: new Date().toISOString(),
+  };
+
+  walletWithdrawals.unshift(withdrawal);
+
   wallet.transactions.unshift({
     transactionId: Date.now(),
-    type: 'TOPUP',
-    amount: Number(amount),
+    type: 'withdraw',
+    typeLabel: 'Rút tiền về ngân hàng',
+    amount: -Number(amount),
     balanceAfter: wallet.balance,
-    note: 'Nạp tiền vào ví',
+    referenceType: 'WITHDRAWAL',
+    referenceId: wid,
+    referenceCode: withdrawal.withdrawalCode,
+    note: 'Yêu cầu rút tiền về Vietcombank',
     createdAt: new Date().toISOString(),
   });
-  res.json({ success: true, message: 'Nạp tiền vào ví thành công', data: { balance: wallet.balance } });
+
+  if (isV1) {
+    return res.json({ success: true, message: 'Đã gửi yêu cầu rút tiền', data: withdrawal });
+  }
+  res.status(201).json(withdrawal);
 });
 
-app.get('/api/v1/me/bank-accounts', (req, res) => {
-  res.json({ success: true, data: wallet.bankAccounts });
+app.put(['/api/v1/me/wallet/withdrawals/:id/cancel', '/api/v2/me/wallet/withdrawals/:id/cancel'], (req, res) => {
+  const isV1 = req.baseUrl?.includes('/v1') || req.originalUrl?.includes('/v1');
+  const id = Number(req.params.id);
+  const found = walletWithdrawals.find((w) => w.withdrawalId === id);
+  if (found && found.status === 'pending') {
+    found.status = 'cancelled';
+    found.statusLabel = 'Đã hủy';
+    wallet.balance += Number(found.amount);
+    wallet.transactions.unshift({
+      transactionId: Date.now(),
+      type: 'withdraw_reversal',
+      typeLabel: 'Hoàn tiền rút về ví',
+      amount: Number(found.amount),
+      balanceAfter: wallet.balance,
+      referenceType: 'WITHDRAWAL',
+      referenceId: found.withdrawalId,
+      referenceCode: found.withdrawalCode,
+      note: 'Huỷ yêu cầu rút tiền',
+      createdAt: new Date().toISOString(),
+    });
+  }
+  if (isV1) {
+    return res.json({ success: true, message: 'Đã huỷ yêu cầu rút, tiền đã về ví', data: found });
+  }
+  res.json(found);
 });
 
-app.post('/api/v1/me/bank-accounts', (req, res) => {
+// Spending analytics
+app.get(['/api/v1/me/spending', '/api/v2/me/spending'], (req, res) => {
+  const isV1 = req.baseUrl?.includes('/v1') || req.originalUrl?.includes('/v1');
+  const spendingData = {
+    orderCount: 3,
+    totalSpent: 2186000,
+    averageOrder: 728666,
+    voucherSavings: 70000,
+    months: [
+      { month: '2023-11', amount: 0, orders: 0 },
+      { month: '2023-12', amount: 0, orders: 0 },
+      { month: '2024-01', amount: 2186000, orders: 3 },
+    ],
+    methods: [
+      { method: 'cod', label: 'Khi nhận hàng (COD)', amount: 978000, percent: 45 },
+      { method: 'vnpay', label: 'VNPay', amount: 659000, percent: 30 },
+      { method: 'wallet', label: 'Ví LoveTee', amount: 549000, percent: 25 },
+    ],
+  };
+  if (isV1) {
+    return res.json({ success: true, message: 'Thành công', data: spendingData });
+  }
+  res.json(spendingData);
+});
+
+app.get(['/api/v1/me/bank-accounts', '/api/v2/me/bank-accounts'], (req, res) => {
+  const isV1 = req.originalUrl.includes('/v1/');
+  if (isV1) return res.json({ success: true, message: 'Thành công', data: wallet.bankAccounts });
+  res.json(wallet.bankAccounts);
+});
+
+app.post(['/api/v1/me/bank-accounts', '/api/v2/me/bank-accounts'], (req, res) => {
+  const isV1 = req.originalUrl.includes('/v1/');
   const newAccount = {
     bankAccountId: Date.now(),
+    bankName: req.body.bankCode || 'Ngân hàng',
+    accountNumberMasked: req.body.accountNumber ? `•••• ${String(req.body.accountNumber).slice(-4)}` : '•••• 9999',
+    accountHolder: req.body.accountHolder || 'CHỦ TÀI KHOẢN',
+    isDefault: wallet.bankAccounts.length === 0,
+    status: 'verified',
+    statusLabel: 'Đã xác minh',
     ...req.body,
   };
   wallet.bankAccounts.push(newAccount);
-  res.json({ success: true, message: 'Thêm tài khoản ngân hàng thành công', data: newAccount });
+  if (isV1) return res.json({ success: true, message: 'Thêm tài khoản ngân hàng thành công', data: newAccount });
+  res.json(newAccount);
 });
 
-app.delete('/api/v1/me/bank-accounts/:id', (req, res) => {
+app.put(['/api/v1/me/bank-accounts/:id/default', '/api/v2/me/bank-accounts/:id/default'], (req, res) => {
+  const id = Number(req.params.id);
+  wallet.bankAccounts = wallet.bankAccounts.map((b) => ({ ...b, isDefault: b.bankAccountId === id }));
+  const isV1 = req.originalUrl.includes('/v1/');
+  if (isV1) return res.json({ success: true, message: 'Đã đặt làm mặc định' });
+  res.json({ success: true });
+});
+
+app.put(['/api/v1/me/bank-accounts/:id/status', '/api/v2/me/bank-accounts/:id/status'], (req, res) => {
   const id = Number(req.params.id);
   wallet.bankAccounts = wallet.bankAccounts.filter((x) => x.bankAccountId !== id);
-  res.json({ success: true, message: 'Đã xóa tài khoản ngân hàng' });
+  const isV1 = req.originalUrl.includes('/v1/');
+  if (isV1) return res.json({ success: true, message: 'Đã xóa tài khoản ngân hàng' });
+  res.json({ success: true });
+});
+
+app.put(['/api/v1/me/bank-accounts/:id/verification', '/api/v2/me/bank-accounts/:id/verification'], (req, res) => {
+  const id = Number(req.params.id);
+  const account = wallet.bankAccounts.find((x) => x.bankAccountId === id);
+  if (account) {
+    account.status = req.body.status || 'verified';
+    account.statusLabel = account.status === 'verified' ? 'Đã xác minh' : 'Chờ xác minh';
+  }
+  const isV1 = req.originalUrl.includes('/v1/');
+  if (isV1) return res.json({ success: true, message: 'Cập nhật xác minh thành công', data: account });
+  res.json(account);
+});
+
+app.delete(['/api/v1/me/bank-accounts/:id', '/api/v2/me/bank-accounts/:id'], (req, res) => {
+  const id = Number(req.params.id);
+  wallet.bankAccounts = wallet.bankAccounts.filter((x) => x.bankAccountId !== id);
+  const isV1 = req.originalUrl.includes('/v1/');
+  if (isV1) return res.json({ success: true, message: 'Đã xóa tài khoản ngân hàng' });
+  res.json({ success: true });
 });
 
 app.get('/api/v1/banks', (req, res) => {

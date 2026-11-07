@@ -17,6 +17,7 @@ import colorSwatch from '../utils/colorSwatch';
 import useColorCatalog from '../hooks/useColorCatalog';
 import pendingCartAction from '../utils/pendingCartAction';
 import { loginPathFor } from '../routes/routePaths';
+import { trackViewItem, trackAddToCart } from '../utils/analytics';
 
 const GENDER_LABELS = { male: 'Nam', female: 'Nữ', unisex: 'Unisex' };
 
@@ -47,6 +48,7 @@ const ProductDetail = () => {
     try {
       const data = await getProductById(id);
       setProduct(data);
+      trackViewItem(data);
       setSelectedImage(0);
       const firstAvailable = data.variants?.find((variant) => variant.stockQuantity > 0) || data.variants?.[0];
       setSelectedColor(firstAvailable?.color || '');
@@ -78,6 +80,10 @@ const ProductDetail = () => {
       setAdding(true);
       try {
         const line = await cartApi.addToCart({ variantId, quantity: amount });
+        trackAddToCart(product, amount, {
+          color: selectedVariant?.color,
+          size: selectedVariant?.size,
+        });
         await refreshCart();
         if (buyNow) {
           // only this line is ordered, whatever else is ticked in the cart

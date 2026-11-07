@@ -66,9 +66,10 @@ export const myOverviewApi = {
 
 export const myOrdersApi = {
   /** tab: all | pending | processing | shipping | completed | cancelled → { tab, keyword, counts, page } */
-  search: ({ tab = 'all', keyword = '', page = 0, size = 10 } = {}, options = {}) => {
+  search: ({ tab = 'all', keyword = '', page = 0, size = 10, sort = 'newest' } = {}, options = {}) => {
     const params = new URLSearchParams({ tab, page, size });
     if (keyword.trim()) params.set('keyword', keyword.trim());
+    if (sort) params.set('sort', sort);
     return data(apiClient.get(`/me/orders?${params}`, options));
   },
   /** "Mua lại" → { addedLines, addedQuantity, skipped: [{ productName, reason }] } */

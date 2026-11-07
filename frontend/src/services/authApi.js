@@ -9,6 +9,9 @@ export const authApi = {
   /** 201, same shape as login: the new customer is signed in. */
   register: (payload) => apiV2.post('/auth/register', payload, { silent: true }),
 
+  /** Google OAuth sign in / sign up */
+  loginGoogle: (payload) => apiV2.post('/auth/google', payload, { silent: true }),
+
   logout: () => apiV2.post('/auth/logout', undefined, { silent: true }),
 
   getMe: () => apiV2.get('/me'),

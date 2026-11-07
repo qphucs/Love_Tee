@@ -14,6 +14,7 @@ import { CHECK_FIELDS_MESSAGE } from '../services/apiClient';
 import AddressPicker from '../components/account/AddressPicker';
 import WalletPaymentBox from '../components/account/WalletPaymentBox';
 import useConfirm from '../hooks/useConfirm';
+import { trackPurchase } from '../utils/analytics';
 
 
 const Checkout = () => {
@@ -133,6 +134,12 @@ const Checkout = () => {
         voucherCodes: appliedVouchers.map((voucher) => voucher.code),
       });
       setOrderData(invoice);
+      trackPurchase(
+        invoice.invoiceCode || invoice.invoiceId,
+        invoice.totalAmount || grandTotal,
+        cartItems,
+        appliedVouchers.map((voucher) => voucher.code).join(',')
+      );
       toast.success(`Đặt hàng thành công ${invoice.invoiceCode}`);
       refreshCart(); // the ordered lines leave the cart, the others stay in it
     } catch (err) {

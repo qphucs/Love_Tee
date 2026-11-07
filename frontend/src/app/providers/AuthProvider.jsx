@@ -17,12 +17,100 @@ export function AuthProvider({ children }) {
     return session.user;
   }, []);
 
-  const logout = useCallback(() => {
+  const logout = useCallback((customMessage) => {
     authStorage.clear();
     setUser(null);
+    if (customMessage) {
+      toast.error(customMessage);
+    }
     // Tokens are stateless; telling the backend is informational only.
     authApi.logout().catch(() => {});
   }, []);
+
+  // 1. Single active session per browser: Cross-tab sync via BroadcastChannel
+  useEffect(() => {
+    const unsubscribe = authStorage.subscribeSync((data) => {
+      if (data?.type === 'SESSION_LOGIN') {
+        const newUser = data.user;
+        setUser((currentUser) => {
+          if (!currentUser || currentUser.email !== newUser.email || currentUser.accountId !== newUser.accountId) {
+            toast.info(`Trình duyệt đã chuyển sang tài khoản: ${newUser.fullName || newUser.email}`);
+            return newUser;
+          }
+          return currentUser;
+        });
+      } else if (data?.type === 'SESSION_LOGOUT') {
+        setUser((currentUser) => {
+          if (currentUser) {
+            toast.info('Tài khoản đã đăng xuất trên trình duyệt.');
+            return null;
+          }
+          return null;
+        });
+      }
+    });
+
+    // Fallback: window storage event
+    const handleStorage = (e) => {
+      if (e.key === 'lovetee_user' || e.key === 'lovetee_access_token') {
+        const storedUser = authStorage.getUser();
+        const storedToken = authStorage.getAccessToken();
+        if (!storedToken || !storedUser) {
+          setUser((currentUser) => {
+            if (currentUser) {
+              toast.info('Tài khoản đã đăng xuất ở tab khác.');
+              return null;
+            }
+            return null;
+          });
+        } else {
+          setUser((currentUser) => {
+            if (!currentUser || currentUser.email !== storedUser.email) {
+              toast.info(`Đã đồng bộ tài khoản: ${storedUser.fullName || storedUser.email}`);
+              return storedUser;
+            }
+            return currentUser;
+          });
+        }
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+
+    return () => {
+      unsubscribe();
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, []);
+
+  // 2. Security: Auto-logout on user inactivity (20 mins) or token expiry
+  useEffect(() => {
+    if (!user) return;
+
+    // Track user interactions (throttled)
+    let lastTouch = 0;
+    const handleActivity = () => {
+      const now = Date.now();
+      if (now - lastTouch > 5000) {
+        lastTouch = now;
+        authStorage.touchActivity();
+      }
+    };
+
+    const events = ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll'];
+    events.forEach((evt) => window.addEventListener(evt, handleActivity, { passive: true }));
+
+    // Periodic inactivity and session check every 15 seconds
+    const interval = setInterval(() => {
+      if (authStorage.isSessionExpired()) {
+        logout('Phiên đăng nhập đã hết hạn do bạn không hoạt động trong 20 phút. Vui lòng đăng nhập lại.');
+      }
+    }, 15000);
+
+    return () => {
+      events.forEach((evt) => window.removeEventListener(evt, handleActivity));
+      clearInterval(interval);
+    };
+  }, [user, logout]);
 
   // Re-validate a stored session once (account may have been blocked or the token expired).
   useEffect(() => {
@@ -67,6 +155,11 @@ export function AuthProvider({ children }) {
     [applySession]
   );
 
+  const loginGoogle = useCallback(
+    async (payload) => applySession(await authApi.loginGoogle(payload)),
+    [applySession]
+  );
+
   const register = useCallback(
     async (payload) => applySession(await authApi.register(payload)),
     [applySession]
@@ -90,11 +183,12 @@ export function AuthProvider({ children }) {
       isStaff: user?.role === ROLES.STAFF,
       isAdmin: user?.role === ROLES.ADMIN,
       login,
+      loginGoogle,
       register,
       logout,
       refreshUser,
     }),
-    [user, initializing, login, register, logout, refreshUser]
+    [user, initializing, login, loginGoogle, register, logout, refreshUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

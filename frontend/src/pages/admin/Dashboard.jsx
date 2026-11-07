@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertCircle, DollarSign, Download, Heart, Paintbrush, ShoppingBag, Ticket, TrendingDown, TrendingUp, Users, Clock, Wallet } from 'lucide-react';
+import { AlertCircle, Calculator, Clock, DollarSign, Download, Heart, Paintbrush, RotateCcw, ShoppingBag, Ticket, TrendingDown, TrendingUp, Truck, Users, Wallet } from 'lucide-react';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
 import MoneyText from '../../components/shared/MoneyText';
@@ -112,44 +112,211 @@ const RevenueChart = ({ points, monthly }) => {
 };
 
 /**
- * Net revenue as a horizontal waterfall: goods + shipping = gross, − discounts − refunds = net (= the revenue KPI).
- * Each bar starts where the running total stands, so the steps read left to right.
+ * Net revenue calculation breakdown (Bảng phép tính doanh thu thuần).
+ * Clean, modern financial waterfall layout with operators, item icons, breakdown percentages,
+ * and a prominent Net Revenue highlight block.
  */
 const NetRevenueCard = ({ net }) => {
-  const goods = Number(net.goods);
-  const shipping = Number(net.shipping);
-  const gross = Number(net.gross);
-  const discounts = Number(net.discounts);
-  const refunds = Number(net.refunds);
-  const scale = Math.max(1, gross);
-  const steps = [
-    { label: 'Tiền hàng', value: goods, start: 0, kind: 'total' },
-    { label: '+ Phí vận chuyển', value: shipping, start: goods, kind: 'add' },
-    { label: '− Giảm giá (voucher)', value: discounts, start: gross - discounts, kind: 'minus' },
-    { label: `− Hoàn tiền (${net.refundedInvoices} hoá đơn)`, value: refunds, start: gross - discounts - refunds, kind: 'minus' },
-    { label: '= Doanh thu thuần', value: Number(net.net), start: 0, kind: 'result' },
+  const goods = Number(net.goods) || 0;
+  const shipping = Number(net.shipping) || 0;
+  const gross = Number(net.gross) || (goods + shipping) || 1;
+  const discounts = Number(net.discounts) || 0;
+  const refunds = Number(net.refunds) || 0;
+  const netAmount = Number(net.net) || (gross - discounts - refunds);
+  const refundedCount = Number(net.refundedInvoices) || 0;
+
+  const netPercent = Math.max(0, Math.min(100, Math.round((netAmount / gross) * 100)));
+  const discountPercent = Math.max(0, Math.min(100, Math.round((discounts / gross) * 100)));
+  const refundPercent = Math.max(0, Math.min(100, Math.round((refunds / gross) * 100)));
+
+  const rows = [
+    {
+      id: 'goods',
+      op: '+',
+      opBg: 'bg-slate-100 text-slate-700 border border-slate-200/80',
+      icon: ShoppingBag,
+      label: 'Tiền hàng',
+      subtitle: 'Doanh số bán sản phẩm',
+      value: goods,
+      pct: Math.round((goods / gross) * 100),
+      type: 'base',
+    },
+    {
+      id: 'shipping',
+      op: '+',
+      opBg: 'bg-emerald-50 text-emerald-700 border border-emerald-200/80',
+      icon: Truck,
+      label: 'Phí vận chuyển',
+      subtitle: 'Khách thanh toán cước ship',
+      value: shipping,
+      pct: Math.round((shipping / gross) * 100),
+      type: 'add',
+    },
+    {
+      id: 'discounts',
+      op: '−',
+      opBg: 'bg-rose-50 text-rose-700 border border-rose-200/80',
+      icon: Ticket,
+      label: 'Giảm giá (voucher)',
+      subtitle: 'Ưu đãi khuyến mãi & Love Day',
+      value: discounts,
+      pct: Math.round((discounts / gross) * 100),
+      type: 'minus',
+    },
+    {
+      id: 'refunds',
+      op: '−',
+      opBg: 'bg-amber-50 text-amber-700 border border-amber-200/80',
+      icon: RotateCcw,
+      label: 'Hoàn tiền',
+      subtitle: `${refundedCount} hoá đơn hoàn trả`,
+      value: refunds,
+      pct: Math.round((refunds / gross) * 100),
+      type: 'minus',
+    },
   ];
-  const color = { total: 'bg-gray-800', add: 'bg-gray-400', minus: 'bg-primary-200', result: 'bg-primary-600' };
+
   return (
-    <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-      <h3 className="font-bold text-gray-900 mb-1">Doanh thu thuần</h3>
-      <p className="text-xs text-gray-500 mb-4">Doanh thu gộp − giảm giá − hàng bán bị trả lại (hoàn tiền), theo ngày hoàn thành đơn.</p>
-      <ul className="space-y-3 text-sm">
-        {steps.map((step) => (
-          <li key={step.label}>
-            <div className="flex justify-between gap-3 mb-1">
-              <span className={step.kind === 'result' ? 'font-bold text-gray-900' : 'text-gray-600'}>{step.label}</span>
-              <span className={step.kind === 'result' ? 'font-bold text-gray-900' : 'font-medium text-gray-800'}>
-                {step.kind === 'minus' && step.value > 0 ? '−' : ''}<MoneyText value={step.value} />
+    <div className="bg-white rounded-2xl p-6 shadow-sm border border-warm-200/80 flex flex-col justify-between">
+      <div>
+        {/* Header with Title and Formula Tag */}
+        <div className="flex items-center justify-between gap-2 mb-1.5">
+          <div className="flex items-center gap-2.5">
+            <span className="w-8 h-8 rounded-xl bg-primary-50 text-primary-600 flex items-center justify-center font-bold">
+              <Calculator className="w-4 h-4" />
+            </span>
+            <h3 className="font-bold text-warm-900 text-base">Doanh thu thuần</h3>
+          </div>
+          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-warm-100 text-warm-700 border border-warm-200/60 font-mono shrink-0">
+            Gộp − Voucher − Hoàn
+          </span>
+        </div>
+
+        <p className="text-xs text-warm-500 mb-4 leading-relaxed">
+          Doanh thu gộp − giảm giá − hàng bán bị trả lại (hoàn tiền), theo ngày hoàn thành đơn.
+        </p>
+
+        {/* Visual Composition Stacked Bar */}
+        <div className="mb-4 bg-warm-50/70 p-3 rounded-xl border border-warm-100">
+          <div className="flex items-center justify-between text-xs mb-1.5">
+            <span className="font-medium text-warm-600">Phân bổ tỷ trọng:</span>
+            <span className="font-semibold text-primary-600">{netPercent}% thực thu</span>
+          </div>
+          <div className="h-2.5 w-full bg-warm-200/60 rounded-full overflow-hidden flex">
+            <div
+              style={{ width: `${netPercent}%` }}
+              className="h-full bg-primary-600 transition-all duration-500 rounded-l-full"
+              title={`Doanh thu thuần: ${netPercent}%`}
+            />
+            {discountPercent > 0 && (
+              <div
+                style={{ width: `${discountPercent}%` }}
+                className="h-full bg-rose-400 transition-all duration-500"
+                title={`Voucher: ${discountPercent}%`}
+              />
+            )}
+            {refundPercent > 0 && (
+              <div
+                style={{ width: `${refundPercent}%` }}
+                className="h-full bg-amber-400 transition-all duration-500 rounded-r-full"
+                title={`Hoàn tiền: ${refundPercent}%`}
+              />
+            )}
+          </div>
+          <div className="flex items-center gap-4 mt-2 text-[11px] text-warm-500">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-primary-600" /> Thực thu ({netPercent}%)
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-rose-400" /> Voucher ({discountPercent}%)
+            </span>
+            {refundPercent > 0 && (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-amber-400" /> Hoàn tiền ({refundPercent}%)
               </span>
-            </div>
-            <div className="h-2.5 bg-gray-100 rounded-full relative overflow-hidden">
-              <div className={`absolute inset-y-0 rounded-full ${color[step.kind]}`}
-                style={{ left: `${(Math.max(0, step.start) / scale) * 100}%`, width: `${(step.value / scale) * 100}%` }} />
-            </div>
-          </li>
-        ))}
-      </ul>
+            )}
+          </div>
+        </div>
+
+        {/* Breakdown Calculation Rows */}
+        <div className="space-y-1.5 mb-4">
+          {rows.map((row) => {
+            const Icon = row.icon;
+            return (
+              <div
+                key={row.id}
+                className="flex items-center justify-between p-2 rounded-xl hover:bg-warm-50/80 transition-colors border border-transparent hover:border-warm-200/60"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {/* Operator badge */}
+                  {row.op ? (
+                    <span
+                      className={`w-6 h-6 rounded-lg flex items-center justify-center font-mono font-bold text-xs shrink-0 ${row.opBg}`}
+                    >
+                      {row.op}
+                    </span>
+                  ) : (
+                    <span className="w-6 h-6 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center font-mono font-bold text-[10px] shrink-0">
+                      Gốc
+                    </span>
+                  )}
+
+                  <div className="w-6 h-6 rounded-lg bg-warm-100/80 flex items-center justify-center text-warm-500 shrink-0">
+                    <Icon className="w-3.5 h-3.5" />
+                  </div>
+
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-warm-900 truncate">
+                      {row.label}
+                    </p>
+                    <p className="text-[11px] text-warm-500 truncate">{row.subtitle}</p>
+                  </div>
+                </div>
+
+                <div className="text-right shrink-0 pl-3">
+                  <p
+                    className={`text-sm font-bold tabular-nums font-mono ${
+                      row.type === 'minus' && row.value > 0
+                        ? 'text-rose-600'
+                        : row.type === 'add' && row.value > 0
+                        ? 'text-emerald-600'
+                        : 'text-warm-900'
+                    }`}
+                  >
+                    {row.type === 'minus' && row.value > 0 ? '−' : row.type === 'add' && row.value > 0 ? '+' : ''}
+                    <MoneyText value={row.value} />
+                  </p>
+                  <p className="text-[11px] text-warm-400 tabular-nums">
+                    {row.pct > 0 ? `${row.pct}% tổng` : '0%'}
+                  </p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Prominent Net Revenue Result Box */}
+      <div className="mt-1 rounded-xl bg-gradient-to-br from-primary-50/90 via-warm-50 to-pinky-50/60 p-3.5 border border-primary-200/80 shadow-2xs">
+        <div className="flex items-center justify-between mb-1">
+          <div className="flex items-center gap-2">
+            <span className="w-6 h-6 rounded-lg bg-primary-600 text-white flex items-center justify-center font-bold font-mono text-xs shadow-xs">
+              =
+            </span>
+            <span className="font-bold text-warm-900 text-sm">Doanh thu thuần</span>
+          </div>
+          <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-primary-100 text-primary-700 border border-primary-200/60">
+            Giữ lại {netPercent}%
+          </span>
+        </div>
+
+        <div className="flex items-baseline justify-between mt-1.5 pt-1.5 border-t border-primary-100/80">
+          <span className="text-xs text-warm-600">Thực thu ghi nhận:</span>
+          <span className="text-2xl font-extrabold text-primary-700 tabular-nums font-mono tracking-tight">
+            <MoneyText value={netAmount} />
+          </span>
+        </div>
+      </div>
     </div>
   );
 };
