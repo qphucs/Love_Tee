@@ -28,6 +28,7 @@ public class ProductVariant {
     @Column(name = "sku", nullable = false, unique = true, length = 50)
     private String sku;
 
+    /** Not used any more: the column keeps old values, nothing reads or writes it. */
     @Column(name = "barcode", length = 50)
     private String barcode;
 
@@ -42,6 +43,10 @@ public class ProductVariant {
 
     @Column(name = "price_override", precision = 15, scale = 2)
     private BigDecimal priceOverride;
+
+    /** Cost of one unit (giá vốn): weighted average of the purchase prices; null = never bought with a price. */
+    @Column(name = "cost_price", precision = 15, scale = 2)
+    private BigDecimal costPrice;
 
     @Column(name = "weight_g", nullable = false)
     @Builder.Default

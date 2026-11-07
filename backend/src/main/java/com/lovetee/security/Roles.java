@@ -3,28 +3,36 @@ package com.lovetee.security;
 import java.util.Set;
 
 /**
- * Role values stored in accounts.role (see CK_accounts_role).
- * customer: shop customer. admin: full admin rights.
- * manager / pos_staff: may use the admin area but cannot manage staff.
+ * Role values stored in accounts.role (see CK_accounts_role). Exactly three roles:
+ * customer: shop customer. staff: counter of the one shop (POS, invoices, stock and customers).
+ * admin: the whole system.
  */
 public final class Roles {
 
     public static final String CUSTOMER = "customer";
+    public static final String STAFF = "staff";
     public static final String ADMIN = "admin";
-    public static final String MANAGER = "manager";
-    public static final String POS_STAFF = "pos_staff";
 
-    public static final Set<String> ADMIN_AREA_ROLES = Set.of(ADMIN, MANAGER, POS_STAFF);
+    public static final Set<String> ALL = Set.of(CUSTOMER, STAFF, ADMIN);
 
     private Roles() {
     }
 
-    /** "pos_staff" -> "ROLE_POS_STAFF", used as Spring Security authority. */
+    /** "staff" -> "ROLE_STAFF", used as Spring Security authority. */
     public static String toAuthority(String role) {
         return "ROLE_" + role.toUpperCase();
     }
 
-    public static boolean isAdminArea(String role) {
-        return ADMIN_AREA_ROLES.contains(role);
+    public static boolean isValid(String role) {
+        return role != null && ALL.contains(role);
+    }
+
+    public static boolean isAdmin(String role) {
+        return ADMIN.equals(role);
+    }
+
+    /** May use the staff area (/staff, /api/v1/pos/**, /api/v1/staff/**). */
+    public static boolean isStoreTeam(String role) {
+        return STAFF.equals(role) || ADMIN.equals(role);
     }
 }

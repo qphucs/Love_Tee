@@ -24,3 +24,7 @@ app:
     secret: ${JWT_SECRET:lovetee-dev-jwt-secret-key-please-change-0123456789}
     expiration-ms: 86400000
     refresh-expiration-ms: 604800000
+  payment:
+    demo:
+      # Dev-only HMAC key of the demo payment webhook. Override with PAYMENT_DEMO_WEBHOOK_SECRET outside local dev.
+      webhook-secret: ${PAYMENT_DEMO_WEBHOOK_SECRET:lovetee-dev-demo-webhook-secret}

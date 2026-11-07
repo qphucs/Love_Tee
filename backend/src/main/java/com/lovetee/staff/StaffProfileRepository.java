@@ -18,7 +18,21 @@ public interface StaffProfileRepository extends JpaRepository<StaffProfile, Inte
 
     Optional<StaffProfile> findByAccount_AccountId(Integer accountId);
 
+    /** Staff profiles of several accounts, account loaded (display names). */
+    @Query("SELECT s FROM StaffProfile s JOIN FETCH s.account a WHERE a.accountId IN :accountIds")
+    List<StaffProfile> findByAccountIds(@Param("accountIds") java.util.Collection<Integer> accountIds);
+
     boolean existsByStaffCode(String staffCode);
+
+    /** NV + id (NV007); a suffix in the rare case an older code already uses it. */
+    default String codeFor(Integer staffId) {
+        String code = String.format("NV%03d", staffId);
+        int suffix = 2;
+        while (existsByStaffCode(code)) {
+            code = String.format("NV%03d-%d", staffId, suffix++);
+        }
+        return code;
+    }
 
     boolean existsByStaffCodeAndStaffIdNot(String staffCode, Integer staffId);
 
@@ -39,39 +53,29 @@ public interface StaffProfileRepository extends JpaRepository<StaffProfile, Inte
 
     @Query("SELECT s FROM StaffProfile s " +
            "LEFT JOIN FETCH s.account a " +
-           "LEFT JOIN FETCH s.store st " +
-           "WHERE (:keyword IS NULL OR TRIM(:keyword) = '' OR " +
-           "   LOWER(s.staffCode) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
-           "   LOWER(s.fullName) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
-           "   LOWER(s.phone) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
-           "   LOWER(a.email) LIKE LOWER(CONCAT('%', :keyword, '%'))) " +
+           "WHERE (:keyword IS NULL OR ci_ai(s.staffCode) LIKE :keyword " +
+           "   OR ci_ai(s.fullName) LIKE :keyword OR s.phone LIKE :keyword " +
+           "   OR ci_ai(a.email) LIKE :keyword) " +
            "AND (:isActive IS NULL OR s.isActive = :isActive) " +
-           "AND (:positionName IS NULL OR TRIM(:positionName) = '' OR s.positionName = :positionName) " +
-           "AND (:storeId IS NULL OR st.storeId = :storeId)")
+           "AND (:positionName IS NULL OR TRIM(:positionName) = '' OR s.positionName = :positionName)")
     Page<StaffProfile> searchStaff(
             @Param("keyword") String keyword,
             @Param("isActive") Boolean isActive,
             @Param("positionName") String positionName,
-            @Param("storeId") Integer storeId,
             Pageable pageable
     );
 
     @Query("SELECT s FROM StaffProfile s " +
            "LEFT JOIN FETCH s.account a " +
-           "LEFT JOIN FETCH s.store st " +
-           "WHERE (:keyword IS NULL OR TRIM(:keyword) = '' OR " +
-           "   LOWER(s.staffCode) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
-           "   LOWER(s.fullName) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
-           "   LOWER(s.phone) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
-           "   LOWER(a.email) LIKE LOWER(CONCAT('%', :keyword, '%'))) " +
+           "WHERE (:keyword IS NULL OR ci_ai(s.staffCode) LIKE :keyword " +
+           "   OR ci_ai(s.fullName) LIKE :keyword OR s.phone LIKE :keyword " +
+           "   OR ci_ai(a.email) LIKE :keyword) " +
            "AND (:isActive IS NULL OR s.isActive = :isActive) " +
            "AND (:positionName IS NULL OR TRIM(:positionName) = '' OR s.positionName = :positionName) " +
-           "AND (:storeId IS NULL OR st.storeId = :storeId) " +
            "ORDER BY s.staffId DESC")
     List<StaffProfile> searchStaffList(
             @Param("keyword") String keyword,
             @Param("isActive") Boolean isActive,
-            @Param("positionName") String positionName,
-            @Param("storeId") Integer storeId
+            @Param("positionName") String positionName
     );
 }

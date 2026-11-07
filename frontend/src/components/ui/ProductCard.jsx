@@ -1,11 +1,14 @@
 import { Link } from 'react-router-dom';
+import { assetUrl } from '../../services/apiClient';
 import { ImageOff, Paintbrush } from 'lucide-react';
 import { motion } from 'framer-motion';
 import formatCurrency from '../../utils/formatCurrency';
 import colorSwatch from '../../utils/colorSwatch';
+import useColorCatalog from '../../hooks/useColorCatalog';
 
 /** Card for one item of GET /products (ProductSummaryResponse). Safe with missing fields. */
 const ProductCard = ({ product }) => {
+  useColorCatalog(); // swatches use the colour codes of "Size & màu sắc"
   if (!product) return null;
   const colors = product.colors || [];
   const sizes = product.sizes || [];
@@ -20,7 +23,7 @@ const ProductCard = ({ product }) => {
         <Link to={detailPath} className="block w-full h-full">
           {product.thumbnailUrl ? (
             <img
-              src={product.thumbnailUrl}
+              src={assetUrl(product.thumbnailUrl)}
               alt={product.productName}
               loading="lazy"
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"

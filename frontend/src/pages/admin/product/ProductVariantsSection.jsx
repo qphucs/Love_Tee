@@ -1,109 +1,90 @@
 import { useState } from 'react';
-import { Plus, Edit, EyeOff, Eye, Boxes, Loader2, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Plus, Trash2, RotateCcw, History, PackagePlus, Loader2, Info } from 'lucide-react';
 import { adminProductApi } from '../../../services/adminApi';
+import { inventoryApi } from '../../../services/storeApi';
 import formatCurrency from '../../../utils/formatCurrency';
 import StatusBadge from '../../../components/admin/StatusBadge';
-import { GENDER_LABELS, GENDER_OPTIONS, inputClass, toNumberOrNull } from './productFormOptions';
+import Modal from '../../../components/ui/Modal';
+import { MoneyInput } from '../../../components/ui/NumberInput';
+import useAttributeOptions from '../../../hooks/useAttributeOptions';
+import useProductStatusChange from '../../../hooks/useProductStatusChange';
+import useToast from '../../../hooks/useToast';
+import useConfirm from '../../../hooks/useConfirm';
+import { saveConfirmingLoss } from '../../../utils/belowCost';
+import useUnsavedChanges, { isDirty } from '../../../hooks/useUnsavedChanges';
+import { CHECK_FIELDS_MESSAGE } from '../../../services/apiClient';
+import colorSwatch from '../../../utils/colorSwatch';
+import useColorCatalog from '../../../hooks/useColorCatalog';
+import ProductImportModal from './ProductImportModal';
+import { genderSuffix, inputClass, marginOf } from './productFormOptions';
 
-const EMPTY_VARIANT = { sku: '', barcode: '', gender: 'unisex', size: '', color: '', priceOverride: '', weightG: '300', initialStock: '0' };
+// priceOverride is a number (null = empty)
+const EMPTY_VARIANT = { color: '', sizes: [], priceOverride: null };
+const sameText = (a, b) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase();
+const chipClass = (on) => `inline-flex items-center justify-center gap-2 min-w-12 h-10 px-3.5 rounded-lg border text-sm ${on ? 'border-primary-600 bg-primary-50 text-primary-700 font-semibold' : 'border-gray-200 bg-white text-gray-700 hover:border-primary-300'}`;
 
-const Modal = ({ title, onClose, children }) => (
-  <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-    <div className="absolute inset-0 bg-gray-900/50" onClick={onClose} />
-    <div role="dialog" aria-modal="true" className="relative bg-white rounded-2xl shadow-xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
-      <div className="flex items-center justify-between mb-5">
-        <h3 className="text-lg font-semibold text-gray-900">{title}</h3>
-        <button type="button" onClick={onClose} className="text-gray-400 hover:text-gray-600" aria-label="Đóng">
-          <X className="w-5 h-5" />
-        </button>
-      </div>
-      {children}
-    </div>
-  </div>
-);
+const RESERVED_HELP = 'Đang giữ cho các đơn online chờ xác nhận. Hàng chỉ bị trừ khi đơn được xác nhận.';
+const AVAILABLE_HELP = 'Có thể bán = Số lượng − Đang giữ: số khách còn đặt online được.';
+const stockClass = (stock) => (stock === 0 ? 'text-red-600' : stock <= 5 ? 'text-amber-600' : 'text-gray-900');
+const overrideOf = (variant) => (variant.priceOverride == null ? null : Number(variant.priceOverride));
 
-/** Variants (size / color / gender) of an existing product, with stock per store. */
-const ProductVariantsSection = ({ productId, priceBase, variants, stores, onChanged, onNotice }) => {
-  const [editing, setEditing] = useState(null); // { variantId?: number, form }
-  const [stockEditing, setStockEditing] = useState(null); // { variant, storeId, stockQuantity, shelfLocation }
+/**
+ * Variants of an existing product. The SKU is generated and never changes; size and colour are fixed after the creation.
+ * The sale price of a line is edited in the table (empty = the general price, old invoices keep theirs). Stock is read only:
+ * "Nhập kho" opens a stock receipt here, on the product page.
+ */
+const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
+  useColorCatalog(); // swatches use the colour codes of "Size & màu sắc"
+  const { productId, productCode, productName, priceBase, isActive: productActive } = product;
+  const variants = product.variants || [];
+  const [adding, setAdding] = useState(null); // { form, initial }
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
-  const [busyId, setBusyId] = useState(null);
+  const [importing, setImporting] = useState(false);
+  const [prices, setPrices] = useState({}); // variantId → price being typed
+  const toast = useToast();
+  const confirm = useConfirm();
+  const changeStatus = useProductStatusChange();
+  const attributes = useAttributeOptions(); // sizes and colours to choose from ("Size & màu sắc")
+  const { guardClose, release } = useUnsavedChanges(isDirty(adding?.form, adding?.initial));
+  const closeForm = guardClose(() => setAdding(null));
 
-  const openCreate = () => {
+  const openForm = () => {
     setFormError('');
-    setEditing({ form: { ...EMPTY_VARIANT } });
+    const form = { ...EMPTY_VARIANT };
+    setAdding({ form, initial: form });
   };
 
-  const openEdit = (variant) => {
+  /** Sizes of the list this colour does not have yet on this product (a discontinued variant still has it). */
+  const missingSizes = (color) => attributes.activeSizes.filter((size) => !variants.some((variant) => sameText(variant.size, size.name) && sameText(variant.color, color)));
+  const selectableColors = attributes.activeColors.filter((color) => missingSizes(color.name).length > 0);
+
+  const updateForm = (changes) => {
+    setAdding((previous) => ({ ...previous, form: { ...previous.form, ...changes } }));
     setFormError('');
-    setEditing({
-      variantId: variant.variantId,
-      form: {
-        sku: variant.sku || '',
-        barcode: variant.barcode || '',
-        gender: variant.gender,
-        size: variant.size,
-        color: variant.color,
-        priceOverride: variant.priceOverride ?? '',
-        weightG: String(variant.weightG ?? 300),
-      },
-    });
   };
 
-  const openStock = (variant) => {
-    const defaultStore = stores.find((store) => store.isWarehouse) || stores[0];
-    const current = variant.inventories?.find((row) => row.storeId === defaultStore?.storeId);
-    setFormError('');
-    setStockEditing({
-      variant,
-      storeId: defaultStore ? String(defaultStore.storeId) : '',
-      stockQuantity: String(current?.stockQuantity ?? 0),
-      shelfLocation: current?.shelfLocation || '',
-    });
-  };
+  const toggleSize = (size) => updateForm({ sizes: adding.form.sizes.includes(size)
+    ? adding.form.sizes.filter((item) => item !== size)
+    : [...adding.form.sizes, size] });
 
-  const changeStockStore = (storeId) => {
-    const current = stockEditing.variant.inventories?.find((row) => String(row.storeId) === storeId);
-    setStockEditing((previous) => ({
-      ...previous,
-      storeId,
-      stockQuantity: String(current?.stockQuantity ?? 0),
-      shelfLocation: current?.shelfLocation || '',
-    }));
-  };
-
-  const updateForm = (name, value) => setEditing((previous) => ({ ...previous, form: { ...previous.form, [name]: value } }));
-
-  const saveVariant = async (event) => {
-    event.preventDefault();
-    const { form, variantId } = editing;
-    if (!form.size.trim() || !form.color.trim()) {
-      setFormError('Vui lòng nhập size và màu.');
-      return;
-    }
-    const payload = {
-      sku: form.sku.trim() || null,
-      barcode: form.barcode.trim() || null,
-      gender: form.gender,
-      size: form.size.trim(),
-      color: form.color.trim(),
-      priceOverride: toNumberOrNull(form.priceOverride),
-      weightG: toNumberOrNull(form.weightG),
+  const saveVariants = async (thenImport) => {
+    const { form } = adding;
+    const invalid = (message) => {
+      setFormError(message);
+      toast.error(CHECK_FIELDS_MESSAGE);
     };
-    if (!variantId) payload.initialStock = toNumberOrNull(form.initialStock);
-
+    if (!form.color || form.sizes.length === 0) return invalid('Vui lòng chọn màu và ít nhất một size.');
+    if (form.priceOverride != null && form.priceOverride < 0) return invalid('Giá riêng không được âm.');
     setSaving(true);
-    setFormError('');
     try {
-      if (variantId) {
-        await adminProductApi.updateVariant(variantId, payload);
-      } else {
-        await adminProductApi.addVariant(productId, payload);
-      }
-      setEditing(null);
-      onNotice({ type: 'success', text: variantId ? 'Đã cập nhật biến thể.' : 'Đã thêm biến thể.' });
+      const saved = await adminProductApi.addVariants(productId, form);
+      release();
+      setAdding(null);
+      toast.success(`Đã thêm ${saved.length} biến thể${thenImport ? '' : ' (số lượng 0, hãy nhập kho để bán)'}`);
       await onChanged();
+      if (thenImport) setImporting(true);
     } catch (err) {
       setFormError(err.message);
     } finally {
@@ -111,61 +92,62 @@ const ProductVariantsSection = ({ productId, priceBase, variants, stores, onChan
     }
   };
 
-  const saveStock = async (event) => {
-    event.preventDefault();
-    const quantity = Number(stockEditing.stockQuantity);
-    if (!stockEditing.storeId) {
-      setFormError('Vui lòng chọn kho.');
+  /** Saved when the field is left: only when it changed, a price under the cost asks to confirm. */
+  const savePrice = async (variant) => {
+    const typed = prices[variant.variantId];
+    const clear = () => setPrices(({ [variant.variantId]: _done, ...rest }) => rest);
+    if (typed === undefined || typed === overrideOf(variant)) {
+      clear();
       return;
     }
-    if (!Number.isInteger(quantity) || quantity < 0) {
-      setFormError('Số lượng tồn phải là số nguyên không âm.');
-      return;
-    }
-    setSaving(true);
-    setFormError('');
     try {
-      await adminProductApi.updateInventory({
-        storeId: Number(stockEditing.storeId),
-        variantId: stockEditing.variant.variantId,
-        stockQuantity: quantity,
-        shelfLocation: stockEditing.shelfLocation.trim() || null,
-      });
-      setStockEditing(null);
-      onNotice({ type: 'success', text: `Đã cập nhật tồn kho ${stockEditing.variant.sku}.` });
-      await onChanged();
+      const saved = await saveConfirmingLoss((confirmBelowCost) => adminProductApi.updateVariant(variant.variantId,
+        { gender: variant.gender, size: variant.size, color: variant.color, priceOverride: typed, confirmBelowCost },
+        confirmBelowCost ? undefined : { silent: true }), confirm);
+      if (saved) {
+        toast.success(`Đã lưu giá ${saved.sku}. Giá mới không làm thay đổi hoá đơn cũ.`);
+        await onChanged();
+      }
     } catch (err) {
-      setFormError(err.message);
+      toast.error(err.message);
     } finally {
-      setSaving(false);
+      clear();
     }
+  };
+
+  const saveImport = async ({ declaredQuantity, supplierName, note, lines }) => {
+    const created = await inventoryApi.createDocument({
+      type: 'import', declaredQuantity, supplierName, note,
+      lines: lines.map(({ key, quantity, unitCost }) => ({ variantId: key, quantity, unitCost })),
+    });
+    setImporting(false);
+    toast.success(`Đã lập phiếu ${created.document.documentCode}`);
+    await onChanged();
   };
 
   const toggleStatus = async (variant) => {
-    setBusyId(variant.variantId);
-    try {
-      await adminProductApi.updateVariantStatus(variant.variantId, !variant.isActive);
-      onNotice({ type: 'success', text: `${variant.isActive ? 'Đã ngừng bán' : 'Đã mở bán'} biến thể ${variant.sku}.` });
-      await onChanged();
-    } catch (err) {
-      onNotice({ type: 'error', text: err.message });
-    } finally {
-      setBusyId(null);
-    }
+    const changed = await changeStatus({ kind: 'variant', id: variant.variantId, code: variant.sku,
+      name: `${variant.size} / ${variant.color}${genderSuffix(variant.gender)}`, isActive: variant.isActive });
+    if (changed) await onChanged();
   };
+
+  const canImport = productActive && variants.some((variant) => variant.isActive);
 
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-      <div className="flex items-center justify-between mb-5">
-        <div>
-          <h3 className="text-lg font-semibold text-gray-900">Biến thể & tồn kho</h3>
-          <p className="text-xs text-gray-500">Ngừng bán thay vì xóa; tồn kho 0 nghĩa là hết hàng.</p>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <div className="flex-1 min-w-[16rem]">
+          <h3 className="text-lg font-semibold text-gray-900">Biến thể & số lượng</h3>
+          <p className="text-xs text-gray-500">ID biến thể = SKU tự sinh, không sửa được. Giá bán sửa trực tiếp ở từng dòng; để trống = theo giá chung.</p>
         </div>
-        <button
-          type="button"
-          onClick={openCreate}
-          className="px-3 py-2 rounded-xl bg-primary-600 text-white text-sm font-medium flex items-center gap-1 hover:bg-primary-700"
-        >
+        <button type="button" onClick={() => setImporting(true)} disabled={!canImport}
+          title={canImport ? 'Lập phiếu nhập hàng' : 'Sản phẩm chưa có biến thể đang bán'}
+          className="px-3 py-2 rounded-xl border border-primary-600 text-primary-600 text-sm font-medium flex items-center gap-1 hover:bg-primary-50 disabled:opacity-40">
+          <PackagePlus className="w-4 h-4" /> Nhập kho
+        </button>
+        <button type="button" onClick={openForm} disabled={!productActive}
+          title={productActive ? 'Thêm biến thể' : 'Sản phẩm đang ngừng kinh doanh'}
+          className="px-3 py-2 rounded-xl bg-primary-600 text-white text-sm font-medium flex items-center gap-1 hover:bg-primary-700 disabled:opacity-40">
           <Plus className="w-4 h-4" /> Thêm biến thể
         </button>
       </div>
@@ -176,184 +158,154 @@ const ProductVariantsSection = ({ productId, priceBase, variants, stores, onChan
         </p>
       ) : (
         <div className="overflow-x-auto border border-gray-100 rounded-xl">
-          <table className="w-full text-sm text-left whitespace-nowrap">
-            <thead className="bg-gray-50 text-gray-500">
+          <table className="w-full text-sm text-left">
+            <thead className="bg-gray-50 text-gray-500 whitespace-nowrap">
               <tr>
-                <th className="px-4 py-3 font-medium">SKU</th>
-                <th className="px-4 py-3 font-medium">Size / Màu</th>
-                <th className="px-4 py-3 font-medium">Giới tính</th>
-                <th className="px-4 py-3 font-medium">Giá bán</th>
-                <th className="px-4 py-3 font-medium">Tồn</th>
-                <th className="px-4 py-3 font-medium">Trạng thái</th>
-                <th className="px-4 py-3" />
+                <th className="px-3 py-3 font-medium">ID</th>
+                <th className="px-3 py-3 font-medium">Size / Màu</th>
+                <th className="px-3 py-3 font-medium" title="Giá vốn = bình quân các lần nhập hàng">Giá vốn</th>
+                <th className="px-3 py-3 font-medium">Giá bán</th>
+                <th className="px-3 py-3 font-medium">Lãi</th>
+                <th className="px-3 py-3 font-medium text-right">Số lượng</th>
+                <th className="px-3 py-3 font-medium text-right" title={RESERVED_HELP}>
+                  <span className="inline-flex items-center gap-1 cursor-help">Đang giữ <Info className="w-3.5 h-3.5" aria-hidden="true" /></span>
+                </th>
+                <th className="px-3 py-3 font-medium text-right" title={AVAILABLE_HELP}>
+                  <span className="inline-flex items-center gap-1 cursor-help">Có thể bán <Info className="w-3.5 h-3.5" aria-hidden="true" /></span>
+                </th>
+                <th className="px-3 py-3 font-medium">Trạng thái</th>
+                <th className="px-3 py-3" />
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {variants.map((variant) => (
-                <tr key={variant.variantId} className={variant.isActive ? '' : 'bg-gray-50/60'}>
-                  <td className="px-4 py-3 font-mono text-xs text-gray-700">{variant.sku}</td>
-                  <td className="px-4 py-3">{variant.size} / {variant.color}</td>
-                  <td className="px-4 py-3">{GENDER_LABELS[variant.gender] || variant.gender}</td>
-                  <td className="px-4 py-3">
-                    {formatCurrency(variant.price)}
-                    {variant.priceOverride == null && <span className="text-xs text-gray-400"> (giá gốc)</span>}
-                  </td>
-                  <td className={`px-4 py-3 font-medium ${variant.stockQuantity > 0 ? 'text-gray-900' : 'text-red-600'}`}>
-                    {variant.stockQuantity}
-                  </td>
-                  <td className="px-4 py-3">
-                    <StatusBadge active={variant.isActive} inactiveText="Ngừng bán" />
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex justify-end gap-1 text-gray-400">
-                      <button type="button" onClick={() => openStock(variant)} className="p-1 hover:text-primary-600" title="Cập nhật tồn kho" aria-label={`Tồn kho ${variant.sku}`}>
-                        <Boxes className="w-4 h-4" />
-                      </button>
-                      <button type="button" onClick={() => openEdit(variant)} className="p-1 hover:text-primary-600" title="Sửa biến thể" aria-label={`Sửa ${variant.sku}`}>
-                        <Edit className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busyId === variant.variantId}
-                        onClick={() => toggleStatus(variant)}
-                        className={`p-1 ${variant.isActive ? 'hover:text-red-600' : 'hover:text-green-600'}`}
-                        title={variant.isActive ? 'Ngừng bán' : 'Mở bán lại'}
-                        aria-label={variant.isActive ? `Ngừng bán ${variant.sku}` : `Mở bán ${variant.sku}`}
-                      >
-                        {busyId === variant.variantId ? <Loader2 className="w-4 h-4 animate-spin" />
-                          : variant.isActive ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+              {variants.map((variant) => {
+                const typing = prices[variant.variantId] !== undefined;
+                const override = typing ? prices[variant.variantId] : overrideOf(variant);
+                const price = override ?? priceBase;
+                const margin = variant.costPrice == null ? null : marginOf(price, variant.costPrice);
+                return (
+                  <tr key={variant.variantId} className={variant.isActive ? '' : 'bg-gray-50/60'}>
+                    <td className="px-3 py-3 font-mono text-xs text-gray-700 whitespace-nowrap">{variant.sku}</td>
+                    <td className="px-3 py-3 whitespace-nowrap">
+                      <span className="inline-flex items-center gap-2">
+                        <span className="w-3.5 h-3.5 rounded-full border border-gray-300 keep-round" style={{ backgroundColor: colorSwatch(variant.color) }} aria-hidden="true" />
+                        {variant.size} / {variant.color}{genderSuffix(variant.gender)}
+                      </span>
+                    </td>
+                    <td className="px-3 py-3 whitespace-nowrap">
+                      {variant.costPrice == null
+                        ? <span className="text-xs text-gray-400">Chưa nhập kho</span>
+                        : <span className="text-gray-700">{formatCurrency(variant.costPrice)}</span>}
+                    </td>
+                    <td className="px-3 py-2">
+                      <MoneyInput value={override} min={0} disabled={!variant.isActive} label={`Giá bán ${variant.sku}`} aria-label={`Giá bán ${variant.sku}`}
+                        placeholder={new Intl.NumberFormat('vi-VN').format(Number(priceBase))} arrows={false}
+                        onValueChange={(value) => setPrices((current) => ({ ...current, [variant.variantId]: value }))}
+                        onBlur={() => savePrice(variant)} onEnter={(event) => event.target.blur()}
+                        className="w-32 px-2 py-1.5 border border-gray-200 rounded-lg font-semibold" />
+                      <span className="block mt-0.5 text-[11px] text-gray-500">{override == null ? 'Theo giá chung' : 'Giá riêng'}</span>
+                    </td>
+                    <td className={`px-3 py-3 whitespace-nowrap text-xs font-semibold ${margin == null ? 'text-gray-400' : margin.loss ? 'text-red-600' : 'text-green-600'}`}>
+                      {margin == null ? '—' : margin.text}
+                    </td>
+                    <td className={`px-3 py-3 text-right font-semibold ${stockClass(variant.stockQuantity)}`}>{variant.stockQuantity}</td>
+                    <td className="px-3 py-3 text-right text-gray-600">{variant.reservedQuantity > 0 ? variant.reservedQuantity : '—'}</td>
+                    <td className="px-3 py-3 text-right font-semibold text-gray-900">{variant.availableQuantity ?? variant.stockQuantity}</td>
+                    <td className="px-3 py-3"><StatusBadge active={variant.isActive} activeText="Đang bán" inactiveText="Ngừng KD" /></td>
+                    <td className="px-3 py-3">
+                      <div className="flex justify-end gap-1 text-gray-400">
+                        <button type="button" onClick={() => onShowHistory(variant.variantId)} className="p-1.5 hover:text-primary-600" title="Lịch sử xuất nhập" aria-label={`Lịch sử xuất nhập ${variant.sku}`}>
+                          <History className="w-4 h-4" />
+                        </button>
+                        {variant.isActive ? (
+                          <button type="button" onClick={() => toggleStatus(variant)}
+                            className="p-1.5 hover:text-red-600" title="Ngừng kinh doanh biến thể" aria-label={`Ngừng kinh doanh ${variant.sku}`}>
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        ) : (
+                          <button type="button" disabled={!productActive}
+                            onClick={() => toggleStatus(variant)}
+                            className="p-1.5 hover:text-green-600 disabled:opacity-30" title={productActive ? 'Mở bán lại' : 'Sản phẩm đang ngừng kinh doanh'} aria-label={`Mở bán lại ${variant.sku}`}>
+                            <RotateCcw className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       )}
 
-      {editing && (
-        <Modal title={editing.variantId ? 'Sửa biến thể' : 'Thêm biến thể'} onClose={() => !saving && setEditing(null)}>
-          <form onSubmit={saveVariant} className="space-y-4">
-            {formError && <p className="text-sm text-red-600 bg-red-50 rounded-lg p-2">{formError}</p>}
-            <div className="grid grid-cols-2 gap-4">
-              <label className="block text-sm">
-                <span className="text-gray-700 font-medium">Size *</span>
-                <input value={editing.form.size} onChange={(e) => updateForm('size', e.target.value)} className={`${inputClass} mt-1`} placeholder="M" />
-              </label>
-              <label className="block text-sm">
-                <span className="text-gray-700 font-medium">Màu *</span>
-                <input value={editing.form.color} onChange={(e) => updateForm('color', e.target.value)} className={`${inputClass} mt-1`} placeholder="Trắng" />
-              </label>
-              <label className="block text-sm">
-                <span className="text-gray-700 font-medium">Giới tính *</span>
-                <select value={editing.form.gender} onChange={(e) => updateForm('gender', e.target.value)} className={`${inputClass} mt-1`}>
-                  {GENDER_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                </select>
-              </label>
-              <label className="block text-sm">
-                <span className="text-gray-700 font-medium">Khối lượng (g)</span>
-                <input type="number" min="1" value={editing.form.weightG} onChange={(e) => updateForm('weightG', e.target.value)} className={`${inputClass} mt-1`} />
-              </label>
-              <label className="block text-sm">
-                <span className="text-gray-700 font-medium">SKU</span>
-                <input value={editing.form.sku} onChange={(e) => updateForm('sku', e.target.value)} className={`${inputClass} mt-1`} placeholder="Để trống để tự tạo" />
-              </label>
-              <label className="block text-sm">
-                <span className="text-gray-700 font-medium">Mã vạch</span>
-                <input value={editing.form.barcode} onChange={(e) => updateForm('barcode', e.target.value)} className={`${inputClass} mt-1`} />
-              </label>
-              <label className="block text-sm col-span-2">
-                <span className="text-gray-700 font-medium">Giá riêng (₫)</span>
-                <input
-                  type="number"
-                  min="0"
-                  value={editing.form.priceOverride}
-                  onChange={(e) => updateForm('priceOverride', e.target.value)}
-                  className={`${inputClass} mt-1`}
-                  placeholder={`Để trống = giá gốc ${formatCurrency(priceBase)}`}
-                />
-              </label>
-              {!editing.variantId && (
-                <label className="block text-sm col-span-2">
-                  <span className="text-gray-700 font-medium">Tồn kho ban đầu (kho tổng)</span>
-                  <input type="number" min="0" value={editing.form.initialStock} onChange={(e) => updateForm('initialStock', e.target.value)} className={`${inputClass} mt-1`} />
-                </label>
-              )}
-            </div>
-            <div className="flex justify-end gap-3 pt-2">
-              <button type="button" onClick={() => setEditing(null)} disabled={saving} className="px-4 py-2 rounded-xl border border-gray-200 text-sm text-gray-600">
-                Hủy
-              </button>
-              <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-medium flex items-center gap-2 disabled:opacity-60">
-                {saving && <Loader2 className="w-4 h-4 animate-spin" />} Lưu biến thể
-              </button>
-            </div>
-          </form>
-        </Modal>
+      {importing && (
+        <ProductImportModal productName={productName} productCode={productCode} priceBase={priceBase} onClose={() => setImporting(false)} onSave={saveImport}
+          rows={variants.filter((variant) => variant.isActive).map((variant) => ({
+            key: variant.variantId, sku: variant.sku, label: `${variant.size} / ${variant.color}${genderSuffix(variant.gender)}`, stock: variant.stockQuantity,
+          }))} />
       )}
 
-      {stockEditing && (
-        <Modal title={`Tồn kho ${stockEditing.variant.sku}`} onClose={() => !saving && setStockEditing(null)}>
-          <form onSubmit={saveStock} className="space-y-4">
-            {formError && <p className="text-sm text-red-600 bg-red-50 rounded-lg p-2">{formError}</p>}
-            {stockEditing.variant.inventories?.length > 0 && (
-              <ul className="text-sm text-gray-600 bg-gray-50 rounded-xl p-3 space-y-1">
-                {stockEditing.variant.inventories.map((row) => (
-                  <li key={row.inventoryId} className="flex justify-between">
-                    <span>{row.storeName || `Kho #${row.storeId}`}</span>
-                    <span className="font-medium">{row.stockQuantity}</span>
-                  </li>
+      <Modal open={Boolean(adding)} size="md" onClose={closeForm} closeDisabled={saving} title="Thêm biến thể"
+        footer={(
+          <>
+            <button type="button" onClick={closeForm} disabled={saving} className="px-4 py-2 rounded-xl border border-gray-200 text-sm text-gray-600">Hủy</button>
+            <button type="button" onClick={() => saveVariants(false)} disabled={saving} className="px-4 py-2 rounded-xl border border-primary-600 text-primary-600 text-sm font-medium flex items-center gap-2 disabled:opacity-60">
+              {saving && <Loader2 className="w-4 h-4 animate-spin" />} Lưu biến thể
+            </button>
+            <button type="button" onClick={() => saveVariants(true)} disabled={saving} className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-medium flex items-center gap-2 disabled:opacity-60">
+              Lưu & nhập kho
+            </button>
+          </>
+        )}>
+        {adding && (
+          <div className="space-y-4 text-sm">
+            {formError && <p className="text-red-600 bg-red-50 rounded-lg p-2">{formError}</p>}
+            <p className="rounded-lg bg-gray-50 px-3 py-2.5 text-gray-600">
+              Chỉ hiện size và màu <strong>chưa có</strong>.{variants.length > 0 && <> Đã có: {variants.map((variant) => `${variant.size}/${variant.color}`).join(', ')}.</>}
+            </p>
+            <div>
+              <p className="font-semibold text-gray-800 mb-2">1. Chọn màu <span className="text-primary-600">*</span></p>
+              {selectableColors.length === 0 && !attributes.loading && <p className="text-amber-700">Sản phẩm đã có đủ mọi tổ hợp size và màu đang dùng.</p>}
+              <div className="flex flex-wrap gap-2">
+                {selectableColors.map((color) => (
+                  <button key={color.colorId} type="button" aria-pressed={sameText(adding.form.color, color.name)}
+                    onClick={() => updateForm({ color: color.name, sizes: [] })}
+                    className={chipClass(sameText(adding.form.color, color.name))}>
+                    <span className="w-3.5 h-3.5 rounded-full border border-gray-300 keep-round" style={{ backgroundColor: color.hexCode }} aria-hidden="true" />
+                    {color.name}
+                  </button>
                 ))}
-              </ul>
-            )}
-            {stores.length === 0 ? (
-              <p className="text-sm text-red-600">Chưa có cửa hàng/kho đang hoạt động.</p>
-            ) : (
-              <>
-                <label className="block text-sm">
-                  <span className="text-gray-700 font-medium">Cửa hàng / kho</span>
-                  <select value={stockEditing.storeId} onChange={(e) => changeStockStore(e.target.value)} className={`${inputClass} mt-1`}>
-                    {stores.map((store) => (
-                      <option key={store.storeId} value={store.storeId}>
-                        {store.storeName}{store.isWarehouse ? ' (kho)' : ''}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <div className="grid grid-cols-2 gap-4">
-                  <label className="block text-sm">
-                    <span className="text-gray-700 font-medium">Số lượng tồn</span>
-                    <input
-                      type="number"
-                      min="0"
-                      value={stockEditing.stockQuantity}
-                      onChange={(e) => setStockEditing((previous) => ({ ...previous, stockQuantity: e.target.value }))}
-                      className={`${inputClass} mt-1`}
-                    />
-                  </label>
-                  <label className="block text-sm">
-                    <span className="text-gray-700 font-medium">Vị trí kệ</span>
-                    <input
-                      value={stockEditing.shelfLocation}
-                      onChange={(e) => setStockEditing((previous) => ({ ...previous, shelfLocation: e.target.value }))}
-                      className={`${inputClass} mt-1`}
-                    />
-                  </label>
-                </div>
-              </>
-            )}
-            <div className="flex justify-end gap-3 pt-2">
-              <button type="button" onClick={() => setStockEditing(null)} disabled={saving} className="px-4 py-2 rounded-xl border border-gray-200 text-sm text-gray-600">
-                Hủy
-              </button>
-              <button type="submit" disabled={saving || stores.length === 0} className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-medium flex items-center gap-2 disabled:opacity-60">
-                {saving && <Loader2 className="w-4 h-4 animate-spin" />} Lưu tồn kho
-              </button>
+              </div>
             </div>
-          </form>
-        </Modal>
-      )}
+            {adding.form.color && (
+              <div>
+                <p className="font-semibold text-gray-800 mb-2">2. Chọn size còn thiếu của màu {adding.form.color} <span className="text-primary-600">*</span></p>
+                <div className="flex flex-wrap gap-2">
+                  {missingSizes(adding.form.color).map((size) => (
+                    <button key={size.sizeId} type="button" aria-pressed={adding.form.sizes.includes(size.name)} onClick={() => toggleSize(size.name)}
+                      className={chipClass(adding.form.sizes.includes(size.name))}>{size.name}</button>
+                  ))}
+                </div>
+                <p className="mt-2 text-xs text-gray-500">Chọn được nhiều size. Sẽ tạo: <strong className="text-gray-900">{adding.form.sizes.length ? adding.form.sizes.map((size) => `${size}/${adding.form.color}`).join(', ') : 'chưa chọn size'}</strong></p>
+              </div>
+            )}
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
+              Chưa có size hoặc màu cần dùng?
+              <Link to="/admin/product-attributes" target="_blank" rel="noopener" className="font-medium text-primary-600 hover:underline">Thêm trong "Size & màu sắc"</Link>
+              <button type="button" onClick={attributes.reload} disabled={attributes.loading}
+                className="font-medium text-gray-600 hover:text-primary-600 disabled:opacity-50">Tải lại danh sách</button>
+            </p>
+            <label className="block">
+              <span className="text-gray-700 font-medium">Giá bán riêng (₫)</span>
+              <MoneyInput value={adding.form.priceOverride} onValueChange={(value) => updateForm({ priceOverride: value })} min={0}
+                label="Giá riêng" className={`${inputClass} mt-1`} placeholder={`Để trống = giá chung ${formatCurrency(priceBase)}`} />
+              <span className="text-xs text-gray-500">Giá gốc nhập khi nhập kho. Đổi giá không ảnh hưởng hoá đơn cũ.</span>
+            </label>
+            <p className="text-xs text-gray-500">ID (SKU) tự sinh: {productCode}-{'{MÀU}'}-{'{SIZE}'}. Biến thể mới có số lượng 0.</p>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };

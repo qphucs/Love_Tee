@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>LoveTee / CouplesClothing — Sơ Đồ Cơ Sở Dữ Liệu ERD Tương Tác (34 Bảng)</title>
+  <title>LoveTee / CouplesClothing — Sơ Đồ Cơ Sở Dữ Liệu ERD Tương Tác (42 Bảng)</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <style>
     :root {
@@ -31,6 +31,7 @@
       --cluster-promo: #f59e0b;
       --cluster-sales: #06b6d4;
       --cluster-after_sales: #ef4444;
+      --cluster-wallet: #e11d48;
 
       --line-stroke: rgba(56, 189, 248, 0.45);
       --line-active: #00f0ff;
@@ -111,6 +112,7 @@
     .cluster-promo { background: var(--cluster-promo); }
     .cluster-sales { background: var(--cluster-sales); }
     .cluster-after_sales { background: var(--cluster-after_sales); }
+    .cluster-wallet { background: var(--cluster-wallet); }
 
     .table-columns { max-height: none; overflow: visible; font-size: 11px; font-family: monospace; padding: 2px 0; }
     .table-column-row { display: grid; grid-template-columns: 28px 1fr 95px; align-items: center; padding: 4px 8px; border-bottom: 1px solid var(--border-color); gap: 6px; width: 100%; }
@@ -194,11 +196,12 @@
     <div class="pill-item active" onclick="setCluster('ALL', event)"><span>Tất Cả (30)</span></div>
     <div class="pill-item" onclick="setCluster('USERS', event)"><span class="pill-dot" style="background: var(--cluster-users);"></span><span>Khách Hàng & Users (4)</span></div>
     <div class="pill-item" onclick="setCluster('STAFF', event)"><span class="pill-dot" style="background: var(--cluster-staff);"></span><span>Nhân Viên & Cửa Hàng (3)</span></div>
-    <div class="pill-item" onclick="setCluster('CATALOG', event)"><span class="pill-dot" style="background: var(--cluster-catalog);"></span><span>Sản Phẩm & Danh Mục (7)</span></div>
+    <div class="pill-item" onclick="setCluster('CATALOG', event)"><span class="pill-dot" style="background: var(--cluster-catalog);"></span><span>Sản Phẩm & Danh Mục (9)</span></div>
     <div class="pill-item" onclick="setCluster('CUSTOM', event)"><span class="pill-dot" style="background: var(--cluster-custom);"></span><span>Giỏ Hàng & Yêu Cầu In (3)</span></div>
     <div class="pill-item" onclick="setCluster('PROMO', event)"><span class="pill-dot" style="background: var(--cluster-promo);"></span><span>Khuyến Mãi & Cột Mốc (4)</span></div>
     <div class="pill-item" onclick="setCluster('SALES', event)"><span class="pill-dot" style="background: var(--cluster-sales);"></span><span>Hóa Đơn & Thanh Toán (6)</span></div>
     <div class="pill-item" onclick="setCluster('AFTER_SALES', event)"><span class="pill-dot" style="background: var(--cluster-after_sales);"></span><span>Đổi Trả & Đánh Giá (3)</span></div>
+    <div class="pill-item" onclick="setCluster('WALLET', event)"><span class="pill-dot" style="background: var(--cluster-wallet);"></span><span>Ví LoveTee (5)</span></div>
   </nav>
 
   <!-- VIEWPORT -->
@@ -301,9 +304,10 @@
             { "name": "status", "type": "VARCHAR(20)", "notNull": true, "default": "'active'" },
             { "name": "created_at", "type": "DATETIME2", "notNull": true },
             { "name": "updated_at", "type": "DATETIME2", "notNull": true },
-            { "name": "deleted_at", "type": "DATETIME2" }
+            { "name": "deleted_at", "type": "DATETIME2" },
+            { "name": "password_changed_at", "type": "DATETIME2(0)" }
           ],
-          "uiLocation": "Hệ thống xác thực Đăng nhập / Đăng ký"
+          "uiLocation": "Hệ thống xác thực Đăng nhập / Đăng ký; đổi mật khẩu ở Tài khoản của tôi (token cũ hết hiệu lực)"
         },
         {
           "name": "customer_profiles",
@@ -323,9 +327,12 @@
             { "name": "status", "type": "VARCHAR(20)", "notNull": true, "default": "'active'" },
             { "name": "created_at", "type": "DATETIME2", "notNull": true },
             { "name": "updated_at", "type": "DATETIME2", "notNull": true },
-            { "name": "deleted_at", "type": "DATETIME2" }
+            { "name": "deleted_at", "type": "DATETIME2" },
+            { "name": "avatar_url", "type": "VARCHAR(500)" },
+            { "name": "love_id", "type": "VARCHAR(12)", "uq": true },
+            { "name": "wallet_balance", "type": "DECIMAL(15,2)", "notNull": true, "default": "0" }
           ],
-          "uiLocation": "Hồ sơ cá nhân khách hàng (My Profile)"
+          "uiLocation": "Tài khoản của tôi > Hồ sơ (email, SĐT che bớt; ảnh đại diện; ID LoveTee để mời ghép đôi)"
         },
         {
           "name": "customer_addresses",
@@ -337,14 +344,35 @@
             { "name": "customer_id", "type": "INT", "fk": "customer_profiles.customer_id", "notNull": true },
             { "name": "recipient_name", "type": "NVARCHAR(100)", "notNull": true },
             { "name": "phone", "type": "VARCHAR(20)", "notNull": true },
-            { "name": "province_id", "type": "INT", "notNull": true },
-            { "name": "district_id", "type": "INT", "notNull": true },
-            { "name": "ward_code", "type": "VARCHAR(20)", "notNull": true },
+            { "name": "province_id", "type": "INT" },
+            { "name": "district_id", "type": "INT" },
+            { "name": "ward_code", "type": "VARCHAR(20)" },
             { "name": "street_address", "type": "NVARCHAR(MAX)", "notNull": true },
             { "name": "is_default", "type": "BIT", "notNull": true, "default": "0" },
-            { "name": "created_at", "type": "DATETIME2", "notNull": true }
+            { "name": "created_at", "type": "DATETIME2", "notNull": true },
+            { "name": "province_code", "type": "VARCHAR(10)" },
+            { "name": "province_name", "type": "NVARCHAR(100)" },
+            { "name": "ward_name", "type": "NVARCHAR(100)" },
+            { "name": "label", "type": "VARCHAR(10)", "notNull": true, "default": "'home'" },
+            { "name": "label_name", "type": "NVARCHAR(30)" },
+            { "name": "is_active", "type": "BIT", "notNull": true, "default": "1" },
+            { "name": "updated_at", "type": "DATETIME2", "notNull": true }
           ],
-          "uiLocation": "Quản lý sổ địa chỉ giao hàng ở luồng Thanh toán (Checkout)"
+          "uiLocation": "Tài khoản của tôi > Sổ địa chỉ (tối đa 20, đúng 1 mặc định, xoá mềm); chọn địa chỉ ở trang Thanh toán"
+        },
+        {
+          "name": "love_id_changes",
+          "cluster": "USERS",
+          "x": 100, "y": 1550,
+          "desc": "Lịch sử đổi ID LoveTee của khách.<br><br><b>Luồng hoạt động:</b> Khách đổi ID ở Tài khoản của tôi > Hồ sơ (nhập lại mật khẩu, tối đa 3 lần/ngày). ID cũ hết hiệu lực ngay; lời mời ghép đôi đã gửi vẫn giữ vì gắn theo customer_id.",
+          "columns": [
+            { "name": "change_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "customer_id", "type": "INT", "fk": "customer_profiles.customer_id", "notNull": true },
+            { "name": "old_love_id", "type": "VARCHAR(12)" },
+            { "name": "new_love_id", "type": "VARCHAR(12)", "notNull": true },
+            { "name": "changed_at", "type": "DATETIME2(0)", "notNull": true }
+          ],
+          "uiLocation": "Tài khoản của tôi > Hồ sơ > ID LoveTee > Đổi ID"
         },
         {
           "name": "couples",
@@ -391,30 +419,34 @@
 
         // ---------------- STAFF CLUSTER ----------------
         {
-          "name": "stores",
+          "name": "store_settings",
           "cluster": "STAFF",
           "x": 550, "y": 100,
-          "desc": "Danh sách cửa hàng vật lý và kho hàng của LoveTee.<br><br><b>Luồng hoạt động:</b> Định nghĩa chi nhánh hoạt động. Nhân viên được phân bổ về đây để bán hàng (qua POS) và số lượng tồn kho (`store_inventories`) sẽ được ghim vào từng Store cụ thể.",
+          "desc": "Thông tin của cửa hàng duy nhất (bán online và tại quầy dùng chung một kho). Đúng một dòng, store_settings_id = 1.<br><br><b>Luồng hoạt động:</b> Admin sửa ở Cài đặt > Thông tin cửa hàng; tên, địa chỉ, SĐT và lời cảm ơn được in trên hoá đơn, hiện ở chân trang và trên app POS (GET /api/v1/store-info).",
           "columns": [
-            { "name": "store_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "store_settings_id", "type": "INT", "pk": true, "notNull": true, "default": "1" },
             { "name": "store_name", "type": "NVARCHAR(100)", "notNull": true },
-            { "name": "store_code", "type": "VARCHAR(20)", "uq": true, "notNull": true },
             { "name": "phone", "type": "VARCHAR(20)" },
-            { "name": "address", "type": "NVARCHAR(MAX)", "notNull": true },
-            { "name": "is_warehouse", "type": "BIT", "notNull": true, "default": "0" },
-            { "name": "is_active", "type": "BIT", "notNull": true, "default": "1" }
+            { "name": "email", "type": "VARCHAR(255)" },
+            { "name": "address", "type": "NVARCHAR(500)" },
+            { "name": "receipt_footer", "type": "NVARCHAR(255)" },
+            { "name": "updated_at", "type": "DATETIME2", "notNull": true },
+            { "name": "updated_by_account_id", "type": "INT", "fk": "accounts.account_id" },
+            { "name": "bank_code", "type": "VARCHAR(20)" },
+            { "name": "bank_name", "type": "NVARCHAR(100)" },
+            { "name": "bank_account_number", "type": "VARCHAR(19)" },
+            { "name": "bank_account_holder", "type": "VARCHAR(100)" }
           ],
-          "uiLocation": "Admin: Quản lý chi nhánh cửa hàng"
+          "uiLocation": "Admin: Cài đặt > Thông tin cửa hàng (kèm Tài khoản nhận tiền nạp ví, liên kết SePay)"
         },
         {
           "name": "staff_profiles",
           "cluster": "STAFF",
           "x": 1000, "y": 100,
-          "desc": "Hồ sơ nhân viên, có quan hệ 1-1 bắt buộc với accounts. Có thể gán vào một cửa hàng cụ thể (store_id).<br><br><b>Luồng hoạt động:</b> Khi nhân viên thao tác (duyệt đơn, in áo, mở ca bán hàng), `staff_id` này sẽ được gắn vào Log lịch sử để dễ dàng truy vết trách nhiệm.",
+          "desc": "Hồ sơ nhân viên, có quan hệ 1-1 bắt buộc với accounts. Mọi nhân viên làm ở cửa hàng duy nhất; admin cũng có hồ sơ nhân viên để mở ca và bán tại quầy.<br><br><b>Luồng hoạt động:</b> Khi nhân viên thao tác (duyệt đơn, in áo, mở ca bán hàng), `staff_id` này sẽ được gắn vào Log lịch sử để dễ dàng truy vết trách nhiệm.",
           "columns": [
             { "name": "staff_id", "type": "INT", "pk": true, "notNull": true },
             { "name": "account_id", "type": "INT", "fk": "accounts.account_id", "uq": true, "notNull": true },
-            { "name": "store_id", "type": "INT", "fk": "stores.store_id" },
             { "name": "staff_code", "type": "VARCHAR(50)", "uq": true, "notNull": true },
             { "name": "full_name", "type": "NVARCHAR(100)", "notNull": true },
             { "name": "phone", "type": "VARCHAR(20)", "uq": true },
@@ -428,10 +460,9 @@
           "name": "pos_shifts",
           "cluster": "STAFF",
           "x": 1000, "y": 450,
-          "desc": "Ca làm việc tại cửa hàng POS. Ghi nhận tiền đầu ca, kết ca để đối soát doanh thu thực tế.<br><br><b>Luồng hoạt động:</b> Đầu ca, NV thu ngân đăng nhập và nhập số tiền mặt có sẵn trong két (initial_cash). Trong ca, mọi hóa đơn Offline bán ra sẽ gắn liền với `shift_id` này. Cuối ca, hệ thống tính toán (expected_cash) để đối chiếu với tiền đếm tay thực tế (actual_cash).",
+          "desc": "Ca làm việc tại quầy POS (mỗi nhân viên tối đa một ca đang mở; nhiều quầy mở ca cùng lúc). Ghi nhận tiền đầu ca, kết ca để đối soát doanh thu thực tế.<br><br><b>Luồng hoạt động:</b> Đầu ca, NV thu ngân đăng nhập và nhập số tiền mặt có sẵn trong két (initial_cash). Trong ca, mọi hóa đơn Offline bán ra sẽ gắn liền với `shift_id` này. Cuối ca, hệ thống tính toán (expected_cash) để đối chiếu với tiền đếm tay thực tế (actual_cash).",
           "columns": [
             { "name": "shift_id", "type": "INT", "pk": true, "notNull": true },
-            { "name": "store_id", "type": "INT", "fk": "stores.store_id", "notNull": true },
             { "name": "staff_id", "type": "INT", "fk": "staff_profiles.staff_id", "notNull": true },
             { "name": "opened_at", "type": "DATETIME2", "notNull": true },
             { "name": "closed_at", "type": "DATETIME2" },
@@ -454,9 +485,13 @@
             { "name": "category_name", "type": "NVARCHAR(100)", "notNull": true },
             { "name": "slug", "type": "VARCHAR(100)", "uq": true, "notNull": true },
             { "name": "parent_id", "type": "INT", "fk": "categories.category_id" },
-            { "name": "is_active", "type": "BIT", "notNull": true, "default": "1" }
+            { "name": "is_active", "type": "BIT", "notNull": true, "default": "1" },
+            { "name": "category_code", "type": "VARCHAR(6) — tính toán DM0001", "uq": true },
+            { "name": "image_url", "type": "VARCHAR(500)" },
+            { "name": "created_at", "type": "DATETIME2", "notNull": true },
+            { "name": "updated_at", "type": "DATETIME2", "notNull": true }
           ],
-          "uiLocation": "Thanh điều hướng phân loại sản phẩm"
+          "uiLocation": "Thanh điều hướng phân loại sản phẩm, trang chủ (ảnh danh mục)"
         },
         {
           "name": "products",
@@ -465,6 +500,7 @@
           "desc": "Bảng sản phẩm gốc. Xác định giá cơ sở và cờ cho phép custom (in ấn theo yêu cầu).<br><br><b>Luồng hoạt động:</b> Đây là vỏ bọc giới thiệu chung về mẫu áo. Nếu trường `allow_customization` = 1, sản phẩm sẽ hiện thêm nút 'Tự Thiết Kế / In Chữ' để điều hướng khách hàng sang bảng `custom_requests`.",
           "columns": [
             { "name": "product_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "product_code", "type": "VARCHAR(8) — tính toán SP000001", "uq": true },
             { "name": "category_id", "type": "INT", "fk": "categories.category_id", "notNull": true },
             { "name": "product_name", "type": "NVARCHAR(200)", "notNull": true },
             { "name": "slug", "type": "VARCHAR(200)", "uq": true, "notNull": true },
@@ -512,18 +548,53 @@
           "uiLocation": "Bộ lọc chọn Size / Màu sắc khi mua hàng"
         },
         {
-          "name": "store_inventories",
+          "name": "inventories",
           "cluster": "CATALOG",
           "x": 1900, "y": 750,
-          "desc": "Số lượng tồn kho thực tế của từng Biến thể (SKU) tại từng Cửa hàng (Store).<br><br><b>Luồng hoạt động:</b> Ngăn chặn bán vượt kho (Overselling). Khi đơn hàng chuyển trạng thái hoàn tất (hoặc xác nhận), hệ thống tự động trừ `stock_quantity` tại cửa hàng tương ứng.",
+          "desc": "Tồn kho của từng biến thể (SKU): một kho chung cho đơn online và bán tại quầy, một dòng mỗi biến thể.<br><br><b>Luồng hoạt động:</b> Bán tại quầy trừ ngay khi thanh toán; đơn online trừ khi shop xác nhận và hoàn lại khi huỷ. Có thể bán online = stock_quantity − số lượng trong các đơn online đang chờ xác nhận.",
           "columns": [
             { "name": "inventory_id", "type": "INT", "pk": true, "notNull": true },
-            { "name": "store_id", "type": "INT", "fk": "stores.store_id", "uq": true, "notNull": true },
             { "name": "variant_id", "type": "INT", "fk": "product_variants.variant_id", "uq": true, "notNull": true },
             { "name": "stock_quantity", "type": "INT", "notNull": true, "default": "0" },
-            { "name": "shelf_location", "type": "NVARCHAR(50)" }
+            { "name": "shelf_location", "type": "NVARCHAR(50)" },
+            { "name": "updated_at", "type": "DATETIME2", "notNull": true }
           ],
           "uiLocation": "Admin: Quản lý tồn kho"
+        },
+        {
+          "name": "stock_documents",
+          "cluster": "CATALOG",
+          "x": 1450, "y": 1250,
+          "desc": "Phiếu kho: nhập kho (PN), kiểm kê điều chỉnh (PK), xuất huỷ (PH). Mã phiếu là cột tính toán.<br><br><b>Luồng hoạt động:</b> Lập phiếu ở Kho hàng > Phiếu kho; phiếu và mọi dòng (stock_movements mang document_id) được ghi trong cùng một transaction.",
+          "columns": [
+            { "name": "document_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "document_code", "type": "VARCHAR(8) — tính toán PN/PK/PH", "uq": true },
+            { "name": "document_type", "type": "VARCHAR(20)", "notNull": true },
+            { "name": "supplier_name", "type": "NVARCHAR(150)" },
+            { "name": "note", "type": "NVARCHAR(255)" },
+            { "name": "created_by_account_id", "type": "INT", "fk": "accounts.account_id", "notNull": true },
+            { "name": "created_at", "type": "DATETIME2(0)", "notNull": true }
+          ],
+          "uiLocation": "Admin / Nhân viên: Kho hàng > Phiếu kho"
+        },
+        {
+          "name": "stock_movements",
+          "cluster": "CATALOG",
+          "x": 1900, "y": 1100,
+          "desc": "Sổ kho: mỗi lần inventories.stock_quantity thay đổi ghi đúng một dòng trong cùng transaction (nhập kho, kiểm kê, xuất huỷ, ngừng kinh doanh, bán tại quầy, đơn online, hoàn kho khi huỷ).<br><br><b>Bất biến:</b> stock_quantity = SUM(change_qty) theo variant_id — kiểm tra bằng database/checks/stock_invariant.sql.",
+          "columns": [
+            { "name": "movement_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "variant_id", "type": "INT", "fk": "product_variants.variant_id", "notNull": true },
+            { "name": "change_qty", "type": "INT", "notNull": true },
+            { "name": "qty_after", "type": "INT", "notNull": true },
+            { "name": "type", "type": "VARCHAR(20)", "notNull": true },
+            { "name": "reason", "type": "NVARCHAR(255)" },
+            { "name": "invoice_id", "type": "INT", "fk": "invoices.invoice_id" },
+            { "name": "document_id", "type": "INT", "fk": "stock_documents.document_id" },
+            { "name": "created_by_account_id", "type": "INT", "fk": "accounts.account_id", "notNull": true },
+            { "name": "created_at", "type": "DATETIME2(0)", "notNull": true }
+          ],
+          "uiLocation": "Kho hàng > Lịch sử, Sản phẩm > Lịch sử kho"
         },
         {
           "name": "product_bundles",
@@ -695,6 +766,7 @@
           "desc": "Các mốc kỷ niệm ngày yêu (100 ngày, 1 năm...) và phần thưởng.<br><br><b>Luồng hoạt động:</b> Khi mở trang Love Day, khi đồng hồ vượt mốc (check-milestones) và job mỗi 60 giây: cặp active có ngày yêu >= `required_days` được tạo `couple_milestone_rewards` (achieved, achieved_at = paired_at + required_days, nhận bù cả cột mốc tạo sau). Khi nhận: voucher (hạn 30 ngày từ lúc nhận, không quá ngày kết thúc voucher), điểm (`reward_points`) hoặc quà hiện vật shop trao. reward_type voucher bắt buộc voucher_id, points bắt buộc reward_points. Mỗi số ngày chỉ một cột mốc đang bật; cột mốc đã có cặp đạt thì không sửa số ngày / phần thưởng.",
           "columns": [
             { "name": "milestone_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "milestone_code", "type": "VARCHAR(5) — tính toán CM001", "uq": true },
             { "name": "milestone_name", "type": "NVARCHAR(100)", "notNull": true },
             { "name": "required_days", "type": "INT", "notNull": true },
             { "name": "reward_type", "type": "VARCHAR(20)", "notNull": true, "default": "'voucher'" },
@@ -753,7 +825,6 @@
             { "name": "invoice_id", "type": "INT", "pk": true, "notNull": true },
             { "name": "invoice_code", "type": "VARCHAR(50)", "uq": true, "notNull": true },
             { "name": "invoice_channel", "type": "VARCHAR(20)", "notNull": true, "default": "'online'" },
-            { "name": "store_id", "type": "INT", "fk": "stores.store_id" },
             { "name": "seller_staff_id", "type": "INT", "fk": "staff_profiles.staff_id" },
             { "name": "shift_id", "type": "INT", "fk": "pos_shifts.shift_id" },
             { "name": "customer_id", "type": "INT", "fk": "customer_profiles.customer_id" },
@@ -868,6 +939,114 @@
 
         // ---------------- AFTER SALES (RETURNS & REVIEWS) CLUSTER ----------------
         {
+          "name": "wallet_transactions",
+          "cluster": "WALLET",
+          "x": 5050, "y": 100,
+          "desc": "Sổ cái của Ví LoveTee: mỗi lần số dư đổi là một dòng (số tiền có dấu và số dư sau giao dịch).<br><br><b>Luồng hoạt động:</b> Chỉ WalletService ghi, khoá dòng customer_profiles, không cho số dư âm, ghi sổ trong cùng giao dịch với nghiệp vụ (nạp, rút, hoàn rút, trả đơn, hoàn đơn huỷ, shop hoàn tiền, admin điều chỉnh). Kiểm tra: wallet_balance = SUM(amount) (checks/wallet_invariant.sql).",
+          "columns": [
+            { "name": "wallet_transaction_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "customer_id", "type": "INT", "fk": "customer_profiles.customer_id", "notNull": true },
+            { "name": "type", "type": "VARCHAR(30)", "notNull": true },
+            { "name": "amount", "type": "DECIMAL(15,2)", "notNull": true },
+            { "name": "balance_after", "type": "DECIMAL(15,2)", "notNull": true },
+            { "name": "reference_type", "type": "VARCHAR(20)" },
+            { "name": "reference_id", "type": "INT" },
+            { "name": "note", "type": "NVARCHAR(255)" },
+            { "name": "created_by_account_id", "type": "INT", "fk": "accounts.account_id" },
+            { "name": "created_at", "type": "DATETIME2(0)", "notNull": true }
+          ],
+          "uiLocation": "Tài khoản của tôi > Ví LoveTee > Lịch sử ví"
+        },
+        {
+          "name": "wallet_topups",
+          "cluster": "WALLET",
+          "x": 5050, "y": 520,
+          "desc": "Lệnh nạp tiền LTNAP000123 (30 phút).<br><br><b>Luồng hoạt động:</b> Khách chọn số tiền, chuyển khoản tới tài khoản của shop với nội dung = mã lệnh; cổng thanh toán (demo / SePay) báo qua webhook, đúng số tiền thì cộng ví đúng một lần, sai số tiền thì 'mismatch' chờ shop kiểm tra, tiền về sau hạn vẫn cộng nhưng đánh dấu late_payment.",
+          "columns": [
+            { "name": "topup_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "topup_code", "type": "VARCHAR(11)", "uq": true },
+            { "name": "customer_id", "type": "INT", "fk": "customer_profiles.customer_id", "notNull": true },
+            { "name": "amount", "type": "DECIMAL(15,2)", "notNull": true },
+            { "name": "status", "type": "VARCHAR(20)", "notNull": true, "default": "pending" },
+            { "name": "provider", "type": "VARCHAR(20)", "notNull": true },
+            { "name": "provider_transaction_id", "type": "VARCHAR(100)" },
+            { "name": "received_amount", "type": "DECIMAL(15,2)" },
+            { "name": "late_payment", "type": "BIT", "notNull": true, "default": "0" },
+            { "name": "admin_note", "type": "NVARCHAR(255)" },
+            { "name": "processed_by_account_id", "type": "INT", "fk": "accounts.account_id" },
+            { "name": "expires_at", "type": "DATETIME2(0)", "notNull": true },
+            { "name": "completed_at", "type": "DATETIME2(0)" },
+            { "name": "created_at", "type": "DATETIME2(0)", "notNull": true }
+          ],
+          "uiLocation": "Tài khoản của tôi > Ví LoveTee > Nạp tiền"
+        },
+        {
+          "name": "payment_webhook_events",
+          "cluster": "WALLET",
+          "x": 5050, "y": 1000,
+          "desc": "Mọi giao dịch chuyển khoản cổng thanh toán báo về, ghi đúng một lần theo (provider, provider_transaction_id).<br><br><b>Luồng hoạt động:</b> Webhook POST /api/v1/payments/webhook/{provider} phải qua xác thực của cổng (sai → 401); gửi lại cùng mã giao dịch → 200 'duplicate', không cộng ví lần hai.",
+          "columns": [
+            { "name": "event_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "provider", "type": "VARCHAR(20)", "notNull": true },
+            { "name": "provider_transaction_id", "type": "VARCHAR(100)", "notNull": true },
+            { "name": "amount", "type": "DECIMAL(15,2)", "notNull": true },
+            { "name": "content", "type": "NVARCHAR(500)" },
+            { "name": "receiving_account", "type": "VARCHAR(30)" },
+            { "name": "transaction_time", "type": "DATETIME2(0)" },
+            { "name": "result", "type": "VARCHAR(20)", "notNull": true },
+            { "name": "topup_id", "type": "INT", "fk": "wallet_topups.topup_id" },
+            { "name": "received_at", "type": "DATETIME2(0)", "notNull": true }
+          ],
+          "uiLocation": "Admin: Ví & giao dịch > Lệnh nạp (đối soát)"
+        },
+        {
+          "name": "customer_bank_accounts",
+          "cluster": "WALLET",
+          "x": 5500, "y": 100,
+          "desc": "Tài khoản ngân hàng khách liên kết (tối đa 5, đúng 1 mặc định, xoá mềm). Chủ tài khoản IN HOA KHÔNG DẤU, phải trùng họ tên hồ sơ.<br><br><b>Luồng hoạt động:</b> Liên kết / gỡ phải nhập lại mật khẩu; chờ xác minh (BankAccountVerifier; demo: nút giả lập, hoặc admin xác minh); chỉ tài khoản đã xác minh nhận được tiền rút. Khách chỉ thấy ****6789.",
+          "columns": [
+            { "name": "bank_account_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "customer_id", "type": "INT", "fk": "customer_profiles.customer_id", "notNull": true },
+            { "name": "bank_code", "type": "VARCHAR(20)", "notNull": true },
+            { "name": "bank_name", "type": "NVARCHAR(100)", "notNull": true },
+            { "name": "account_number", "type": "VARCHAR(19)", "notNull": true },
+            { "name": "account_holder", "type": "VARCHAR(100)", "notNull": true },
+            { "name": "is_default", "type": "BIT", "notNull": true, "default": "0" },
+            { "name": "status", "type": "VARCHAR(30)", "notNull": true, "default": "pending_verification" },
+            { "name": "is_active", "type": "BIT", "notNull": true, "default": "1" },
+            { "name": "verified_at", "type": "DATETIME2(0)" },
+            { "name": "created_at", "type": "DATETIME2(0)", "notNull": true },
+            { "name": "updated_at", "type": "DATETIME2(0)", "notNull": true }
+          ],
+          "uiLocation": "Tài khoản của tôi > Tài khoản ngân hàng"
+        },
+        {
+          "name": "wallet_withdrawals",
+          "cluster": "WALLET",
+          "x": 5500, "y": 560,
+          "desc": "Yêu cầu rút tiền LTRUT000123 về tài khoản ngân hàng đã xác minh của chính khách (lưu bản chụp ngân hàng / số / chủ TK).<br><br><b>Luồng hoạt động:</b> Nhập lại mật khẩu; tối thiểu 50.000 ₫, tối đa 3 lần và 20.000.000 ₫ mỗi ngày; ví bị trừ ngay. Khách huỷ khi còn chờ duyệt; admin duyệt → chuyển khoản tay → xác nhận với mã giao dịch, hoặc từ chối có lý do (hoàn ví). Ghi người xử lý, báo cho khách.",
+          "columns": [
+            { "name": "withdrawal_id", "type": "INT", "pk": true, "notNull": true },
+            { "name": "withdrawal_code", "type": "VARCHAR(11)", "uq": true },
+            { "name": "customer_id", "type": "INT", "fk": "customer_profiles.customer_id", "notNull": true },
+            { "name": "bank_account_id", "type": "INT", "fk": "customer_bank_accounts.bank_account_id", "notNull": true },
+            { "name": "bank_code", "type": "VARCHAR(20)", "notNull": true },
+            { "name": "bank_name", "type": "NVARCHAR(100)", "notNull": true },
+            { "name": "account_number", "type": "VARCHAR(19)", "notNull": true },
+            { "name": "account_holder", "type": "VARCHAR(100)", "notNull": true },
+            { "name": "amount", "type": "DECIMAL(15,2)", "notNull": true },
+            { "name": "fee", "type": "DECIMAL(15,2)", "notNull": true, "default": "0" },
+            { "name": "status", "type": "VARCHAR(20)", "notNull": true, "default": "pending" },
+            { "name": "reject_reason", "type": "NVARCHAR(255)" },
+            { "name": "transfer_reference", "type": "VARCHAR(100)" },
+            { "name": "processed_by_account_id", "type": "INT", "fk": "accounts.account_id" },
+            { "name": "processed_at", "type": "DATETIME2(0)" },
+            { "name": "created_at", "type": "DATETIME2(0)", "notNull": true },
+            { "name": "updated_at", "type": "DATETIME2(0)", "notNull": true }
+          ],
+          "uiLocation": "Tài khoản của tôi > Ví LoveTee > Rút tiền; Admin: Ví & giao dịch"
+        },
+        {
           "name": "invoice_returns",
           "cluster": "AFTER_SALES",
           "x": 4600, "y": 100,
@@ -923,11 +1102,12 @@
     // ==========================================
     const CLUSTER_NAMES = {
       USERS: "Khách Hàng & Users", STAFF: "Nhân Viên & Cửa Hàng", CATALOG: "Sản Phẩm & Danh Mục",
-      CUSTOM: "Yêu Cầu In & Giỏ", PROMO: "Khuyến Mãi & Cột Mốc", SALES: "Hóa Đơn & Thanh Toán", AFTER_SALES: "Đổi Trả & Đánh Giá"
+      CUSTOM: "Yêu Cầu In & Giỏ", PROMO: "Khuyến Mãi & Cột Mốc", SALES: "Hóa Đơn & Thanh Toán", AFTER_SALES: "Đổi Trả & Đánh Giá",
+      WALLET: "Ví LoveTee"
     };
 
     const CLUSTER_HEX = {
-      USERS: "#3b82f6", STAFF: "#8b5cf6", CATALOG: "#10b981", CUSTOM: "#ec4899", PROMO: "#f59e0b", SALES: "#06b6d4", AFTER_SALES: "#ef4444"
+      USERS: "#3b82f6", STAFF: "#8b5cf6", CATALOG: "#10b981", CUSTOM: "#ec4899", PROMO: "#f59e0b", SALES: "#06b6d4", AFTER_SALES: "#ef4444", WALLET: "#e11d48"
     };
 
     const ALL_CONNECTIONS = [];

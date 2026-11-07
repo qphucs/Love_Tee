@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Check, Copy, PartyPopper } from 'lucide-react';
 import Modal from '../../components/ui/Modal';
 import { formatDateTime } from '../../utils/formatDate';
+import toast from '../../components/feedback/toastStore';
 
 /** Congratulation after claiming: the voucher (code, value, expiry, copy, use now), the points or the gift. */
 const ClaimResultModal = ({ result, onClose }) => {
@@ -13,6 +14,7 @@ const ClaimResultModal = ({ result, onClose }) => {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(voucher.code);
+      toast.success(`Đã sao chép mã ${voucher.code}`);
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {

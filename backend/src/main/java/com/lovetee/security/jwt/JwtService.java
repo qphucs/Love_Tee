@@ -1,5 +1,7 @@
 package com.lovetee.security.jwt;
 
+import com.lovetee.account.Account;
+import com.lovetee.security.Roles;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
@@ -10,6 +12,8 @@ import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.Date;
 import java.util.Optional;
 
@@ -50,13 +54,41 @@ public class JwtService {
         return accessTokenExpirationMs;
     }
 
-    /** Returns the account id when the token is a valid, unexpired access token. */
-    public Optional<Integer> parseAccessToken(String token) {
+    /** Account id and role of the token, read from a valid, unexpired token of the expected type. */
+    public record TokenSubject(Integer accountId, String role, Instant issuedAt) {
+
+        public TokenSubject(Integer accountId, String role) {
+            this(accountId, role, null);
+        }
+
+        /**
+         * The token was issued for the account's current role. A token issued before the role changed (for example
+         * manager / pos_staff before migration 004, or a staff member promoted to admin) is refused: sign in again.
+         */
+        public boolean matches(Account account) {
+            return Roles.isValid(role) && role.equals(account.getRole());
+        }
+
+        /**
+         * matches(account), and the token was not issued before the last password change (accounts.password_changed_at,
+         * shop time to the second; iat is to the second too, so a token of that same second is still accepted).
+         */
+        public boolean validFor(Account account, ZoneId shopZone) {
+            if (!matches(account)) {
+                return false;
+            }
+            if (account.getPasswordChangedAt() == null || issuedAt == null) {
+                return account.getPasswordChangedAt() == null;
+            }
+            return !issuedAt.isBefore(account.getPasswordChangedAt().atZone(shopZone).toInstant());
+        }
+    }
+
+    public Optional<TokenSubject> parseAccessToken(String token) {
         return parseToken(token, TYPE_ACCESS);
     }
 
-    /** Returns the account id when the token is a valid, unexpired refresh token. */
-    public Optional<Integer> parseRefreshToken(String token) {
+    public Optional<TokenSubject> parseRefreshToken(String token) {
         return parseToken(token, TYPE_REFRESH);
     }
 
@@ -72,7 +104,7 @@ public class JwtService {
                 .compact();
     }
 
-    private Optional<Integer> parseToken(String token, String expectedType) {
+    private Optional<TokenSubject> parseToken(String token, String expectedType) {
         try {
             Claims claims = Jwts.parserBuilder()
                     .setSigningKey(signingKey)
@@ -82,7 +114,9 @@ public class JwtService {
             if (!expectedType.equals(claims.get(CLAIM_TOKEN_TYPE, String.class))) {
                 return Optional.empty();
             }
-            return Optional.of(Integer.valueOf(claims.getSubject()));
+            Date issuedAt = claims.getIssuedAt();
+            return Optional.of(new TokenSubject(Integer.valueOf(claims.getSubject()), claims.get(CLAIM_ROLE, String.class),
+                    issuedAt == null ? null : issuedAt.toInstant()));
         } catch (JwtException | IllegalArgumentException e) {
             return Optional.empty();
         }

@@ -252,10 +252,23 @@ public class VoucherService {
      */
     public CustomerVoucher issueMilestoneVoucher(Integer customerId, Integer coupleId, Integer voucherId,
                                                  Integer milestoneId) {
+        return issueCoupleVoucher(customerId, coupleId, voucherId, milestoneId, "Phần thưởng tạm ngưng, vui lòng liên hệ shop");
+    }
+
+    /**
+     * Voucher given with a greeting of the shop ("Lịch kỷ niệm"): same rules as a milestone voucher (shared with the
+     * couple, one use, 30 days at most), source "admin".
+     */
+    public CustomerVoucher issueGreetingVoucher(Integer customerId, Integer coupleId, Integer voucherId) {
+        return issueCoupleVoucher(customerId, coupleId, voucherId, null, "Voucher này đã tắt hoặc hết hạn, hãy chọn voucher khác");
+    }
+
+    private CustomerVoucher issueCoupleVoucher(Integer customerId, Integer coupleId, Integer voucherId,
+                                               Integer milestoneId, String unavailableMessage) {
         LocalDateTime now = now();
         Voucher voucher = voucherId == null ? null : voucherRepository.findById(voucherId).orElse(null);
         if (voucher == null || !Boolean.TRUE.equals(voucher.getIsActive()) || !voucher.getEndDate().isAfter(now)) {
-            throw new ConflictException("Phần thưởng tạm ngưng, vui lòng liên hệ shop");
+            throw new ConflictException(unavailableMessage);
         }
         LocalDateTime expiresAt = now.plusDays(MILESTONE_VOUCHER_VALID_DAYS);
         if (voucher.getEndDate().isBefore(expiresAt)) {
@@ -336,8 +349,20 @@ public class VoucherService {
                     : owned.stream().filter(cv -> !CustomerVoucherStatus.USED.is(cv.getStatus()))
                     .max(Comparator.comparing(CustomerVoucher::getExpiresAt, Comparator.nullsFirst(Comparator.naturalOrder())))
                     .orElse(null);
+            // below the minimum: what the voucher would give at the minimum, when nothing else stops it there
+            BigDecimal reachMin = null;
+            BigDecimal reachDiscount = null;
+            if (result.reason() == VoucherEligibility.Reason.MIN_VALUE) {
+                VoucherEligibility.Result atMin = VoucherEligibility.evaluate(new VoucherEligibility.Input(voucher, now,
+                        voucher.getMinInvoiceValue(), shippingFee, customerId, couple.coupleId(), couple.hasPartner(), owned));
+                if (atMin.valid()) {
+                    reachMin = voucher.getMinInvoiceValue();
+                    reachDiscount = atMin.discountAmount();
+                }
+            }
             options.add(new VoucherOption(voucher, record, result.valid(),
-                    result.valid() ? null : expiredOwn ? "Đã hết hạn" : result.message(), result.discountAmount()));
+                    result.valid() ? null : expiredOwn ? "Đã hết hạn" : result.message(), result.discountAmount(),
+                    reachMin, reachDiscount));
         }
         Set<VoucherOption> recommended = new HashSet<>();
         bestOf(options, VoucherDiscountType::reducesGoods).ifPresent(recommended::add);
@@ -358,13 +383,34 @@ public class VoucherService {
                             record == null ? "public" : record.source(),
                             record == null ? null : milestoneName(milestoneNames, record),
                             record == null ? null : record.getExpiresAt(),
-                            option.eligible(), option.reason(), option.discount(), recommended.contains(option));
+                            option.eligible(), option.reason(), option.discount(), recommended.contains(option),
+                            option.minInvoiceValue(), option.discountIfReached());
+                })
+                .toList();
+    }
+
+    /**
+     * Every voucher running now (the "Đang chạy" of Quản lý voucher), not usable as listed here, each with why: shown at
+     * the counter so the cashier sees them all. A private (milestone) voucher only works for a customer it was given
+     * to; customerChosen = false: a customer must be chosen first (a voucher is used once per customer).
+     */
+    @Transactional(readOnly = true)
+    public List<AvailableVoucherResponse> runningOptions(boolean customerChosen) {
+        return voucherRepository.findRunning(now()).stream()
+                .map(voucher -> {
+                    boolean isPublic = Boolean.TRUE.equals(voucher.getIsPublic());
+                    String reason = !isPublic ? "Chỉ dùng được khi khách được cấp (cặp đôi đạt cột mốc)"
+                            : customerChosen ? "Khách đã dùng mã này" : "Chọn khách hàng để áp dụng";
+                    return new AvailableVoucherResponse(voucher.getVoucherId(), null, voucher.getCode(),
+                            voucher.getTitle(), voucher.getDiscountType(), VoucherDiscountCalculator.describe(voucher),
+                            VoucherDiscountCalculator.conditions(voucher), voucher.getIsCoupleOnly(),
+                            isPublic ? "public" : "private", null, null, false, reason, BigDecimal.ZERO, false, null, null);
                 })
                 .toList();
     }
 
     private record VoucherOption(Voucher voucher, CustomerVoucher record, boolean eligible, String reason,
-                                 BigDecimal discount) {
+                                 BigDecimal discount, BigDecimal minInvoiceValue, BigDecimal discountIfReached) {
     }
 
     /** The usable option of a kind that takes the most off this order (none when nothing is taken off). */

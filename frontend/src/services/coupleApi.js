@@ -1,28 +1,31 @@
-import apiClient from './apiClient';
+import { apiClient, apiV2 } from './apiClient';
 
-const data = async (request) => (await request).data;
-
+// Love Day through API v2. Actions are POST /couples/{id}/actions/{name}; the pages show their own success texts.
 export const coupleApi = {
-  /** The active couple of the signed-in customer (milestones granted first) or the invitation they sent, or null. */
-  getMyCouple: async () => (await apiClient.get('/me/couple')).data ?? null,
-  /** Sends an invitation (pending couple). Always answers "Đã gửi lời mời nếu số điện thoại hợp lệ". Returns { message, data }. */
-  create: (coupleName, partnerPhone) => apiClient.post('/couples', { coupleName, partnerPhone }),
-  rename: (coupleId, coupleName) => data(apiClient.put(`/couples/${coupleId}/name`, { coupleName })),
-  leave: (coupleId) => apiClient.post(`/couples/${coupleId}/leave`),
+  /** The active couple of the signed-in customer (milestones granted first) or the invitation they sent, or null (204). */
+  getMyCouple: async () => (await apiV2.get('/me/couple')) ?? null,
+  /** Sends an invitation by ID LoveTee (201, pending couple). */
+  create: (coupleName, loveId) => apiV2.post('/couples', { coupleName, loveId }),
+  /** Masked preview of an ID LoveTee → { loveId, maskedName, avatarUrl, lookupsLeftThisHour } (404 / 400 / 429 shown by the form). */
+  lookup: async (loveId) => (await apiClient.get(`/couples/lookup?loveId=${encodeURIComponent(loveId)}`, { silent: true })).data,
+  /** Hồ sơ couple → { state: single | invited | received | active, myLoveId, loveIdChangesLeftToday, couple, invitations, serverNow } */
+  summary: async () => (await apiClient.get('/me/couple/summary')).data,
+  rename: (coupleId, coupleName) => apiV2.patch(`/couples/${coupleId}`, { coupleName }),
+  leave: (coupleId) => apiV2.post(`/couples/${coupleId}/actions/leave`),
 
   /** The owner withdraws the pending invitation. */
-  cancelInvitation: (coupleId) => apiClient.post(`/couples/${coupleId}/cancel`),
-  /** { invitations: [{ coupleId, coupleName, inviterName, invitedAt, expiresAt }], serverNow } */
-  getMyInvitations: async () => (await apiClient.get('/me/couple-invitations')).data?.invitations || [],
-  accept: (coupleId) => data(apiClient.post(`/couples/${coupleId}/accept`)),
-  decline: (coupleId) => apiClient.post(`/couples/${coupleId}/decline`),
+  cancelInvitation: (coupleId) => apiV2.post(`/couples/${coupleId}/actions/cancel`),
+  /** [{ coupleId, coupleName, inviterName, invitedAt, expiresAt }] */
+  getMyInvitations: async () => (await apiV2.get('/me/couple-invitations')) || [],
+  accept: (coupleId) => apiV2.post(`/couples/${coupleId}/actions/accept`),
+  decline: (coupleId) => apiV2.post(`/couples/${coupleId}/actions/decline`),
 
   /** Public list of active milestones with their reward text. */
-  getMilestones: async () => (await apiClient.get('/milestones')).data || [],
+  getMilestones: async () => (await apiV2.get('/milestones')) || [],
   /** { coupleId, loveDays, newRewards, serverNow } */
-  checkMilestones: (coupleId) => data(apiClient.post(`/couples/${coupleId}/check-milestones`)),
+  checkMilestones: (coupleId) => apiV2.post(`/couples/${coupleId}/actions/check-milestones`),
   /** { reward, voucher, rewardPoints, sharedPoints, message } */
-  claimReward: (rewardId) => data(apiClient.post(`/couple-milestone-rewards/${rewardId}/claim`)),
+  claimReward: (rewardId) => apiV2.post(`/couple-rewards/${rewardId}/actions/claim`),
 };
 
 export default coupleApi;

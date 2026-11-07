@@ -15,23 +15,24 @@ import java.time.LocalDate;
 public class CurrentUserResponse {
     private Integer accountId;
     private String email;
-    /** customer, admin, manager, pos_staff */
+    /** customer, staff or admin */
     private String role;
     private String status;
-    /** true for admin, manager and pos_staff: may open the admin area. */
-    private boolean adminArea;
 
     private String fullName;
     private String phone;
 
-    /** Filled for customer accounts. */
+    /** Filled for customer accounts and for admins (who also shop as a customer). */
     private Long customerId;
     private String customerCode;
     private String gender;
     private LocalDate dob;
     private Integer totalPoints;
+    /** Profile picture and ID LoveTee of the customer profile (header, account area). */
+    private String avatarUrl;
+    private String loveId;
 
-    /** Filled for staff accounts that have a staff profile. */
+    /** Filled for staff and admin accounts (the staff profile is the seller at the counter). */
     private Integer staffId;
     private String staffCode;
     private String positionName;

@@ -29,6 +29,14 @@ public class Invoice {
     @Builder.Default
     private String invoiceChannel = "online";
 
+    /** POS: staff_profiles.staff_id of the seller. */
+    @Column(name = "seller_staff_id")
+    private Integer sellerStaffId;
+
+    /** POS: pos_shifts.shift_id, only on counter sales made while cash-desk shifts existed (new sales: NULL). */
+    @Column(name = "shift_id")
+    private Integer shiftId;
+
     @Column(name = "customer_id")
     private Long customerId;
 
@@ -80,6 +88,20 @@ public class Invoice {
     @Builder.Default
     private String shippingStatus = "pending";
 
+    /** Online: carrier and tracking code, entered when the invoice moves to shipping. */
+    @Column(name = "carrier_name", length = 100)
+    private String carrierName;
+
+    @Column(name = "tracking_code", length = 100)
+    private String trackingCode;
+
+    /**
+     * Online order waiting for a bank transfer: until when it keeps its goods; the expiry job cancels it after that.
+     * null = no limit (cash on delivery, wallet only, counter, finished orders).
+     */
+    @Column(name = "payment_expires_at")
+    private LocalDateTime paymentExpiresAt;
+
     @Column(name = "note", columnDefinition = "NVARCHAR(MAX)")
     private String note;
 
@@ -88,6 +110,10 @@ public class Invoice {
 
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
+
+    /** When the invoice became completed (online: delivered; POS: sold). Revenue is counted on this date. */
+    @Column(name = "completed_at")
+    private LocalDateTime completedAt;
 
     @OneToMany(mappedBy = "invoice", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
@@ -117,5 +143,9 @@ public class Invoice {
     public void addTransaction(PaymentTransaction transaction) {
         transactions.add(transaction);
         transaction.setInvoice(this);
+    }
+
+    public boolean isPos() {
+        return "pos".equals(invoiceChannel);
     }
 }

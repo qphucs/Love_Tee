@@ -1,5 +1,6 @@
 package com.lovetee.product.service;
 
+import com.lovetee.category.CategoryTree;
 import com.lovetee.common.exception.ResourceNotFoundException;
 import com.lovetee.common.response.PageResponse;
 import com.lovetee.product.dto.ProductDetailResponse;
@@ -28,8 +29,11 @@ public class ProductService {
 
     private final ProductRepository productRepository;
     private final ProductMapper productMapper;
+    private final CategoryTree categoryTree;
 
     public PageResponse<ProductSummaryResponse> searchProducts(ProductSearchCriteria criteria, int page, int pageSize) {
+        // a category shows the products of its sub-categories too
+        criteria.setCategoryIds(categoryTree.withDescendants(criteria.getCategoryId()));
         PageRequest pageRequest = PageRequest.of(Math.max(page, 0), Math.min(Math.max(pageSize, 1), MAX_PAGE_SIZE),
                 ProductSpecifications.sortOf(criteria.getSort()));
         Page<Product> products = productRepository.findAll(ProductSpecifications.matching(criteria, true), pageRequest);
@@ -37,7 +41,7 @@ public class ProductService {
         List<ProductVariant> pageVariants = products.getContent().stream()
                 .flatMap(product -> productMapper.variantsOf(product, true).stream())
                 .toList();
-        Map<Long, Integer> stock = productMapper.stockByVariantId(pageVariants);
+        Map<Long, Integer> stock = productMapper.availableByVariantId(pageVariants);
 
         return PageResponse.from(products, product -> productMapper.toSummary(product, true, stock));
     }

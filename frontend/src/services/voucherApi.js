@@ -1,19 +1,20 @@
-import apiClient from './apiClient';
+import apiClient, { apiV2 } from './apiClient';
 
 export const voucherApi = {
-  /** Wallet: own vouchers and those of the couple. status: available | used | expired (empty = all). */
-  getMine: async (status) => (await apiClient.get('/me/vouchers', { params: { status } })).data || [],
   /**
-   * Voucher picker of the cart checkout: own, couple and public vouchers with the discount for the current cart or
-   * the reason they cannot be used (eligible / reason / discountAmount / recommended), best first.
+   * Wallet (API v2): own vouchers and those of the couple. status: available | used | expired (empty = all).
+   * Returns { items, page, size, totalItems, totalPages }.
    */
-  getCheckoutOptions: async () => (await apiClient.get('/checkout/vouchers')).data || [],
-  /** Same list for the order of a custom request. */
-  getCustomRequestOptions: async (customRequestId) =>
-    (await apiClient.get(`/custom-requests/${customRequestId}/vouchers`)).data || [],
+  getMine: (status, page = 0, size = 10) => apiV2.get('/me/vouchers', { params: { status, page, size } }),
+  /**
+   * Voucher picker of the cart checkout (API v2): own, couple and public vouchers with the discount for the current
+   * cart or the reason they cannot be used (eligible / reason / discountAmount / recommended), best first.
+   * cartItemIds: the ticked cart lines the discount is computed for (missing = the whole cart).
+   */
+  getCheckoutOptions: async (cartItemIds) => (await apiV2.get('/checkout/vouchers', { params: { cartItemIds } })) || [],
   /** { valid, message, code, discountType, summary, discountAmount, customerVoucherId } */
-  validate: async (code, subtotalAmount, shippingFee) =>
-    (await apiClient.post('/vouchers/validate', { code, subtotalAmount, shippingFee })).data,
+  validate: (code, subtotalAmount, shippingFee) =>
+    apiV2.post('/vouchers/actions/validate', { code, subtotalAmount, shippingFee }),
 };
 
 export default voucherApi;

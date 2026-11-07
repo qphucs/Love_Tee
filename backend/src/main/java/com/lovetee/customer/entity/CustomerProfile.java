@@ -61,6 +61,24 @@ public class CustomerProfile {
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
 
+    /** Public URL of the profile picture (/uploads/avatars/...), null = initials. */
+    @Column(name = "avatar_url", length = 500)
+    private String avatarUrl;
+
+    /**
+     * ID LoveTee "LT-XXXXXX": random, unique, given to the partner to be invited. Null for walk-in customers without
+     * an account (they cannot invite nor be invited). Never derived from customer_code (sequential, easy to guess).
+     */
+    @Column(name = "love_id", length = 12)
+    private String loveId;
+
+    /**
+     * Ví LoveTee balance (VND, never negative). Read-only here: only WalletService changes it, with an UPDATE under a row
+     * lock and a ledger row, so saving a profile loaded earlier can never write an old balance back.
+     */
+    @Column(name = "wallet_balance", insertable = false, updatable = false, precision = 15, scale = 2)
+    private java.math.BigDecimal walletBalance;
+
     @PrePersist
     protected void onCreate() {
         LocalDateTime now = LocalDateTime.now();

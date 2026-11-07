@@ -23,6 +23,11 @@ public class Product {
     @Column(name = "product_id")
     private Long productId;
 
+    /** SP000001: PERSISTED computed column (migration 005), read back after the insert, never written. */
+    @org.hibernate.annotations.Generated
+    @Column(name = "product_code", insertable = false, updatable = false)
+    private String productCode;
+
     @Column(name = "category_id", nullable = false)
     private Long categoryId;
 
@@ -46,6 +51,15 @@ public class Product {
     @Builder.Default
     private Boolean allowCustomization = false;
 
+    /** Can be bought as a pair (two shirts, each with its own size and colour). */
+    @Column(name = "allow_pair", nullable = false)
+    @Builder.Default
+    private Boolean allowPair = false;
+
+    /** Price of a pair; null = two times the general price. */
+    @Column(name = "pair_price", precision = 15, scale = 2)
+    private BigDecimal pairPrice;
+
     @Column(name = "is_active", nullable = false)
     @Builder.Default
     private Boolean isActive = true;
@@ -66,6 +80,10 @@ public class Product {
     @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @Builder.Default
     private List<ProductVariant> variants = new ArrayList<>();
+
+    public BigDecimal getEffectivePairPrice() {
+        return pairPrice != null ? pairPrice : priceBase.multiply(BigDecimal.valueOf(2));
+    }
 
     @PrePersist
     protected void onCreate() {

@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AuthContext } from './authContext';
 import authApi from '../../services/authApi';
 import { authStorage, AUTH_EXPIRED_EVENT } from '../../utils/authStorage';
-import { ROLES, isAdminAreaRole } from '../../utils/constants';
+import { ROLES } from '../../utils/constants';
+import { SESSION_EXPIRED_MESSAGE } from '../../services/apiClient';
+import toast from '../../components/feedback/toastStore';
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => (authStorage.getAccessToken() ? authStorage.getUser() : null));
@@ -15,12 +17,100 @@ export function AuthProvider({ children }) {
     return session.user;
   }, []);
 
-  const logout = useCallback(() => {
+  const logout = useCallback((customMessage) => {
     authStorage.clear();
     setUser(null);
+    if (customMessage) {
+      toast.error(customMessage);
+    }
     // Tokens are stateless; telling the backend is informational only.
     authApi.logout().catch(() => {});
   }, []);
+
+  // 1. Single active session per browser: Cross-tab sync via BroadcastChannel
+  useEffect(() => {
+    const unsubscribe = authStorage.subscribeSync((data) => {
+      if (data?.type === 'SESSION_LOGIN') {
+        const newUser = data.user;
+        setUser((currentUser) => {
+          if (!currentUser || currentUser.email !== newUser.email || currentUser.accountId !== newUser.accountId) {
+            toast.info(`Trình duyệt đã chuyển sang tài khoản: ${newUser.fullName || newUser.email}`);
+            return newUser;
+          }
+          return currentUser;
+        });
+      } else if (data?.type === 'SESSION_LOGOUT') {
+        setUser((currentUser) => {
+          if (currentUser) {
+            toast.info('Tài khoản đã đăng xuất trên trình duyệt.');
+            return null;
+          }
+          return null;
+        });
+      }
+    });
+
+    // Fallback: window storage event
+    const handleStorage = (e) => {
+      if (e.key === 'lovetee_user' || e.key === 'lovetee_access_token') {
+        const storedUser = authStorage.getUser();
+        const storedToken = authStorage.getAccessToken();
+        if (!storedToken || !storedUser) {
+          setUser((currentUser) => {
+            if (currentUser) {
+              toast.info('Tài khoản đã đăng xuất ở tab khác.');
+              return null;
+            }
+            return null;
+          });
+        } else {
+          setUser((currentUser) => {
+            if (!currentUser || currentUser.email !== storedUser.email) {
+              toast.info(`Đã đồng bộ tài khoản: ${storedUser.fullName || storedUser.email}`);
+              return storedUser;
+            }
+            return currentUser;
+          });
+        }
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+
+    return () => {
+      unsubscribe();
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, []);
+
+  // 2. Security: Auto-logout on user inactivity (20 mins) or token expiry
+  useEffect(() => {
+    if (!user) return;
+
+    // Track user interactions (throttled)
+    let lastTouch = 0;
+    const handleActivity = () => {
+      const now = Date.now();
+      if (now - lastTouch > 5000) {
+        lastTouch = now;
+        authStorage.touchActivity();
+      }
+    };
+
+    const events = ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll'];
+    events.forEach((evt) => window.addEventListener(evt, handleActivity, { passive: true }));
+
+    // Periodic inactivity and session check every 15 seconds
+    const interval = setInterval(() => {
+      if (authStorage.isSessionExpired()) {
+        logout('Phiên đăng nhập đã hết hạn do bạn không hoạt động trong 20 phút. Vui lòng đăng nhập lại.');
+      }
+    }, 15000);
+
+    return () => {
+      events.forEach((evt) => window.removeEventListener(evt, handleActivity));
+      clearInterval(interval);
+    };
+  }, [user, logout]);
 
   // Re-validate a stored session once (account may have been blocked or the token expired).
   useEffect(() => {
@@ -33,10 +123,14 @@ export function AuthProvider({ children }) {
         authStorage.saveUser(me);
         setUser(me);
       })
-      .catch(() => {
+      .catch((err) => {
         if (cancelled) return;
-        authStorage.clear();
-        setUser(null);
+        // only a refused token ends the session; with the server down or failing (status 0 / 5xx) the user stays
+        // signed in and each page shows its own error with "Thử lại"
+        if (err?.status === 401 || err?.status === 403) {
+          authStorage.clear();
+          setUser(null);
+        }
       })
       .finally(() => {
         if (!cancelled) setInitializing(false);
@@ -48,13 +142,21 @@ export function AuthProvider({ children }) {
 
   // apiClient fires this event on any 401 so the UI drops the expired session.
   useEffect(() => {
-    const handleExpired = () => setUser(null);
+    const handleExpired = () => {
+      toast.error(SESSION_EXPIRED_MESSAGE);
+      setUser(null);
+    };
     window.addEventListener(AUTH_EXPIRED_EVENT, handleExpired);
     return () => window.removeEventListener(AUTH_EXPIRED_EVENT, handleExpired);
   }, []);
 
   const login = useCallback(
     async (email, password) => applySession(await authApi.login(email, password)),
+    [applySession]
+  );
+
+  const loginGoogle = useCallback(
+    async (payload) => applySession(await authApi.loginGoogle(payload)),
     [applySession]
   );
 
@@ -76,14 +178,17 @@ export function AuthProvider({ children }) {
       initializing,
       isAuthenticated: Boolean(user),
       isCustomer: user?.role === ROLES.CUSTOMER,
-      isAdminArea: isAdminAreaRole(user?.role),
+      // shopping (cart, orders, vouchers, Love Day): customers and the admin, who also has a customer profile
+      canShop: user?.role === ROLES.CUSTOMER || user?.role === ROLES.ADMIN,
+      isStaff: user?.role === ROLES.STAFF,
       isAdmin: user?.role === ROLES.ADMIN,
       login,
+      loginGoogle,
       register,
       logout,
       refreshUser,
     }),
-    [user, initializing, login, register, logout, refreshUser]
+    [user, initializing, login, loginGoogle, register, logout, refreshUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

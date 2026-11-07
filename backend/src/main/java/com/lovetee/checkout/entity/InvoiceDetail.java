@@ -1,6 +1,5 @@
 package com.lovetee.checkout.entity;
 
-import com.lovetee.product.entity.ProductBundle;
 import com.lovetee.product.entity.ProductVariant;
 import jakarta.persistence.*;
 import lombok.*;
@@ -29,15 +28,15 @@ public class InvoiceDetail {
     @JoinColumn(name = "variant_id")
     private ProductVariant variant;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "bundle_id")
-    private ProductBundle bundle;
+    /** The two lines of a pair ("Mua cặp") share it. */
+    @Column(name = "pair_group_id", length = 36)
+    private String pairGroupId;
 
-    /** Set when the line comes from a custom request (custom_requests.custom_request_id). */
+    /** Set on the lines of the former custom request flow (historic orders keep the link). */
     @Column(name = "custom_request_id")
     private Long customRequestId;
 
-    /** The shirt of the custom request this line sells (custom_request_items.item_id). */
+    /** The shirt of the former custom request this line sells (historic orders). */
     @Column(name = "custom_request_item_id")
     private Long customRequestItemId;
 

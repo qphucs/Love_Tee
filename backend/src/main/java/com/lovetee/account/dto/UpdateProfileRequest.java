@@ -12,9 +12,10 @@ import java.time.LocalDate;
 public class UpdateProfileRequest {
 
     @NotBlank(message = "Vui lòng nhập họ tên")
-    @Size(max = 100, message = "Họ tên tối đa 100 ký tự")
+    @Size(min = 2, max = 100, message = "Họ tên từ 2 đến 100 ký tự")
     private String fullName;
 
+    /** Staff profile only (staff and admin); a customer changes the phone with PUT /me/phone and the password. */
     @Pattern(regexp = "^0\\d{9}$", message = "Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0")
     private String phone;
 

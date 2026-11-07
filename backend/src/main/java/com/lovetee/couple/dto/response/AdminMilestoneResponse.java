@@ -8,6 +8,7 @@ import java.time.LocalDateTime;
  */
 public record AdminMilestoneResponse(
         Integer milestoneId,
+        String milestoneCode,
         String milestoneName,
         Integer requiredDays,
         String rewardType,

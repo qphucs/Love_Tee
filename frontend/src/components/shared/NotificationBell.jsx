@@ -8,7 +8,7 @@ import { formatRelativeTime } from '../../utils/formatDate';
 
 /** Bell with unread badge and the 10 latest notifications; used in the shop header and the admin header. */
 const NotificationBell = () => {
-  const { isAuthenticated, isAdminArea } = useAuth();
+  const { isAuthenticated, isAdmin } = useAuth();
   const { unreadCount, latest, loadingLatest, error, loadLatest, markAsRead, markAllAsRead } = useNotifications();
   const [open, setOpen] = useState(false);
   const containerRef = useRef(null);
@@ -45,11 +45,11 @@ const NotificationBell = () => {
       // navigation still happens even if marking as read failed
     }
     setOpen(false);
-    const link = notificationLink(notification, isAdminArea);
+    const link = notificationLink(notification, isAdmin);
     if (link) navigate(link);
   };
 
-  const allPath = isAdminArea ? '/admin/notifications' : '/me/notifications';
+  const allPath = isAdmin ? '/admin/notifications' : '/me/notifications';
 
   return (
     <div className="relative" ref={containerRef}>
@@ -93,12 +93,12 @@ const NotificationBell = () => {
             ) : latest.length === 0 ? (
               <p className="py-8 text-center text-sm text-gray-500">Bạn chưa có thông báo nào.</p>
             ) : (
-              latest.map((notification) => {
+              latest.map((notification, index) => {
                 const style = NOTIFICATION_STYLE[notification.type] || NOTIFICATION_STYLE.system;
                 const Icon = style.icon;
                 return (
                   <button
-                    key={notification.notificationId}
+                    key={notification.notificationId ?? notification.id ?? `notif-${index}`}
                     type="button"
                     onClick={() => openNotification(notification)}
                     className={`w-full text-left flex gap-3 px-4 py-3 border-b border-gray-50 hover:bg-gray-50 ${notification.isRead ? '' : 'bg-primary-50/50'}`}

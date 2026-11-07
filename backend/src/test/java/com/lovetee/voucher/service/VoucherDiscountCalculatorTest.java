@@ -61,6 +61,6 @@ class VoucherDiscountCalculatorTest {
         assertThat(VoucherDiscountCalculator.customerText(voucher("percent", 10, 100_000L, 300_000)))
                 .isEqualTo("Giảm 10% tối đa 100.000 ₫ cho đơn từ 300.000 ₫");
         assertThat(VoucherDiscountCalculator.customerText(voucher("fixed", 50_000, null, 0)))
-                .isEqualTo("Giảm 50.000 ₫ cho mọi đơn hàng");
+                .isEqualTo("Giảm 50.000 ₫ cho tất cả đơn hàng");
     }
 }

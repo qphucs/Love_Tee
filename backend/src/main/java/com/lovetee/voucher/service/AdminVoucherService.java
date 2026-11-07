@@ -1,13 +1,17 @@
 package com.lovetee.voucher.service;
 
+import com.lovetee.common.search.KeywordSearch;
 import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ConflictException;
 import com.lovetee.common.exception.ResourceNotFoundException;
 import com.lovetee.common.response.FieldErrorResponse;
 import com.lovetee.common.response.PageResponse;
+import com.lovetee.common.util.Paging;
 import com.lovetee.couple.entity.Milestone;
 import com.lovetee.couple.repository.MilestoneRepository;
 import com.lovetee.voucher.dto.request.VoucherUpsertRequest;
+import com.lovetee.voucher.dto.response.AdminVoucherDtos.VoucherDetail;
+import com.lovetee.voucher.dto.response.AdminVoucherDtos.VoucherInvoice;
 import com.lovetee.voucher.dto.response.AdminVoucherResponse;
 import com.lovetee.voucher.dto.response.AdminVoucherStatsResponse;
 import com.lovetee.voucher.dto.response.VoucherLinkedMilestoneResponse;
@@ -15,6 +19,7 @@ import com.lovetee.voucher.entity.Voucher;
 import com.lovetee.voucher.entity.VoucherDiscountType;
 import com.lovetee.voucher.repository.CustomerVoucherRepository;
 import com.lovetee.voucher.repository.VoucherRepository;
+import com.lovetee.voucher.repository.VoucherUsageQuery;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -33,9 +38,10 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * Voucher administration (manager / admin write, POS staff read). No hard delete: switch a voucher off instead.
- * Once a voucher has been used or issued to a customer its code, type, value, couple-only flag and start date are
- * locked; only the title, end date, limits, public flag and on/off may change.
+ * Voucher administration (admin only). No hard delete: switch a voucher off instead.
+ * The code is typed by the admin at the creation (customers type it) or generated (VC000001), and never changes.
+ * Once a voucher has been used or issued to a customer, only three things may change: a later end date, a higher usage
+ * limit, and on/off. A percent voucher is 1–100 % with a maximum discount.
  */
 @Service
 @RequiredArgsConstructor
@@ -46,12 +52,13 @@ public class AdminVoucherService {
     private static final int MAX_PAGE_SIZE = 100;
     private static final int EXPIRING_SOON_DAYS = 7;
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
-    static final String LOCKED_REASON = "Voucher đã được dùng hoặc đã cấp cho khách: không thể đổi mã, loại giảm, "
-            + "giá trị giảm, chỉ cặp đôi và ngày bắt đầu.";
+    static final String LOCKED_REASON = "Voucher đã được dùng hoặc đã cấp cho khách: chỉ được gia hạn ngày kết thúc, "
+            + "tăng giới hạn lượt dùng hoặc bật/tắt.";
 
     private final VoucherRepository voucherRepository;
     private final CustomerVoucherRepository customerVoucherRepository;
     private final MilestoneRepository milestoneRepository;
+    private final VoucherUsageQuery usageQuery;
     private final Clock clock;
 
     /** Per-voucher numbers shown in the admin table. */
@@ -59,14 +66,19 @@ public class AdminVoucherService {
         static final Usage NONE = new Usage(0, 0, 0);
     }
 
+    /**
+     * state: running (on, started, not ended) | upcoming (not started) | expired (ended); sort: code | startDate |
+     * endDate | usedCount | id with ,asc / ,desc.
+     */
     @Transactional(readOnly = true)
     public PageResponse<AdminVoucherResponse> search(String keyword, Boolean isActive, String discountType,
-                                                     Boolean isPublic, int page, int size) {
+                                                     Boolean isPublic, Boolean isCoupleOnly, String state, String sort,
+                                                     int page, int size) {
+        LocalDateTime now = now();
         Specification<Voucher> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (keyword != null && !keyword.isBlank()) {
-                String like = "%" + keyword.trim().toLowerCase(Locale.ROOT) + "%";
-                predicates.add(cb.or(cb.like(cb.lower(root.get("code")), like), cb.like(cb.lower(root.get("title")), like)));
+                predicates.add(KeywordSearch.anyContains(cb, keyword, root.get("code"), root.get("title")));
             }
             if (isActive != null) {
                 predicates.add(cb.equal(root.get("isActive"), isActive));
@@ -77,10 +89,21 @@ public class AdminVoucherService {
             if (isPublic != null) {
                 predicates.add(cb.equal(root.get("isPublic"), isPublic));
             }
+            if (isCoupleOnly != null) {
+                predicates.add(cb.equal(root.get("isCoupleOnly"), isCoupleOnly));
+            }
+            if ("running".equalsIgnoreCase(state)) {
+                predicates.add(cb.isTrue(root.get("isActive")));
+                predicates.add(cb.lessThanOrEqualTo(root.get("startDate"), now));
+                predicates.add(cb.greaterThanOrEqualTo(root.get("endDate"), now));
+            } else if ("upcoming".equalsIgnoreCase(state)) {
+                predicates.add(cb.greaterThan(root.get("startDate"), now));
+            } else if ("expired".equalsIgnoreCase(state)) {
+                predicates.add(cb.lessThan(root.get("endDate"), now));
+            }
             return cb.and(predicates.toArray(new Predicate[0]));
         };
-        PageRequest pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PAGE_SIZE),
-                Sort.by(Sort.Direction.DESC, "voucherId"));
+        PageRequest pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PAGE_SIZE), sortOf(sort));
         Page<Voucher> result = voucherRepository.findAll(spec, pageable);
         Map<Integer, Usage> usage = usageOf(result.getContent());
         Map<Integer, List<VoucherLinkedMilestoneResponse>> milestones = milestonesOf(result.getContent());
@@ -98,58 +121,170 @@ public class AdminVoucherService {
                 voucherRepository.sumUsedCount());
     }
 
+    /** The voucher with its usage: records issued, invoices in effect and the money they saved. */
     @Transactional(readOnly = true)
-    public AdminVoucherResponse get(Integer voucherId) {
-        return toResponse(find(voucherId));
+    public VoucherDetail get(Integer voucherId) {
+        Voucher voucher = find(voucherId);
+        return new VoucherDetail(toResponse(voucher), usageQuery.stats(voucherId));
+    }
+
+    /** Invoices that used the voucher, newest first (cancelled / refunded ones listed with their status). */
+    @Transactional(readOnly = true)
+    public PageResponse<VoucherInvoice> invoices(Integer voucherId, int page, int size) {
+        find(voucherId);
+        int pageSize = Paging.size(size);
+        int pageIndex = Paging.page(page);
+        return PageResponse.of(usageQuery.invoices(voucherId, pageIndex * pageSize, pageSize), pageIndex, pageSize,
+                usageQuery.countInvoices(voucherId));
     }
 
     public AdminVoucherResponse create(VoucherUpsertRequest request) {
-        String code = VoucherService.normalize(request.getCode());
+        boolean generated = request.getCode() == null || request.getCode().isBlank();
+        String code = generated ? null : VoucherService.normalize(request.getCode());
         validate(request, code, null);
-        if (voucherRepository.existsByCode(code)) {
+        if (code != null && voucherRepository.existsByCode(code)) {
             throw new ConflictException("Mã voucher " + code + " đã tồn tại");
         }
         Voucher voucher = new Voucher();
-        voucher.setCode(code);
+        // vouchers.code is NOT NULL UNIQUE: a placeholder until the id is known (generated code VC + id)
+        voucher.setCode(generated ? "TMP" + UUID.randomUUID().toString().replace("-", "").substring(0, 20) : code);
         voucher.setDiscountType(request.getDiscountType());
         voucher.setDiscountValue(request.getDiscountValue());
         voucher.setIsCoupleOnly(Boolean.TRUE.equals(request.getIsCoupleOnly()));
         voucher.setStartDate(request.getStartDate());
         voucher.setUsedCount(0);
-        applyEditable(voucher, request);
+        voucher.setTitle(request.getTitle().trim());
+        voucher.setMinInvoiceValue(request.getMinInvoiceValue() == null ? BigDecimal.ZERO : request.getMinInvoiceValue());
+        voucher.setMaxDiscountAmount(maxDiscountOf(request));
+        voucher.setIsPublic(Boolean.TRUE.equals(request.getIsPublic()));
+        voucher.setUsageLimit(request.getUsageLimit() == null ? 0 : request.getUsageLimit());
+        voucher.setEndDate(request.getEndDate());
         voucher.setIsActive(request.getIsActive() == null || request.getIsActive());
-        return toResponse(voucherRepository.save(voucher));
+        voucher = voucherRepository.saveAndFlush(voucher);
+        if (generated) {
+            voucher.setCode(nextCode(voucher.getVoucherId()));
+            voucher = voucherRepository.saveAndFlush(voucher);
+        }
+        return toResponse(voucher);
     }
 
+    /**
+     * Not used / issued yet: everything but the code. Used or issued: only a later end date, a higher usage limit and
+     * on/off; any other change is refused (409) with the list of what changed.
+     */
     public AdminVoucherResponse update(Integer voucherId, VoucherUpsertRequest request) {
         Voucher voucher = find(voucherId);
-        String code = VoucherService.normalize(request.getCode());
-        validate(request, code, voucher);
+        if (request.getCode() != null && !request.getCode().isBlank()
+                && !VoucherService.normalize(request.getCode()).equals(voucher.getCode())) {
+            throw new BadRequestException("Không sửa được mã voucher sau khi tạo",
+                    List.of(new FieldErrorResponse("code", "Không sửa được mã voucher sau khi tạo")));
+        }
+        validate(request, null, voucher);
 
         if (isLocked(voucher)) {
-            boolean changed = !code.equals(voucher.getCode())
-                    || !Objects.equals(request.getDiscountType(), voucher.getDiscountType())
-                    || request.getDiscountValue().compareTo(voucher.getDiscountValue()) != 0
-                    || Boolean.TRUE.equals(request.getIsCoupleOnly()) != Boolean.TRUE.equals(voucher.getIsCoupleOnly())
-                    || !sameMinute(request.getStartDate(), voucher.getStartDate());
-            if (changed) {
-                throw new ConflictException(LOCKED_REASON);
+            List<String> changed = lockedChanges(voucher, request);
+            if (!changed.isEmpty()) {
+                throw new ConflictException(LOCKED_REASON + " Không đổi được: " + String.join(", ", changed) + ".");
             }
+            voucher.setEndDate(request.getEndDate());
+            voucher.setUsageLimit(request.getUsageLimit() == null ? 0 : request.getUsageLimit());
         } else {
-            if (!code.equals(voucher.getCode()) && voucherRepository.existsByCode(code)) {
-                throw new ConflictException("Mã voucher " + code + " đã tồn tại");
-            }
-            voucher.setCode(code);
             voucher.setDiscountType(request.getDiscountType());
             voucher.setDiscountValue(request.getDiscountValue());
             voucher.setIsCoupleOnly(Boolean.TRUE.equals(request.getIsCoupleOnly()));
             voucher.setStartDate(request.getStartDate());
+            voucher.setTitle(request.getTitle().trim());
+            voucher.setMinInvoiceValue(request.getMinInvoiceValue() == null ? BigDecimal.ZERO : request.getMinInvoiceValue());
+            voucher.setMaxDiscountAmount(maxDiscountOf(request));
+            voucher.setIsPublic(Boolean.TRUE.equals(request.getIsPublic()));
+            voucher.setUsageLimit(request.getUsageLimit() == null ? 0 : request.getUsageLimit());
+            voucher.setEndDate(request.getEndDate());
         }
-        applyEditable(voucher, request);
         if (request.getIsActive() != null) {
             changeActive(voucher, request.getIsActive());
         }
-        return toResponse(voucher);
+        return toResponse(voucherRepository.saveAndFlush(voucher));
+    }
+
+    /** What a request would change on a used / issued voucher besides the end date (later), the limit (higher) and on/off. */
+    private static List<String> lockedChanges(Voucher voucher, VoucherUpsertRequest request) {
+        List<String> changed = new ArrayList<>();
+        if (!Objects.equals(request.getTitle() == null ? null : request.getTitle().trim(), voucher.getTitle())) {
+            changed.add("tên voucher");
+        }
+        if (!Objects.equals(request.getDiscountType(), voucher.getDiscountType())) {
+            changed.add("loại giảm");
+        }
+        if (!sameAmount(request.getDiscountValue(), voucher.getDiscountValue())) {
+            changed.add("giá trị giảm");
+        }
+        if (!sameAmount(request.getMinInvoiceValue() == null ? BigDecimal.ZERO : request.getMinInvoiceValue(), voucher.getMinInvoiceValue())) {
+            changed.add("giá trị đơn tối thiểu");
+        }
+        if (!sameAmount(maxDiscountOf(request), voucher.getMaxDiscountAmount())) {
+            changed.add("mức giảm tối đa");
+        }
+        if (Boolean.TRUE.equals(request.getIsCoupleOnly()) != Boolean.TRUE.equals(voucher.getIsCoupleOnly())) {
+            changed.add("chỉ dành cho cặp đôi");
+        }
+        if (Boolean.TRUE.equals(request.getIsPublic()) != Boolean.TRUE.equals(voucher.getIsPublic())) {
+            changed.add("mã công khai");
+        }
+        if (!sameMinute(request.getStartDate(), voucher.getStartDate())) {
+            changed.add("ngày bắt đầu");
+        }
+        if (request.getEndDate() != null && voucher.getEndDate() != null
+                && request.getEndDate().truncatedTo(ChronoUnit.MINUTES).isBefore(voucher.getEndDate().truncatedTo(ChronoUnit.MINUTES))) {
+            changed.add("ngày kết thúc sớm hơn (chỉ được gia hạn)");
+        }
+        int oldLimit = voucher.getUsageLimit() == null ? 0 : voucher.getUsageLimit();
+        int newLimit = request.getUsageLimit() == null ? 0 : request.getUsageLimit();
+        boolean limitLowered = oldLimit == 0 ? newLimit != 0 : newLimit != 0 && newLimit < oldLimit;
+        if (limitLowered) {
+            changed.add("giới hạn lượt dùng thấp hơn (chỉ được tăng)");
+        }
+        return changed;
+    }
+
+    /** The cap of a percent (required) or free-shipping (optional) voucher; fixed and gift vouchers have none. */
+    private static BigDecimal maxDiscountOf(VoucherUpsertRequest request) {
+        if (!VoucherDiscountType.isValid(request.getDiscountType())) {
+            return null;
+        }
+        VoucherDiscountType type = VoucherDiscountType.fromCode(request.getDiscountType());
+        return type == VoucherDiscountType.PERCENT || type == VoucherDiscountType.FREE_SHIPPING
+                ? request.getMaxDiscountAmount() : null;
+    }
+
+    private static boolean sameAmount(BigDecimal first, BigDecimal second) {
+        if (first == null || second == null) {
+            return first == null && second == null;
+        }
+        return first.compareTo(second) == 0;
+    }
+
+    private String nextCode(Integer voucherId) {
+        String code = String.format("VC%06d", voucherId);
+        int suffix = 2;
+        while (voucherRepository.existsByCode(code)) {
+            code = String.format("VC%06d-%d", voucherId, suffix++);
+        }
+        return code;
+    }
+
+    private static Sort sortOf(String sort) {
+        Map<String, String> fields = Map.of("code", "code", "startdate", "startDate", "enddate", "endDate",
+                "usedcount", "usedCount", "id", "voucherId");
+        if (sort == null || sort.isBlank()) {
+            return Sort.by(Sort.Direction.DESC, "voucherId");
+        }
+        String[] parts = sort.trim().toLowerCase(Locale.ROOT).split(",");
+        String field = fields.get(parts[0]);
+        if (field == null) {
+            throw new BadRequestException("Không sắp xếp được theo " + parts[0]);
+        }
+        Sort.Direction direction = parts.length > 1 && parts[1].equals("desc") ? Sort.Direction.DESC : Sort.Direction.ASC;
+        return field.equals("voucherId") ? Sort.by(direction, field) : Sort.by(direction, field).and(Sort.by(Sort.Direction.DESC, "voucherId"));
     }
 
     public AdminVoucherResponse setStatus(Integer voucherId, boolean active) {
@@ -172,20 +307,10 @@ public class AdminVoucherService {
         voucher.setIsActive(active);
     }
 
-    /** Fields that may always change (also on a locked voucher). */
-    private static void applyEditable(Voucher voucher, VoucherUpsertRequest request) {
-        voucher.setTitle(request.getTitle().trim());
-        voucher.setMinInvoiceValue(request.getMinInvoiceValue() == null ? BigDecimal.ZERO : request.getMinInvoiceValue());
-        voucher.setMaxDiscountAmount(request.getMaxDiscountAmount());
-        voucher.setUsageLimit(request.getUsageLimit() == null ? 0 : request.getUsageLimit());
-        voucher.setIsPublic(Boolean.TRUE.equals(request.getIsPublic()));
-        voucher.setEndDate(request.getEndDate());
-    }
-
     /** Field-level rules on top of Bean Validation; all problems are returned together (400). */
     private static void validate(VoucherUpsertRequest request, String code, Voucher existing) {
         List<FieldErrorResponse> errors = new ArrayList<>();
-        if (!CODE_PATTERN.matcher(code).matches()) {
+        if (code != null && !CODE_PATTERN.matcher(code).matches()) {
             errors.add(new FieldErrorResponse("code", "Mã gồm 3 - 30 ký tự chữ in hoa, số, dấu - hoặc _"));
         }
         if (!VoucherDiscountType.isValid(request.getDiscountType())) {
@@ -196,6 +321,9 @@ public class AdminVoucherService {
                 case PERCENT -> {
                     if (value.compareTo(BigDecimal.ONE) < 0 || value.compareTo(HUNDRED) > 0) {
                         errors.add(new FieldErrorResponse("discountValue", "Phần trăm giảm phải từ 1 đến 100"));
+                    }
+                    if (request.getMaxDiscountAmount() == null) {
+                        errors.add(new FieldErrorResponse("maxDiscountAmount", "Voucher giảm theo % cần mức giảm tối đa"));
                     }
                 }
                 case FIXED, FREE_SHIPPING -> {

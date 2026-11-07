@@ -2,14 +2,14 @@ import { CalendarHeart, Gift } from 'lucide-react';
 import { REWARD_ICONS } from '../../utils/loveRewardOptions';
 
 /** Public milestones (GET /milestones): what couples receive after N days together. */
-const MilestoneList = ({ milestones, title = 'Quà tặng theo cột mốc ngày yêu' }) => {
+const MilestoneList = ({ milestones, title = 'Quà tặng theo cột mốc ngày yêu', columns = 'sm:grid-cols-2' }) => {
   if (!milestones?.length) return null;
   return (
     <section className="bg-white rounded-3xl border border-pink-100 p-6 shadow-sm">
       <h2 className="flex items-center gap-2 text-lg font-bold text-gray-900 mb-4">
         <CalendarHeart className="w-5 h-5 text-primary-500" /> {title}
       </h2>
-      <ol className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <ol className={`grid grid-cols-1 ${columns} gap-3`}>
         {milestones.map((milestone) => {
           const Icon = REWARD_ICONS[milestone.rewardType] || Gift;
           return (

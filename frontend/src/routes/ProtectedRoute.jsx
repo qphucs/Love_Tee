@@ -5,17 +5,17 @@ import Forbidden from '../pages/Forbidden';
 import { loginPathFor } from './routePaths';
 
 /**
- * Customer-only pages (cart, checkout, my orders).
- * Guests are sent to login; admin-area accounts get the "no permission" page.
+ * Shopping pages (cart, checkout, my orders...): customers and the admin (who also has a customer profile).
+ * Guests are sent to login; staff never reach them (the shop layout sends them to /staff/pos).
  */
 const ProtectedRoute = ({ children }) => {
-  const { initializing, isAuthenticated, isCustomer } = useAuth();
+  const { initializing, isAuthenticated, canShop } = useAuth();
   const location = useLocation();
 
   if (initializing) return <Loading text="Đang kiểm tra đăng nhập..." />;
   if (!isAuthenticated) return <Navigate to={loginPathFor(location)} replace />;
-  if (!isCustomer) {
-    return <Forbidden message="Trang này dành cho tài khoản khách hàng. Tài khoản quản trị không thể mua hàng." />;
+  if (!canShop) {
+    return <Forbidden message="Trang này dành cho tài khoản mua hàng." />;
   }
 
   return children || <Outlet />;

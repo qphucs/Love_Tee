@@ -14,7 +14,7 @@ class InvoiceStatusPolicyTest {
             InvoiceStatus.PENDING, List.of(InvoiceStatus.CONFIRMED, InvoiceStatus.CANCELLED),
             InvoiceStatus.CONFIRMED, List.of(InvoiceStatus.PROCESSING, InvoiceStatus.CANCELLED),
             InvoiceStatus.PROCESSING, List.of(InvoiceStatus.SHIPPING),
-            InvoiceStatus.SHIPPING, List.of(InvoiceStatus.COMPLETED),
+            InvoiceStatus.SHIPPING, List.of(InvoiceStatus.COMPLETED, InvoiceStatus.CANCELLED),
             InvoiceStatus.COMPLETED, List.of(),
             InvoiceStatus.CANCELLED, List.of(),
             InvoiceStatus.REFUNDED, List.of());
@@ -28,6 +28,30 @@ class InvoiceStatusPolicyTest {
                         .isEqualTo(EXPECTED.get(from).contains(to));
             }
         }
+    }
+
+    @Test
+    void onlyTheAdminRefundsACompletedInvoiceOfEitherChannel() {
+        assertThat(InvoiceStatusPolicy.nextStatuses(InvoiceStatus.COMPLETED, false, false)).isEmpty();
+        assertThat(InvoiceStatusPolicy.nextStatuses(InvoiceStatus.COMPLETED, false, true)).containsExactly(InvoiceStatus.REFUNDED);
+        assertThat(InvoiceStatusPolicy.nextStatuses(InvoiceStatus.COMPLETED, true, true)).containsExactly(InvoiceStatus.REFUNDED);
+        assertThat(InvoiceStatusPolicy.isAdminOnly(InvoiceStatus.REFUNDED)).isTrue();
+    }
+
+    @Test
+    void posInvoicesHaveNoOrderFlow() {
+        for (InvoiceStatus status : InvoiceStatus.values()) {
+            assertThat(InvoiceStatusPolicy.nextStatuses(status, true, false)).as("%s", status).isEmpty();
+        }
+    }
+
+    @Test
+    void staffFollowTheOnlineFlow() {
+        for (InvoiceStatus status : InvoiceStatus.values()) {
+            assertThat(InvoiceStatusPolicy.nextStatuses(status, false, false)).as("%s", status)
+                    .containsExactlyElementsOf(EXPECTED.get(status));
+        }
+        assertThat(InvoiceStatusPolicy.needsShipment(InvoiceStatus.SHIPPING)).isTrue();
     }
 
     @Test
@@ -45,6 +69,15 @@ class InvoiceStatusPolicyTest {
         assertThat(InvoiceStatusPolicy.deductsStock(InvoiceStatus.CONFIRMED, InvoiceStatus.PROCESSING)).isFalse();
         assertThat(InvoiceStatusPolicy.restoresStock(InvoiceStatus.CONFIRMED, InvoiceStatus.CANCELLED)).isTrue();
         assertThat(InvoiceStatusPolicy.restoresStock(InvoiceStatus.PENDING, InvoiceStatus.CANCELLED)).isFalse();
+        assertThat(InvoiceStatusPolicy.restoresStock(InvoiceStatus.COMPLETED, InvoiceStatus.REFUNDED)).isTrue();
+    }
+
+    @Test
+    void aParcelThatCameBackIsACancellationAfterShippingThatRestoresTheStock() {
+        assertThat(InvoiceStatusPolicy.restoresStock(InvoiceStatus.SHIPPING, InvoiceStatus.CANCELLED)).isTrue();
+        assertThat(InvoiceStatusPolicy.isFailedDelivery(InvoiceStatus.SHIPPING, InvoiceStatus.CANCELLED)).isTrue();
+        assertThat(InvoiceStatusPolicy.isFailedDelivery(InvoiceStatus.CONFIRMED, InvoiceStatus.CANCELLED)).isFalse();
+        assertThat(InvoiceStatusPolicy.restoresStock(InvoiceStatus.SHIPPING, InvoiceStatus.COMPLETED)).isFalse();
     }
 
     @Test

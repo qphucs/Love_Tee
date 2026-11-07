@@ -1,7 +1,10 @@
 package com.lovetee.checkout.service;
 
+import com.lovetee.account.service.AccountDirectory;
 import com.lovetee.cart.entity.CartItem;
 import com.lovetee.cart.repository.CartItemRepository;
+import com.lovetee.cart.service.CartService;
+import com.lovetee.common.exception.ConflictException;
 import com.lovetee.checkout.dto.*;
 import com.lovetee.checkout.entity.Invoice;
 import com.lovetee.checkout.entity.InvoiceDetail;
@@ -12,7 +15,8 @@ import com.lovetee.checkout.repository.InvoiceHistoryRepository;
 import com.lovetee.checkout.repository.InvoiceRepository;
 import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ResourceNotFoundException;
-import com.lovetee.product.entity.ProductBundle;
+import com.lovetee.inventory.service.InventoryService;
+import com.lovetee.myaccount.service.MyAddressService;
 import com.lovetee.product.entity.ProductVariant;
 import com.lovetee.voucher.service.AppliedVoucher;
 import com.lovetee.voucher.service.VoucherService;
@@ -24,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -36,53 +41,66 @@ public class InvoiceService {
     private final InvoiceRepository invoiceRepository;
     private final InvoiceHistoryRepository invoiceHistoryRepository;
     private final CartItemRepository cartItemRepository;
+    private final CartService cartService;
     private final CheckoutService checkoutService;
     private final VoucherService voucherService;
     private final InvoiceCodeGenerator invoiceCodeGenerator;
     private final ShippingFeePolicy shippingFeePolicy;
     private final InvoiceStatusService invoiceStatusService;
+    private final AccountDirectory accountDirectory;
+    private final InventoryService inventoryService;
+    private final MyAddressService myAddressService;
+    private final InvoiceWalletPayments walletPayments;
 
-    /** Online orders accept cash on delivery or bank transfer (CK_payment_transactions_method). */
-    private static final Set<String> ONLINE_PAYMENT_METHODS = Set.of("cod", "bank_transfer");
+    /**
+     * Online orders accept cash on delivery or bank transfer, with or without a part from Ví LoveTee, or the wallet
+     * alone (CK_payment_transactions_method).
+     */
+    private static final Set<String> ONLINE_PAYMENT_METHODS = Set.of("cod", "bank_transfer", InvoiceWalletPayments.WALLET);
 
     /** Cart checkout (POST /invoices). */
     public CreateInvoiceResponse createInvoice(Long customerId, CreateInvoiceRequest request) {
+        if (request.getAddressId() != null) {
+            // delivered to an address of the customer's book: its snapshot is written on the invoice
+            MyAddressService.Receiver receiver = myAddressService.receiverOf(customerId, request.getAddressId());
+            request.setRecipientName(receiver.name());
+            request.setReceiverPhone(receiver.phone());
+            request.setReceiverFullAddress(receiver.fullAddress());
+        }
         validateDeliveryInfo(request.getRecipientName(), request.getReceiverPhone(),
                 request.getReceiverFullAddress(), request.getPaymentMethod());
-        List<CartItem> cartItems = cartItemRepository.findByCustomerIdOrderByUpdatedAtDesc(customerId);
-        if (cartItems == null || cartItems.isEmpty()) {
+        // only the ticked lines (request.cartItemIds; null = the whole cart) are ordered and leave the cart
+        List<CartItem> cartItems = cartService.selectItems(customerId, request.getCartItemIds());
+        if (cartItems.isEmpty()) {
             throw new BadRequestException("Giỏ hàng của bạn đang trống, không thể tạo đơn hàng");
         }
 
         BigDecimal subtotal = BigDecimal.ZERO;
         List<InvoiceDetail> details = new ArrayList<>();
+        Map<String, List<CartItem>> pairs = CartService.pairGroups(cartItems);
 
         for (CartItem item : cartItems) {
-            BigDecimal unitPrice = BigDecimal.ZERO;
-            String productName = "Sản phẩm";
-            String sku = "";
-            String option = "";
             ProductVariant variant = item.getVariant();
-            ProductBundle bundle = item.getBundle();
-
-            if (variant != null) {
-                unitPrice = variant.getEffectivePrice();
-                productName = variant.getProduct() != null ? variant.getProduct().getProductName() : "Áo thun LoveTee";
-                sku = variant.getSku();
-                option = "Size: " + variant.getSize() + " | Màu: " + variant.getColor();
-            } else if (bundle != null) {
-                unitPrice = bundle.getBundlePrice();
-                productName = bundle.getBundleName();
-                sku = "BUNDLE-" + bundle.getBundleId();
-                option = "Set đồ đôi";
+            if (!CartService.isSellable(variant)) {
+                throw new ConflictException("Sản phẩm \"" + (variant != null && variant.getProduct() != null ? variant.getProduct().getProductName() : "trong giỏ")
+                        + "\"" + (variant != null ? " (" + variant.getSize() + " / " + variant.getColor() + ")" : "") + " đã ngừng bán, vui lòng xoá khỏi giỏ hàng");
             }
+            boolean pair = item.getPairGroupId() != null;
+            if (pair && !CartService.isPairSellable(pairs.get(item.getPairGroupId()))) {
+                throw new ConflictException("Sản phẩm \"" + variant.getProduct().getProductName() + "\" không còn bán theo cặp, vui lòng xoá khỏi giỏ hàng");
+            }
+            // a pair: the two lines share the pair price (the odd đồng goes to the second one), the invoice keeps it
+            BigDecimal unitPrice = CartService.unitPriceOf(item, pairs);
+            String productName = variant.getProduct().getProductName();
+            String sku = variant.getSku();
+            String option = (pair ? "Mua cặp | " : "") + "Size: " + variant.getSize() + " | Màu: " + variant.getColor();
 
             BigDecimal lineTotal = unitPrice.multiply(BigDecimal.valueOf(item.getQuantity()));
             subtotal = subtotal.add(lineTotal);
 
             details.add(InvoiceDetail.builder()
                     .variant(variant)
-                    .bundle(bundle)
+                    .pairGroupId(item.getPairGroupId())
                     .productNameSnapshot(productName)
                     .skuSnapshot(sku)
                     .optionSnapshot(option)
@@ -92,7 +110,9 @@ public class InvoiceService {
                     .build());
         }
 
-        InvoiceTotals totals = calculateTotals(customerId, subtotal, BigDecimal.ZERO, request.getVoucherCodes(), true);
+        // same fee as the checkout preview: zone of the chosen address, weight of the ordered lines
+        BigDecimal shippingFee = checkoutService.shippingQuote(customerId, request.getAddressId(), cartItems, subtotal).fee();
+        InvoiceTotals totals = calculateTotals(customerId, subtotal, BigDecimal.ZERO, shippingFee, request.getVoucherCodes(), true);
 
         Invoice invoice = Invoice.builder()
                 .invoiceCode(invoiceCodeGenerator.nextCode())
@@ -112,81 +132,20 @@ public class InvoiceService {
                 .note(request.getNote())
                 .build();
         details.forEach(invoice::addDetail);
-        invoice.addTransaction(PaymentTransaction.builder()
-                .paymentMethod(request.getPaymentMethod() != null ? request.getPaymentMethod() : "cod")
-                .amount(totals.grandTotal())
-                .status("pending")
-                .build());
+        walletPayments.addPayments(invoice, customerId, request.getWalletAmount(), request.getPaymentMethod());
 
+        // Locks the stock rows, then every line must fit in what can still be sold (409 otherwise); the lock is held
+        // until the order is committed, so two customers cannot both take the last unit.
+        inventoryService.lockAvailable(InvoiceStockService.quantitiesByVariant(invoice));
         Invoice saved = invoiceRepository.save(invoice);
+        walletPayments.chargeWallet(saved, null); // same transaction: no order without its wallet debit, and back
         recordVoucherUsage(customerId, saved, totals);
         invoiceStatusService.recordCreation(saved, null, "Tạo từ giỏ hàng");
 
-        // Clear user's cart after creating invoice
-        cartItemRepository.deleteByCustomerId(customerId);
+        // The ordered lines leave the cart; the lines that were not ticked stay in it
+        cartItemRepository.deleteAll(cartItems);
 
         return toCreateResponse(saved);
-    }
-
-    /**
-     * Invoice of an approved custom request (no cart). The custom module validates the request, the variants
-     * and the stock, and links the request to the returned invoice; this method prices and saves the invoice
-     * with the same rules as the cart checkout (code, shipping, vouchers, payment, history).
-     */
-    public Invoice createInvoiceFromCustomRequest(CustomRequestInvoiceDraft draft) {
-        validateDeliveryInfo(draft.receiverName(), draft.receiverPhone(), draft.receiverFullAddress(), draft.paymentMethod());
-        if (draft.lines() == null || draft.lines().isEmpty()) {
-            throw new BadRequestException("Yêu cầu custom không có áo nào để đặt hàng");
-        }
-
-        BigDecimal subtotal = draft.lines().stream()
-                .map(CustomRequestInvoiceDraft.Line::unitPrice)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        InvoiceTotals totals = calculateTotals(draft.customerId(), subtotal, draft.customizationFee(),
-                draft.voucherCodes(), true);
-
-        Invoice invoice = Invoice.builder()
-                .invoiceCode(invoiceCodeGenerator.nextCode())
-                .invoiceChannel("online")
-                .customerId(draft.customerId())
-                .coupleId(draft.coupleId())
-                .receiverName(draft.receiverName().trim())
-                .receiverPhone(draft.receiverPhone().trim())
-                .receiverFullAddress(draft.receiverFullAddress().trim())
-                .subtotalAmount(totals.subtotalAmount())
-                .customizationFee(totals.customizationFee())
-                .discountAmount(totals.discountAmount())
-                .shippingFee(totals.shippingFee())
-                .grandTotal(totals.grandTotal())
-                .invoiceStatus(InvoiceStatus.PENDING.getCode())
-                .paymentStatus("unpaid")
-                .shippingStatus("pending")
-                .note(draft.note())
-                .build();
-        for (CustomRequestInvoiceDraft.Line line : draft.lines()) {
-            invoice.addDetail(InvoiceDetail.builder()
-                    .variant(line.variant())
-                    .customRequestId(line.customRequestId())
-                    .customRequestItemId(line.customRequestItemId())
-                    .productNameSnapshot(line.productNameSnapshot())
-                    .skuSnapshot(line.variant().getSku())
-                    .optionSnapshot(truncate(line.optionSnapshot(), 255))
-                    .quantity(1)
-                    .unitPrice(line.unitPrice())
-                    .lineTotal(line.unitPrice())
-                    .build());
-        }
-        invoice.addTransaction(PaymentTransaction.builder()
-                .paymentMethod(draft.paymentMethod() != null ? draft.paymentMethod() : "cod")
-                .amount(totals.grandTotal())
-                .status("pending")
-                .build());
-
-        Invoice saved = invoiceRepository.save(invoice);
-        recordVoucherUsage(draft.customerId(), saved, totals);
-        invoiceStatusService.recordCreation(saved, draft.actorAccountId(), draft.historyNote());
-        log.info("Invoice {} created from a custom request for customer {}", saved.getInvoiceCode(), draft.customerId());
-        return saved;
     }
 
     /**
@@ -197,8 +156,14 @@ public class InvoiceService {
     @Transactional(readOnly = true)
     public InvoiceTotals calculateTotals(Long customerId, BigDecimal subtotal, BigDecimal customizationFee,
                                         List<String> voucherCodes, boolean strict) {
+        return calculateTotals(customerId, subtotal, customizationFee, shippingFeePolicy.calculate(subtotal), voucherCodes, strict);
+    }
+
+    /** Same, with the shipping fee already computed (zone and weight known). */
+    @Transactional(readOnly = true)
+    public InvoiceTotals calculateTotals(Long customerId, BigDecimal subtotal, BigDecimal customizationFee,
+                                        BigDecimal shippingFee, List<String> voucherCodes, boolean strict) {
         BigDecimal customization = customizationFee == null ? BigDecimal.ZERO : customizationFee;
-        BigDecimal shippingFee = shippingFeePolicy.calculate(subtotal);
         List<AppliedVoucherResponse> appliedVouchers = checkoutService.applyVouchers(
                 customerId, voucherCodes, subtotal, shippingFee, strict);
         BigDecimal discountAmount = appliedVouchers.stream()
@@ -294,9 +259,15 @@ public class InvoiceService {
             }
         }
 
+        // the method of the part not paid from the wallet ("wallet" when the wallet paid everything)
         String method = "cod";
+        BigDecimal walletAmount = BigDecimal.ZERO;
         if (inv.getTransactions() != null && !inv.getTransactions().isEmpty()) {
-            method = inv.getTransactions().get(0).getPaymentMethod();
+            method = inv.getTransactions().stream().map(PaymentTransaction::getPaymentMethod)
+                    .filter(m -> !InvoiceWalletPayments.WALLET.equals(m)).findFirst().orElse(InvoiceWalletPayments.WALLET);
+            walletAmount = inv.getTransactions().stream()
+                    .filter(tx -> InvoiceWalletPayments.WALLET.equals(tx.getPaymentMethod()))
+                    .map(PaymentTransaction::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
         }
 
         return InvoiceDetailResponse.builder()
@@ -306,6 +277,8 @@ public class InvoiceService {
                 .invoiceStatus(inv.getInvoiceStatus())
                 .paymentStatus(inv.getPaymentStatus())
                 .shippingStatus(inv.getShippingStatus())
+                .buyerName(inv.getBuyerName())
+                .buyerPhone(inv.getBuyerPhone())
                 .receiverName(inv.getReceiverName())
                 .receiverPhone(inv.getReceiverPhone())
                 .receiverFullAddress(inv.getReceiverFullAddress())
@@ -315,13 +288,28 @@ public class InvoiceService {
                 .shippingFee(inv.getShippingFee())
                 .grandTotal(inv.getGrandTotal())
                 .paymentMethod(method)
+                .walletAmount(walletAmount)
+                .carrierName(inv.getCarrierName())
+                .trackingCode(inv.getTrackingCode())
                 .note(inv.getNote())
+                .awaitingTransfer(InvoiceWalletPayments.waitsForTransfer(inv))
+                .paymentExpiresAt(inv.getPaymentExpiresAt())
                 .createdAt(inv.getCreatedAt())
                 .updatedAt(inv.getUpdatedAt())
                 .items(itemResponses)
-                .histories(invoiceHistoryRepository.findByInvoiceIdOrderByCreatedAtAscHistoryIdAsc(inv.getInvoiceId())
-                        .stream().map(InvoiceService::toHistoryResponse).toList())
+                .histories(histories(inv.getInvoiceId()))
                 .build();
+    }
+
+    /** Status timeline with the name of the account behind each change. */
+    private List<InvoiceHistoryResponse> histories(Long invoiceId) {
+        List<InvoiceHistory> rows = invoiceHistoryRepository.findByInvoiceIdOrderByCreatedAtAscHistoryIdAsc(invoiceId);
+        Map<Integer, String> names = accountDirectory.displayNames(rows.stream().map(InvoiceHistory::getUpdatedByAccountId).toList());
+        return rows.stream().map(history -> {
+            InvoiceHistoryResponse response = toHistoryResponse(history);
+            response.setUpdatedByName(history.getUpdatedByAccountId() == null ? null : names.get(history.getUpdatedByAccountId()));
+            return response;
+        }).toList();
     }
 
     public static InvoiceHistoryResponse toHistoryResponse(InvoiceHistory history) {

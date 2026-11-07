@@ -2,6 +2,7 @@ package com.lovetee.couple.repository;
 
 import com.lovetee.couple.entity.Milestone;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -10,7 +11,7 @@ import java.util.Collection;
 import java.util.List;
 
 @Repository
-public interface MilestoneRepository extends JpaRepository<Milestone, Integer> {
+public interface MilestoneRepository extends JpaRepository<Milestone, Integer>, JpaSpecificationExecutor<Milestone> {
 
     List<Milestone> findByIsActiveTrueOrderByRequiredDaysAsc();
 

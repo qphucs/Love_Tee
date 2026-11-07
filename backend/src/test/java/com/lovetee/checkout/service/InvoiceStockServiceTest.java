@@ -3,40 +3,30 @@ package com.lovetee.checkout.service;
 import com.lovetee.checkout.entity.Invoice;
 import com.lovetee.checkout.entity.InvoiceDetail;
 import com.lovetee.common.exception.ConflictException;
+import com.lovetee.inventory.entity.StockMovement;
+import com.lovetee.inventory.service.InMemoryStock;
 import com.lovetee.product.entity.ProductVariant;
-import com.lovetee.store.Store;
-import com.lovetee.store.StoreInventory;
-import com.lovetee.store.StoreInventoryRepository;
-import com.lovetee.store.StoreRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
-
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
 
+/** One stock for online orders and the counter: both take from it, a cancellation gives back what was taken. */
 class InvoiceStockServiceTest {
 
-    private StoreRepository storeRepository;
-    private StoreInventoryRepository inventoryRepository;
+    private InMemoryStock stock;
     private InvoiceStockService service;
-    private final Store warehouse = Store.builder().storeId(2).storeCode("WH-HN-01").storeName("Kho Trung Tâm").isWarehouse(true).build();
 
     @BeforeEach
     void setUp() {
-        storeRepository = mock(StoreRepository.class);
-        inventoryRepository = mock(StoreInventoryRepository.class);
-        service = new InvoiceStockService(storeRepository, inventoryRepository);
-        when(storeRepository.findFirstByIsWarehouseTrueAndIsActiveTrueOrderByStoreIdAsc()).thenReturn(Optional.of(warehouse));
+        stock = new InMemoryStock();
+        service = new InvoiceStockService(stock.service);
     }
 
-    /** Couple set: two shirts of the same variant + one of another variant. */
+    /** Couple set: two shirts of the same variant + one line of another variant. */
     private static Invoice invoice() {
-        Invoice invoice = Invoice.builder().invoiceCode("INV202610070001").build();
+        Invoice invoice = Invoice.builder().invoiceId(40L).invoiceCode("INV202610070001").build();
         invoice.addDetail(line(5L, 1));
         invoice.addDetail(line(5L, 1));
         invoice.addDetail(line(6L, 2));
@@ -47,59 +37,64 @@ class InvoiceStockServiceTest {
         return InvoiceDetail.builder().variant(ProductVariant.builder().variantId(variantId).build()).quantity(quantity).build();
     }
 
-    private StoreInventory stock(int variantId, int quantity) {
-        StoreInventory inventory = StoreInventory.builder().storeId(2).variantId(variantId).stockQuantity(quantity).build();
-        when(inventoryRepository.findForUpdate(2, variantId)).thenReturn(Optional.of(inventory));
-        return inventory;
-    }
-
     @Test
-    void deductsTheTotalQuantityPerVariantFromTheWarehouse() {
-        StoreInventory variant5 = stock(5, 10);
-        StoreInventory variant6 = stock(6, 3);
+    void confirmedOnlineInvoiceTakesTheTotalPerVariantAndRecordsIt() {
+        stock.stock(5, 10).stock(6, 3);
 
-        service.deductForInvoice(invoice());
+        service.deductForInvoice(invoice(), 9);
 
-        assertThat(variant5.getStockQuantity()).isEqualTo(8);
-        assertThat(variant6.getStockQuantity()).isEqualTo(1);
-        verify(inventoryRepository, times(2)).save(any());
-    }
-
-    @Test
-    void refusesWhenOneVariantDoesNotHaveEnoughStock() {
-        stock(5, 1);
-        stock(6, 3);
-        assertThatThrownBy(() -> service.deductForInvoice(invoice()))
-                .isInstanceOf(ConflictException.class)
-                .hasMessageContaining("không đủ hàng");
-    }
-
-    @Test
-    void refusesWhenTheVariantHasNoInventoryRow() {
-        when(inventoryRepository.findForUpdate(any(), any())).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> service.deductForInvoice(invoice())).isInstanceOf(ConflictException.class);
-    }
-
-    @Test
-    void restoresStockAndCreatesMissingRows() {
-        StoreInventory variant5 = stock(5, 0);
-        when(inventoryRepository.findForUpdate(2, 6)).thenReturn(Optional.empty());
-
-        service.restoreForInvoice(invoice());
-
-        assertThat(variant5.getStockQuantity()).isEqualTo(2);
-        ArgumentCaptor<StoreInventory> saved = ArgumentCaptor.forClass(StoreInventory.class);
-        verify(inventoryRepository, times(2)).save(saved.capture());
-        assertThat(saved.getAllValues()).anySatisfy(row -> {
-            assertThat(row.getVariantId()).isEqualTo(6);
-            assertThat(row.getStockQuantity()).isEqualTo(2);
-            assertThat(row.getStoreId()).isEqualTo(2);
+        assertThat(stock.quantity(5)).isEqualTo(8);
+        assertThat(stock.quantity(6)).isEqualTo(1);
+        assertThat(stock.movements).extracting(StockMovement::getType).containsOnly("online_sale");
+        assertThat(stock.movements).extracting(StockMovement::getVariantId).containsExactly(5, 6);
+        assertThat(stock.movements).allSatisfy(movement -> {
+            assertThat(movement.getInvoiceId()).isEqualTo(40);
+            assertThat(movement.getCreatedByAccountId()).isEqualTo(9);
         });
     }
 
     @Test
-    void refusesWhenThereIsNoActiveWarehouse() {
-        when(storeRepository.findFirstByIsWarehouseTrueAndIsActiveTrueOrderByStoreIdAsc()).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> service.deductForInvoice(invoice())).isInstanceOf(ConflictException.class);
+    void refusesWhenOneVariantDoesNotHaveEnoughStock() {
+        stock.stock(5, 1).stock(6, 3);
+        assertThatThrownBy(() -> service.deductForInvoice(invoice(), 9))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("Không đủ hàng");
+    }
+
+    @Test
+    void posSaleAndOnlineOrdersTakeFromTheSameStock() {
+        stock.stock(5, 4).stock(6, 4);
+        service.deductForPosSale(invoice(), 9);
+        assertThat(stock.quantity(5)).isEqualTo(2);
+        assertThat(stock.quantity(6)).isEqualTo(2);
+
+        Invoice online = Invoice.builder().invoiceId(41L).invoiceCode("INV202610070002").build();
+        online.addDetail(line(5L, 2));
+        service.deductForInvoice(online, 9);
+
+        assertThat(stock.quantity(5)).isZero();
+        assertThat(stock.movements).extracting(StockMovement::getType)
+                .containsExactly("pos_sale", "pos_sale", "online_sale");
+        assertThat(stock.ledgerTotal(5)).isEqualTo(-4);
+    }
+
+    @Test
+    void cancelledInvoiceGetsBackWhatItTook() {
+        stock.stock(5, 10).stock(6, 3);
+        service.deductForInvoice(invoice(), 9);
+
+        service.restoreForInvoice(invoice(), 12);
+
+        assertThat(stock.quantity(5)).isEqualTo(10);
+        assertThat(stock.quantity(6)).isEqualTo(3);
+        assertThat(stock.movements).filteredOn(movement -> "cancel_restore".equals(movement.getType())).hasSize(2)
+                .allSatisfy(movement -> assertThat(movement.getCreatedByAccountId()).isEqualTo(12));
+    }
+
+    @Test
+    void invoiceConfirmedBeforeTheLedgerGetsItsQuantitiesBack() {
+        service.restoreForInvoice(invoice(), 12);
+        assertThat(stock.quantity(5)).isEqualTo(2);
+        assertThat(stock.quantity(6)).isEqualTo(2);
     }
 }

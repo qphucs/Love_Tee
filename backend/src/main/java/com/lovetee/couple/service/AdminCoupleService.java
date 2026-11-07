@@ -1,5 +1,6 @@
 package com.lovetee.couple.service;
 
+import com.lovetee.common.search.KeywordSearch;
 import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ResourceNotFoundException;
 import com.lovetee.common.response.PageResponse;
@@ -9,6 +10,9 @@ import com.lovetee.couple.entity.CoupleStatus;
 import com.lovetee.couple.repository.CoupleMilestoneRewardRepository;
 import com.lovetee.couple.repository.CouplePointLogRepository;
 import com.lovetee.couple.repository.CoupleRepository;
+import com.lovetee.couple.repository.CoupleInsightQuery;
+import com.lovetee.couple.repository.MilestoneRepository;
+import com.lovetee.customer.repository.CustomerQuery;
 import com.lovetee.customer.entity.CustomerProfile;
 import com.lovetee.customer.repository.CustomerProfileRepository;
 import com.lovetee.voucher.repository.CustomerVoucherRepository;
@@ -21,6 +25,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -42,6 +47,9 @@ public class AdminCoupleService {
     private final CustomerProfileRepository customerProfileRepository;
     private final CoupleViewAssembler assembler;
     private final LoveDayCalculator loveDayCalculator;
+    private final CoupleInsightQuery insightQuery;
+    private final MilestoneRepository milestoneRepository;
+    private final CustomerQuery customerQuery;
 
     /** keyword: couple name, member name, phone or customer code. */
     public PageResponse<AdminCoupleSummaryResponse> search(String keyword, String status, int page, int size) {
@@ -49,7 +57,7 @@ public class AdminCoupleService {
             throw new BadRequestException("Trạng thái cặp đôi không hợp lệ: " + status);
         }
         List<Integer> memberIds = keyword == null || keyword.isBlank() ? null
-                : customerProfileRepository.findIdsMatching("%" + keyword.trim().toLowerCase(Locale.ROOT) + "%").stream()
+                : customerProfileRepository.findIdsMatching(KeywordSearch.pattern(keyword)).stream()
                 .map(Long::intValue).toList();
         Specification<Couple> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
@@ -58,7 +66,7 @@ public class AdminCoupleService {
             }
             if (memberIds != null) {
                 List<Predicate> matches = new ArrayList<>();
-                matches.add(cb.like(cb.lower(root.get("coupleName")), "%" + keyword.trim().toLowerCase(Locale.ROOT) + "%"));
+                matches.add(KeywordSearch.anyContains(cb, keyword, root.get("coupleName")));
                 if (!memberIds.isEmpty()) {
                     matches.add(root.get("ownerCustomerId").in(memberIds));
                     matches.add(root.get("partnerCustomerId").in(memberIds));
@@ -109,7 +117,23 @@ public class AdminCoupleService {
                 .toList();
         LocalDateTime now = loveDayCalculator.now();
         return new AdminCoupleDetailResponse(summary(couple, profiles, new long[]{rewards.size(), claimed}, now),
-                rewards, vouchers, logs, now);
+                rewards, vouchers, logs, now, insight(couple, now));
+    }
+
+    /** Orders of both since pairing, sizes of each, next moment (active couples only). */
+    private CoupleInsightResponse insight(Couple couple, LocalDateTime now) {
+        if (!CoupleStatus.ACTIVE.is(couple.getStatus()) || couple.getPairedAt() == null || couple.getPartnerCustomerId() == null) {
+            return null;
+        }
+        List<Integer> members = List.of(couple.getOwnerCustomerId(), couple.getPartnerCustomerId());
+        Object[] totals = insightQuery.totals(members, couple.getPairedAt());
+        long loveDays = LoveDayCalculator.loveDays(couple.getPairedAt(), now);
+        NextLoveMoment next = NextLoveMoment.of(couple.getPairedAt(), loveDays, now.toLocalDate(),
+                milestoneRepository.findByIsActiveTrueOrderByRequiredDaysAsc());
+        return new CoupleInsightResponse((BigDecimal) totals[1], (Long) totals[0],
+                insightQuery.latest(members, couple.getPairedAt(), 10),
+                customerQuery.usualSizes(couple.getOwnerCustomerId()), customerQuery.usualSizes(couple.getPartnerCustomerId()),
+                next.name(), next.days(), next.daysLeft());
     }
 
     /** loveDays: counting for an active couple, frozen at ended_at for an archived one, null before pairing. */

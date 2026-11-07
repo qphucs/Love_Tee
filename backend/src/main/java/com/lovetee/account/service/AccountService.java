@@ -6,9 +6,11 @@ import com.lovetee.account.dto.ChangePasswordRequest;
 import com.lovetee.account.dto.CurrentUserResponse;
 import com.lovetee.account.dto.UpdateProfileRequest;
 import com.lovetee.common.exception.BadRequestException;
+import com.lovetee.common.response.FieldErrorResponse;
 import com.lovetee.common.exception.ResourceNotFoundException;
 import com.lovetee.customer.entity.CustomerProfile;
 import com.lovetee.customer.repository.CustomerProfileRepository;
+import com.lovetee.myaccount.service.LoveIdService;
 import com.lovetee.security.Roles;
 import com.lovetee.staff.StaffProfile;
 import com.lovetee.staff.StaffProfileRepository;
@@ -17,7 +19,12 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.Period;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -30,6 +37,11 @@ public class AccountService {
     private final CustomerProfileRepository customerProfileRepository;
     private final StaffProfileRepository staffProfileRepository;
     private final PasswordEncoder passwordEncoder;
+    private final LoveIdService loveIdService;
+    private final Clock clock;
+
+    static final int MIN_AGE = 13;
+    static final int MAX_AGE = 100;
 
     @Transactional(readOnly = true)
     public CurrentUserResponse getCurrentUser(Integer accountId) {
@@ -39,25 +51,27 @@ public class AccountService {
     public CurrentUserResponse updateProfile(Integer accountId, UpdateProfileRequest request) {
         Account account = findAccount(accountId);
         String phone = blankToNull(request.getPhone());
+        checkAge(request.getDob());
 
-        if (Roles.CUSTOMER.equals(account.getRole())) {
+        // The customer profile (customers, and the admin who also shops): name, gender, date of birth. Its phone and
+        // email change only through PUT /me/phone and /me/email, which ask for the password again.
+        if (!Roles.STAFF.equals(account.getRole())) {
             CustomerProfile profile = ensureCustomerProfile(account);
-            if (phone != null && customerProfileRepository.existsByPhoneAndCustomerIdNot(phone, profile.getCustomerId())) {
-                throw new BadRequestException("Số điện thoại đã được sử dụng");
-            }
-            profile.setFullName(request.getFullName().trim());
-            profile.setPhone(phone);
+            profile.setFullName(request.getFullName().trim().replaceAll("\\s+", " "));
             profile.setGender(blankToNull(request.getGender()));
             profile.setDob(request.getDob());
             customerProfileRepository.save(profile);
-        } else {
+        }
+        if (!Roles.CUSTOMER.equals(account.getRole())) {
             StaffProfile staff = staffProfileRepository.findByAccount_AccountId(accountId)
                     .orElseThrow(() -> new BadRequestException("Tài khoản quản trị này chưa có hồ sơ nhân viên"));
             if (phone != null && staffProfileRepository.existsByPhoneAndStaffIdNot(phone, staff.getStaffId())) {
                 throw new BadRequestException("Số điện thoại đã được sử dụng");
             }
             staff.setFullName(request.getFullName().trim());
-            staff.setPhone(phone);
+            if (request.getPhone() != null) { // absent = unchanged (the shop profile form of an admin does not send it)
+                staff.setPhone(phone);
+            }
             staffProfileRepository.save(staff);
         }
         return toCurrentUser(account);
@@ -72,7 +86,26 @@ public class AccountService {
             throw new BadRequestException("Mật khẩu mới phải khác mật khẩu hiện tại");
         }
         account.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        // every token issued before now is refused: the other devices have to sign in again
+        account.setPasswordChangedAt(LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS));
         accountRepository.save(account);
+    }
+
+    /** Date of birth: not in the future, age from MIN_AGE to MAX_AGE. */
+    void checkAge(LocalDate dob) {
+        if (dob == null) {
+            return;
+        }
+        LocalDate today = LocalDate.now(clock);
+        if (dob.isAfter(today)) {
+            throw new BadRequestException("Ngày sinh không được ở tương lai",
+                    List.of(new FieldErrorResponse("dob", "Ngày sinh không được ở tương lai")));
+        }
+        int age = Period.between(dob, today).getYears();
+        if (age < MIN_AGE || age > MAX_AGE) {
+            String message = "Tuổi phải từ " + MIN_AGE + " đến " + MAX_AGE;
+            throw new BadRequestException(message, List.of(new FieldErrorResponse("dob", message)));
+        }
     }
 
     /**
@@ -98,7 +131,8 @@ public class AccountService {
                 .build();
         profile = customerProfileRepository.saveAndFlush(profile);
         profile.setCustomerCode(String.format("CUS%06d", profile.getCustomerId()));
-        return customerProfileRepository.save(profile);
+        // online customer: an ID LoveTee to be invited as a couple
+        return loveIdService.assignIfMissing(customerProfileRepository.save(profile));
     }
 
     public CurrentUserResponse toCurrentUser(Account account) {
@@ -107,10 +141,9 @@ public class AccountService {
                 .email(account.getEmail())
                 .role(account.getRole())
                 .status(account.getStatus())
-                .adminArea(Roles.isAdminArea(account.getRole()))
                 .fullName(account.getEmail());
 
-        if (Roles.CUSTOMER.equals(account.getRole())) {
+        if (!Roles.STAFF.equals(account.getRole())) {
             customerProfileRepository.findByAccountId(account.getAccountId()).ifPresent(profile -> builder
                     .customerId(profile.getCustomerId())
                     .customerCode(profile.getCustomerCode())
@@ -118,8 +151,12 @@ public class AccountService {
                     .phone(profile.getPhone())
                     .gender(profile.getGender())
                     .dob(profile.getDob())
-                    .totalPoints(profile.getTotalPoints()));
-        } else {
+                    .totalPoints(profile.getTotalPoints())
+                    .avatarUrl(profile.getAvatarUrl())
+                    .loveId(profile.getLoveId()));
+        }
+        if (!Roles.CUSTOMER.equals(account.getRole())) {
+            // admin: the staff profile name wins (it is the name shown in the back office)
             Optional<StaffProfile> staff = staffProfileRepository.findByAccount_AccountId(account.getAccountId());
             staff.ifPresent(profile -> builder
                     .staffId(profile.getStaffId())

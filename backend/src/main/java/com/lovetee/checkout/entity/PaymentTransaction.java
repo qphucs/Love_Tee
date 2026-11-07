@@ -30,6 +30,20 @@ public class PaymentTransaction {
     @Column(name = "amount", nullable = false, precision = 15, scale = 2)
     private BigDecimal amount;
 
+    /** Cash payments at the counter: money handed over by the customer and the change given back. */
+    @Column(name = "cash_given", precision = 15, scale = 2)
+    private BigDecimal cashGiven;
+
+    @Column(name = "change_amount", precision = 15, scale = 2)
+    private BigDecimal changeAmount;
+
+    /** Bank reference of a transfer (unique: the same bank transaction cannot pay two orders). */
+    @Column(name = "provider_transaction_id", length = 100)
+    private String providerTransactionId;
+
+    @Column(name = "transaction_note", length = 255)
+    private String transactionNote;
+
     @Column(name = "status", nullable = false, length = 20)
     @Builder.Default
     private String status = "pending";

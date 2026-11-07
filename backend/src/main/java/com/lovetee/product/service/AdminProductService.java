@@ -2,69 +2,98 @@ package com.lovetee.product.service;
 
 import com.lovetee.category.Category;
 import com.lovetee.category.CategoryRepository;
+import com.lovetee.category.CategoryTree;
 import com.lovetee.common.exception.BadRequestException;
+import com.lovetee.common.exception.ConflictException;
 import com.lovetee.common.exception.ResourceNotFoundException;
 import com.lovetee.common.response.PageResponse;
+import com.lovetee.common.util.Paging;
+import com.lovetee.common.util.SecurityUtils;
 import com.lovetee.common.util.SlugUtils;
+import com.lovetee.inventory.dto.StockDtos.DocumentLineRequest;
+import com.lovetee.inventory.dto.StockDtos.DocumentRequest;
+import com.lovetee.inventory.service.InventoryService;
+import com.lovetee.inventory.service.InventoryService.WriteOff;
+import com.lovetee.inventory.service.StockDocumentService;
 import com.lovetee.product.dto.ProductDetailResponse;
 import com.lovetee.product.dto.ProductImageResponse;
-import com.lovetee.product.dto.ProductSearchCriteria;
 import com.lovetee.product.dto.ProductSummaryResponse;
 import com.lovetee.product.dto.ProductVariantResponse;
 import com.lovetee.product.dto.admin.*;
+import com.lovetee.product.dto.admin.AdminProductDtos.DiscontinueCheck;
+import com.lovetee.product.dto.admin.AdminProductDtos.NameCheck;
+import com.lovetee.product.dto.admin.AdminProductDtos.ProductSaleRow;
+import com.lovetee.product.dto.admin.AdminProductDtos.StatusChangeResult;
 import com.lovetee.product.entity.Product;
+import com.lovetee.product.entity.ProductColor;
 import com.lovetee.product.entity.ProductImage;
 import com.lovetee.product.entity.ProductVariant;
+import com.lovetee.product.repository.AdminProductQuery;
+import com.lovetee.product.repository.ProductColorRepository;
 import com.lovetee.product.repository.ProductImageRepository;
 import com.lovetee.product.repository.ProductRepository;
-import com.lovetee.product.repository.ProductSpecifications;
 import com.lovetee.product.repository.ProductVariantRepository;
-import com.lovetee.store.Store;
-import com.lovetee.store.StoreInventory;
-import com.lovetee.store.StoreInventoryRepository;
-import com.lovetee.store.StoreRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
+import com.lovetee.common.util.MoneyFormat;
+import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
- * Admin management of products, variants, images and stock.
- * Nothing is hard-deleted: products, variants and images are hidden with is_active = false,
- * and "out of stock" is stock_quantity = 0.
+ * Admin management of products, variants and images. Nothing is deleted:
+ * - "Xoá" / "Ngừng kinh doanh" a product: refused while pending online orders contain it; otherwise, in one
+ *   transaction, the product and all its variants are turned off and their whole stock goes to 0 ('discontinue'
+ *   movements). "Kinh doanh lại" turns them on again with stock 0: stock comes back only
+ *   through a stock receipt. A variant is discontinued the same way, for its SKU only.
+ * - Stock is never edited here: it changes only through stock documents, sales and cancellations (InventoryService).
+ * - Codes are generated: product_code by the database (SP000001), SKU {product code}-{màu}-{size} by SkuGenerator;
+ *   neither can be changed. Prices of old invoices are snapshots and do not follow a new price.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional
 public class AdminProductService {
 
-    private static final int MAX_PAGE_SIZE = 100;
-
     private final ProductRepository productRepository;
     private final ProductVariantRepository variantRepository;
     private final ProductImageRepository imageRepository;
     private final CategoryRepository categoryRepository;
-    private final StoreRepository storeRepository;
-    private final StoreInventoryRepository inventoryRepository;
+    private final CategoryTree categoryTree;
+    private final AdminProductQuery productQuery;
     private final ProductMapper productMapper;
+    private final InventoryService inventoryService;
+    private final SecurityUtils securityUtils;
+    private final EntityManager entityManager;
+    private final ProductColorRepository colorRepository;
+    private final StockDocumentService stockDocumentService;
 
     // ---------------------------------------------------------------- products
 
+    /** stock: in | low | out; status: active | inactive; sort: createdAt | price | stock | name | code, asc / desc. */
     @Transactional(readOnly = true)
-    public PageResponse<ProductSummaryResponse> searchProducts(ProductSearchCriteria criteria, int page, int pageSize) {
-        PageRequest pageRequest = PageRequest.of(Math.max(page, 0), Math.min(Math.max(pageSize, 1), MAX_PAGE_SIZE),
-                ProductSpecifications.sortOf(criteria.getSort()));
-        Page<Product> products = productRepository.findAll(ProductSpecifications.matching(criteria, false), pageRequest);
-        List<ProductVariant> variants = products.getContent().stream()
-                .flatMap(product -> productMapper.variantsOf(product, true).stream())
-                .toList();
-        Map<Long, Integer> stock = productMapper.stockByVariantId(variants);
-        return PageResponse.from(products, product -> productMapper.toSummary(product, false, stock));
+    public PageResponse<ProductSummaryResponse> searchProducts(String keyword, Integer categoryId, String status,
+                                                               String stock, Boolean allowCustomization, String sort,
+                                                               int page, int size) {
+        AdminProductQuery.Criteria criteria = new AdminProductQuery.Criteria(keyword,
+                categoryTree.withDescendants(categoryId), status, stock, allowCustomization, sort);
+        int pageSize = Paging.size(size);
+        int pageIndex = Paging.page(page);
+        List<Long> ids = productQuery.searchIds(criteria, pageIndex * pageSize, pageSize);
+        Map<Long, Product> products = productRepository.findAllById(ids).stream()
+                .collect(Collectors.toMap(Product::getProductId, Function.identity()));
+        List<Product> ordered = ids.stream().map(products::get).filter(Objects::nonNull).toList();
+        List<ProductVariant> variants = ordered.stream()
+                .flatMap(product -> productMapper.variantsOf(product, true).stream()).toList();
+        Map<Long, Integer> stockByVariant = productMapper.stockOnHandByVariantId(variants);
+        return PageResponse.of(ordered.stream().map(product -> productMapper.toSummary(product, false, stockByVariant)).toList(),
+                pageIndex, pageSize, productQuery.count(criteria));
     }
 
     @Transactional(readOnly = true)
@@ -76,6 +105,7 @@ public class AdminProductService {
                 .activeProducts(active)
                 .inactiveProducts(total - active)
                 .outOfStockVariants(variantRepository.countActiveVariantsOutOfStock())
+                .pairProducts(productRepository.countByAllowPairTrueAndDeletedAtIsNull())
                 .build();
     }
 
@@ -84,25 +114,35 @@ public class AdminProductService {
         return productMapper.toDetail(findProduct(productId), false);
     }
 
+    /**
+     * A new product with its variants, images and, when sent, its first stock receipt, in one transaction: any failure
+     * leaves nothing. Without a receipt every variant starts at 0 and is filled by a stock receipt later.
+     */
     public ProductDetailResponse createProduct(ProductUpsertRequest request) {
+        String name = ProductNames.clean(request.getProductName());
+        refuseDuplicateName(name, null);
         Category category = findCategory(request.getCategoryId());
-        String slug = resolveProductSlug(request.getSlug(), request.getProductName(), null);
-
+        boolean active = request.getIsActive() == null || request.getIsActive();
+        if (active && !Boolean.TRUE.equals(category.getIsActive())) {
+            throw new ConflictException("Danh mục \"" + category.getCategoryName() + "\" đang ngừng hoạt động");
+        }
         Product product = Product.builder()
                 .categoryId(category.getCategoryId().longValue())
                 .category(category)
-                .productName(request.getProductName().trim())
-                .slug(slug)
+                .productName(name)
+                .slug(resolveProductSlug(request.getSlug(), name, null))
                 .description(blankToNull(request.getDescription()))
                 .priceBase(request.getPriceBase())
                 .allowCustomization(Boolean.TRUE.equals(request.getAllowCustomization()))
-                .isActive(request.getIsActive() == null || request.getIsActive())
+                .isActive(active)
                 .build();
+        // the generated product_code is read back after the insert (it prefixes the SKUs)
         product = productRepository.saveAndFlush(product);
 
         for (VariantUpsertRequest variantRequest : request.getVariants()) {
             createVariant(product, variantRequest);
         }
+        applyPairSettings(product, request);
         List<String> imageUrls = request.getImageUrls();
         for (int index = 0; index < imageUrls.size(); index++) {
             ProductImage image = ProductImage.builder()
@@ -114,87 +154,252 @@ public class AdminProductService {
             product.getImages().add(image);
             image.setProduct(product);
         }
+        int colorImageOrder = 0;
+        for (ProductUpsertRequest.ColorImage colorImage : request.getColorImages()) {
+            ProductImage image = ProductImage.builder()
+                    .product(product)
+                    .imageUrl(colorImage.getImageUrl().trim())
+                    .color(colorOfVariants(product, colorImage.getColor()))
+                    .isThumbnail(false)
+                    .displayOrder(colorImageOrder++)
+                    .isActive(true)
+                    .build();
+            product.getImages().add(image);
+        }
         productRepository.saveAndFlush(product);
-        return productMapper.toDetail(product, false);
+        String documentCode = request.getInitialImport() == null ? null : receiveFirstStock(product, request.getInitialImport());
+        ProductDetailResponse detail = productMapper.toDetail(product, false);
+        detail.setImportDocumentCode(documentCode);
+        return detail;
     }
 
+    /** Lines name a variant by size and colour (it has no id before this request): the usual receipt from here on. */
+    private String receiveFirstStock(Product product, ProductImportRequest request) {
+        DocumentRequest document = new DocumentRequest();
+        document.setType("import");
+        document.setDeclaredQuantity(request.getDeclaredQuantity());
+        document.setSupplierName(request.getSupplierName());
+        document.setNote(request.getNote());
+        document.setLines(request.getLines().stream().map(line -> {
+            ProductVariant variant = product.getVariants().stream()
+                    .filter(candidate -> candidate.getSize().equalsIgnoreCase(line.getSize().trim())
+                            && candidate.getColor().equalsIgnoreCase(line.getColor().trim()))
+                    .findFirst()
+                    .orElseThrow(() -> new BadRequestException("Phiếu nhập có dòng " + line.getSize().trim() + " / "
+                            + line.getColor().trim() + " nhưng sản phẩm không có biến thể này"));
+            DocumentLineRequest received = new DocumentLineRequest();
+            received.setVariantId(variant.getVariantId().intValue());
+            received.setQuantity(line.getQuantity());
+            received.setUnitCost(line.getUnitCost());
+            return received;
+        }).toList());
+        return stockDocumentService.create(securityUtils.getCurrentUser(), document).document().documentCode();
+    }
+
+    /** Information and price only: the status changes through PUT /status (discontinue / reactivate). */
     public ProductDetailResponse updateProduct(Long productId, ProductUpsertRequest request) {
         Product product = findProduct(productId);
+        String name = ProductNames.clean(request.getProductName());
+        refuseDuplicateName(name, productId);
         Category category = findCategory(request.getCategoryId());
-
+        if (Boolean.TRUE.equals(product.getIsActive()) && !Boolean.TRUE.equals(category.getIsActive())) {
+            throw new ConflictException("Danh mục \"" + category.getCategoryName() + "\" đang ngừng hoạt động");
+        }
         product.setCategoryId(category.getCategoryId().longValue());
         product.setCategory(category);
-        product.setProductName(request.getProductName().trim());
-        product.setSlug(resolveProductSlug(request.getSlug(), request.getProductName(), productId));
+        product.setProductName(name);
+        product.setSlug(resolveProductSlug(request.getSlug(), name, productId));
         product.setDescription(blankToNull(request.getDescription()));
         product.setPriceBase(request.getPriceBase());
         if (request.getAllowCustomization() != null) {
             product.setAllowCustomization(request.getAllowCustomization());
         }
-        if (request.getIsActive() != null) {
-            product.setIsActive(request.getIsActive());
-        }
+        applyPairSettings(product, request);
+        refuseBelowCost(product.getVariants(), request.getConfirmBelowCost());
         productRepository.save(product);
         return productMapper.toDetail(product, false);
     }
 
-    /** Hide (false) or show (true) a product. Hiding is the "delete" of the admin UI. */
-    public ProductDetailResponse updateProductStatus(Long productId, boolean isActive) {
+    /** The product form asks while the admin types; excludedId = the product being edited. */
+    @Transactional(readOnly = true)
+    public NameCheck checkName(String name, Long excludedId) {
+        return productRepository.findOtherWithName(ProductNames.clean(name), excludedId)
+                .map(other -> new NameCheck(false, other.getProductCode(), other.getProductName(), duplicateNameMessage(other)))
+                .orElse(new NameCheck(true, null, null, null));
+    }
+
+    /** What "Ngừng kinh doanh" of the product would do (dialog), or why it is blocked. */
+    @Transactional(readOnly = true)
+    public DiscontinueCheck checkProductDiscontinue(Long productId) {
         Product product = findProduct(productId);
-        product.setIsActive(isActive);
+        return discontinueCheck(product.getProductCode(), product.getProductName(), product.getVariants());
+    }
+
+    /** false = "Ngừng kinh doanh" (stock of every SKU to 0), true = "Kinh doanh lại" (stock stays 0). */
+    public StatusChangeResult setProductStatus(Long productId, boolean active) {
+        Product product = lockProduct(productId);
+        Integer actor = securityUtils.getCurrentAccountId();
+        if (active) {
+            Category category = product.getCategory();
+            if (category != null && !Boolean.TRUE.equals(category.getIsActive())) {
+                throw new ConflictException("Danh mục \"" + category.getCategoryName() + "\" đang ngừng hoạt động, hãy bật "
+                        + "danh mục trước");
+            }
+            int changed = 0;
+            for (ProductVariant variant : product.getVariants()) {
+                if (!Boolean.TRUE.equals(variant.getIsActive())) {
+                    variant.setIsActive(true);
+                    changed++;
+                }
+            }
+            product.setIsActive(true);
+            productRepository.save(product);
+            log.info("Account {} reactivated product {} ({} variant(s))", actor, product.getProductCode(), changed);
+            return new StatusChangeResult(product.getProductCode(), true, 0, 0, changed);
+        }
+        DiscontinueCheck check = discontinueCheck(product.getProductCode(), product.getProductName(), product.getVariants());
+        if (check.blocked()) {
+            throw new ConflictException(blockedMessage(product.getProductCode(), check.pendingInvoiceCodes()));
+        }
+        int changed = 0;
+        for (ProductVariant variant : product.getVariants()) {
+            if (Boolean.TRUE.equals(variant.getIsActive())) {
+                variant.setIsActive(false);
+                changed++;
+            }
+        }
+        product.setIsActive(false);
         productRepository.save(product);
-        return productMapper.toDetail(product, false);
+        WriteOff writeOff = inventoryService.writeOffVariants(variantIds(product.getVariants()),
+                "Ngừng kinh doanh sản phẩm " + product.getProductCode(), actor);
+        log.info("Account {} discontinued product {}: {} SKU(s), {} unit(s) written off", actor, product.getProductCode(),
+                writeOff.skuCount(), writeOff.units());
+        return new StatusChangeResult(product.getProductCode(), false, writeOff.skuCount(), writeOff.units(), changed);
+    }
+
+    /** Recent sales of the product (invoice snapshots), newest first. */
+    @Transactional(readOnly = true)
+    public PageResponse<ProductSaleRow> sales(Long productId, int page, int size) {
+        findProduct(productId);
+        int pageSize = Paging.size(size);
+        int pageIndex = Paging.page(page);
+        return PageResponse.of(productQuery.sales(productId, pageIndex * pageSize, pageSize), pageIndex, pageSize,
+                productQuery.countSales(productId));
     }
 
     // ---------------------------------------------------------------- variants
 
     public ProductVariantResponse addVariant(Long productId, VariantUpsertRequest request) {
-        Product product = findProduct(productId);
-        ProductVariant variant = createVariant(product, request);
-        return toVariantResponse(variant);
+        Product product = lockProduct(productId);
+        refuseWhenDiscontinued(product);
+        return toVariantResponse(createVariant(product, request));
     }
 
+    /** One colour in several sizes: all of them or none (one size the product already has refuses the whole request). */
+    public List<ProductVariantResponse> addVariants(Long productId, VariantBatchRequest request) {
+        Product product = lockProduct(productId);
+        refuseWhenDiscontinued(product);
+        List<ProductVariant> created = new ArrayList<>();
+        for (String size : request.getSizes()) {
+            VariantUpsertRequest variant = new VariantUpsertRequest();
+            variant.setGender("unisex");
+            variant.setSize(size);
+            variant.setColor(request.getColor());
+            variant.setPriceOverride(request.getPriceOverride());
+            created.add(createVariant(product, variant));
+        }
+        return created.stream().map(this::toVariantResponse).toList();
+    }
+
+    /** Price and weight only: the SKU and its gender / size / color never change. */
     public ProductVariantResponse updateVariant(Long variantId, VariantUpsertRequest request) {
         ProductVariant variant = findVariant(variantId);
-        Product product = variant.getProduct();
-        String sku = resolveSku(request.getSku(), product, request);
-        if (variantRepository.existsBySkuAndVariantIdNot(sku, variantId)) {
-            throw new BadRequestException("SKU " + sku + " đã tồn tại");
+        boolean sameOption = variant.getGender().equals(request.getGender())
+                && variant.getSize().equalsIgnoreCase(request.getSize().trim())
+                && variant.getColor().equalsIgnoreCase(request.getColor().trim());
+        if (!sameOption) {
+            throw new BadRequestException("Không đổi được giới tính, size hoặc màu của " + variant.getSku()
+                    + " (chúng tạo nên mã SKU). Hãy ngừng biến thể này và thêm biến thể mới");
         }
-        String barcode = blankToNull(request.getBarcode());
-        if (barcode != null && variantRepository.existsByBarcodeAndVariantIdNot(barcode, variantId)) {
-            throw new BadRequestException("Mã vạch " + barcode + " đã tồn tại");
-        }
-        ensureUniqueOption(product, request, variantId);
-
-        variant.setSku(sku);
-        variant.setBarcode(barcode);
-        variant.setGender(request.getGender());
-        variant.setSize(request.getSize().trim());
-        variant.setColor(request.getColor().trim());
         variant.setPriceOverride(request.getPriceOverride());
         if (request.getWeightG() != null) {
             variant.setWeightG(request.getWeightG());
         }
-        if (request.getIsActive() != null) {
-            variant.setIsActive(request.getIsActive());
-        }
+        refuseBelowCost(List.of(variant), request.getConfirmBelowCost());
         return toVariantResponse(variantRepository.save(variant));
     }
 
-    /** Hide (false) or show (true) a variant; hidden variants cannot be added to carts. */
-    public ProductVariantResponse updateVariantStatus(Long variantId, boolean isActive) {
+    /** Message prefix of the refusal below; the admin screen recognises it and asks to confirm selling at a loss. */
+    public static final String BELOW_COST = "Giá bán thấp hơn giá vốn";
+
+    /**
+     * A sale price under the cost (giá vốn, weighted average of the purchase prices) sells at a loss: refused (409)
+     * unless the admin confirms it (clearance, damaged goods). Variants never bought with a price have no cost.
+     */
+    static void refuseBelowCost(List<ProductVariant> variants, Boolean confirmed) {
+        if (Boolean.TRUE.equals(confirmed)) {
+            return;
+        }
+        List<String> losses = variants.stream()
+                .filter(variant -> Boolean.TRUE.equals(variant.getIsActive()) && variant.getCostPrice() != null)
+                .filter(variant -> variant.getEffectivePrice().compareTo(variant.getCostPrice()) < 0)
+                .map(variant -> variant.getSku() + ": bán " + MoneyFormat.vnd(variant.getEffectivePrice())
+                        + " < vốn " + MoneyFormat.vnd(variant.getCostPrice()))
+                .toList();
+        if (!losses.isEmpty()) {
+            throw new ConflictException(BELOW_COST + " (" + String.join("; ", losses)
+                    + "). Xác nhận bán dưới giá vốn nếu muốn vẫn lưu.");
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public DiscontinueCheck checkVariantDiscontinue(Long variantId) {
         ProductVariant variant = findVariant(variantId);
-        variant.setIsActive(isActive);
-        return toVariantResponse(variantRepository.save(variant));
+        return discontinueCheck(variant.getSku(), variant.getProduct().getProductName() + " " + variant.getSize() + " / "
+                + variant.getColor(), List.of(variant));
+    }
+
+    /** false = discontinue this SKU (its stock to 0 everywhere), true = sell it again (stock stays 0). */
+    public StatusChangeResult setVariantStatus(Long variantId, boolean active) {
+        ProductVariant variant = findVariant(variantId);
+        Product product = lockProduct(variant.getProduct().getProductId());
+        Integer actor = securityUtils.getCurrentAccountId();
+        if (active == Boolean.TRUE.equals(variant.getIsActive())) {
+            return new StatusChangeResult(variant.getSku(), active, 0, 0, 0);
+        }
+        if (active) {
+            if (!Boolean.TRUE.equals(product.getIsActive())) {
+                throw new ConflictException("Sản phẩm " + product.getProductCode() + " đang ngừng kinh doanh, hãy kinh "
+                        + "doanh lại sản phẩm trước");
+            }
+            variant.setIsActive(true);
+            variantRepository.save(variant);
+            return new StatusChangeResult(variant.getSku(), true, 0, 0, 1);
+        }
+        DiscontinueCheck check = discontinueCheck(variant.getSku(), variant.getSku(), List.of(variant));
+        if (check.blocked()) {
+            throw new ConflictException(blockedMessage(variant.getSku(), check.pendingInvoiceCodes()));
+        }
+        variant.setIsActive(false);
+        variantRepository.save(variant);
+        WriteOff writeOff = inventoryService.writeOffVariants(List.of(variant.getVariantId().intValue()),
+                "Ngừng kinh doanh biến thể " + variant.getSku(), actor);
+        log.info("Account {} discontinued variant {}: {} unit(s) written off", actor, variant.getSku(), writeOff.units());
+        return new StatusChangeResult(variant.getSku(), false, writeOff.skuCount(), writeOff.units(), 1);
     }
 
     // ---------------------------------------------------------------- images
 
     public ProductImageResponse addImage(Long productId, ProductImageRequest request) {
         Product product = findProduct(productId);
-        boolean hasActiveImage = product.getImages().stream().anyMatch(image -> Boolean.TRUE.equals(image.getIsActive()));
-        boolean makeThumbnail = Boolean.TRUE.equals(request.getIsThumbnail()) || !hasActiveImage;
+        ProductColor color = request.getColorId() == null ? null : colorOfVariants(product, colorRepository.findById(request.getColorId())
+                .orElseThrow(() -> new BadRequestException("Không tìm thấy màu #" + request.getColorId())).getColorName());
+        if (color != null && Boolean.TRUE.equals(request.getIsThumbnail())) {
+            throw new BadRequestException(COLOR_IMAGE_NOT_THUMBNAIL);
+        }
+        boolean hasActiveImage = product.getImages().stream()
+                .anyMatch(image -> image.getColor() == null && Boolean.TRUE.equals(image.getIsActive()));
+        boolean makeThumbnail = color == null && (Boolean.TRUE.equals(request.getIsThumbnail()) || !hasActiveImage);
         if (makeThumbnail) {
             clearThumbnail(product);
         }
@@ -205,6 +410,7 @@ public class AdminProductService {
         ProductImage image = ProductImage.builder()
                 .product(product)
                 .imageUrl(request.getImageUrl().trim())
+                .color(color)
                 .isThumbnail(makeThumbnail)
                 .displayOrder(request.getDisplayOrder() != null ? request.getDisplayOrder() : nextOrder)
                 .isActive(true)
@@ -225,6 +431,9 @@ public class AdminProductService {
             }
         }
         if (Boolean.TRUE.equals(request.getIsThumbnail())) {
+            if (image.getColor() != null) {
+                throw new BadRequestException(COLOR_IMAGE_NOT_THUMBNAIL);
+            }
             if (!Boolean.TRUE.equals(image.getIsActive())) {
                 throw new BadRequestException("Không thể đặt ảnh đã gỡ làm ảnh đại diện");
             }
@@ -238,88 +447,97 @@ public class AdminProductService {
         return productMapper.toImage(image);
     }
 
-    // ---------------------------------------------------------------- stock
-
-    /** Sets (creates or updates) the stock of a variant in a store. Stock 0 marks it as out of stock. */
-    public ProductVariantResponse updateInventory(InventoryUpdateRequest request) {
-        Store store = storeRepository.findById(request.getStoreId())
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cửa hàng/kho"));
-        ProductVariant variant = findVariant(request.getVariantId());
-        setStock(store.getStoreId(), variant, request.getStockQuantity(), blankToNull(request.getShelfLocation()));
-        return toVariantResponse(variant);
-    }
-
     // ---------------------------------------------------------------- helpers
 
+    private static final String COLOR_IMAGE_NOT_THUMBNAIL = "Ảnh đại diện phải là ảnh chính, không phải ảnh theo màu";
+
+    /** The colour of the list with this name: the product must have a variant in it. */
+    private ProductColor colorOfVariants(Product product, String name) {
+        ProductColor color = colorRepository.findFirstByColorNameIgnoreCase(name.trim())
+                .orElseThrow(() -> new BadRequestException("Màu \"" + name.trim() + "\" không có trong danh sách màu"));
+        boolean used = product.getVariants().stream().anyMatch(variant -> variant.getColor().equalsIgnoreCase(color.getColorName()));
+        if (!used) {
+            throw new BadRequestException("Sản phẩm chưa có biến thể màu " + color.getColorName());
+        }
+        return color;
+    }
+
     private ProductVariant createVariant(Product product, VariantUpsertRequest request) {
-        String sku = resolveSku(request.getSku(), product, request);
-        if (variantRepository.existsBySku(sku)) {
-            throw new BadRequestException("SKU " + sku + " đã tồn tại");
-        }
-        String barcode = blankToNull(request.getBarcode());
-        if (barcode != null && variantRepository.existsByBarcode(barcode)) {
-            throw new BadRequestException("Mã vạch " + barcode + " đã tồn tại");
-        }
-        ensureUniqueOption(product, request, null);
+        ensureUniqueOption(product, request);
+        String size = request.getSize().trim();
+        String color = request.getColor().trim();
+        String sku = SkuGenerator.skuOf(product.getProductCode(), color, size, request.getGender(),
+                variantRepository::existsBySku);
 
         ProductVariant variant = ProductVariant.builder()
                 .product(product)
                 .sku(sku)
-                .barcode(barcode)
                 .gender(request.getGender())
-                .size(request.getSize().trim())
-                .color(request.getColor().trim())
+                .size(size)
+                .color(color)
                 .priceOverride(request.getPriceOverride())
                 .weightG(request.getWeightG() != null ? request.getWeightG() : 300)
-                .isActive(request.getIsActive() == null || request.getIsActive())
+                .isActive(Boolean.TRUE.equals(product.getIsActive()))
                 .build();
         variant = variantRepository.saveAndFlush(variant);
         product.getVariants().add(variant);
-
-        if (request.getInitialStock() != null) {
-            Store warehouse = storeRepository.findFirstByIsWarehouseTrueAndIsActiveTrueOrderByStoreIdAsc()
-                    .orElseThrow(() -> new BadRequestException("Chưa có kho hàng đang hoạt động để nhập tồn"));
-            setStock(warehouse.getStoreId(), variant, request.getInitialStock(), null);
-        }
         return variant;
     }
 
-    private void setStock(Integer storeId, ProductVariant variant, int quantity, String shelfLocation) {
-        Integer variantId = variant.getVariantId().intValue();
-        StoreInventory inventory = inventoryRepository.findByStoreIdAndVariantId(storeId, variantId)
-                .orElseGet(() -> StoreInventory.builder().storeId(storeId).variantId(variantId).build());
-        inventory.setStockQuantity(quantity);
-        if (shelfLocation != null) {
-            inventory.setShelfLocation(shelfLocation);
-        }
-        inventoryRepository.save(inventory);
+    private DiscontinueCheck discontinueCheck(String code, String name, Collection<ProductVariant> variants) {
+        List<String> pending = productQuery.pendingInvoiceCodes(variants.stream().map(ProductVariant::getVariantId).toList());
+        WriteOff stock = inventoryService.stockOfVariants(variantIds(variants));
+        return new DiscontinueCheck(code, name, stock.skuCount(), stock.units(), pending, !pending.isEmpty());
     }
 
-    /** A product cannot have two variants with the same gender + size + color. */
-    private void ensureUniqueOption(Product product, VariantUpsertRequest request, Long currentVariantId) {
+    private static String blockedMessage(String code, List<String> pendingInvoiceCodes) {
+        return "Chưa thể ngừng kinh doanh " + code + ": còn " + pendingInvoiceCodes.size() + " đơn online chưa xác nhận ("
+                + String.join(", ", pendingInvoiceCodes) + "). Hãy xác nhận hoặc huỷ các đơn này trước";
+    }
+
+    private static List<Integer> variantIds(Collection<ProductVariant> variants) {
+        return variants.stream().map(variant -> variant.getVariantId().intValue()).toList();
+    }
+
+    /** A product cannot have two variants with the same size + color, also when one of them is discontinued. */
+    private void ensureUniqueOption(Product product, VariantUpsertRequest request) {
         boolean duplicate = product.getVariants().stream()
-                .filter(existing -> !existing.getVariantId().equals(currentVariantId))
-                .anyMatch(existing -> existing.getGender().equals(request.getGender())
-                        && existing.getSize().equalsIgnoreCase(request.getSize().trim())
+                .anyMatch(existing -> existing.getSize().equalsIgnoreCase(request.getSize().trim())
                         && existing.getColor().equalsIgnoreCase(request.getColor().trim()));
         if (duplicate) {
-            throw new BadRequestException("Sản phẩm đã có biến thể " + request.getSize() + " / " + request.getColor()
-                    + " / " + request.getGender());
+            throw new ConflictException("Sản phẩm đã có biến thể " + request.getSize().trim() + " / "
+                    + request.getColor().trim());
         }
     }
 
-    private String resolveSku(String requestedSku, Product product, VariantUpsertRequest request) {
-        String sku = blankToNull(requestedSku);
-        if (sku == null) {
-            // e.g. product 12, size M, color "Hồng pastel", unisex -> P12-M-HONG-PASTEL-U
-            sku = SlugUtils.toSlug("P" + product.getProductId() + "-" + request.getSize() + "-"
-                    + request.getColor() + "-" + request.getGender().charAt(0));
+    /** Pair settings of the form; a pair needs at least one variant on sale. */
+    private static void applyPairSettings(Product product, ProductUpsertRequest request) {
+        if (request.getAllowPair() == null) {
+            return;
         }
-        sku = sku.trim().toUpperCase(Locale.ROOT);
-        if (sku.length() > 50) {
-            throw new BadRequestException("SKU tối đa 50 ký tự, vui lòng nhập SKU ngắn hơn");
+        boolean onSale = product.getVariants().stream().anyMatch(variant -> Boolean.TRUE.equals(variant.getIsActive()));
+        if (request.getAllowPair() && !onSale) {
+            throw new ConflictException("Sản phẩm cần ít nhất một biến thể đang bán mới bật được mua theo cặp");
         }
-        return sku;
+        product.setAllowPair(request.getAllowPair());
+        product.setPairPrice(request.getPairPrice());
+    }
+
+    private static void refuseWhenDiscontinued(Product product) {
+        if (!Boolean.TRUE.equals(product.getIsActive())) {
+            throw new ConflictException("Sản phẩm " + product.getProductCode() + " đang ngừng kinh doanh, hãy kinh doanh "
+                    + "lại trước khi thêm biến thể");
+        }
+    }
+
+    private void refuseDuplicateName(String name, Long productId) {
+        productRepository.findOtherWithName(name, productId).ifPresent(other -> {
+            throw new ConflictException(duplicateNameMessage(other));
+        });
+    }
+
+    private static String duplicateNameMessage(Product other) {
+        return "Tên sản phẩm đã tồn tại: " + other.getProductCode() + " · " + other.getProductName();
     }
 
     private String resolveProductSlug(String requestedSlug, String productName, Long currentProductId) {
@@ -333,7 +551,7 @@ public class AdminProductService {
                     ? productRepository.existsBySlug(base)
                     : productRepository.existsBySlugAndProductIdNot(base, currentProductId);
             if (taken) {
-                throw new BadRequestException("Slug " + base + " đã được dùng cho sản phẩm khác");
+                throw new ConflictException("Slug " + base + " đã được dùng cho sản phẩm khác");
             }
             return base;
         }
@@ -353,14 +571,21 @@ public class AdminProductService {
     }
 
     private ProductVariantResponse toVariantResponse(ProductVariant variant) {
-        int stock = productMapper.stockByVariantId(List.of(variant)).getOrDefault(variant.getVariantId(), 0);
-        return productMapper.toVariant(variant, stock, null);
+        return productMapper.toVariant(variant, productMapper.levelsByVariantId(List.of(variant))
+                .getOrDefault(variant.getVariantId(), InventoryService.StockLevel.NONE), false);
     }
 
     private Product findProduct(Long productId) {
         return productRepository.findById(productId)
                 .filter(product -> product.getDeletedAt() == null)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm"));
+    }
+
+    /** The product row locked until the end of the transaction (status changes are serialized). */
+    private Product lockProduct(Long productId) {
+        Product product = findProduct(productId);
+        entityManager.lock(product, LockModeType.PESSIMISTIC_WRITE);
+        return product;
     }
 
     private ProductVariant findVariant(Long variantId) {

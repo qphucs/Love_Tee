@@ -1,25 +1,27 @@
-import apiClient from './apiClient';
+import { apiV2 } from './apiClient';
 
-// Cart and checkout preview for the signed-in customer. Errors are thrown (ApiError) so pages can show them.
+// Cart and checkout preview of the signed-in customer (API v2). Errors are thrown (ApiError) so pages can show them.
 export const cartApi = {
-  getCart: async () => (await apiClient.get('/cart')).data,
+  getCart: () => apiV2.get('/cart'),
 
-  addToCart: async ({ variantId, bundleId, quantity = 1 }) => {
-    const payload = { quantity };
-    if (variantId) payload.variantId = variantId;
-    if (bundleId) payload.bundleId = bundleId;
-    return (await apiClient.post('/cart/items', payload)).data;
-  },
+  /** 201 with the cart line (a variant already in the cart gets a higher quantity). */
+  addToCart: ({ variantId, quantity = 1 }) => apiV2.post('/cart/items', { variantId, quantity }),
 
-  updateCartItem: async (cartItemId, quantity) =>
-    (await apiClient.put(`/cart/items/${cartItemId}`, { quantity })).data,
+  /** 201 with the two lines of the pair (the same two shirts already in the cart get a higher quantity). */
+  addPair: ({ firstVariantId, secondVariantId, quantity = 1 }) => apiV2.post('/cart/pairs', { firstVariantId, secondVariantId, quantity }),
 
-  removeCartItem: (cartItemId) => apiClient.delete(`/cart/items/${cartItemId}`),
+  /** variantId (optional): another colour / size of the same product; a variant already in the cart absorbs the line. A line of a pair: the quantity of the whole pair. */
+  updateCartItem: (cartItemId, quantity, variantId) =>
+    apiV2.patch(`/cart/items/${cartItemId}`, variantId ? { quantity, variantId } : { quantity }),
 
-  clearCart: () => apiClient.delete('/cart'),
+  /** A line of a pair removes the whole pair. */
+  removeCartItem: (cartItemId) => apiV2.delete(`/cart/items/${cartItemId}`),
 
-  previewCheckout: async ({ addressId, voucherCodes = [], shippingFee } = {}) =>
-    (await apiClient.post('/checkout/preview', { addressId, voucherCodes, shippingFee })).data,
+  clearCart: () => apiV2.delete('/cart/items'),
+
+  /** The shipping fee is computed by the backend. cartItemIds: the ticked lines (missing = the whole cart). */
+  previewCheckout: ({ addressId, voucherCodes = [], cartItemIds } = {}) =>
+    apiV2.post('/checkout/preview', { addressId, voucherCodes, cartItemIds }),
 };
 
 export default cartApi;

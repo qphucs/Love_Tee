@@ -45,6 +45,10 @@ public class Account {
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
 
+    /** Last password change (shop time, to the second); tokens issued before it are refused. */
+    @Column(name = "password_changed_at")
+    private LocalDateTime passwordChangedAt;
+
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();

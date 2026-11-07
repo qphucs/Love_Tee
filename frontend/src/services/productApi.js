@@ -1,18 +1,23 @@
-import apiClient from './apiClient';
+import { apiV2 } from './apiClient';
 
-// Public catalogue (no login needed). Each function returns the `data` part of the response.
+// Public catalogue through API v2 (no login needed).
 
-export const getCategories = async () => (await apiClient.get('/categories')).data || [];
+export const getCategories = async () => (await apiV2.get('/categories')) || [];
+
+/** Sort values of GET /api/v2/products (createdAt,desc is the default). */
+export const PRODUCT_SORTS = ['createdAt,desc', 'price,asc', 'price,desc', 'name,asc'];
 
 /**
- * params: keyword, categoryId, minPrice, maxPrice, size, color, gender, allowCustomization,
- *         sort (newest | price_asc | price_desc | name_asc), page (zero-based), pageSize.
+ * params: keyword, categoryId, minPrice, maxPrice, clothingSize, color, gender, allowCustomization,
+ *         sort (one of PRODUCT_SORTS), page (zero-based), size (page size, 12 by default).
  * Returns { items, page, size, totalItems, totalPages }.
  */
-export const getProducts = async (params) => (await apiClient.get('/products', { params })).data;
+export const getProducts = (params) => apiV2.get('/products', { params });
 
-export const getProductById = async (productId) => (await apiClient.get(`/products/${productId}`)).data;
+export const getProductById = (productId) => apiV2.get(`/products/${productId}`);
+export const getProductColors = async () => (await apiV2.get('/product-colors')) || [];
+export const getProductSizes = async () => (await apiV2.get('/product-sizes')) || [];
 
-export const productApi = { getCategories, getProducts, getProductById };
+export const productApi = { getCategories, getProducts, getProductById, getProductColors, getProductSizes };
 
 export default productApi;

@@ -1,15 +1,17 @@
-import apiClient from './apiClient';
+import { apiV2 } from './apiClient';
 
-// Orders (invoices) of the signed-in customer. Errors are thrown (ApiError) so pages can show them.
+// Orders (invoices) of the signed-in customer through API v2. Errors are thrown (ApiError) so pages can show them.
 export const invoiceApi = {
-  createInvoice: async (payload) => (await apiClient.post('/invoices', payload)).data,
+  /** 201 with { invoiceId, invoiceCode, invoiceStatus, paymentStatus, grandTotal }. */
+  createInvoice: (payload) => apiV2.post('/me/invoices', payload),
 
-  getMyInvoices: async () => (await apiClient.get('/me/invoices')).data || [],
+  /** params: status, page (zero-based), size. Returns { items, page, size, totalItems, totalPages }, newest first. */
+  getMyInvoices: (params) => apiV2.get('/me/invoices', { params }),
 
-  getInvoice: async (invoiceId) => (await apiClient.get(`/me/invoices/${invoiceId}`)).data,
+  getInvoice: (invoiceId) => apiV2.get(`/me/invoices/${invoiceId}`),
 
-  cancelInvoice: async (invoiceId, reason) =>
-    (await apiClient.put(`/me/invoices/${invoiceId}/cancel`, { reason })).data,
+  /** Only while pending or confirmed. Returns the cancelled invoice. */
+  cancelInvoice: (invoiceId, reason) => apiV2.post(`/me/invoices/${invoiceId}/actions/cancel`, { reason }),
 };
 
 export default invoiceApi;

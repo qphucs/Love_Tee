@@ -20,9 +20,6 @@ public class StaffResponse {
     private String phone;
     private String positionName;
     private String role;
-    private Integer storeId;
-    private String storeName;
-    private String storeCode;
     private Boolean isActive;
     private String accountStatus;
     private LocalDateTime createdAt;

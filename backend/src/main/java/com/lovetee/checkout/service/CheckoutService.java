@@ -1,7 +1,11 @@
 package com.lovetee.checkout.service;
 
 import com.lovetee.cart.dto.CartResponse;
+import com.lovetee.cart.entity.CartItem;
+import com.lovetee.checkout.service.ShippingFeePolicy.ShippingQuote;
+import com.lovetee.myaccount.service.MyAddressService;
 import com.lovetee.cart.service.CartService;
+import com.lovetee.common.exception.ConflictException;
 import com.lovetee.checkout.dto.AppliedVoucherResponse;
 import com.lovetee.checkout.dto.CheckoutPreviewRequest;
 import com.lovetee.checkout.dto.CheckoutPreviewResponse;
@@ -28,16 +32,41 @@ public class CheckoutService {
     private final VoucherService voucherService;
     private final CustomerProfileRepository customerProfileRepository;
     private final ShippingFeePolicy shippingFeePolicy;
+    private final MyAddressService myAddressService;
+
+    /**
+     * Shipping fee of cart lines delivered to an address of the customer's book (addressId null = not chosen yet:
+     * estimate): zone of its province, total weight of the lines.
+     */
+    public ShippingQuote shippingQuote(Long customerId, Long addressId, List<CartItem> items, BigDecimal subtotal) {
+        String provinceCode = addressId == null ? null
+                : myAddressService.usableAddress(customerId, addressId.intValue()).getProvinceCode();
+        return shippingFeePolicy.quote(subtotal, provinceCode, weightOf(items));
+    }
+
+    /** Grams of the lines: variant weight x quantity. */
+    static int weightOf(List<CartItem> items) {
+        int grams = 0;
+        for (CartItem item : items) {
+            int unit = item.getVariant() != null && item.getVariant().getWeightG() != null ? item.getVariant().getWeightG() : 0;
+            grams += unit * item.getQuantity();
+        }
+        return grams;
+    }
 
     public CheckoutPreviewResponse previewCheckout(Long customerId, CheckoutPreviewRequest request) {
-        CartResponse cart = cartService.getCart(customerId);
+        CartResponse cart = cartService.getCart(customerId, request != null ? request.getCartItemIds() : null);
+        if (cart.isHasUnavailableItems()) {
+            throw new ConflictException("Giỏ hàng có sản phẩm đã ngừng bán hoặc vượt số lượng có thể đặt, vui lòng sửa trước khi thanh toán");
+        }
         BigDecimal subtotal = cart.getSubtotalAmount() != null ? cart.getSubtotalAmount() : BigDecimal.ZERO;
         BigDecimal customizationFee = BigDecimal.ZERO;
 
-        // Shipping fee: shared rule with invoice creation (free from lovetee.custom.shipping.free-threshold)
-        BigDecimal shippingFee = request != null && request.getShippingFee() != null
-                ? request.getShippingFee()
-                : shippingFeePolicy.calculate(subtotal);
+        // Shipping fee: shared rule with invoice creation (zone of the chosen address + weight of the ticked lines,
+        // free from 499.000 ₫); a fee sent by the client is ignored so the preview always matches the invoice
+        ShippingQuote shipping = shippingQuote(customerId, request != null ? request.getAddressId() : null,
+                cartService.selectItems(customerId, request != null ? request.getCartItemIds() : null), subtotal);
+        BigDecimal shippingFee = shipping.fee();
 
         VoucherApplication vouchers = voucherService.applyCodes(customerId.intValue(),
                 request != null ? request.getVoucherCodes() : null, subtotal, shippingFee, false);
@@ -62,6 +91,9 @@ public class CheckoutService {
                 .customizationFee(customizationFee)
                 .discountAmount(discountAmount)
                 .shippingFee(shippingFee)
+                .shippingZone(shipping.zone().getLabel())
+                .shippingWeightGrams(shipping.weightGrams())
+                .freeShipping(shipping.free())
                 .grandTotal(grandTotal)
                 .appliedVouchers(appliedVouchers)
                 .rejectedVouchers(vouchers.rejected().stream()
@@ -75,8 +107,8 @@ public class CheckoutService {
      * GET /checkout/vouchers: vouchers for the current cart (subtotal and shipping fee computed here, the same rules
      * as invoice creation), each with its discount or the reason it cannot be used, the best ones recommended.
      */
-    public List<AvailableVoucherResponse> voucherOptions(Long customerId) {
-        CartResponse cart = cartService.getCart(customerId);
+    public List<AvailableVoucherResponse> voucherOptions(Long customerId, java.util.Collection<Long> cartItemIds) {
+        CartResponse cart = cartService.getCart(customerId, cartItemIds);
         BigDecimal subtotal = cart.getSubtotalAmount() != null ? cart.getSubtotalAmount() : BigDecimal.ZERO;
         return voucherOptions(customerId, subtotal);
     }

@@ -1,0 +1,346 @@
+import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { AlertTriangle, ArrowDownLeft, ArrowUpRight, CheckCircle2, Clock, Copy, Send, Wallet, XCircle } from 'lucide-react';
+import Loading from '../../components/shared/Loading';
+import ErrorState from '../../components/shared/ErrorState';
+import MoneyText from '../../components/shared/MoneyText';
+import Pagination from '../../components/shared/Pagination';
+import SearchBox from '../../components/shared/SearchBox';
+import NoResults from '../../components/shared/NoResults';
+import { TopupBadge, WithdrawalBadge } from '../../components/wallet/walletUi';
+import useConfirm from '../../hooks/useConfirm';
+import useListQuery from '../../hooks/useListQuery';
+import useToast from '../../hooks/useToast';
+import adminWalletApi from '../../services/adminWalletApi';
+import { formatCurrency } from '../../utils/formatCurrency';
+import { formatDateTime } from '../../utils/formatDate';
+import { copyText } from '../../utils/shareText';
+
+const TABS = [
+  { id: 'withdrawals', label: 'Yêu cầu rút tiền', icon: ArrowUpRight },
+  { id: 'topups', label: 'Lệnh nạp', icon: ArrowDownLeft },
+  { id: 'transfers', label: 'Giao dịch nhận được', icon: Wallet },
+];
+
+const TRANSFER_RESULT = {
+  matched: { label: 'Khớp lệnh', className: 'bg-emerald-50 text-emerald-700' },
+  late: { label: 'Về sau hạn', className: 'bg-amber-50 text-amber-700' },
+  mismatch: { label: 'Sai số tiền', className: 'bg-red-50 text-red-600' },
+  unmatched: { label: 'Không khớp lệnh nào', className: 'bg-gray-100 text-gray-700' },
+};
+
+const selectClass = 'px-3 py-2 border border-gray-200 rounded-xl bg-white text-sm';
+const th = 'px-4 py-3 font-medium';
+
+/** Table frame shared by the three tabs: loading, error, empty, dimmed while the next page loads, pagination. */
+const ListFrame = ({ list, emptyText, minWidth, head, children }) => (
+  <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
+    {list.loading && !list.result ? <Loading text="Đang tải..." /> : list.error ? (
+      <div className="p-4"><ErrorState title="Không tải được danh sách" message={list.error.message} onRetry={list.reload} /></div>
+    ) : list.result.items.length === 0 ? (
+      <NoResults keyword={list.keyword} emptyText={emptyText} onClear={list.search.onClear} />
+    ) : (
+      <div className={`overflow-x-auto ${list.loading ? 'opacity-60' : ''}`}>
+        <table className={`w-full text-sm ${minWidth}`}>
+          <thead className="bg-gray-50 text-gray-500 text-left"><tr>{head}</tr></thead>
+          <tbody className="divide-y divide-gray-50">{children}</tbody>
+        </table>
+      </div>
+    )}
+    {list.result && !list.error && (
+      <Pagination page={list.result.page} size={list.result.size} totalItems={list.result.totalItems}
+        totalPages={list.result.totalPages} onPageChange={list.setPage} onSizeChange={list.setSize} />
+    )}
+  </div>
+);
+
+/** Withdrawal requests: approve → transfer by hand → "Đã chuyển" with the bank reference, or reject (money back). */
+const WithdrawalsTab = ({ onChanged }) => {
+  const confirm = useConfirm();
+  const toast = useToast();
+  const list = useListQuery({
+    prefix: 'w', defaults: { status: 'pending' }, defaultSize: 20,
+    fetcher: (query, options) => adminWalletApi.withdrawals(query, options),
+  });
+  const done = (text) => {
+    toast.success(text);
+    list.reload();
+    onChanged();
+  };
+
+  const approve = (w) => confirm({
+    title: `Duyệt yêu cầu rút ${w.withdrawalCode}?`,
+    message: `${formatCurrency(w.amount)} → ${w.bankName} ${w.accountNumber} · ${w.accountHolder}`,
+    details: ['Sau khi duyệt, chuyển khoản từ tài khoản của shop rồi bấm "Đã chuyển" kèm mã giao dịch.', 'Khách được thông báo.'],
+    confirmText: 'Duyệt',
+    onConfirm: async () => { await adminWalletApi.approve(w.withdrawalId); done(`Đã duyệt ${w.withdrawalCode}`); },
+  });
+  const complete = (w) => confirm({
+    title: `Xác nhận đã chuyển ${formatCurrency(w.amount)}?`,
+    message: `${w.withdrawalCode} → ${w.bankName} ${w.accountNumber} · ${w.accountHolder}`,
+    details: ['Chỉ xác nhận khi tiền đã rời tài khoản của shop.'],
+    input: { label: 'Mã giao dịch chuyển khoản', required: true, requiredMessage: 'Vui lòng nhập mã giao dịch', placeholder: 'VD: FT26294xxxx' },
+    confirmText: 'Đã chuyển',
+    onConfirm: async (reference) => { await adminWalletApi.complete(w.withdrawalId, reference); done(`Đã hoàn tất ${w.withdrawalCode}`); },
+  });
+  const reject = (w) => confirm({
+    title: `Từ chối yêu cầu rút ${w.withdrawalCode}?`,
+    message: `${formatCurrency(w.amount)} được hoàn lại ngay vào ví của ${w.customerName}.`,
+    input: { label: 'Lý do (khách nhìn thấy)', required: true, requiredMessage: 'Vui lòng nhập lý do từ chối', placeholder: 'VD: Tên chủ tài khoản không khớp' },
+    confirmText: 'Từ chối',
+    tone: 'danger',
+    onConfirm: async (reason) => { await adminWalletApi.reject(w.withdrawalId, reason); done(`Đã từ chối ${w.withdrawalCode}, tiền đã về ví khách`); },
+  });
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col md:flex-row gap-3">
+        <SearchBox {...list.search} className="flex-1" placeholder="Tìm theo mã LTRUT…" ariaLabel="Tìm yêu cầu rút" />
+        <select value={list.params.status} onChange={(event) => list.setParams({ status: event.target.value })} aria-label="Trạng thái" className={selectClass}>
+          <option value="">Tất cả trạng thái</option>
+          <option value="pending">Chờ duyệt</option>
+          <option value="approved">Đã duyệt – chờ chuyển</option>
+          <option value="completed">Đã chuyển</option>
+          <option value="rejected">Từ chối</option>
+          <option value="cancelled">Khách huỷ</option>
+        </select>
+      </div>
+      <ListFrame list={list} emptyText="Không có yêu cầu rút nào" minWidth="min-w-[1080px]" head={(
+        <>
+          <th className={th}>ID</th><th className={th}>Khách</th><th className={th}>Chuyển tới</th>
+          <th className={`${th} text-right`}>Số tiền</th><th className={th}>Trạng thái</th><th className={th}>Thời gian</th><th className={th}>Xử lý</th>
+        </>
+      )}>
+        {list.result?.items.map((w) => (
+          <tr key={w.withdrawalId} className="align-top">
+            <td className="px-4 py-3 font-mono text-xs">{w.withdrawalCode}</td>
+            <td className="px-4 py-3"><p className="font-medium text-gray-900">{w.customerName}</p><p className="text-xs text-gray-500">{w.customerCode} · {w.customerPhone}</p></td>
+            <td className="px-4 py-3">
+              <p className="font-medium">{w.bankName} · <span className="font-mono">{w.accountNumber}</span>
+                <button type="button" onClick={() => copyText(w.accountNumber, 'Đã sao chép số tài khoản')} className="ml-1 text-gray-400 hover:text-primary-600" aria-label="Sao chép số tài khoản">
+                  <Copy className="inline w-3.5 h-3.5" />
+                </button>
+              </p>
+              <p className="text-xs text-gray-500">{w.accountHolder}</p>
+            </td>
+            <td className="px-4 py-3 text-right font-semibold"><MoneyText value={w.amount} /></td>
+            <td className="px-4 py-3">
+              <WithdrawalBadge withdrawal={w} />
+              {w.transferReference && <p className="mt-1 text-xs text-gray-500 font-mono">{w.transferReference}</p>}
+              {w.rejectReason && <p className="mt-1 text-xs text-red-600">{w.rejectReason}</p>}
+            </td>
+            <td className="px-4 py-3 text-xs text-gray-500">
+              <p>Gửi {formatDateTime(w.createdAt, { seconds: false })}</p>
+              {w.processedAt && <p>Xử lý {formatDateTime(w.processedAt, { seconds: false })}{w.processedByName ? ` · ${w.processedByName}` : ''}</p>}
+            </td>
+            <td className="px-4 py-3">
+              <div className="flex flex-wrap gap-1.5">
+                {w.status === 'pending' && (
+                  <button type="button" onClick={() => approve(w)} className="px-3 py-1.5 rounded-lg bg-primary-600 text-white text-xs font-semibold hover:bg-primary-700 inline-flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5" /> Duyệt
+                  </button>
+                )}
+                {(w.status === 'pending' || w.status === 'approved') && (
+                  <>
+                    <button type="button" onClick={() => complete(w)} className="px-3 py-1.5 rounded-lg border border-emerald-200 text-emerald-700 text-xs font-semibold hover:bg-emerald-50 inline-flex items-center gap-1">
+                      <Send className="w-3.5 h-3.5" /> Đã chuyển
+                    </button>
+                    <button type="button" onClick={() => reject(w)} className="px-3 py-1.5 rounded-lg border border-red-200 text-red-600 text-xs font-semibold hover:bg-red-50 inline-flex items-center gap-1">
+                      <XCircle className="w-3.5 h-3.5" /> Từ chối
+                    </button>
+                  </>
+                )}
+              </div>
+            </td>
+          </tr>
+        ))}
+      </ListFrame>
+    </div>
+  );
+};
+
+/** Top-up orders; a "mismatch" one is settled here (credit what really came, or close after giving the money back). */
+const TopupsTab = ({ onChanged }) => {
+  const confirm = useConfirm();
+  const toast = useToast();
+  const list = useListQuery({
+    prefix: 't', defaults: { status: '', late: '' }, defaultSize: 20,
+    fetcher: (query, options) => adminWalletApi.topups(query, options),
+  });
+  const resolve = (topup, action) => confirm({
+    title: action === 'credit'
+      ? `Cộng ${formatCurrency(topup.receivedAmount)} vào ví của ${topup.customerName}?`
+      : `Đóng lệnh nạp ${topup.topupCode}?`,
+    message: `Lệnh ${formatCurrency(topup.amount)}, shop nhận được ${formatCurrency(topup.receivedAmount)} (mã GD ${topup.providerTransactionId}).`,
+    details: [action === 'credit'
+      ? 'Số tiền thực nhận được cộng vào ví, lệnh chuyển sang hoàn tất.'
+      : 'Chỉ đóng khi shop đã hoàn lại số tiền này cho khách ngoài hệ thống; ví không đổi.'],
+    input: { label: 'Ghi chú xử lý (khách nhìn thấy)', required: true, requiredMessage: 'Vui lòng nhập ghi chú',
+      placeholder: action === 'credit' ? 'VD: Khách chuyển thiếu, đã liên hệ' : 'VD: Đã hoàn 150.000 ₫ qua VCB, mã GD …' },
+    confirmText: action === 'credit' ? 'Cộng vào ví' : 'Đóng lệnh',
+    tone: action === 'credit' ? 'default' : 'danger',
+    onConfirm: async (note) => {
+      await adminWalletApi.resolveTopup(topup.topupId, action, note);
+      toast.success(action === 'credit' ? 'Đã cộng số tiền thực nhận vào ví' : `Đã đóng lệnh ${topup.topupCode}`);
+      list.reload();
+      onChanged();
+    },
+  });
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col md:flex-row gap-3">
+        <SearchBox {...list.search} className="flex-1" placeholder="Tìm theo mã LTNAP…" ariaLabel="Tìm lệnh nạp" />
+        <select value={list.params.status} onChange={(event) => list.setParams({ status: event.target.value })} aria-label="Trạng thái" className={selectClass}>
+          <option value="">Tất cả trạng thái</option>
+          <option value="mismatch">Sai số tiền – cần xử lý</option>
+          <option value="pending">Chờ chuyển khoản</option>
+          <option value="completed">Đã cộng vào ví</option>
+          <option value="expired">Hết hạn</option>
+          <option value="cancelled">Đã huỷ</option>
+        </select>
+        <select value={list.params.late} onChange={(event) => list.setParams({ late: event.target.value })} aria-label="Về sau hạn" className={selectClass}>
+          <option value="">Tất cả thời điểm</option>
+          <option value="true">Tiền về sau hạn</option>
+        </select>
+      </div>
+      <ListFrame list={list} emptyText="Không có lệnh nạp nào" minWidth="min-w-[980px]" head={(
+        <>
+          <th className={th}>ID</th><th className={th}>Khách</th><th className={`${th} text-right`}>Số tiền lệnh</th>
+          <th className={`${th} text-right`}>Thực nhận</th><th className={th}>Trạng thái</th><th className={th}>Thời gian</th><th className={th}>Xử lý</th>
+        </>
+      )}>
+        {list.result?.items.map((topup) => (
+          <tr key={topup.topupId} className="align-top">
+            <td className="px-4 py-3 font-mono text-xs">{topup.topupCode}<p className="text-[11px] text-gray-400">{topup.provider}</p></td>
+            <td className="px-4 py-3"><p className="font-medium text-gray-900">{topup.customerName}</p><p className="text-xs text-gray-500">{topup.customerCode}</p></td>
+            <td className="px-4 py-3 text-right"><MoneyText value={topup.amount} /></td>
+            <td className={`px-4 py-3 text-right ${topup.status === 'mismatch' ? 'text-red-600 font-semibold' : ''}`}>
+              {topup.receivedAmount != null ? <MoneyText value={topup.receivedAmount} /> : '—'}
+            </td>
+            <td className="px-4 py-3">
+              <TopupBadge topup={topup} />
+              {topup.latePayment && <p className="mt-1 text-xs text-amber-700 inline-flex items-center gap-1"><Clock className="w-3 h-3" /> về sau hạn</p>}
+              {topup.adminNote && <p className="mt-1 text-xs text-gray-500">{topup.adminNote}</p>}
+            </td>
+            <td className="px-4 py-3 text-xs text-gray-500">
+              <p>Tạo {formatDateTime(topup.createdAt, { seconds: false })}</p>
+              {topup.completedAt && <p>Cộng ví {formatDateTime(topup.completedAt, { seconds: false })}</p>}
+            </td>
+            <td className="px-4 py-3">
+              {topup.status === 'mismatch' && (
+                <div className="flex flex-wrap gap-1.5">
+                  <button type="button" onClick={() => resolve(topup, 'credit')} className="px-3 py-1.5 rounded-lg bg-primary-600 text-white text-xs font-semibold hover:bg-primary-700">
+                    Cộng số thực nhận
+                  </button>
+                  <button type="button" onClick={() => resolve(topup, 'close')} className="px-3 py-1.5 rounded-lg border border-red-200 text-red-600 text-xs font-semibold hover:bg-red-50">
+                    Đã hoàn lại cho khách
+                  </button>
+                </div>
+              )}
+            </td>
+          </tr>
+        ))}
+      </ListFrame>
+    </div>
+  );
+};
+
+/** Every transfer the payment provider reported (reconciliation with the bank statement). */
+const TransfersTab = () => {
+  const list = useListQuery({
+    prefix: 'tr', defaults: { result: '' }, defaultSize: 20,
+    fetcher: ({ result, page, size }, options) => adminWalletApi.transfers({ result, page, size }, options),
+  });
+  return (
+    <div className="space-y-4">
+      <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col md:flex-row gap-3 md:items-center">
+        <p className="flex-1 text-sm text-gray-500">Mỗi giao dịch của cổng thanh toán được ghi một lần; gửi lại không cộng ví lần hai.</p>
+        <select value={list.params.result} onChange={(event) => list.setParams({ result: event.target.value })} aria-label="Kết quả" className={selectClass}>
+          <option value="">Tất cả kết quả</option>
+          {Object.entries(TRANSFER_RESULT).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </div>
+      <ListFrame list={list} emptyText="Chưa có giao dịch nào" minWidth="min-w-[900px]" head={(
+        <>
+          <th className={th}>Mã GD cổng</th><th className={`${th} text-right`}>Số tiền</th><th className={th}>Nội dung</th>
+          <th className={th}>Kết quả</th><th className={th}>Lệnh nạp</th><th className={th}>Nhận lúc</th>
+        </>
+      )}>
+        {list.result?.items.map((event) => {
+          const result = TRANSFER_RESULT[event.result] || { label: event.result, className: 'bg-gray-100 text-gray-700' };
+          return (
+            <tr key={event.eventId}>
+              <td className="px-4 py-3 font-mono text-xs">{event.providerTransactionId}<p className="text-[11px] text-gray-400">{event.provider}</p></td>
+              <td className="px-4 py-3 text-right font-semibold"><MoneyText value={event.amount} /></td>
+              <td className="px-4 py-3 text-gray-700 max-w-[260px] truncate" title={event.content}>{event.content || '—'}</td>
+              <td className="px-4 py-3"><span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${result.className}`}>{result.label}</span></td>
+              <td className="px-4 py-3 font-mono text-xs">{event.topupCode || '—'}</td>
+              <td className="px-4 py-3 text-xs text-gray-500">{formatDateTime(event.receivedAt, { seconds: false })}</td>
+            </tr>
+          );
+        })}
+      </ListFrame>
+    </div>
+  );
+};
+
+/** /admin/wallet — "Ví & giao dịch": what waits (cards), withdrawal requests, top-up orders, incoming transfers. */
+const WalletAdmin = () => {
+  const [params, setParams] = useSearchParams();
+  const tab = TABS.some((item) => item.id === params.get('tab')) ? params.get('tab') : 'withdrawals';
+  const [summary, setSummary] = useState(null);
+  const [error, setError] = useState(null);
+
+  const loadSummary = useCallback(() => {
+    adminWalletApi.summary().then((data) => { setSummary(data); setError(null); }).catch(setError);
+  }, []);
+
+  useEffect(() => {
+    loadSummary();
+  }, [loadSummary]);
+
+  const cards = summary ? [
+    { label: 'Rút tiền chờ duyệt', value: summary.pendingWithdrawals, tab: 'withdrawals', alert: summary.pendingWithdrawals > 0 },
+    { label: 'Đã duyệt – chờ chuyển', value: summary.approvedWithdrawals, hint: formatCurrency(summary.waitingWithdrawalAmount) + ' đang chờ', tab: 'withdrawals' },
+    { label: 'Lệnh nạp sai số tiền', value: summary.mismatchTopups, tab: 'topups', alert: summary.mismatchTopups > 0 },
+    { label: 'Giao dịch không khớp (30 ngày)', value: summary.unmatchedTransfers30Days, hint: `${summary.lateTopups30Days} lệnh về sau hạn`, tab: 'transfers' },
+  ] : [];
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <h2 className="text-xl font-bold text-gray-900">Ví & giao dịch</h2>
+        <p className="text-sm text-gray-500 mt-1">
+          Duyệt rút tiền, xử lý lệnh nạp sai số tiền, đối soát giao dịch chuyển khoản.
+          {summary && <> Tổng số dư ví của khách: <strong className="text-gray-900">{formatCurrency(summary.totalWalletBalance)}</strong>.</>}
+        </p>
+      </div>
+      {error ? <ErrorState title="Không tải được số liệu ví" message={error.message} onRetry={loadSummary} /> : (
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+          {cards.map((card) => (
+            <button key={card.label} type="button" onClick={() => setParams({ tab: card.tab })}
+              className={`text-left rounded-2xl border p-4 bg-white hover:shadow-sm transition ${card.alert ? 'border-amber-300' : 'border-gray-100'}`}>
+              <p className="text-xs font-medium text-gray-500 flex items-center gap-1">{card.alert && <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />}{card.label}</p>
+              <p className="mt-1 text-2xl font-bold text-gray-900 tabular-nums">{card.value}</p>
+              {card.hint && <p className="text-xs text-gray-500">{card.hint}</p>}
+            </button>
+          ))}
+        </div>
+      )}
+      <div role="tablist" className="flex gap-1 border-b border-gray-200 overflow-x-auto">
+        {TABS.map(({ id, label, icon: Icon }) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setParams(id === 'withdrawals' ? {} : { tab: id })}
+            className={`px-4 py-2.5 text-sm font-semibold inline-flex items-center gap-2 border-b-2 -mb-px whitespace-nowrap ${tab === id ? 'border-primary-600 text-primary-700' : 'border-transparent text-gray-500 hover:text-gray-800'}`}>
+            <Icon className="w-4 h-4" /> {label}
+          </button>
+        ))}
+      </div>
+      {tab === 'withdrawals' && <WithdrawalsTab onChanged={loadSummary} />}
+      {tab === 'topups' && <TopupsTab onChanged={loadSummary} />}
+      {tab === 'transfers' && <TransfersTab />}
+    </div>
+  );
+};
+
+export default WalletAdmin;

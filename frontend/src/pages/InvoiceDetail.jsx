@@ -1,28 +1,31 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Loader2, Paintbrush } from 'lucide-react';
+import { Link, useParams } from 'react-router-dom';
+import { ArrowLeft, RotateCcw } from 'lucide-react';
 import invoiceApi from '../services/invoiceApi';
-import Modal from '../components/ui/Modal';
+import useConfirm from '../hooks/useConfirm';
+import useToast from '../hooks/useToast';
+import useReorder from '../hooks/useReorder';
 import Loading from '../components/shared/Loading';
 import ErrorState from '../components/shared/ErrorState';
 import EmptyState from '../components/shared/EmptyState';
 import MoneyText from '../components/shared/MoneyText';
 import InvoiceTimeline from '../components/shared/InvoiceTimeline';
+import ShipmentTracker from '../components/invoices/ShipmentTracker';
 import { INVOICE_STATUS, PAYMENT_STATUS } from '../utils/invoiceStatus';
 import { formatDateTime } from '../utils/formatDate';
+import { CUSTOMER_CANCEL_REASONS } from '../utils/cancelReasons';
 
-/** /orders/:invoiceId — one order of the signed-in customer. */
+const PAYMENT_METHOD = { cod: 'Khi nhận hàng (COD)', bank_transfer: 'Chuyển khoản', cash: 'Tiền mặt tại quầy', card_pos: 'Quẹt thẻ', vnpay: 'VNPay', momo: 'MoMo' };
+
+/** /me/orders/:invoiceId — one order of the signed-in customer (inside "Tài khoản của tôi"). */
 const InvoiceDetail = () => {
   const { invoiceId } = useParams();
-  const location = useLocation();
   const [invoice, setInvoice] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [cancelOpen, setCancelOpen] = useState(false);
-  const [reason, setReason] = useState('');
-  const [reasonError, setReasonError] = useState('');
-  const [cancelling, setCancelling] = useState(false);
-  const [notice, setNotice] = useState(location.state?.justOrdered ? 'Đặt hàng thành công! Shop sẽ sớm xác nhận đơn của bạn.' : '');
+  const confirm = useConfirm();
+  const toast = useToast();
+  const reorder = useReorder();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -41,28 +44,28 @@ const InvoiceDetail = () => {
   }, [load]);
 
   const cancel = async () => {
-    if (!reason.trim()) {
-      setReasonError('Vui lòng nhập lý do hủy');
-      return;
-    }
-    setCancelling(true);
-    try {
-      setInvoice(await invoiceApi.cancelInvoice(invoiceId, reason.trim()));
-      setCancelOpen(false);
-      setNotice('Đã hủy đơn hàng.');
-    } catch (err) {
-      setReasonError(err.message);
-    } finally {
-      setCancelling(false);
-    }
+    let cancelled = null;
+    const ok = await confirm({
+      title: `Huỷ đơn hàng ${invoice.invoiceCode}?`,
+      message: 'Đơn đã huỷ không khôi phục được. Voucher còn hạn sẽ được trả lại.',
+      input: { label: 'Lý do huỷ', required: true, choices: CUSTOMER_CANCEL_REASONS, otherLabel: 'Lý do khác',
+        chooseMessage: 'Vui lòng chọn lý do huỷ đơn', requiredMessage: 'Vui lòng nhập lý do huỷ đơn' },
+      confirmText: 'Huỷ đơn',
+      cancelText: 'Không huỷ',
+      tone: 'danger',
+      onConfirm: async (reason) => { cancelled = await invoiceApi.cancelInvoice(invoiceId, reason); },
+    });
+    if (!ok) return;
+    if (cancelled) setInvoice(cancelled);
+    toast.success(`Đã huỷ đơn hàng ${invoice.invoiceCode}`);
   };
 
   if (loading) return <Loading text="Đang tải đơn hàng..." />;
   if (error) {
     return (
-      <div className="max-w-3xl mx-auto px-4 py-16">
+      <div>
         {error.status === 404
-          ? <EmptyState title="Không tìm thấy đơn hàng" description="Đơn hàng không tồn tại hoặc không thuộc tài khoản của bạn." actionText="Đơn hàng của tôi" actionLink="/orders" />
+          ? <EmptyState title="Không tìm thấy đơn hàng" description="Đơn hàng không tồn tại hoặc không thuộc tài khoản của bạn." actionText="Đơn mua" actionLink="/me/orders" />
           : <ErrorState title="Không tải được đơn hàng" message={error.message} onRetry={load} />}
       </div>
     );
@@ -70,32 +73,46 @@ const InvoiceDetail = () => {
 
   const status = INVOICE_STATUS[invoice.invoiceStatus] || { label: invoice.invoiceStatus, badge: 'bg-gray-100 text-gray-600' };
   const cancellable = ['pending', 'confirmed'].includes(invoice.invoiceStatus);
-  const customRequestIds = [...new Set(invoice.items.map((item) => item.customRequestId).filter(Boolean))];
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-      <Link to="/orders" className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-primary-600 mb-4">
-        <ArrowLeft className="w-4 h-4" /> Đơn hàng của tôi
+    <div>
+      <Link to="/me/orders" className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-primary-600 mb-4">
+        <ArrowLeft className="w-4 h-4" /> Đơn mua
       </Link>
-      {notice && (
-        <div role="status" className="mb-6 rounded-2xl bg-green-50 border border-green-200 p-4 text-sm text-green-700 flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4" /> {notice}
-        </div>
-      )}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl sm:text-3xl font-bold font-mono text-gray-900">{invoice.invoiceCode}</h1>
+            <h2 className="text-2xl font-bold font-mono text-warm-900">{invoice.invoiceCode}</h2>
             <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${status.badge}`}>{status.label}</span>
           </div>
           <p className="text-sm text-gray-500 mt-1">Đặt lúc {formatDateTime(invoice.createdAt)} · {PAYMENT_STATUS[invoice.paymentStatus] || invoice.paymentStatus}</p>
         </div>
-        {cancellable && (
-          <button type="button" onClick={() => setCancelOpen(true)} className="px-4 py-2.5 rounded-xl border border-red-200 text-red-600 text-sm font-semibold bg-white hover:bg-red-50">
-            Hủy đơn hàng
-          </button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {cancellable && invoice.invoiceChannel !== 'pos' && (
+            <button type="button" onClick={cancel} className="px-4 py-2.5 rounded-xl border border-red-200 text-red-600 text-sm font-semibold bg-white hover:bg-red-50">
+              Hủy đơn hàng
+            </button>
+          )}
+          {invoice.items.some((item) => !item.customRequestId) && (
+            <button type="button" onClick={() => reorder(invoice)}
+              className="px-4 py-2.5 rounded-xl border border-warm-200 text-warm-800 text-sm font-semibold bg-white hover:bg-warm-50 inline-flex items-center gap-1.5">
+              <RotateCcw className="w-4 h-4" /> Mua lại
+            </button>
+          )}
+        </div>
       </div>
+
+      {invoice.awaitingTransfer && invoice.invoiceStatus === 'pending' && (
+        <p className="mb-6 rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800">
+          Cửa hàng đang chờ khoản chuyển khoản của bạn.
+          {invoice.paymentExpiresAt
+            ? ` Hàng được giữ đến ${formatDateTime(invoice.paymentExpiresAt)}, quá giờ này đơn sẽ tự hủy.`
+            : ''}
+        </p>
+      )}
+
+      {/* Shipment tracking step-progress bar */}
+      <ShipmentTracker invoice={invoice} className="mb-6" />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2 space-y-6">
@@ -113,11 +130,6 @@ const InvoiceDetail = () => {
                 </li>
               ))}
             </ul>
-            {customRequestIds.map((requestId) => (
-              <Link key={requestId} to={`/me/custom-requests/${requestId}`} className="mt-3 inline-flex items-center gap-1.5 text-sm text-primary-600 font-medium hover:underline">
-                <Paintbrush className="w-4 h-4" /> Xem yêu cầu custom
-              </Link>
-            ))}
           </section>
           <section className="bg-white rounded-3xl border border-gray-100 p-6 text-sm">
             <h2 className="font-semibold text-gray-900 mb-2">Giao đến</h2>
@@ -135,7 +147,11 @@ const InvoiceDetail = () => {
             <div className="flex justify-between pt-2 border-t border-gray-100 text-base">
               <span className="font-semibold">Tổng</span><MoneyText value={invoice.grandTotal} className="font-bold text-primary-600" />
             </div>
-            <p className="text-xs text-gray-400">Thanh toán: {invoice.paymentMethod === 'cod' ? 'Khi nhận hàng (COD)' : 'Chuyển khoản'}</p>
+            {Number(invoice.walletAmount) > 0 && (
+              <div className="flex justify-between text-gray-600"><span>Đã trả bằng Ví LoveTee</span><span>-<MoneyText value={invoice.walletAmount} /></span></div>
+            )}
+            <p className="text-xs text-gray-400">Thanh toán: {[Number(invoice.walletAmount) > 0 && 'Ví LoveTee',
+              invoice.paymentMethod !== 'wallet' && (PAYMENT_METHOD[invoice.paymentMethod] || invoice.paymentMethod)].filter(Boolean).join(' + ')}</p>
           </section>
           <section className="bg-white rounded-3xl border border-gray-100 p-6">
             <h2 className="font-semibold text-gray-900 mb-4">Tiến trình</h2>
@@ -143,27 +159,6 @@ const InvoiceDetail = () => {
           </section>
         </aside>
       </div>
-
-      <Modal
-        open={cancelOpen}
-        title="Hủy đơn hàng?"
-        size="sm"
-        onClose={() => setCancelOpen(false)}
-        closeDisabled={cancelling}
-        footer={(
-          <>
-            <button type="button" onClick={() => setCancelOpen(false)} disabled={cancelling} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Không hủy</button>
-            <button type="button" onClick={cancel} disabled={cancelling} className="px-4 py-2 rounded-xl bg-red-600 text-white text-sm font-medium inline-flex items-center gap-2 disabled:opacity-60">
-              {cancelling && <Loader2 className="w-4 h-4 animate-spin" />} Xác nhận hủy
-            </button>
-          </>
-        )}
-      >
-        <label htmlFor="cancelInvoiceReason" className="block text-sm text-gray-600 mb-2">Lý do hủy *</label>
-        <textarea id="cancelInvoiceReason" rows={3} maxLength={1000} value={reason}
-          onChange={(event) => { setReason(event.target.value); setReasonError(''); }} className="input-field resize-y" />
-        {reasonError && <p className="text-xs text-red-600 mt-1">{reasonError}</p>}
-      </Modal>
     </div>
   );
 };

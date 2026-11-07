@@ -20,6 +20,11 @@ public class Milestone {
     @Column(name = "milestone_id")
     private Integer milestoneId;
 
+    /** CM001: PERSISTED computed column (migration 005), read back after the insert, never written. */
+    @org.hibernate.annotations.Generated
+    @Column(name = "milestone_code", insertable = false, updatable = false)
+    private String milestoneCode;
+
     @Column(name = "milestone_name", nullable = false, length = 100)
     private String milestoneName;
 
