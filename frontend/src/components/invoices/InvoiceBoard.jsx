@@ -38,10 +38,24 @@ const filtersFor = (defaultChannel) => ({ status: '', channel: defaultChannel, p
  * payment and dates; everything in the URL, with the detail drawer. Staff and admin see every online order and counter
  * invoice of the one shop; only the admin refunds (the backend offers the button).
  */
+/** True from 1280px: the detail of an invoice then sits beside the list; narrower screens keep the drawer over the page. */
+const useWideScreen = () => {
+  const query = '(min-width: 1280px)';
+  const [wide, setWide] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches);
+  useEffect(() => {
+    const media = window.matchMedia(query);
+    const update = () => setWide(media.matches);
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+  return wide;
+};
+
 const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDetailsView = false, defaultChannel = '' }) => {
   const FILTERS = filtersFor(defaultChannel);
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedId = searchParams.get('id');
+  const wide = useWideScreen();
   const invoiceList = useListQuery({
     defaults: FILTERS,
     defaultSize: PAGE_SIZE,
@@ -161,7 +175,8 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
         )}
       </div>
 
-      <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
+      <div className={selectedId && wide ? 'grid grid-cols-[minmax(0,1fr)_minmax(440px,36rem)] gap-5 items-start' : ''}>
+      <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden min-w-0">
         {loading && !list ? <Loading text="Đang tải hóa đơn..." /> : error ? (
           <div className="p-4"><ErrorState title="Không tải được hóa đơn" message={error.message} onRetry={() => load()} /></div>
         ) : items.length === 0 ? (
@@ -201,7 +216,7 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
                     <td className="px-4 py-3 text-left align-top"><MoneyText value={row.grandTotal} className="font-semibold text-gray-900" /></td>
                     <td className="px-4 py-3"><StatusBadge status={row.invoiceStatus} label={row.invoiceStatusLabel} /></td>
                     <td className="px-4 py-3">
-                      <span className={`inline-block text-xs font-medium rounded-md px-2.5 py-1 ${PAYMENT_BADGE[row.paymentStatus] || 'bg-gray-100 text-gray-600'}`}>
+                      <span className={`inline-block whitespace-nowrap text-xs font-medium rounded-md px-2.5 py-1 ${PAYMENT_BADGE[row.paymentStatus] || 'bg-gray-100 text-gray-600'}`}>
                         {PAYMENT_STATUS[row.paymentStatus] || row.paymentStatus}
                       </span>
                     </td>
@@ -219,8 +234,9 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
 
       {selectedId && (
         <InvoiceDrawer key={selectedId} api={api} invoiceId={selectedId} onClose={closeDrawer} onChanged={load}
-          showCustomLinks={showCustomLinks} />
+          showCustomLinks={showCustomLinks} inline={wide} />
       )}
+      </div>
     </div>
   );
 };
