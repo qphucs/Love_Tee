@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Plus, Edit, Eye, Trash2, RotateCcw, ImageOff, PackageSearch, Tag, ChevronDown } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Plus, ImageOff, PackageSearch, Tag, ChevronDown } from 'lucide-react';
 import { adminCategoryApi, adminProductApi } from '../../services/adminApi';
 import { assetUrl } from '../../services/apiClient';
 import Loading from '../../components/shared/Loading';
@@ -8,7 +8,6 @@ import ErrorState from '../../components/shared/ErrorState';
 import Pagination from '../../components/shared/Pagination';
 import SortHeader from '../../components/shared/SortHeader';
 import useListQuery from '../../hooks/useListQuery';
-import useProductStatusChange from '../../hooks/useProductStatusChange';
 import SearchBox from '../../components/shared/SearchBox';
 import Highlight from '../../components/shared/Highlight';
 import NoResults from '../../components/shared/NoResults';
@@ -43,27 +42,19 @@ const STATUS_PILL = {
 };
 const stockState = (product) => (!product.isActive ? 'off' : product.totalStock === 0 ? 'out' : product.totalStock <= 5 ? 'low' : 'ok');
 
-const iconButton ='w-9 h-9 inline-flex items-center justify-center rounded-lg border border-warm-200 text-gray-500 hover:text-primary-600 hover:border-primary-200 hover:bg-primary-50 transition-colors';
-
 const ProductManagement = () => {
   const list = useListQuery({
     defaults: { categoryId: '', status: '', stock: '', custom: '', sort: '' },
     fetcher: ({ custom, ...query }, options) => adminProductApi.getProducts({ ...query, allowCustomization: custom || undefined }, options),
   });
   const { params, setParams, setPage, setSize, result, loading, error, keyword, reload: load } = list;
-  const changeStatus = useProductStatusChange();
+  const navigate = useNavigate();
   const [categories, setCategories] = useState([]);
   const [zoomed, setZoomed] = useState(null); // { url, name } of the thumbnail opened full size
 
   useEffect(() => {
     adminCategoryApi.getOptions().then(setCategories).catch(() => setCategories([]));
   }, []);
-
-  const toggleStatus = async (product) => {
-    const changed = await changeStatus({ kind: 'product', id: product.productId, code: product.productCode, name: product.productName, isActive: product.isActive });
-    if (!changed) return;
-    load();
-  };
 
   const items = result?.items || [];
   const onSort = (sort) => setParams({ sort });
@@ -126,24 +117,22 @@ const ProductManagement = () => {
             <table className="w-full text-left text-sm whitespace-nowrap">
               <thead className="bg-primary-50/70 text-gray-800">
                 <tr>
-                  <SortHeader field="code" label="ID" sort={params.sort} onSort={onSort} />
                   <th className="px-4 py-3.5 font-semibold">Hình ảnh</th>
                   <SortHeader field="name" label="Tên sản phẩm" sort={params.sort} onSort={onSort} />
                   <th className="px-4 py-3.5 font-semibold">Danh mục</th>
                   <SortHeader field="stock" label="Số lượng" sort={params.sort} onSort={onSort} />
                   <th className="px-4 py-3.5 font-semibold">Trạng thái</th>
-                  <th className="px-4 py-3.5 font-semibold text-center">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-warm-100">
                 {items.map((product) => {
                   const [pill, dot, label] = STATUS_PILL[stockState(product)];
                   return (
-                    <tr key={product.productId} className={`hover:bg-primary-50/30 ${product.isActive ? '' : 'bg-gray-50/60'}`}>
-                      <td className="px-4 py-3 font-mono text-xs text-gray-600"><Highlight text={product.productCode} keyword={keyword} /></td>
+                    <tr key={product.productId} onClick={() => navigate(`/admin/products/${product.productId}/edit`)}
+                      className={`cursor-pointer hover:bg-primary-50/30 ${product.isActive ? '' : 'bg-gray-50/60'}`}>
                       <td className="px-4 py-3">
                         {product.thumbnailUrl ? (
-                          <button type="button" onClick={() => setZoomed({ url: assetUrl(product.thumbnailUrl), name: product.productName })}
+                          <button type="button" onClick={(event) => { event.stopPropagation(); setZoomed({ url: assetUrl(product.thumbnailUrl), name: product.productName }); }}
                             className="block w-14 h-14 aspect-square rounded-xl overflow-hidden bg-warm-100 cursor-zoom-in ring-primary-300 hover:ring-2 transition"
                             title="Phóng to ảnh" aria-label={`Phóng to ảnh ${product.productName}`}>
                             <img src={assetUrl(product.thumbnailUrl)} alt={product.productName} className="w-full h-full object-cover" />
@@ -168,27 +157,6 @@ const ProductManagement = () => {
                         <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${pill}`}>
                           <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />{label}
                         </span>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex justify-center gap-2">
-                          <Link to={`/admin/products/${product.productId}/edit`} className={iconButton} title="Chi tiết / sửa" aria-label={`Sửa ${product.productName}`}>
-                            <Edit className="w-4 h-4" />
-                          </Link>
-                          <Link to={`/products/${product.productId}`} target="_blank" rel="noreferrer" className={iconButton} title="Xem trên cửa hàng" aria-label={`Xem ${product.productName} trên cửa hàng`}>
-                            <Eye className="w-4 h-4" />
-                          </Link>
-                          {product.isActive ? (
-                            <button type="button" onClick={() => toggleStatus(product)} className={`${iconButton} hover:!text-red-600 hover:!border-red-200 hover:!bg-red-50`}
-                              title="Xoá (ngừng kinh doanh)" aria-label={`Ngừng kinh doanh ${product.productName}`}>
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          ) : (
-                            <button type="button" onClick={() => toggleStatus(product)} className={`${iconButton} hover:!text-emerald-600 hover:!border-emerald-200 hover:!bg-emerald-50`}
-                              title="Kinh doanh lại" aria-label={`Kinh doanh lại ${product.productName}`}>
-                              <RotateCcw className="w-4 h-4" />
-                            </button>
-                          )}
-                        </div>
                       </td>
                     </tr>
                   );

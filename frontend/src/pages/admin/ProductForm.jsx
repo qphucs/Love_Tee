@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Trash2, Loader2, ImagePlus, RotateCcw, RefreshCw, ExternalLink, PackagePlus } from 'lucide-react';
+import { ArrowLeft, Trash2, Loader2, ImagePlus, RotateCcw, RefreshCw, ExternalLink, PackagePlus, Eye } from 'lucide-react';
 import { adminCategoryApi, adminProductApi, adminUploadApi } from '../../services/adminApi';
 import { assetUrl } from '../../services/apiClient';
 import Loading from '../../components/shared/Loading';
@@ -374,6 +374,12 @@ const ProductFormContent = () => {
             )}
           </div>
         </div>
+        {isEdit && (
+          <Link to={`/products/${product?.productId}`} target="_blank" rel="noreferrer"
+            className="px-4 py-2 rounded-xl border border-gray-200 text-gray-700 text-sm font-medium hover:bg-gray-50 flex items-center gap-2">
+            <Eye className="w-4 h-4" /> Xem trên cửa hàng
+          </Link>
+        )}
         {isEdit && (product?.isActive ? (
           <button type="button" onClick={toggleProductStatus}
             className="px-4 py-2 rounded-xl border border-red-200 text-red-600 text-sm font-medium hover:bg-red-50 flex items-center gap-2">
