@@ -11,7 +11,6 @@ import Loading from '../shared/Loading';
 import ErrorState from '../shared/ErrorState';
 import MoneyText from '../shared/MoneyText';
 import InvoiceTimeline from '../shared/InvoiceTimeline';
-import ShipmentTracker from './ShipmentTracker';
 import OrderProgress from './OrderProgress';
 import Receipt from './Receipt';
 import RefundModal from './RefundModal';
@@ -277,7 +276,6 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
               </div>
 
               {!isPos && <OrderProgress status={invoice.invoiceStatus} variant="full" className="mb-4" />}
-              {!isPos && <ShipmentTracker invoice={invoice} className="mb-4" />}
 
               <section className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm bg-gray-50 rounded-2xl p-4">
                 <div>
