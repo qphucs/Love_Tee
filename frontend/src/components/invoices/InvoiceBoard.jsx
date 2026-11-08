@@ -11,6 +11,7 @@ import ErrorState from '../shared/ErrorState';
 import MoneyText from '../shared/MoneyText';
 import InvoiceDrawer, { StatusBadge } from './InvoiceDrawer';
 import { INVOICE_STATUS, PAYMENT_STATUS } from '../../utils/invoiceStatus';
+import OrderProgress from './OrderProgress';
 import { formatDateTime } from '../../utils/formatDate';
 import { CHANNEL_LABELS } from './invoiceLabels';
 
@@ -172,6 +173,7 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
                   <th className="px-4 py-3 font-medium">Khách hàng</th>
                   <th className="px-4 py-3 font-medium text-right">Tổng tiền</th>
                   <th className="px-4 py-3 font-medium">Trạng thái</th>
+                  <th className="px-4 py-3 font-medium">Tiến trình</th>
                   <th className="px-4 py-3 font-medium">Thanh toán</th>
                   <th className="px-4 py-3 font-medium">Ngày tạo</th>
                 </tr>
@@ -205,6 +207,7 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
                     </td>
                     <td className="px-4 py-3 text-right"><MoneyText value={row.grandTotal} className="font-semibold text-gray-900" /></td>
                     <td className="px-4 py-3"><StatusBadge status={row.invoiceStatus} label={row.invoiceStatusLabel} /></td>
+                    <td className="px-4 py-3"><OrderProgress status={row.invoiceStatus} /></td>
                     <td className="px-4 py-3 text-xs text-gray-600">{PAYMENT_STATUS[row.paymentStatus] || row.paymentStatus}</td>
                     <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{formatDateTime(row.createdAt)}</td>
                   </tr>
