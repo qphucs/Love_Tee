@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, Edit, Eye, Trash2, RotateCcw, ImageOff, PackageSearch, Tag, ChevronDown } from 'lucide-react';
 import { adminCategoryApi, adminProductApi } from '../../services/adminApi';
@@ -52,24 +52,17 @@ const ProductManagement = () => {
   });
   const { params, setParams, setPage, setSize, result, loading, error, keyword, reload: load } = list;
   const changeStatus = useProductStatusChange();
-  const [statistics, setStatistics] = useState(null);
   const [categories, setCategories] = useState([]);
   const [zoomed, setZoomed] = useState(null); // { url, name } of the thumbnail opened full size
 
-  const loadStatistics = useCallback(() => {
-    adminProductApi.getStatistics().then(setStatistics).catch(() => setStatistics(null));
-  }, []);
-
   useEffect(() => {
-    loadStatistics();
     adminCategoryApi.getOptions().then(setCategories).catch(() => setCategories([]));
-  }, [loadStatistics]);
+  }, []);
 
   const toggleStatus = async (product) => {
     const changed = await changeStatus({ kind: 'product', id: product.productId, code: product.productCode, name: product.productName, isActive: product.isActive });
     if (!changed) return;
     load();
-    loadStatistics();
   };
 
   const items = result?.items || [];
@@ -119,13 +112,6 @@ const ProductManagement = () => {
               <option value="false">Không custom</option>
             </FilterSelect>
         </div>
-        <dl className="flex flex-wrap gap-x-8 gap-y-2 pt-4 border-t border-warm-100 text-sm">
-              <div><dt className="text-xs text-warm-500">Tổng sản phẩm</dt><dd className="font-bold text-gray-900">{statistics?.totalProducts ?? '—'}</dd></div>
-              <div><dt className="text-xs text-warm-500">Đang kinh doanh</dt><dd className="font-bold text-emerald-600">{statistics?.activeProducts ?? '—'}</dd></div>
-              <div><dt className="text-xs text-warm-500">Ngừng kinh doanh</dt><dd className="font-bold text-gray-500">{statistics?.inactiveProducts ?? '—'}</dd></div>
-              <div><dt className="text-xs text-warm-500">Biến thể hết hàng</dt><dd className="font-bold text-red-600">{statistics?.outOfStockVariants ?? '—'}</dd></div>
-              <div><dt className="text-xs text-warm-500">Bán được theo cặp</dt><dd className="font-bold text-primary-600">{statistics?.pairProducts ?? '—'}</dd></div>
-        </dl>
       </div>
 
       <div className="bg-white rounded-2xl border border-warm-200/70 overflow-hidden">
