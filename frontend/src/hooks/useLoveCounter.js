@@ -3,6 +3,14 @@ import { toDate } from '../utils/formatDate';
 
 const DAY_SECONDS = 86400;
 
+// Love Day dates are calendar dates in Vietnam, while invitation/ended timestamps are instants.
+const startMillisOf = (value) => {
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return new Date(`${value}T00:00:00+07:00`).getTime();
+  }
+  return toDate(value)?.getTime() ?? null;
+};
+
 /** Days and HH:MM:SS between two moments (ms); a love day is a full 24 hours, like LoveDayCalculator. */
 export const splitLoveDuration = (fromMs, toMs) => {
   const totalSeconds = Math.max(0, Math.floor((toMs - fromMs) / 1000));
@@ -19,11 +27,11 @@ export const splitLoveDuration = (fromMs, toMs) => {
 /**
  * The one love-day counter of the app (customer card, admin drawer and couples table).
  * offset = serverNow - Date.now() when the data arrived, so a wrong computer clock does not matter; every second the
- * time is computed again from pairedAt (never accumulated). With endedAt (a member left) the counter is frozen.
+ * time is computed again from the start date (never accumulated). With endedAt (a member left) the counter is frozen.
  * Returns null without pairedAt, else { days, hours, minutes, seconds, totalSeconds, nowMs, running }.
  */
-const useLoveCounter = (pairedAt, serverNow, endedAt = null) => {
-  const start = toDate(pairedAt)?.getTime() ?? null;
+const useLoveCounter = (startDateOrTimestamp, serverNow, endedAt = null) => {
+  const start = startMillisOf(startDateOrTimestamp);
   const end = toDate(endedAt)?.getTime() ?? null;
   const server = toDate(serverNow)?.getTime() ?? null;
   const [ticked, setTicked] = useState(null);

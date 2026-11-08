@@ -15,7 +15,8 @@ export const PRODUCT_SORTS = ['createdAt,desc', 'price,asc', 'price,desc', 'name
 export const getProducts = (params) => apiV2.get('/products', { params });
 
 export const getProductById = (productId) => apiV2.get(`/products/${productId}`);
+export const getProductColors = async () => (await apiV2.get('/product-colors')) || [];
 
-export const productApi = { getCategories, getProducts, getProductById };
+export const productApi = { getCategories, getProducts, getProductById, getProductColors };
 
 export default productApi;

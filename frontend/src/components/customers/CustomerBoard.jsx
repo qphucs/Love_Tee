@@ -304,7 +304,7 @@ const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged, onOpenCu
                   ['Tên cặp', detail.couple.coupleName || '—'],
                   ['Trạng thái', COUPLE_STATUS[detail.couple.status] || detail.couple.status],
                   ['Người yêu', detail.couple.partnerId && detail.couple.partnerId !== customerId ? (
-                    <button type="button" onClick={() => onOpenCustomer?.(detail.couple.partnerId)} className="text-primary-600 hover:underline font-medium">
+                    <button key="partner" type="button" onClick={() => onOpenCustomer?.(detail.couple.partnerId)} className="text-primary-600 hover:underline font-medium">
                       {detail.couple.partnerName}{detail.couple.partnerCode ? ` (${detail.couple.partnerCode})` : ''}
                     </button>
                   ) : `${detail.couple.partnerName || '—'}${detail.couple.partnerCode ? ` (${detail.couple.partnerCode})` : ''}`],

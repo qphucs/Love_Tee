@@ -155,6 +155,7 @@ const LoveDay = () => {
           <ErrorState title="Không tải được Love Day" message={error.message} onRetry={load} />
         ) : status === 'active' ? (
           <ActiveCouple couple={couple} claiming={busy} onClaim={claim} onMilestoneReached={milestoneReached}
+            onProfileChanged={load}
             onRename={() => { setNewName(couple.coupleName || ''); setRenameOpen(true); }}
             onLeave={leave} />
         ) : status === 'pending' ? (
@@ -196,7 +197,7 @@ const LoveDay = () => {
         )}>
         <label htmlFor="renameCouple" className="block text-sm text-gray-600 mb-2">Tên cặp đôi</label>
         <input id="renameCouple" value={newName} maxLength={50} onChange={(event) => setNewName(event.target.value)} className="input-field py-2" />
-        <p className="text-xs text-gray-400 mt-2">Cả hai bạn đều đổi được tên. Ngày yêu tính từ lúc ghép đôi và không thể chỉnh sửa.</p>
+        <p className="text-xs text-gray-400 mt-2">Cả hai bạn đều đổi được tên. Ngày yêu tính từ lúc ghép đôi; ngày bắt đầu yêu ghi trên hồ sơ chỉnh trong Hồ sơ cặp đôi.</p>
       </Modal>
     </div>
   );

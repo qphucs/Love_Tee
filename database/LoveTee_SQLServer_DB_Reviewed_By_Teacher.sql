@@ -115,6 +115,10 @@
 --   in the database for older invoices; the backend refuses it for new ones.
 --   Upgrade a v20 database with database/migrations/021_pos_without_shifts.sql.
 --
+-- v22 (couple profile): couples.couple_photo_url (one shared photo); anniversary_date holds the relationship start date
+--   the customers choose, shown on the profile only. Love days and milestones count from paired_at.
+--   Upgrade a v21 database with database/migrations/022_couple_profile.sql.
+--
 -- Note:
 --   This script creates a review database to avoid overwriting old work.
 --   After final approval, you can rename CouplesClothingDB_Reviewed
@@ -324,6 +328,7 @@ CREATE TABLE couples (
     partner_customer_id INT NULL,
     couple_name NVARCHAR(100) NULL,
     anniversary_date DATE NOT NULL,
+    couple_photo_url NVARCHAR(500) NULL,
     shared_points INT NOT NULL DEFAULT 0,
     status VARCHAR(20) NOT NULL DEFAULT 'active',
     created_at DATETIME2 NOT NULL DEFAULT GETDATE(),

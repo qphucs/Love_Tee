@@ -17,6 +17,11 @@ const RANGES = [
   { key: '30d', label: '30 ngày qua', previous: 'so với 30 ngày trước' },
   { key: '12m', label: '12 tháng qua', previous: 'so với 12 tháng trước' },
 ];
+const CHANNELS = [
+  { key: 'all', label: 'Tất cả kênh' },
+  { key: 'online', label: 'Bán hàng online' },
+  { key: 'pos', label: 'Bán hàng tại quầy' },
+];
 
 /** "+12,5%" against the previous period; null when there is nothing to compare with. */
 const trendOf = (current, previous) => {
@@ -154,6 +159,25 @@ const NetRevenueCard = ({ net }) => {
   );
 };
 
+const PaymentBreakdownCard = ({ payments }) => (
+  <section className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
+    <div className="mb-4">
+      <h3 className="font-bold text-gray-900">Tiền đã thu theo phương thức</h3>
+      <p className="text-xs text-gray-500 mt-1">Giao dịch đã thanh toán trong khoảng thời gian và kênh đang chọn. Tiền mặt gồm cả COD; VNPay tính cùng chuyển khoản, Ví và MoMo nằm ngoài hai mục này.</p>
+    </div>
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="rounded-xl bg-green-50 p-4">
+        <p className="text-sm text-gray-600">Tiền mặt / COD</p>
+        <p className="text-xl font-bold text-green-700 mt-1"><MoneyText value={payments.cash} /></p>
+      </div>
+      <div className="rounded-xl bg-blue-50 p-4">
+        <p className="text-sm text-gray-600">Chuyển khoản / VNPay</p>
+        <p className="text-xl font-bold text-blue-700 mt-1"><MoneyText value={payments.bankTransfer} /></p>
+      </div>
+    </div>
+  </section>
+);
+
 /** LoveTee's own figures: what couples buy and what the Love Day vouchers cost. */
 const CoupleRevenueCard = ({ couples, net }) => {
   const share = Number(net) > 0 ? (Number(couples.revenue) / Number(net)) * 100 : 0;
@@ -213,6 +237,7 @@ const WalletCard = () => {
 /** /admin — real figures of the one shop: online orders and counter sales together. */
 const Dashboard = () => {
   const [range, setRange] = useState('7d');
+  const [channel, setChannel] = useState('all');
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -222,7 +247,7 @@ const Dashboard = () => {
   const exportExcel = async () => {
     setExporting(true);
     try {
-      await adminDashboardApi.exportExcel(range);
+      await adminDashboardApi.exportExcel(range, channel);
       toast.success('Đã xuất báo cáo doanh thu ra Excel');
     } catch {
       // apiClient already showed the error
@@ -234,11 +259,11 @@ const Dashboard = () => {
   const load = useCallback((signal) => {
     setLoading(true);
     setError(null);
-    adminDashboardApi.getOverview(range, { signal, silent: true })
+    adminDashboardApi.getOverview(range, channel, { signal, silent: true })
       .then(setData)
       .catch((err) => { if (!err?.aborted) setError(err); })
       .finally(() => { if (!signal?.aborted) setLoading(false); });
-  }, [range]);
+  }, [range, channel]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -260,13 +285,17 @@ const Dashboard = () => {
         <div>
           <h2 className="text-xl font-bold text-gray-900">Tổng quan cửa hàng</h2>
           <p className="text-sm text-gray-500 mt-1">
-            Từ {formatDate(data.from)} đến {formatDate(data.to)}. Doanh thu tính đơn đã hoàn thành và đã thanh toán (online + tại quầy), theo ngày hoàn thành.
+            Từ {formatDate(data.from)} đến {formatDate(data.to)}. Doanh thu đơn đã hoàn thành và thanh toán, theo ngày hoàn thành · {CHANNELS.find((item) => item.key === channel)?.label.toLowerCase()}.
           </p>
         </div>
         <div className="flex items-center gap-2.5">
           <select value={range} onChange={(event) => setRange(event.target.value)} aria-label="Khoảng thời gian"
             className="bg-white border border-gray-200 rounded-xl px-3 py-2 text-sm">
             {RANGES.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
+          </select>
+          <select value={channel} onChange={(event) => setChannel(event.target.value)} aria-label="Kênh bán hàng"
+            className="bg-white border border-gray-200 rounded-xl px-3 py-2 text-sm">
+            {CHANNELS.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
           </select>
           <button type="button" onClick={exportExcel} disabled={exporting}
             className="px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-xl text-sm font-medium flex items-center gap-2 hover:bg-gray-50 shadow-sm disabled:opacity-60">
@@ -290,6 +319,8 @@ const Dashboard = () => {
         </Card>
       </div>
 
+      <PaymentBreakdownCard payments={data.paymentBreakdown} />
+
       <WalletCard />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -299,7 +330,7 @@ const Dashboard = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-          <h3 className="font-bold text-gray-900 mb-4">Doanh thu theo {data.range === '12m' ? 'tháng' : 'ngày'}</h3>
+          <h3 className="font-bold text-gray-900 mb-4">Doanh thu{channel === 'all' ? '' : ` ${CHANNELS.find((item) => item.key === channel)?.label.toLowerCase()}`} theo {data.range === '12m' ? 'tháng' : 'ngày'}</h3>
           <RevenueChart points={data.revenue} monthly={data.range === '12m'} />
         </div>
 

@@ -13,6 +13,7 @@ import com.lovetee.common.response.PageResponse;
 import com.lovetee.common.util.SecurityUtils;
 import com.lovetee.couple.dto.response.CoupleInvitationsResponse;
 import com.lovetee.couple.service.CoupleInvitationService;
+import com.lovetee.couple.service.CoupleProfileService;
 import com.lovetee.couple.service.CoupleService;
 import com.lovetee.couple.service.MilestoneService;
 import com.lovetee.product.dto.ProductSearchCriteria;
@@ -40,6 +41,7 @@ class ShopV2ControllerTest {
     private final CartService cartService = mock(CartService.class);
     private final InvoiceService invoiceService = mock(InvoiceService.class);
     private final CoupleService coupleService = mock(CoupleService.class);
+    private final CoupleProfileService coupleProfileService = mock(CoupleProfileService.class);
     private final CoupleInvitationService invitationService = mock(CoupleInvitationService.class);
     private final SecurityUtils securityUtils = mock(SecurityUtils.class);
     private MockMvc mvc;
@@ -53,7 +55,8 @@ class ShopV2ControllerTest {
                                 mock(StoreSettingsService.class)),
                         new CartV2Controller(cartService, mock(CheckoutService.class), securityUtils),
                         new MyInvoiceV2Controller(invoiceService, securityUtils),
-                        new CoupleV2Controller(coupleService, invitationService, mock(MilestoneService.class), securityUtils))
+                        new CoupleV2Controller(coupleService, coupleProfileService, invitationService,
+                                mock(MilestoneService.class), securityUtils))
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
     }
 

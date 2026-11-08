@@ -5,12 +5,19 @@ export const coupleApi = {
   /** The active couple of the signed-in customer (milestones granted first) or the invitation they sent, or null (204). */
   getMyCouple: async () => (await apiV2.get('/me/couple')) ?? null,
   /** Sends an invitation by ID LoveTee (201, pending couple). */
-  create: (coupleName, loveId) => apiV2.post('/couples', { coupleName, loveId }),
+  create: (coupleName, loveId, anniversaryDate) => apiV2.post('/couples', { coupleName, loveId, anniversaryDate }),
   /** Masked preview of an ID LoveTee → { loveId, maskedName, avatarUrl, lookupsLeftThisHour } (404 / 400 / 429 shown by the form). */
   lookup: async (loveId) => (await apiClient.get(`/couples/lookup?loveId=${encodeURIComponent(loveId)}`, { silent: true })).data,
   /** Hồ sơ couple → { state: single | invited | received | active, myLoveId, loveIdChangesLeftToday, couple, invitations, serverNow } */
   summary: async () => (await apiClient.get('/me/couple/summary')).data,
   rename: (coupleId, coupleName) => apiV2.patch(`/couples/${coupleId}`, { coupleName }),
+  updateProfile: (coupleId, anniversaryDate) => apiV2.put(`/couples/${coupleId}/profile`, { anniversaryDate }),
+  uploadPhoto: (coupleId, file) => {
+    const body = new FormData();
+    body.append('file', file);
+    return apiV2.post(`/couples/${coupleId}/photo`, body);
+  },
+  deletePhoto: (coupleId) => apiV2.delete(`/couples/${coupleId}/photo`),
   leave: (coupleId) => apiV2.post(`/couples/${coupleId}/actions/leave`),
 
   /** The owner withdraws the pending invitation. */

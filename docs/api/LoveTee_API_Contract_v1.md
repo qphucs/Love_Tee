@@ -139,6 +139,14 @@ JSON
     }
   }
 }
+Lỗi 429 (TOO_MANY_REQUESTS): đăng nhập sai quá 5 lần trong 15 phút theo email, hoặc quá 20 lần trong 15 phút theo địa chỉ IP. Server kiểm tra giới hạn trước khi so mật khẩu; chỉ lần sai mật khẩu hoặc email không tồn tại mới được đếm, và thông báo sai thông tin vẫn là "Email hoặc mật khẩu không đúng" (không lộ email nào tồn tại). Đăng nhập đúng thì xoá bộ đếm của email đó. Không áp dụng cho /auth/register và /auth/refresh-token.
+Ví dụ:
+
+JSON
+{
+  "success": false,
+  "message": "Bạn đã đăng nhập sai quá nhiều lần. Vui lòng thử lại sau khoảng 15 phút."
+}
 2.3. Lấy thông tin tài khoản hiện tại
 GET /me
 Role: CUSTOMER, STAFF, ADMIN

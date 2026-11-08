@@ -12,7 +12,6 @@ import useAuth from '../hooks/useAuth';
 import useCart from '../hooks/useCart';
 import useToast from '../hooks/useToast';
 import { getCategories, getProducts } from '../services/productApi';
-import { assetUrl } from '../services/apiClient';
 import cartApi from '../services/cartApi';
 import { formatCurrency } from '../utils/formatCurrency';
 import { topLevelCategories } from '../utils/categoryTree';
@@ -21,7 +20,7 @@ import { topLevelCategories } from '../utils/categoryTree';
 const HERO_SLIDES = [
   {
     id: 1,
-    tag: 'Bộ sưu tập mùa tình yêu 2024',
+    tag: 'Bộ sưu tập mùa tình yêu 2026',
     title: 'Gắn kết yêu thương',
     highlight: 'qua từng sợi vải',
     desc: 'Thời trang áo đôi thiết kế cao cấp cho các cặp đôi. Từng đường may tinh tế minh chứng cho tình yêu bền chặt.',
