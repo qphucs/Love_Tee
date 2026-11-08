@@ -216,7 +216,7 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
           : inline
             ? 'sticky top-4 max-h-[calc(100vh-2rem)] bg-white rounded-2xl border border-gray-100 shadow-sm overflow-y-auto'
             : 'relative w-full max-w-2xl h-full bg-white shadow-xl overflow-y-auto'}>
-        <div className="sticky top-0 bg-white border-b border-gray-100 px-6 py-4 flex items-center justify-between z-10">
+        <div className={`${page ? 'relative' : 'sticky top-0'} bg-white border-b border-gray-100 px-6 py-4 flex items-center justify-between z-10`}>
           <div className="flex items-center gap-3 min-w-0">
             {page && (
               <button type="button" onClick={onClose}
