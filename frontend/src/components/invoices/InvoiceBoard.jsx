@@ -11,8 +11,6 @@ import ErrorState from '../shared/ErrorState';
 import MoneyText from '../shared/MoneyText';
 import InvoiceDrawer, { StatusBadge } from './InvoiceDrawer';
 import { INVOICE_STATUS, PAYMENT_STATUS } from '../../utils/invoiceStatus';
-import OrderProgress from './OrderProgress';
-import { formatDateTime } from '../../utils/formatDate';
 import { CHANNEL_LABELS } from './invoiceLabels';
 
 const PAGE_SIZE = 20;
@@ -168,14 +166,11 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
             <table className="w-full text-sm min-w-[720px]">
               <thead className="bg-gray-50 text-gray-500 text-left">
                 <tr>
-                  <th className="px-4 py-3 font-medium">ID</th>
                   <th className="px-4 py-3 font-medium">Kênh</th>
                   <th className="px-4 py-3 font-medium">Khách hàng</th>
                   <th className="px-4 py-3 font-medium text-right">Tổng tiền</th>
                   <th className="px-4 py-3 font-medium">Trạng thái</th>
-                  <th className="px-4 py-3 font-medium">Tiến trình</th>
                   <th className="px-4 py-3 font-medium">Thanh toán</th>
-                  <th className="px-4 py-3 font-medium">Ngày tạo</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
@@ -183,33 +178,23 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
                   <tr key={row.invoiceId} onClick={() => selectInvoice(row.invoiceId)}
                     className={`cursor-pointer hover:bg-gray-50 ${String(row.invoiceId) === selectedId ? 'bg-primary-50/60' : ''}`}>
                     <td className="px-4 py-3">
-                      <button type="button" className="font-mono font-semibold text-gray-900 hover:text-primary-600"
-                        onClick={(event) => { event.stopPropagation(); selectInvoice(row.invoiceId); }}>
-                        <Highlight text={row.invoiceCode} keyword={keyword} />
-                      </button>
-                      {freshIds.has(row.invoiceId) && (
-                        <span className="ml-1.5 align-middle text-[10px] font-bold text-white bg-primary-600 rounded px-1.5 py-0.5">Mới</span>
-                      )}
-                      <p className="text-[11px] text-gray-400">
-                        {row.itemCount} SP
-                        {row.hasCustomItems && <span className="ml-1 text-primary-600 font-semibold">· Custom</span>}
-                      </p>
-                    </td>
-                    <td className="px-4 py-3">
                       <span className={`inline-block text-xs font-semibold rounded-full px-2.5 py-0.5 ${row.invoiceChannel === 'pos'
                         ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-700'}`}>
                         {CHANNEL_LABELS[row.invoiceChannel] || row.invoiceChannel}
                       </span>
                     </td>
                     <td className="px-4 py-3">
-                      <p className="text-gray-900">{row.customerName ? <Highlight text={row.customerName} keyword={keyword} /> : 'Khách lẻ'}</p>
+                      <p className="text-gray-900">
+                        {row.customerName ? <Highlight text={row.customerName} keyword={keyword} /> : 'Khách lẻ'}
+                        {freshIds.has(row.invoiceId) && (
+                          <span className="ml-1.5 align-middle text-[10px] font-bold text-white bg-primary-600 rounded px-1.5 py-0.5">Mới</span>
+                        )}
+                      </p>
                       <p className="text-xs text-gray-500"><Highlight text={row.customerPhone} keyword={keyword} />{row.customerCode ? <> · <Highlight text={row.customerCode} keyword={keyword} /></> : null}</p>
                     </td>
                     <td className="px-4 py-3 text-right"><MoneyText value={row.grandTotal} className="font-semibold text-gray-900" /></td>
                     <td className="px-4 py-3"><StatusBadge status={row.invoiceStatus} label={row.invoiceStatusLabel} /></td>
-                    <td className="px-4 py-3"><OrderProgress status={row.invoiceStatus} /></td>
                     <td className="px-4 py-3 text-xs text-gray-600">{PAYMENT_STATUS[row.paymentStatus] || row.paymentStatus}</td>
-                    <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{formatDateTime(row.createdAt)}</td>
                   </tr>
                 ))}
               </tbody>
