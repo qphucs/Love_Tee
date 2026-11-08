@@ -19,6 +19,14 @@ const STATUS_FILTERS = ['pending', 'confirmed', 'processing', 'shipping', 'compl
 // A counter sale is completed and paid when it is made: only these statuses can exist, and payment is not a filter.
 const POS_STATUS_FILTERS = ['completed', 'refunded'];
 // "Đã hoàn tiền" is already a status tab, so the payment filter leaves it out.
+// Background of the payment cell: paid = green, unpaid = red (part paid / refunded are told apart too)
+const PAYMENT_BADGE = {
+  paid: 'bg-green-100 text-green-700',
+  unpaid: 'bg-red-100 text-red-700',
+  partial: 'bg-amber-100 text-amber-700',
+  refunded: 'bg-gray-100 text-gray-600',
+};
+
 const PAYMENT_FILTERS = Object.entries(PAYMENT_STATUS).filter(([code]) => code !== 'refunded');
 // defaultChannel: '' = both channels together (admin, told apart by the "Kênh" column), 'pos' = the counter sales
 // first (staff). dateBy: '' = from / to on the order date; 'completed' = on the completion date
@@ -114,16 +122,13 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
       </div>
 
       <div className="bg-white rounded-2xl border border-gray-100 p-4 space-y-3">
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {['', ...statusFilters].map((code) => (
-            <button key={code || 'all'} type="button" onClick={() => setParams({ status: code })}
-              className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap ${status === code ? 'bg-primary-600 text-white' : 'bg-gray-50 text-gray-600 hover:bg-gray-100'}`}>
-              {code ? INVOICE_STATUS[code].label : 'Tất cả'}
-            </button>
-          ))}
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-6 gap-3 text-sm">
-          <SearchBox {...invoiceList.search} className="md:col-span-2 xl:col-span-3" placeholder="Tìm theo mã đơn, tên khách, SĐT, mã khách…" ariaLabel="Tìm hoá đơn" />
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-8 gap-3 text-sm">
+          <SearchBox {...invoiceList.search} className="md:col-span-2 xl:col-span-2" placeholder="Tìm theo mã đơn, tên khách, SĐT, mã khách…" ariaLabel="Tìm hoá đơn" />
+          <select value={status} onChange={(event) => setParams({ status: event.target.value })} aria-label="Trạng thái hóa đơn"
+            className="xl:col-span-2 px-3 py-2 bg-white border border-gray-200 rounded-xl">
+            <option value="">Trạng thái: Tất cả</option>
+            {statusFilters.map((code) => <option key={code} value={code}>{INVOICE_STATUS[code].label}</option>)}
+          </select>
           <select value={channel} onChange={(event) => changeChannel(event.target.value)} aria-label="Kênh bán"
             className="px-3 py-2 bg-white border border-gray-200 rounded-xl">
             <option value="">Kênh: Tất cả</option>
@@ -137,7 +142,7 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
               {PAYMENT_FILTERS.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
             </select>
           )}
-          <div className="flex items-center gap-2 md:col-span-2 xl:col-span-1">
+          <div className="flex items-center gap-2 md:col-span-2 xl:col-span-2">
             <input type="date" value={fromDate} max={toDate || undefined} onChange={(event) => setParams({ from: event.target.value })}
               aria-label="Từ ngày" className="flex-1 min-w-0 px-2 py-2 border border-gray-200 rounded-xl" />
             <input type="date" value={toDate} min={fromDate || undefined} onChange={(event) => setParams({ to: event.target.value })}
@@ -167,8 +172,9 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
               <thead className="bg-gray-50 text-gray-500 text-left">
                 <tr>
                   <th className="px-4 py-3 font-medium">Kênh</th>
-                  <th className="px-4 py-3 font-medium">Khách hàng</th>
-                  <th className="px-4 py-3 font-medium text-right">Tổng tiền</th>
+                  <th className="px-4 py-3 font-medium">Tên khách hàng</th>
+                  <th className="px-4 py-3 font-medium">Số điện thoại</th>
+                  <th className="px-4 py-3 font-medium text-left align-top">Tổng tiền</th>
                   <th className="px-4 py-3 font-medium">Trạng thái</th>
                   <th className="px-4 py-3 font-medium">Thanh toán</th>
                 </tr>
@@ -190,11 +196,15 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
                           <span className="ml-1.5 align-middle text-[10px] font-bold text-white bg-primary-600 rounded px-1.5 py-0.5">Mới</span>
                         )}
                       </p>
-                      <p className="text-xs text-gray-500"><Highlight text={row.customerPhone} keyword={keyword} />{row.customerCode ? <> · <Highlight text={row.customerCode} keyword={keyword} /></> : null}</p>
                     </td>
-                    <td className="px-4 py-3 text-right"><MoneyText value={row.grandTotal} className="font-semibold text-gray-900" /></td>
+                    <td className="px-4 py-3 text-gray-700"><Highlight text={row.customerPhone} keyword={keyword} /></td>
+                    <td className="px-4 py-3 text-left align-top"><MoneyText value={row.grandTotal} className="font-semibold text-gray-900" /></td>
                     <td className="px-4 py-3"><StatusBadge status={row.invoiceStatus} label={row.invoiceStatusLabel} /></td>
-                    <td className="px-4 py-3 text-xs text-gray-600">{PAYMENT_STATUS[row.paymentStatus] || row.paymentStatus}</td>
+                    <td className="px-4 py-3">
+                      <span className={`inline-block text-xs font-medium rounded-md px-2.5 py-1 ${PAYMENT_BADGE[row.paymentStatus] || 'bg-gray-100 text-gray-600'}`}>
+                        {PAYMENT_STATUS[row.paymentStatus] || row.paymentStatus}
+                      </span>
+                    </td>
                   </tr>
                 ))}
               </tbody>
