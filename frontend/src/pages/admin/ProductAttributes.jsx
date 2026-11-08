@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Plus, Edit, Power, Palette, Ruler, Loader2, AlertCircle } from 'lucide-react';
+import { Plus, Edit, Power, Palette, Ruler, Loader2, AlertCircle, ArrowLeft, X } from 'lucide-react';
 import { adminAttributeApi } from '../../services/adminApi';
 import StatusBadge from '../../components/admin/StatusBadge';
 import IdField from '../../components/admin/IdField';
+import { DetailGrid } from '../../components/admin/Drawer';
 import Modal from '../../components/ui/Modal';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
@@ -40,10 +41,23 @@ const ProductAttributes = () => {
   const [editing, setEditing] = useState(null); // { entry?, form }
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [selectedId, setSelectedId] = useState(null); // the entry whose detail replaces the list
 
   const noun = isColors ? 'màu' : 'size';
   const nameOf = (entry) => entry.name;
   const idOf = (entry) => (isColors ? entry.colorId : entry.sizeId);
+  const selected = selectedId == null ? null : rows.find((entry) => idOf(entry) === selectedId) || null;
+
+  // another tab = another list: back to it; Escape goes back too (unless the edit form or a confirmation is open)
+  useEffect(() => { setSelectedId(null); }, [tab]);
+  useEffect(() => {
+    if (!selected || editing) return undefined;
+    const onKey = (event) => {
+      if (event.key === 'Escape' && !document.querySelector('[role="dialog"], [role="alertdialog"]')) setSelectedId(null);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [selected, editing]);
 
   const openForm = (entry) => {
     setFormError('');
@@ -136,6 +150,8 @@ const ProductAttributes = () => {
         </button>
       </div>
 
+      {!selected && (
+      <>
       <div className="flex gap-2" role="tablist" aria-label="Loại thuộc tính">
         {TABS.map(({ key, label, icon: Icon }) => {
           const count = key === 'colors' ? colors.length : sizes.length;
@@ -161,19 +177,17 @@ const ProductAttributes = () => {
             <table className="w-full text-left text-sm whitespace-nowrap">
               <thead className="bg-gray-50 text-gray-500">
                 <tr>
-                  <th className="px-4 py-3 font-medium">ID</th>
                   <th className="px-4 py-3 font-medium">{isColors ? 'Màu' : 'Size'}</th>
                   {isColors && <th className="px-4 py-3 font-medium">Mã màu</th>}
                   <th className="px-4 py-3 font-medium text-right">Thứ tự</th>
                   <th className="px-4 py-3 font-medium text-right">Biến thể đang bán</th>
                   <th className="px-4 py-3 font-medium">Trạng thái</th>
-                  <th className="px-4 py-3 font-medium text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {pageItems.map((entry) => (
-                  <tr key={idOf(entry)} className={`hover:bg-gray-50 ${entry.isActive ? '' : 'bg-gray-50/60 text-gray-500'}`}>
-                    <td className="px-4 py-3 font-mono text-xs text-gray-600">{idOf(entry)}</td>
+                  <tr key={idOf(entry)} onClick={() => setSelectedId(idOf(entry))}
+                    className={`cursor-pointer hover:bg-gray-50 ${entry.isActive ? '' : 'bg-gray-50/60 text-gray-500'}`}>
                     <td className="px-4 py-3 font-medium text-gray-900">
                       <span className="inline-flex items-center gap-3">
                         {isColors && (
@@ -186,16 +200,6 @@ const ProductAttributes = () => {
                     <td className="px-4 py-3 text-right text-gray-600">{entry.displayOrder}</td>
                     <td className="px-4 py-3 text-right text-gray-900">{entry.variantCount > 0 ? entry.variantCount : <span className="text-gray-400">—</span>}</td>
                     <td className="px-4 py-3"><StatusBadge active={entry.isActive} activeText="Đang dùng" inactiveText="Đã tắt" /></td>
-                    <td className="px-4 py-3">
-                      <div className="flex justify-end gap-1 text-gray-400">
-                        <button type="button" onClick={() => openForm(entry)} className="p-1.5 hover:text-primary-600"
-                          title={isColors ? 'Sửa tên, mã màu và thứ tự' : 'Sửa thứ tự'} aria-label={`Sửa ${noun} ${entry.name}`}><Edit className="w-4 h-4" /></button>
-                        <button type="button" onClick={() => toggle(entry)}
-                          className={`p-1.5 ${entry.isActive ? 'hover:text-red-600' : 'hover:text-green-600'}`}
-                          title={entry.isActive ? `Tắt ${noun}` : `Bật ${noun}`}
-                          aria-label={`${entry.isActive ? 'Tắt' : 'Bật'} ${noun} ${entry.name}`}><Power className="w-4 h-4" /></button>
-                      </div>
-                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -204,6 +208,46 @@ const ProductAttributes = () => {
         )}
         {rows.length > 0 && !error && <Pagination {...pagination} />}
       </div>
+      </>
+      )}
+
+      {selected && (
+        <section aria-label={`Chi tiết ${noun}`} className="bg-white rounded-2xl border border-gray-100 shadow-sm">
+          <div className="border-b border-gray-100 px-6 py-4 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <button type="button" onClick={() => setSelectedId(null)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 -ml-2 rounded-lg text-sm font-medium text-gray-600 hover:text-primary-600 hover:bg-gray-50 whitespace-nowrap">
+                <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Quay lại danh sách
+              </button>
+              <h2 className="text-lg font-bold text-gray-900 truncate">{isColors ? 'Màu' : 'Size'} {selected.name}</h2>
+              <StatusBadge active={selected.isActive} activeText="Đang dùng" inactiveText="Đã tắt" />
+            </div>
+            <button type="button" onClick={() => setSelectedId(null)} className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100" aria-label="Đóng">
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+          <div className="p-6 space-y-6">
+            <div className="flex gap-2">
+              <button type="button" onClick={() => openForm(selected)} title={isColors ? 'Sửa tên, mã màu và thứ tự' : 'Sửa thứ tự'}
+                className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-semibold hover:bg-primary-700 inline-flex items-center gap-1.5">
+                <Edit className="w-4 h-4" /> Sửa
+              </button>
+              <button type="button" onClick={() => toggle(selected)}
+                className={`px-4 py-2 rounded-xl border text-sm font-semibold inline-flex items-center gap-1.5 ${selected.isActive
+                  ? 'border-red-200 text-red-600 hover:bg-red-50' : 'border-green-200 text-green-700 hover:bg-green-50'}`}>
+                <Power className="w-4 h-4" /> {selected.isActive ? `Tắt ${noun}` : `Bật ${noun}`}
+              </button>
+            </div>
+            <DetailGrid rows={[
+              ['ID', <span key="id" className="font-mono">{idOf(selected)}</span>],
+              [isColors ? 'Tên màu' : 'Tên size', selected.name],
+              isColors && ['Mã màu', <span key="hex" className="inline-flex items-center gap-2 font-mono"><span className="w-5 h-5 rounded-full border border-gray-200 keep-round" style={{ backgroundColor: selected.hexCode }} aria-hidden="true" />{selected.hexCode}</span>],
+              ['Thứ tự hiển thị', selected.displayOrder],
+              ['Biến thể đang bán', selected.variantCount > 0 ? selected.variantCount : '—'],
+            ]} />
+          </div>
+        </section>
+      )}
 
       <Modal open={Boolean(editing)} size="sm" onClose={() => !saving && setEditing(null)} closeDisabled={saving}
         title={editing?.entry ? `Sửa ${noun} ${editing.entry.name}` : `Thêm ${noun} mới`}
