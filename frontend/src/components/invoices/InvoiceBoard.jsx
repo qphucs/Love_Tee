@@ -56,6 +56,8 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedId = searchParams.get('id');
   const wide = useWideScreen();
+  // Quản lý hóa đơn: the chosen invoice replaces the list ("Quay lại danh sách" brings it back); the details page keeps both
+  const replaceList = Boolean(selectedId) && !isDetailsView;
   const invoiceList = useListQuery({
     defaults: FILTERS,
     defaultSize: PAGE_SIZE,
@@ -135,6 +137,11 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
         <p className="text-sm text-gray-500 mt-1">{description}</p>
       </div>
 
+      {replaceList ? (
+        <InvoiceDrawer key={selectedId} api={api} invoiceId={selectedId} onClose={closeDrawer} onChanged={load}
+          showCustomLinks={showCustomLinks} inline page />
+      ) : (
+      <>
       <div className="bg-white rounded-2xl border border-gray-100 p-4 space-y-3">
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-8 gap-3 text-sm">
           <SearchBox {...invoiceList.search} className="md:col-span-2 xl:col-span-2" placeholder="Tìm theo mã đơn, tên khách, SĐT, mã khách…" ariaLabel="Tìm hoá đơn" />
@@ -237,6 +244,8 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
           showCustomLinks={showCustomLinks} inline={wide} />
       )}
       </div>
+      </>
+      )}
     </div>
   );
 };
