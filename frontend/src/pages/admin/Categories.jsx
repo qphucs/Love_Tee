@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Edit, Eye, Power, FolderTree, ImageOff, Loader2 } from 'lucide-react';
+import { Plus, Edit, Power, FolderTree, ImageOff, Loader2 } from 'lucide-react';
 import { adminCategoryApi, adminProductApi } from '../../services/adminApi';
 import { assetUrl } from '../../services/apiClient';
 import StatusBadge from '../../components/admin/StatusBadge';
@@ -235,45 +235,29 @@ const Categories = () => {
           <NoResults keyword={keyword} emptyText="Không có danh mục phù hợp" icon={FolderTree} onClear={list.search.onClear} />
         ) : (
           <div className={`overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
-            <table className="w-full text-left text-sm whitespace-nowrap">
-              <thead className="bg-gray-50 text-gray-500">
+            <table className="w-full text-left text-base whitespace-nowrap">
+              <thead className="bg-gray-50 text-gray-600 text-sm">
                 <tr>
-                  <SortHeader field="code" label="ID" sort={params.sort} onSort={(sort) => setParams({ sort })} />
-                  <th className="px-4 py-3 font-medium">Ảnh</th>
+                  <th className="px-6 py-4 font-semibold">Ảnh</th>
                   <SortHeader field="name" label="Tên danh mục" sort={params.sort} onSort={(sort) => setParams({ sort })} />
-                  <th className="px-4 py-3 font-medium text-right">SP đang bán</th>
-                  <th className="px-4 py-3 font-medium">Trạng thái</th>
-                  <SortHeader field="createdAt" label="Ngày tạo" sort={params.sort} onSort={(sort) => setParams({ sort })} first="desc" />
-                  <th className="px-4 py-3 font-medium text-right">Thao tác</th>
+                  <th className="px-6 py-4 font-semibold text-right">SP đang bán</th>
+                  <th className="px-6 py-4 font-semibold">Trạng thái</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {items.map((category) => (
-                  <tr key={category.categoryId} className={`hover:bg-gray-50`}>
-                    <td className="px-4 py-3 font-mono text-xs text-gray-700"><Highlight text={category.categoryCode} keyword={keyword} /></td>
-                    <td className="px-4 py-3"><Thumb url={category.imageUrl} name={category.categoryName} /></td>
-                    <td className="px-4 py-3">
+                  <tr key={category.categoryId} onClick={() => openDetail(category.categoryId)} className="cursor-pointer hover:bg-gray-50">
+                    <td className="px-6 py-4"><Thumb url={category.imageUrl} name={category.categoryName} size="w-16 h-16" /></td>
+                    <td className="px-6 py-4">
                       <div className="flex items-start gap-1.5">
                         <div>
-                          <button type="button" onClick={() => openDetail(category.categoryId)} className="font-medium text-gray-900 hover:text-primary-600 text-left"><Highlight text={category.categoryName} keyword={keyword} /></button>
-                          <p className="text-xs text-gray-400"><Highlight text={category.slug} keyword={keyword} /></p>
+                          <button type="button" onClick={(event) => { event.stopPropagation(); openDetail(category.categoryId); }} className="text-lg font-semibold text-gray-900 hover:text-primary-600 text-left"><Highlight text={category.categoryName} keyword={keyword} /></button>
+                          <p className="text-sm text-gray-400"><Highlight text={category.slug} keyword={keyword} /></p>
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-right font-medium text-gray-900">{category.activeProductCount ?? 0}<span className="text-xs text-gray-400"> / {category.productCount ?? 0}</span></td>
-                    <td className="px-4 py-3"><StatusBadge active={category.isActive} activeText="Đang hoạt động" inactiveText="Ngừng" /></td>
-                    <td className="px-4 py-3 text-gray-500 text-xs">{formatDateTime(category.createdAt, { seconds: false })}</td>
-                    <td className="px-4 py-3">
-                      <div className="flex justify-end gap-1 text-gray-400">
-                        <button type="button" onClick={() => openDetail(category.categoryId)} className="p-1.5 hover:text-primary-600" title="Xem chi tiết" aria-label={`Xem ${category.categoryName}`}><Eye className="w-4 h-4" /></button>
-                        <button type="button" onClick={() => openForm(category)} className="p-1.5 hover:text-primary-600" title="Sửa" aria-label={`Sửa ${category.categoryName}`}><Edit className="w-4 h-4" /></button>
-                        <button type="button" onClick={() => toggleCategory(category)}
-                          className={`p-1.5 ${category.isActive ? 'hover:text-red-600' : 'hover:text-green-600'}`}
-                          title={category.isActive ? 'Tắt danh mục' : 'Bật danh mục'} aria-label={category.isActive ? `Tắt ${category.categoryName}` : `Bật ${category.categoryName}`}>
-                          <Power className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
+                    <td className="px-6 py-4 text-right text-lg font-semibold text-gray-900">{category.activeProductCount ?? 0}<span className="text-sm font-normal text-gray-400"> / {category.productCount ?? 0}</span></td>
+                    <td className="px-6 py-4"><StatusBadge active={category.isActive} activeText="Đang hoạt động" inactiveText="Ngừng" /></td>
                   </tr>
                 ))}
               </tbody>
@@ -325,6 +309,11 @@ const Categories = () => {
           <div className="flex gap-2">
             <button type="button" onClick={() => openForm(detail.category)} className="px-3 py-1.5 rounded-lg border border-gray-200 text-sm hover:bg-gray-50 inline-flex items-center gap-1">
               <Edit className="w-4 h-4" /> Sửa
+            </button>
+            <button type="button" onClick={() => toggleCategory(detail.category)}
+              className={`px-3 py-1.5 rounded-lg border text-sm inline-flex items-center gap-1 ${detail.category.isActive
+                ? 'border-red-200 text-red-600 hover:bg-red-50' : 'border-green-200 text-green-700 hover:bg-green-50'}`}>
+              <Power className="w-4 h-4" /> {detail.category.isActive ? 'Tắt danh mục' : 'Bật danh mục'}
             </button>
           </div>
         )}>
