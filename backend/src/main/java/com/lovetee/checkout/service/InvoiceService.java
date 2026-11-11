@@ -77,7 +77,6 @@ public class InvoiceService {
 
         BigDecimal subtotal = BigDecimal.ZERO;
         List<InvoiceDetail> details = new ArrayList<>();
-        Map<String, List<CartItem>> pairs = CartService.pairGroups(cartItems);
 
         for (CartItem item : cartItems) {
             ProductVariant variant = item.getVariant();
@@ -85,22 +84,17 @@ public class InvoiceService {
                 throw new ConflictException("Sản phẩm \"" + (variant != null && variant.getProduct() != null ? variant.getProduct().getProductName() : "trong giỏ")
                         + "\"" + (variant != null ? " (" + variant.getSize() + " / " + variant.getColor() + ")" : "") + " đã ngừng bán, vui lòng xoá khỏi giỏ hàng");
             }
-            boolean pair = item.getPairGroupId() != null;
-            if (pair && !CartService.isPairSellable(pairs.get(item.getPairGroupId()))) {
-                throw new ConflictException("Sản phẩm \"" + variant.getProduct().getProductName() + "\" không còn bán theo cặp, vui lòng xoá khỏi giỏ hàng");
-            }
-            // a pair: the two lines share the pair price (the odd đồng goes to the second one), the invoice keeps it
-            BigDecimal unitPrice = CartService.unitPriceOf(item, pairs);
+            // every piece at the price of its variant: no discount for several pieces
+            BigDecimal unitPrice = CartService.unitPriceOf(item);
             String productName = variant.getProduct().getProductName();
             String sku = variant.getSku();
-            String option = (pair ? "Mua cặp | " : "") + "Size: " + variant.getSize() + " | Màu: " + variant.getColor();
+            String option = "Size: " + variant.getSize() + " | Màu: " + variant.getColor();
 
             BigDecimal lineTotal = unitPrice.multiply(BigDecimal.valueOf(item.getQuantity()));
             subtotal = subtotal.add(lineTotal);
 
             details.add(InvoiceDetail.builder()
                     .variant(variant)
-                    .pairGroupId(item.getPairGroupId())
                     .productNameSnapshot(productName)
                     .skuSnapshot(sku)
                     .optionSnapshot(option)

@@ -38,14 +38,6 @@ public class ProductUpsertRequest {
 
     private Boolean allowCustomization;
 
-    /** Sell as a pair too. Needs a variant on sale. Empty on an update = pair settings unchanged. */
-    private Boolean allowPair;
-
-    /** Empty = two times the general price. */
-    @DecimalMin(value = "0", message = "Giá cặp không được âm")
-    @Digits(integer = 13, fraction = 2, message = "Giá cặp không hợp lệ")
-    private BigDecimal pairPrice;
-
     /** true = the admin confirmed a sale price below the cost (giá vốn) of some variant (selling at a loss). */
     private Boolean confirmBelowCost;
 

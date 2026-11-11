@@ -27,10 +27,6 @@ public class CartItem {
     @JoinColumn(name = "variant_id")
     private ProductVariant variant;
 
-    /** The two lines of a pair ("Mua cặp") share it; null = a single line. */
-    @Column(name = "pair_group_id", length = 36)
-    private String pairGroupId;
-
     @Column(name = "quantity", nullable = false)
     @Builder.Default
     private Integer quantity = 1;

@@ -33,9 +33,6 @@ public class ProductSummaryResponse {
     private BigDecimal maxMargin;
     private String thumbnailUrl;
     private Boolean allowCustomization;
-    private Boolean allowPair;
-    /** What a pair costs (own price, or two times the general price). */
-    private BigDecimal effectivePairPrice;
     private Boolean isActive;
     private List<String> colors;
     private List<String> sizes;
