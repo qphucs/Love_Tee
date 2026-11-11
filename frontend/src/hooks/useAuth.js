@@ -1,6 +1,9 @@
 import { useContext } from 'react';
 import { AuthContext } from '../app/providers/authContext';
 
+export { useLocalStorageAuth } from './useLocalStorageAuth';
+export { useAuthPersistence } from './useAuthPersistence';
+
 export function useAuth() {
   const context = useContext(AuthContext);
   if (!context) {
@@ -10,3 +13,4 @@ export function useAuth() {
 }
 
 export default useAuth;
+

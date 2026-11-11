@@ -4,6 +4,7 @@ import { Button, Card, Skeleton } from '../../components/ui';
 import ErrorState from '../../components/shared/ErrorState';
 import AvatarCropper from '../../components/account/AvatarCropper';
 import LoveIdCard from '../../components/account/LoveIdCard';
+import UserProfile from '../../components/account/UserProfile';
 import SensitiveChangeModal from '../../components/account/SensitiveChangeModal';
 import useAuth from '../../hooks/useAuth';
 import useConfirm from '../../hooks/useConfirm';
@@ -266,8 +267,11 @@ const ProfilePage = () => {
         </form>
       </Card>
 
-      <LoveIdCard loveId={profile.loveId} changesLeftToday={profile.loveIdChangesLeftToday}
-        onChanged={(loveId, left) => applyProfile({ ...profile, loveId, loveIdChangesLeftToday: left })} />
+      <div className="space-y-5">
+        <UserProfile showActions={false} />
+        <LoveIdCard loveId={profile.loveId} changesLeftToday={profile.loveIdChangesLeftToday}
+          onChanged={(loveId, left) => applyProfile({ ...profile, loveId, loveIdChangesLeftToday: left })} />
+      </div>
       </div>
 
       <AvatarCropper source={cropSource} busy={uploading} onCancel={() => setCropSource(null)} onDone={uploadCropped} />

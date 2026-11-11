@@ -777,41 +777,81 @@ app.post(['/api/v1/auth/login', '/api/v2/auth/login'], (req, res) => {
   return res.json(responseData);
 });
 
-// Google Authentication
-app.post(['/api/v1/auth/google', '/api/v2/auth/google'], (req, res) => {
-  const { email, fullName, avatarUrl, credential } = req.body;
-  const targetEmail = (email || 'user.google@gmail.com').toLowerCase();
-  let user = users.find((u) => u.email.toLowerCase() === targetEmail);
+// Google Authentication - Cryptographically verified with Google OAuth2 servers
+app.post(['/api/v1/auth/google', '/api/v2/auth/google'], async (req, res) => {
+  const { credential } = req.body;
+  const isV1 = req.path.includes('/v1/');
 
-  if (!user) {
-    user = {
-      accountId: users.length + 1,
-      email: targetEmail,
-      role: 'customer',
-      status: 'active',
-      fullName: fullName || 'Google User',
-      phone: '0901234567',
-      customerId: users.length + 1,
-      customerCode: `CUS${String(users.length + 1).padStart(3, '0')}`,
-      totalPoints: 50,
-      avatarUrl: avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=160&q=80',
-      loveId: `LT-${Math.random().toString(36).substring(2, 8).toUpperCase()}`,
+  if (!credential || typeof credential !== 'string') {
+    const errorMsg = 'Thiếu mã xác thực Google (ID Token). Yêu cầu đăng nhập thông qua Google Identity Services.';
+    return res.status(400).json(isV1 ? { success: false, message: errorMsg } : { status: 400, detail: errorMsg });
+  }
+
+  try {
+    // Call Google's official OAuth2 token validation service
+    const verifyUrl = `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`;
+    const googleRes = await fetch(verifyUrl);
+
+    if (!googleRes.ok) {
+      const errBody = await googleRes.json().catch(() => ({}));
+      const errorMsg = errBody.error_description || 'Mã xác thực Google không hợp lệ hoặc đã hết hạn.';
+      return res.status(401).json(isV1 ? { success: false, message: errorMsg } : { status: 401, detail: errorMsg });
+    }
+
+    const payload = await googleRes.json();
+    const isEmailVerified = payload.email_verified === 'true' || payload.email_verified === true;
+
+    if (!payload.email || !isEmailVerified) {
+      const errorMsg = 'Tài khoản Google chưa được xác minh địa chỉ email.';
+      return res.status(403).json(isV1 ? { success: false, message: errorMsg } : { status: 403, detail: errorMsg });
+    }
+
+    // Authenticated data verified directly by Google's private key
+    const verifiedEmail = String(payload.email).toLowerCase();
+    const verifiedName = payload.name || payload.given_name || 'Người dùng Google';
+    const verifiedPicture = payload.picture || null;
+    const googleSub = payload.sub;
+
+    let user = users.find((u) => u.email.toLowerCase() === verifiedEmail || (u as any).googleSub === googleSub);
+
+    if (!user) {
+      user = {
+        accountId: users.length + 1,
+        email: verifiedEmail,
+        role: 'customer',
+        status: 'active',
+        fullName: verifiedName,
+        phone: '',
+        customerId: users.length + 1,
+        customerCode: `CUS${String(users.length + 1).padStart(3, '0')}`,
+        totalPoints: 50,
+        avatarUrl: verifiedPicture,
+        loveId: `LT-${Math.random().toString(36).substring(2, 8).toUpperCase()}`,
+        googleSub,
+      } as any;
+      users.push(user);
+    } else {
+      if (verifiedPicture && !user.avatarUrl) user.avatarUrl = verifiedPicture;
+      (user as any).googleSub = googleSub;
+    }
+
+    const responseData = {
+      accessToken: user.email,
+      refreshToken: `rt_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
+      tokenType: 'Bearer',
+      expiresIn: 7200000,
+      user,
     };
-    users.push(user);
-  }
 
-  const responseData = {
-    accessToken: user.email,
-    refreshToken: `rt_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
-    tokenType: 'Bearer',
-    expiresIn: 7200000,
-    user,
-  };
-
-  if (req.path.includes('/v1/')) {
-    return res.json({ success: true, message: 'Đăng nhập Google thành công', data: responseData });
+    if (isV1) {
+      return res.json({ success: true, message: 'Đăng nhập Google thành công', data: responseData });
+    }
+    return res.json(responseData);
+  } catch (err: any) {
+    console.error('[Google Auth] Verification error:', err);
+    const errorMsg = 'Không thể kết nối đến máy chủ Google để xác thực ID Token.';
+    return res.status(500).json(isV1 ? { success: false, message: errorMsg } : { status: 500, detail: errorMsg });
   }
-  return res.json(responseData);
 });
 
 app.post(['/api/v1/auth/register', '/api/v2/auth/register'], (req, res) => {
@@ -853,6 +893,23 @@ app.get(['/api/v1/me', '/api/v2/me'], (req, res) => {
     return res.json({ success: true, data: user });
   }
   res.json(user);
+});
+
+app.get(['/api/v1/me/profile', '/api/v2/me/profile'], (req, res) => {
+  const user = getCurrentUser(req);
+  const emailMasked = user.email ? user.email.replace(/(.{2})(.*)(@.*)/, '$1***$3') : '';
+  const phoneMasked = user.phone ? user.phone.replace(/(\d{3})\d{4}(\d{3})/, '$1****$2') : '';
+  const profileData = {
+    ...user,
+    emailMasked,
+    phoneMasked,
+    hasPhone: Boolean(user.phone),
+    loveIdChangesLeftToday: 3,
+  };
+  if (req.path.includes('/v1/')) {
+    return res.json({ success: true, data: profileData });
+  }
+  res.json(profileData);
 });
 
 app.put(['/api/v1/me/profile', '/api/v2/me/profile'], (req, res) => {
@@ -2754,14 +2811,13 @@ app.get('/api/v1/admin/wallet/transfers', (req, res) => {
 // ---------------------------------------------------------------------------
 // Dev Server (Vite) & Production Static File Serving
 // ---------------------------------------------------------------------------
-
 async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';
-
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
+      configFile: path.resolve(__dirname, 'frontend/vite.config.js'),
       root: path.resolve(__dirname, 'frontend'),
       appType: 'spa',
     });

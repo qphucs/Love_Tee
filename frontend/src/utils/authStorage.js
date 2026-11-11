@@ -39,12 +39,12 @@ const channel = typeof window !== 'undefined' && 'BroadcastChannel' in window
   : null;
 
 export const authStorage = {
-  getAccessToken: () => safeRead(ACCESS_TOKEN_KEY),
+  getAccessToken: () => safeRead(ACCESS_TOKEN_KEY) || safeRead('accessToken') || safeRead('access_token'),
   getRefreshToken: () => safeRead(REFRESH_TOKEN_KEY),
   getSessionId: () => safeRead(SESSION_ID_KEY),
 
   getUser() {
-    const raw = safeRead(USER_KEY);
+    const raw = safeRead(USER_KEY) || safeRead('user') || safeRead('authUser') || safeRead('auth_user');
     if (!raw) return null;
     try {
       return JSON.parse(raw);
@@ -94,9 +94,17 @@ export const authStorage = {
     const expiryTimestamp = now + lifetime;
 
     try {
-      if (accessToken) safeWrite(ACCESS_TOKEN_KEY, accessToken);
+      if (accessToken) {
+        safeWrite(ACCESS_TOKEN_KEY, accessToken);
+        safeWrite('accessToken', accessToken);
+      }
       if (refreshToken) safeWrite(REFRESH_TOKEN_KEY, refreshToken);
-      if (user) safeWrite(USER_KEY, JSON.stringify(user));
+      if (user) {
+        const serialized = JSON.stringify(user);
+        safeWrite(USER_KEY, serialized);
+        safeWrite('user', serialized);
+        safeWrite('authUser', serialized);
+      }
       safeWrite(SESSION_ID_KEY, sessionId);
       safeWrite(SESSION_EXPIRY_KEY, expiryTimestamp);
       safeWrite(LAST_ACTIVITY_KEY, now);
@@ -117,7 +125,16 @@ export const authStorage = {
 
   saveUser(user) {
     try {
-      if (user) safeWrite(USER_KEY, JSON.stringify(user));
+      if (user) {
+        const serialized = JSON.stringify(user);
+        safeWrite(USER_KEY, serialized);
+        safeWrite('user', serialized);
+        safeWrite('authUser', serialized);
+      } else {
+        safeWrite(USER_KEY, null);
+        safeWrite('user', null);
+        safeWrite('authUser', null);
+      }
     } catch {
       // ignore
     }
@@ -126,8 +143,11 @@ export const authStorage = {
   clear(reason = 'manual') {
     try {
       safeWrite(ACCESS_TOKEN_KEY, null);
+      safeWrite('accessToken', null);
       safeWrite(REFRESH_TOKEN_KEY, null);
       safeWrite(USER_KEY, null);
+      safeWrite('user', null);
+      safeWrite('authUser', null);
       safeWrite(SESSION_ID_KEY, null);
       safeWrite(SESSION_EXPIRY_KEY, null);
       safeWrite(LAST_ACTIVITY_KEY, null);

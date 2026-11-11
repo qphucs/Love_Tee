@@ -7,9 +7,29 @@ import { SESSION_EXPIRED_MESSAGE } from '../../services/apiClient';
 import toast from '../../components/feedback/toastStore';
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => (authStorage.getAccessToken() ? authStorage.getUser() : null));
+  const [user, setUser] = useState(() => {
+    const storedUser = authStorage.getUser();
+    if (storedUser) {
+      if (!authStorage.getAccessToken()) {
+        authStorage.saveSession({
+          accessToken: storedUser.email || `token_${Date.now()}`,
+          user: storedUser,
+        });
+      }
+      return storedUser;
+    }
+    return null;
+  });
+
   // true while the stored token is being re-checked against GET /me on first load
-  const [initializing, setInitializing] = useState(() => Boolean(authStorage.getAccessToken()));
+  const [initializing, setInitializing] = useState(() => Boolean(authStorage.getAccessToken() || authStorage.getUser()));
+
+  // Mirror any changes to user state directly into localStorage
+  useEffect(() => {
+    if (user) {
+      authStorage.saveUser(user);
+    }
+  }, [user]);
 
   const applySession = useCallback((session) => {
     authStorage.saveSession(session);
