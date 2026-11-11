@@ -84,7 +84,6 @@ Module áo custom (`/custom-requests`, yêu cầu custom và bảng phí của a
 | `GET /milestones` | 200 | `GET /milestones` | mảng |
 | `GET /cart` | 200 | `GET /cart` | |
 | `POST /cart/items` | 201 | `POST /cart/items` | `Location: /api/v2/cart/items/{id}` |
-| `POST /cart/pairs` | 201 | `POST /cart/pairs` | `{ "firstVariantId", "secondVariantId", "quantity" }`: mảng 2 dòng cùng `pairGroupId` |
 | `PATCH /cart/items/{cartItemId}` | 200 | `PUT /cart/items/{id}` | `{ "quantity": 2 }`; dòng của cặp: đổi số lượng cả cặp, `DELETE` xoá cả cặp |
 | `DELETE /cart/items/{cartItemId}` | 204 | `DELETE /cart/items/{id}` | |
 | `DELETE /cart/items` | 204 | `DELETE /cart` | xoá hết giỏ |
@@ -119,7 +118,7 @@ Không đưa sang v2 (API rỗng của v1, chưa có nghiệp vụ): `/payment-t
 | Đường dẫn | Mã | v1 | Ghi chú |
 |---|---|---|---|
 | `POST /admin/products` | 201 | như v1 | kèm biến thể, ảnh, `colorImages`, `initialImport` (phiếu nhập đầu tiên) trong một transaction; trả chi tiết sản phẩm + `importDocumentCode` |
-| `PUT /admin/products/{productId}` | 200 | như v1 | tên không trùng; `allowPair`, `pairPrice` |
+| `PUT /admin/products/{productId}` | 200 | như v1 | tên không trùng |
 | `POST /admin/products/{productId}/images` | 201 | như v1 | `colorId` trống = ảnh chính, có = ảnh theo màu |
 | `GET /admin/products/name-check` | 200 | như v1 | `name`, `excludeId`; trả `{ available, productCode, productName, message }` |
 | `POST /admin/products/{productId}/variants/batch` | 201 | như v1 | `{ color, sizes[], priceOverride? }`; trả mảng biến thể; có size đã tồn tại → 409, không tạo gì |

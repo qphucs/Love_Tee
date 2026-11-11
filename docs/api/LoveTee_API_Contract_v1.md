@@ -328,8 +328,9 @@ JSON
     ]
   }
 }
-4.4. Mua theo cặp
-Sản phẩm có allowPair = true bán được theo cặp: hai áo, mỗi áo chọn size + màu riêng. effectivePairPrice = pairPrice, hoặc 2 × priceBase khi pairPrice trống. POS chưa bán theo cặp (để làm sau).
+4.4. Mua từng cái
+Mọi sản phẩm bán lẻ từng cái: mỗi dòng giỏ là một biến thể, giá dòng = giá biến thể × số lượng, mua nhiều không giảm giá.
+Không còn mua theo cặp (POST /cart/pairs đã bỏ → 404; allowPair, pairPrice, pairGroupId không còn trong API).
 
 Cart APIs
 Bảng liên quan: cart_items
@@ -348,8 +349,6 @@ JSON
       {
         "cartItemId": 1,
         "variantId": 1,
-        "pairGroupId": null,
-        "pairPrice": null,
         "productName": "Áo thun Love Tee",
         "size": "M",
         "color": "black",
@@ -372,16 +371,7 @@ JSON
   "variantId": 1,
   "quantity": 2
 }
-Thêm một cặp: POST /cart/pairs
-JSON
-{
-  "firstVariantId": 1,
-  "secondVariantId": 2,
-  "quantity": 1
-}
-Trả 2 dòng cùng pairGroupId; quantity = số cặp; unitPrice mỗi dòng là phần chia của giá cặp (dòng sau nhận đồng lẻ).
-Cặp giống hệt đã có trong giỏ thì tăng số lượng. PUT /cart/items/{id} đổi số lượng cả cặp (không đổi màu / size);
-DELETE /cart/items/{id} xoá cả cặp; đặt hàng phải chọn đủ cả hai dòng (409). Hoá đơn lưu 2 dòng với option_snapshot "Mua cặp | ...".
+Biến thể đã có trong giỏ thì tăng số lượng của dòng đó. Giá dòng = giá biến thể × số lượng.
 5.3. Cập nhật số lượng
 PUT /cart/items/{cartItemId}
 Role: CUSTOMER
@@ -765,7 +755,7 @@ POST /admin/products/{productId}/images   { "imageUrl": "/uploads/... hoặc htt
 PUT /admin/product-images/{imageId}   { "isThumbnail": true } | { "isActive": false } (gỡ ảnh, xoá mềm)
 Role: ADMIN
 
-POST và PUT /admin/products nhận thêm "allowPair": true, "pairPrice": 459000 (trống = 2 × giá bán; cần ít nhất một biến thể đang bán, nếu không 409; PUT bỏ trống allowPair = giữ nguyên). POST /admin/products nhận thêm: "colorImages": [{ "color": "Trắng", "imageUrl": "/uploads/..." }] và phiếu nhập đầu tiên
+POST /admin/products nhận thêm: "colorImages": [{ "color": "Trắng", "imageUrl": "/uploads/..." }] và phiếu nhập đầu tiên
 "initialImport": { "declaredQuantity": 20, "supplierName": null, "note": null, "lines": [{ "size": "M", "color": "Trắng", "quantity": 6, "unitCost": 120000 }] }
 Tổng các dòng phải bằng declaredQuantity (lệch → 400). Sản phẩm, biến thể, ảnh và phiếu ghi trong một transaction; lỗi bất kỳ không lưu gì. Phản hồi có importDocumentCode.
 Chi tiết sản phẩm (admin và cửa hàng): "images" chỉ là ảnh chính; "colorImages": [{ colorId, color, hexCode, images }] là ảnh theo màu.

@@ -119,6 +119,9 @@
 --   the customers choose, shown on the profile only. Love days and milestones count from paired_at.
 --   Upgrade a v21 database with database/migrations/022_couple_profile.sql.
 --
+-- Note (migration 023, data only): products are bought one by one. products.allow_pair, products.pair_price,
+--   cart_items.pair_group_id and invoice_details.pair_group_id stay for older data but are no longer used.
+--
 -- Note:
 --   This script creates a review database to avoid overwriting old work.
 --   After final approval, you can rename CouplesClothingDB_Reviewed
