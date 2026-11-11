@@ -122,6 +122,10 @@
 -- Note (migration 023, data only): products are bought one by one. products.allow_pair, products.pair_price,
 --   cart_items.pair_group_id and invoice_details.pair_group_id stay for older data but are no longer used.
 --
+-- v24 (admin confirms online orders): invoices.confirm_reminded_at (one reminder to the admins after 24 hours of
+--   waiting). Online orders go pending -> confirmed -> shipping -> completed; 'processing' stays allowed for older rows.
+--   Upgrade with database/migrations/024_admin_confirms_online_orders.sql.
+--
 -- Note:
 --   This script creates a review database to avoid overwriting old work.
 --   After final approval, you can rename CouplesClothingDB_Reviewed
@@ -816,6 +820,7 @@ CREATE TABLE invoices (
     carrier_name NVARCHAR(100) NULL,
     tracking_code VARCHAR(100) NULL,
     payment_expires_at DATETIME2(0) NULL,       -- v12: online order waiting for a transfer keeps its goods until then
+    confirm_reminded_at DATETIME2(0) NULL,      -- v24: the admins were reminded the order still waits for confirmation
 
     note NVARCHAR(MAX) NULL,
     created_at DATETIME2 NOT NULL DEFAULT GETDATE(),

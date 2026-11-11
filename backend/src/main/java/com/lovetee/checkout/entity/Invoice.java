@@ -102,6 +102,10 @@ public class Invoice {
     @Column(name = "payment_expires_at")
     private LocalDateTime paymentExpiresAt;
 
+    /** When the admins were reminded that this online order still waits for confirmation (once per order). */
+    @Column(name = "confirm_reminded_at")
+    private LocalDateTime confirmRemindedAt;
+
     @Column(name = "note", columnDefinition = "NVARCHAR(MAX)")
     private String note;
 

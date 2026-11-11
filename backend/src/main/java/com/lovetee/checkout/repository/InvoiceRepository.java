@@ -35,6 +35,15 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long>, JpaSpec
             """)
     List<Long> findDuePaymentExpiry(@Param("now") java.time.LocalDateTime now);
 
+    /** Online orders placed before `before` still waiting for confirmation, not reminded yet, not waiting for a transfer. */
+    @Query("""
+            SELECT i FROM Invoice i
+            WHERE i.invoiceChannel = 'online' AND i.invoiceStatus = 'pending'
+              AND i.paymentExpiresAt IS NULL AND i.confirmRemindedAt IS NULL AND i.createdAt <= :before
+            ORDER BY i.createdAt
+            """)
+    List<Invoice> findDueConfirmReminder(@Param("before") java.time.LocalDateTime before);
+
     /**
      * Highest numeric suffix of the invoice codes starting with the prefix (e.g. "INV20261007"),
      * read with UPDLOCK/HOLDLOCK so concurrent transactions wait instead of generating the same code.

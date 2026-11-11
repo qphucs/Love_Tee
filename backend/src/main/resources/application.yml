@@ -22,6 +22,9 @@ server:
     max-swallow-size: 25MB
 
 lovetee:
+  order:
+    # An online order still waiting for the admin's confirmation after this many hours: the admins get one reminder.
+    confirm-reminder-hours: ${LOVETEE_CONFIRM_REMINDER_HOURS:24}
   security:
     # Login limit per IP: true only behind a reverse proxy you run (ngrok in start-demo.bat), which appends the caller's
     # address to X-Forwarded-For; the last entry is used. Otherwise anyone could fake the header to dodge the limit, so
