@@ -71,7 +71,7 @@ Token cấp cho vai trò cũ (manager / pos_staff) hoặc trước khi đổi va
 Nhóm    Giá trị
 Account status  active, blocked, unverified, deleted
 Invoice channel online, pos
-Invoice status  pending, confirmed, processing, shipping, completed, cancelled, refunded
+Invoice status  pending, confirmed, shipping, completed, cancelled, refunded (processing: chỉ còn ở dữ liệu cũ, không dùng nữa)
 Payment status  unpaid, partial, paid, refunded
 Payment transaction status  pending, success, failed, refunded
 Payment method  cod, cash, bank_transfer, vnpay, momo (card_pos chỉ còn ở hoá đơn cũ, quầy không nhận nữa)
@@ -822,9 +822,11 @@ vouchers, payments, allowedNextStatuses [{ code, label, needsShipment, needsReas
 14.3. Cập nhật trạng thái hóa đơn
 PUT /admin/invoices/{invoiceId}/status | PUT /staff/invoices/{invoiceId}/status
 Role: STAFF, ADMIN
-Đơn online: pending → confirmed (trừ kho tổng, stock_movements online_sale) → processing → shipping (bắt buộc carrierName,
-trackingCode) → completed. Hủy chỉ khi pending/confirmed, bắt buộc note; đơn đã xác nhận được hoàn kho (cancel_restore)
-và trả voucher còn hạn. Hoàn tiền completed → refunded: CHỈ ADMIN (staff gọi → 403), bắt buộc note. Hóa đơn POS không có
+Đơn online: pending → confirmed (CHỈ ADMIN; trừ kho, stock_movements online_sale; kho không đủ → 409) → shipping (bắt buộc
+carrierName, trackingCode) → completed. Hủy (CHỈ ADMIN) khi pending / confirmed / shipping (giao thất bại), bắt buộc note; đơn đã
+xác nhận được hoàn kho (cancel_restore) và trả voucher còn hạn. Staff chỉ chuyển confirmed → shipping và shipping → completed;
+staff gọi confirmed / cancelled / refunded → 403. Hoàn tiền completed → refunded: CHỈ ADMIN, bắt buộc note.
+Đơn chờ xác nhận quá lovetee.order.confirm-reminder-hours giờ (mặc định 24) thì mọi admin nhận một thông báo nhắc (không tự huỷ). Hóa đơn POS không có
 bước xử lý nào cho staff. Mỗi lần đổi đều ghi invoice_histories.updated_by_account_id.
 Request:
 
