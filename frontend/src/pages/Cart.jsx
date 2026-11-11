@@ -17,57 +17,6 @@ import CartItemEditModal from '../components/shared/CartItemEditModal';
 import useCart from '../hooks/useCart';
 
 
-/** The two lines of a pair as one block: one tick, one quantity, removed together. */
-const PairCartBlock = ({ lines, selected, busy, quantitySync, onToggle, onQuantity, onRemove }) => {
-  const [first] = lines;
-  const total = lines.reduce((sum, line) => sum + Number(line.lineTotal || 0), 0);
-  const unavailable = first.available === false;
-  return (
-    <div className={`pt-6 first:pt-0 transition-opacity ${busy || unavailable ? 'opacity-60' : 'opacity-100'}`}>
-      <div className="rounded-2xl border border-pink-100 bg-pink-50/30 p-4 flex gap-4">
-        <div className="flex items-start pt-1">
-          <Checkbox checked={selected} disabled={unavailable} onChange={onToggle} aria-label={`Chọn cặp ${first.productName} để thanh toán`} />
-        </div>
-        <div className="flex-1 min-w-0 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-semibold text-gray-900">
-              <span className="mr-2 align-middle text-xs font-semibold bg-pink-600 text-white px-2 py-0.5 rounded-md">Cặp</span>
-              {first.productName}
-              {unavailable && (
-                <span className="ml-2 align-middle text-xs font-medium bg-red-50 text-red-600 border border-red-200 px-2 py-0.5 rounded-md">{first.unavailableReason}</span>
-              )}
-            </h3>
-            <span className="font-bold text-gray-900 whitespace-nowrap">{formatCurrency(first.pairPrice)} / cặp</span>
-          </div>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {lines.map((line, index) => (
-              <div key={line.cartItemId} className="flex items-center gap-3 rounded-xl bg-white border border-gray-100 p-2">
-                <ProductThumb url={line.imageUrl} name={first.productName} className="w-12 h-14 shrink-0 rounded-lg" />
-                <p className="text-sm text-gray-700">
-                  <span className="block font-medium text-gray-900">Áo {index + 1}</span>
-                  {line.color} / {line.size}
-                </p>
-              </div>
-            ))}
-          </div>
-          <div className="flex items-center justify-between">
-            <QuantityStepper key={`${first.cartItemId}-${quantitySync}`} value={first.quantity} min={1}
-              max={first.availableQuantity > 0 ? Math.max(first.availableQuantity, first.quantity) : 999}
-              disabled={unavailable && !(first.availableQuantity > 0)} label={`Số cặp ${first.productName}`} onCommit={onQuantity} />
-            <div className="flex items-center gap-4">
-              <span className="text-sm font-semibold text-pink-600">{formatCurrency(total)}</span>
-              <button type="button" onClick={onRemove} disabled={busy} className="text-gray-400 hover:text-red-500 transition-colors p-1"
-                title="Xoá cả cặp" aria-label={`Xoá cặp ${first.productName}`}>
-                <Trash2 className="w-5 h-5" />
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-};
-
 const Cart = () => {
   const { refreshCart, isSelected, toggleItem, setItemsSelected } = useCart();
   const [items, setItems] = useState([]);
@@ -221,38 +170,6 @@ const Cart = () => {
     }
   };
 
-  /** Both lines change: they are read again and the totals follow; every line stays where it is on the page. */
-  const handleUpdatePair = async (first, quantity) => {
-    if (quantity < 1) return;
-    try {
-      setUpdatingId(first.cartItemId);
-      await cartApi.updateCartItem(first.cartItemId, quantity);
-      const data = await cartApi.getCart();
-      setItems((current) => current.map((item) => data?.items?.find((line) => line.cartItemId === item.cartItemId) || item));
-      setPriceVersion((version) => version + 1);
-      refreshCart();
-    } catch {
-      setQuantitySync((key) => key + 1);
-    } finally {
-      setUpdatingId(null);
-    }
-  };
-
-  const handleRemovePair = async (lines) => {
-    const [first] = lines;
-    const ok = await confirm({
-      title: 'Xoá cặp khỏi giỏ?',
-      message: `Cặp ${first.productName} (${lines.map((line) => `${line.color} / ${line.size}`).join(' + ')}) × ${first.quantity} sẽ bị xoá khỏi giỏ hàng.`,
-      confirmText: 'Xoá cả cặp',
-      tone: 'danger',
-      onConfirm: () => cartApi.removeCartItem(first.cartItemId),
-    });
-    if (!ok) return;
-    setItems((current) => current.filter((item) => item.pairGroupId !== first.pairGroupId));
-    toast.success(`Đã xoá cặp ${first.productName} khỏi giỏ hàng`);
-    refreshCart();
-  };
-
   const handleRemoveItem = async (item) => {
     const ok = await confirm({
       title: 'Xoá sản phẩm khỏi giỏ?',
@@ -396,14 +313,6 @@ const Cart = () => {
     );
   }
 
-  // the backend keeps the two lines of a pair next to each other
-  const blocks = items.reduce((list, item) => {
-    const last = list[list.length - 1];
-    if (item.pairGroupId && last?.pairGroupId === item.pairGroupId) last.lines.push(item);
-    else list.push({ pairGroupId: item.pairGroupId, lines: [item] });
-    return list;
-  }, []);
-
   const freeShipThreshold = 499000;
   const isFreeShip = subtotal >= freeShipThreshold;
   const shipProgress = Math.min(100, Math.round((subtotal / freeShipThreshold) * 100));
@@ -484,18 +393,7 @@ const Cart = () => {
               </div>
 
               <div className="divide-y divide-gray-100 space-y-6">
-                {blocks.map((block) => {
-                  const item = block.lines[0];
-                  if (block.pairGroupId) {
-                    const ids = block.lines.map((line) => line.cartItemId);
-                    const selected = isSelected(item);
-                    return (
-                      <PairCartBlock key={block.pairGroupId} lines={block.lines} selected={selected} busy={updatingId === item.cartItemId}
-                        quantitySync={quantitySync} onToggle={() => setItemsSelected(ids, !selected)}
-                        onQuantity={(quantity) => handleUpdatePair(item, quantity)} onRemove={() => handleRemovePair(block.lines)} />
-                    );
-                  }
-
+                {items.map((item) => {
                   return (
                     <div
                       key={item.cartItemId}

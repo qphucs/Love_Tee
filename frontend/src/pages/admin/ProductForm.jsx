@@ -26,7 +26,7 @@ import formatCurrency from '../../utils/formatCurrency';
 import { DEFAULT_GENDER, inputClass, marginOf, toNumberOrNull } from './product/productFormOptions';
 
 // priceBase is a number (null while empty)
-const EMPTY_INFO = { categoryId: '', productName: '', slug: '', description: '', priceBase: null, allowCustomization: false, allowPair: false, pairPrice: null };
+const EMPTY_INFO = { categoryId: '', productName: '', slug: '', description: '', priceBase: null, allowCustomization: false };
 
 const TABS = [
   { key: 'variants', label: 'Biến thể & số lượng' },
@@ -53,23 +53,6 @@ const PriceMargin = ({ price, variants, cost }) => {
   return (
     <p className={`mt-1.5 text-sm font-medium ${low.loss ? 'text-red-600' : 'text-emerald-700'}`}>
       Tiền lời / cái: {low.text}{low.text !== high.text && ` đến ${high.text}`}
-    </p>
-  );
-};
-
-/** "Lãi cặp 59.000 ₫ (13%) · Khách tiết kiệm 41.000 ₫": the highest cost counts when the variants cost differently. */
-const PairMargin = ({ price, pairPrice, variants, cost }) => {
-  if (price == null) return null;
-  const pair = pairPrice ?? 2 * Number(price);
-  const saved = 2 * Number(price) - Number(pair);
-  const costs = variants ? costsOf(variants) : cost > 0 ? [Number(cost)] : [];
-  const margin = costs.length > 0 ? marginOf(pair, 2 * Math.max(...costs)) : null;
-  return (
-    <p className={`text-xs font-medium ${margin?.loss ? 'text-red-600' : 'text-emerald-700'}`}>
-      {margin && <>{margin.text.replace(/^(Lãi|Lỗ)/, '$1 cặp')} · </>}
-      {saved > 0 && `Khách tiết kiệm ${formatCurrency(saved)}`}
-      {saved === 0 && 'Bằng giá 2 áo mua lẻ'}
-      {saved < 0 && <span className="text-amber-700">Giá cặp cao hơn 2 áo mua lẻ {formatCurrency(-saved)}</span>}
     </p>
   );
 };
@@ -140,8 +123,6 @@ const ProductFormContent = () => {
       description: data.description || '',
       priceBase: data.priceBase == null ? null : Number(data.priceBase),
       allowCustomization: Boolean(data.allowCustomization),
-      allowPair: Boolean(data.allowPair),
-      pairPrice: data.pairPrice == null ? null : Number(data.pairPrice),
     };
     setInfo(loaded);
     setSavedInfo(loaded);
@@ -228,8 +209,6 @@ const ProductFormContent = () => {
     description: info.description.trim() || null,
     priceBase: info.priceBase,
     allowCustomization: info.allowCustomization,
-    allowPair: info.allowPair,
-    pairPrice: info.pairPrice,
   });
 
   // ------------------------------------------------------------ create-mode helpers
@@ -668,29 +647,6 @@ const ProductFormContent = () => {
               <input type="checkbox" name="allowCustomization" checked={info.allowCustomization} onChange={changeInfo} className="rounded text-primary-500" />
               Cho phép in/thêu theo yêu cầu (custom)
             </label>
-            {(() => {
-              const canPair = isEdit ? (product?.variants || []).some((variant) => variant.isActive) : newVariants.length > 0;
-              return (
-                <div className="rounded-xl border border-primary-100 bg-primary-50/40 p-3.5 space-y-2.5">
-                  <label className="flex items-center gap-3 text-sm font-medium text-gray-800">
-                    <input type="checkbox" name="allowPair" checked={info.allowPair} disabled={!canPair && !info.allowPair} onChange={changeInfo} className="rounded text-primary-500" />
-                    Cho phép mua theo cặp
-                  </label>
-                  {!canPair && <p className="text-xs text-gray-500">Cần ít nhất 1 biến thể đang bán.</p>}
-                  {info.allowPair && (
-                    <>
-                      <label className="block text-sm text-gray-700">
-                        Giá cặp (2 cái) – trống = 2 × giá bán
-                        <MoneyInput value={info.pairPrice} min={0} label="Giá cặp" className={`${inputClass} mt-1 font-semibold`}
-                          placeholder={info.priceBase ? new Intl.NumberFormat('vi-VN').format(2 * info.priceBase) : ''}
-                          onValueChange={(value) => setInfo((previous) => ({ ...previous, pairPrice: value }))} />
-                      </label>
-                      <PairMargin price={info.priceBase} pairPrice={info.pairPrice} variants={isEdit ? product?.variants : null} cost={purchasePrice} />
-                    </>
-                  )}
-                </div>
-              );
-            })()}
             {isEdit && (
               <div className="rounded-xl bg-gray-50 p-3 text-sm space-y-1">
                 <p className="flex justify-between"><span className="text-gray-500">Tổng số lượng (biến thể đang bán)</span><strong>{product?.totalStock}</strong></p>

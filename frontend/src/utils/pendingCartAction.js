@@ -3,10 +3,9 @@
 const PENDING_CART_KEY = 'lovetee_pending_cart_action';
 
 export const pendingCartAction = {
-  // secondVariantId: the second shirt of a pair
-  save({ productId, variantId, secondVariantId = null, quantity, buyNow = false }) {
+  save({ productId, variantId, quantity, buyNow = false }) {
     try {
-      sessionStorage.setItem(PENDING_CART_KEY, JSON.stringify({ productId, variantId, secondVariantId, quantity, buyNow }));
+      sessionStorage.setItem(PENDING_CART_KEY, JSON.stringify({ productId, variantId, quantity, buyNow }));
     } catch {
       // ignore: the guest just has to click again after signing in
     }
