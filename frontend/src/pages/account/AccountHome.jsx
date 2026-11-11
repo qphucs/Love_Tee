@@ -9,6 +9,8 @@ import { myOverviewApi } from '../../services/myAccountApi';
 import formatCurrency from '../../utils/formatCurrency';
 import { formatDate, formatDateTime } from '../../utils/formatDate';
 import { INVOICE_STATUS } from '../../utils/invoiceStatus';
+import { checkAnniversaryMilestone } from '../../utils/milestoneChecker';
+import { getSavedAnniversaryDate } from '../../components/loveday/LoveDayCounter';
 
 const greeting = () => {
   const hour = new Date().getHours();
@@ -79,6 +81,15 @@ const AccountHome = () => {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Check if today matches an anniversary milestone and display celebratory toast notification
+  useEffect(() => {
+    const savedDate = getSavedAnniversaryDate();
+    const anniversaryInfo = data?.couple?.loveDays ?? (data?.couple?.pairedAt || data?.couple?.anniversaryDate || savedDate);
+    if (anniversaryInfo) {
+      checkAnniversaryMilestone(anniversaryInfo);
+    }
+  }, [data]);
 
   return (
     <div className="space-y-5">

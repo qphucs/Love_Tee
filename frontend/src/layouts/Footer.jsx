@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Heart, Globe, Camera, MessageCircle, MapPin, Phone, Mail } from 'lucide-react';
 import useStoreInfo from '../hooks/useStoreInfo';
+import NewsletterSubscription from '../components/newsletter/NewsletterSubscription';
 
 const SUPPORT_LINKS = ['Hướng dẫn mua hàng', 'Chính sách đổi trả', 'Chính sách vận chuyển', 'Câu hỏi thường gặp'];
 const ABOUT_LINKS = ['Giới thiệu thương hiệu', 'Liên hệ', 'Điều khoản sử dụng', 'Chính sách bảo mật'];
@@ -21,6 +22,7 @@ const Footer = () => {
   return (
     <footer className="bg-warm-900 text-warm-300 pt-12 pb-6">
       <div className="w-full px-4 sm:px-6 lg:px-10">
+        <NewsletterSubscription variant="banner" className="mb-12" />
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 mb-10">
           <div className="space-y-4">
             <Link to="/" className="flex items-center gap-2">
@@ -54,13 +56,7 @@ const Footer = () => {
           </div>
 
           <div>
-            <h4 className="font-bold text-white mb-4 text-sm">Đăng ký nhận ưu đãi</h4>
-            <form className="flex gap-2" onSubmit={(event) => event.preventDefault()}>
-              <input type="email" placeholder="Nhập email của bạn..." aria-label="Email nhận ưu đãi"
-                className="flex-1 min-w-0 rounded-full bg-white/10 border border-white/10 px-4 py-2 text-sm text-white placeholder:text-warm-400 focus:outline-none focus:border-primary-500" />
-              <button type="submit" className="rounded-full bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold px-5 transition-colors">Đăng ký</button>
-            </form>
-            <p className="text-xs text-warm-400 mt-3">Nhận ngay voucher 10% cho đơn hàng đầu tiên của bạn.</p>
+            <NewsletterSubscription variant="compact" />
           </div>
         </div>
 

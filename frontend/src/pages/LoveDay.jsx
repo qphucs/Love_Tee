@@ -16,6 +16,7 @@ import PendingCouple from './loveday/PendingCouple';
 import ActiveCouple from './loveday/ActiveCouple';
 import ClaimResultModal from './loveday/ClaimResultModal';
 import PageContainer from '../components/layout/PageContainer';
+import LoveDayCounter from '../components/loveday/LoveDayCounter';
 
 const Hero = ({ title, subtitle }) => (
   <div className="relative bg-gradient-to-b from-pinky-100 to-lavender-50 pt-14 pb-10 overflow-hidden">
@@ -129,6 +130,7 @@ const LoveDay = () => {
         <Hero title="Love Day - Đếm ngày yêu, nhận quà cột mốc"
           subtitle="Tạo hồ sơ cặp đôi cùng người ấy, LoveTee đếm từng ngày bên nhau và tặng voucher, điểm thưởng ở mỗi cột mốc." />
         <PageContainer className="space-y-6">
+          <LoveDayCounter className="max-w-3xl mx-auto" />
           {error ? <ErrorState title="Không tải được cột mốc" message={error.message} onRetry={load} /> : <MilestoneList milestones={milestones} columns="sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" />}
           <div className="text-center">
             {isAuthenticated ? (

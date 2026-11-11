@@ -2809,6 +2809,71 @@ app.get('/api/v1/admin/wallet/transfers', (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
+// Newsletter Promotional Marketing Subscriptions
+// ---------------------------------------------------------------------------
+interface NewsletterSubscriber {
+  id: string;
+  email: string;
+  subscribedAt: string;
+  source: string;
+  voucherCode: string;
+}
+
+const newsletterSubscribers: NewsletterSubscriber[] = [];
+
+app.post(['/api/v1/newsletter/subscribe', '/api/v2/newsletter/subscribe'], (req, res) => {
+  const emailRaw = req.body?.email;
+  if (!emailRaw || typeof emailRaw !== 'string') {
+    return res.status(400).json({ success: false, message: 'Vui lòng nhập địa chỉ email của bạn.' });
+  }
+  const email = emailRaw.trim().toLowerCase();
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(email)) {
+    return res.status(400).json({ success: false, message: 'Địa chỉ email không đúng định dạng.' });
+  }
+
+  const existing = newsletterSubscribers.find((sub) => sub.email === email);
+  if (existing) {
+    return res.json({
+      success: true,
+      alreadySubscribed: true,
+      message: 'Email này đã đăng ký nhận bản tin trước đó! Mã ưu đãi của bạn: LOVETEE10',
+      voucherCode: 'LOVETEE10',
+      discountPercent: 10,
+    });
+  }
+
+  const newSub: NewsletterSubscriber = {
+    id: `sub_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    email,
+    subscribedAt: new Date().toISOString(),
+    source: req.body?.source || 'footer_promotional_marketing',
+    voucherCode: 'LOVETEE10',
+  };
+  newsletterSubscribers.push(newSub);
+
+  return res.json({
+    success: true,
+    alreadySubscribed: false,
+    message: 'Đăng ký nhận bản tin khuyến mãi thành công! Bạn nhận được mã giảm giá 10% cho đơn hàng đầu tiên.',
+    voucherCode: 'LOVETEE10',
+    discountPercent: 10,
+    subscriber: {
+      email: newSub.email,
+      subscribedAt: newSub.subscribedAt,
+    },
+  });
+});
+
+app.get(['/api/v1/newsletter/subscribers', '/api/v2/newsletter/subscribers'], (req, res) => {
+  res.json({
+    success: true,
+    total: newsletterSubscribers.length,
+    subscribers: newsletterSubscribers,
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Dev Server (Vite) & Production Static File Serving
 // ---------------------------------------------------------------------------
 async function startServer() {

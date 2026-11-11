@@ -11,6 +11,8 @@ import adminWalletApi from '../../services/adminWalletApi';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDate, formatDateTime } from '../../utils/formatDate';
 import useToast from '../../hooks/useToast';
+import { checkAnniversaryMilestone } from '../../utils/milestoneChecker';
+import { getSavedAnniversaryDate } from '../../components/loveday/LoveDayCounter';
 
 const RANGES = [
   { key: '7d', label: '7 ngày qua', previous: 'so với 7 ngày trước' },
@@ -412,6 +414,13 @@ const Dashboard = () => {
     load(controller.signal);
     return () => controller.abort();
   }, [load]);
+
+  useEffect(() => {
+    const savedDate = getSavedAnniversaryDate();
+    if (savedDate) {
+      checkAnniversaryMilestone(savedDate);
+    }
+  }, []);
 
   if (error && !data) return <ErrorState title="Không tải được số liệu tổng quan" message={error.message} onRetry={() => load()} />;
   if (!data) return <Loading text="Đang tải số liệu..." />;

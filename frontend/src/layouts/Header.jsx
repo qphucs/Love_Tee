@@ -9,6 +9,7 @@ import { ROLE_LABELS } from '../utils/constants';
 import NotificationBell from '../components/shared/NotificationBell';
 import { ProfileAvatar } from '../pages/account/MyAccountLayout';
 import { ACCOUNT_ITEMS } from '../pages/account/accountMenu';
+import NavigationBar from '../components/layout/NavigationBar';
 
 /** Sections of "Tài khoản của tôi" offered in the account menu of the header, in this order. */
 const HEADER_ITEMS = ['overview', 'orders', 'wallet', 'couple', 'vouchers', 'custom', 'notifications']
@@ -20,13 +21,6 @@ const maskEmail = (email) => {
   const [local, domain] = email.split('@');
   return `${local.slice(0, local.length <= 2 ? 1 : 2)}***${local.length > 3 ? local.slice(-1) : ''}@${domain}`;
 };
-
-const NAV_LINKS = [
-  { to: '/', label: 'Trang chủ', icon: Home, match: ({ pathname }) => pathname === '/' },
-  { to: '/products', label: 'Bộ sưu tập', match: ({ pathname, search }) => pathname.startsWith('/products') && !search.includes('allowCustomization') },
-  { to: '/custom', label: 'Áo đôi Custom', match: ({ pathname }) => pathname.startsWith('/custom') },
-  { to: '/loveday', label: 'Love Day', match: ({ pathname }) => pathname.startsWith('/loveday') },
-];
 
 const Header = () => {
   const { user, isAuthenticated, canShop, isAdmin } = useAuth();
@@ -76,20 +70,15 @@ const Header = () => {
           </div>
         </Link>
 
-        {/* Nav links — full width, spaced evenly */}
-        <nav className="hidden md:flex flex-1 items-center justify-center gap-6 lg:gap-10 font-semibold text-sm text-warm-700 whitespace-nowrap">
-          {NAV_LINKS.map(({ to, label, match, icon: NavIcon }) => {
-            const active = match(location);
-            return (
-              <Link key={to} to={to}
-                className={`inline-flex items-center gap-1.5 py-1 whitespace-nowrap border-b-2 transition-colors ${active
-                  ? 'text-primary-600 border-primary-600' : 'border-transparent hover:text-primary-600'}`}>
-                {NavIcon && <NavIcon className="w-4 h-4 hidden lg:block" />}{label}
-              </Link>
-            );
-          })}
-          {canShop && <Link to="/me/orders" className="hover:text-primary-600 transition-colors">Đơn hàng</Link>}
-        </nav>
+        {/* Nav links — persistent NavigationBar with links to Home, Products, and Love Day counter */}
+        <div className="hidden md:flex flex-1 items-center justify-center">
+          <NavigationBar />
+          {canShop && (
+            <Link to="/me/orders" className="ml-4 text-xs sm:text-sm font-semibold text-warm-700 hover:text-primary-600 transition-colors whitespace-nowrap">
+              Đơn hàng
+            </Link>
+          )}
+        </div>
 
         <div className="flex items-center gap-3 sm:gap-4 whitespace-nowrap">
           <form onSubmit={handleSearch} className="relative hidden lg:block">
