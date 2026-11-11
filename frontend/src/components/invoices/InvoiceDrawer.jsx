@@ -26,7 +26,7 @@ export const StatusBadge = ({ status, label }) => {
 };
 
 const STATUS_HINTS = {
-  confirmed: 'Xác nhận đơn sẽ trừ số tồn (hàng đang giữ cho đơn này được xuất hàng).',
+  confirmed: 'Chỉ xác nhận khi nhân viên đã lấy đủ áo tại quầy: số tồn bị trừ ngay. Quầy đã bán hết thì không xác nhận được, hãy dùng "Huỷ vì hết hàng".',
   shipping: 'Chọn đơn vị vận chuyển; mã vận đơn được tạo tự động để khách theo dõi.',
   refunded: 'Chỉ quản trị viên được hoàn tiền. Tiền đã thu được ghi nhận là đã hoàn, hàng khách trả được cộng lại vào số tồn.',
 };
@@ -176,6 +176,25 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
     if (ok !== false) toast.success(successText(option));
   };
 
+  /** The counter sold the shirts meanwhile: the order is cancelled with the usual reason; the customer is told and paid back. */
+  const cancelOutOfStock = async () => {
+    const current = detail.invoice;
+    const ok = await confirm({
+      title: `Huỷ đơn ${current.invoiceCode} vì hết hàng?`,
+      message: 'Hàng tại quầy không còn đủ cho đơn này. Đơn chuyển sang "Đã hủy" với lý do "Hết hàng tại quầy".',
+      details: [
+        'Khách nhận thông báo đơn bị huỷ.',
+        'Phần khách đã trả bằng Ví LoveTee hoặc chuyển khoản được hoàn vào ví ngay; voucher còn hạn được trả lại.',
+        'Số tồn không đổi (đơn chưa xác nhận nên chưa trừ hàng).',
+      ],
+      confirmText: 'Huỷ vì hết hàng',
+      cancelText: 'Không huỷ',
+      tone: 'danger',
+      onConfirm: () => sendChange({ status: 'cancelled', note: 'Hết hàng tại quầy', carrierName: null }),
+    });
+    if (ok !== false) toast.success(`Đã huỷ đơn ${current.invoiceCode} vì hết hàng`);
+  };
+
   /** "Đang giao": the carrier is required (the tracking code is generated); the form itself is the confirmation. */
   const submitShipment = async () => {
     if (!form.carrierName) {
@@ -264,6 +283,12 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
                         : option.code === 'refunded' ? 'Hoàn tiền' : `Chuyển: ${option.label}`}
                     </button>
                   ))}
+                {invoice.invoiceStatus === 'pending' && detail.allowedNextStatuses.some((option) => option.code === 'cancelled') && (
+                  <button type="button" onClick={cancelOutOfStock}
+                    className="px-4 py-2 rounded-xl text-sm font-semibold border border-red-200 text-red-600 bg-white hover:bg-red-50">
+                    Huỷ vì hết hàng
+                  </button>
+                )}
                 {(isPos || invoice.invoiceChannel === 'online') && (
                   <button type="button" onClick={() => setPrinting(true)}
                     className="px-4 py-2 rounded-xl text-sm font-semibold border border-gray-200 text-gray-700 hover:bg-gray-50 inline-flex items-center gap-2">

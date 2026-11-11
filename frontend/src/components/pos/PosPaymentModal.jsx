@@ -27,9 +27,8 @@ const cashSuggestions = (amount) => [
  *   and too little is refused; transfer = the money has to be seen received (tick) before paying;
  * - "Kết hợp": the amount split over several methods, which must add up exactly to the amount due.
  * "Thanh toán" asks "Bạn có chắc chắn muốn thanh toán?" with the summary before anything is saved.
- * reservedWarnings: selling goods held for pending online orders (asked again in the confirmation).
  */
-const PosPaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, error, reservedWarnings = [], reservedText }) => {
+const PosPaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, error }) => {
   const [mode, setMode] = useState(method);
   const [amounts, setAmounts] = useState({ cash: null, bank_transfer: null });
   const [cashGiven, setCashGiven] = useState(null);
@@ -152,20 +151,17 @@ const PosPaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, e
         // the paid counter QR is taken by this invoice (the backend checks it is paid and not used yet)
         transferId: item.code === 'bank_transfer' && !split && qrPaid ? transfer.transferId : null,
       }));
-    const lendsReserved = reservedWarnings.length > 0;
     await confirm({
       title: 'Bạn có chắc chắn muốn thanh toán?',
-      message: `Khách cần trả ${formatCurrency(total)}. Sau khi thanh toán, hoá đơn được ghi nhận và trừ hàng, không sửa được.`
-        + (lendsReserved ? ' Lưu ý: đơn này bán cả hàng đang giữ cho đơn online chờ xác nhận.' : ''),
+      message: `Khách cần trả ${formatCurrency(total)}. Sau khi thanh toán, hoá đơn được ghi nhận và trừ hàng, không sửa được.`,
       details: [
-        ...(lendsReserved && reservedText ? reservedWarnings.map(reservedText) : []),
         ...payments.map((payment) => `${payment.label}: ${formatCurrency(payment.amount)}`),
         cash > 0 && `Khách đưa ${formatCurrency(given)} · tiền thừa trả khách ${formatCurrency(change)}`,
         reference.trim() && `Mã giao dịch: ${reference.trim()}`,
       ].filter(Boolean),
       confirmText: 'Có, thanh toán',
-      tone: lendsReserved ? 'warning' : 'default',
-      onConfirm: () => onPay(payments.map(({ label: _label, ...line }) => line), lendsReserved),
+      tone: 'default',
+      onConfirm: () => onPay(payments.map(({ label: _label, ...line }) => line)),
     });
   };
 

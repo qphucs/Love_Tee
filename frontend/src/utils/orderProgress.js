@@ -1,11 +1,10 @@
 /**
- * Progress of an order through its statuses: Chờ xác nhận → Đã xác nhận → Đang xử lý → Đang giao → Hoàn thành.
+ * Progress of an order through its statuses: Chờ xác nhận → Đã xác nhận → Đang giao → Hoàn thành.
  * A cancelled or refunded order leaves the line: it has no current step.
  */
 export const ORDER_STEPS = [
   { code: 'pending', label: 'Chờ xác nhận' },
   { code: 'confirmed', label: 'Đã xác nhận' },
-  { code: 'processing', label: 'Đang xử lý' },
   { code: 'shipping', label: 'Đang giao' },
   { code: 'completed', label: 'Hoàn thành' },
 ];
@@ -22,7 +21,8 @@ export const resolveOrderProgress = (invoiceStatus) => {
   if (ENDED[code]) {
     return { ended: ENDED[code], current: -1, steps: ORDER_STEPS.map((step) => ({ ...step, state: 'upcoming' })) };
   }
-  const found = ORDER_STEPS.findIndex((step) => step.code === code);
+  // "processing" is no longer used: an older order in it shows as confirmed
+  const found = ORDER_STEPS.findIndex((step) => step.code === (code === 'processing' ? 'confirmed' : code));
   const current = found < 0 ? 0 : found;
   const last = ORDER_STEPS.length - 1;
   return {

@@ -15,7 +15,7 @@ import { CHANNEL_LABELS } from './invoiceLabels';
 
 const PAGE_SIZE = 20;
 const LIVE_REFRESH_MS = 10_000;
-const STATUS_FILTERS = ['pending', 'confirmed', 'processing', 'shipping', 'completed', 'cancelled', 'refunded'];
+const STATUS_FILTERS = ['pending', 'confirmed', 'shipping', 'completed', 'cancelled', 'refunded'];
 // A counter sale is completed and paid when it is made: only these statuses can exist, and payment is not a filter.
 const POS_STATUS_FILTERS = ['completed', 'refunded'];
 // "Đã hoàn tiền" is already a status tab, so the payment filter leaves it out.
