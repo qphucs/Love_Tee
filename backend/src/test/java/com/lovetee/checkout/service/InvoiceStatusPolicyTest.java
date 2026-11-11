@@ -12,8 +12,9 @@ class InvoiceStatusPolicyTest {
 
     private static final Map<InvoiceStatus, List<InvoiceStatus>> EXPECTED = Map.of(
             InvoiceStatus.PENDING, List.of(InvoiceStatus.CONFIRMED, InvoiceStatus.CANCELLED),
-            InvoiceStatus.CONFIRMED, List.of(InvoiceStatus.PROCESSING, InvoiceStatus.CANCELLED),
-            InvoiceStatus.PROCESSING, List.of(InvoiceStatus.SHIPPING),
+            InvoiceStatus.CONFIRMED, List.of(InvoiceStatus.SHIPPING, InvoiceStatus.CANCELLED),
+            // older rows only: no order moves to "processing" any more
+            InvoiceStatus.PROCESSING, List.of(InvoiceStatus.SHIPPING, InvoiceStatus.CANCELLED),
             InvoiceStatus.SHIPPING, List.of(InvoiceStatus.COMPLETED, InvoiceStatus.CANCELLED),
             InvoiceStatus.COMPLETED, List.of(),
             InvoiceStatus.CANCELLED, List.of(),
@@ -46,11 +47,18 @@ class InvoiceStatusPolicyTest {
     }
 
     @Test
-    void staffFollowTheOnlineFlow() {
+    void theAdminFollowsTheWholeOnlineFlowAndStaffOnlyShipAndComplete() {
         for (InvoiceStatus status : InvoiceStatus.values()) {
-            assertThat(InvoiceStatusPolicy.nextStatuses(status, false, false)).as("%s", status)
-                    .containsExactlyElementsOf(EXPECTED.get(status));
+            List<InvoiceStatus> expected = EXPECTED.get(status);
+            assertThat(InvoiceStatusPolicy.nextStatuses(status, false, true)).as("admin %s", status)
+                    .containsAll(expected);
+            assertThat(InvoiceStatusPolicy.nextStatuses(status, false, false)).as("staff %s", status)
+                    .containsExactlyElementsOf(expected.stream().filter(next -> next == InvoiceStatus.SHIPPING
+                            || next == InvoiceStatus.COMPLETED).toList());
         }
+        assertThat(InvoiceStatusPolicy.isAdminOnly(InvoiceStatus.CONFIRMED)).isTrue();
+        assertThat(InvoiceStatusPolicy.isAdminOnly(InvoiceStatus.CANCELLED)).isTrue();
+        assertThat(InvoiceStatusPolicy.isAdminOnly(InvoiceStatus.SHIPPING)).isFalse();
         assertThat(InvoiceStatusPolicy.needsShipment(InvoiceStatus.SHIPPING)).isTrue();
     }
 
@@ -68,6 +76,7 @@ class InvoiceStatusPolicyTest {
         assertThat(InvoiceStatusPolicy.deductsStock(InvoiceStatus.PENDING, InvoiceStatus.CONFIRMED)).isTrue();
         assertThat(InvoiceStatusPolicy.deductsStock(InvoiceStatus.CONFIRMED, InvoiceStatus.PROCESSING)).isFalse();
         assertThat(InvoiceStatusPolicy.restoresStock(InvoiceStatus.CONFIRMED, InvoiceStatus.CANCELLED)).isTrue();
+        assertThat(InvoiceStatusPolicy.restoresStock(InvoiceStatus.PROCESSING, InvoiceStatus.CANCELLED)).isTrue();
         assertThat(InvoiceStatusPolicy.restoresStock(InvoiceStatus.PENDING, InvoiceStatus.CANCELLED)).isFalse();
         assertThat(InvoiceStatusPolicy.restoresStock(InvoiceStatus.COMPLETED, InvoiceStatus.REFUNDED)).isTrue();
     }
