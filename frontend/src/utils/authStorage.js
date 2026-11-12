@@ -1,7 +1,17 @@
-// Keeps the signed-in session in localStorage so it survives page reloads.
+// Keeps the signed-in session in localStorage so it survives page reloads,
+// enforces single active session across all browser tabs, and handles inactivity timeout.
+
 const ACCESS_TOKEN_KEY = 'lovetee_access_token';
 const REFRESH_TOKEN_KEY = 'lovetee_refresh_token';
 const USER_KEY = 'lovetee_user';
+const SESSION_EXPIRY_KEY = 'lovetee_session_expiry';
+const LAST_ACTIVITY_KEY = 'lovetee_last_activity';
+const SESSION_ID_KEY = 'lovetee_session_id';
+
+/** Default inactivity timeout: 20 minutes of no user interaction */
+export const INACTIVITY_TIMEOUT_MS = 20 * 60 * 1000;
+/** Default session lifetime: 2 hours */
+export const DEFAULT_SESSION_LIFETIME_MS = 2 * 60 * 60 * 1000;
 
 function safeRead(key) {
   try {
@@ -11,12 +21,30 @@ function safeRead(key) {
   }
 }
 
+function safeWrite(key, value) {
+  try {
+    if (value === null || value === undefined) {
+      localStorage.removeItem(key);
+    } else {
+      localStorage.setItem(key, String(value));
+    }
+  } catch {
+    // Storage may be unavailable (private mode)
+  }
+}
+
+// Single active browser session broadcast channel
+const channel = typeof window !== 'undefined' && 'BroadcastChannel' in window
+  ? new BroadcastChannel('lovetee_browser_auth_sync')
+  : null;
+
 export const authStorage = {
-  getAccessToken: () => safeRead(ACCESS_TOKEN_KEY),
+  getAccessToken: () => safeRead(ACCESS_TOKEN_KEY) || safeRead('accessToken') || safeRead('access_token'),
   getRefreshToken: () => safeRead(REFRESH_TOKEN_KEY),
+  getSessionId: () => safeRead(SESSION_ID_KEY),
 
   getUser() {
-    const raw = safeRead(USER_KEY);
+    const raw = safeRead(USER_KEY) || safeRead('user') || safeRead('authUser') || safeRead('auth_user');
     if (!raw) return null;
     try {
       return JSON.parse(raw);
@@ -25,36 +53,130 @@ export const authStorage = {
     }
   },
 
-  saveSession({ accessToken, refreshToken, user }) {
+  getSessionExpiry() {
+    const raw = safeRead(SESSION_EXPIRY_KEY);
+    return raw ? Number(raw) : null;
+  },
+
+  getLastActivity() {
+    const raw = safeRead(LAST_ACTIVITY_KEY);
+    return raw ? Number(raw) : null;
+  },
+
+  /** Update last interaction timestamp (mouse, keyboard, touch, scroll) */
+  touchActivity() {
+    safeWrite(LAST_ACTIVITY_KEY, Date.now());
+  },
+
+  /** Returns true if user has been inactive too long OR session token has expired */
+  isSessionExpired() {
+    const token = safeRead(ACCESS_TOKEN_KEY);
+    if (!token) return false;
+
+    const now = Date.now();
+    const expiry = this.getSessionExpiry();
+    if (expiry && now > expiry) {
+      return true;
+    }
+
+    const lastActivity = this.getLastActivity();
+    if (lastActivity && (now - lastActivity > INACTIVITY_TIMEOUT_MS)) {
+      return true;
+    }
+
+    return false;
+  },
+
+  saveSession({ accessToken, refreshToken, user, expiresIn }) {
+    const sessionId = `sess_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+    const now = Date.now();
+    const lifetime = expiresIn || DEFAULT_SESSION_LIFETIME_MS;
+    const expiryTimestamp = now + lifetime;
+
     try {
-      if (accessToken) localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
-      if (refreshToken) localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
-      if (user) localStorage.setItem(USER_KEY, JSON.stringify(user));
+      if (accessToken) {
+        safeWrite(ACCESS_TOKEN_KEY, accessToken);
+        safeWrite('accessToken', accessToken);
+      }
+      if (refreshToken) safeWrite(REFRESH_TOKEN_KEY, refreshToken);
+      if (user) {
+        const serialized = JSON.stringify(user);
+        safeWrite(USER_KEY, serialized);
+        safeWrite('user', serialized);
+        safeWrite('authUser', serialized);
+      }
+      safeWrite(SESSION_ID_KEY, sessionId);
+      safeWrite(SESSION_EXPIRY_KEY, expiryTimestamp);
+      safeWrite(LAST_ACTIVITY_KEY, now);
+
+      // Notify all other tabs in this browser to immediately switch/sync to this account
+      if (channel) {
+        channel.postMessage({
+          type: 'SESSION_LOGIN',
+          user,
+          sessionId,
+          timestamp: now,
+        });
+      }
     } catch {
-      // Storage may be unavailable (private mode); the session then lasts for this page only.
+      // Storage unavailable fallback
     }
   },
 
   saveUser(user) {
     try {
-      localStorage.setItem(USER_KEY, JSON.stringify(user));
+      if (user) {
+        const serialized = JSON.stringify(user);
+        safeWrite(USER_KEY, serialized);
+        safeWrite('user', serialized);
+        safeWrite('authUser', serialized);
+      } else {
+        safeWrite(USER_KEY, null);
+        safeWrite('user', null);
+        safeWrite('authUser', null);
+      }
     } catch {
       // ignore
     }
   },
 
-  clear() {
+  clear(reason = 'manual') {
     try {
-      localStorage.removeItem(ACCESS_TOKEN_KEY);
-      localStorage.removeItem(REFRESH_TOKEN_KEY);
-      localStorage.removeItem(USER_KEY);
+      safeWrite(ACCESS_TOKEN_KEY, null);
+      safeWrite('accessToken', null);
+      safeWrite(REFRESH_TOKEN_KEY, null);
+      safeWrite(USER_KEY, null);
+      safeWrite('user', null);
+      safeWrite('authUser', null);
+      safeWrite(SESSION_ID_KEY, null);
+      safeWrite(SESSION_EXPIRY_KEY, null);
+      safeWrite(LAST_ACTIVITY_KEY, null);
+
+      // Notify all other tabs to logout as well
+      if (channel) {
+        channel.postMessage({
+          type: 'SESSION_LOGOUT',
+          reason,
+          timestamp: Date.now(),
+        });
+      }
     } catch {
       // ignore
     }
+  },
+
+  /** Subscribe to cross-tab session changes */
+  subscribeSync(callback) {
+    if (!channel) return () => {};
+    const handler = (event) => {
+      if (event?.data) callback(event.data);
+    };
+    channel.addEventListener('message', handler);
+    return () => channel.removeEventListener('message', handler);
   },
 };
 
-/** Fired when the backend answers 401 so the app can drop the stale session. */
+/** Fired when token or inactivity expires so the UI can redirect and inform user */
 export const AUTH_EXPIRED_EVENT = 'lovetee:auth-expired';
 
 export default authStorage;

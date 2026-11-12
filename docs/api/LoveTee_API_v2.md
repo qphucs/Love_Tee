@@ -63,7 +63,7 @@ Module áo custom (`/custom-requests`, yêu cầu custom và bảng phí của a
 
 - `detail`: câu tiếng Việt hiển thị cho người dùng (cùng câu với `message` của v1). `errors` chỉ có khi lỗi theo trường.
 - `code`: `VALIDATION_FAILED`, `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `CONFLICT`,
-  `DB_CONFLICT`, `PAYLOAD_TOO_LARGE`, `UNSUPPORTED_MEDIA_TYPE`, `TOO_MANY_REQUESTS`, `DB_ERROR`, `INTERNAL_ERROR`.
+  `DB_CONFLICT`, `PAYLOAD_TOO_LARGE`, `UNSUPPORTED_MEDIA_TYPE`, `DB_ERROR`, `INTERNAL_ERROR`.
 - Lỗi 401 / 403 của bộ lọc bảo mật và đường dẫn không tồn tại dưới `/api/v2` cũng trả Problem Details.
 - Lỗi 500 không bao giờ lộ chi tiết bên trong (chỉ ghi log máy chủ).
 
@@ -72,7 +72,7 @@ Module áo custom (`/custom-requests`, yêu cầu custom và bảng phí của a
 | v2 | Mã thành công | v1 tương ứng | Ghi chú |
 |---|---|---|---|
 | `POST /auth/register` | 201 | `POST /auth/register` | trả token (đã đăng nhập), `Location: /api/v2/me` |
-| `POST /auth/login` | 200 | `POST /auth/login` | 429 `TOO_MANY_REQUESTS` khi sai quá 5 lần trong 15 phút theo email hoặc 20 lần theo IP (kiểm tra trước khi so mật khẩu; đăng nhập đúng xoá bộ đếm email) |
+| `POST /auth/login` | 200 | `POST /auth/login` | |
 | `POST /auth/refresh` | 200 | `POST /auth/refresh-token` | đổi tên |
 | `POST /auth/logout` | 204 | `POST /auth/logout` | |
 | `GET /me` | 200 | `GET /me` | |

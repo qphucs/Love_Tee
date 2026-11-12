@@ -15,6 +15,7 @@ import EmptyState from '../components/shared/EmptyState';
 import CartSuggestions from '../components/shared/CartSuggestions';
 import CartItemEditModal from '../components/shared/CartItemEditModal';
 import useCart from '../hooks/useCart';
+import { trackApplyVoucher, trackBeginCheckout } from '../utils/analytics';
 
 const FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=500&auto=format&fit=crop&q=60';
 
@@ -164,6 +165,47 @@ const Cart = () => {
     refreshPreview(appliedCodesRef.current, selectedKey ? selectedKey.split(',').map(Number) : []);
   }, [loading, error, selectedKey, priceVersion, refreshPreview]);
 
+  // Tự động tìm và áp dụng mã giảm giá tốt nhất khi giỏ hàng được load
+  const autoVoucherCheckedRef = useRef(false);
+  useEffect(() => {
+    if (loading || error || autoVoucherCheckedRef.current || !selectedIds.length) return;
+    if (appliedVouchers.length > 0) {
+      autoVoucherCheckedRef.current = true;
+      return;
+    }
+
+    let isSubscribed = true;
+    voucherApi
+      .getCheckoutOptions(selectedIds)
+      .then(async (options) => {
+        if (!isSubscribed || !options || !options.length) return;
+        const eligible = options.filter((v) => v.eligible && Number(v.discountAmount) > 0);
+        if (!eligible.length) return;
+
+        // Chọn voucher có giá trị giảm giá cao nhất
+        const best = eligible.reduce((prev, cur) =>
+          Number(cur.discountAmount) > Number(prev.discountAmount) ? cur : prev
+        );
+
+        if (best && best.code) {
+          autoVoucherCheckedRef.current = true;
+          setVoucherInput(best.code);
+          const preview = await refreshPreview([best.code], selectedIds);
+          const rejected = preview?.rejectedVouchers?.find((item) => item.code === best.code);
+          if (!rejected && isSubscribed) {
+            toast.success('Đã tự động áp dụng mã giảm giá tốt nhất cho bạn!');
+          }
+        }
+      })
+      .catch((err) => {
+        console.warn('Auto voucher check skipped:', err?.message);
+      });
+
+    return () => {
+      isSubscribed = false;
+    };
+  }, [loading, error, selectedIds, appliedVouchers.length, refreshPreview, toast]);
+
   /** One request per settled quantity (the stepper waits 400 ms after the last key or click, or the blur). */
   const handleUpdateQuantity = async (cartItemId, newQty) => {
     if (newQty < 1) return;
@@ -269,6 +311,7 @@ const Cart = () => {
       if (rejected) {
         setVoucherMessage(rejected.message);
       } else {
+        trackApplyVoucher(code, check.discountAmount || 0);
         setVoucherInput('');
         setPickerOpen(false);
       }
@@ -565,7 +608,7 @@ const Cart = () => {
               <div className="flex gap-2">
                 <input
                   type="text"
-                  placeholder="Nhập mã voucher"
+                  placeholder="NHẬP MÃ VOUCHER"
                   value={voucherInput}
                   onChange={(e) => setVoucherInput(e.target.value)}
                   className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:border-pink-500 uppercase font-mono"
@@ -589,7 +632,7 @@ const Cart = () => {
                     >
                       <span>Mã <strong>{v.code}</strong> đã áp dụng</span>
                       <span className="flex items-center gap-2">
-                        -{formatCurrency(v.discountAmount)}
+                        -{formatCurrency(v.discountAmount || discount)}
                         <button type="button" onClick={() => removeVoucher(v.code)} className="text-pink-500 hover:text-pink-800" aria-label={`Gỡ voucher ${v.code}`}>
                           <X className="w-3.5 h-3.5" />
                         </button>
@@ -640,6 +683,7 @@ const Cart = () => {
             ) : (
               <Link
                 to="/checkout"
+                onClick={() => trackBeginCheckout(selectedItems, total, appliedVouchers.map((v) => v.code).join(','))}
                 state={{ voucherCodes: appliedVouchers.map((voucher) => voucher.code) }}
                 className="w-full py-4 bg-pink-600 hover:bg-pink-700 text-white font-semibold rounded-2xl shadow-md shadow-pink-200 transition flex items-center justify-center gap-2 text-lg"
               >

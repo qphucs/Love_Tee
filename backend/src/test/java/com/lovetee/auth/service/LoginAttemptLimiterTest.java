@@ -152,9 +152,18 @@ class LoginAttemptLimiterTest {
     @Test
     void forwardedForIsIgnoredUnlessTheShopTrustsItsProxy() {
         HttpServletRequest request = from("10.0.0.1");
-        when(request.getHeader("X-Forwarded-For")).thenReturn("203.0.113.7, 10.0.0.1");
+        when(request.getHeader("X-Forwarded-For")).thenReturn("203.0.113.7");
 
         assertThat(limiter.clientIp(request)).isEqualTo("10.0.0.1");
+        assertThat(new LoginAttemptLimiter(clock, true).clientIp(request)).isEqualTo("203.0.113.7");
+    }
+
+    @Test
+    void aClientCannotPickItsAddressBySendingTheHeaderItself() {
+        HttpServletRequest request = from("127.0.0.1");
+        // the client sent "1.2.3.4"; the proxy appended the address it really saw
+        when(request.getHeader("X-Forwarded-For")).thenReturn("1.2.3.4, 203.0.113.7");
+
         assertThat(new LoginAttemptLimiter(clock, true).clientIp(request)).isEqualTo("203.0.113.7");
     }
 

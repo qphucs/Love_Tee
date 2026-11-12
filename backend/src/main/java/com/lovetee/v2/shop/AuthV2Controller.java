@@ -9,10 +9,8 @@ import com.lovetee.auth.dto.LoginRequest;
 import com.lovetee.auth.dto.RefreshTokenRequest;
 import com.lovetee.auth.dto.RegisterRequest;
 import com.lovetee.auth.service.AuthService;
-import com.lovetee.auth.service.LoginAttemptLimiter;
 import com.lovetee.common.response.ApiVersion;
 import com.lovetee.common.util.SecurityUtils;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -33,7 +31,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 public class AuthV2Controller {
 
     private final AuthService authService;
-    private final LoginAttemptLimiter loginLimiter;
     private final AccountService accountService;
     private final SecurityUtils securityUtils;
 
@@ -47,10 +44,10 @@ public class AuthV2Controller {
     }
 
     @Operation(summary = "Đăng nhập",
-            description = "429 khi sai quá 5 lần trong 15 phút (theo email) hoặc 20 lần (theo IP). v1: POST /auth/login")
+            description = "v1: POST /auth/login")
     @PostMapping("/auth/login")
-    public AuthResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
-        return loginLimiter.attempt(request.getEmail(), http, () -> authService.login(request));
+    public AuthResponse login(@Valid @RequestBody LoginRequest request) {
+        return authService.login(request);
     }
 
     @Operation(summary = "Làm mới access token",

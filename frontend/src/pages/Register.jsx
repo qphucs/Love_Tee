@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
-import { Heart, AlertCircle, Loader2 } from 'lucide-react';
+import { Heart, AlertCircle, Loader2, ShieldCheck } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
 import { postLoginRedirect } from '../routes/postLoginRedirect';
+import { trackAuth } from '../utils/analytics';
+import GoogleLogin from '../components/auth/GoogleLogin';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_PATTERN = /^0\d{9}$/;
@@ -18,7 +20,7 @@ const INITIAL_FORM = {
 };
 
 const Register = () => {
-  const { register, isAuthenticated, user, initializing } = useAuth();
+  const { register, loginGoogle, isAuthenticated, user, initializing } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const redirect = searchParams.get('redirect');
@@ -67,11 +69,24 @@ const Register = () => {
         gender: form.gender || null,
         dob: form.dob || null,
       });
+      trackAuth('email', true);
       navigate(postLoginRedirect(newUser, redirect), { replace: true });
     } catch (err) {
       setFormError(err.message || 'Đăng ký không thành công, vui lòng thử lại.');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleGoogleSuccess = async (credential) => {
+    setFormError('');
+    try {
+      const googleUser = await loginGoogle({ credential });
+      trackAuth('google', true);
+      navigate(postLoginRedirect(googleUser, redirect), { replace: true });
+    } catch (err) {
+      setFormError(err.message || 'Đăng ký bằng Google không thành công. Vui lòng thử lại.');
+      throw err;
     }
   };
 
@@ -93,10 +108,10 @@ const Register = () => {
   );
 
   return (
-    <div className="min-h-[70vh] flex items-center justify-center px-4 py-12">
+    <div className="min-h-[75vh] flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-lg bg-white rounded-3xl border border-gray-100 shadow-soft p-8 sm:p-10">
         <div className="text-center mb-8">
-          <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-primary-50 flex items-center justify-center">
+          <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-primary-50 flex items-center justify-center shadow-inner">
             <Heart className="w-7 h-7 text-primary-500 fill-primary-100" />
           </div>
           <h1 className="text-2xl font-bold text-gray-900">Tạo tài khoản LoveTee</h1>
@@ -109,6 +124,25 @@ const Register = () => {
             <span>{formError}</span>
           </div>
         )}
+
+        {/* Real Google Signup via Google Identity Services */}
+        <div className="mb-6">
+          <GoogleLogin
+            text="signup_with"
+            onCredentialSuccess={handleGoogleSuccess}
+            onError={(msg) => setFormError(msg)}
+            disabled={submitting}
+          />
+
+          <div className="relative my-6">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-gray-200" />
+            </div>
+            <div className="relative flex justify-center text-xs uppercase">
+              <span className="bg-white px-3 text-gray-400 font-medium">Hoặc điền thông tin chi tiết</span>
+            </div>
+          </div>
+        </div>
 
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           {renderInput('fullName', 'Họ và tên *', { autoComplete: 'name', placeholder: 'Nguyễn Văn A' })}
@@ -133,13 +167,28 @@ const Register = () => {
             {renderInput('dob', 'Ngày sinh', { type: 'date' })}
           </div>
 
-          <button type="submit" disabled={submitting} className="btn-primary w-full flex items-center justify-center gap-2 disabled:opacity-60 mt-2">
+          <button
+            type="submit"
+            disabled={submitting}
+            className="btn-primary w-full flex items-center justify-center gap-2 disabled:opacity-60 py-3 rounded-xl font-semibold mt-2"
+          >
             {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-            {submitting ? 'Đang tạo tài khoản...' : 'Đăng ký'}
+            {submitting ? 'Đang tạo tài khoản...' : 'Đăng ký tài khoản'}
           </button>
         </form>
 
-        <p className="mt-8 text-center text-sm text-gray-500">
+        {/* Security policy badge */}
+        <div className="mt-6 rounded-2xl bg-gray-50 border border-gray-200/80 p-3 text-xs text-gray-600 flex items-start gap-2.5">
+          <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+          <div className="space-y-0.5">
+            <p className="font-semibold text-gray-800">Chính sách bảo mật phiên duy nhất</p>
+            <p className="text-gray-500 leading-relaxed">
+              Tài khoản được bảo vệ với phiên làm việc đơn trên trình duyệt, tự động kết thúc sau 20 phút không hoạt động để tránh rò rỉ dữ liệu.
+            </p>
+          </div>
+        </div>
+
+        <p className="mt-6 text-center text-sm text-gray-500">
           Đã có tài khoản?{' '}
           <Link to={loginLink} className="font-semibold text-primary-600 hover:text-primary-700">
             Đăng nhập
