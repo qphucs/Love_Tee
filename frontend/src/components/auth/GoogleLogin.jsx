@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { Loader2, ShieldCheck } from 'lucide-react';
 
 import firebaseConfig from '../../firebase-applet-config.json';
+import { saveStoredTokens } from '../../services/googleOAuthService';
 
 // Auto-provisioned Google OAuth Client ID for project gen-lang-client-0138475039
 const AUTO_CONFIGURED_CLIENT_ID = '60648280071-5acpoiki7bu27bp216rpqenmqv6qj9p0.apps.googleusercontent.com';
@@ -120,6 +121,12 @@ export function GoogleLogin({
 
       setLoading(true);
       try {
+        saveStoredTokens({
+          access_token: response.credential,
+          expires_in: 3600,
+          token_type: 'Bearer',
+        });
+
         if (onSuccess) {
           await onSuccess(response);
         }

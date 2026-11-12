@@ -109,7 +109,7 @@ async function request(version, endpoint, options = {}) {
 
   let response;
   try {
-    response = await fetch(url, { ...fetchOptions, headers, body: requestBody });
+    response = await fetch(url, { credentials: 'include', ...fetchOptions, headers, body: requestBody });
   } catch (err) {
     if (err?.name === 'AbortError') throw new ApiError('Đã huỷ yêu cầu', -1, [], [], 'ABORTED');
     throw fail(new ApiError('Không thể kết nối tới máy chủ. Vui lòng kiểm tra kết nối và thử lại.', 0));

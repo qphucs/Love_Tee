@@ -16,6 +16,7 @@ import { assetUrl } from '../services/apiClient';
 import cartApi from '../services/cartApi';
 import { formatCurrency } from '../utils/formatCurrency';
 import { topLevelCategories } from '../utils/categoryTree';
+import FAQSection from '../components/home/FAQSection';
 
 // Hero Carousel Slides
 const HERO_SLIDES = [
@@ -441,6 +442,9 @@ const Home = () => {
           </div>
         </div>
       </section>
+
+      {/* 9. Frequently Asked Questions (FAQ) */}
+      <FAQSection />
     </div>
   );
 };
