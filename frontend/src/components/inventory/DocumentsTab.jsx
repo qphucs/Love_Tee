@@ -1,22 +1,32 @@
 import { useEffect, useState } from 'react';
-import { FileSearch, PackageMinus, PackagePlus, Trash2 } from 'lucide-react';
-import Modal from '../ui/Modal';
+import { ChevronRight, FileSearch, PackageMinus, PackagePlus, Trash2 } from 'lucide-react';
+import { CellStack, MobileCard } from '../ui';
 import Loading from '../shared/Loading';
 import ErrorState from '../shared/ErrorState';
 import Pagination from '../shared/Pagination';
-import { DetailGrid } from '../admin/Drawer';
+import Drawer, { DetailGrid } from '../admin/Drawer';
 import { inventoryApi } from '../../services/storeApi';
 import useListQuery from '../../hooks/useListQuery';
 import SearchBox from '../shared/SearchBox';
 import Highlight from '../shared/Highlight';
 import NoResults from '../shared/NoResults';
-import { formatDateTime } from '../../utils/formatDate';
+import { formatDate, formatDateTime } from '../../utils/formatDate';
 import { DOCUMENT_TYPES } from './DocumentFormModal';
 
 const TYPE_BADGES = {
-  import: 'bg-emerald-50 text-emerald-700',
-  export: 'bg-orange-50 text-orange-700',
-  dispose: 'bg-red-50 text-red-700',
+  import: ['bg-emerald-50 text-emerald-700', 'bg-emerald-600'],
+  export: ['bg-orange-50 text-orange-700', 'bg-orange-500'],
+  dispose: ['bg-red-50 text-red-700', 'bg-red-600'],
+};
+
+const TypePill = ({ type }) => {
+  const [badge, dot] = TYPE_BADGES[type] || ['bg-gray-100 text-gray-600', 'bg-gray-400'];
+  return (
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${badge}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${dot}`} aria-hidden="true" />
+      {DOCUMENT_TYPES[type]?.short || type}
+    </span>
+  );
 };
 
 const BUTTON_TONES = {
@@ -70,8 +80,7 @@ export const DocumentDetailModal = ({ documentId, onClose }) => {
 
   const document = detail?.document;
   return (
-    <Modal open={Boolean(documentId)} size="lg" onClose={onClose} title={document ? `${document.typeLabel} ${document.documentCode}` : 'Phiếu xuất nhập'}
-      footer={<button type="button" onClick={onClose} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Đóng</button>}>
+    <Drawer open={Boolean(documentId)} onClose={onClose} title={document ? `${document.typeLabel} ${document.documentCode}` : 'Phiếu xuất nhập'}>
       {error ? <ErrorState title="Không tải được phiếu" message={error.message} /> : !detail ? <Loading text="Đang tải phiếu..." /> : (
         <div className="space-y-4">
           <DetailGrid rows={[
@@ -106,7 +115,7 @@ export const DocumentDetailModal = ({ documentId, onClose }) => {
           </div>
         </div>
       )}
-    </Modal>
+    </Drawer>
   );
 };
 
@@ -165,40 +174,68 @@ const DocumentsTab = ({ kind = 'import', isAdmin, reloadKey, onNewDocument }) =>
         ) : items.length === 0 ? (
           <NoResults keyword={keyword} emptyText={config.empty} icon={FileSearch} onClear={documentList.search.onClear} />
         ) : (
-          <div className={`overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
-            <table className="w-full text-sm min-w-[820px]">
+          <div className={loading ? 'opacity-60' : ''}>
+            <ul className="md:hidden space-y-2 p-3 bg-warm-50/60">
+              {items.map((document) => (
+                <li key={document.documentId}>
+                  <MobileCard active={document.documentId === openId} onClick={() => setOpenId(document.documentId)}
+                    code={<Highlight text={document.documentCode} keyword={keyword} />}
+                    status={<TypePill type={document.documentType} />}
+                    title={document.supplierName || document.note || '—'}
+                    subtitle={`${document.createdByName || '—'} · ${formatDateTime(document.createdAt, { seconds: false })}`}
+                    amount={`${document.totalQuantity} cái`} />
+                </li>
+              ))}
+            </ul>
+            <div className="hidden md:block overflow-x-auto">
+            <table className="w-full table-fixed text-sm min-w-[720px]">
+              <colgroup>
+                <col className="w-[32%]" /><col className="w-[14%]" /><col className="w-[16%]" /><col className="w-[18%]" /><col className="w-[14%]" /><col className="w-12" />
+              </colgroup>
               <thead className="bg-gray-50 text-gray-500 text-left">
                 <tr>
-                  <th className="px-4 py-3 font-medium">ID</th>
-                  {config.typeOptions && <th className="px-4 py-3 font-medium">Loại</th>}
-                  <th className="px-4 py-3 font-medium text-right">Số dòng</th>
+                  <th className="px-4 py-3 font-medium">Mã phiếu</th>
+                  <th className="px-4 py-3 font-medium">Loại</th>
                   <th className="px-4 py-3 font-medium text-right">Số lượng</th>
-                  <th className="px-4 py-3 font-medium">{config.detailHeader}</th>
                   <th className="px-4 py-3 font-medium">Người lập</th>
                   <th className="px-4 py-3 font-medium">Thời gian</th>
+                  <th className="px-2 py-3"><span className="sr-only">Mở chi tiết</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
-                {items.map((document) => (
-                  <tr key={document.documentId} className="hover:bg-gray-50">
-                    <td className="px-4 py-3">
-                      <button type="button" onClick={() => setOpenId(document.documentId)} className="font-mono text-xs text-primary-600 hover:underline"><Highlight text={document.documentCode} keyword={keyword} /></button>
-                    </td>
-                    {config.typeOptions && (
-                      <td className="px-4 py-3"><span className={`px-2 py-0.5 rounded-full text-xs font-medium ${TYPE_BADGES[document.documentType]}`}>{DOCUMENT_TYPES[document.documentType]?.short}</span></td>
-                    )}
-                    <td className="px-4 py-3 text-right">{document.lineCount}</td>
-                    <td className="px-4 py-3 text-right font-medium">{document.totalQuantity}</td>
-                    <td className="px-4 py-3 text-xs text-gray-600 max-w-[280px]">
-                      {document.supplierName && <p className="font-medium text-gray-800"><Highlight text={document.supplierName} keyword={keyword} /></p>}
-                      <p className="truncate">{document.note ? <Highlight text={document.note} keyword={keyword} /> : '—'}</p>
-                    </td>
-                    <td className="px-4 py-3 text-gray-600">{document.createdByName}</td>
-                    <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{formatDateTime(document.createdAt, { seconds: false })}</td>
-                  </tr>
-                ))}
+                {items.map((document) => {
+                  const open = document.documentId === openId;
+                  return (
+                    <tr key={document.documentId} onClick={() => setOpenId(document.documentId)}
+                      className={`cursor-pointer ${open ? 'bg-primary-50' : 'hover:bg-gray-50'}`}>
+                      <td className="px-4 py-3">
+                        <CellStack
+                          primary={<span className="font-mono font-semibold"><Highlight text={document.documentCode} keyword={keyword} /></span>}
+                          secondary={document.supplierName || document.note
+                            ? <Highlight text={[document.supplierName, document.note].filter(Boolean).join(' · ')} keyword={keyword} />
+                            : null} />
+                      </td>
+                      <td className="px-4 py-3"><TypePill type={document.documentType} /></td>
+                      <td className="px-4 py-3">
+                        <CellStack align="right" primary={<span className="font-semibold">{document.totalQuantity}</span>} secondary={`${document.lineCount} dòng`} />
+                      </td>
+                      <td className="px-4 py-3"><CellStack primary={document.createdByName || '—'} /></td>
+                      <td className="px-4 py-3">
+                        <CellStack primary={formatDate(document.createdAt)} secondary={formatDateTime(document.createdAt, { seconds: false }).split(' ')[1]} />
+                      </td>
+                      <td className="px-2 py-3 text-right">
+                        <button type="button" aria-label={`Mở chi tiết ${document.documentCode}`}
+                          onClick={(event) => { event.stopPropagation(); setOpenId(document.documentId); }}
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] text-warm-400 hover:bg-warm-100 hover:text-warm-900">
+                          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
+            </div>
           </div>
         )}
         {result && !error && (
