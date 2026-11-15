@@ -305,4 +305,8 @@ button.bg-white:is([class*="border-gray-"], [class*="border-warm-"], [class*="bo
   .keep-round {
     border-radius: 9999px !important;
   }
+  /* Nút bo 14px như ảnh mẫu (đứng sau quy tắc chung nên thắng theo độ đặc hiệu). */
+  button {
+    border-radius: 14px !important;
+  }
 }
