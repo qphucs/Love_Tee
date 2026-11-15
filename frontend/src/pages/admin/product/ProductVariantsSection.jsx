@@ -175,7 +175,7 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
           <ExpandAllButton allOpen={allOpen}
             onClick={() => setOpen(allOpen ? new Set() : new Set(variants.map((variant) => variant.variantId)))} />
         </div>
-        <div className="overflow-x-auto rounded-xl border border-gray-100">
+        <div className="overflow-x-auto [contain:paint] rounded-xl border border-gray-100">
           <table className="w-full min-w-[620px] table-fixed text-sm text-left">
             <colgroup>
               <col className="w-[36%]" /><col className="w-[24%]" /><col className="w-[22%]" /><col className="w-[12%]" /><col className="w-12" />

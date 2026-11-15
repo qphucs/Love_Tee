@@ -119,7 +119,7 @@ const VoucherInvoices = ({ voucherId }) => {
   if (!result.items.length) return <p className="text-sm text-gray-500">Chưa có hoá đơn nào dùng voucher này.</p>;
   return (
     <div className="border border-gray-100 rounded-xl overflow-hidden">
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto [contain:paint]">
         <table className="w-full text-sm min-w-[560px]">
           <thead className="bg-gray-50 text-gray-500 text-left">
             <tr><th className="px-3 py-2 font-medium">Hoá đơn</th><th className="px-3 py-2 font-medium">Khách</th>

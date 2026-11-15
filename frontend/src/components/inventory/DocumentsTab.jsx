@@ -91,7 +91,7 @@ export const DocumentDetailModal = ({ documentId, onClose }) => {
             ['Người lập', document.createdByName],
             ['Thời gian', formatDateTime(document.createdAt)],
           ]} />
-          <div className="overflow-x-auto border border-gray-100 rounded-xl">
+          <div className="overflow-x-auto [contain:paint] border border-gray-100 rounded-xl">
             <table className="w-full text-sm min-w-[520px]">
               <thead className="bg-gray-50 text-gray-500 text-left">
                 <tr>

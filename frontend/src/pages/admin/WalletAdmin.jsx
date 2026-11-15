@@ -65,7 +65,7 @@ const ListFrame = ({ list, emptyText, head, rows, children }) => (
         <div className="flex justify-end px-4 py-2">
           <ExpandAllButton allOpen={rows.allOpen} onClick={rows.toggleAll} />
         </div>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto [contain:paint]">
           <table className="w-full table-fixed text-sm min-w-[600px]">
             <colgroup><col className="w-[36%]" /><col className="w-[20%]" /><col className="w-[22%]" /><col className="w-[16%]" /><col className="w-12" /></colgroup>
             <thead className="bg-gray-50 text-gray-500 text-left"><tr>{head}<th className="px-2 py-3"><span className="sr-only">Mở rộng</span></th></tr></thead>

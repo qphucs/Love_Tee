@@ -32,7 +32,7 @@ export const ProductSalesSection = ({ productId }) => {
       <div className="flex justify-end px-3 py-2">
         <ExpandAllButton allOpen={allOpen} onClick={() => setOpen(allOpen ? new Set() : new Set(result.items.map(keyOf)))} />
       </div>
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto [contain:paint]">
         <table className="w-full table-fixed text-sm min-w-[520px]">
           <colgroup><col className="w-[24%]" /><col className="w-[36%]" /><col className="w-[12%]" /><col className="w-[22%]" /><col className="w-12" /></colgroup>
           <thead className="bg-gray-50 text-gray-500 text-left">
