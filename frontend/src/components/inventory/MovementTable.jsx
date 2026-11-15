@@ -1,5 +1,8 @@
+import { useState } from 'react';
 import Highlight from '../shared/Highlight';
-import { formatDateTime } from '../../utils/formatDate';
+import ProductThumb from '../pos/ProductThumb';
+import { CellStack, DetailFigures, ExpandableRow, ExpandAllButton } from '../ui';
+import { formatDate, formatDateTime } from '../../utils/formatDate';
 
 /** Labels of stock_movements.type. */
 export const MOVEMENT_TYPES = [
@@ -30,54 +33,88 @@ export const MovementTypeBadge = ({ type, label }) => (
 );
 
 /**
- * Rows of the stock history (MovementRow of the API). showProduct adds the SKU column
- * (history of several products). onOpenDocument(documentId) makes the document code clickable.
+ * Rows of the stock history (MovementRow of the API): Thời gian | Sản phẩm (showProduct, history of several products) |
+ * Thay đổi | Còn lại, each row opens the document, the person, the stock before → after and the reason.
+ * onOpenDocument(documentId) makes the document code clickable.
  */
-const MovementTable = ({ rows, showProduct = false, onOpenDocument, keyword = '' }) => (
-  <div className="overflow-x-auto">
-    <table className="w-full text-sm min-w-[640px]">
-      <thead className="bg-gray-50 text-gray-500 text-left">
-        <tr>
-          <th className="px-3 py-2 font-medium">Thời gian</th>
-          {showProduct && <th className="px-3 py-2 font-medium">SKU</th>}
-          <th className="px-3 py-2 font-medium">Loại</th>
-          <th className="px-3 py-2 font-medium text-right">Thay đổi</th>
-          <th className="px-3 py-2 font-medium text-right">Còn lại</th>
-          <th className="px-3 py-2 font-medium">Chứng từ</th>
-          <th className="px-3 py-2 font-medium">Lý do / người thực hiện</th>
-        </tr>
-      </thead>
-      <tbody className="divide-y divide-gray-50">
-        {rows.map((row) => (
-          <tr key={row.movementId}>
-            <td className="px-3 py-2 whitespace-nowrap text-xs text-gray-500">{formatDateTime(row.createdAt)}</td>
-            {showProduct && (
-              <td className="px-3 py-2">
-                <p className="font-mono text-xs"><Highlight text={row.sku} keyword={keyword} /></p>
-                <p className="text-xs text-gray-500 max-w-[200px] truncate"><Highlight text={row.productName} keyword={keyword} /> · {row.size}/{row.color}</p>
-              </td>
-            )}
-            <td className="px-3 py-2"><MovementTypeBadge type={row.type} label={row.typeLabel} /></td>
-            <td className={`px-3 py-2 text-right font-semibold ${row.changeQty > 0 ? 'text-emerald-600' : 'text-red-600'}`}>
-              {row.changeQty > 0 ? '+' : ''}{row.changeQty}
-            </td>
-            <td className="px-3 py-2 text-right">{row.qtyAfter}</td>
-            <td className="px-3 py-2 font-mono text-xs whitespace-nowrap">
-              {row.documentCode && (onOpenDocument
-                ? <button type="button" onClick={() => onOpenDocument(row.documentId)} className="text-primary-600 hover:underline"><Highlight text={row.documentCode} keyword={keyword} /></button>
-                : row.documentCode)}
-              {row.invoiceCode && <span className="block text-gray-500"><Highlight text={row.invoiceCode} keyword={keyword} /></span>}
-              {!row.documentCode && !row.invoiceCode && '—'}
-            </td>
-            <td className="px-3 py-2 text-xs text-gray-600 max-w-[260px]">
-              <p className="break-words">{row.reason || '—'}</p>
-              <p className="text-gray-400">{row.createdByName}</p>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  </div>
-);
+const MovementTable = ({ rows, showProduct = false, onOpenDocument, keyword = '' }) => {
+  const [open, setOpen] = useState(() => new Set());
+  const toggle = (id) => setOpen((current) => {
+    const next = new Set(current);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+  const allOpen = rows.length > 0 && rows.every((row) => open.has(row.movementId));
+  const columns = showProduct ? 5 : 4;
+
+  return (
+    <div>
+      <div className="flex justify-end px-3 py-2">
+        <ExpandAllButton allOpen={allOpen} onClick={() => setOpen(allOpen ? new Set() : new Set(rows.map((row) => row.movementId)))} />
+      </div>
+      <div className="overflow-x-auto">
+        <table className={`w-full table-fixed text-sm ${showProduct ? 'min-w-[640px]' : 'min-w-[420px]'}`}>
+          <colgroup>
+            <col className={showProduct ? 'w-[20%]' : 'w-[36%]'} />
+            {showProduct && <col className="w-[44%]" />}
+            <col className={showProduct ? 'w-[18%]' : 'w-[32%]'} />
+            <col className={showProduct ? 'w-[12%]' : 'w-[22%]'} />
+            <col className="w-12" />
+          </colgroup>
+          <thead className="bg-gray-50 text-gray-500 text-left">
+            <tr>
+              <th className="px-3 py-2 font-medium">Thời gian</th>
+              {showProduct && <th className="px-3 py-2 font-medium">Sản phẩm</th>}
+              <th className="px-3 py-2 font-medium text-right">Thay đổi</th>
+              <th className="px-3 py-2 font-medium text-right">Còn lại</th>
+              <th className="px-2 py-2"><span className="sr-only">Mở rộng</span></th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-50">
+            {rows.map((row) => {
+              const [day, time] = [formatDate(row.createdAt), formatDateTime(row.createdAt).split(' ')[1]];
+              const docLink = row.documentCode
+                ? (onOpenDocument
+                  ? <button key="doc" type="button" onClick={() => onOpenDocument(row.documentId)} className="font-mono text-primary-600 hover:underline"><Highlight text={row.documentCode} keyword={keyword} /></button>
+                  : <span key="doc" className="font-mono">{row.documentCode}</span>)
+                : null;
+              const invoice = row.invoiceCode ? <span key="inv" className="block font-mono text-xs text-warm-500"><Highlight text={row.invoiceCode} keyword={keyword} /></span> : null;
+              return (
+                <ExpandableRow key={row.movementId} colSpan={columns} expanded={open.has(row.movementId)}
+                  onToggle={() => toggle(row.movementId)} label={`biến động ${row.sku || ''} ${day} ${time || ''}`.trim()}
+                  detail={(
+                    <DetailFigures items={[
+                      ['Chứng từ', docLink || invoice ? <span key="docs">{docLink}{invoice}</span> : '—'],
+                      ['Người thực hiện', row.createdByName || '—'],
+                      ['Tồn trước → sau', `${row.qtyAfter - row.changeQty} → ${row.qtyAfter}`],
+                      ['Lý do', row.reason || '—'],
+                    ]} />
+                  )}>
+                  <td className="px-3 py-2.5"><CellStack primary={day} secondary={time} /></td>
+                  {showProduct && (
+                    <td className="px-3 py-2.5">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <ProductThumb url={row.imageUrl} name={row.productName} className="h-9 w-9 shrink-0" />
+                        <CellStack
+                          primary={<Highlight text={row.productName} keyword={keyword} />}
+                          secondary={<>{[row.color, row.size].filter(Boolean).join(' · ')} · <span className="font-mono"><Highlight text={row.sku} keyword={keyword} /></span></>} />
+                      </div>
+                    </td>
+                  )}
+                  <td className="px-3 py-2.5">
+                    <CellStack align="right"
+                      primary={<span className={`font-semibold ${row.changeQty > 0 ? 'text-emerald-600' : 'text-red-600'}`}>{row.changeQty > 0 ? '+' : '−'}{Math.abs(row.changeQty)}</span>}
+                      secondary={row.typeLabel} />
+                  </td>
+                  <td className="px-3 py-2.5 text-right tabular-nums font-medium text-warm-900">{row.qtyAfter}</td>
+                </ExpandableRow>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+};
 
 export default MovementTable;
