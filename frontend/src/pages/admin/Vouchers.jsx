@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Check, ChevronRight, Copy, Pencil, Plus, Power, RotateCcw, Ticket } from 'lucide-react';
 import { CellStack, MobileCard } from '../../components/ui';
+import useWideScreen from '../../hooks/useWideScreen';
 import { adminVoucherApi } from '../../services/adminApi';
 import Drawer, { DetailGrid } from '../../components/admin/Drawer';
 import Loading from '../../components/shared/Loading';
@@ -145,7 +146,7 @@ const VoucherInvoices = ({ voucherId }) => {
 };
 
 /** Detail: the voucher, its usage numbers and the invoices that used it. */
-const VoucherDrawer = ({ voucherId, onClose, onEdit, onToggle }) => {
+const VoucherDrawer = ({ voucherId, onClose, onEdit, onToggle, inline = false }) => {
   const [detail, setDetail] = useState(null);
   const [error, setError] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -156,7 +157,7 @@ const VoucherDrawer = ({ voucherId, onClose, onEdit, onToggle }) => {
   }, [voucherId, reloadKey]);
   const voucher = detail?.voucher;
   return (
-    <Drawer open onClose={onClose} title={voucher ? voucher.title : 'Voucher'}
+    <Drawer open inline={inline} onClose={onClose} title={voucher ? voucher.title : 'Voucher'}
       badge={voucher && <StatePill voucher={voucher} />}
       footer={voucher && (
         <>
@@ -210,6 +211,7 @@ const VoucherDrawer = ({ voucherId, onClose, onEdit, onToggle }) => {
  * only extend their end date, raise their limit or turn on / off. Nothing is deleted. Server paging kept in the URL.
  */
 const Vouchers = () => {
+  const wide = useWideScreen();
   const voucherList = useListQuery({
     defaults: FILTER_DEFAULTS,
     fetcher: ({ couple, ...query }, options) => adminVoucherApi.search({ ...query, isCoupleOnly: couple || undefined }, options),
@@ -318,7 +320,8 @@ const Vouchers = () => {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
+      <div className={viewing && wide ? 'grid grid-cols-[minmax(0,1fr)_minmax(360px,28rem)] items-start gap-5' : ''}>
+      <div className="min-w-0 bg-white rounded-2xl border border-gray-100 overflow-hidden">
         {loading && !list ? <Loading text="Đang tải voucher..." /> : error ? (
           <div className="p-4"><ErrorState title="Không tải được voucher" message={error.message} onRetry={() => load()} /></div>
         ) : items.length === 0 ? (
@@ -396,6 +399,11 @@ const Vouchers = () => {
           <Pagination page={list.page} size={list.size} totalItems={list.totalItems} totalPages={list.totalPages} onPageChange={setPage} onSizeChange={setSize} />
         )}
       </div>
+      {viewing && (
+        <VoucherDrawer key={viewing} voucherId={viewing} inline={wide} onClose={() => setViewing(null)}
+          onEdit={(voucher) => { setViewing(null); setEditing({ voucher }); }} onToggle={toggleVoucher} />
+      )}
+      </div>
 
       <CreateVoucherModal
         open={Boolean(editing)}
@@ -407,10 +415,6 @@ const Vouchers = () => {
           load();
         }}
       />
-      {viewing && (
-        <VoucherDrawer key={viewing} voucherId={viewing} onClose={() => setViewing(null)}
-          onEdit={(voucher) => { setViewing(null); setEditing({ voucher }); }} onToggle={toggleVoucher} />
-      )}
     </div>
   );
 };

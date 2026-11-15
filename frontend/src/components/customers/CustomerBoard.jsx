@@ -12,6 +12,7 @@ import SortHeader from '../shared/SortHeader';
 import useListQuery from '../../hooks/useListQuery';
 import useConfirm from '../../hooks/useConfirm';
 import useToast from '../../hooks/useToast';
+import useWideScreen from '../../hooks/useWideScreen';
 import useUnsavedChanges, { isDirty } from '../../hooks/useUnsavedChanges';
 import SearchBox from '../shared/SearchBox';
 import Highlight from '../shared/Highlight';
@@ -200,7 +201,7 @@ const CustomerInvoices = ({ api, customerId, reloadKey }) => {
 };
 
 /** Detail: information, totals, addresses, usable vouchers, couple and the invoices the viewer may see. */
-const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged, onOpenCustomer }) => {
+const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged, onOpenCustomer, inline = false }) => {
   const [detail, setDetail] = useState(null);
   const [error, setError] = useState(null);
   const [editing, setEditing] = useState(false);
@@ -245,7 +246,7 @@ const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged, onOpenCu
   const customer = detail?.customer;
   const blocked = customer?.status === 'blocked';
   return (
-    <Drawer open onClose={onClose} title={customer ? `${customer.customerCode} · ${customer.fullName}` : 'Khách hàng'}
+    <Drawer open inline={inline} onClose={onClose} title={customer ? `${customer.customerCode} · ${customer.fullName}` : 'Khách hàng'}
       badge={customer && <CustomerStatus status={customer.status} />}
       footer={customer && (
         <>
@@ -373,6 +374,7 @@ const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged, onOpenCu
  * Staff create counter customers and correct name / phone; the admin also edits email, gender, birthday and locks.
  */
 const CustomerBoard = ({ api, isAdmin = false }) => {
+  const wide = useWideScreen();
   const customerList = useListQuery({
     defaults: { status: '', type: '', couple: '', sort: '' },
     fetcher: (query, options) => api.getCustomers(query, options),
@@ -413,7 +415,8 @@ const CustomerBoard = ({ api, isAdmin = false }) => {
           <option value="single">Độc thân</option>
         </select>
       </div>
-      <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
+      <div className={selected && wide ? 'grid grid-cols-[minmax(0,1fr)_minmax(360px,28rem)] items-start gap-5' : ''}>
+      <div className="min-w-0 bg-white rounded-2xl border border-gray-100 overflow-hidden">
         {loading && !list ? <Loading text="Đang tải khách hàng..." /> : error ? (
           <div className="p-4"><ErrorState title="Không tải được khách hàng" message={error.message} onRetry={() => load()} /></div>
         ) : items.length === 0 ? (
@@ -497,9 +500,10 @@ const CustomerBoard = ({ api, isAdmin = false }) => {
           <Pagination page={list.page} size={list.size} totalItems={list.totalItems} totalPages={list.totalPages} onPageChange={setPage} onSizeChange={setSize} />
         )}
       </div>
+      {selected && <CustomerDrawer key={selected} api={api} customerId={selected} isAdmin={isAdmin} inline={wide} onClose={() => setSelected(null)} onChanged={load} onOpenCustomer={(id) => setSelected(id)} />}
+      </div>
       <CustomerFormModal open={creating} api={api} isAdmin={isAdmin} onClose={() => setCreating(false)}
         onSaved={(saved) => { setCreating(false); toast.success(`Đã thêm khách hàng ${saved.customerCode} · ${saved.fullName}`); load(); }} />
-      {selected && <CustomerDrawer key={selected} api={api} customerId={selected} isAdmin={isAdmin} onClose={() => setSelected(null)} onChanged={load} onOpenCustomer={(id) => setSelected(id)} />}
     </div>
   );
 };

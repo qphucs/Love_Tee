@@ -6,6 +6,7 @@ import SearchBox from '../shared/SearchBox';
 import Highlight from '../shared/Highlight';
 import NoResults from '../shared/NoResults';
 import useListQuery from '../../hooks/useListQuery';
+import useWideScreen from '../../hooks/useWideScreen';
 import Loading from '../shared/Loading';
 import ErrorState from '../shared/ErrorState';
 import MoneyText from '../shared/MoneyText';
@@ -37,18 +38,6 @@ const filtersFor = (defaultChannel) => ({ status: '', channel: defaultChannel, p
  * payment and dates; everything in the URL, with the detail drawer. Staff and admin see every online order and counter
  * invoice of the one shop; only the admin refunds (the backend offers the button).
  */
-/** True from 1280px: the detail of an invoice then sits beside the list; narrower screens keep the drawer over the page. */
-const useWideScreen = () => {
-  const query = '(min-width: 1280px)';
-  const [wide, setWide] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches);
-  useEffect(() => {
-    const media = window.matchMedia(query);
-    const update = () => setWide(media.matches);
-    media.addEventListener('change', update);
-    return () => media.removeEventListener('change', update);
-  }, []);
-  return wide;
-};
 
 const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDetailsView = false, defaultChannel = '' }) => {
   const FILTERS = filtersFor(defaultChannel);
@@ -174,7 +163,7 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
         )}
       </div>
 
-      <div className={selectedId && isDetailsView && wide ? 'grid grid-cols-[minmax(0,1fr)_minmax(440px,36rem)] gap-5 items-start' : ''}>
+      <div className={selectedId && wide ? 'grid grid-cols-[minmax(0,1fr)_minmax(440px,36rem)] gap-5 items-start' : ''}>
       <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden min-w-0">
         {loading && !list ? <Loading text="Đang tải hóa đơn..." /> : error ? (
           <div className="p-4"><ErrorState title="Không tải được hóa đơn" message={error.message} onRetry={() => load()} /></div>
@@ -265,7 +254,7 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
 
       {selectedId && (
         <InvoiceDrawer key={selectedId} api={api} invoiceId={selectedId} onClose={closeDrawer} onChanged={load}
-          showCustomLinks={showCustomLinks} inline={isDetailsView && wide} />
+          showCustomLinks={showCustomLinks} inline={wide} />
       )}
       </div>
     </div>
