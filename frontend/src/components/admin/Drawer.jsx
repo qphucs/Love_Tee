@@ -1,8 +1,11 @@
 import { useEffect } from 'react';
 import { X } from 'lucide-react';
 
-/** Detail panel sliding from the right (same look as the invoice drawer). Escape closes it. */
-const Drawer = ({ open, title, subtitle, badge, onClose, children, actions, width = 'max-w-2xl' }) => {
+/**
+ * Detail panel sliding from the right (same look as the invoice drawer). Escape closes it. Full screen on a phone;
+ * footer: the action buttons, kept at the bottom while the content scrolls.
+ */
+const Drawer = ({ open, title, subtitle, badge, onClose, children, actions, footer, width = 'max-w-2xl' }) => {
   useEffect(() => {
     if (!open) return undefined;
     const handleKey = (event) => {
@@ -34,6 +37,9 @@ const Drawer = ({ open, title, subtitle, badge, onClose, children, actions, widt
           </div>
         </div>
         <div className="p-6 space-y-6">{children}</div>
+        {footer && (
+          <div className="sticky bottom-0 z-10 flex flex-wrap justify-end gap-2 border-t border-gray-100 bg-white px-6 py-4">{footer}</div>
+        )}
       </aside>
     </div>
   );
