@@ -13,6 +13,16 @@ import Highlight from '../../components/shared/Highlight';
 import NoResults from '../../components/shared/NoResults';
 import Modal from '../../components/ui/Modal';
 import { toCategoryTree, categoryOptionLabel } from '../../utils/categoryTree';
+import formatCurrency from '../../utils/formatCurrency';
+
+/** "199.000 ₫ – 249.000 ₫" from the variants' prices; one price when they are all the same. */
+const priceRange = (product) => {
+  const min = product.minPrice == null ? null : Number(product.minPrice);
+  const max = product.maxPrice == null ? null : Number(product.maxPrice);
+  if (min == null && max == null) return null;
+  if (min == null || max == null || min === max) return formatCurrency(min ?? max);
+  return `${formatCurrency(min)} – ${formatCurrency(max)}`;
+};
 
 const selectClass = 'w-full bg-white border border-warm-200 rounded-xl pl-3 pr-9 py-2.5 text-sm text-gray-700 appearance-none focus:outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-100';
 
@@ -120,6 +130,7 @@ const ProductManagement = () => {
                   <th className="px-4 py-3.5 font-semibold">Hình ảnh</th>
                   <SortHeader field="name" label="Tên sản phẩm" sort={params.sort} onSort={onSort} />
                   <th className="px-4 py-3.5 font-semibold">Danh mục</th>
+                  <th className="px-4 py-3.5 font-semibold text-right">Giá</th>
                   <SortHeader field="stock" label="Số lượng" sort={params.sort} onSort={onSort} />
                   <th className="px-4 py-3.5 font-semibold">Trạng thái</th>
                 </tr>
@@ -152,6 +163,7 @@ const ProductManagement = () => {
                           ? <span className={`px-3 py-1 rounded-full text-xs font-medium ${pillClass(product.categoryId)}`}>{product.categoryName}</span>
                           : <span className="text-warm-400">—</span>}
                       </td>
+                      <td className="px-4 py-3 text-right tabular-nums text-gray-900">{priceRange(product) || <span className="text-warm-400">—</span>}</td>
                       <td className="px-4 py-3 text-gray-800 tabular-nums">{product.totalStock}</td>
                       <td className="px-4 py-3">
                         <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${pill}`}>
