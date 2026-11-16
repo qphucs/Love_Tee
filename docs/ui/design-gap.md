@@ -69,3 +69,32 @@ Bản thiết kế **không có footer**. Giữ nguyên footer hiện tại, kh�
 | Freeship | Băng xanh `#e5f5ea` chữ `#166534`, bo 14px, 14px/600, không icon, không thanh tiến độ | Khung xanh có icon xe và thanh tiến độ |
 | Danh sách | Card padding 8px 22px; dòng "Chọn tất cả (N) · Đã chọn x/y" + "Xóa tất cả"; mỗi món: ảnh 76px bo 14px, tên 15px/600, tag màu/size nền `#efeeed`; bên phải giá đỏ + bộ đếm nhỏ (ô 30px) | Ảnh 96×112, tag viền, giá đơn + thành tiền hồng, icon thùng rác |
 | Tóm tắt | Card 380px padding 24px, sticky; ô mã giảm giá nền `#f7f7f6` bo 14px với chữ "Đã áp dụng" xanh; dòng 14px; tổng 24px/800 `#c8102e`; "Đã bao gồm VAT" căn phải; nút đỏ 52px | Màu hồng `pink-*`, ô nhập viền, nút đen "Áp dụng" |
+
+---
+
+# Sau khi sửa (16/11/2026, nhánh `feat/match-design-shop`)
+
+Ảnh: `docs/ui/after-match/{home,products,detail,cart}-{desktop,mobile}.png` (1440px và 390px, chụp bằng `frontend/scripts/shop-shots.mjs` và `cart-shot.mjs`).
+Đối chiếu bằng cách đọc trực tiếp HTML của bản thiết kế (ảnh trong file `.dc.html` trỏ tới `/_blob/…` không có trong zip nên không dựng lại được ảnh thiết kế để đặt cạnh).
+
+| Màn | Khớp | Khớp một phần | Ghi chú lệch còn lại |
+|---|---|---|---|
+| Header | 7/7 | 0 | Ô tìm kiếm hiện ở mọi trang (thiết kế chỉ vẽ ở trang chủ). Giữ thêm: "Đơn hàng", "Về trang quản trị", chuông thông báo, menu tài khoản. Bỏ nút "Đăng ký" (vào từ trang đăng nhập). |
+| Footer | — | — | Thiết kế không có footer: giữ nguyên. |
+| Trang chủ | 5/6 | 1 | Lưới sản phẩm giữ nút "Thêm vào giỏ" dưới mỗi thẻ (hành vi thêm giỏ phải giữ). Hero tĩnh (bỏ carousel 3 slide). Bỏ khối Studio custom và đồng hồ Flash Deals. Thẻ voucher bấm để sao chép mã. |
+| Bộ sưu tập | 4/5 | 1 | Bộ lọc giữ thêm ô "Từ / Đến" tự chọn giá, 2 chip giá 500–800k và Trên 800k (theo dữ liệu bộ lọc hiện có), dòng "Đang lọc / Xóa lọc" và hàng chip điều kiện đang lọc. Bỏ breadcrumb, nút lưới / danh sách và ô chọn số sản phẩm mỗi trang (tham số `perPage` trên URL vẫn dùng được). |
+| Chi tiết | 5/5 | 0 | Mô tả chuyển vào card thông tin (bỏ mục "Chi tiết sản phẩm" cuối trang). Số lượng chỉ chỉnh bằng −/+ (không gõ số). Bỏ ghi chú tím về custom. |
+| Giỏ hàng | 2/4 | 2 | Danh sách giữ ô chọn từng món, dòng "đơn giá / cái" và nút "Xóa" từng món. Tóm tắt giữ ô nhập mã + "Áp dụng" và link "Chọn voucher". Băng freeship bỏ thanh tiến độ; khi chưa đủ điều kiện hiện "Mua thêm …". Khối gợi ý sản phẩm bên dưới (không có trong thiết kế) giữ nguyên. |
+
+## Màu ngoài bảng token của đề bài
+
+- `#383735` (chữ menu, chip, size) và `#e1e0de` (vạch nối các bước): đã có sẵn là `warm-700`, `warm-200`.
+- Băng freeship `#e5f5ea` / `#166534` và chữ "Đã áp dụng", "Giảm giá" `#166534`: thêm token `--color-ok-bg`, `--color-ok`.
+- Giá và tổng cộng `#c8102e`: thêm token `--color-price` (DESIGN.md mới ghi `#d7192d`).
+
+## Kiểm tra
+
+- Tràn ngang: 0px ở cả 4 màn, 1440px và 390px.
+- Tab: tới được mọi nút / link / ô nhập ở header và nội dung (trang chủ 36/36, bộ sưu tập 60/60, chi tiết 19/19).
+- Tương phản chữ phụ `#6f6d6a`: trên `#f7f7f6` 4.81:1, trên trắng 5.16:1, trên `#f3f2f1` 4.61:1 — đạt. **Không đạt:** trên `#efeeed` chỉ 4.45:1 (số bước 2, 3 chưa tới ở giỏ hàng, đúng như thiết kế) — chưa đổi màu, cần quyết định.
+- Chip và nút dưới 768px cao ≥ 40px (chip, size, bộ đếm số lượng, nút xóa).
