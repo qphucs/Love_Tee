@@ -14,20 +14,20 @@ const VariantPicker = ({ variants, color, variantId, onColorChange, onVariantCha
   const sizesOfColor = variants.filter((variant) => variant.color === color);
 
   return (
-    <div className="space-y-5 text-sm">
+    <div className="round-ui space-y-5 text-sm">
       <div>
-        <p className="font-medium text-gray-700 mb-2">Màu sắc: <span className="font-normal text-gray-600">{color}</span></p>
-        <div className="flex flex-wrap gap-2">
+        <p className="ds-label mb-2.5">Màu sắc · {color}</p>
+        <div className="flex flex-wrap gap-3">
           {colors.map((name) => (
             <button key={name} type="button" onClick={() => onColorChange(name)} title={name} aria-label={`Màu ${name}`}
               aria-pressed={color === name}
-              className={`w-9 h-9 rounded-full border-2 transition-all keep-round ${color === name ? 'border-primary-500 scale-110' : 'border-gray-200'}`}
+              className={`h-[30px] w-[30px] rounded-[10px] shadow-[inset_0_0_0_1px_rgba(17,17,17,.18)] ${color === name ? 'ring-2 ring-btn ring-offset-2' : ''}`}
               style={{ backgroundColor: colorSwatch(name) }} />
           ))}
         </div>
       </div>
       <div>
-        <p className="font-medium text-gray-700 mb-2">Kích cỡ</p>
+        <p className="ds-label mb-2.5">Kích cỡ</p>
         <div className="flex flex-wrap gap-2">
           {sizesOfColor.map((variant) => {
             const soldOut = unitsLeft(variant) <= 0;
@@ -35,10 +35,10 @@ const VariantPicker = ({ variants, color, variantId, onColorChange, onVariantCha
             return (
               <button key={variant.variantId} type="button" disabled={soldOut} onClick={() => onVariantChange(variant.variantId)}
                 aria-pressed={active}
-                className={`min-w-11 px-3 py-2 border text-sm font-medium transition-colors ${active
-                  ? 'bg-primary-600 text-white border-primary-600'
-                  : soldOut ? 'bg-gray-50 text-gray-300 border-gray-100 line-through cursor-not-allowed'
-                    : 'bg-white text-gray-700 border-gray-200 hover:border-primary-400'}`}>
+                className={`h-11 min-w-14 rounded-[12px] px-3 text-sm font-semibold transition-colors ${active
+                  ? 'bg-ink text-white'
+                  : soldOut ? 'bg-fill text-warm-700 opacity-40 line-through cursor-not-allowed'
+                    : 'bg-fill text-warm-700 hover:bg-warm-100'}`}>
                 {variant.size}
               </button>
             );
