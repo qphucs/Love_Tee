@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { Search, ShoppingCart, LogOut, LayoutDashboard, ChevronDown, Store } from 'lucide-react';
+import { Search, ShoppingCart, LogOut, LayoutDashboard, ChevronDown, Store, Menu, X } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
 import useLogout from '../hooks/useLogout';
 import useCart from '../hooks/useCart';
@@ -36,13 +36,28 @@ const Header = () => {
   const location = useLocation();
   const [keyword, setKeyword] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false); // menu panel under 768px
   const menuRef = useRef(null);
   const reduceMotion = useReducedMotion();
 
   // Close the account menu when navigating or clicking outside of it.
   useEffect(() => {
     setMenuOpen(false);
+    setMobileOpen(false);
   }, [location.pathname]);
+
+  // While the phone menu is open: the page behind does not scroll, Escape closes it
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const handleKey = (event) => { if (event.key === 'Escape') setMobileOpen(false); };
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.body.style.overflow = previous;
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [mobileOpen]);
 
   useEffect(() => {
     if (!menuOpen) return undefined;
@@ -55,6 +70,7 @@ const Header = () => {
 
   const handleSearch = (event) => {
     event.preventDefault();
+    setMobileOpen(false);
     const value = keyword.trim();
     navigate(value ? `/products?keyword=${encodeURIComponent(value)}` : '/products');
   };
@@ -65,25 +81,30 @@ const Header = () => {
   };
 
   const onCart = location.pathname.startsWith('/cart');
+  const menuLinks = [
+    ...NAV_LINKS.map((link) => ({ ...link, active: link.match(location) })),
+    ...(canShop ? [{ to: '/me/orders', label: 'Đơn hàng', active: location.pathname.startsWith('/me/orders') }] : []),
+  ];
 
   return (
     <header className="round-ui sticky top-0 z-50 w-full bg-white shadow-[0_1px_0_var(--color-warm-100)]">
-      <div className="w-full px-4 sm:px-6 lg:px-10 py-4 flex items-center gap-4 lg:gap-6">
+      <div className="w-full px-4 sm:px-6 lg:px-10 py-4 flex items-center gap-3 sm:gap-4 lg:gap-6">
+        <button type="button" onClick={() => setMobileOpen(true)} aria-label="Mở menu" aria-expanded={mobileOpen}
+          aria-controls="mobile-menu"
+          className="md:hidden -ml-1.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] text-ink hover:bg-fill">
+          <Menu className="h-5 w-5" aria-hidden="true" />
+        </button>
         <Link to="/" className="flex items-center gap-2.5 shrink-0 text-[22px] font-extrabold tracking-[-0.02em] text-ink">
           <span className="text-btn" aria-hidden="true">♥</span> LoveTee
         </Link>
 
         <nav className="hidden md:flex items-center gap-[22px] ml-2 lg:ml-6 text-sm font-semibold text-warm-700 whitespace-nowrap">
-          {NAV_LINKS.map(({ to, label, match }) => {
-            const active = match(location);
-            return (
-              <Link key={to} to={to} aria-current={active ? 'page' : undefined}
-                className={`transition-colors ${active ? 'text-btn' : 'hover:text-btn'}`}>
-                {label}
-              </Link>
-            );
-          })}
-          {canShop && <Link to="/me/orders" className="hover:text-btn transition-colors">Đơn hàng</Link>}
+          {menuLinks.map(({ to, label, active }) => (
+            <Link key={to} to={to} aria-current={active ? 'page' : undefined}
+              className={`transition-colors ${active ? 'text-btn' : 'hover:text-btn'}`}>
+              {label}
+            </Link>
+          ))}
         </nav>
 
         <div className="flex-1" />
@@ -186,6 +207,46 @@ const Header = () => {
           <Link to="/login" className="ds-btn ds-btn-p h-10 px-4">Đăng nhập</Link>
         )}
       </div>
+
+      {mobileOpen && (
+        <div className="fixed inset-0 z-[60] md:hidden">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setMobileOpen(false)} aria-hidden="true" />
+          <nav id="mobile-menu" aria-label="Menu" className="relative flex h-full w-[86%] max-w-[320px] flex-col gap-5 overflow-y-auto bg-white p-4 shadow-card">
+            <div className="flex items-center justify-between">
+              <Link to="/" onClick={() => setMobileOpen(false)} className="flex items-center gap-2.5 text-[20px] font-extrabold tracking-[-0.02em] text-ink">
+                <span className="text-btn" aria-hidden="true">♥</span> LoveTee
+              </Link>
+              <button type="button" onClick={() => setMobileOpen(false)} aria-label="Đóng menu"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-[12px] text-warm-500 hover:bg-fill hover:text-ink">
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+            <form onSubmit={handleSearch} role="search" className="flex h-11 items-center gap-2 rounded-[14px] bg-fill px-3.5 text-warm-500">
+              <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <input type="text" value={keyword} onChange={(event) => setKeyword(event.target.value)} placeholder="Tìm áo đôi…"
+                aria-label="Tìm sản phẩm" className="min-w-0 flex-1 bg-transparent text-sm text-ink placeholder:text-warm-500 focus:outline-none" />
+            </form>
+            <ul className="flex flex-col gap-1">
+              {menuLinks.map(({ to, label, active }) => (
+                <li key={to}>
+                  <Link to={to} onClick={() => setMobileOpen(false)} aria-current={active ? 'page' : undefined}
+                    className={`flex h-11 items-center rounded-[12px] px-3 text-[15px] font-semibold ${active ? 'bg-primary-50 text-btn' : 'text-warm-700 hover:bg-fill'}`}>
+                    {label}
+                  </Link>
+                </li>
+              ))}
+              {isAdmin && (
+                <li>
+                  <Link to="/admin" onClick={() => setMobileOpen(false)}
+                    className="flex h-11 items-center gap-2 rounded-[12px] px-3 text-[15px] font-semibold text-warm-700 hover:bg-fill">
+                    <LayoutDashboard className="h-4 w-4" aria-hidden="true" /> Về trang quản trị
+                  </Link>
+                </li>
+              )}
+            </ul>
+          </nav>
+        </div>
+      )}
     </header>
   );
 };
