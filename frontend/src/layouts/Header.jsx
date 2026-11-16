@@ -112,10 +112,15 @@ const Header = () => {
             to="/cart"
             title="Giỏ hàng của bạn"
             aria-label={itemCount > 0 ? `Giỏ hàng, ${itemCount} sản phẩm` : 'Giỏ hàng'}
-            className={`w-10 h-10 shrink-0 rounded-[12px] inline-flex items-center justify-center text-[13px] font-bold transition-colors ${onCart
+            className={`relative w-10 h-10 shrink-0 rounded-[12px] inline-flex items-center justify-center transition-colors ${onCart
               ? 'bg-btn text-white' : 'bg-fill text-ink hover:bg-warm-100'}`}
           >
-            {itemCount > 0 ? (itemCount > 99 ? '99+' : itemCount) : <ShoppingCart className="w-4 h-4" aria-hidden="true" />}
+            <ShoppingCart className="w-4 h-4" aria-hidden="true" />
+            {itemCount > 0 && (
+              <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-btn text-white text-[10px] font-bold inline-flex items-center justify-center ring-2 ring-white">
+                {itemCount > 99 ? '99+' : itemCount}
+              </span>
+            )}
           </Link>
         )}
 
