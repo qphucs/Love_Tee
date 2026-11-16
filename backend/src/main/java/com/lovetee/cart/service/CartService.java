@@ -231,6 +231,7 @@ public class CartService {
                 .productName(variant.getProduct() != null ? variant.getProduct().getProductName() : "")
                 .size(variant.getSize())
                 .color(variant.getColor())
+                .gender(variant.getGender())
                 .quantity(item.getQuantity())
                 .unitPrice(unitPrice)
                 .lineTotal(lineTotal)

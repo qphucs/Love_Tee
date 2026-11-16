@@ -16,6 +16,8 @@ public class CartItemResponse {
     private String productName;
     private String size;
     private String color;
+    /** male / female / unisex, as the variant (shown as Nam / Nữ on the cart and checkout lines). */
+    private String gender;
     private Integer quantity;
     private BigDecimal unitPrice;
     private BigDecimal lineTotal;
