@@ -332,7 +332,7 @@ const Cart = () => {
         </ol>
       </div>
 
-      <div className="grid items-start gap-6 px-4 pb-12 pt-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:px-10">
+      <div className="grid items-start gap-6 px-4 pb-12 pt-6 sm:px-6 lg:grid-cols-2 lg:px-10">
         <div className="flex flex-col gap-4">
           <div className="rounded-[14px] bg-ok-bg px-4 py-3 text-sm font-semibold text-ok">
             {isFreeShip ? (

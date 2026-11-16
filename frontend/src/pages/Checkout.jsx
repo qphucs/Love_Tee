@@ -258,7 +258,7 @@ const Checkout = () => {
       </div>
 
       <div className="flex flex-col lg:flex-row gap-8">
-        <div className="flex-1 space-y-6">
+        <div className="w-full lg:w-1/2 space-y-6">
           {/* Shipping Info */}
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
             <h2 className="text-lg font-bold text-gray-900 mb-6 flex items-center gap-2">
@@ -340,7 +340,7 @@ const Checkout = () => {
         </div>
 
         {/* Order Summary */}
-        <div className="w-full lg:w-[380px]">
+        <div className="w-full lg:w-1/2">
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sticky top-24">
             <h3 className="text-lg font-bold text-gray-900 mb-6">Đơn hàng của bạn</h3>
 
