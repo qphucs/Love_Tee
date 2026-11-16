@@ -258,12 +258,12 @@
   .ds-btn-k { @apply bg-ink text-white hover:bg-warm-800; }
   .ds-chip { @apply inline-flex items-center justify-center h-9 max-md:h-10 px-3.5 rounded-full bg-fill text-[13px] font-medium text-warm-700 whitespace-nowrap transition-colors hover:bg-warm-100; }
   .ds-chip-on { @apply bg-ink text-white hover:bg-ink; }
-  .ds-size { @apply inline-flex items-center justify-center h-9 max-md:h-10 min-w-11 px-2.5 rounded-xl bg-fill text-[13px] font-semibold text-warm-700 transition-colors hover:bg-warm-100; }
+  .ds-size { @apply inline-flex items-center justify-center h-9 max-md:h-10 min-w-11 px-2.5 rounded-[12px] bg-fill text-[13px] font-semibold text-warm-700 transition-colors hover:bg-warm-100; }
   .ds-size-on { @apply bg-ink text-white hover:bg-ink; }
   .ds-sub { @apply text-xs text-warm-500; }
   .ds-label { @apply text-xs font-bold uppercase tracking-[.06em] text-warm-500; }
   .ds-tag { @apply inline-block px-[9px] py-[3px] rounded-full bg-primary-50 text-primary-700 text-xs font-semibold; }
-  .ds-tag-dark { @apply inline-block px-[9px] py-[3px] rounded-lg bg-ink text-white text-[11px] font-bold; }
+  .ds-tag-dark { @apply inline-block px-[9px] py-[3px] rounded-[8px] bg-ink text-white text-[11px] font-bold; }
   .ds-tag-soft { @apply inline-block px-[9px] py-[3px] rounded-full bg-warm-100 text-warm-700 text-xs font-semibold; }
   .ds-input { @apply h-11 w-full rounded-[14px] bg-fill px-3.5 text-sm text-ink placeholder:text-warm-500 focus:outline-none focus:ring-2 focus:ring-primary-200; }
   .ds-swatch { @apply inline-block w-3.5 h-3.5 rounded-[5px] shadow-[inset_0_0_0_1px_rgba(17,17,17,.18)]; }
