@@ -96,5 +96,5 @@ Bản thiết kế **không có footer**. Giữ nguyên footer hiện tại, kh�
 
 - Tràn ngang: 0px ở cả 4 màn, 1440px và 390px.
 - Tab: tới được mọi nút / link / ô nhập ở header và nội dung (trang chủ 36/36, bộ sưu tập 60/60, chi tiết 19/19).
-- Tương phản chữ phụ `#6f6d6a`: trên `#f7f7f6` 4.81:1, trên trắng 5.16:1, trên `#f3f2f1` 4.61:1 — đạt. **Không đạt:** trên `#efeeed` chỉ 4.45:1 (số bước 2, 3 chưa tới ở giỏ hàng, đúng như thiết kế) — chưa đổi màu, cần quyết định.
+- Tương phản chữ phụ `#6f6d6a`: trên `#f7f7f6` 4.81:1, trên trắng 5.16:1, trên `#f3f2f1` 4.61:1 — đạt. Trên `#efeeed` chỉ 4.45:1, nên số bước 2, 3 ở giỏ hàng đổi sang `warm-600` (`#4f4d4b`, khoảng 7.3:1) — lệch có chủ đích so với thiết kế.
 - Chip và nút dưới 768px cao ≥ 40px (chip, size, bộ đếm số lượng, nút xóa).

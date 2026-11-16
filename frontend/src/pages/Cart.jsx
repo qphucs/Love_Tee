@@ -325,7 +325,7 @@ const Cart = () => {
           {steps.map(([number, label], index) => (
             <li key={number} className="flex items-center gap-2 sm:gap-3" aria-current={index === 0 ? 'step' : undefined}>
               {index > 0 && <span className="h-0.5 w-4 bg-warm-200 sm:w-20" aria-hidden="true" />}
-              <span className={`inline-flex h-[30px] w-[30px] items-center justify-center rounded-[10px] text-[13px] font-bold ${index === 0 ? 'bg-btn text-white' : 'bg-warm-100 text-warm-500'}`}>{number}</span>
+              <span className={`inline-flex h-[30px] w-[30px] items-center justify-center rounded-[10px] text-[13px] font-bold ${index === 0 ? 'bg-btn text-white' : 'bg-warm-100 text-warm-600'}`}>{number}</span>
               <span className={`whitespace-nowrap ${index === 0 ? 'text-[13px] font-bold text-btn' : 'ds-sub'}`}>{label}</span>
             </li>
           ))}
