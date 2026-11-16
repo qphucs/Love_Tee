@@ -256,9 +256,9 @@
   .ds-btn-p { @apply bg-btn text-white shadow-btn hover:bg-btn-hover; }
   .ds-btn-s { @apply bg-warm-100 text-ink hover:bg-warm-200; }
   .ds-btn-k { @apply bg-ink text-white hover:bg-warm-800; }
-  .ds-chip { @apply inline-flex items-center justify-center h-9 px-3.5 rounded-full bg-fill text-[13px] font-medium text-warm-700 whitespace-nowrap transition-colors hover:bg-warm-100; }
+  .ds-chip { @apply inline-flex items-center justify-center h-9 max-md:h-10 px-3.5 rounded-full bg-fill text-[13px] font-medium text-warm-700 whitespace-nowrap transition-colors hover:bg-warm-100; }
   .ds-chip-on { @apply bg-ink text-white hover:bg-ink; }
-  .ds-size { @apply inline-flex items-center justify-center h-9 min-w-11 px-2.5 rounded-xl bg-fill text-[13px] font-semibold text-warm-700 transition-colors hover:bg-warm-100; }
+  .ds-size { @apply inline-flex items-center justify-center h-9 max-md:h-10 min-w-11 px-2.5 rounded-xl bg-fill text-[13px] font-semibold text-warm-700 transition-colors hover:bg-warm-100; }
   .ds-size-on { @apply bg-ink text-white hover:bg-ink; }
   .ds-sub { @apply text-xs text-warm-500; }
   .ds-label { @apply text-xs font-bold uppercase tracking-[.06em] text-warm-500; }

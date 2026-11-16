@@ -1,12 +1,17 @@
 import { Link } from 'react-router-dom';
 import { assetUrl } from '../../services/apiClient';
-import { ImageOff, Paintbrush } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { ImageOff } from 'lucide-react';
 import formatCurrency from '../../utils/formatCurrency';
 import colorSwatch from '../../utils/colorSwatch';
 import useColorCatalog from '../../hooks/useColorCatalog';
 
-/** Card for one item of GET /products (ProductSummaryResponse). Safe with missing fields. */
+/** "S, M, L, XL" → "S–XL"; one size stays as it is. */
+const sizeRange = (sizes) => (sizes.length > 1 ? `${sizes[0]}–${sizes[sizes.length - 1]}` : sizes[0] || '');
+
+/**
+ * Card for one item of GET /products (ProductSummaryResponse), as in Shop-Home / Shop-Products: picture 4:3, category
+ * and "Custom được", name, price, colour swatches and sizes. Safe with missing fields.
+ */
 const ProductCard = ({ product }) => {
   useColorCatalog(); // swatches use the colour codes of "Size & màu sắc"
   if (!product) return null;
@@ -18,72 +23,45 @@ const ProductCard = ({ product }) => {
   const detailPath = `/products/${product.productId}`;
 
   return (
-    <motion.div whileHover={{ y: -5 }} className="card group">
-      <div className="relative aspect-[4/5] overflow-hidden bg-gray-100">
-        <Link to={detailPath} className="block w-full h-full">
-          {product.thumbnailUrl ? (
-            <img
-              src={assetUrl(product.thumbnailUrl)}
-              alt={product.productName}
-              loading="lazy"
-              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-            />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center text-gray-300">
-              <ImageOff className="w-10 h-10" />
-            </div>
-          )}
-        </Link>
-
-        {product.allowCustomization && (
-          <span className="absolute top-3 left-3 bg-white/90 backdrop-blur text-primary-600 text-xs font-bold px-3 py-1.5 rounded-full shadow-sm">
-            Custom được
+    <article className="round-ui group relative flex h-full flex-col overflow-hidden rounded-[18px] bg-white shadow-card">
+      <Link to={detailPath} className="relative block aspect-[4/3] bg-warm-100" tabIndex={-1} aria-hidden="true">
+        {product.thumbnailUrl ? (
+          <img
+            src={assetUrl(product.thumbnailUrl)}
+            alt=""
+            loading="lazy"
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <span className="flex h-full w-full items-center justify-center text-warm-300">
+            <ImageOff className="h-10 w-10" />
           </span>
         )}
-        {outOfStock && (
-          <span className="absolute top-3 right-3 bg-gray-900/80 text-white text-xs font-semibold px-3 py-1.5 rounded-full">
-            Hết hàng
-          </span>
-        )}
-      </div>
+        {outOfStock && <span className="ds-tag-dark absolute right-3 top-3">Hết hàng</span>}
+      </Link>
 
-      <div className="p-4">
-        {product.categoryName && <p className="text-xs text-gray-400 mb-1">{product.categoryName}</p>}
-        <Link to={detailPath}>
-          <h3 className="font-medium text-gray-900 mb-2 group-hover:text-primary-600 transition-colors line-clamp-1">
-            {product.productName}
-          </h3>
-        </Link>
-
-        <div className="flex items-center gap-2 mb-3">
-          <span className="font-bold text-primary-600">
+      <div className="flex flex-1 flex-col gap-1.5 px-4 pb-4 pt-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="ds-sub truncate">{product.categoryName || ''}</span>
+          {product.allowCustomization && <span className="ds-tag-dark shrink-0">Custom được</span>}
+        </div>
+        <h3 className="text-[15px] font-semibold leading-snug text-ink line-clamp-1">
+          <Link to={detailPath} className="hover:text-btn transition-colors">{product.productName}</Link>
+        </h3>
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <span className="text-base font-extrabold text-price tabular-nums">
             {formatCurrency(product.minPrice ?? product.priceBase)}
-            {hasPriceRange && ` - ${formatCurrency(product.maxPrice)}`}
+            {hasPriceRange && ` – ${formatCurrency(product.maxPrice)}`}
+          </span>
+          <span className="ds-sub flex shrink-0 items-center gap-1">
+            {colors.slice(0, 4).map((color) => (
+              <span key={color} title={color} className="ds-swatch" style={{ backgroundColor: colorSwatch(color) }} />
+            ))}
+            {sizes.length > 0 && <span className="ml-0.5">{sizeRange(sizes)}</span>}
           </span>
         </div>
-
-        <div className="flex items-center gap-1 min-h-4">
-          {colors.slice(0, 5).map((color) => (
-            <span
-              key={color}
-              title={color}
-              className="w-4 h-4 rounded-full border border-gray-200"
-              style={{ backgroundColor: colorSwatch(color) }}
-            />
-          ))}
-          {sizes.length > 0 && <span className="text-xs text-gray-400 ml-1">{sizes.join(', ')}</span>}
-        </div>
-
-        {product.allowCustomization && (
-          <Link
-            to={`/custom/${product.productId}`}
-            className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-primary-600 hover:text-primary-700"
-          >
-            <Paintbrush className="w-4 h-4" /> Custom mẫu này
-          </Link>
-        )}
       </div>
-    </motion.div>
+    </article>
   );
 };
 
