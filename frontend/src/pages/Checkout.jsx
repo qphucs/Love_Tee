@@ -14,6 +14,10 @@ import { CHECK_FIELDS_MESSAGE } from '../services/apiClient';
 import AddressPicker from '../components/account/AddressPicker';
 import WalletPaymentBox from '../components/account/WalletPaymentBox';
 import useConfirm from '../hooks/useConfirm';
+import voucherApi from '../services/voucherApi';
+import VoucherCodeBox from '../components/shared/VoucherCodeBox';
+import VoucherPickerModal from '../components/shared/VoucherPickerModal';
+import { genderTag } from '../utils/genderLabels';
 
 
 const Checkout = () => {
@@ -21,8 +25,12 @@ const Checkout = () => {
   const { refreshCart, isSelected } = useCart();
   const toast = useToast();
   const confirm = useConfirm();
-  // Vouchers the customer applied on the cart page.
-  const [voucherCodes] = useState(() => location.state?.voucherCodes || []);
+  // Vouchers the customer applied on the cart page (first pricing); the codes applied here are kept in codesRef.
+  const [initialCodes] = useState(() => location.state?.voucherCodes || []);
+  const codesRef = useRef(initialCodes);
+  const [voucherMessage, setVoucherMessage] = useState('');
+  const [applying, setApplying] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   // "Mua ngay" sends the one line it just added; otherwise the lines ticked in the cart are ordered.
   const [forcedIds] = useState(() => location.state?.cartItemIds || null);
 
@@ -59,7 +67,7 @@ const Checkout = () => {
     setShippingInfo({ zone: preview?.shippingZone, weightGrams: preview?.shippingWeightGrams, free: preview?.freeShipping });
     setGrandTotal(Number(preview?.grandTotal) || 0);
     setAppliedVouchers(preview?.appliedVouchers || []);
-    setRejectedVouchers(preview?.rejectedVouchers || []);
+    codesRef.current = (preview?.appliedVouchers || []).map((voucher) => voucher.code);
   }, []);
 
   const loadCheckoutData = useCallback(async () => {
@@ -73,13 +81,15 @@ const Checkout = () => {
       setCartItems(items);
       if (items.length === 0) return;
 
-      applyPreview(await cartApi.previewCheckout({ addressId: addressIdRef.current, voucherCodes, cartItemIds: items.map((item) => item.cartItemId) }));
+      const preview = await cartApi.previewCheckout({ addressId: addressIdRef.current, voucherCodes: initialCodes, cartItemIds: items.map((item) => item.cartItemId) });
+      applyPreview(preview);
+      setRejectedVouchers(preview?.rejectedVouchers || []);
     } catch (err) {
       setLoadError(err.message);
     } finally {
       setLoading(false);
     }
-  }, [voucherCodes, forcedIds, isSelected, applyPreview]);
+  }, [initialCodes, forcedIds, isSelected, applyPreview]);
 
   useEffect(() => {
     loadCheckoutData();
@@ -92,10 +102,83 @@ const Checkout = () => {
     if (addressIdRef.current === addressId) return;
     addressIdRef.current = addressId;
     if (!cartItems.length) return;
-    cartApi.previewCheckout({ addressId, voucherCodes, cartItemIds: cartItems.map((item) => item.cartItemId) })
+    cartApi.previewCheckout({ addressId, voucherCodes: codesRef.current, cartItemIds: cartItems.map((item) => item.cartItemId) })
       .then(applyPreview)
       .catch((err) => toast.error(err.message));
-  }, [addressId, cartItems, voucherCodes, applyPreview, toast]);
+  }, [addressId, cartItems, applyPreview, toast]);
+
+  /** Prices the order again with these codes (same preview as the cart page); returns the preview. */
+  const previewWith = async (codes) => {
+    const preview = await cartApi.previewCheckout({
+      addressId: addressIdRef.current, voucherCodes: codes, cartItemIds: cartItems.map((item) => item.cartItemId),
+    });
+    applyPreview(preview);
+    return preview;
+  };
+
+  /** A typed code: checked first (exact reason from the backend), then the order is priced with every applied code. */
+  const applyVoucher = async (code) => {
+    if (appliedVouchers.some((voucher) => voucher.code === code)) {
+      setVoucherMessage('Mã này đã được áp dụng');
+      return false;
+    }
+    setApplying(true);
+    setVoucherMessage('');
+    try {
+      const check = await voucherApi.validate(code, subtotal, shipping);
+      if (!check.valid) {
+        setVoucherMessage(check.message);
+        return false;
+      }
+      const preview = await previewWith([...codesRef.current, code]);
+      const rejected = preview?.rejectedVouchers?.find((voucher) => voucher.code === code);
+      if (rejected) {
+        setVoucherMessage(rejected.message);
+        return false;
+      }
+      return true;
+    } catch (err) {
+      setVoucherMessage(err.message);
+      return false;
+    } finally {
+      setApplying(false);
+    }
+  };
+
+  /** Vouchers chosen in the picker replace the applied one of the same kind (as on the cart page). */
+  const applyPicked = async (picked) => {
+    const kindOf = (type) => (type === 'percent' || type === 'fixed' ? 'goods' : type);
+    const kinds = new Set(picked.map((voucher) => kindOf(voucher.discountType)));
+    const codes = [
+      ...appliedVouchers.filter((voucher) => !kinds.has(kindOf(voucher.discountType))).map((voucher) => voucher.code),
+      ...picked.map((voucher) => voucher.code),
+    ];
+    setApplying(true);
+    setVoucherMessage('');
+    try {
+      const preview = await previewWith(codes);
+      const rejected = preview?.rejectedVouchers?.find((item) => picked.some((voucher) => voucher.code === item.code));
+      if (rejected) setVoucherMessage(`${rejected.code}: ${rejected.message}`);
+      setPickerOpen(false);
+    } catch (err) {
+      setVoucherMessage(err.message);
+    } finally {
+      setApplying(false);
+    }
+  };
+
+  const removeVoucher = async (code) => {
+    setVoucherMessage('');
+    setRejectedVouchers([]);
+    setApplying(true);
+    try {
+      await previewWith(codesRef.current.filter((item) => item !== code));
+    } catch (err) {
+      setVoucherMessage(err.message);
+    } finally {
+      setApplying(false);
+    }
+  };
 
   const handlePlaceOrder = async () => {
     if (!deliveryAddress) {
@@ -358,7 +441,7 @@ const Checkout = () => {
                       <div className="flex-1 text-sm">
                         <p className="font-medium text-gray-900 line-clamp-1">{item.productName}</p>
                         <p className="text-xs text-gray-400">
-                          {item.color} | {item.size}
+                          {[item.color, item.size, genderTag(item.gender)].filter(Boolean).join(' · ')}
                         </p>
                         <p className="font-semibold text-gray-900 mt-1">
                           {formatCurrency(item.lineTotal)}
@@ -380,15 +463,22 @@ const Checkout = () => {
               </div>
             )}
 
+            <div className="mb-6">
+              <VoucherCodeBox applied={appliedVouchers} onApply={applyVoucher} onRemove={removeVoucher}
+                onOpenPicker={() => setPickerOpen(true)} busy={applying} message={voucherMessage} />
+            </div>
+
             <div className="space-y-3 mb-6 pb-6 border-y border-gray-100 pt-6 text-sm">
               <div className="flex justify-between">
                 <span className="text-gray-500">Tạm tính</span>
                 <span className="font-medium text-gray-900">{formatCurrency(subtotal)}</span>
               </div>
-              <div className="flex justify-between text-green-600">
-                <span>Giảm giá{appliedVouchers.length > 0 ? ` (${appliedVouchers.map((v) => v.code).join(', ')})` : ''}</span>
-                <span>-{formatCurrency(discount)}</span>
-              </div>
+              {discount > 0 && (
+                <div className="flex justify-between text-green-600">
+                  <span>Giảm giá{appliedVouchers.length > 0 ? ` (${appliedVouchers.map((v) => v.code).join(', ')})` : ''}</span>
+                  <span>-{formatCurrency(discount)}</span>
+                </div>
+              )}
               <div>
                 <div className="flex justify-between">
                   <span className="text-gray-500">Phí vận chuyển</span>
@@ -447,6 +537,16 @@ const Checkout = () => {
           </div>
         </div>
       </div>
+
+      <VoucherPickerModal
+        open={pickerOpen}
+        reloadKey={`${subtotal}-${shipping}`}
+        cartItemIds={cartItems.map((item) => item.cartItemId)}
+        appliedCodes={appliedVouchers.map((voucher) => voucher.code)}
+        busy={applying}
+        onPick={applyPicked}
+        onClose={() => setPickerOpen(false)}
+      />
     </div>
   );
 };

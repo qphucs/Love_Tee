@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { ShoppingBag, AlertCircle, X } from 'lucide-react';
+import { ShoppingBag, AlertCircle } from 'lucide-react';
 import { QuantityStepper } from '../components/ui/NumberInput';
 import Checkbox from '../components/ui/Checkbox';
 import useConfirm from '../hooks/useConfirm';
@@ -9,6 +9,8 @@ import { cartApi } from '../services/cartApi';
 import ProductThumb from '../components/pos/ProductThumb';
 import voucherApi from '../services/voucherApi';
 import VoucherPickerModal from '../components/shared/VoucherPickerModal';
+import VoucherCodeBox from '../components/shared/VoucherCodeBox';
+import { genderTag } from '../utils/genderLabels';
 import { formatCurrency } from '../utils/formatCurrency';
 import Loading from '../components/shared/Loading';
 import EmptyState from '../components/shared/EmptyState';
@@ -42,7 +44,6 @@ const Cart = () => {
   const [priceVersion, setPriceVersion] = useState(0); // bumped when a line changed without changing the ticks
 
   // Voucher and summary states
-  const [voucherInput, setVoucherInput] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
   const [applying, setApplying] = useState(false);
   const [appliedVouchers, setAppliedVouchers] = useState([]);
@@ -136,7 +137,6 @@ const Cart = () => {
 
         if (best && best.code) {
           autoVoucherCheckedRef.current = true;
-          setVoucherInput(best.code);
           const preview = await refreshPreview([best.code], selectedIds);
           const rejected = preview?.rejectedVouchers?.find((item) => item.code === best.code);
           if (!rejected && isSubscribed) {
@@ -208,10 +208,10 @@ const Cart = () => {
   /** Checks the code first (exact reason from the backend), then re-prices with every applied code. */
   const applyVoucher = async (rawCode) => {
     const code = rawCode.trim().toUpperCase();
-    if (!code) return;
+    if (!code) return false;
     if (appliedVouchers.some((voucher) => voucher.code === code)) {
       setVoucherMessage('Mã này đã được áp dụng');
-      return;
+      return false;
     }
     setApplying(true);
     setVoucherMessage('');
@@ -219,18 +219,19 @@ const Cart = () => {
       const check = await voucherApi.validate(code, subtotal, shipping);
       if (!check.valid) {
         setVoucherMessage(check.message);
-        return;
+        return false;
       }
       const preview = await refreshPreview([...appliedVouchers.map((voucher) => voucher.code), code], selectedIds);
       const rejected = preview?.rejectedVouchers?.find((voucher) => voucher.code === code);
       if (rejected) {
         setVoucherMessage(rejected.message);
-      } else {
-        setVoucherInput('');
-        setPickerOpen(false);
+        return false;
       }
+      setPickerOpen(false);
+      return true;
     } catch (err) {
       setVoucherMessage(err.message);
+      return false;
     } finally {
       setApplying(false);
     }
@@ -261,11 +262,6 @@ const Cart = () => {
     } finally {
       setApplying(false);
     }
-  };
-
-  const handleApplyVoucher = (e) => {
-    e.preventDefault();
-    applyVoucher(voucherInput);
   };
 
   const removeVoucher = async (code) => {
@@ -368,7 +364,7 @@ const Cart = () => {
                   <ProductThumb url={item.imageUrl} name={item.productName} className="h-full w-full" />
                 </button>
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
-                  <div className="text-[15px] font-semibold leading-snug">
+                  <div className="min-w-0 break-words text-[15px] font-semibold leading-snug">
                     <button type="button" onClick={() => setEditing(item)} disabled={!item.productId}
                       className="text-left enabled:hover:text-btn">
                       {item.productName || 'Sản phẩm áo thun LoveTee'}
@@ -380,6 +376,7 @@ const Cart = () => {
                   <div className="flex flex-wrap gap-2">
                     {item.color && <span className="ds-tag-soft">Màu: {item.color}</span>}
                     {item.size && <span className="ds-tag-soft">Size: {item.size}</span>}
+                    {genderTag(item.gender) && <span className="ds-tag-soft">{genderTag(item.gender)}</span>}
                   </div>
                   <span className="ds-sub">{formatCurrency(item.unitPrice)} / cái</span>
                 </div>
@@ -404,29 +401,9 @@ const Cart = () => {
           <h2 className="text-lg font-extrabold">Tóm tắt đơn hàng</h2>
           <p className="ds-sub -mt-2">Đã chọn {selectedItems.length} sản phẩm</p>
 
-          {appliedVouchers.map((voucher) => (
-            <div key={voucher.code} className="flex items-center gap-2 rounded-[14px] bg-warm-50 py-1.5 pl-3.5 pr-1.5">
-              <span className="flex-1 font-mono text-sm font-bold">{voucher.code}</span>
-              <span className="text-xs font-bold text-ok">Đã áp dụng</span>
-              <button type="button" onClick={() => removeVoucher(voucher.code)} aria-label={`Gỡ voucher ${voucher.code}`}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-[10px] text-warm-500 hover:bg-white hover:text-btn">
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-          ))}
-
-          <form onSubmit={handleApplyVoucher} className="flex flex-col gap-2">
-            <div className="flex gap-2">
-              <input type="text" placeholder="Nhập mã voucher" value={voucherInput} aria-label="Mã voucher"
-                onChange={(e) => setVoucherInput(e.target.value)} className="ds-input font-mono uppercase" />
-              <button type="submit" disabled={applying} className="ds-btn ds-btn-k shrink-0">{applying ? '...' : 'Áp dụng'}</button>
-            </div>
-            <button type="button" onClick={() => setPickerOpen(true)} disabled={selectedItems.length === 0}
-              className="self-start text-xs font-semibold text-btn hover:underline disabled:opacity-40 disabled:no-underline max-md:h-10">
-              Chọn voucher
-            </button>
-            {voucherMessage && <p className="text-xs text-btn">{voucherMessage}</p>}
-          </form>
+          <VoucherCodeBox applied={appliedVouchers} onApply={applyVoucher} onRemove={removeVoucher}
+            onOpenPicker={() => setPickerOpen(true)} pickerDisabled={selectedItems.length === 0}
+            busy={applying} message={voucherMessage} />
 
           <div className="flex justify-between gap-3 text-sm"><span className="text-warm-500">Tạm tính</span><span>{formatCurrency(subtotal)}</span></div>
           <div className="flex justify-between gap-3 text-sm"><span className="text-warm-500">Giảm giá</span><span className="text-ok">−{formatCurrency(discount)}</span></div>
