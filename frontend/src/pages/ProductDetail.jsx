@@ -14,9 +14,11 @@ import formatCurrency from '../utils/formatCurrency';
 import colorSwatch from '../utils/colorSwatch';
 import useColorCatalog from '../hooks/useColorCatalog';
 import pendingCartAction from '../utils/pendingCartAction';
+import { GENDER_LABELS } from '../utils/genderLabels';
 import { loginPathFor } from '../routes/routePaths';
 
-const GENDER_LABELS = { male: 'Nam', female: 'Nữ', unisex: 'Unisex' };
+// Titles of the size groups when a product has several genders
+const GROUP_TITLES = { male: 'Áo nam', female: 'Áo nữ', unisex: 'Unisex' };
 
 const ProductDetail = () => {
   useColorCatalog(); // swatches use the colour codes of "Size & màu sắc"
@@ -172,7 +174,8 @@ const ProductDetail = () => {
   const genderRows = ['male', 'female', 'unisex', '']
     .map((gender) => ({ gender, items: variantsOfColor.filter((variant) => (variant.gender || '') === gender) }))
     .filter((row) => row.items.length > 0);
-  const showGenderTitles = genderRows.some((row) => row.gender === 'male' || row.gender === 'female');
+  // one gender only (or unisex): one group, no title
+  const showGenderTitles = genderRows.length > 1;
   const maxQuantity = Math.max(stock, 1);
   const stockText = !selectedVariant ? 'Sản phẩm chưa có phân loại để bán' : stock > 0 ? `Còn ${stock} sản phẩm` : 'Hết hàng';
 
@@ -252,8 +255,8 @@ const ProductDetail = () => {
                 <div className="flex flex-col gap-2">
                   {genderRows.map((row, index) => (
                     <div key={row.gender || 'any'} className="flex flex-col gap-2">
-                      {showGenderTitles && row.gender !== 'unisex' && row.gender !== '' && (
-                        <p className={`text-xs font-semibold text-warm-700 ${index ? 'mt-1' : ''}`}>{GENDER_LABELS[row.gender]}</p>
+                      {showGenderTitles && (
+                        <p className={`text-[13px] font-semibold text-warm-700 ${index ? 'mt-2' : ''}`}>{GROUP_TITLES[row.gender] || 'Khác'}</p>
                       )}
                       <div className="flex flex-wrap gap-2">
                         {row.items.map((variant) => {
