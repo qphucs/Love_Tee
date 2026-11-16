@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Filter, LayoutGrid, List, X, PackageSearch, SlidersHorizontal } from 'lucide-react';
+import { X, PackageSearch, SlidersHorizontal } from 'lucide-react';
 import ProductCard from '../components/ui/ProductCard';
 import ProductFilterSidebar from '../components/products/ProductFilterSidebar';
 import Loading from '../components/shared/Loading';
 import ErrorState from '../components/shared/ErrorState';
 import EmptyState from '../components/shared/EmptyState';
-import Pagination from '../components/shared/Pagination';
 import { getCategories, getProducts, getProductColors, PRODUCT_SORTS } from '../services/productApi';
-import PageContainer from '../components/layout/PageContainer';
 import {
   formatPriceRangeLabel,
   countActiveFilters,
@@ -40,7 +38,6 @@ const FILTER_KEYS = [
 
 const ProductList = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [view, setView] = useState('grid');
   const [categories, setCategories] = useState([]);
   const [colors, setColors] = useState([]);
   const [result, setResult] = useState(null);
@@ -147,202 +144,111 @@ const ProductList = () => {
   const items = result?.items || [];
   const totalPages = result?.totalPages || 0;
 
+  const goToPage = (index) => updateFilters({ page: index || '' }, { resetPage: false });
+  const firstShown = result?.totalItems ? page * perPage + 1 : 0;
+  const lastShown = result ? Math.min((page + 1) * perPage, result.totalItems) : 0;
+  // page chips: all of them up to 7, otherwise the first, the last and the neighbours of the current one
+  const pageChips = totalPages <= 7
+    ? Array.from({ length: totalPages }, (_, index) => index)
+    : [...new Set([0, page - 1, page, page + 1, totalPages - 1])].filter((index) => index >= 0 && index < totalPages).sort((a, b) => a - b);
+
+  const sidebarProps = {
+    filters, categories, colors, priceInput, setPriceInput, priceError, setPriceError,
+    onUpdateFilter: updateFilters, onClearFilters: clearFilters, activeCount,
+  };
+
   return (
-    <PageContainer className="py-8">
-      {/* Breadcrumb Navigation */}
-      <nav className="text-sm text-gray-500 mb-6 flex items-center gap-2">
-        <span>Trang chủ</span>
-        <span className="text-gray-300">/</span>
-        <span className="text-gray-900 font-medium">Bộ sưu tập áo đôi</span>
-      </nav>
+    <div className="round-ui grid w-full items-start gap-6 px-4 pb-10 pt-6 sm:px-6 lg:grid-cols-[260px_minmax(0,1fr)] lg:px-10">
+      <aside className="hidden lg:block sticky top-24">
+        <ProductFilterSidebar {...sidebarProps} onApplyPrice={applyPrice} />
+      </aside>
 
-      <div className="flex flex-col lg:flex-row gap-8 items-start">
-        {/* Desktop Filtering Sidebar */}
-        <aside className="hidden lg:block w-72 flex-shrink-0 sticky top-24">
-          <ProductFilterSidebar
-            filters={filters}
-            categories={categories}
-            colors={colors}
-            priceInput={priceInput}
-            setPriceInput={setPriceInput}
-            priceError={priceError}
-            setPriceError={setPriceError}
-            onApplyPrice={applyPrice}
-            onUpdateFilter={updateFilters}
-            onClearFilters={clearFilters}
-            activeCount={activeCount}
-          />
-        </aside>
+      {mobileFilterOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div className="fixed inset-0 bg-black/40" onClick={() => setMobileFilterOpen(false)} />
+          <div className="relative ml-auto h-full w-full max-w-xs overflow-y-auto bg-warm-50 p-3 sm:max-w-sm">
+            <ProductFilterSidebar {...sidebarProps}
+              onApplyPrice={(event) => { applyPrice(event); setMobileFilterOpen(false); }}
+              onCloseMobile={() => setMobileFilterOpen(false)} />
+          </div>
+        </div>
+      )}
 
-        {/* Mobile Filter Drawer Overlay */}
-        {mobileFilterOpen && (
-          <div className="fixed inset-0 z-50 lg:hidden flex">
-            <div
-              className="fixed inset-0 bg-black/40 backdrop-blur-xs transition-opacity"
-              onClick={() => setMobileFilterOpen(false)}
-            />
-            <div className="relative ml-auto w-full max-w-xs sm:max-w-sm bg-white h-full overflow-y-auto p-4 shadow-2xl flex flex-col">
-              <ProductFilterSidebar
-                filters={filters}
-                categories={categories}
-                colors={colors}
-                priceInput={priceInput}
-                setPriceInput={setPriceInput}
-                priceError={priceError}
-                setPriceError={setPriceError}
-                onApplyPrice={(e) => {
-                  applyPrice(e);
-                  setMobileFilterOpen(false);
-                }}
-                onUpdateFilter={updateFilters}
-                onClearFilters={clearFilters}
-                activeCount={activeCount}
-                onCloseMobile={() => setMobileFilterOpen(false)}
-              />
-            </div>
+      <main className="flex min-w-0 flex-col gap-4">
+        <div className="ds-card flex flex-col gap-3 px-[22px] py-[18px] sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-extrabold tracking-[-0.02em]">Bộ sưu tập áo đôi tình yêu</h1>
+            {result && <p className="ds-sub mt-1">Hiển thị {result.totalItems} sản phẩm phù hợp</p>}
+          </div>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => setMobileFilterOpen(true)} className="ds-chip h-10 gap-1.5 px-4 lg:hidden">
+              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" /> Bộ lọc{activeCount > 0 && ` (${activeCount})`}
+            </button>
+            <select
+              value={PRODUCT_SORTS.includes(filters.sort) ? filters.sort : DEFAULT_SORT}
+              onChange={(event) => updateFilters({ sort: event.target.value === DEFAULT_SORT ? '' : event.target.value })}
+              className="ds-chip h-10 cursor-pointer appearance-none px-4 focus:outline-none focus:ring-2 focus:ring-primary-200"
+              aria-label="Sắp xếp"
+            >
+              {SORT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>Sắp xếp: {option.label} ▾</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {activeChips.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            {activeChips.map((chip) => (
+              <button key={chip.key} type="button" onClick={() => removeChip(chip.key)} title="Nhấn để gỡ điều kiện này"
+                className="ds-chip h-[34px] gap-1.5">
+                {chip.label} <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            ))}
+            <button type="button" onClick={clearFilters} className="h-[34px] px-2 text-[13px] font-semibold text-btn">Xóa tất cả</button>
           </div>
         )}
 
-        {/* Product Catalogue Main Area */}
-        <div className="flex-1 min-w-0 w-full">
-          {/* Header Controls: Title, Mobile Filter Toggle, Sort & Grid/List view */}
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4 bg-white p-4 sm:p-5 rounded-2xl border border-gray-100 shadow-soft">
-            <div>
-              <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Bộ Sưu Tập Áo Đôi Tình Yêu</h1>
-              {result && (
-                <p className="text-xs sm:text-sm text-gray-500 mt-1">
-                  Hiển thị <span className="font-semibold text-gray-800">{result.totalItems}</span> sản phẩm phù hợp
-                </p>
-              )}
-            </div>
-
-            <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
-              {/* Mobile Filter Button */}
-              <button
-                type="button"
-                onClick={() => setMobileFilterOpen(true)}
-                className="lg:hidden inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-pinky-50 border border-pinky-200 text-xs font-semibold text-primary-700 hover:bg-pinky-100 transition-colors"
-              >
-                <SlidersHorizontal className="w-4 h-4" />
-                <span>Bộ lọc</span>
-                {activeCount > 0 && (
-                  <span className="w-4 h-4 rounded-full bg-primary-600 text-white text-[10px] flex items-center justify-center font-bold">
-                    {activeCount}
-                  </span>
-                )}
-              </button>
-
-              <div className="flex items-center gap-3">
-                <select
-                  value={PRODUCT_SORTS.includes(filters.sort) ? filters.sort : DEFAULT_SORT}
-                  onChange={(event) => updateFilters({ sort: event.target.value === DEFAULT_SORT ? '' : event.target.value })}
-                  className="bg-white px-3 sm:px-4 py-2 rounded-xl border border-gray-200 shadow-xs text-xs sm:text-sm text-gray-700 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                  aria-label="Sắp xếp"
-                >
-                  {SORT_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      Sắp xếp: {option.label}
-                    </option>
-                  ))}
-                </select>
-
-                <div className="bg-gray-50 rounded-xl border border-gray-200 p-1 hidden sm:flex">
-                  <button
-                    type="button"
-                    aria-label="Dạng lưới"
-                    className={`p-1.5 rounded-lg transition-colors ${
-                      view === 'grid' ? 'bg-white shadow-xs text-primary-600' : 'text-gray-400 hover:text-gray-600'
-                    }`}
-                    onClick={() => setView('grid')}
-                  >
-                    <LayoutGrid className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Dạng danh sách"
-                    className={`p-1.5 rounded-lg transition-colors ${
-                      view === 'list' ? 'bg-white shadow-xs text-primary-600' : 'text-gray-400 hover:text-gray-600'
-                    }`}
-                    onClick={() => setView('list')}
-                  >
-                    <List className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            </div>
+        {loading ? (
+          <Loading text="Đang tải danh sách sản phẩm..." />
+        ) : error ? (
+          <ErrorState title="Không tải được sản phẩm" message={error} onRetry={loadProducts} />
+        ) : items.length === 0 ? (
+          <EmptyState
+            icon={PackageSearch}
+            title="Không tìm thấy sản phẩm phù hợp"
+            description="Không có sản phẩm nào khớp với bộ lọc bạn đã chọn. Hãy thử nới lỏng khoảng giá hoặc chọn màu/kích cỡ khác nhé!"
+            actionText="Xóa tất cả bộ lọc"
+            onAction={clearFilters}
+          />
+        ) : (
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+            {items.map((product) => <ProductCard key={product.productId} product={product} />)}
           </div>
+        )}
 
-          {/* Active Filter Chips */}
-          {activeChips.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 mb-6 p-3 bg-pinky-50/50 rounded-xl border border-pinky-100">
-              <span className="text-xs font-semibold text-gray-600 flex items-center gap-1.5 mr-1">
-                <Filter className="w-3.5 h-3.5 text-primary-600" /> Đang lọc theo:
-              </span>
-              {activeChips.map((chip) => (
-                <button
-                  key={chip.key}
-                  type="button"
-                  onClick={() => removeChip(chip.key)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-pinky-200 text-xs font-medium text-primary-700 hover:bg-pinky-100 hover:border-pinky-300 shadow-2xs transition-all"
-                  title="Nhấn để gỡ điều kiện này"
-                >
-                  <span>{chip.label}</span>
-                  <X className="w-3 h-3 text-primary-500" />
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="text-xs text-primary-600 hover:text-primary-800 font-semibold underline ml-auto px-2"
-              >
-                Xóa tất cả
-              </button>
-            </div>
-          )}
-
-          {/* Product Cards Grid or State */}
-          {loading ? (
-            <Loading text="Đang tải danh sách sản phẩm..." />
-          ) : error ? (
-            <ErrorState title="Không tải được sản phẩm" message={error} onRetry={loadProducts} />
-          ) : items.length === 0 ? (
-            <EmptyState
-              icon={PackageSearch}
-              title="Không tìm thấy sản phẩm phù hợp"
-              description="Không có sản phẩm nào khớp với bộ lọc bạn đã chọn. Hãy thử nới lỏng khoảng giá hoặc chọn màu/kích cỡ khác nhé!"
-              actionText="Xóa tất cả bộ lọc"
-              onAction={clearFilters}
-            />
-          ) : (
-            <div
-              className={`grid gap-5 sm:gap-6 ${
-                view === 'grid'
-                  ? 'grid-cols-2 md:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-4'
-                  : 'grid-cols-1'
-              }`}
-            >
-              {items.map((product) => (
-                <ProductCard key={product.productId} product={product} />
-              ))}
-            </div>
-          )}
-
-          {/* Pagination */}
-          {!loading && !error && result && result.totalItems > 0 && (
-            <Pagination
-              page={page}
-              size={perPage}
-              totalItems={result.totalItems}
-              totalPages={totalPages}
-              sizes={PAGE_SIZES}
-              onPageChange={(index) => updateFilters({ page: index || '' }, { resetPage: false })}
-              onSizeChange={(value) => updateFilters({ perPage: value === PAGE_SIZES[0] ? '' : value })}
-              className="mt-8 bg-white rounded-2xl border border-gray-100 p-4"
-            />
-          )}
-        </div>
-      </div>
-    </PageContainer>
+        {!loading && !error && result && result.totalItems > 0 && (
+          <nav aria-label="Phân trang" className="ds-card flex flex-col gap-3 px-[18px] py-3.5 text-[13px] text-warm-500 sm:flex-row sm:items-center sm:justify-between">
+            <span>Hiển thị {firstShown}–{lastShown} trong {result.totalItems} sản phẩm</span>
+            {totalPages > 1 && (
+              <div className="flex flex-wrap gap-1.5">
+                {page > 0 && <button type="button" onClick={() => goToPage(page - 1)} className="ds-chip h-[34px]">Trước</button>}
+                {pageChips.map((index, position) => (
+                  <span key={index} className="flex items-center gap-1.5">
+                    {position > 0 && index - pageChips[position - 1] > 1 && <span aria-hidden="true">…</span>}
+                    <button type="button" onClick={() => goToPage(index)} aria-current={index === page ? 'page' : undefined}
+                      className={`ds-chip h-[34px] min-w-[34px] px-3 ${index === page ? 'ds-chip-on' : ''}`}>
+                      {index + 1}
+                    </button>
+                  </span>
+                ))}
+                {page < totalPages - 1 && <button type="button" onClick={() => goToPage(page + 1)} className="ds-chip h-[34px]">Sau</button>}
+              </div>
+            )}
+          </nav>
+        )}
+      </main>
+    </div>
   );
 };
 
