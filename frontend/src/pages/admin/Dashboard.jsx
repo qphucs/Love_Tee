@@ -14,7 +14,26 @@ const RANGES = [
   { key: '7d', label: '7 ngày qua', previous: 'so với 7 ngày trước' },
   { key: '30d', label: '30 ngày qua', previous: 'so với 30 ngày trước' },
   { key: '12m', label: '12 tháng qua', previous: 'so với 12 tháng trước' },
+  { key: 'custom', label: 'Chọn ngày', previous: 'so với kỳ liền trước' },
 ];
+const MAX_CUSTOM_DAYS = 366; // same limit as the backend
+
+/** yyyy-MM-dd of a date, in the browser's local time (what a date input holds). */
+const isoDay = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+const daysAgo = (count) => {
+  const date = new Date();
+  date.setDate(date.getDate() - count);
+  return isoDay(date);
+};
+
+/** Why the two chosen days cannot be shown (null when they can). */
+const customRangeError = (from, to, today) => {
+  if (!from || !to) return 'Vui lòng chọn ngày bắt đầu và ngày kết thúc';
+  if (from > to) return 'Ngày bắt đầu phải trước hoặc bằng ngày kết thúc';
+  if (to > today) return 'Ngày kết thúc không được sau hôm nay';
+  const days = (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1;
+  return days > MAX_CUSTOM_DAYS ? `Chỉ xem được tối đa ${MAX_CUSTOM_DAYS} ngày một lần` : null;
+};
 const CHANNELS = [
   { key: 'all', label: 'Tất cả kênh' },
   { key: 'online', label: 'Bán hàng online' },
@@ -244,12 +263,16 @@ const Dashboard = () => {
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
+  const today = isoDay(new Date());
+  const [from, setFrom] = useState(() => daysAgo(6));
+  const [to, setTo] = useState(() => isoDay(new Date()));
+  const customError = range === 'custom' ? customRangeError(from, to, today) : null;
   const toast = useToast();
 
   const exportExcel = async () => {
     setExporting(true);
     try {
-      await adminDashboardApi.exportExcel(range, channel);
+      await adminDashboardApi.exportExcel(range, channel, { from, to });
       toast.success('Đã xuất báo cáo doanh thu ra Excel');
     } catch {
       // apiClient already showed the error
@@ -261,17 +284,19 @@ const Dashboard = () => {
   const load = useCallback((signal) => {
     setLoading(true);
     setError(null);
-    adminDashboardApi.getOverview(range, channel, { signal, silent: true })
+    adminDashboardApi.getOverview(range, channel, { signal, silent: true }, { from, to })
       .then(setData)
       .catch((err) => { if (!err?.aborted) setError(err); })
       .finally(() => { if (!signal?.aborted) setLoading(false); });
-  }, [range, channel]);
+  }, [range, channel, from, to]);
 
+  // Custom days that cannot be shown wait for a valid choice (the figures on screen stay)
   useEffect(() => {
+    if (customError) return undefined;
     const controller = new AbortController();
     load(controller.signal);
     return () => controller.abort();
-  }, [load]);
+  }, [load, customError]);
 
   if (error && !data) return <ErrorState title="Không tải được số liệu tổng quan" message={error.message} onRetry={() => load()} />;
   if (!data) return <Loading text="Đang tải số liệu..." />;
@@ -290,11 +315,22 @@ const Dashboard = () => {
         <div>
           <h2 className="text-xl font-bold text-gray-900">Tổng quan cửa hàng</h2>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center justify-end gap-2.5">
           <select value={range} onChange={(event) => setRange(event.target.value)} aria-label="Khoảng thời gian"
             className="bg-white border border-gray-200 rounded-xl px-3 py-2 text-sm">
             {RANGES.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
           </select>
+          {range === 'custom' && (
+            <div className="flex items-center gap-2 text-sm text-gray-500">
+              <input type="date" value={from} max={to && to < today ? to : today} onChange={(event) => setFrom(event.target.value)}
+                aria-label="Từ ngày" aria-invalid={Boolean(customError)}
+                className="bg-white border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-900" />
+              <span aria-hidden="true">–</span>
+              <input type="date" value={to} min={from || undefined} max={today} onChange={(event) => setTo(event.target.value)}
+                aria-label="Đến ngày" aria-invalid={Boolean(customError)}
+                className="bg-white border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-900" />
+            </div>
+          )}
           <select value={channel} onChange={(event) => setChannel(event.target.value)} aria-label="Kênh bán hàng"
             className="bg-white border border-gray-200 rounded-xl px-3 py-2 text-sm">
             {CHANNELS.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
@@ -305,6 +341,8 @@ const Dashboard = () => {
           </button>
         </div>
       </div>
+
+      {customError && <p role="alert" className="-mt-3 text-right text-sm text-red-600">{customError}</p>}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <Card title="Doanh thu thuần" value={<MoneyText value={kpis.revenue} />} color="bg-green-50" icon={<DollarSign className="w-6 h-6 text-green-500" />}>
