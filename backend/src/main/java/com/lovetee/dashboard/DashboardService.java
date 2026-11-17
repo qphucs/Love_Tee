@@ -19,7 +19,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Admin dashboard of the one shop. range: 7d (default) | 30d | 12m; channel: all (default) | online | pos.
+ * Admin dashboard of the one shop. range: 7d (default) | 30d | 12m | custom (from / to, by day); channel: all (default) | online | pos.
  * Sales metrics compare the selected channel and period with the same channel over the preceding period.
  */
 @Service
@@ -38,20 +38,26 @@ public class DashboardService {
     private final DashboardExcelExporter excelExporter;
     private final Clock clock;
 
-    /** range 7d | 30d | 12m as dates: [start, end) and the period of the same length just before it. */
+    /** Longest custom period, in days (one bar per day on the chart). */
+    static final int MAX_CUSTOM_DAYS = 366;
+
+    /** range 7d | 30d | 12m | custom as dates: [start, end) and the period of the same length just before it. */
     private record Period(String key, LocalDate from, LocalDate to, boolean monthly,
                           LocalDateTime start, LocalDateTime end, LocalDateTime previousStart) {
     }
 
-    private Period period(String range) {
+    private Period period(String range, LocalDate customFrom, LocalDate customTo) {
         String key = range == null || range.isBlank() ? "7d" : range.trim().toLowerCase();
         LocalDate today = LocalDate.now(clock);
+        if (key.equals("custom")) {
+            return customPeriod(customFrom, customTo, today);
+        }
         boolean monthly = key.equals("12m");
         LocalDate from = switch (key) {
             case "7d" -> today.minusDays(6);
             case "30d" -> today.minusDays(29);
             case "12m" -> today.withDayOfMonth(1).minusMonths(11);
-            default -> throw new BadRequestException("range chỉ nhận 7d, 30d hoặc 12m");
+            default -> throw new BadRequestException("range chỉ nhận 7d, 30d, 12m hoặc custom");
         };
         LocalDateTime start = from.atStartOfDay();
         LocalDateTime end = today.plusDays(1).atStartOfDay();
@@ -60,12 +66,36 @@ public class DashboardService {
         return new Period(key, from, today, monthly, start, end, previousStart);
     }
 
+    /** custom: the days chosen by the admin (both included, not after today), compared with the same number of days before. */
+    private static Period customPeriod(LocalDate from, LocalDate to, LocalDate today) {
+        if (from == null || to == null) {
+            throw new BadRequestException("Vui lòng chọn ngày bắt đầu và ngày kết thúc");
+        }
+        if (from.isAfter(to)) {
+            throw new BadRequestException("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc");
+        }
+        if (to.isAfter(today)) {
+            throw new BadRequestException("Ngày kết thúc không được sau hôm nay");
+        }
+        long days = to.toEpochDay() - from.toEpochDay() + 1;
+        if (days > MAX_CUSTOM_DAYS) {
+            throw new BadRequestException("Chỉ xem được tối đa " + MAX_CUSTOM_DAYS + " ngày một lần");
+        }
+        LocalDateTime start = from.atStartOfDay();
+        return new Period("custom", from, to, false, start, to.plusDays(1).atStartOfDay(), start.minusDays(days));
+    }
+
     public Overview overview(String range) {
         return overview(range, "all");
     }
 
     public Overview overview(String range, String channel) {
-        Period p = period(range);
+        return overview(range, channel, null, null);
+    }
+
+    /** from / to: only for range=custom. */
+    public Overview overview(String range, String channel, LocalDate from, LocalDate to) {
+        Period p = period(range, from, to);
         String selectedChannel = channel(channel);
         LocalDateTime start = p.start(), end = p.end(), previousStart = p.previousStart();
 
@@ -94,9 +124,13 @@ public class DashboardService {
     }
 
     public ExcelReport exportExcel(String range, String channel) {
-        Period p = period(range);
+        return exportExcel(range, channel, null, null);
+    }
+
+    public ExcelReport exportExcel(String range, String channel, LocalDate from, LocalDate to) {
+        Period p = period(range, from, to);
         String selectedChannel = channel(channel);
-        Overview overview = overview(range, selectedChannel);
+        Overview overview = overview(range, selectedChannel, from, to);
         byte[] content = excelExporter.export(overview, query.revenueInvoices(p.start(), p.end(), selectedChannel),
                 query.topProducts(p.start(), p.end(), EXPORT_PRODUCTS, selectedChannel));
         String fileName = "bao-cao-doanh-thu-" + selectedChannel + "-" + p.from() + "-den-" + p.to() + ".xlsx";

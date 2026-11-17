@@ -107,6 +107,47 @@ class DashboardServiceTest {
     }
 
     @Test
+    void customRangeUsesTheChosenDaysAndComparesWithTheSameNumberOfDaysBefore() {
+        Overview overview = service.overview("custom", "all", LocalDate.of(2026, 10, 10), LocalDate.of(2026, 10, 19));
+
+        assertThat(overview.range()).isEqualTo("custom");
+        assertThat(overview.from()).isEqualTo(LocalDate.of(2026, 10, 10));
+        assertThat(overview.to()).isEqualTo(LocalDate.of(2026, 10, 19));
+        assertThat(overview.revenue()).extracting(RevenuePoint::label)
+                .hasSize(10).startsWith("10/10").endsWith("19/10");
+        verify(query).revenue(day(2026, 10, 10), day(2026, 10, 20), "all");
+        verify(query).revenue(day(2026, 9, 30), day(2026, 10, 10), "all");
+        verify(query).revenueByPeriod(day(2026, 10, 10), day(2026, 10, 20), false, "all");
+    }
+
+    @Test
+    void customRangeOfOneDayIsThatDayOnly() {
+        Overview overview = service.overview("custom", "pos", TODAY, TODAY);
+
+        assertThat(overview.revenue()).hasSize(1);
+        verify(query).revenue(day(2026, 10, 30), day(2026, 10, 31), "pos");
+        verify(query).revenue(day(2026, 10, 29), day(2026, 10, 30), "pos");
+    }
+
+    @Test
+    void customRangeNeedsBothDaysInOrderNotInTheFutureAndAtMostAYear() {
+        assertThatThrownBy(() -> service.overview("custom", "all", null, TODAY)).isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> service.overview("custom", "all", TODAY, TODAY.minusDays(1))).isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> service.overview("custom", "all", TODAY, TODAY.plusDays(1))).isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> service.overview("custom", "all", TODAY.minusDays(DashboardService.MAX_CUSTOM_DAYS), TODAY))
+                .isInstanceOf(BadRequestException.class);
+        assertThat(service.overview("custom", "all", TODAY.minusDays(DashboardService.MAX_CUSTOM_DAYS - 1), TODAY).revenue())
+                .hasSize(DashboardService.MAX_CUSTOM_DAYS);
+    }
+
+    @Test
+    void customRangeExportNamesTheFileWithTheChosenDays() {
+        ExcelReport report = service.exportExcel("custom", "online", LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 15));
+
+        assertThat(report.fileName()).isEqualTo("bao-cao-doanh-thu-online-2026-10-01-den-2026-10-15.xlsx");
+    }
+
+    @Test
     void rangeIsTrimmedAndCaseInsensitiveAndAnythingElseIsRefused() {
         assertThat(service.overview(" 30D ").range()).isEqualTo("30d");
         assertThatThrownBy(() -> service.overview("1y")).isInstanceOf(BadRequestException.class);
