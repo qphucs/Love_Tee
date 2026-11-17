@@ -140,48 +140,6 @@ const RevenueChart = ({ points, monthly }) => {
   );
 };
 
-/**
- * Net revenue as a horizontal waterfall: goods + shipping = gross, − discounts − refunds = net (= the revenue KPI).
- * Each bar starts where the running total stands, so the steps read left to right.
- */
-const NetRevenueCard = ({ net }) => {
-  const goods = Number(net.goods);
-  const shipping = Number(net.shipping);
-  const gross = Number(net.gross);
-  const discounts = Number(net.discounts);
-  const refunds = Number(net.refunds);
-  const scale = Math.max(1, gross);
-  const steps = [
-    { label: 'Tiền hàng', value: goods, start: 0, kind: 'total' },
-    { label: '+ Phí vận chuyển', value: shipping, start: goods, kind: 'add' },
-    { label: '− Giảm giá (voucher)', value: discounts, start: gross - discounts, kind: 'minus' },
-    { label: `− Hoàn tiền (${net.refundedInvoices} hoá đơn)`, value: refunds, start: gross - discounts - refunds, kind: 'minus' },
-    { label: '= Doanh thu thuần', value: Number(net.net), start: 0, kind: 'result' },
-  ];
-  const color = { total: 'bg-gray-800', add: 'bg-gray-400', minus: 'bg-primary-200', result: 'bg-primary-600' };
-  return (
-    <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-      <h3 className="font-bold text-gray-900 mb-4">Doanh thu thuần</h3>
-      <ul className="space-y-3 text-sm">
-        {steps.map((step) => (
-          <li key={step.label}>
-            <div className="flex justify-between gap-3 mb-1">
-              <span className={step.kind === 'result' ? 'font-bold text-gray-900' : 'text-gray-600'}>{step.label}</span>
-              <span className={step.kind === 'result' ? 'font-bold text-gray-900' : 'font-medium text-gray-800'}>
-                {step.kind === 'minus' && step.value > 0 ? '−' : ''}<MoneyText value={step.value} />
-              </span>
-            </div>
-            <div className="h-2.5 bg-gray-100 rounded-full relative overflow-hidden">
-              <div className={`absolute inset-y-0 rounded-full ${color[step.kind]}`}
-                style={{ left: `${(Math.max(0, step.start) / scale) * 100}%`, width: `${(step.value / scale) * 100}%` }} />
-            </div>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-};
-
 const PaymentBreakdownCard = ({ payments }) => (
   <section className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
     <div className="mb-4">
@@ -303,8 +261,6 @@ const Dashboard = () => {
 
   const { kpis } = data;
   const previous = RANGES.find((item) => item.key === data.range)?.previous || 'so với kỳ trước';
-  const pending = data.onlineOrdersByStatus.find((item) => item.status === 'pending')?.count || 0;
-  const maxStatus = Math.max(1, ...data.onlineOrdersByStatus.map((item) => item.count));
   const soldUnits = data.topProducts.reduce((sum, product) => sum + Number(product.quantity || 0), 0);
   const outOfStock = data.lowStock.filter((row) => row.available === 0).length;
   const voucherUses = data.topVouchers.reduce((sum, voucher) => sum + Number(voucher.uses || 0), 0);
@@ -363,31 +319,11 @@ const Dashboard = () => {
 
       <WalletCard />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <NetRevenueCard net={data.netRevenue} />
-        <CoupleRevenueCard couples={data.coupleRevenue} net={data.netRevenue.net} />
-      </div>
+      <CoupleRevenueCard couples={data.coupleRevenue} net={data.netRevenue.net} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-          <h3 className="font-bold text-gray-900 mb-4">Doanh thu{channel === 'all' ? '' : ` ${CHANNELS.find((item) => item.key === channel)?.label.toLowerCase()}`} theo {data.range === '12m' ? 'tháng' : 'ngày'}</h3>
-          <RevenueChart points={data.revenue} monthly={data.range === '12m'} />
-        </div>
-
-        <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-          <h3 className="font-bold text-gray-900 mb-4">Đơn online theo trạng thái</h3>
-          <ul className="space-y-2.5 text-sm">
-            {data.onlineOrdersByStatus.map((item) => (
-              <li key={item.status}>
-                <Link to={`/admin/invoices?status=${item.status}&channel=online`} className="block hover:bg-gray-50 rounded-lg -mx-2 px-2 py-1">
-                  <div className="flex justify-between"><span className="text-gray-600">{item.label}</span><span className="font-semibold text-gray-900">{item.count}</span></div>
-                  <div className="h-1.5 bg-gray-100 rounded-full mt-1"><div className="h-1.5 bg-primary-400 rounded-full" style={{ width: `${(item.count / maxStatus) * 100}%` }} /></div>
-                </Link>
-              </li>
-            ))}
-          </ul>
-          {pending > 0 && <p className="mt-3 text-xs text-amber-700">{pending} đơn đang giữ hàng đang có cho tới khi xác nhận.</p>}
-        </div>
+      <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+        <h3 className="font-bold text-gray-900 mb-4">Doanh thu{channel === 'all' ? '' : ` ${CHANNELS.find((item) => item.key === channel)?.label.toLowerCase()}`} theo {data.range === '12m' ? 'tháng' : 'ngày'}</h3>
+        <RevenueChart points={data.revenue} monthly={data.range === '12m'} />
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
