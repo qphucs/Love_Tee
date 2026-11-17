@@ -1,5 +1,14 @@
 spring:
   datasource:
-    url: \
-    username: \
-    password: \
+    # Must be provided by the environment in production (no default: the app does not start without them).
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: com.microsoft.sqlserver.jdbc.SQLServerDriver
+
+app:
+  jwt:
+    # Must be provided by the environment in production (at least 32 bytes).
+    secret: ${JWT_SECRET}
+    expiration-ms: 86400000
+    refresh-expiration-ms: 604800000

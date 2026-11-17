@@ -1,17 +1,19 @@
-import { Store, Truck, CreditCard, Bell, UserCircle, Save } from 'lucide-react';
+import { useState } from 'react';
+import { Store, Truck, CreditCard, Bell, UserCircle } from 'lucide-react';
+import StoreSettingsSection from './StoreSettingsSection';
+import { MoneyInput } from '../../components/ui/NumberInput';
 
 const Settings = () => {
+  const [shippingFee, setShippingFee] = useState(30000);
+  const [freeShippingFrom, setFreeShippingFrom] = useState(499000);
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h2 className="text-xl font-bold text-gray-900">Cài đặt Hệ thống</h2>
-          <p className="text-sm text-gray-500 mt-1">Cấu hình thông tin chung, vận chuyển, thanh toán và thông báo.</p>
+          <p className="text-sm text-gray-500 mt-1">Thông tin cửa hàng được lưu thật và hiện ở chân trang, khu bán hàng, app POS, hoá đơn. Các mục còn lại là bản minh hoạ, chưa lưu.</p>
         </div>
-        <button className="px-6 py-2.5 bg-primary-600 text-white rounded-xl text-sm font-bold flex items-center gap-2 hover:bg-primary-700 transition-colors shadow-sm">
-          <Save className="w-4 h-4" /> Lưu tất cả thay đổi
-        </button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-start">
@@ -37,32 +39,7 @@ const Settings = () => {
         {/* Content Sections */}
         <div className="md:col-span-2 space-y-8">
           
-          {/* Store Info */}
-          <div id="store" className="bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-gray-100">
-            <h3 className="text-lg font-bold text-gray-900 mb-6 flex items-center gap-2 border-b border-gray-100 pb-4">
-              <Store className="w-5 h-5 text-primary-500" /> Thông tin cửa hàng
-            </h3>
-            <div className="space-y-5">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Tên cửa hàng</label>
-                <input type="text" className="w-full border border-gray-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary-200 bg-gray-50 text-gray-900" defaultValue="LoveTee - Couple Romance" />
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Hotline CSKH</label>
-                  <input type="text" className="w-full border border-gray-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary-200 bg-gray-50 text-gray-900" defaultValue="1900 1234" />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Email liên hệ</label>
-                  <input type="email" className="w-full border border-gray-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary-200 bg-gray-50 text-gray-900" defaultValue="hello@lovetee.vn" />
-                </div>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Địa chỉ cửa hàng</label>
-                <textarea className="w-full border border-gray-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary-200 bg-gray-50 text-gray-900 resize-none h-20" defaultValue="123 Đường Tình Yêu, Quận 1, TP. Hồ Chí Minh"></textarea>
-              </div>
-            </div>
-          </div>
+          <StoreSettingsSection />
 
           {/* Shipping */}
           <div id="shipping" className="bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-gray-100">
@@ -73,11 +50,13 @@ const Settings = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Phí vận chuyển mặc định (VNĐ)</label>
-                  <input type="number" className="w-full border border-gray-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary-200 bg-gray-50 text-gray-900 font-medium" defaultValue="30000" />
+                  <MoneyInput value={shippingFee} onValueChange={setShippingFee} min={0} label="Phí vận chuyển"
+                    className="w-full border border-gray-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary-200 bg-gray-50 text-gray-900 font-medium" />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Miễn phí vận chuyển từ (VNĐ)</label>
-                  <input type="number" className="w-full border border-gray-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary-200 bg-gray-50 text-gray-900 font-medium text-primary-600" defaultValue="499000" />
+                  <MoneyInput value={freeShippingFrom} onValueChange={setFreeShippingFrom} min={0} label="Mức miễn phí vận chuyển"
+                    className="w-full border border-gray-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary-200 bg-gray-50 font-medium text-primary-600" />
                 </div>
               </div>
               <div className="pt-4 flex items-center justify-between">

@@ -1,76 +1,68 @@
-import { Heart, Globe, Camera, MessageCircle } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Heart, Globe, Camera, MessageCircle, MapPin, Phone, Mail } from 'lucide-react';
+import useStoreInfo from '../hooks/useStoreInfo';
+import NewsletterSubscription from '../components/newsletter/NewsletterSubscription';
 
+const SUPPORT_LINKS = ['Hướng dẫn mua hàng', 'Chính sách đổi trả', 'Chính sách vận chuyển', 'Câu hỏi thường gặp'];
+const ABOUT_LINKS = ['Giới thiệu thương hiệu', 'Liên hệ', 'Điều khoản sử dụng', 'Chính sách bảo mật'];
+
+const SocialLinks = () => (
+  <div className="flex gap-3">
+    {[Globe, Camera, MessageCircle].map((Icon, index) => (
+      <a key={index} href="#" aria-label="Mạng xã hội" className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-white hover:bg-primary-600 transition-colors">
+        <Icon className="w-4 h-4" />
+      </a>
+    ))}
+  </div>
+);
+
+/** Footer of the shop: dark, 4 columns; the contact block is the shop information (/store-info, edited in the admin settings). */
 const Footer = () => {
+  const shop = useStoreInfo();
   return (
-    <footer className="bg-white border-t border-gray-100 pt-16 pb-8">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-12">
-          {/* Col 1 */}
+    <footer className="bg-warm-900 text-warm-300 pt-12 pb-6">
+      <div className="w-full px-4 sm:px-6 lg:px-10">
+        <NewsletterSubscription variant="banner" className="mb-12" />
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 mb-10">
           <div className="space-y-4">
-            <div className="flex items-center gap-2">
-              <Heart className="w-6 h-6 text-primary-500 fill-primary-100" />
-              <span className="text-xl font-bold bg-gradient-to-r from-primary-600 to-pinky-300 bg-clip-text text-transparent">
-                LoveTee
+            <Link to="/" className="flex items-center gap-2">
+              <Heart className="w-9 h-9 text-primary-500" strokeWidth={1.75} />
+              <span>
+                <span className="text-2xl font-black text-white block leading-none">LoveTee</span>
+                <span className="text-[9px] uppercase font-semibold tracking-[0.18em] text-warm-400 block mt-1">Wear love. Share love.</span>
               </span>
-            </div>
-            <p className="text-gray-500 text-sm leading-relaxed">
-              Gắn kết yêu thương qua từng sợi vải. Chúng tôi mang đến những thiết kế áo đôi độc đáo, lưu giữ kỷ niệm tình yêu của bạn.
-            </p>
-            <div className="flex gap-4 pt-2">
-              <a href="#" className="w-10 h-10 rounded-full bg-primary-50 flex items-center justify-center text-primary-500 hover:bg-primary-500 hover:text-white transition-colors">
-                <Globe className="w-5 h-5" />
-              </a>
-              <a href="#" className="w-10 h-10 rounded-full bg-primary-50 flex items-center justify-center text-primary-500 hover:bg-primary-500 hover:text-white transition-colors">
-                <Camera className="w-5 h-5" />
-              </a>
-              <a href="#" className="w-10 h-10 rounded-full bg-primary-50 flex items-center justify-center text-primary-500 hover:bg-primary-500 hover:text-white transition-colors">
-                <MessageCircle className="w-5 h-5" />
-              </a>
-            </div>
+            </Link>
+            <address className="not-italic text-sm space-y-1.5">
+              <p className="font-semibold text-white">{shop.storeName}</p>
+              {shop.address && <p className="flex gap-2"><MapPin className="w-4 h-4 mt-0.5 shrink-0 text-primary-500" />{shop.address}</p>}
+              {shop.phone && <p className="flex gap-2"><Phone className="w-4 h-4 mt-0.5 shrink-0 text-primary-500" /><a href={`tel:${shop.phone}`} className="hover:text-white">{shop.phone}</a></p>}
+              {shop.email && <p className="flex gap-2"><Mail className="w-4 h-4 mt-0.5 shrink-0 text-primary-500" /><a href={`mailto:${shop.email}`} className="hover:text-white break-all">{shop.email}</a></p>}
+            </address>
+            <SocialLinks />
           </div>
 
-          {/* Col 2 */}
           <div>
-            <h4 className="font-semibold text-gray-900 mb-6">Sản phẩm</h4>
-            <ul className="space-y-3 text-sm text-gray-500">
-              <li><a href="#" className="hover:text-primary-500 transition-colors">Áo thun đôi</a></li>
-              <li><a href="#" className="hover:text-primary-500 transition-colors">Áo hoodie đôi</a></li>
-              <li><a href="#" className="hover:text-primary-500 transition-colors">Đồ đôi dạo phố</a></li>
-              <li><a href="#" className="hover:text-primary-500 transition-colors">Áo thiết kế theo yêu cầu</a></li>
+            <h4 className="font-bold text-white mb-4 text-sm">Hỗ trợ khách hàng</h4>
+            <ul className="space-y-2.5 text-sm">
+              {SUPPORT_LINKS.map((label) => <li key={label}><a href="#" className="hover:text-white transition-colors">{label}</a></li>)}
             </ul>
           </div>
 
-          {/* Col 3 */}
           <div>
-            <h4 className="font-semibold text-gray-900 mb-6">Hỗ trợ khách hàng</h4>
-            <ul className="space-y-3 text-sm text-gray-500">
-              <li><a href="#" className="hover:text-primary-500 transition-colors">Hướng dẫn chọn size</a></li>
-              <li><a href="#" className="hover:text-primary-500 transition-colors">Chính sách đổi trả</a></li>
-              <li><a href="#" className="hover:text-primary-500 transition-colors">Chính sách bảo mật</a></li>
-              <li><a href="#" className="hover:text-primary-500 transition-colors">Câu hỏi thường gặp</a></li>
+            <h4 className="font-bold text-white mb-4 text-sm">Về LoveTee</h4>
+            <ul className="space-y-2.5 text-sm">
+              {ABOUT_LINKS.map((label) => <li key={label}><a href="#" className="hover:text-white transition-colors">{label}</a></li>)}
             </ul>
           </div>
 
-          {/* Col 4 */}
           <div>
-            <h4 className="font-semibold text-gray-900 mb-6">Đăng ký nhận tin</h4>
-            <p className="text-sm text-gray-500 mb-4">Nhận ngay voucher 10% cho đơn hàng đầu tiên của bạn.</p>
-            <form className="flex gap-2">
-              <input 
-                type="email" 
-                placeholder="Email của bạn" 
-                className="input-field py-2 text-sm flex-1"
-              />
-              <button type="button" className="btn-primary py-2 px-4 rounded-xl text-sm">Gửi</button>
-            </form>
+            <NewsletterSubscription variant="compact" />
           </div>
         </div>
 
-        <div className="border-t border-gray-100 pt-8 flex flex-col md:flex-row items-center justify-between gap-4">
-          <p className="text-sm text-gray-400">© 2023 LoveTee. All rights reserved.</p>
-          <div className="flex items-center gap-2 text-sm text-gray-400">
-            Made with <Heart className="w-4 h-4 text-primary-500 fill-primary-500" /> for couples
-          </div>
+        <div className="border-t border-white/10 pt-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-warm-400">
+          <p>© {new Date().getFullYear()} {shop.storeName}. All rights reserved.</p>
+          <p className="flex items-center gap-1.5">Thời trang cặp đôi • Lan tỏa yêu thương <Heart className="w-3.5 h-3.5 text-primary-500 fill-primary-500" /></p>
         </div>
       </div>
     </footer>

@@ -1,0 +1,16 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+
+  <!--
+    LoveTeePOS.msi (WiX Toolset 5, downloaded from NuGet on the first build). Packs the folder AppDir, which build-msi.ps1
+    fills with the published app and the built frontend (wwwroot).
+  -->
+  <PropertyGroup>
+    <OutputName>LoveTeePOS-$(ProductVersion)</OutputName>
+    <OutputType>Package</OutputType>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <ProductVersion Condition="'$(ProductVersion)' == ''">1.0.0</ProductVersion>
+    <AppDir Condition="'$(AppDir)' == ''">$(MSBuildThisFileDirectory)..\out\app\</AppDir>
+    <DefineConstants>AppDir=$(AppDir);ProductVersion=$(ProductVersion)</DefineConstants>
+  </PropertyGroup>
+
+</Project>
