@@ -74,8 +74,6 @@ const EXTRA_TITLES = {
   '/admin/invoices': 'Quản lý hóa đơn',
   '/admin/invoices/details': 'Hóa đơn chi tiết',
   '/admin/notifications': 'Thông báo hệ thống',
-  '/admin/ui-kit': 'UI Kit & Design System',
-  '/admin/permissions': 'Phân quyền & Vai trò người dùng',
   '/admin/wallet': 'Ví & giao dịch',
 };
 
