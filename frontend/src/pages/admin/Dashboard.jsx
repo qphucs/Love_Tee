@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { AlertCircle, DollarSign, Download, Heart, Paintbrush, ShoppingBag, Ticket, TrendingDown, TrendingUp, Users, Clock, Wallet } from 'lucide-react';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
@@ -76,68 +76,6 @@ const Card = ({ title, value, icon, color, children, to }) => {
   return to
     ? <Link to={to} className={`${frame} transition hover:shadow-md hover:border-gray-200`}>{body}</Link>
     : <div className={frame}>{body}</div>;
-};
-
-/** yyyy-MM-dd of the last day of the month of a yyyy-MM-dd date. */
-const endOfMonth = (date) => {
-  const [year, month] = date.split('-').map(Number);
-  const last = new Date(year, month, 0).getDate();
-  return `${date.slice(0, 7)}-${String(last).padStart(2, '0')}`;
-};
-
-/**
- * The invoices behind one bar of the revenue chart: completed and paid on that day (month), of one channel, filtered on
- * the completion date like the revenue itself, so the list adds up to the bar.
- */
-const invoicesOf = (point, channel, monthly) => {
-  const params = new URLSearchParams({
-    channel, status: 'completed', dateBy: 'completed', from: point.date, to: monthly ? endOfMonth(point.date) : point.date,
-  });
-  if (channel === 'online') params.set('payment', 'paid');
-  return `/admin/invoices?${params}`;
-};
-
-/** Paid revenue per day / month, online and counter stacked; a click on a part opens its invoices. */
-const RevenueChart = ({ points, monthly }) => {
-  const navigate = useNavigate();
-  const max = Math.max(1, ...points.map((point) => Number(point.online) + Number(point.pos)));
-  const step = Math.ceil(points.length / 10); // at most ~10 labels under the bars
-  return (
-    <div>
-      <div className="h-56 flex items-end gap-1 pb-2 border-b border-gray-100" role="img"
-        aria-label={`Doanh thu theo ${points.length > 12 ? 'ngày' : 'kỳ'}: cao nhất ${formatCurrency(max)}`}>
-        {points.map((point) => {
-          const online = Number(point.online);
-          const pos = Number(point.pos);
-          return (
-            <div key={point.date} className="flex-1 h-full flex flex-col justify-end group relative"
-              title={`${point.label}: ${formatCurrency(online + pos)} (online ${formatCurrency(online)}, tại quầy ${formatCurrency(pos)}). Bấm để xem hoá đơn.`}>
-              {online > 0 && (
-                <button type="button" onClick={() => navigate(invoicesOf(point, 'online', monthly))}
-                  aria-label={`Hoá đơn online ${point.label}: ${formatCurrency(online)}`}
-                  className="w-full bg-primary-500 rounded-t hover:bg-primary-700 cursor-pointer" style={{ height: `${(online / max) * 100}%` }} />
-              )}
-              {pos > 0 && (
-                <button type="button" onClick={() => navigate(invoicesOf(point, 'pos', monthly))}
-                  aria-label={`Hoá đơn tại quầy ${point.label}: ${formatCurrency(pos)}`}
-                  className={`w-full bg-pinky-300 hover:bg-pinky-200 cursor-pointer ${online > 0 ? '' : 'rounded-t'}`} style={{ height: `${(pos / max) * 100}%` }} />
-              )}
-            </div>
-          );
-        })}
-      </div>
-      <div className="flex gap-1 mt-2 text-[10px] text-gray-400">
-        {points.map((point, index) => (
-          <span key={point.date} className="flex-1 text-center truncate">{index % step === 0 ? point.label : ''}</span>
-        ))}
-      </div>
-      <div className="flex flex-wrap gap-4 mt-3 text-xs text-gray-600">
-        <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-primary-500" /> Online</span>
-        <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-pinky-300" /> Tại quầy</span>
-        <span className="text-gray-400">Bấm vào cột để xem các hoá đơn tạo nên số đó.</span>
-      </div>
-    </div>
-  );
 };
 
 const PaymentBreakdownCard = ({ payments }) => (
@@ -320,11 +258,6 @@ const Dashboard = () => {
       <WalletCard />
 
       <CoupleRevenueCard couples={data.coupleRevenue} net={data.netRevenue.net} />
-
-      <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-        <h3 className="font-bold text-gray-900 mb-4">Doanh thu{channel === 'all' ? '' : ` ${CHANNELS.find((item) => item.key === channel)?.label.toLowerCase()}`} theo {data.range === '12m' ? 'tháng' : 'ngày'}</h3>
-        <RevenueChart points={data.revenue} monthly={data.range === '12m'} />
-      </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
         <Card to="/admin/products" title="Sản phẩm bán chạy" value={data.topProducts.length}
