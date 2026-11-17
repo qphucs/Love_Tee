@@ -9,7 +9,7 @@ import { CHANNEL_LABELS } from '../../components/invoices/invoiceLabels';
 import { adminDashboardApi } from '../../services/adminApi';
 import adminWalletApi from '../../services/adminWalletApi';
 import { formatCurrency } from '../../utils/formatCurrency';
-import { formatDate, formatDateTime } from '../../utils/formatDate';
+import { formatDateTime } from '../../utils/formatDate';
 import useToast from '../../hooks/useToast';
 
 const RANGES = [
@@ -137,8 +137,7 @@ const NetRevenueCard = ({ net }) => {
   const color = { total: 'bg-gray-800', add: 'bg-gray-400', minus: 'bg-primary-200', result: 'bg-primary-600' };
   return (
     <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-      <h3 className="font-bold text-gray-900 mb-1">Doanh thu thuần</h3>
-      <p className="text-xs text-gray-500 mb-4">Doanh thu gộp − giảm giá − hàng bán bị trả lại (hoàn tiền), theo ngày hoàn thành đơn.</p>
+      <h3 className="font-bold text-gray-900 mb-4">Doanh thu thuần</h3>
       <ul className="space-y-3 text-sm">
         {steps.map((step) => (
           <li key={step.label}>
@@ -163,7 +162,6 @@ const PaymentBreakdownCard = ({ payments }) => (
   <section className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
     <div className="mb-4">
       <h3 className="font-bold text-gray-900">Tiền đã thu theo phương thức</h3>
-      <p className="text-xs text-gray-500 mt-1">Giao dịch đã thanh toán trong khoảng thời gian và kênh đang chọn. Tiền mặt gồm cả COD; VNPay tính cùng chuyển khoản, Ví và MoMo nằm ngoài hai mục này.</p>
     </div>
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
       <div className="rounded-xl bg-green-50 p-4">
@@ -183,8 +181,7 @@ const CoupleRevenueCard = ({ couples, net }) => {
   const share = Number(net) > 0 ? (Number(couples.revenue) / Number(net)) * 100 : 0;
   return (
     <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-      <h3 className="font-bold text-gray-900 mb-1 flex items-center gap-2"><Heart className="w-5 h-5 text-primary-600" /> Cặp đôi & Love Day</h3>
-      <p className="text-xs text-gray-500 mb-4">Đơn của khách đang có cặp đôi (đã ghép đôi lúc đơn hoàn thành).</p>
+      <h3 className="font-bold text-gray-900 mb-4 flex items-center gap-2"><Heart className="w-5 h-5 text-primary-600" /> Cặp đôi & Love Day</h3>
       <p className="text-2xl font-bold text-gray-900"><MoneyText value={couples.revenue} /></p>
       <p className="text-xs text-gray-500 mb-2">{couples.invoices} hoá đơn · {share.toFixed(1).replace('.', ',')}% doanh thu thuần</p>
       <div className="h-2.5 bg-gray-100 rounded-full overflow-hidden mb-5">
@@ -284,9 +281,6 @@ const Dashboard = () => {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold text-gray-900">Tổng quan cửa hàng</h2>
-          <p className="text-sm text-gray-500 mt-1">
-            Từ {formatDate(data.from)} đến {formatDate(data.to)}. Doanh thu đơn đã hoàn thành và thanh toán, theo ngày hoàn thành · {CHANNELS.find((item) => item.key === channel)?.label.toLowerCase()}.
-          </p>
         </div>
         <div className="flex items-center gap-2.5">
           <select value={range} onChange={(event) => setRange(event.target.value)} aria-label="Khoảng thời gian"
@@ -352,8 +346,7 @@ const Dashboard = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-          <h3 className="font-bold text-gray-900 mb-1">Sản phẩm bán chạy</h3>
-          <p className="text-xs text-gray-500 mb-4">Đơn đã hoàn thành trong kỳ. Tiền hàng tính trước giảm giá và phí ship.</p>
+          <h3 className="font-bold text-gray-900 mb-4">Sản phẩm bán chạy</h3>
           {data.topProducts.length === 0 ? <p className="text-sm text-gray-500">Chưa có sản phẩm nào được bán trong kỳ.</p> : (
             <ol className="space-y-3 text-sm">
               {data.topProducts.map((product, index) => (
@@ -370,8 +363,7 @@ const Dashboard = () => {
         </div>
 
         <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-          <h3 className="font-bold text-gray-900 mb-1 flex items-center gap-2"><AlertCircle className="w-5 h-5 text-orange-500" /> Cảnh báo số tồn</h3>
-          <p className="text-xs text-gray-500 mb-4">SKU đang bán chỉ còn tối đa 5 sản phẩm có thể bán.</p>
+          <h3 className="font-bold text-gray-900 mb-4 flex items-center gap-2"><AlertCircle className="w-5 h-5 text-orange-500" /> Cảnh báo số tồn</h3>
           {data.lowStock.length === 0 ? <p className="text-sm text-gray-500">Không có SKU nào sắp hết.</p> : (
             <ul className="space-y-3 text-sm">
               {data.lowStock.map((row) => (
