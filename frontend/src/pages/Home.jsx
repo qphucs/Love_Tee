@@ -7,6 +7,7 @@ import Loading from '../components/shared/Loading';
 import useToast from '../hooks/useToast';
 import { getCategories, getProducts } from '../services/productApi';
 import { topLevelCategories } from '../utils/categoryTree';
+import FAQSection from '../components/home/FAQSection';
 
 // Promotional coupons shown on the home page; a click copies the code.
 const PROMO_COUPONS = [
@@ -239,6 +240,9 @@ const Home = () => {
         </div>
         <Link to="/loveday" className="ds-btn ds-btn-p self-start md:self-auto">Tạo hồ sơ cặp đôi</Link>
       </section>
+
+      {/* Frequently Asked Questions (FAQ) */}
+      <FAQSection />
     </div>
   );
 };

@@ -86,11 +86,11 @@ const PaymentBreakdownCard = ({ payments }) => (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
       <div className="rounded-xl bg-green-50 p-4">
         <p className="text-sm text-gray-600">Tiền mặt / COD</p>
-        <p className="text-xl font-bold text-green-700 mt-1"><MoneyText value={payments.cash} /></p>
+        <p className="text-xl font-bold text-green-700 mt-1"><MoneyText value={payments?.cash ?? 0} /></p>
       </div>
       <div className="rounded-xl bg-blue-50 p-4">
         <p className="text-sm text-gray-600">Chuyển khoản / VNPay</p>
-        <p className="text-xl font-bold text-blue-700 mt-1"><MoneyText value={payments.bankTransfer} /></p>
+        <p className="text-xl font-bold text-blue-700 mt-1"><MoneyText value={payments?.bankTransfer ?? 0} /></p>
       </div>
     </div>
   </section>
@@ -98,23 +98,24 @@ const PaymentBreakdownCard = ({ payments }) => (
 
 /** LoveTee's own figures: what couples buy and what the Love Day vouchers cost. */
 const CoupleRevenueCard = ({ couples, net }) => {
-  const share = Number(net) > 0 ? (Number(couples.revenue) / Number(net)) * 100 : 0;
+  const safeCouples = couples || { revenue: 0, invoices: 0, loveDayVoucherUses: 0, loveDayDiscount: 0 };
+  const share = Number(net) > 0 ? (Number(safeCouples.revenue) / Number(net)) * 100 : 0;
   return (
     <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
       <h3 className="font-bold text-gray-900 mb-4 flex items-center gap-2"><Heart className="w-5 h-5 text-primary-600" /> Cặp đôi & Love Day</h3>
-      <p className="text-2xl font-bold text-gray-900"><MoneyText value={couples.revenue} /></p>
-      <p className="text-xs text-gray-500 mb-2">{couples.invoices} hoá đơn · {share.toFixed(1).replace('.', ',')}% doanh thu thuần</p>
+      <p className="text-2xl font-bold text-gray-900"><MoneyText value={safeCouples.revenue} /></p>
+      <p className="text-xs text-gray-500 mb-2">{safeCouples.invoices} hoá đơn · {share.toFixed(1).replace('.', ',')}% doanh thu thuần</p>
       <div className="h-2.5 bg-gray-100 rounded-full overflow-hidden mb-5">
         <div className="h-full bg-primary-600 rounded-full" style={{ width: `${Math.min(100, share)}%` }} />
       </div>
       <dl className="grid grid-cols-2 gap-3 text-sm">
         <div className="bg-gray-50 rounded-xl p-3">
           <dt className="text-xs text-gray-500">Lượt dùng voucher Love Day</dt>
-          <dd className="font-bold text-gray-900 text-lg">{couples.loveDayVoucherUses}</dd>
+          <dd className="font-bold text-gray-900 text-lg">{safeCouples.loveDayVoucherUses}</dd>
         </div>
         <div className="bg-gray-50 rounded-xl p-3">
           <dt className="text-xs text-gray-500">Tiền giảm Love Day</dt>
-          <dd className="font-bold text-gray-900 text-lg"><MoneyText value={couples.loveDayDiscount} /></dd>
+          <dd className="font-bold text-gray-900 text-lg"><MoneyText value={safeCouples.loveDayDiscount} /></dd>
         </div>
       </dl>
     </div>

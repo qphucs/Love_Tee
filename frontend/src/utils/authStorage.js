@@ -4,10 +4,14 @@
 const ACCESS_TOKEN_KEY = 'lovetee_access_token';
 const REFRESH_TOKEN_KEY = 'lovetee_refresh_token';
 const USER_KEY = 'lovetee_user';
+const SESSION_EXPIRY_KEY = 'lovetee_session_expiry';
 const LAST_ACTIVITY_KEY = 'lovetee_last_activity';
+const SESSION_ID_KEY = 'lovetee_session_id';
 
 /** Default inactivity timeout: 20 minutes of no user interaction */
 export const INACTIVITY_TIMEOUT_MS = 20 * 60 * 1000;
+/** Default session lifetime: 2 hours */
+export const DEFAULT_SESSION_LIFETIME_MS = 2 * 60 * 60 * 1000;
 
 function safeRead(key) {
   try {
@@ -35,17 +39,23 @@ const channel = typeof window !== 'undefined' && 'BroadcastChannel' in window
   : null;
 
 export const authStorage = {
-  getAccessToken: () => safeRead(ACCESS_TOKEN_KEY),
+  getAccessToken: () => safeRead(ACCESS_TOKEN_KEY) || safeRead('accessToken') || safeRead('access_token'),
   getRefreshToken: () => safeRead(REFRESH_TOKEN_KEY),
+  getSessionId: () => safeRead(SESSION_ID_KEY),
 
   getUser() {
-    const raw = safeRead(USER_KEY);
+    const raw = safeRead(USER_KEY) || safeRead('user') || safeRead('authUser') || safeRead('auth_user');
     if (!raw) return null;
     try {
       return JSON.parse(raw);
     } catch {
       return null;
     }
+  },
+
+  getSessionExpiry() {
+    const raw = safeRead(SESSION_EXPIRY_KEY);
+    return raw ? Number(raw) : null;
   },
 
   getLastActivity() {
@@ -58,23 +68,47 @@ export const authStorage = {
     safeWrite(LAST_ACTIVITY_KEY, Date.now());
   },
 
-  /**
-   * True when the signed-in user did nothing for INACTIVITY_TIMEOUT_MS. The lifetime of the session itself is the one of
-   * the tokens (the access token is renewed with the refresh token), so it is not limited here.
-   */
+  /** Returns true if user has been inactive too long OR explicit session lifetime has expired */
   isSessionExpired() {
-    if (!safeRead(ACCESS_TOKEN_KEY)) return false;
+    const token = safeRead(ACCESS_TOKEN_KEY);
+    if (!token) return false;
+
+    const now = Date.now();
     const lastActivity = this.getLastActivity();
-    return Boolean(lastActivity && Date.now() - lastActivity > INACTIVITY_TIMEOUT_MS);
+    if (lastActivity && (now - lastActivity > INACTIVITY_TIMEOUT_MS)) {
+      return true;
+    }
+
+    const expiry = this.getSessionExpiry();
+    if (expiry && now > expiry) {
+      return true;
+    }
+
+    return false;
   },
 
-  saveSession({ accessToken, refreshToken, user }) {
+  saveSession({ accessToken, refreshToken, user, expiresIn }) {
+    const sessionId = `sess_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
     const now = Date.now();
 
     try {
-      if (accessToken) safeWrite(ACCESS_TOKEN_KEY, accessToken);
+      if (accessToken) {
+        safeWrite(ACCESS_TOKEN_KEY, accessToken);
+        safeWrite('accessToken', accessToken);
+      }
       if (refreshToken) safeWrite(REFRESH_TOKEN_KEY, refreshToken);
-      if (user) safeWrite(USER_KEY, JSON.stringify(user));
+      if (user) {
+        const serialized = JSON.stringify(user);
+        safeWrite(USER_KEY, serialized);
+        safeWrite('user', serialized);
+        safeWrite('authUser', serialized);
+      }
+      safeWrite(SESSION_ID_KEY, sessionId);
+      if (expiresIn) {
+        safeWrite(SESSION_EXPIRY_KEY, now + expiresIn);
+      } else {
+        safeWrite(SESSION_EXPIRY_KEY, null);
+      }
       safeWrite(LAST_ACTIVITY_KEY, now);
 
       // Notify all other tabs in this browser to immediately switch/sync to this account
@@ -82,6 +116,7 @@ export const authStorage = {
         channel.postMessage({
           type: 'SESSION_LOGIN',
           user,
+          sessionId,
           timestamp: now,
         });
       }
@@ -92,7 +127,16 @@ export const authStorage = {
 
   saveUser(user) {
     try {
-      if (user) safeWrite(USER_KEY, JSON.stringify(user));
+      if (user) {
+        const serialized = JSON.stringify(user);
+        safeWrite(USER_KEY, serialized);
+        safeWrite('user', serialized);
+        safeWrite('authUser', serialized);
+      } else {
+        safeWrite(USER_KEY, null);
+        safeWrite('user', null);
+        safeWrite('authUser', null);
+      }
     } catch {
       // ignore
     }
@@ -101,8 +145,13 @@ export const authStorage = {
   clear(reason = 'manual') {
     try {
       safeWrite(ACCESS_TOKEN_KEY, null);
+      safeWrite('accessToken', null);
       safeWrite(REFRESH_TOKEN_KEY, null);
       safeWrite(USER_KEY, null);
+      safeWrite('user', null);
+      safeWrite('authUser', null);
+      safeWrite(SESSION_ID_KEY, null);
+      safeWrite(SESSION_EXPIRY_KEY, null);
       safeWrite(LAST_ACTIVITY_KEY, null);
 
       // Notify all other tabs to logout as well

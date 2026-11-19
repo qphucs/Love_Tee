@@ -67,7 +67,7 @@ const StaffPos = () => {
   const { user } = useAuth();
   const tabsKey = `${TABS_KEY}_${user?.email || 'pos'}`;
   const [initial] = useState(() => readTabs(user?.email || 'pos'));
-  const initialTab = initial.tabs.find((tab) => tab.id === initial.activeId);
+  const initialTab = (initial?.tabs || []).find((tab) => tab.id === initial.activeId);
   const [tabs, setTabs] = useState(initial.tabs); // the active tab's data lives in cart / customer / voucherCodes
   const [activeId, setActiveId] = useState(initial.activeId);
   const { print: printReceipt, status: printStatus, reset: resetPrint } = useReceiptPrinter();
@@ -538,7 +538,7 @@ const StaffPos = () => {
                   </thead>
                   <tbody className="divide-y divide-gray-100">
                     {cart.map((item) => {
-                      const line = quote?.lines.find((quoted) => quoted.variantId === item.variantId);
+                      const line = (quote?.lines || []).find((quoted) => quoted.variantId === item.variantId);
                       return (
                         <tr key={item.variantId}>
                           <td className="px-3 py-2"><ProductThumb url={item.thumbnailUrl} name={item.productName} className="w-12 h-12" /></td>
@@ -676,9 +676,9 @@ const StaffPos = () => {
             </div>
             <div className="relative space-y-2">
               {voucherCodes.map((code) => {
-                const applied = quote?.appliedVouchers.find((voucher) => voucher.code === code);
-                const refused = rejected.find((voucher) => voucher.code === code);
-                const option = voucherOptions.find((item) => item.code === code);
+                const applied = (quote?.appliedVouchers || []).find((voucher) => voucher.code === code);
+                const refused = (rejected || []).find((voucher) => voucher.code === code);
+                const option = (voucherOptions || []).find((item) => item.code === code);
                 return refused ? (
                   <div key={code} className="text-xs px-3 py-2 rounded-xl bg-red-50 text-red-700 flex justify-between items-center gap-2">
                     <span className="min-w-0"><strong className="font-mono">{code}</strong> · {refused.message}</span>

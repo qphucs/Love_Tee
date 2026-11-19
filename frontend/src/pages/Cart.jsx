@@ -17,6 +17,7 @@ import EmptyState from '../components/shared/EmptyState';
 import CartSuggestions from '../components/shared/CartSuggestions';
 import CartItemEditModal from '../components/shared/CartItemEditModal';
 import useCart from '../hooks/useCart';
+import { calculateShippingFee, FREESHIP_THRESHOLD } from '../utils/shipping';
 
 
 const Cart = () => {
@@ -407,7 +408,24 @@ const Cart = () => {
 
           <div className="flex justify-between gap-3 text-sm"><span className="text-warm-500">Tạm tính</span><span>{formatCurrency(subtotal)}</span></div>
           <div className="flex justify-between gap-3 text-sm"><span className="text-warm-500">Giảm giá</span><span className="text-ok">−{formatCurrency(discount)}</span></div>
-          <div className="flex justify-between gap-3 text-sm"><span className="text-warm-500">Phí vận chuyển</span><span>{shipping === 0 ? 'Miễn phí' : formatCurrency(shipping)}</span></div>
+          <div className="flex justify-between gap-3 text-sm">
+            <span className="text-warm-500">Phí vận chuyển</span>
+            <span className={shipping === 0 && subtotal > 0 ? 'text-ok font-semibold' : ''}>
+              {shipping === 0 && subtotal > 0 ? 'Miễn phí' : (selectedItems.length > 0 ? formatCurrency(shipping || 30000) : '—')}
+            </span>
+          </div>
+
+          {selectedItems.length > 0 && (
+            subtotal >= FREESHIP_THRESHOLD ? (
+              <p className="rounded-xl bg-green-50 p-2 text-xs text-green-700 font-medium">
+                🎉 Đã đủ điều kiện <strong>Miễn phí vận chuyển</strong> (đơn từ {formatCurrency(FREESHIP_THRESHOLD)})
+              </p>
+            ) : (
+              <p className="rounded-xl bg-amber-50 p-2 text-xs text-amber-800">
+                Mua thêm <strong>{formatCurrency(FREESHIP_THRESHOLD - subtotal)}</strong> để được <strong>Freeship</strong> (Đồng giá: Nội tỉnh 20k, Ngoại tỉnh 30k)
+              </p>
+            )
+          )}
           <div className="flex items-baseline justify-between gap-3 border-t border-warm-100 pt-3.5">
             <span className="font-bold">Tổng thanh toán</span>
             <span className="text-2xl font-extrabold text-price tabular-nums">

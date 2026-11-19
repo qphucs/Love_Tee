@@ -13,11 +13,13 @@ import useToast from '../hooks/useToast';
 import { CHECK_FIELDS_MESSAGE } from '../services/apiClient';
 import AddressPicker from '../components/account/AddressPicker';
 import WalletPaymentBox from '../components/account/WalletPaymentBox';
+import PaymentQR from '../components/shared/PaymentQR';
 import useConfirm from '../hooks/useConfirm';
 import voucherApi from '../services/voucherApi';
 import VoucherCodeBox from '../components/shared/VoucherCodeBox';
 import VoucherPickerModal from '../components/shared/VoucherPickerModal';
 import { genderTag } from '../utils/genderLabels';
+import { calculateShippingFee, FREESHIP_THRESHOLD, isInnerRegion } from '../utils/shipping';
 
 
 const Checkout = () => {
@@ -61,14 +63,23 @@ const Checkout = () => {
   // how the shipping fee was computed: { zone: "Liên miền", weightGrams, free }
   const [shippingInfo, setShippingInfo] = useState(null);
   const applyPreview = useCallback((preview) => {
-    setSubtotal(Number(preview?.subtotalAmount) || 0);
-    setDiscount(Number(preview?.discountAmount) || 0);
-    setShipping(Number(preview?.shippingFee) || 0);
-    setShippingInfo({ zone: preview?.shippingZone, weightGrams: preview?.shippingWeightGrams, free: preview?.freeShipping });
-    setGrandTotal(Number(preview?.grandTotal) || 0);
+    const sub = Number(preview?.subtotalAmount) || 0;
+    const disc = Number(preview?.discountAmount) || 0;
+    const fee = preview?.shippingFee !== undefined
+      ? Number(preview?.shippingFee)
+      : calculateShippingFee(sub, deliveryAddress);
+    setSubtotal(sub);
+    setDiscount(disc);
+    setShipping(fee);
+    setShippingInfo({
+      zone: preview?.shippingZone || (isInnerRegion(deliveryAddress) ? 'Nội tỉnh (TP.HCM)' : 'Ngoại tỉnh / Toàn quốc'),
+      weightGrams: preview?.shippingWeightGrams,
+      free: fee === 0,
+    });
+    setGrandTotal(Number(preview?.grandTotal) || Math.max(0, sub - disc + fee));
     setAppliedVouchers(preview?.appliedVouchers || []);
     codesRef.current = (preview?.appliedVouchers || []).map((voucher) => voucher.code);
-  }, []);
+  }, [deliveryAddress]);
 
   const loadCheckoutData = useCallback(async () => {
     try {
@@ -419,6 +430,9 @@ const Checkout = () => {
               </label>
               </div>
             </div>
+            {paymentMethod === 'bank_transfer' && restToPay > 0 && (
+              <PaymentQR amount={restToPay} content="LOVETEE ORDER" className="mt-6" />
+            )}
           </div>
         </div>
 
@@ -480,16 +494,24 @@ const Checkout = () => {
                 </div>
               )}
               <div>
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Phí vận chuyển</span>
-                  <span className="font-medium text-gray-900">
+                <div className="flex justify-between items-center">
+                  <div>
+                    <span className="text-gray-500">Phí vận chuyển</span>
+                    <p className="text-[11px] text-gray-400">
+                      {shippingInfo?.zone || (isInnerRegion(deliveryAddress) ? 'Nội tỉnh: 20.000 ₫' : 'Ngoại tỉnh: 30.000 ₫')}
+                    </p>
+                  </div>
+                  <span className={`font-medium ${shipping === 0 ? 'text-green-600 font-semibold' : 'text-gray-900'}`}>
                     {shipping === 0 ? 'Miễn phí' : formatCurrency(shipping)}
                   </span>
                 </div>
-                {shippingInfo?.zone && (
-                  <p className="text-xs text-gray-400 mt-0.5">
-                    {shippingInfo.free ? 'Miễn phí vận chuyển cho đơn từ 499.000 ₫'
-                      : `${shippingInfo.zone} · ${((shippingInfo.weightGrams || 0) / 1000).toLocaleString('vi-VN')} kg (cộng 5.000 ₫ mỗi 500 g sau 500 g đầu)`}
+                {subtotal >= FREESHIP_THRESHOLD ? (
+                  <p className="text-xs text-green-600 mt-1.5 flex items-center gap-1 font-medium bg-green-50 rounded-lg px-2.5 py-1">
+                    <span>🎉</span> Đã đạt mức Freeship toàn quốc (đơn từ {formatCurrency(FREESHIP_THRESHOLD)})
+                  </p>
+                ) : (
+                  <p className="text-xs text-amber-700 mt-1.5 bg-amber-50 rounded-lg px-2.5 py-1">
+                    Mua thêm <strong>{formatCurrency(FREESHIP_THRESHOLD - subtotal)}</strong> để được <strong>Miễn phí vận chuyển</strong>!
                   </p>
                 )}
               </div>
