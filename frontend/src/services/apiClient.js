@@ -4,12 +4,31 @@ import toast from '../components/feedback/toastStore';
 // The LoveTee POS desktop app sets window.__LOVETEE_CONFIG__.apiBaseUrl at runtime (it forwards /api to the server
 // chosen in its settings); the web build uses VITE_API_BASE_URL.
 const RUNTIME_BASE_URL = typeof window !== 'undefined' ? window.__LOVETEE_CONFIG__?.apiBaseUrl : undefined;
-const BASE_URL = RUNTIME_BASE_URL || import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1';
+const rawEnvBase = (import.meta.env.VITE_API_BASE_URL || '').trim();
+const rawBase = RUNTIME_BASE_URL || rawEnvBase;
+
+function resolveBaseUrls(raw) {
+  if (!raw) {
+    return { v1: '/api/v1', v2: '/api/v2' };
+  }
+  const trimmed = raw.replace(/\/+$/, '');
+  if (trimmed.endsWith('/api/v1')) {
+    return { v1: trimmed, v2: trimmed.replace(/\/api\/v1$/, '/api/v2') };
+  }
+  if (trimmed.endsWith('/api')) {
+    return { v1: `${trimmed}/v1`, v2: `${trimmed}/v2` };
+  }
+  return { v1: `${trimmed}/api/v1`, v2: `${trimmed}/api/v2` };
+}
+
+const resolvedUrls = resolveBaseUrls(rawBase);
+const BASE_URL = resolvedUrls.v1;
 /** A backend exposed through an ngrok tunnel shows an interstitial page to browsers unless this header is sent. */
 const IS_NGROK = /ngrok/i.test(BASE_URL);
 
 /** API v2 (same backend): resources without the { success, message, data } envelope, errors as Problem Details. */
-const V2_BASE_URL = (!RUNTIME_BASE_URL && import.meta.env.VITE_API_V2_BASE_URL) || BASE_URL.replace(/\/v1\/?$/, '/v2');
+const rawV2 = (!RUNTIME_BASE_URL && import.meta.env.VITE_API_V2_BASE_URL ? import.meta.env.VITE_API_V2_BASE_URL.trim() : '') || '';
+const V2_BASE_URL = rawV2 ? rawV2.replace(/\/+$/, '') : resolvedUrls.v2;
 
 /** Error thrown for every failed request. `message` is the backend message when there is one. */
 export class ApiError extends Error {

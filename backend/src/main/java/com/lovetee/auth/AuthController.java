@@ -1,6 +1,7 @@
 package com.lovetee.auth;
 
 import com.lovetee.auth.dto.AuthResponse;
+import com.lovetee.auth.dto.GoogleLoginRequest;
 import com.lovetee.auth.dto.LoginRequest;
 import com.lovetee.auth.dto.RefreshTokenRequest;
 import com.lovetee.auth.dto.RegisterRequest;
@@ -37,6 +38,14 @@ public class AuthController {
     public ApiResponse<AuthResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
         AuthResponse auth = loginLimiter.attempt(request.getEmail(), http, () -> authService.login(request));
         return new ApiResponse<>(true, "Đăng nhập thành công", auth);
+    }
+
+    @Operation(summary = "Đăng nhập bằng Google",
+            description = "Xác thực Google ID Token và trả về thông tin đăng nhập.")
+    @CrossOrigin(origins = "*")
+    @PostMapping("/google")
+    public ApiResponse<AuthResponse> authenticateGoogle(@Valid @RequestBody GoogleLoginRequest request) {
+        return new ApiResponse<>(true, "Đăng nhập Google thành công", authService.loginWithGoogle(request));
     }
 
     @Operation(summary = "Làm mới access token",
