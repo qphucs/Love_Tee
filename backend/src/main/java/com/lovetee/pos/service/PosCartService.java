@@ -68,6 +68,10 @@ public class PosCartService {
             if (next.isEmpty()) return;
             throw new ConflictException("Đơn này đã thanh toán, hãy đóng đơn và tạo đơn mới");
         }
+        var expiryParams = new HashMap<String, Object>(p);
+        expiryParams.put("active", next.isEmpty() ? 0 : 1);
+        jdbc.update("UPDATE pos_carts SET expires_at=CASE WHEN :active=0 THEN SYSUTCDATETIME() WHEN expires_at<=SYSUTCDATETIME() OR NOT EXISTS (SELECT 1 FROM pos_cart_items ci WHERE ci.account_id=pos_carts.account_id AND ci.cart_id=pos_carts.cart_id) THEN DATEADD(MINUTE,15,SYSUTCDATETIME()) ELSE expires_at END WHERE account_id=:account AND cart_id=:cart",
+                expiryParams);
         Set<Integer> ids = new TreeSet<>(held(user,id).keySet());
         ids.addAll(next.keySet());
         ids.forEach(inventory::findForUpdate);
@@ -100,6 +104,9 @@ public class PosCartService {
         }
         var p = params(user,request.getCartId());
         if (lock(p)) throw new ConflictException("Đơn này đã thanh toán");
+        Integer expired = jdbc.queryForObject("SELECT CASE WHEN expires_at<=SYSUTCDATETIME() THEN 1 ELSE 0 END FROM pos_carts WHERE account_id=:account AND cart_id=:cart",
+                p, Integer.class);
+        if (Integer.valueOf(1).equals(expired)) throw new ConflictException("Hóa đơn chờ đã hết hạn, vui lòng tạo hóa đơn mới");
         var current = held(user,request.getCartId());
         if (!current.equals(wanted)) throw new ConflictException("Giỏ hàng đã thay đổi, vui lòng cập nhật giỏ trước khi thanh toán");
         wanted.keySet().forEach(inventory::findForUpdate);
@@ -110,5 +117,10 @@ public class PosCartService {
 
     private void clear(Map<String,Object> p) {
         jdbc.update("DELETE FROM pos_cart_items WHERE account_id=:account AND cart_id=:cart",p);
+    }
+
+    /** Releases inventory held by counter tabs that have expired, even after the cashier closes the browser. */
+    public int expireOverdue() {
+        return jdbc.update("DELETE FROM pos_cart_items WHERE EXISTS (SELECT 1 FROM pos_carts c WHERE c.account_id=pos_cart_items.account_id AND c.cart_id=pos_cart_items.cart_id AND c.paid=0 AND c.expires_at<=SYSUTCDATETIME())");
     }
 }

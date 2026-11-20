@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  AlertTriangle, Camera, CheckCircle2, ChevronDown, FileText, Lightbulb, Maximize2, RotateCcw, Minimize2,
+  AlertTriangle, Camera, CheckCircle2, ChevronDown, Clock3, FileText, Lightbulb, Maximize2, RotateCcw, Minimize2,
   PackageSearch, Plus, Printer, ShoppingCart, Ticket,
   Trash2, UserPlus, UserRound, X,
 } from 'lucide-react';
@@ -41,19 +41,20 @@ const reservedText = (warning) => `${warning.sku} (${warning.size} / ${warning.c
 const TABS_KEY = 'lovetee_pos_tabs';
 const OLD_HELD_SALES_KEY = 'lovetee_pos_held_sales';
 const MAX_TABS = 10;
-const newTabOf = (no) => ({ id: crypto.randomUUID(), no, cart: [], customer: null, voucherCodes: [] });
+const POS_TAB_TTL_MS = 15 * 60 * 1000;
+const newTabOf = (no) => ({ id: crypto.randomUUID(), no, createdAt: null, cart: [], customer: null, voucherCodes: [] });
 const readTabs = (email) => {
   try {
     const saved = JSON.parse(localStorage.getItem(`${TABS_KEY}_${email}`));
     if (Array.isArray(saved?.tabs) && saved.tabs.length) {
       const activeId = saved.tabs.some((tab) => tab.id === saved.activeId) ? saved.activeId : saved.tabs[0].id;
-      return { tabs: saved.tabs, activeId };
+      return { tabs: saved.tabs.map((tab) => ({ ...tab, createdAt: tab.createdAt || Date.now() })), activeId };
     }
     // the held sales of the previous version become tabs after an empty one
     const held = JSON.parse(localStorage.getItem(`${OLD_HELD_SALES_KEY}_${email}`));
     localStorage.removeItem(`${OLD_HELD_SALES_KEY}_${email}`);
     const tabs = [newTabOf(1), ...(Array.isArray(held) ? held : []).slice(0, MAX_TABS - 1)
-      .map((sale, index) => ({ id: sale.id, no: index + 2, cart: sale.cart || [], customer: sale.customer || null, voucherCodes: sale.voucherCodes || [] }))];
+      .map((sale, index) => ({ id: sale.id, no: index + 2, createdAt: sale.createdAt || Date.now(), cart: sale.cart || [], customer: sale.customer || null, voucherCodes: sale.voucherCodes || [] }))];
     return { tabs, activeId: tabs[0].id };
   } catch {
     const tab = newTabOf(1);
@@ -70,6 +71,8 @@ const StaffPos = () => {
   const initialTab = initial.tabs.find((tab) => tab.id === initial.activeId);
   const [tabs, setTabs] = useState(initial.tabs); // the active tab's data lives in cart / customer / voucherCodes
   const [activeId, setActiveId] = useState(initial.activeId);
+  const [clockNow, setClockNow] = useState(Date.now());
+  const expiringTabs = useRef(new Set());
   const { print: printReceipt, status: printStatus, reset: resetPrint } = useReceiptPrinter();
   const { setPosCartCount } = useStaffPos();
   const toast = useToast();
@@ -168,11 +171,20 @@ const StaffPos = () => {
   }, [keyword, composing, reloadProductsKey]);
 
   // every tab with the active one's live data: what is saved and what the tab bar shows
-  const liveTabs = tabs.map((tab) => (tab.id === activeId ? { ...tab, cart, customer, voucherCodes, stockHeld } : tab));
+  const liveTabs = tabs.map((tab) => {
+    const live = tab.id === activeId ? { ...tab, cart, customer, voucherCodes, stockHeld } : tab;
+    // The sole empty invoice is the counter's idle workspace, regardless of its number.
+    return tabs.length === 1 && !live.cart.length ? { ...live, createdAt: null } : live;
+  });
   const liveTabsJson = JSON.stringify({ tabs: liveTabs, activeId });
   useEffect(() => {
     try { localStorage.setItem(tabsKey, liveTabsJson); } catch { /* storage unavailable: kept for this page only */ }
   }, [tabsKey, liveTabsJson]);
+
+  useEffect(() => {
+    const timer = setInterval(() => setClockNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   // the logout box of the staff layout warns about the items not paid yet (all tabs)
   const unpaidUnits = liveTabs.reduce((sum, tab) => sum + unitsOf(tab.cart), 0);
@@ -188,13 +200,16 @@ const StaffPos = () => {
     setCartBusy(true);
     try {
       const previous = id === activeId ? cart : tabs.find((tab) => tab.id === id)?.cart || [];
+      const currentTab = liveTabs.find((tab) => tab.id === id);
+      const createdAt = tabs.length === 1 && !next.length ? null : currentTab?.createdAt || Date.now();
       await posApi.updateCart(id, next.map(({ variantId, quantity }) => ({ variantId, quantity })));
       try {
         const saved = JSON.parse(localStorage.getItem(tabsKey));
         if (saved?.tabs) localStorage.setItem(tabsKey, JSON.stringify({ ...saved,
-          tabs: saved.tabs.map((tab) => tab.id === id ? { ...tab, cart: next, stockHeld: true } : tab),
+          tabs: saved.tabs.map((tab) => tab.id === id ? { ...tab, cart: next, createdAt, stockHeld: true } : tab),
         }));
       } catch { /* local storage unavailable */ }
+      setTabs((current) => current.map((tab) => tab.id === id ? { ...tab, createdAt, stockHeld: true } : tab));
       done();
       const changes = new Map();
       previous.forEach((item) => changes.set(item.variantId, (changes.get(item.variantId) || 0) - item.quantity));
@@ -304,6 +319,26 @@ const StaffPos = () => {
     setQuote(null);
   };
 
+  useEffect(() => {
+    const expired = liveTabs.filter((tab) => tab.createdAt && Number(tab.createdAt) + POS_TAB_TTL_MS <= clockNow
+      && !expiringTabs.current.has(tab.id));
+    if (!expired.length) return;
+    expired.forEach((tab) => expiringTabs.current.add(tab.id));
+    const remaining = liveTabs.filter((tab) => !expired.some((item) => item.id === tab.id));
+    const nextTabs = remaining.length ? remaining : [newTabOf(1)];
+    setTabs(nextTabs);
+    if (expired.some((tab) => tab.id === activeId)) {
+      const expiredIndex = liveTabs.findIndex((tab) => tab.id === activeId);
+      showTab(nextTabs[Math.max(0, Math.min(expiredIndex - 1, nextTabs.length - 1))]);
+    }
+    expired.forEach((tab) => {
+      posApi.updateCart(tab.id, []).catch(() => {});
+      expiringTabs.current.delete(tab.id);
+    });
+    loadProducts();
+    toast.info(`Đã tự động xóa ${expired.length} hóa đơn chờ quá 15 phút`);
+  }, [clockNow, liveTabs, activeId, loadProducts, toast]);
+
   const switchTab = (id) => {
     if (cartLock.current || payBusy) return;
     if (id === activeId) return;
@@ -320,8 +355,9 @@ const StaffPos = () => {
       toast.warning(`Tối đa ${MAX_TABS} đơn cùng lúc: thanh toán hoặc đóng bớt một đơn`);
       return;
     }
-    const tab = newTabOf(Math.max(...tabs.map((item) => item.no)) + 1);
-    setTabs([...liveTabs, tab]);
+    const startedAt = Date.now();
+    const tab = { ...newTabOf(Math.max(...tabs.map((item) => item.no)) + 1), createdAt: startedAt };
+    setTabs([...liveTabs.map((item) => ({ ...item, createdAt: item.createdAt || startedAt })), tab]);
     showTab(tab);
   };
 
@@ -546,9 +582,10 @@ const StaffPos = () => {
               {liveTabs.map((tab) => {
                 const active = tab.id === activeId;
                 const units = unitsOf(tab.cart);
+                const secondsLeft = tab.createdAt ? Math.max(0, Math.ceil((Number(tab.createdAt) + POS_TAB_TTL_MS - clockNow) / 1000)) : null;
                 return (
                   <div key={tab.id} role="presentation"
-                    className={`relative shrink-0 w-44 rounded-xl border p-3 transition ${active ? 'border-primary-400 bg-primary-50/60 ring-1 ring-primary-400' : 'border-gray-200 bg-white hover:border-primary-200'}`}>
+                    className={`relative shrink-0 w-44 rounded-xl border p-3 pb-9 transition ${active ? 'border-primary-400 bg-primary-50/60 ring-1 ring-primary-400' : 'border-gray-200 bg-white hover:border-primary-200'}`}>
                     <button type="button" role="tab" aria-selected={active} onClick={() => switchTab(tab.id)} className="block w-full text-left pr-5">
                       <span className="block text-sm font-semibold text-gray-900">Đơn {tab.no}</span>
                       <span className="block text-xs text-gray-500 truncate">{tab.customer?.fullName || 'Khách lẻ'}</span>
@@ -560,6 +597,10 @@ const StaffPos = () => {
                     </button>
                     <button type="button" onClick={() => closeTab(tab)} aria-label={`Đóng Đơn ${tab.no}`} title="Đóng đơn"
                       className="absolute top-2 right-2 p-1 rounded text-gray-400 hover:text-red-600 hover:bg-red-50"><Trash2 className="w-3.5 h-3.5" /></button>
+                    {secondsLeft != null && <span aria-label={`Hóa đơn hết hạn sau ${Math.floor(secondsLeft / 60)} phút ${secondsLeft % 60} giây`}
+                      className={`absolute bottom-2 right-2 inline-flex items-center gap-1 text-[11px] tabular-nums ${secondsLeft <= 60 ? 'text-red-600' : 'text-gray-400'}`}>
+                      <Clock3 className="w-3 h-3" /> {String(Math.floor(secondsLeft / 60)).padStart(2, '0')}:{String(secondsLeft % 60).padStart(2, '0')}
+                    </span>}
                   </div>
                 );
               })}

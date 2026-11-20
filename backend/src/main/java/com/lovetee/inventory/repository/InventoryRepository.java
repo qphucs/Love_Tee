@@ -30,7 +30,8 @@ public interface InventoryRepository extends JpaRepository<Inventory, Integer> {
             SELECT h.variant_id, SUM(h.quantity) FROM (
                 SELECT d.variant_id, d.quantity FROM invoice_details d JOIN invoices i ON i.invoice_id=d.invoice_id
                 WHERE i.invoice_channel='online' AND i.invoice_status='pending' AND d.variant_id IN (:variantIds)
-                UNION ALL SELECT variant_id,quantity FROM pos_cart_items WHERE variant_id IN (:variantIds)
+                UNION ALL SELECT ci.variant_id,ci.quantity FROM pos_cart_items ci JOIN pos_carts c ON c.account_id=ci.account_id AND c.cart_id=ci.cart_id
+                    WHERE c.paid=0 AND c.expires_at>SYSUTCDATETIME() AND ci.variant_id IN (:variantIds)
             ) h GROUP BY h.variant_id
             """, nativeQuery = true)
     List<Object[]> reservedByVariantIds(@Param("variantIds") Collection<Integer> variantIds);

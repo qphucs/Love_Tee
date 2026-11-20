@@ -196,3 +196,6 @@ Each cart belongs to its staff account. Its quantities contribute to reserved al
 Editing/removing a cart updates its hold; checkout consumes it in the same transaction as stock deduction.
 Old local drafts are not automatically reserved on opening POS: the screen labels them until edited or paid.
 New reservations survive navigation/reloads; remove items or close the waiting sale to release them.
+
+## 023: Counter cart expiry
+Run 023_pos_cart_expiry.sql after migration 022. Waiting POS invoices expire 15 minutes after their latest cart update. Expired reservations stop counting toward available stock immediately and a scheduled backend job deletes their held items.

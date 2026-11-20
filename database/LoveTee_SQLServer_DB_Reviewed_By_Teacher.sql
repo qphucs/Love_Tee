@@ -1481,8 +1481,15 @@ GO
 IF OBJECT_ID('dbo.pos_carts','U') IS NULL
 CREATE TABLE dbo.pos_carts (
  account_id INT NOT NULL REFERENCES accounts(account_id), cart_id VARCHAR(80) NOT NULL,
- paid BIT NOT NULL DEFAULT 0, PRIMARY KEY(account_id, cart_id)
+ paid BIT NOT NULL DEFAULT 0, expires_at DATETIME2(0) NOT NULL DEFAULT DATEADD(MINUTE,15,SYSUTCDATETIME()),
+ PRIMARY KEY(account_id, cart_id)
 );
+GO
+IF COL_LENGTH('dbo.pos_carts','expires_at') IS NULL
+    ALTER TABLE dbo.pos_carts ADD expires_at DATETIME2(0) NOT NULL CONSTRAINT DF_pos_carts_expires_at DEFAULT DATEADD(MINUTE,15,SYSUTCDATETIME());
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID('dbo.pos_carts') AND name='IX_pos_carts_expiry')
+    CREATE INDEX IX_pos_carts_expiry ON dbo.pos_carts(expires_at) WHERE paid=0;
 GO
 IF OBJECT_ID('dbo.pos_cart_items','U') IS NULL
 BEGIN
