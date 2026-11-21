@@ -2,6 +2,7 @@ package com.lovetee.product.service;
 
 import com.lovetee.category.Category;
 import com.lovetee.category.CategoryRepository;
+import com.lovetee.common.search.DateRanges;
 import com.lovetee.category.CategoryTree;
 import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ConflictException;
@@ -41,6 +42,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.lovetee.common.util.MoneyFormat;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -76,13 +78,17 @@ public class AdminProductService {
 
     // ---------------------------------------------------------------- products
 
-    /** stock: in | low | out; status: active | inactive; sort: createdAt | price | stock | name | code, asc / desc. */
+    /**
+     * stock: in | low | out; status: active | inactive; sort: createdAt | price | stock | name | code, asc / desc;
+     * fromDate / toDate: created in that date range.
+     */
     @Transactional(readOnly = true)
     public PageResponse<ProductSummaryResponse> searchProducts(String keyword, Integer categoryId, String status,
                                                                String stock, Boolean allowCustomization, String sort,
-                                                               int page, int size) {
+                                                               LocalDate fromDate, LocalDate toDate, int page, int size) {
+        DateRanges.requireOrdered(fromDate, toDate);
         AdminProductQuery.Criteria criteria = new AdminProductQuery.Criteria(keyword,
-                categoryTree.withDescendants(categoryId), status, stock, allowCustomization, sort);
+                categoryTree.withDescendants(categoryId), status, stock, allowCustomization, sort, fromDate, toDate);
         int pageSize = Paging.size(size);
         int pageIndex = Paging.page(page);
         List<Long> ids = productQuery.searchIds(criteria, pageIndex * pageSize, pageSize);
@@ -276,12 +282,14 @@ public class AdminProductService {
 
     /** Recent sales of the product (invoice snapshots), newest first. */
     @Transactional(readOnly = true)
-    public PageResponse<ProductSaleRow> sales(Long productId, int page, int size) {
+    public PageResponse<ProductSaleRow> sales(Long productId, String keyword, LocalDate fromDate, LocalDate toDate,
+                                                 int page, int size) {
         findProduct(productId);
+        DateRanges.requireOrdered(fromDate, toDate);
         int pageSize = Paging.size(size);
         int pageIndex = Paging.page(page);
-        return PageResponse.of(productQuery.sales(productId, pageIndex * pageSize, pageSize), pageIndex, pageSize,
-                productQuery.countSales(productId));
+        return PageResponse.of(productQuery.sales(productId, keyword, fromDate, toDate, pageIndex * pageSize, pageSize),
+                pageIndex, pageSize, productQuery.countSales(productId, keyword, fromDate, toDate));
     }
 
     // ---------------------------------------------------------------- variants

@@ -10,8 +10,10 @@ import com.lovetee.couple.dto.request.CoupleGreetingRequest;
 import com.lovetee.couple.dto.response.CoupleMomentResponse;
 import com.lovetee.common.util.SecurityUtils;
 import jakarta.validation.Valid;
+import java.time.LocalDate;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 import com.lovetee.common.apidoc.ApiDocGroups;
 import io.swagger.v3.oas.annotations.Operation;
@@ -28,16 +30,18 @@ public class AdminCoupleController {
     private final CoupleCareService coupleCareService;
     private final SecurityUtils securityUtils;
 
-    /** keyword: couple name, member name, phone or customer code; status: active | pending | archived. */
+    /** keyword: couple name, member name, phone or customer code; status: active | pending | archived; fromDate / toDate: created. */
     @Operation(summary = "Danh sách cặp đôi",
-            description = "keyword: tên cặp đôi, tên / SĐT thành viên, mã khách; status: active | pending | archived.")
+            description = "keyword: tên cặp đôi, tên / SĐT thành viên, mã khách; status: active | pending | archived; fromDate / toDate (yyyy-MM-dd): ngày tạo.")
     @GetMapping
     public ApiResponse<PageResponse<AdminCoupleSummaryResponse>> getCouples(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String status,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
-        return ApiResponse.success(adminCoupleService.search(keyword, status, page, size));
+        return ApiResponse.success(adminCoupleService.search(keyword, status, fromDate, toDate, page, size));
     }
 
     @Operation(summary = "Chi tiết cặp đôi",

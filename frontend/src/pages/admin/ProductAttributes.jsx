@@ -9,11 +9,15 @@ import Modal from '../../components/ui/Modal';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
 import Pagination from '../../components/shared/Pagination';
+import NoResults from '../../components/shared/NoResults';
+import SearchBox from '../../components/shared/SearchBox';
 import useAttributeOptions from '../../hooks/useAttributeOptions';
 import useClientPaging from '../../hooks/useClientPaging';
+import useLocalSearch from '../../hooks/useLocalSearch';
 import useConfirm from '../../hooks/useConfirm';
 import useToast from '../../hooks/useToast';
 import { inputClass } from './product/productFormOptions';
+import { matchesKeyword } from '../../utils/searchText';
 
 const TABS = [
   { key: 'sizes', label: 'Size', icon: Ruler },
@@ -35,7 +39,10 @@ const ProductAttributes = () => {
   const isColors = tab === 'colors';
   const { sizes, colors, loading, error, reload } = useAttributeOptions();
   const rows = isColors ? colors : sizes;
-  const { pageItems, pagination } = useClientPaging(rows);
+  // search by name (and colour code), no case and no marks; the list is short, so it is filtered on the page
+  const search = useLocalSearch();
+  const visibleRows = search.keyword ? rows.filter((row) => matchesKeyword(search.keyword, row.name, row.hexCode)) : rows;
+  const { pageItems, pagination } = useClientPaging(visibleRows);
   const toast = useToast();
   const confirm = useConfirm();
   const [editing, setEditing] = useState(null); // { entry?, form }
@@ -167,11 +174,15 @@ const ProductAttributes = () => {
         })}
       </div>
 
+      <SearchBox {...search.search} className="max-w-md" placeholder={`Tìm ${noun} theo tên${isColors ? ' hoặc mã màu (#…)' : ''}…`} ariaLabel={`Tìm ${noun}`} />
+
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
         {loading && rows.length === 0 ? <Loading text="Đang tải danh sách..." /> : error ? (
           <div className="p-4"><ErrorState title="Không tải được danh sách" message={error.message} onRetry={reload} /></div>
         ) : rows.length === 0 ? (
           <p className="py-14 text-center text-sm text-gray-500">Chưa có {noun} nào. Bấm "Thêm {noun} mới" để tạo.</p>
+        ) : visibleRows.length === 0 ? (
+          <NoResults keyword={search.keyword} emptyText={`Không có ${noun} nào khớp tìm kiếm`} onClear={search.search.onClear} />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm whitespace-nowrap">

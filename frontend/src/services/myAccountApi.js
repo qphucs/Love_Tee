@@ -65,10 +65,12 @@ export const myOverviewApi = {
 };
 
 export const myOrdersApi = {
-  /** tab: all | pending | processing | shipping | completed | cancelled → { tab, keyword, counts, page } */
-  search: ({ tab = 'all', keyword = '', page = 0, size = 10 } = {}, options = {}) => {
+  /** tab: all | pending | processing | shipping | completed | cancelled; fromDate / toDate: ngày đặt (yyyy-MM-dd) → { tab, keyword, counts, page } */
+  search: ({ tab = 'all', keyword = '', fromDate, toDate, page = 0, size = 10 } = {}, options = {}) => {
     const params = new URLSearchParams({ tab, page, size });
     if (keyword.trim()) params.set('keyword', keyword.trim());
+    if (fromDate) params.set('fromDate', fromDate);
+    if (toDate) params.set('toDate', toDate);
     return data(apiClient.get(`/me/orders?${params}`, options));
   },
   /** "Mua lại" → { addedLines, addedQuantity, skipped: [{ productName, reason }] } */

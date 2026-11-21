@@ -7,6 +7,7 @@ import com.lovetee.common.exception.ConflictException;
 import com.lovetee.common.exception.ResourceNotFoundException;
 import com.lovetee.common.response.FieldErrorResponse;
 import com.lovetee.common.response.PageResponse;
+import com.lovetee.common.search.DateRanges;
 import com.lovetee.common.util.Paging;
 import com.lovetee.couple.entity.Couple;
 import com.lovetee.couple.repository.CoupleRepository;
@@ -28,6 +29,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -56,19 +58,17 @@ public class CustomerManagementService {
     private final StaffAccessService staffAccessService;
     private final VoucherService voucherService;
 
-    /** keyword: code, name, phone, email; status: active | blocked; type: online | counter; sort: code|name|createdAt|orders|spent|points. */
+    /**
+     * keyword: code, name, phone, email; status: active | blocked; type: online | counter; couple: in_love | single
+     * (null = all); sort: code|name|createdAt|orders|spent|points; fromDate / toDate: registered in that date range.
+     */
     @Transactional(readOnly = true)
     public PageResponse<CustomerSummary> search(AuthenticatedUser user, String keyword, String status, String type,
-                                                String sort, int page, int size) {
-        return search(user, keyword, status, type, null, sort, page, size);
-    }
-
-    /** couple: in_love | single (null = all). */
-    @Transactional(readOnly = true)
-    public PageResponse<CustomerSummary> search(AuthenticatedUser user, String keyword, String status, String type,
-                                                String couple, String sort, int page, int size) {
+                                                String couple, String sort, LocalDate fromDate, LocalDate toDate,
+                                                int page, int size) {
         staffAccessService.memberOf(user);
-        CustomerQuery.Criteria criteria = new CustomerQuery.Criteria(keyword, status, type, couple, sort);
+        DateRanges.requireOrdered(fromDate, toDate);
+        CustomerQuery.Criteria criteria = new CustomerQuery.Criteria(keyword, status, type, couple, sort, fromDate, toDate);
         int pageSize = Paging.size(size);
         int pageIndex = Paging.page(page);
         return PageResponse.of(customerQuery.search(criteria, pageIndex * pageSize, pageSize), pageIndex, pageSize,

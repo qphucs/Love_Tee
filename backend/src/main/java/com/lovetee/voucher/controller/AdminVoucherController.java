@@ -11,7 +11,9 @@ import com.lovetee.voucher.dto.response.AdminVoucherStatsResponse;
 import com.lovetee.voucher.service.AdminVoucherService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
+import java.time.LocalDate;
 import com.lovetee.common.apidoc.ApiDocGroups;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -36,10 +38,12 @@ public class AdminVoucherController {
             @RequestParam(required = false) Boolean isCoupleOnly,
             @RequestParam(required = false) String state,
             @RequestParam(required = false) String sort,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         return ApiResponse.success(adminVoucherService.search(keyword, isActive, discountType, isPublic, isCoupleOnly,
-                state, sort, page, size));
+                state, sort, fromDate, toDate, page, size));
     }
 
     @Operation(summary = "Số liệu voucher",

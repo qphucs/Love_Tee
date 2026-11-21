@@ -9,6 +9,8 @@ import Pagination from '../../components/shared/Pagination';
 import SortHeader from '../../components/shared/SortHeader';
 import useListQuery from '../../hooks/useListQuery';
 import SearchBox from '../../components/shared/SearchBox';
+import DateRangeFilter from '../../components/shared/DateRangeFilter';
+import { dateRangeParams } from '../../utils/dateRange';
 import Highlight from '../../components/shared/Highlight';
 import NoResults from '../../components/shared/NoResults';
 import Modal from '../../components/ui/Modal';
@@ -54,8 +56,10 @@ const stockState = (product) => (!product.isActive ? 'off' : product.totalStock 
 
 const ProductManagement = () => {
   const list = useListQuery({
-    defaults: { categoryId: '', status: '', stock: '', custom: '', sort: '' },
-    fetcher: ({ custom, ...query }, options) => adminProductApi.getProducts({ ...query, allowCustomization: custom || undefined }, options),
+    defaults: { categoryId: '', status: '', stock: '', custom: '', sort: '', from: '', to: '' },
+    fetcher: ({ custom, from, to, ...query }, options) => adminProductApi.getProducts({
+      ...query, allowCustomization: custom || undefined, ...dateRangeParams(from, to),
+    }, options),
   });
   const { params, setParams, setPage, setSize, result, loading, error, keyword, reload: load } = list;
   const navigate = useNavigate();
@@ -112,6 +116,9 @@ const ProductManagement = () => {
               <option value="true">Cho phép custom</option>
               <option value="false">Không custom</option>
             </FilterSelect>
+            <div className="sm:col-span-2">
+              <DateRangeFilter from={params.from} to={params.to} onChange={setParams} label="Ngày tạo" />
+            </div>
         </div>
       </div>
 

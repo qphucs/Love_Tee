@@ -4,6 +4,8 @@ import com.lovetee.common.apidoc.ApiDocGroups;
 import com.lovetee.common.response.ApiResponse;
 import com.lovetee.common.response.PageResponse;
 import com.lovetee.common.util.SecurityUtils;
+import org.springframework.format.annotation.DateTimeFormat;
+import java.time.LocalDate;
 import com.lovetee.wallet.dto.WalletDtos.*;
 import com.lovetee.wallet.service.BankAccountService;
 import com.lovetee.wallet.service.WalletAdminService;
@@ -36,8 +38,10 @@ public class AdminWalletController {
     public ApiResponse<PageResponse<AdminWithdrawalView>> withdrawals(
             @RequestParam(required = false) String status, @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Long customerId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-        return ApiResponse.success(withdrawalService.search(status, keyword, customerId, page, size));
+        return ApiResponse.success(withdrawalService.search(status, keyword, customerId, fromDate, toDate, page, size));
     }
 
     @Operation(summary = "Duyệt yêu cầu rút", description = "Chỉ từ chờ duyệt. Ghi người duyệt và báo cho khách.")
@@ -68,8 +72,10 @@ public class AdminWalletController {
     public ApiResponse<PageResponse<AdminTopupView>> topups(
             @RequestParam(required = false) String status, @RequestParam(required = false) Boolean late,
             @RequestParam(required = false) String keyword, @RequestParam(required = false) Long customerId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-        return ApiResponse.success(queryService.topups(status, late, keyword, customerId, page, size));
+        return ApiResponse.success(queryService.topups(status, late, keyword, customerId, fromDate, toDate, page, size));
     }
 
     @Operation(summary = "Tổng hợp ví cần xử lý",
@@ -93,9 +99,12 @@ public class AdminWalletController {
             description = "Mọi giao dịch cổng thanh toán báo về (đối soát). result: matched | mismatch | late | unmatched (không khớp lệnh nạp nào).")
     @GetMapping("/wallet/transfers")
     public ApiResponse<PageResponse<AdminTransferView>> transfers(@RequestParam(required = false) String result,
+                                                                  @RequestParam(required = false) String keyword,
+                                                                  @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+                                                                  @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
                                                                   @RequestParam(defaultValue = "0") int page,
                                                                   @RequestParam(defaultValue = "20") int size) {
-        return ApiResponse.success(queryService.transfers(result, page, size));
+        return ApiResponse.success(queryService.transfers(result, keyword, fromDate, toDate, page, size));
     }
 
     @Operation(summary = "Ví của khách hàng", description = "Số dư, tổng nạp / rút, 10 giao dịch gần nhất và tài khoản ngân hàng (số đầy đủ).")

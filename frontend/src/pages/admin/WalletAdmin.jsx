@@ -6,7 +6,9 @@ import ErrorState from '../../components/shared/ErrorState';
 import MoneyText from '../../components/shared/MoneyText';
 import Pagination from '../../components/shared/Pagination';
 import SearchBox from '../../components/shared/SearchBox';
+import DateRangeFilter from '../../components/shared/DateRangeFilter';
 import NoResults from '../../components/shared/NoResults';
+import { dateRangeParams } from '../../utils/dateRange';
 import { TopupBadge, WithdrawalBadge } from '../../components/wallet/walletUi';
 import useConfirm from '../../hooks/useConfirm';
 import useListQuery from '../../hooks/useListQuery';
@@ -86,8 +88,8 @@ const WithdrawalsTab = ({ onChanged }) => {
   const confirm = useConfirm();
   const toast = useToast();
   const list = useListQuery({
-    prefix: 'w', defaults: { status: 'pending' }, defaultSize: 20,
-    fetcher: (query, options) => adminWalletApi.withdrawals(query, options),
+    prefix: 'w', defaults: { status: 'pending', from: '', to: '' }, defaultSize: 20,
+    fetcher: ({ from, to, ...query }, options) => adminWalletApi.withdrawals({ ...query, ...dateRangeParams(from, to) }, options),
   });
   const done = (text) => {
     toast.success(text);
@@ -122,7 +124,7 @@ const WithdrawalsTab = ({ onChanged }) => {
 
   return (
     <div className="space-y-4">
-      <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col md:flex-row gap-3">
+      <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col md:flex-row md:flex-wrap gap-3">
         <SearchBox {...list.search} className="flex-1" placeholder="Tìm theo mã LTRUT…" ariaLabel="Tìm yêu cầu rút" />
         <select value={list.params.status} onChange={(event) => list.setParams({ status: event.target.value })} aria-label="Trạng thái" className={selectClass}>
           <option value="">Tất cả trạng thái</option>
@@ -132,6 +134,7 @@ const WithdrawalsTab = ({ onChanged }) => {
           <option value="rejected">Từ chối</option>
           <option value="cancelled">Khách huỷ</option>
         </select>
+        <DateRangeFilter from={list.params.from} to={list.params.to} onChange={list.setParams} label="Ngày tạo yêu cầu" />
       </div>
       <ListFrame list={list} rows={rows} emptyText="Không có yêu cầu rút nào" head={(
         <>
@@ -189,8 +192,8 @@ const TopupsTab = ({ onChanged }) => {
   const confirm = useConfirm();
   const toast = useToast();
   const list = useListQuery({
-    prefix: 't', defaults: { status: '', late: '' }, defaultSize: 20,
-    fetcher: (query, options) => adminWalletApi.topups(query, options),
+    prefix: 't', defaults: { status: '', late: '', from: '', to: '' }, defaultSize: 20,
+    fetcher: ({ from, to, ...query }, options) => adminWalletApi.topups({ ...query, ...dateRangeParams(from, to) }, options),
   });
   const rows = useOpenRows(list.result?.items || [], (topup) => topup.topupId);
   const resolve = (topup, action) => confirm({
@@ -215,7 +218,7 @@ const TopupsTab = ({ onChanged }) => {
 
   return (
     <div className="space-y-4">
-      <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col md:flex-row gap-3">
+      <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col md:flex-row md:flex-wrap gap-3">
         <SearchBox {...list.search} className="flex-1" placeholder="Tìm theo mã LTNAP…" ariaLabel="Tìm lệnh nạp" />
         <select value={list.params.status} onChange={(event) => list.setParams({ status: event.target.value })} aria-label="Trạng thái" className={selectClass}>
           <option value="">Tất cả trạng thái</option>
@@ -229,6 +232,7 @@ const TopupsTab = ({ onChanged }) => {
           <option value="">Tất cả thời điểm</option>
           <option value="true">Tiền về sau hạn</option>
         </select>
+        <DateRangeFilter from={list.params.from} to={list.params.to} onChange={list.setParams} label="Ngày tạo lệnh" />
       </div>
       <ListFrame list={list} rows={rows} emptyText="Không có lệnh nạp nào" head={(
         <>
@@ -279,14 +283,18 @@ const TopupsTab = ({ onChanged }) => {
 /** Every transfer the payment provider reported (reconciliation with the bank statement). */
 const TransfersTab = () => {
   const list = useListQuery({
-    prefix: 'tr', defaults: { result: '' }, defaultSize: 20,
-    fetcher: ({ result, page, size }, options) => adminWalletApi.transfers({ result, page, size }, options),
+    prefix: 'tr', defaults: { result: '', from: '', to: '' }, defaultSize: 20,
+    fetcher: ({ result, from, to, keyword, page, size }, options) => adminWalletApi.transfers({
+      result, keyword, ...dateRangeParams(from, to), page, size,
+    }, options),
   });
   const rows = useOpenRows(list.result?.items || [], (event) => event.eventId);
   return (
     <div className="space-y-4">
       <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col md:flex-row gap-3 md:items-center">
-        <p className="flex-1 text-sm text-gray-500">Mỗi giao dịch của cổng thanh toán được ghi một lần; gửi lại không cộng ví lần hai.</p>
+        <SearchBox {...list.search} className="flex-1" placeholder="Tìm theo mã giao dịch ngân hàng, nội dung CK…" ariaLabel="Tìm giao dịch chuyển khoản" />
+        <DateRangeFilter from={list.params.from} to={list.params.to} onChange={list.setParams} label="Ngày nhận" />
+        <p className="text-sm text-gray-500 md:max-w-xs">Mỗi giao dịch của cổng thanh toán được ghi một lần; gửi lại không cộng ví lần hai.</p>
         <select value={list.params.result} onChange={(event) => list.setParams({ result: event.target.value })} aria-label="Kết quả" className={selectClass}>
           <option value="">Tất cả kết quả</option>
           {Object.entries(TRANSFER_RESULT).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}

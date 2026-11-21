@@ -16,6 +16,8 @@ import useConfirm from '../../hooks/useConfirm';
 import useToast from '../../hooks/useToast';
 import useUnsavedChanges, { isDirty } from '../../hooks/useUnsavedChanges';
 import SearchBox from '../../components/shared/SearchBox';
+import DateRangeFilter from '../../components/shared/DateRangeFilter';
+import { dateRangeParams } from '../../utils/dateRange';
 import IdField from '../../components/admin/IdField';
 import Highlight from '../../components/shared/Highlight';
 import NoResults from '../../components/shared/NoResults';
@@ -80,8 +82,10 @@ const CategoryProducts = ({ categoryId }) => {
 const Categories = () => {
   const list = useListQuery({
     // shows the active categories first; 'all' is the explicit "Tất cả trạng thái" (an empty value would fall back to the default)
-    defaults: { status: 'active', sort: '' },
-    fetcher: ({ status, ...query }, options) => adminCategoryApi.getCategories({ ...query, status: status === 'all' ? '' : status }, options),
+    defaults: { status: 'active', sort: '', from: '', to: '' },
+    fetcher: ({ status, from, to, ...query }, options) => adminCategoryApi.getCategories({
+      ...query, status: status === 'all' ? '' : status, ...dateRangeParams(from, to),
+    }, options),
   });
   const { params, setParams, setPage, setSize, result, loading, error, keyword, reload } = list;
   const toast = useToast();
@@ -237,6 +241,7 @@ const Categories = () => {
             <option value="active">Đang hoạt động</option>
             <option value="inactive">Ngừng</option>
           </select>
+          <DateRangeFilter from={params.from} to={params.to} onChange={setParams} label="Ngày tạo" />
         </div>
       </div>
 

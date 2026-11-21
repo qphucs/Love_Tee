@@ -10,6 +10,8 @@ import Loading from '../../components/shared/Loading';
 import NoResults from '../../components/shared/NoResults';
 import Pagination from '../../components/shared/Pagination';
 import SearchBox from '../../components/shared/SearchBox';
+import DateRangeFilter from '../../components/shared/DateRangeFilter';
+import { dateRangeParams } from '../../utils/dateRange';
 import InquiryImages from '../../components/custom-inquiry/InquiryImages';
 import InquiryInfo, { InquiryStatusBadge } from '../../components/custom-inquiry/InquiryInfo';
 import useConfirm from '../../hooks/useConfirm';
@@ -149,9 +151,9 @@ const CustomInquiries = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedId = searchParams.get('id');
   const list = useListQuery({
-    defaults: { tab: 'pending', status: '' },
-    fetcher: ({ tab, status, keyword, page, size }, options) => adminCustomInquiryApi.search({
-      tab, status: tab === 'processed' ? status : '', keyword, page, size,
+    defaults: { tab: 'pending', status: '', from: '', to: '' },
+    fetcher: ({ tab, status, keyword, from, to, page, size }, options) => adminCustomInquiryApi.search({
+      tab, status: tab === 'processed' ? status : '', keyword, ...dateRangeParams(from, to), page, size,
     }, options),
   });
   const { params, setParams, setPage, setSize, result, loading, error, keyword, reload } = list;
@@ -205,6 +207,7 @@ const CustomInquiries = () => {
               </div>
             )}
             <SearchBox {...list.search} placeholder="Tìm theo mã LTC, tên, SĐT, Zalo…" ariaLabel="Tìm yêu cầu custom" />
+            <DateRangeFilter className="mt-3" from={params.from} to={params.to} onChange={setParams} label="Ngày gửi" />
           </div>
 
           {loading && !result ? <Loading text="Đang tải yêu cầu..." />

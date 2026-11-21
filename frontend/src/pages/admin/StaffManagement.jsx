@@ -18,6 +18,8 @@ import useConfirm from '../../hooks/useConfirm';
 import useToast from '../../hooks/useToast';
 import useUnsavedChanges, { isDirty } from '../../hooks/useUnsavedChanges';
 import SearchBox from '../../components/shared/SearchBox';
+import DateRangeFilter from '../../components/shared/DateRangeFilter';
+import { dateRangeParams } from '../../utils/dateRange';
 import Highlight from '../../components/shared/Highlight';
 import NoResults from '../../components/shared/NoResults';
 import { CHECK_FIELDS_MESSAGE } from '../../services/apiClient';
@@ -32,12 +34,13 @@ const selectClass = 'bg-white border border-gray-200 rounded-xl px-3 py-2 text-s
 const SORT_FIELDS = { code: 'staffCode', name: 'fullName', createdAt: 'createdAt' };
 
 /** URL filters → parameters of GET /admin/staff. */
-const toApiQuery = ({ keyword, status, position, sort, page, size }) => {
+const toApiQuery = ({ keyword, status, position, from, to, sort, page, size }) => {
   const [field, direction] = (sort || '').split(',');
   return {
     keyword: keyword || undefined,
     status: status === '' || status === undefined ? undefined : status === 'active',
     position: position || undefined,
+    ...dateRangeParams(from, to), // fromDate / toDate: ngày tạo hồ sơ
     sort: SORT_FIELDS[field] ? `${SORT_FIELDS[field]},${direction || 'asc'}` : 'staffId,desc',
     page,
     size,
@@ -248,7 +251,7 @@ const StaffDrawer = ({ staffId, onClose, onEdit, onReset, onToggle }) => {
  */
 const StaffManagement = () => {
   const list = useListQuery({
-    defaults: { status: '', position: '', sort: '' },
+    defaults: { status: '', position: '', sort: '', from: '', to: '' },
     fetcher: async (query, options) => (await staffApi.getStaffList(toApiQuery(query), options)).data,
   });
   const { params, setParams, setPage, setSize, result, loading, error, keyword, reload: load } = list;
@@ -315,8 +318,8 @@ const StaffManagement = () => {
 
   const exportExcel = async () => {
     try {
-      const { keyword: exportKeyword, status, position } = toApiQuery(params);
-      await staffApi.exportExcel({ keyword: exportKeyword, status, position });
+      const { keyword: exportKeyword, status, position, fromDate, toDate } = toApiQuery(params);
+      await staffApi.exportExcel({ keyword: exportKeyword, status, position, fromDate, toDate });
       toast.success('Đã xuất danh sách nhân viên ra Excel');
     } catch {
       // apiClient already showed the error
@@ -372,6 +375,7 @@ const StaffManagement = () => {
           <select value={params.position} onChange={(event) => setParams({ position: event.target.value })} className={selectClass} aria-label="Chức vụ">
             <option value="">Tất cả chức vụ</option>{positions.map((position) => <option key={position} value={position}>{position}</option>)}
           </select>
+          <DateRangeFilter from={params.from} to={params.to} onChange={setParams} label="Ngày tạo" />
         </div>
       </div>
 
