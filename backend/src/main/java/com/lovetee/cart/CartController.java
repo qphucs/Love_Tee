@@ -1,6 +1,5 @@
 package com.lovetee.cart;
 
-import com.lovetee.cart.dto.AddPairToCartRequest;
 import com.lovetee.cart.dto.AddToCartRequest;
 import com.lovetee.cart.dto.CartItemResponse;
 import com.lovetee.cart.dto.CartResponse;
@@ -42,15 +41,8 @@ public class CartController {
         return ApiResponse.success(response);
     }
 
-    @Operation(summary = "Thêm một cặp áo vào giỏ",
-            description = "Hai biến thể của cùng một sản phẩm cho phép mua cặp (trùng nhau cũng được); quantity = số cặp. Trả 2 dòng cùng pairGroupId, giá chia từ giá cặp. Cặp giống hệt đã có trong giỏ thì tăng số lượng.")
-    @PostMapping("/pairs")
-    public ApiResponse<List<CartItemResponse>> addPair(@Valid @RequestBody AddPairToCartRequest body) {
-        return ApiResponse.success(cartService.addPair(securityUtils.getCurrentCustomerId(), body));
-    }
-
     @Operation(summary = "Đổi số lượng, màu hoặc size một dòng giỏ hàng",
-            description = "quantity bắt buộc; variantId (không bắt buộc) = màu / size khác của cùng sản phẩm, trùng một dòng đã có thì gộp hai dòng. Dòng của một cặp: đổi số lượng cả cặp, không đổi được màu / size.")
+            description = "quantity bắt buộc; variantId (không bắt buộc) = màu / size khác của cùng sản phẩm, trùng một dòng đã có thì gộp hai dòng.")
     @PutMapping("/items/{cartItemId}")
     public ApiResponse<CartItemResponse> updateItem(
             @PathVariable Long cartItemId,
@@ -60,7 +52,7 @@ public class CartController {
     }
 
     /** Removes a line from the customer's own cart (cart lines are temporary, not business records). */
-    @Operation(summary = "Bỏ một dòng khỏi giỏ (dòng của cặp thì bỏ cả cặp)",
+    @Operation(summary = "Bỏ một dòng khỏi giỏ",
             description = "DELETE duy nhất cùng với \"xoá giỏ\": dòng giỏ hàng là dữ liệu tạm, không phải dữ liệu nghiệp vụ.")
     @DeleteMapping("/items/{cartItemId}")
     public ApiResponse<String> deleteItem(@PathVariable Long cartItemId) {

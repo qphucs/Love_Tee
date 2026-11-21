@@ -81,12 +81,18 @@ export const adminStoreSettingsApi = {
   update: (payload) => data(apiClient.put('/admin/store-settings', payload)),
 };
 
-/** Dashboard of the shop. range: 7d | 30d | 12m */
+/**
+ * Dashboard of the shop. range: 7d | 30d | 12m | custom (then dates = { from, to } as yyyy-MM-dd); channel: all | online | pos.
+ */
+const dashboardParams = (range, channel, dates = {}) => (
+  range === 'custom' ? { range, channel, from: dates.from, to: dates.to } : { range, channel }
+);
+
 export const adminDashboardApi = {
-  getOverview: (range, options) => data(apiClient.get('/admin/dashboard', { params: { range }, ...options })),
+  getOverview: (range, channel, options, dates) => data(apiClient.get('/admin/dashboard', { params: dashboardParams(range, channel, dates), ...options })),
   /** Downloads the revenue report of the period as .xlsx (the browser saves it). */
-  exportExcel: async (range) => {
-    const { blob, fileName } = await apiClient.get('/admin/dashboard/export', { params: { range }, responseType: 'blob' });
+  exportExcel: async (range, channel, dates) => {
+    const { blob, fileName } = await apiClient.get('/admin/dashboard/export', { params: dashboardParams(range, channel, dates), responseType: 'blob' });
     const url = window.URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;

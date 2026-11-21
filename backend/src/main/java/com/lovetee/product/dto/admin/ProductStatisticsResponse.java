@@ -16,6 +16,4 @@ public class ProductStatisticsResponse {
     private long inactiveProducts;
     /** Active variants with total stock 0. */
     private long outOfStockVariants;
-    /** Products that can be bought as a pair. */
-    private long pairProducts;
 }

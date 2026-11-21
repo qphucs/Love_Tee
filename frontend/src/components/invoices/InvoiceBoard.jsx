@@ -1,25 +1,32 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ReceiptText, RotateCcw } from 'lucide-react';
+import { ChevronRight, ReceiptText, RotateCcw } from 'lucide-react';
 import Pagination from '../shared/Pagination';
 import SearchBox from '../shared/SearchBox';
 import Highlight from '../shared/Highlight';
 import NoResults from '../shared/NoResults';
 import useListQuery from '../../hooks/useListQuery';
+import useWideScreen from '../../hooks/useWideScreen';
 import Loading from '../shared/Loading';
 import ErrorState from '../shared/ErrorState';
 import MoneyText from '../shared/MoneyText';
 import InvoiceDrawer, { StatusBadge } from './InvoiceDrawer';
 import { INVOICE_STATUS, PAYMENT_STATUS } from '../../utils/invoiceStatus';
-import { formatDateTime } from '../../utils/formatDate';
 import { CHANNEL_LABELS } from './invoiceLabels';
+import { CellStack, MobileCard } from '../ui';
+import formatCurrency from '../../utils/formatCurrency';
+import { formatDate, formatDateTime } from '../../utils/formatDate';
 
 const PAGE_SIZE = 20;
 const LIVE_REFRESH_MS = 10_000;
-const STATUS_FILTERS = ['pending', 'confirmed', 'processing', 'shipping', 'completed', 'cancelled', 'refunded'];
+const STATUS_FILTERS = ['pending', 'confirmed', 'shipping', 'completed', 'cancelled', 'refunded'];
 // A counter sale is completed and paid when it is made: only these statuses can exist, and payment is not a filter.
 const POS_STATUS_FILTERS = ['completed', 'refunded'];
 // "Đã hoàn tiền" is already a status tab, so the payment filter leaves it out.
+// Small line under the total: was the money collected (the list does not carry the payment method)
+const COLLECTED = { paid: 'Đã thu', unpaid: 'Chưa thu', partial: 'Thu một phần', refunded: 'Đã hoàn tiền' };
+const COLLECTED_TONE = { paid: 'text-green-700', unpaid: 'text-red-600', partial: 'text-amber-700', refunded: 'text-warm-500' };
+
 const PAYMENT_FILTERS = Object.entries(PAYMENT_STATUS).filter(([code]) => code !== 'refunded');
 // defaultChannel: '' = both channels together (admin, told apart by the "Kênh" column), 'pos' = the counter sales
 // first (staff). dateBy: '' = from / to on the order date; 'completed' = on the completion date
@@ -31,10 +38,12 @@ const filtersFor = (defaultChannel) => ({ status: '', channel: defaultChannel, p
  * payment and dates; everything in the URL, with the detail drawer. Staff and admin see every online order and counter
  * invoice of the one shop; only the admin refunds (the backend offers the button).
  */
+
 const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDetailsView = false, defaultChannel = '' }) => {
   const FILTERS = filtersFor(defaultChannel);
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedId = searchParams.get('id');
+  const wide = useWideScreen();
   const invoiceList = useListQuery({
     defaults: FILTERS,
     defaultSize: PAGE_SIZE,
@@ -115,16 +124,13 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
       </div>
 
       <div className="bg-white rounded-2xl border border-gray-100 p-4 space-y-3">
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {['', ...statusFilters].map((code) => (
-            <button key={code || 'all'} type="button" onClick={() => setParams({ status: code })}
-              className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap ${status === code ? 'bg-primary-600 text-white' : 'bg-gray-50 text-gray-600 hover:bg-gray-100'}`}>
-              {code ? INVOICE_STATUS[code].label : 'Tất cả'}
-            </button>
-          ))}
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-6 gap-3 text-sm">
-          <SearchBox {...invoiceList.search} className="md:col-span-2 xl:col-span-3" placeholder="Tìm theo mã đơn, tên khách, SĐT, mã khách…" ariaLabel="Tìm hoá đơn" />
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-8 gap-3 text-sm">
+          <SearchBox {...invoiceList.search} className="md:col-span-2 xl:col-span-2" placeholder="Tìm theo mã đơn, tên khách, SĐT, mã khách…" ariaLabel="Tìm hoá đơn" />
+          <select value={status} onChange={(event) => setParams({ status: event.target.value })} aria-label="Trạng thái hóa đơn"
+            className="xl:col-span-2 px-3 py-2 bg-white border border-gray-200 rounded-xl">
+            <option value="">Trạng thái: Tất cả</option>
+            {statusFilters.map((code) => <option key={code} value={code}>{INVOICE_STATUS[code].label}</option>)}
+          </select>
           <select value={channel} onChange={(event) => changeChannel(event.target.value)} aria-label="Kênh bán"
             className="px-3 py-2 bg-white border border-gray-200 rounded-xl">
             <option value="">Kênh: Tất cả</option>
@@ -138,7 +144,7 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
               {PAYMENT_FILTERS.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
             </select>
           )}
-          <div className="flex items-center gap-2 md:col-span-2 xl:col-span-1">
+          <div className="flex items-center gap-2 md:col-span-2 xl:col-span-2">
             <input type="date" value={fromDate} max={toDate || undefined} onChange={(event) => setParams({ from: event.target.value })}
               aria-label="Từ ngày" className="flex-1 min-w-0 px-2 py-2 border border-gray-200 rounded-xl" />
             <input type="date" value={toDate} min={fromDate || undefined} onChange={(event) => setParams({ to: event.target.value })}
@@ -157,60 +163,87 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
         )}
       </div>
 
-      <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
+      <div className={selectedId && wide ? 'grid grid-cols-[minmax(0,1fr)_minmax(440px,36rem)] gap-5 items-start' : ''}>
+      <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden min-w-0">
         {loading && !list ? <Loading text="Đang tải hóa đơn..." /> : error ? (
           <div className="p-4"><ErrorState title="Không tải được hóa đơn" message={error.message} onRetry={() => load()} /></div>
         ) : items.length === 0 ? (
           <NoResults keyword={keyword} emptyText={`Không có hóa đơn nào${hasFilters ? ' khớp bộ lọc' : ''}`} icon={ReceiptText} onClear={invoiceList.search.onClear} />
         ) : (
-          <div className={`overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
-            <table className="w-full text-sm min-w-[720px]">
+          <div className={loading ? 'opacity-60' : ''}>
+            {/* phones: one card per invoice */}
+            <ul className="md:hidden space-y-2 p-3 bg-warm-50/60">
+              {items.map((row) => (
+                <li key={row.invoiceId}>
+                  <MobileCard active={String(row.invoiceId) === selectedId} onClick={() => selectInvoice(row.invoiceId)}
+                    code={<Highlight text={row.invoiceCode} keyword={keyword} />}
+                    status={<StatusBadge status={row.invoiceStatus} label={row.invoiceStatusLabel} />}
+                    title={row.customerName || 'Khách lẻ'}
+                    subtitle={[CHANNEL_LABELS[row.invoiceChannel], formatDateTime(row.createdAt, { seconds: false })].filter(Boolean).join(' · ')}
+                    amount={formatCurrency(Number(row.grandTotal) || 0)} />
+                </li>
+              ))}
+            </ul>
+            <div className="hidden md:block overflow-x-auto">
+            <table className="w-full text-sm table-fixed min-w-[760px]">
+              <colgroup>
+                <col className="w-[24%]" /><col className="w-[24%]" /><col className="w-[18%]" /><col className="w-[16%]" /><col className="w-[14%]" /><col className="w-12" />
+              </colgroup>
               <thead className="bg-gray-50 text-gray-500 text-left">
                 <tr>
-                  <th className="px-4 py-3 font-medium">ID</th>
-                  <th className="px-4 py-3 font-medium">Kênh</th>
+                  <th className="px-4 py-3 font-medium">Mã đơn</th>
                   <th className="px-4 py-3 font-medium">Khách hàng</th>
                   <th className="px-4 py-3 font-medium text-right">Tổng tiền</th>
                   <th className="px-4 py-3 font-medium">Trạng thái</th>
-                  <th className="px-4 py-3 font-medium">Thanh toán</th>
                   <th className="px-4 py-3 font-medium">Ngày tạo</th>
+                  <th className="px-2 py-3"><span className="sr-only">Mở chi tiết</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
-                {items.map((row) => (
-                  <tr key={row.invoiceId} onClick={() => selectInvoice(row.invoiceId)}
-                    className={`cursor-pointer hover:bg-gray-50 ${String(row.invoiceId) === selectedId ? 'bg-primary-50/60' : ''}`}>
-                    <td className="px-4 py-3">
-                      <button type="button" className="font-mono font-semibold text-gray-900 hover:text-primary-600"
-                        onClick={(event) => { event.stopPropagation(); selectInvoice(row.invoiceId); }}>
-                        <Highlight text={row.invoiceCode} keyword={keyword} />
-                      </button>
-                      {freshIds.has(row.invoiceId) && (
-                        <span className="ml-1.5 align-middle text-[10px] font-bold text-white bg-primary-600 rounded px-1.5 py-0.5">Mới</span>
-                      )}
-                      <p className="text-[11px] text-gray-400">
-                        {row.itemCount} SP
-                        {row.hasCustomItems && <span className="ml-1 text-primary-600 font-semibold">· Custom</span>}
-                      </p>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className={`inline-block text-xs font-semibold rounded-full px-2.5 py-0.5 ${row.invoiceChannel === 'pos'
-                        ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-700'}`}>
-                        {CHANNEL_LABELS[row.invoiceChannel] || row.invoiceChannel}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <p className="text-gray-900">{row.customerName ? <Highlight text={row.customerName} keyword={keyword} /> : 'Khách lẻ'}</p>
-                      <p className="text-xs text-gray-500"><Highlight text={row.customerPhone} keyword={keyword} />{row.customerCode ? <> · <Highlight text={row.customerCode} keyword={keyword} /></> : null}</p>
-                    </td>
-                    <td className="px-4 py-3 text-right"><MoneyText value={row.grandTotal} className="font-semibold text-gray-900" /></td>
-                    <td className="px-4 py-3"><StatusBadge status={row.invoiceStatus} label={row.invoiceStatusLabel} /></td>
-                    <td className="px-4 py-3 text-xs text-gray-600">{PAYMENT_STATUS[row.paymentStatus] || row.paymentStatus}</td>
-                    <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{formatDateTime(row.createdAt)}</td>
-                  </tr>
-                ))}
+                {items.map((row) => {
+                  const open = String(row.invoiceId) === selectedId;
+                  const time = formatDateTime(row.createdAt, { seconds: false }).split(' ')[1];
+                  return (
+                    <tr key={row.invoiceId} onClick={() => selectInvoice(row.invoiceId)}
+                      className={`cursor-pointer ${open ? 'bg-primary-50' : 'hover:bg-gray-50'}`}>
+                      <td className="px-4 py-3">
+                        <CellStack
+                          primary={(
+                            <span className="font-mono font-semibold">
+                              <Highlight text={row.invoiceCode} keyword={keyword} />
+                              {freshIds.has(row.invoiceId) && (
+                                <span className="ml-1.5 align-middle font-sans text-[10px] font-bold text-white bg-primary-600 rounded px-1.5 py-0.5">Mới</span>
+                              )}
+                            </span>
+                          )}
+                          secondary={[CHANNEL_LABELS[row.invoiceChannel] || row.invoiceChannel, `${row.itemCount ?? 0} SP`, row.hasCustomItems && 'Custom']
+                            .filter(Boolean).join(' · ')} />
+                      </td>
+                      <td className="px-4 py-3">
+                        <CellStack
+                          primary={row.customerName ? <Highlight text={row.customerName} keyword={keyword} /> : 'Khách lẻ'}
+                          secondary={row.customerPhone ? <Highlight text={row.customerPhone} keyword={keyword} /> : '—'} />
+                      </td>
+                      <td className="px-4 py-3">
+                        <CellStack align="right"
+                          primary={<MoneyText value={row.grandTotal} className="font-semibold" />}
+                          secondary={<span className={COLLECTED_TONE[row.paymentStatus] || ''}>{COLLECTED[row.paymentStatus] || PAYMENT_STATUS[row.paymentStatus] || '—'}</span>} />
+                      </td>
+                      <td className="px-4 py-3"><StatusBadge status={row.invoiceStatus} label={row.invoiceStatusLabel} /></td>
+                      <td className="px-4 py-3"><CellStack primary={formatDate(row.createdAt)} secondary={time} /></td>
+                      <td className="px-2 py-3 text-right">
+                        <button type="button" aria-label={`Mở chi tiết ${row.invoiceCode}`}
+                          onClick={(event) => { event.stopPropagation(); selectInvoice(row.invoiceId); }}
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] text-warm-400 hover:bg-warm-100 hover:text-warm-900">
+                          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
+            </div>
           </div>
         )}
         {list && (
@@ -221,8 +254,9 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
 
       {selectedId && (
         <InvoiceDrawer key={selectedId} api={api} invoiceId={selectedId} onClose={closeDrawer} onChanged={load}
-          showCustomLinks={showCustomLinks} />
+          showCustomLinks={showCustomLinks} inline={wide} />
       )}
+      </div>
     </div>
   );
 };

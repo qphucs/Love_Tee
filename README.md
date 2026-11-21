@@ -1,5 +1,7 @@
 # LoveTee
 
+[![CI](https://github.com/qphucs/Love_Tee/actions/workflows/ci.yml/badge.svg)](https://github.com/qphucs/Love_Tee/actions/workflows/ci.yml)
+
 LoveTee la website ban ao cap doi, custom ao va Love Day reward, kem khu ban hang tai quay cho nhan vien cua hang.
 
 ## Tech stack
@@ -72,7 +74,11 @@ Backend la lop chan that (SecurityConfig + kiem tra pham vi cua hang trong servi
 - **Xuất nhập tồn** (`/admin/inventory`): 4 tab Số tồn, Nhập hàng (phiếu PN), Xuất hàng (phiếu xuất hàng PX: trả nhà cung
   cấp, dùng nội bộ, tặng...; xuất huỷ PH cho hàng hỏng; chỉ admin lập, lý do bắt buộc, không vượt tồn) và Lịch sử (sổ kho).
   Phiếu đã lưu không sửa được. Dòng kiểm kê cũ (loại `adjust`) vẫn hiện trong Lịch sử với nhãn "Kiểm kê (cũ)".
-- **Giữ hàng của đơn online:** đơn chờ xác nhận giữ hàng (số bán được = tồn − hàng đang giữ). Đơn trả bằng **chuyển khoản**
+- **Đơn online và quầy dùng chung một số tồn (toàn bộ hàng ở quầy):** quầy được bán trước, đơn online chờ xác nhận không chặn
+  quầy (quầy chỉ thấy dòng nhắc). Chỉ admin xác nhận đơn online, sau khi nhân viên lấy đủ áo; lúc đó mới trừ kho, không đủ thì
+  không xác nhận được và admin bấm **Huỷ vì hết hàng**. Luồng: Chờ xác nhận → Đã xác nhận → Đang giao → Hoàn thành; nhân viên chỉ
+  chuyển Đang giao và Hoàn thành. Đơn chờ quá 24 giờ thì admin nhận thông báo nhắc.
+- **Giữ hàng của đơn online (giữa các khách online):** đơn chờ xác nhận được trừ khỏi số khách online còn đặt được (tồn − hàng đang giữ). Đơn trả bằng **chuyển khoản**
   chỉ giữ hàng `lovetee.order.payment-hold-minutes` phút (mặc định 120, cột `invoices.payment_expires_at`); quá hạn mà chưa có tiền,
   job mỗi phút tự huỷ đơn (nhả hàng, hoàn voucher và phần đã trả bằng ví). Nhân viên đối chiếu sao kê rồi bấm **Xác nhận đã nhận tiền**
   (nhập mã giao dịch ngân hàng, mỗi mã dùng một lần): đơn thành đã thanh toán, hết hạn giữ hàng và mới xác nhận đơn được. COD và đơn

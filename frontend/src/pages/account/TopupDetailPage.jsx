@@ -156,26 +156,15 @@ const TopupDetailPage = () => {
               <Card padding="md">
                 <div className="grid grid-cols-1 md:grid-cols-[220px_1fr] gap-6 items-start">
                   <div className="text-center">
-                    {(() => {
-                      const transferContent = instruction.content || instruction.transferContent || topup.topupCode;
-                      const primaryQr = instruction.qrImageUrl || instruction.qrUrl;
-                      const fallbackQr = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(`2|99|${instruction.accountNumber}|${instruction.accountHolder}|${instruction.amount}|${transferContent}`)}`;
-                      const qrSrc = !qrFailed && primaryQr ? primaryQr : fallbackQr;
-
-                      return (
-                        <div className="relative group">
-                          <img
-                            src={qrSrc}
-                            alt={`Mã QR chuyển ${formatCurrency(instruction.amount)} nội dung ${transferContent}`}
-                            onError={() => {
-                              if (!qrFailed) setQrFailed(true);
-                            }}
-                            className="w-[220px] h-[220px] mx-auto rounded-xl border border-warm-200 bg-white object-contain p-2 shadow-sm"
-                          />
-                          <p className="mt-2 text-xs font-medium text-warm-600">Quét bằng app ngân hàng bất kỳ</p>
-                        </div>
-                      );
-                    })()}
+                    {instruction.qrImageUrl && !qrFailed ? (
+                      <img src={instruction.qrImageUrl} alt={`Mã QR chuyển ${formatCurrency(instruction.amount)} nội dung ${instruction.content}`}
+                        onError={() => setQrFailed(true)} className="w-[220px] h-auto mx-auto rounded-xl border border-warm-200 bg-white" />
+                    ) : (
+                      <div className="w-[220px] h-[220px] mx-auto rounded-xl border border-dashed border-warm-300 flex items-center justify-center text-xs text-warm-500 p-4">
+                        Không tải được mã QR, hãy chuyển khoản theo thông tin bên cạnh.
+                      </div>
+                    )}
+                    <p className="mt-2 text-xs text-warm-500">Quét bằng app ngân hàng bất kỳ</p>
                   </div>
                   <div className="divide-y divide-warm-100">
                     <div className="pb-3">
@@ -188,17 +177,11 @@ const TopupDetailPage = () => {
                       <p className="font-semibold text-warm-900">{instruction.accountHolder}</p>
                     </div>
                     <CopyRow label="Số tiền" value={Number(instruction.amount)} display={formatCurrency(instruction.amount)} strong />
-                    <CopyRow
-                      label="Nội dung chuyển khoản"
-                      value={instruction.content || instruction.transferContent || topup.topupCode}
-                      display={instruction.content || instruction.transferContent || topup.topupCode}
-                      mono
-                      strong
-                    />
+                    <CopyRow label="Nội dung chuyển khoản" value={instruction.content} mono strong />
                   </div>
                 </div>
                 <p className="mt-4 text-sm text-warm-700 bg-amber-50 border border-amber-200 rounded-xl p-3">
-                  Nhập <strong>đúng số tiền</strong> và <strong>đúng nội dung {instruction.content || instruction.transferContent || topup.topupCode}</strong>. Sai số tiền thì ví chưa được cộng
+                  Nhập <strong>đúng số tiền</strong> và <strong>đúng nội dung {instruction.content}</strong>. Sai số tiền thì ví chưa được cộng
                   cho tới khi shop kiểm tra.
                 </p>
               </Card>

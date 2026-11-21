@@ -2,7 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveShipmentProgress } from './shipmentStatus.js';
 
-test('resolveShipmentProgress: pending/processing order defaults to Step 1 (Processing)', () => {
+test('resolveShipmentProgress: a pending order has not started any step', () => {
+  const result = resolveShipmentProgress({ invoiceStatus: 'pending', shippingStatus: 'pending' });
+
+  assert.equal(result.currentStep, 0);
+  assert.equal(result.activeStepKey, 'pending');
+  assert.equal(result.statusText, 'Chờ xác nhận');
+  assert.ok(result.steps.every((step) => step.status === 'upcoming'));
+});
+
+test('resolveShipmentProgress: confirmed/processing order is at Step 1 (Processing)', () => {
   const result = resolveShipmentProgress({
     invoiceStatus: 'confirmed',
     shippingStatus: 'processing',

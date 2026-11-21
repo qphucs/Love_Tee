@@ -23,11 +23,11 @@ const AddressPicker = ({ value, onChange }) => {
   const load = useCallback(async (selectId) => {
     setError(null);
     try {
-      const list = await myAddressApi.list();
+      const list = await myAddressApi.list() || [];
       setAddresses(list);
-      const usable = list.filter((address) => !address.needsUpdate);
-      const chosen = usable.find((address) => address.addressId === selectId)
-        || usable.find((address) => address.isDefault) || usable[0] || null;
+      const usable = (list || []).filter((address) => !address.needsUpdate);
+      const chosen = (usable || []).find((address) => address.addressId === selectId)
+        || (usable || []).find((address) => address.isDefault) || usable[0] || null;
       onChangeRef.current(chosen);
     } catch (err) {
       setError(err);

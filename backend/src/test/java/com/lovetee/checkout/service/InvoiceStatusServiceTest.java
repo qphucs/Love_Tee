@@ -105,7 +105,7 @@ class InvoiceStatusServiceTest {
     void cancellingGivesTheWalletPartBack() {
         Invoice invoice = paidPartlyByWallet("pending");
 
-        service.changeStatusByShop(invoice, change("cancelled", "Hết hàng"), 9, false);
+        service.changeStatusByShop(invoice, change("cancelled", "Hết hàng"), 1, true);
 
         assertThat(wallet.balance(7L)).isEqualByComparingTo("250000");
         assertThat(wallet.count("payment_reversal")).isEqualTo(1);
@@ -176,10 +176,10 @@ class InvoiceStatusServiceTest {
     @Test
     void cancellingAConfirmedOrderRestoresTheStockAndGivesTheVoucherBack() {
         Invoice invoice = online("pending");
-        service.changeStatusByShop(invoice, change("confirmed", null), 9, false);
+        service.changeStatusByShop(invoice, change("confirmed", null), 1, true);
         assertThat(stock.quantity(5)).isEqualTo(8);
 
-        service.changeStatusByShop(invoice, change("cancelled", "Khách đổi ý"), 9, false);
+        service.changeStatusByShop(invoice, change("cancelled", "Khách đổi ý"), 1, true);
 
         assertThat(invoice.getInvoiceStatus()).isEqualTo("cancelled");
         assertThat(stock.quantity(5)).isEqualTo(10);
@@ -188,19 +188,19 @@ class InvoiceStatusServiceTest {
         ArgumentCaptor<InvoiceHistory> history = ArgumentCaptor.forClass(InvoiceHistory.class);
         verify(historyRepository, times(2)).save(history.capture());
         assertThat(history.getAllValues().get(1).getStatusTo()).isEqualTo("cancelled");
-        assertThat(history.getAllValues().get(1).getUpdatedByAccountId()).isEqualTo(9);
+        assertThat(history.getAllValues().get(1).getUpdatedByAccountId()).isEqualTo(1);
         assertThat(history.getAllValues().get(1).getNote()).isEqualTo("Khách đổi ý");
     }
 
     @Test
     void cancellingNeedsAReason() {
-        assertThatThrownBy(() -> service.changeStatusByShop(online("pending"), change("cancelled", " "), 9, false))
+        assertThatThrownBy(() -> service.changeStatusByShop(online("pending"), change("cancelled", " "), 1, true))
                 .isInstanceOf(BadRequestException.class);
     }
 
     @Test
     void shippingNeedsACarrierAndGeneratesTheTrackingCode() {
-        Invoice invoice = online("processing");
+        Invoice invoice = online("confirmed");
         assertThatThrownBy(() -> service.changeStatusByShop(invoice, change("shipping", null), 9, false))
                 .isInstanceOf(BadRequestException.class).hasMessageContaining("chọn đơn vị vận chuyển");
 
@@ -213,17 +213,17 @@ class InvoiceStatusServiceTest {
 
     @Test
     void anUnknownCarrierIsRefusedAndNothingChanges() {
-        Invoice invoice = online("processing");
+        Invoice invoice = online("confirmed");
         assertThatThrownBy(() -> service.changeStatusByShop(invoice,
                 new InvoiceStatusService.ShopChange("shipping", null, "Shipper tự do", null), 9, false))
                 .isInstanceOf(BadRequestException.class).hasMessageContaining("không hợp lệ");
-        assertThat(invoice.getInvoiceStatus()).isEqualTo("processing");
+        assertThat(invoice.getInvoiceStatus()).isEqualTo("confirmed");
         assertThat(invoice.getTrackingCode()).isNull();
     }
 
     @Test
     void theCarrierCanBeGivenByNameToo() {
-        Invoice invoice = online("processing");
+        Invoice invoice = online("confirmed");
         service.changeStatusByShop(invoice, new InvoiceStatusService.ShopChange("shipping", null, "viettel post", null), 9, false);
         assertThat(invoice.getCarrierName()).isEqualTo("Viettel Post");
         assertThat(invoice.getTrackingCode()).startsWith("VTP");
@@ -265,8 +265,7 @@ class InvoiceStatusServiceTest {
     void refundingADeliveredOrderPutsItsGoodsBackInStock() {
         Invoice invoice = online("pending");
         invoice.addTransaction(PaymentTransaction.builder().paymentMethod("cod").amount(BigDecimal.valueOf(500_000)).status("pending").build());
-        service.changeStatusByShop(invoice, change("confirmed", null), 9, false);
-        service.changeStatusByShop(invoice, change("processing", null), 9, false);
+        service.changeStatusByShop(invoice, change("confirmed", null), 1, true);
         service.changeStatusByShop(invoice, new InvoiceStatusService.ShopChange("shipping", null, "GHN", null), 9, false);
         service.changeStatusByShop(invoice, change("completed", null), 9, false);
         assertThat(stock.quantity(5)).isEqualTo(8);
@@ -319,7 +318,7 @@ class InvoiceStatusServiceTest {
     void anOrderWaitingForATransferCannotBeConfirmedBeforeTheMoneyIsReceived() {
         Invoice invoice = waitingForTransfer();
 
-        assertThatThrownBy(() -> service.changeStatusByShop(invoice, change("confirmed", null), 9, false))
+        assertThatThrownBy(() -> service.changeStatusByShop(invoice, change("confirmed", null), 1, true))
                 .isInstanceOf(ConflictException.class).hasMessageContaining("xác nhận đã nhận tiền");
         assertThat(stock.quantity(5)).isEqualTo(10);
 
@@ -329,7 +328,7 @@ class InvoiceStatusServiceTest {
         assertThat(invoice.getTransactions().get(0).getStatus()).isEqualTo("success");
         assertThat(invoice.getTransactions().get(0).getProviderTransactionId()).isEqualTo("FT123");
 
-        service.changeStatusByShop(invoice, change("confirmed", null), 9, false);
+        service.changeStatusByShop(invoice, change("confirmed", null), 1, true);
         assertThat(stock.quantity(5)).isEqualTo(8);
     }
 
@@ -390,7 +389,7 @@ class InvoiceStatusServiceTest {
     @Test
     void aCancelledOrderCannotBePaidAnyMore() {
         Invoice invoice = waitingForTransfer();
-        service.changeStatusByShop(invoice, change("cancelled", "Khách đổi ý"), 9, false);
+        service.changeStatusByShop(invoice, change("cancelled", "Khách đổi ý"), 1, true);
 
         assertThatThrownBy(() -> service.confirmPayment(invoice, "FT300", 9)).isInstanceOf(ConflictException.class);
     }
@@ -399,9 +398,9 @@ class InvoiceStatusServiceTest {
     void cancellingAnOrderWhoseTransferWasConfirmedGivesTheMoneyBackToTheWallet() {
         Invoice invoice = waitingForTransfer();
         service.confirmPayment(invoice, "FT400", 9);
-        service.changeStatusByShop(invoice, change("confirmed", null), 9, false);
+        service.changeStatusByShop(invoice, change("confirmed", null), 1, true);
 
-        service.changeStatusByShop(invoice, change("cancelled", "Khách đổi ý"), 9, false);
+        service.changeStatusByShop(invoice, change("cancelled", "Khách đổi ý"), 1, true);
 
         assertThat(wallet.balance(7L)).isEqualByComparingTo("750000");
         assertThat(invoice.getTransactions().get(0).getStatus()).isEqualTo("refunded");
@@ -414,8 +413,7 @@ class InvoiceStatusServiceTest {
 
     private Invoice shipping() {
         Invoice invoice = online("pending");
-        service.changeStatusByShop(invoice, change("confirmed", null), 9, false);
-        service.changeStatusByShop(invoice, change("processing", null), 9, false);
+        service.changeStatusByShop(invoice, change("confirmed", null), 1, true);
         service.changeStatusByShop(invoice, new InvoiceStatusService.ShopChange("shipping", null, "GHN", null), 9, false);
         return invoice;
     }
@@ -425,13 +423,13 @@ class InvoiceStatusServiceTest {
         Invoice invoice = shipping();
         assertThat(stock.quantity(5)).isEqualTo(8);
 
-        service.changeStatusByShop(invoice, change("cancelled", "Giao thất bại: khách không nhận"), 9, false);
+        service.changeStatusByShop(invoice, change("cancelled", "Giao thất bại: khách không nhận"), 1, true);
 
         assertThat(invoice.getInvoiceStatus()).isEqualTo("cancelled");
         assertThat(invoice.getShippingStatus()).isEqualTo("returned");
         assertThat(stock.quantity(5)).isEqualTo(10);
         assertThat(stock.movements).extracting(movement -> movement.getType()).containsExactly("online_sale", "cancel_restore");
-        assertThatThrownBy(() -> service.changeStatusByShop(invoice, change("cancelled", "lần nữa"), 9, false))
+        assertThatThrownBy(() -> service.changeStatusByShop(invoice, change("cancelled", "lần nữa"), 1, true))
                 .isInstanceOf(ConflictException.class);
         assertThat(stock.quantity(5)).isEqualTo(10);
     }
@@ -439,7 +437,7 @@ class InvoiceStatusServiceTest {
     @Test
     void aFailedDeliveryNeedsAReasonAndIsNotForTheCustomer() {
         Invoice invoice = shipping();
-        assertThatThrownBy(() -> service.changeStatusByShop(invoice, change("cancelled", " "), 9, false))
+        assertThatThrownBy(() -> service.changeStatusByShop(invoice, change("cancelled", " "), 1, true))
                 .isInstanceOf(BadRequestException.class);
         assertThat(InvoiceStatusPolicy.canCustomerCancel(com.lovetee.checkout.entity.InvoiceStatus.SHIPPING)).isFalse();
         assertThat(invoice.getInvoiceStatus()).isEqualTo("shipping");
@@ -450,7 +448,45 @@ class InvoiceStatusServiceTest {
     void staffCannotChangeAPosInvoice() {
         Invoice pos = online("completed");
         pos.setInvoiceChannel("pos");
-        assertThatThrownBy(() -> service.changeStatusByShop(pos, change("cancelled", "x"), 9, false))
+        assertThatThrownBy(() -> service.changeStatusByShop(pos, change("cancelled", "x"), 1, true))
                 .isInstanceOf(ConflictException.class);
+    }
+
+    @Test
+    void onlyTheAdminConfirmsOrCancelsAnOnlineOrder() {
+        Invoice invoice = online("pending");
+        assertThatThrownBy(() -> service.changeStatusByShop(invoice, change("confirmed", null), 9, false))
+                .isInstanceOf(ForbiddenException.class).hasMessageContaining("xác nhận");
+        assertThatThrownBy(() -> service.changeStatusByShop(invoice, change("cancelled", "Hết hàng"), 9, false))
+                .isInstanceOf(ForbiddenException.class).hasMessageContaining("hủy");
+        assertThat(invoice.getInvoiceStatus()).isEqualTo("pending");
+        assertThat(stock.quantity(5)).isEqualTo(10);
+    }
+
+    @Test
+    void staffShipAndCompleteAConfirmedOrder() {
+        Invoice invoice = online("pending");
+        service.changeStatusByShop(invoice, change("confirmed", null), 1, true);
+        assertThat(stock.quantity(5)).isEqualTo(8);
+
+        service.changeStatusByShop(invoice, new InvoiceStatusService.ShopChange("shipping", null, "GHN", null), 9, false);
+        service.changeStatusByShop(invoice, change("completed", null), 9, false);
+
+        assertThat(invoice.getInvoiceStatus()).isEqualTo("completed");
+        assertThat(stock.quantity(5)).isEqualTo(8); // taken once, at the confirmation
+    }
+
+    @Test
+    void aConfirmationIsRefusedWhenTheCounterSoldTheShirtsMeanwhile() {
+        Invoice invoice = online("pending");
+        stock.service.change(5, -9, com.lovetee.inventory.entity.StockMovementType.POS_SALE, "Bán tại quầy", 77, 9);
+
+        assertThatThrownBy(() -> service.changeStatusByShop(invoice, change("confirmed", null), 1, true))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("Không đủ hàng");
+        assertThat(stock.quantity(5)).isEqualTo(1);
+
+        service.changeStatusByShop(invoice, change("cancelled", "Hết hàng tại quầy"), 1, true);
+        assertThat(invoice.getInvoiceStatus()).isEqualTo("cancelled");
+        assertThat(stock.quantity(5)).isEqualTo(1); // nothing was taken, nothing goes back
     }
 }

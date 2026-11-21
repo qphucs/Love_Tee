@@ -32,16 +32,18 @@ const PosProductPicker = ({
   const choose = (item) => {
     setProduct(item);
     // pre-select when there is only one choice, or the only size / colour in stock
-    const sizes = [...new Set(item.variants.map((variant) => variant.size))];
-    const colors = [...new Set(item.variants.map((variant) => variant.color))];
+    const variants = item?.variants || [];
+    const sizes = [...new Set(variants.map((variant) => variant.size))];
+    const colors = [...new Set(variants.map((variant) => variant.color))];
     setSize(sizes.length === 1 ? sizes[0] : null);
     setColor(colors.length === 1 ? colors[0] : null);
   };
 
-  const sizes = product ? [...new Set(product.variants.map((variant) => variant.size))] : [];
-  const colors = product ? [...new Set(product.variants.map((variant) => variant.color))] : [];
-  const variantOf = (s, c) => product?.variants.find((variant) => variant.size === s && variant.color === c);
-  const stockOfSize = (s) => product.variants.filter((variant) => variant.size === s).reduce((sum, v) => sum + v.stock, 0);
+  const safeVariants = product?.variants || [];
+  const sizes = product ? [...new Set(safeVariants.map((variant) => variant.size))] : [];
+  const colors = product ? [...new Set(safeVariants.map((variant) => variant.color))] : [];
+  const variantOf = (s, c) => safeVariants.find((variant) => variant.size === s && variant.color === c);
+  const stockOfSize = (s) => safeVariants.filter((variant) => variant.size === s).reduce((sum, v) => sum + v.stock, 0);
   const variant = size && color ? variantOf(size, color) : null;
   const inCart = variant ? cart.find((item) => item.variantId === variant.variantId)?.quantity || 0 : 0;
 

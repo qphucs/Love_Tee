@@ -4,17 +4,13 @@ import toast from '../components/feedback/toastStore';
 // The LoveTee POS desktop app sets window.__LOVETEE_CONFIG__.apiBaseUrl at runtime (it forwards /api to the server
 // chosen in its settings); the web build uses VITE_API_BASE_URL.
 const RUNTIME_BASE_URL = typeof window !== 'undefined' ? window.__LOVETEE_CONFIG__?.apiBaseUrl : undefined;
-const rawBase = RUNTIME_BASE_URL || import.meta.env.VITE_API_BASE_URL || '';
-const isLocalhost8080 = /localhost:8080|127\.0\.0\.1:8080/i.test(rawBase);
-const BASE_URL = !rawBase || isLocalhost8080 ? '/api/v1' : rawBase;
+const DEFAULT_API_BASE = typeof window !== 'undefined' ? '/api/v1' : 'http://localhost:3000/api/v1';
+const BASE_URL = RUNTIME_BASE_URL || import.meta.env.VITE_API_BASE_URL || DEFAULT_API_BASE;
 /** A backend exposed through an ngrok tunnel shows an interstitial page to browsers unless this header is sent. */
 const IS_NGROK = /ngrok/i.test(BASE_URL);
 
 /** API v2 (same backend): resources without the { success, message, data } envelope, errors as Problem Details. */
-const rawV2 = (!RUNTIME_BASE_URL && import.meta.env.VITE_API_V2_BASE_URL) || '';
-const V2_BASE_URL = !rawV2 || /localhost:8080|127\.0\.0\.1:8080/i.test(rawV2)
-  ? (BASE_URL.startsWith('http') ? BASE_URL.replace(/\/v1\/?$/, '/v2') : '/api/v2')
-  : rawV2;
+const V2_BASE_URL = (!RUNTIME_BASE_URL && import.meta.env.VITE_API_V2_BASE_URL) || BASE_URL.replace(/\/v1\/?$/, '/v2');
 
 /** Error thrown for every failed request. `message` is the backend message when there is one. */
 export class ApiError extends Error {
@@ -53,11 +49,19 @@ function reportError(error, method) {
   else toast.error(error.message);
 }
 
-/** Origin of the backend, used for uploaded files. */
-export const API_ORIGIN = typeof window !== 'undefined' ? window.location.origin : '';
+/** Origin of the backend, used for uploaded files (/uploads/...). */
+export const API_ORIGIN = (() => {
+  try {
+    return typeof window !== 'undefined'
+      ? new URL(BASE_URL, window.location.origin).origin
+      : new URL(BASE_URL, 'http://localhost:3000').origin;
+  } catch {
+    return typeof window !== 'undefined' ? window.location.origin : '';
+  }
+})();
 
-/** Turns a stored path such as /uploads/custom-samples/... into a full URL; relative URLs are preserved. */
-export const assetUrl = (path) => path || null;
+/** Turns a stored path such as /uploads/custom-samples/... into a full URL; other URLs are returned as is. */
+export const assetUrl = (path) => (path && path.startsWith('/') ? API_ORIGIN + path : path || null);
 
 function buildQueryString(params) {
   if (!params) return '';
@@ -109,7 +113,7 @@ async function request(version, endpoint, options = {}) {
 
   let response;
   try {
-    response = await fetch(url, { credentials: 'include', ...fetchOptions, headers, body: requestBody });
+    response = await fetch(url, { ...fetchOptions, credentials: 'include', headers, body: requestBody });
   } catch (err) {
     if (err?.name === 'AbortError') throw new ApiError('Đã huỷ yêu cầu', -1, [], [], 'ABORTED');
     throw fail(new ApiError('Không thể kết nối tới máy chủ. Vui lòng kiểm tra kết nối và thử lại.', 0));

@@ -60,7 +60,7 @@ public final class PosDtos {
 
     /**
      * Cart of the counter. customerId: null = "Khách lẻ" (vouchers need a customer). payments: only to check out.
-     * confirmReserved: the seller confirmed selling goods held by pending online orders (see Quote.reservedWarnings).
+     * confirmReserved: ignored (the counter always sells first); kept so older clients still work.
      */
     @Data
     public static class OrderRequest {

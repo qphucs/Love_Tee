@@ -13,13 +13,11 @@ public class CartItemResponse {
     /** Product of the variant: the cart opens its colours and sizes to change them. */
     private Long productId;
     private Long variantId;
-    /** The two lines of a pair ("Mua cặp") share it; quantity = number of pairs, unitPrice = this line's share of the pair price. */
-    private String pairGroupId;
-    /** Price of one pair (null on a single line). */
-    private BigDecimal pairPrice;
     private String productName;
     private String size;
     private String color;
+    /** male / female / unisex, as the variant (shown as Nam / Nữ on the cart and checkout lines). */
+    private String gender;
     private Integer quantity;
     private BigDecimal unitPrice;
     private BigDecimal lineTotal;
@@ -31,6 +29,6 @@ public class CartItemResponse {
     @Builder.Default
     private Boolean available = true;
     private String unavailableReason;
-    /** What can still be ordered of this variant; on a pair: how many pairs. */
+    /** What can still be ordered of this variant. */
     private Integer availableQuantity;
 }

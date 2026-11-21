@@ -7,21 +7,18 @@ export const SHIPMENT_STEPS = [
     key: 'processing',
     step: 1,
     label: 'Đang xử lý',
-    sublabel: 'Processing',
     description: 'Đơn hàng đã được xác nhận và đang đóng gói tại kho',
   },
   {
     key: 'shipped',
     step: 2,
     label: 'Đang giao hàng',
-    sublabel: 'Shipped',
     description: 'Bưu tá đã lấy hàng và đang trên đường vận chuyển',
   },
   {
     key: 'delivered',
     step: 3,
     label: 'Đã giao hàng',
-    sublabel: 'Delivered',
     description: 'Kiện hàng đã giao thành công đến người nhận',
   },
 ];
@@ -43,8 +40,21 @@ export function resolveShipmentProgress(invoice = {}) {
       isCancelled: true,
       progressPercent: 0,
       activeStepKey: 'cancelled',
-      statusText: invoiceStatus === 'refunded' ? 'Đã hoàn tiền' : 'Đơn hàng đã hủy',
+      statusText: invoiceStatus === 'refunded' ? 'Đã hoàn tiền'
+        : shippingStatus === 'returned' ? 'Giao không thành công, hàng đã về cửa hàng' : 'Đơn hàng đã hủy',
       steps: SHIPMENT_STEPS.map((s) => ({ ...s, status: 'cancelled' })),
+    };
+  }
+
+  // Waiting for the shop (or for the bank transfer): nothing is packed yet
+  if (invoiceStatus === 'pending') {
+    return {
+      currentStep: 0,
+      isCancelled: false,
+      progressPercent: 0,
+      activeStepKey: 'pending',
+      statusText: 'Chờ xác nhận',
+      steps: SHIPMENT_STEPS.map((s) => ({ ...s, status: 'upcoming' })),
     };
   }
 
@@ -100,7 +110,7 @@ export function resolveShipmentProgress(invoice = {}) {
     isCancelled: false,
     progressPercent,
     activeStepKey,
-    statusText: activeStepObj ? `${activeStepObj.label} (${activeStepObj.sublabel})` : 'Đang xử lý',
+    statusText: activeStepObj ? activeStepObj.label : 'Đang xử lý',
     steps,
   };
 }

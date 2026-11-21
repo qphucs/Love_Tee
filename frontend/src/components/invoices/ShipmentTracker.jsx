@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Check, CheckCircle2, Copy, CheckCheck, Package, Truck, AlertTriangle, ExternalLink } from 'lucide-react';
+import { Check, CheckCircle2, Copy, CheckCheck, Package, Truck, AlertTriangle } from 'lucide-react';
 import { resolveShipmentProgress } from '../../utils/shipmentStatus';
 
 const STEP_ICONS = {
@@ -139,9 +139,6 @@ const ShipmentTracker = ({ invoice, className = '' }) => {
                     <div className="flex items-center md:justify-center gap-1.5">
                       <span className={`text-sm font-bold ${isActive ? 'text-primary-700' : isCompleted ? 'text-gray-900' : 'text-gray-400'}`}>
                         {stepItem.label}
-                      </span>
-                      <span className="text-xs text-gray-400 font-medium hidden sm:inline">
-                        ({stepItem.sublabel})
                       </span>
                     </div>
                     <p className="text-xs text-gray-500 mt-1 leading-relaxed max-w-xs md:mx-auto">

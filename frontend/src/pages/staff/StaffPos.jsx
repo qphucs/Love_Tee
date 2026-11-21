@@ -29,7 +29,7 @@ import { formatCurrency } from '../../utils/formatCurrency';
 import { useStaffPos } from '../../layouts/staffPosContext';
 
 /** "SKU (M / Đen): tồn 6, đang giữ 6, bán 1 sẽ còn 5" (a quote warning of the backend). */
-const reservedText = (warning) => `${warning.sku} (${warning.size} / ${warning.color}): tồn ${warning.stock}, đang giữ cho đơn online ${warning.reserved}, bán ${warning.quantity} sẽ còn ${warning.stock - warning.quantity}`;
+const reservedText = (warning) => `${warning.sku} (${warning.size} / ${warning.color}): đơn online đang chờ ${warning.reserved} cái, tồn ${warning.stock}, bán ${warning.quantity} sẽ còn ${warning.stock - warning.quantity}`;
 
 
 
@@ -67,7 +67,7 @@ const StaffPos = () => {
   const { user } = useAuth();
   const tabsKey = `${TABS_KEY}_${user?.email || 'pos'}`;
   const [initial] = useState(() => readTabs(user?.email || 'pos'));
-  const initialTab = initial.tabs.find((tab) => tab.id === initial.activeId);
+  const initialTab = (initial?.tabs || []).find((tab) => tab.id === initial.activeId);
   const [tabs, setTabs] = useState(initial.tabs); // the active tab's data lives in cart / customer / voucherCodes
   const [activeId, setActiveId] = useState(initial.activeId);
   const { print: printReceipt, status: printStatus, reset: resetPrint } = useReceiptPrinter();
@@ -404,8 +404,7 @@ const StaffPos = () => {
     loadProducts();
   };
 
-  /** confirmReserved: the seller confirmed selling goods held for pending online orders. */
-  const pay = async (payments, confirmReserved = false) => {
+  const pay = async (payments) => {
     setPayBusy(true);
     setPayError('');
     try {
@@ -414,7 +413,6 @@ const StaffPos = () => {
         items: cart.map(({ variantId, quantity }) => ({ variantId, quantity })),
         voucherCodes: quote?.appliedVouchers.map((voucher) => voucher.code) || [],
         payments,
-        confirmReserved,
       });
       setPaying(false);
       setReceipt(detail);
@@ -540,7 +538,7 @@ const StaffPos = () => {
                   </thead>
                   <tbody className="divide-y divide-gray-100">
                     {cart.map((item) => {
-                      const line = quote?.lines.find((quoted) => quoted.variantId === item.variantId);
+                      const line = (quote?.lines || []).find((quoted) => quoted.variantId === item.variantId);
                       return (
                         <tr key={item.variantId}>
                           <td className="px-3 py-2"><ProductThumb url={item.thumbnailUrl} name={item.productName} className="w-12 h-12" /></td>
@@ -678,9 +676,9 @@ const StaffPos = () => {
             </div>
             <div className="relative space-y-2">
               {voucherCodes.map((code) => {
-                const applied = quote?.appliedVouchers.find((voucher) => voucher.code === code);
-                const refused = rejected.find((voucher) => voucher.code === code);
-                const option = voucherOptions.find((item) => item.code === code);
+                const applied = (quote?.appliedVouchers || []).find((voucher) => voucher.code === code);
+                const refused = (rejected || []).find((voucher) => voucher.code === code);
+                const option = (voucherOptions || []).find((item) => item.code === code);
                 return refused ? (
                   <div key={code} className="text-xs px-3 py-2 rounded-xl bg-red-50 text-red-700 flex justify-between items-center gap-2">
                     <span className="min-w-0"><strong className="font-mono">{code}</strong> · {refused.message}</span>
@@ -781,10 +779,10 @@ const StaffPos = () => {
             </dl>
             {quoteError && <p className="text-sm text-red-600">{quoteError}</p>}
             {reservedWarnings.length > 0 && (
-              <div className="text-xs rounded-xl bg-amber-50 text-amber-800 p-3 space-y-1" role="status">
-                <p className="font-semibold inline-flex items-center gap-1"><AlertTriangle className="w-3.5 h-3.5" /> Bán lấn vào hàng đang giữ cho đơn online</p>
+              <div className="text-xs rounded-xl bg-sky-50 text-sky-800 p-3 space-y-1" role="status">
+                <p className="font-semibold inline-flex items-center gap-1"><AlertTriangle className="w-3.5 h-3.5" /> Có đơn online đang chờ xác nhận</p>
                 {reservedWarnings.map((warning) => <p key={warning.variantId}>{reservedText(warning)}</p>)}
-                <p>Đơn online chờ xác nhận có thể không đủ hàng. Khi thanh toán bạn cần xác nhận lại.</p>
+                <p>Quầy được bán trước. Hãy báo admin để xử lý đơn online.</p>
               </div>
             )}
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Phương thức thanh toán">
@@ -836,8 +834,7 @@ const StaffPos = () => {
         {exchangeReceipt && <Receipt detail={exchangeReceipt} />}
       </Modal>
 
-      <PosPaymentModal open={paying} reservedText={reservedText} total={total} method={payMethod} busy={payBusy} error={payError} onClose={() => setPaying(false)} onPay={pay}
-        reservedWarnings={reservedWarnings} />
+      <PosPaymentModal open={paying} total={total} method={payMethod} busy={payBusy} error={payError} onClose={() => setPaying(false)} onPay={pay} />
 
       <Modal open={Boolean(receipt)} size="sm" title="Thanh toán thành công" onClose={resetSale}
         footer={(

@@ -3,7 +3,7 @@ import { Heart, PartyPopper, ShoppingBag, X } from 'lucide-react';
 import { adminCoupleApi } from '../../../services/adminApi';
 import Loading from '../../../components/shared/Loading';
 import ErrorState from '../../../components/shared/ErrorState';
-import { formatDateTime } from '../../../utils/formatDate';
+import { formatDate, formatDateTime } from '../../../utils/formatDate';
 import { formatCurrency } from '../../../utils/formatCurrency';
 import { CHANNEL_LABELS } from '../../../components/invoices/invoiceLabels';
 import { COUPLE_STATUS, REWARD_STATUS } from './coupleStatus';
@@ -122,6 +122,7 @@ const CoupleDrawer = ({ coupleId, onClose }) => {
           <div className="flex items-center gap-3 min-w-0">
             <Heart className="w-5 h-5 text-primary-500 shrink-0" />
             <h2 className="text-lg font-bold text-gray-900 truncate">{couple?.coupleName || 'Cặp đôi'}</h2>
+            {couple && <span className="shrink-0 font-mono text-xs text-warm-500">#{couple.coupleId}</span>}
             {status && <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${status.className}`}>{status.label}</span>}
           </div>
           <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100" aria-label="Đóng">
@@ -139,6 +140,7 @@ const CoupleDrawer = ({ coupleId, onClose }) => {
                 <div>
                   <p className="text-gray-500">Bên nhau từ</p>
                   <p className="font-medium text-gray-900">{couple.pairedAt ? formatDateTime(couple.pairedAt) : 'Chưa bắt đầu'}</p>
+                  {couple.anniversaryDate && <p className="text-xs text-gray-500 mt-0.5">Ngày bắt đầu yêu: {formatDate(couple.anniversaryDate)}</p>}
                 </div>
                 <div>
                   <p className="text-gray-500">Đã yêu{couple.endedAt ? ' (đã dừng)' : ''}</p>

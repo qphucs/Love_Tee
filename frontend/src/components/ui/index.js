@@ -21,3 +21,6 @@ export { Avatar } from './Avatar';
 export { StatCard } from './StatCard';
 export { default as NumberInput } from './NumberInput';
 export { default as ProductCard } from './ProductCard';
+export { CellStack } from './CellStack';
+export { ExpandableRow, DetailFigures, ExpandAllButton } from './ExpandableRow';
+export { MobileCard } from './MobileCard';

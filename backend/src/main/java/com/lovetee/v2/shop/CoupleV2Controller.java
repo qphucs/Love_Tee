@@ -4,21 +4,27 @@ import com.lovetee.common.response.ApiVersion;
 import com.lovetee.common.util.SecurityUtils;
 import com.lovetee.couple.dto.request.CreateCoupleRequest;
 import com.lovetee.couple.dto.request.UpdateCoupleRequest;
+import com.lovetee.couple.dto.request.UpdateCoupleProfileRequest;
 import com.lovetee.couple.dto.response.CheckMilestonesResponse;
 import com.lovetee.couple.dto.response.ClaimRewardResponse;
 import com.lovetee.couple.dto.response.MyCoupleResponse;
 import com.lovetee.couple.dto.response.ReceivedInvitationResponse;
 import com.lovetee.couple.service.CoupleInvitationService;
 import com.lovetee.couple.service.CoupleService;
+import com.lovetee.couple.service.CoupleProfileService;
 import com.lovetee.couple.service.MilestoneService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.http.MediaType;
 
 import java.net.URI;
 import java.util.List;
+import java.util.Map;
+import java.io.IOException;
 import com.lovetee.common.apidoc.ApiDocGroups;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -32,6 +38,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 public class CoupleV2Controller {
 
     private final CoupleService coupleService;
+    private final CoupleProfileService coupleProfileService;
     private final CoupleInvitationService invitationService;
     private final MilestoneService milestoneService;
     private final SecurityUtils securityUtils;
@@ -73,6 +80,27 @@ public class CoupleV2Controller {
     @PatchMapping("/couples/{coupleId}")
     public MyCoupleResponse rename(@PathVariable Integer coupleId, @Valid @RequestBody UpdateCoupleRequest request) {
         return coupleService.rename(customerId(), coupleId, request);
+    }
+
+    @Operation(summary = "Cập nhật ngày bắt đầu yêu")
+    @PutMapping("/couples/{coupleId}/profile")
+    public MyCoupleResponse updateProfile(@PathVariable Integer coupleId,
+                                          @Valid @RequestBody UpdateCoupleProfileRequest request) {
+        return coupleProfileService.updateAnniversaryDate(customerId(), coupleId, request.anniversaryDate());
+    }
+
+    @Operation(summary = "Tải ảnh cặp đôi lên", description = "multipart file: JPG, PNG hoặc WEBP; tối đa 5 MB; tối thiểu 200×200 px.")
+    @PostMapping(value = "/couples/{coupleId}/photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Map<String, String> uploadPhoto(@PathVariable Integer coupleId, @RequestParam("file") MultipartFile file)
+            throws IOException {
+        return Map.of("couplePhotoUrl", coupleProfileService.uploadPhoto(customerId(), coupleId, file));
+    }
+
+    @Operation(summary = "Gỡ ảnh cặp đôi")
+    @DeleteMapping("/couples/{coupleId}/photo")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deletePhoto(@PathVariable Integer coupleId) {
+        coupleProfileService.deletePhoto(customerId(), coupleId);
     }
 
     @Operation(summary = "Chấp nhận lời mời",

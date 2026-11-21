@@ -7,9 +7,6 @@ import desktop from '../services/desktop';
 import toast from '../components/feedback/toastStore';
 import UnsavedChangesGuard from '../components/feedback/UnsavedChangesGuard';
 import ScrollToTop from '../components/ScrollToTop';
-import AnalyticsTracker from '../components/analytics/AnalyticsTracker';
-
-import NavigationBar from '../components/layout/NavigationBar';
 
 const MainLayout = () => {
   const location = useLocation();
@@ -49,16 +46,11 @@ const MainLayout = () => {
 
   return (
     <div className="min-h-screen flex flex-col font-sans bg-warm-50/40 w-full overflow-x-clip">
-      <AnalyticsTracker />
       <UnsavedChangesGuard />
       <Header />
-      <main className="flex-grow w-full pb-14 md:pb-0">
+      <main className="flex-grow w-full">
         <Outlet />
       </main>
-      {/* Persistent mobile navigation bar */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-warm-200 px-3 py-1.5 flex items-center justify-center shadow-lg">
-        <NavigationBar />
-      </div>
       <Footer />
       <ScrollToTop />
     </div>

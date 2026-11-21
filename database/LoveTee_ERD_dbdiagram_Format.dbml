@@ -78,6 +78,7 @@ Table invoices {
   shipping_status varchar(30) [not null, default: 'not_required']
   carrier_name nvarchar(100)
   tracking_code varchar(100)
+  confirm_reminded_at datetime2 [note: 'one reminder to the admins after 24 hours waiting for confirmation']
   note nvarchar(max)
   created_at datetime2 [not null, default: `getdate()`]
   updated_at datetime2 [not null, default: `getdate()`]

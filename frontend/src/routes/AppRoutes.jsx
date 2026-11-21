@@ -43,7 +43,6 @@ import Dashboard from '../pages/admin/Dashboard';
 import ProductManagement from '../pages/admin/ProductManagement';
 import ProductForm from '../pages/admin/ProductForm';
 import RouteErrorPage from '../components/shared/RouteErrorPage';
-import ApiDocs from '../pages/admin/ApiDocs';
 import Categories from '../pages/admin/Categories';
 import Invoices from '../pages/admin/Invoices';
 import CustomInquiries from '../pages/admin/CustomInquiries';
@@ -55,8 +54,6 @@ import LoveMilestone from '../pages/admin/LoveMilestone';
 import Inventory from '../pages/admin/Inventory';
 import Settings from '../pages/admin/Settings';
 import WalletAdmin from '../pages/admin/WalletAdmin';
-import UiKit from '../pages/admin/UiKit';
-import PermissionsMatrix from '../pages/admin/PermissionsMatrix';
 import ProductAttributes from '../pages/admin/ProductAttributes';
 
 import StaffPos from '../pages/staff/StaffPos';
@@ -151,14 +148,11 @@ const routes = createRoutesFromElements(
       <Route path="notifications" element={<Notifications />} />
       <Route path="customers" element={<Customers />} />
       <Route path="staff" element={<StaffManagement />} />
-      <Route path="permissions" element={<PermissionsMatrix />} />
       <Route path="product-attributes" element={<ProductAttributes />} />
       <Route path="inventory" element={<Inventory />} />
       <Route path="vouchers" element={<Vouchers />} />
       <Route path="milestones" element={<LoveMilestone />} />
-      <Route path="api-docs" element={<ApiDocs />} />
       <Route path="settings" element={<Settings />} />
-      <Route path="ui-kit" element={<UiKit />} />
       <Route path="*" element={<NotFound />} />
       </Route>
     </Route>

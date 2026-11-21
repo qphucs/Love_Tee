@@ -1,7 +1,3 @@
-/**
- * Progress of an order through its statuses: Chờ xác nhận → Đã xác nhận → Đang xử lý → Đang giao → Hoàn thành.
- * A cancelled or refunded order leaves the line: it has no current step.
- */
 export const ORDER_STEPS = [
   { code: 'pending', label: 'Chờ xác nhận' },
   { code: 'confirmed', label: 'Đã xác nhận' },
@@ -10,28 +6,44 @@ export const ORDER_STEPS = [
   { code: 'completed', label: 'Hoàn thành' },
 ];
 
-const ENDED = { cancelled: 'Đã hủy', refunded: 'Đã hoàn tiền' };
+const ENDED_LABELS = {
+  cancelled: 'Đã hủy',
+  refunded: 'Đã hoàn tiền',
+};
 
 /**
- * @param {string} invoiceStatus code of the invoice status
- * @returns {{ ended: string|null, current: number, steps: Array<{ code, label, state: 'done' | 'active' | 'upcoming' }> }}
- * ended = label of "Đã hủy" / "Đã hoàn tiền" (null when the order is on its way); current = index of the active step (-1 when ended).
+ * Resolves the step-by-step progress of an order for OrderProgress.
+ *
+ * @param {string} status
+ * @returns {{ ended: string|null, steps: Array<{ code: string, label: string, state: 'done'|'active'|'upcoming' }> }}
  */
-export const resolveOrderProgress = (invoiceStatus) => {
-  const code = String(invoiceStatus || '').toLowerCase();
-  if (ENDED[code]) {
-    return { ended: ENDED[code], current: -1, steps: ORDER_STEPS.map((step) => ({ ...step, state: 'upcoming' })) };
+export function resolveOrderProgress(status) {
+  const normalized = typeof status === 'string' ? status.trim().toLowerCase() : '';
+
+  if (ENDED_LABELS[normalized]) {
+    return {
+      ended: ENDED_LABELS[normalized],
+      steps: ORDER_STEPS.map((step) => ({ ...step, state: 'upcoming' })),
+    };
   }
-  const found = ORDER_STEPS.findIndex((step) => step.code === code);
-  const current = found < 0 ? 0 : found;
-  const last = ORDER_STEPS.length - 1;
+
+  if (normalized === 'completed') {
+    return {
+      ended: null,
+      steps: ORDER_STEPS.map((step) => ({ ...step, state: 'done' })),
+    };
+  }
+
+  const foundIndex = ORDER_STEPS.findIndex((step) => step.code === normalized);
+  const activeIndex = foundIndex >= 0 ? foundIndex : 0;
+
   return {
     ended: null,
-    current,
-    // the last step reached is a finished order: every step is done
     steps: ORDER_STEPS.map((step, index) => ({
       ...step,
-      state: current === last || index < current ? 'done' : index === current ? 'active' : 'upcoming',
+      state: index < activeIndex ? 'done' : index === activeIndex ? 'active' : 'upcoming',
     })),
   };
-};
+}
+
+export default resolveOrderProgress;

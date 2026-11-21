@@ -7,8 +7,8 @@ import java.util.List;
 /**
  * GET /me/couple: the active couple of the signed-in customer, or the invitation the customer sent (pending);
  * data null when there is none.
- * pending: name, owner and invitation only. active: pairedAt starts the love-day counter; loveDays is computed by
- * the backend at serverNow, the page keeps counting from pairedAt with the offset serverNow - browser time.
+ * pending: name, owner and invitation only. anniversaryDate starts the love-day counter; pairedAt records acceptance.
+ * loveDays is computed by the backend at serverNow, and the page keeps counting from the selected date.
  */
 public record MyCoupleResponse(
         Integer coupleId,
@@ -18,6 +18,7 @@ public record MyCoupleResponse(
         LocalDateTime createdAt,
         LocalDateTime pairedAt,
         LocalDate anniversaryDate,
+        String couplePhotoUrl,
         Long loveDays,
         Integer sharedPoints,
         CoupleMemberResponse owner,

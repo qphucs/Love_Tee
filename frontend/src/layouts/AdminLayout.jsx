@@ -8,7 +8,6 @@ import { ROLE_LABELS } from '../utils/constants';
 import AreaSwitcher from './AreaSwitcher';
 import { adminPageTitle } from './adminMenu';
 import NotificationBell from '../components/shared/NotificationBell';
-import AnalyticsTracker from '../components/analytics/AnalyticsTracker';
 
 const AdminLayout = () => {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
@@ -51,7 +50,6 @@ const AdminLayout = () => {
 
   return (
     <div className="theme-rose flex h-screen bg-warm-50 overflow-hidden font-sans">
-      <AnalyticsTracker />
       {/* Mobile Backdrop */}
       {isMobileOpen && (
         <div

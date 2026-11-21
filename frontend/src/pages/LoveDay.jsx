@@ -16,7 +16,6 @@ import PendingCouple from './loveday/PendingCouple';
 import ActiveCouple from './loveday/ActiveCouple';
 import ClaimResultModal from './loveday/ClaimResultModal';
 import PageContainer from '../components/layout/PageContainer';
-import LoveDayCounter from '../components/loveday/LoveDayCounter';
 
 const Hero = ({ title, subtitle }) => (
   <div className="relative bg-gradient-to-b from-pinky-100 to-lavender-50 pt-14 pb-10 overflow-hidden">
@@ -130,7 +129,6 @@ const LoveDay = () => {
         <Hero title="Love Day - Đếm ngày yêu, nhận quà cột mốc"
           subtitle="Tạo hồ sơ cặp đôi cùng người ấy, LoveTee đếm từng ngày bên nhau và tặng voucher, điểm thưởng ở mỗi cột mốc." />
         <PageContainer className="space-y-6">
-          <LoveDayCounter className="max-w-3xl mx-auto" />
           {error ? <ErrorState title="Không tải được cột mốc" message={error.message} onRetry={load} /> : <MilestoneList milestones={milestones} columns="sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" />}
           <div className="text-center">
             {isAuthenticated ? (
@@ -157,6 +155,7 @@ const LoveDay = () => {
           <ErrorState title="Không tải được Love Day" message={error.message} onRetry={load} />
         ) : status === 'active' ? (
           <ActiveCouple couple={couple} claiming={busy} onClaim={claim} onMilestoneReached={milestoneReached}
+            onProfileChanged={load}
             onRename={() => { setNewName(couple.coupleName || ''); setRenameOpen(true); }}
             onLeave={leave} />
         ) : status === 'pending' ? (
@@ -198,7 +197,7 @@ const LoveDay = () => {
         )}>
         <label htmlFor="renameCouple" className="block text-sm text-gray-600 mb-2">Tên cặp đôi</label>
         <input id="renameCouple" value={newName} maxLength={50} onChange={(event) => setNewName(event.target.value)} className="input-field py-2" />
-        <p className="text-xs text-gray-400 mt-2">Cả hai bạn đều đổi được tên. Ngày yêu tính từ lúc ghép đôi và không thể chỉnh sửa.</p>
+        <p className="text-xs text-gray-400 mt-2">Cả hai bạn đều đổi được tên. Ngày yêu tính từ lúc ghép đôi; ngày bắt đầu yêu ghi trên hồ sơ chỉnh trong Hồ sơ cặp đôi.</p>
       </Modal>
     </div>
   );

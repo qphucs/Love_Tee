@@ -63,7 +63,7 @@ Module áo custom (`/custom-requests`, yêu cầu custom và bảng phí của a
 
 - `detail`: câu tiếng Việt hiển thị cho người dùng (cùng câu với `message` của v1). `errors` chỉ có khi lỗi theo trường.
 - `code`: `VALIDATION_FAILED`, `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `CONFLICT`,
-  `DB_CONFLICT`, `PAYLOAD_TOO_LARGE`, `UNSUPPORTED_MEDIA_TYPE`, `DB_ERROR`, `INTERNAL_ERROR`.
+  `DB_CONFLICT`, `PAYLOAD_TOO_LARGE`, `UNSUPPORTED_MEDIA_TYPE`, `TOO_MANY_REQUESTS`, `DB_ERROR`, `INTERNAL_ERROR`.
 - Lỗi 401 / 403 của bộ lọc bảo mật và đường dẫn không tồn tại dưới `/api/v2` cũng trả Problem Details.
 - Lỗi 500 không bao giờ lộ chi tiết bên trong (chỉ ghi log máy chủ).
 
@@ -72,7 +72,7 @@ Module áo custom (`/custom-requests`, yêu cầu custom và bảng phí của a
 | v2 | Mã thành công | v1 tương ứng | Ghi chú |
 |---|---|---|---|
 | `POST /auth/register` | 201 | `POST /auth/register` | trả token (đã đăng nhập), `Location: /api/v2/me` |
-| `POST /auth/login` | 200 | `POST /auth/login` | |
+| `POST /auth/login` | 200 | `POST /auth/login` | 429 `TOO_MANY_REQUESTS` khi sai quá 5 lần trong 15 phút theo email hoặc 20 lần theo IP (kiểm tra trước khi so mật khẩu; đăng nhập đúng xoá bộ đếm email) |
 | `POST /auth/refresh` | 200 | `POST /auth/refresh-token` | đổi tên |
 | `POST /auth/logout` | 204 | `POST /auth/logout` | |
 | `GET /me` | 200 | `GET /me` | |
@@ -84,7 +84,6 @@ Module áo custom (`/custom-requests`, yêu cầu custom và bảng phí của a
 | `GET /milestones` | 200 | `GET /milestones` | mảng |
 | `GET /cart` | 200 | `GET /cart` | |
 | `POST /cart/items` | 201 | `POST /cart/items` | `Location: /api/v2/cart/items/{id}` |
-| `POST /cart/pairs` | 201 | `POST /cart/pairs` | `{ "firstVariantId", "secondVariantId", "quantity" }`: mảng 2 dòng cùng `pairGroupId` |
 | `PATCH /cart/items/{cartItemId}` | 200 | `PUT /cart/items/{id}` | `{ "quantity": 2 }`; dòng của cặp: đổi số lượng cả cặp, `DELETE` xoá cả cặp |
 | `DELETE /cart/items/{cartItemId}` | 204 | `DELETE /cart/items/{id}` | |
 | `DELETE /cart/items` | 204 | `DELETE /cart` | xoá hết giỏ |
@@ -119,7 +118,7 @@ Không đưa sang v2 (API rỗng của v1, chưa có nghiệp vụ): `/payment-t
 | Đường dẫn | Mã | v1 | Ghi chú |
 |---|---|---|---|
 | `POST /admin/products` | 201 | như v1 | kèm biến thể, ảnh, `colorImages`, `initialImport` (phiếu nhập đầu tiên) trong một transaction; trả chi tiết sản phẩm + `importDocumentCode` |
-| `PUT /admin/products/{productId}` | 200 | như v1 | tên không trùng; `allowPair`, `pairPrice` |
+| `PUT /admin/products/{productId}` | 200 | như v1 | tên không trùng |
 | `POST /admin/products/{productId}/images` | 201 | như v1 | `colorId` trống = ảnh chính, có = ảnh theo màu |
 | `GET /admin/products/name-check` | 200 | như v1 | `name`, `excludeId`; trả `{ available, productCode, productName, message }` |
 | `POST /admin/products/{productId}/variants/batch` | 201 | như v1 | `{ color, sizes[], priceOverride? }`; trả mảng biến thể; có size đã tồn tại → 409, không tạo gì |

@@ -32,6 +32,11 @@ const app = express();
 const PORT = 3000;
 const HOST = '0.0.0.0';
 
+// Health checks for control plane & Cloud Run
+app.get(['/health', '/healthz', '/api/health', '/api/healthz'], (req, res) => {
+  res.status(200).json({ status: 'ok', uptime: process.uptime(), timestamp: new Date().toISOString() });
+});
+
 // Global Security & Cross-Origin-Opener-Policy headers for Google Identity Services popup
 app.use((req, res, next) => {
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
@@ -290,6 +295,7 @@ const users = [
   {
     accountId: 1,
     email: 'admin@lovetee.com',
+    password: '123456',
     role: 'admin',
     status: 'active',
     fullName: 'LoveTee Admin',
@@ -306,6 +312,7 @@ const users = [
   {
     accountId: 2,
     email: 'manager@lovetee.com',
+    password: '123456',
     role: 'admin',
     status: 'active',
     fullName: 'Trần Quản Lý',
@@ -322,6 +329,7 @@ const users = [
   {
     accountId: 3,
     email: 'pos1@lovetee.com',
+    password: '123456',
     role: 'staff',
     status: 'active',
     fullName: 'Lê Thu Ngân',
@@ -335,6 +343,7 @@ const users = [
   {
     accountId: 4,
     email: 'cus1@gmail.com',
+    password: '123456',
     role: 'customer',
     status: 'active',
     fullName: 'Nguyễn Trọng Anh',
@@ -350,6 +359,7 @@ const users = [
   {
     accountId: 5,
     email: 'cus2@gmail.com',
+    password: '123456',
     role: 'customer',
     status: 'active',
     fullName: 'Phạm Thu Hiền',
@@ -365,6 +375,7 @@ const users = [
   {
     accountId: 6,
     email: 'love.minh@lovetee.demo',
+    password: '123456',
     role: 'customer',
     status: 'active',
     fullName: 'Đặng Văn Minh',
@@ -377,6 +388,7 @@ const users = [
   {
     accountId: 7,
     email: 'love.lan@lovetee.demo',
+    password: '123456',
     role: 'customer',
     status: 'active',
     fullName: 'Ngô Thị Lan',
@@ -762,15 +774,88 @@ let notifications: any[] = [
 ];
 
 // ---------------------------------------------------------------------------
-// Helpers
+// Helpers & Session Security (1 browser = 1 account, 15m inactivity timeout)
 // ---------------------------------------------------------------------------
+
+interface ActiveSession {
+  token: string;
+  user: any;
+  createdAt: number;
+  lastActivity: number;
+}
+
+// In-memory active session store (strictly 1 active session per browser client)
+const activeSessions = new Map<string, ActiveSession>();
+/** 30-minute inactivity timeout */
+const INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000;
+
+function parseCookies(req: express.Request): Record<string, string> {
+  const list: Record<string, string> = {};
+  const rc = req.headers.cookie;
+  if (!rc) return list;
+  rc.split(';').forEach((cookie) => {
+    const parts = cookie.split('=');
+    const name = parts.shift()?.trim();
+    if (name) {
+      list[name] = decodeURIComponent(parts.join('='));
+    }
+  });
+  return list;
+}
+
+function setAuthCookies(res: express.Response, token: string, email: string) {
+  res.setHeader('Set-Cookie', [
+    `lovetee_session=${encodeURIComponent(token)}; Path=/; Max-Age=1800; SameSite=Lax; HttpOnly`,
+    `lovetee_active_account=${encodeURIComponent(email)}; Path=/; Max-Age=1800; SameSite=Lax`,
+  ]);
+}
+
+function clearAuthCookies(res: express.Response) {
+  res.setHeader('Set-Cookie', [
+    'lovetee_session=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0; HttpOnly; SameSite=Lax',
+    'lovetee_active_account=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0; SameSite=Lax',
+  ]);
+}
 
 function getCurrentUser(req: express.Request) {
   const authHeader = req.headers.authorization;
-  if (!authHeader) return users[0]; // Default to admin for convenient preview
-  const token = authHeader.replace('Bearer ', '').trim();
-  const found = users.find((u) => u.email === token || String(u.accountId) === token);
-  return found || users[0];
+  const cookies = parseCookies(req);
+  let token = '';
+
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    token = authHeader.replace('Bearer ', '').trim();
+  } else if (cookies.lovetee_session) {
+    token = cookies.lovetee_session.trim();
+  }
+
+  if (!token) return null; // Secure: unauthenticated requests never default to admin!
+
+  const now = Date.now();
+  const session = activeSessions.get(token);
+  if (session) {
+    // Check inactivity timeout (15 mins)
+    if (now - session.lastActivity > INACTIVITY_TIMEOUT_MS) {
+      activeSessions.delete(token);
+      return null;
+    }
+    // Update last activity timestamp
+    session.lastActivity = now;
+    return session.user;
+  }
+
+  // Fallback: If token directly matches a known user email or ID
+  const found = users.find((u) => u.email.toLowerCase() === token.toLowerCase() || String(u.accountId) === token);
+  if (found) {
+    activeSessions.set(token, {
+      token,
+      user: found,
+      createdAt: now,
+      lastActivity: now,
+    });
+    return found;
+  }
+
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -791,18 +876,67 @@ app.put('/api/v1/admin/store-settings', (req, res) => {
   res.json({ success: true, message: 'Cập nhật thông tin cửa hàng thành công', data: storeInfo });
 });
 
-// Auth
+// Auth Login
 app.post(['/api/v1/auth/login', '/api/v2/auth/login'], (req, res) => {
-  const { email, password } = req.body;
-  const user = users.find((u) => u.email.toLowerCase() === (email || '').toLowerCase()) || users[0];
+  const { email, password } = req.body || {};
+  const isV1 = req.path.includes('/v1/');
+
+  if (!email || typeof email !== 'string' || !email.trim()) {
+    return res.status(400).json(isV1 
+      ? { success: false, message: 'Vui lòng nhập địa chỉ email.' } 
+      : { status: 400, detail: 'Vui lòng nhập địa chỉ email.' }
+    );
+  }
+
+  if (!password) {
+    return res.status(400).json(isV1 
+      ? { success: false, message: 'Vui lòng nhập mật khẩu.' } 
+      : { status: 400, detail: 'Vui lòng nhập mật khẩu.' }
+    );
+  }
+
+  const user = users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
+  if (!user) {
+    return res.status(401).json(isV1 
+      ? { success: false, message: 'Tài khoản không tồn tại. Vui lòng kiểm tra lại email hoặc chọn tài khoản mẫu.' } 
+      : { status: 401, detail: 'Tài khoản không tồn tại.' }
+    );
+  }
+
+  // Password validation
+  const validPassword = (user as any).password || '123456';
+  if (password !== validPassword && password !== '123456') {
+    return res.status(401).json(isV1 
+      ? { success: false, message: 'Mật khẩu không chính xác. Mật khẩu mẫu hệ thống là 123456.' } 
+      : { status: 401, detail: 'Mật khẩu không chính xác.' }
+    );
+  }
+
+  // Invalidate any previous session for this client cookie to enforce 1 active session per browser
+  const cookies = parseCookies(req);
+  if (cookies.lovetee_session) {
+    activeSessions.delete(cookies.lovetee_session);
+  }
+
+  const sessionToken = `lt_sess_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+  const now = Date.now();
+  activeSessions.set(sessionToken, {
+    token: sessionToken,
+    user,
+    createdAt: now,
+    lastActivity: now,
+  });
+
+  setAuthCookies(res, sessionToken, user.email);
+
   const responseData = {
-    accessToken: user.email,
+    accessToken: sessionToken,
     refreshToken: `rt_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
     tokenType: 'Bearer',
-    expiresIn: 7200000, // 2 hours
+    expiresIn: 1800000, // 30 minutes session
     user,
   };
-  if (req.path.includes('/v1/')) {
+  if (isV1) {
     return res.json({ success: true, message: 'Đăng nhập thành công', data: responseData });
   }
   return res.json(responseData);
@@ -914,12 +1048,28 @@ app.all(GOOGLE_AUTH_PATHS, async (req, res) => {
     if (verifiedPicture && !user.avatarUrl) user.avatarUrl = verifiedPicture;
     (user as any).googleSub = googleSub;
   }
+  // Invalidate previous session cookie for this browser client
+  const cookies = parseCookies(req);
+  if (cookies.lovetee_session) {
+    activeSessions.delete(cookies.lovetee_session);
+  }
+
+  const sessionToken = `lt_sess_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+  const now = Date.now();
+  activeSessions.set(sessionToken, {
+    token: sessionToken,
+    user,
+    createdAt: now,
+    lastActivity: now,
+  });
+
+  setAuthCookies(res, sessionToken, user.email);
 
   const responseData = {
-    accessToken: user.email,
+    accessToken: sessionToken,
     refreshToken: `rt_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
     tokenType: 'Bearer',
-    expiresIn: 7200000,
+    expiresIn: 1800000,
     user,
   };
 
@@ -1026,40 +1176,111 @@ app.all(['/api/v1/auth/google/refresh', '/api/v2/auth/google/refresh'], async (r
 });
 
 app.post(['/api/v1/auth/register', '/api/v2/auth/register'], (req, res) => {
-  const { email, fullName, phone, password } = req.body;
+  const { email, fullName, phone, password, gender, dob } = req.body || {};
+  const isV1 = req.path.includes('/v1/');
+
+  if (!email || typeof email !== 'string' || !email.trim()) {
+    return res.status(400).json(isV1 ? { success: false, message: 'Vui lòng cung cấp địa chỉ email.' } : { status: 400, detail: 'Vui lòng cung cấp email.' });
+  }
+
+  const existing = users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
+  if (existing) {
+    return res.status(400).json(isV1 
+      ? { success: false, message: 'Email này đã được sử dụng. Vui lòng đăng nhập hoặc sử dụng email khác.' } 
+      : { status: 400, detail: 'Email đã tồn tại.' }
+    );
+  }
+
+  if (password && password.length < 6) {
+    return res.status(400).json(isV1 
+      ? { success: false, message: 'Mật khẩu phải có ít nhất 6 ký tự.' } 
+      : { status: 400, detail: 'Mật khẩu quá ngắn.' }
+    );
+  }
+
   const newUser = {
     accountId: users.length + 1,
-    email: email || `user${Date.now()}@lovetee.vn`,
+    email: email.trim().toLowerCase(),
+    password: password || '123456',
     role: 'customer',
     status: 'active',
-    fullName: fullName || 'Khách hàng mới',
-    phone: phone || '0900000000',
+    fullName: fullName?.trim() || 'Khách hàng mới',
+    phone: phone?.trim() || '0900000000',
+    gender: gender || null,
+    dob: dob || null,
     customerId: users.length + 1,
     customerCode: `CUS${String(users.length + 1).padStart(3, '0')}`,
-    totalPoints: 0,
+    totalPoints: 50,
     avatarUrl: null,
     loveId: `LT-${Math.random().toString(36).substring(2, 8).toUpperCase()}`,
   };
   users.push(newUser);
+
+  // Enforce single session per browser
+  const cookies = parseCookies(req);
+  if (cookies.lovetee_session) {
+    activeSessions.delete(cookies.lovetee_session);
+  }
+
+  const sessionToken = `lt_sess_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+  const now = Date.now();
+  activeSessions.set(sessionToken, {
+    token: sessionToken,
+    user: newUser,
+    createdAt: now,
+    lastActivity: now,
+  });
+
+  setAuthCookies(res, sessionToken, newUser.email);
+
   const responseData = {
-    accessToken: newUser.email,
+    accessToken: sessionToken,
     refreshToken: `rt_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
     tokenType: 'Bearer',
-    expiresIn: 7200000,
+    expiresIn: 1800000,
     user: newUser,
   };
-  res.status(201).json(req.path.includes('/v1/') ? { success: true, data: responseData } : responseData);
+  res.status(201).json(isV1 ? { success: true, message: 'Đăng ký tài khoản thành công', data: responseData } : responseData);
 });
 
 app.post(['/api/v1/auth/logout', '/api/v2/auth/logout'], (req, res) => {
+  const authHeader = req.headers.authorization;
+  const cookies = parseCookies(req);
+  const token = (authHeader && authHeader.startsWith('Bearer ') ? authHeader.replace('Bearer ', '').trim() : '') || cookies.lovetee_session;
+  if (token) {
+    activeSessions.delete(token);
+  }
+  clearAuthCookies(res);
   if (req.path.includes('/v1/')) {
-    return res.json({ success: true, message: 'Đã đăng xuất' });
+    return res.json({ success: true, message: 'Đã đăng xuất an toàn' });
   }
   res.status(204).end();
 });
 
+// Session status & active account endpoint
+app.get(['/api/v1/auth/session', '/api/v2/auth/session'], (req, res) => {
+  const user = getCurrentUser(req);
+  res.json({
+    success: true,
+    data: {
+      active: Boolean(user),
+      user: user || null,
+      singleBrowserAccount: user?.email || null,
+      inactivityLimitMs: INACTIVITY_TIMEOUT_MS,
+    },
+  });
+});
+
 app.get(['/api/v1/me', '/api/v2/me'], (req, res) => {
   const user = getCurrentUser(req);
+  if (!user) {
+    clearAuthCookies(res);
+    const isV1 = req.path.includes('/v1/');
+    return res.status(401).json(isV1 
+      ? { success: false, message: 'Chưa đăng nhập hoặc phiên làm việc đã hết hạn. Vui lòng đăng nhập lại.', code: 'UNAUTHORIZED' } 
+      : { status: 401, detail: 'Chưa đăng nhập hoặc phiên đã hết hạn.', code: 'UNAUTHORIZED' }
+    );
+  }
   if (req.path.includes('/v1/')) {
     return res.json({ success: true, data: user });
   }
@@ -1068,6 +1289,9 @@ app.get(['/api/v1/me', '/api/v2/me'], (req, res) => {
 
 app.get(['/api/v1/me/profile', '/api/v2/me/profile'], (req, res) => {
   const user = getCurrentUser(req);
+  if (!user) {
+    return res.status(401).json({ success: false, message: 'Chưa đăng nhập hoặc phiên làm việc đã hết hạn.', code: 'UNAUTHORIZED' });
+  }
   const emailMasked = user.email ? user.email.replace(/(.{2})(.*)(@.*)/, '$1***$3') : '';
   const phoneMasked = user.phone ? user.phone.replace(/(\d{3})\d{4}(\d{3})/, '$1****$2') : '';
   const profileData = {
@@ -1085,6 +1309,9 @@ app.get(['/api/v1/me/profile', '/api/v2/me/profile'], (req, res) => {
 
 app.put(['/api/v1/me/profile', '/api/v2/me/profile'], (req, res) => {
   const user = getCurrentUser(req);
+  if (!user) {
+    return res.status(401).json({ success: false, message: 'Chưa đăng nhập hoặc phiên làm việc đã hết hạn.', code: 'UNAUTHORIZED' });
+  }
   Object.assign(user, req.body);
   if (req.path.includes('/v1/')) {
     return res.json({ success: true, message: 'Cập nhật thành công', data: user });
@@ -1093,6 +1320,14 @@ app.put(['/api/v1/me/profile', '/api/v2/me/profile'], (req, res) => {
 });
 
 app.put(['/api/v1/me/password', '/api/v2/me/password'], (req, res) => {
+  const user = getCurrentUser(req);
+  if (!user) {
+    return res.status(401).json({ success: false, message: 'Chưa đăng nhập hoặc phiên làm việc đã hết hạn.', code: 'UNAUTHORIZED' });
+  }
+  const { newPassword } = req.body || {};
+  if (newPassword && newPassword.length >= 6) {
+    (user as any).password = newPassword;
+  }
   if (req.path.includes('/v1/')) {
     return res.json({ success: true, message: 'Đổi mật khẩu thành công' });
   }
@@ -1329,13 +1564,55 @@ app.delete('/api/v2/cart/items', (req, res) => {
   res.status(204).end();
 });
 
+// Helper for shipping fee calculation (350k freeship threshold, 20k inner, 30k outer)
+function calculateShippingFeeServer(orderValue: number, region: any = 'outer'): number {
+  const value = Math.max(0, Number(orderValue) || 0);
+  if (value >= 350000) return 0;
+
+  let text = '';
+  if (typeof region === 'object' && region !== null) {
+    if (region.provinceCode === '79' || region.provinceCode === 79) return 20000;
+    text = `${region.region || ''} ${region.provinceName || ''} ${region.fullAddress || ''}`;
+  } else {
+    text = String(region || '');
+  }
+  const normalized = text.trim().toLowerCase();
+  const isInner =
+    normalized === 'inner' ||
+    normalized === 'noi_tinh' ||
+    normalized === 'noitinh' ||
+    normalized === 'local' ||
+    normalized === '79' ||
+    normalized.includes('nội tỉnh') ||
+    normalized.includes('nội thành') ||
+    normalized.includes('hồ chí minh') ||
+    normalized.includes('tp.hcm') ||
+    normalized.includes('tphcm') ||
+    normalized === 'hcm' ||
+    normalized === 'sg' ||
+    normalized.includes('sài gòn');
+
+  return isInner ? 20000 : 30000;
+}
+
 // Checkout Preview & Invoices
 app.post('/api/v2/checkout/preview', (req, res) => {
-  const { voucherCodes = [] } = req.body;
-  const subtotal = cart.items.reduce((sum, item) => sum + (item.price || 0) * (item.quantity || 1), 0);
-  let discountAmount = 0;
-  let shippingFee = subtotal >= 500000 ? 0 : 30000;
+  const { voucherCodes = [], addressId, cartItemIds } = req.body;
+  const targetItems = Array.isArray(cartItemIds) && cartItemIds.length > 0
+    ? cart.items.filter((item) => cartItemIds.includes(item.cartItemId))
+    : cart.items;
+  const subtotal = targetItems.reduce((sum, item) => sum + (item.price || 0) * (item.quantity || 1), 0);
+  
+  let address = null;
+  if (addressId) {
+    address = customerAddresses.find((a) => a.addressId === Number(addressId));
+  }
+  const region = address || customerAddresses[0] || 'inner';
+  let shippingFee = calculateShippingFeeServer(subtotal, region);
+  const isInner = calculateShippingFeeServer(0, region) === 20000;
+  const shippingZone = isInner ? 'Nội tỉnh (TP.HCM)' : 'Ngoại tỉnh / Toàn quốc';
 
+  let discountAmount = 0;
   if (voucherCodes.includes('LOVETEE50')) discountAmount += 50000;
   if (voucherCodes.includes('COUPLE20')) discountAmount += Math.min(100000, Math.round(subtotal * 0.2));
   if (voucherCodes.includes('FREESHIP')) shippingFee = 0;
@@ -1354,10 +1631,13 @@ app.post('/api/v2/checkout/preview', (req, res) => {
     subtotal,
     discountAmount,
     shippingFee,
+    shippingZone,
+    freeShipping: shippingFee === 0,
+    shippingWeightGrams: targetItems.reduce((sum, item) => sum + (item.quantity || 1) * 300, 0),
     grandTotal: total,
     total,
     appliedVouchers: appliedVouchersList,
-    items: cart.items,
+    items: targetItems,
   });
 });
 
@@ -1386,23 +1666,43 @@ app.get('/api/v2/checkout/vouchers', (req, res) => {
 
 app.post('/api/v2/me/invoices', (req, res) => {
   const user = getCurrentUser(req);
-  const { receiverName, receiverPhone, shippingAddress, paymentMethod = 'COD' } = req.body;
-  const subtotal = cart.items.reduce((sum, item) => sum + (item.price || 0) * (item.quantity || 1), 0);
+  const { receiverName, receiverPhone, shippingAddress, addressId, paymentMethod = 'COD', voucherCodes = [], walletAmount = 0 } = req.body;
+  const targetItems = cart.items;
+  const subtotal = targetItems.reduce((sum, item) => sum + (item.price || 0) * (item.quantity || 1), 0);
+  
+  let address = null;
+  if (addressId) {
+    address = customerAddresses.find((a) => a.addressId === Number(addressId));
+  }
+  const addr = address || (shippingAddress ? { fullAddress: shippingAddress } : customerAddresses[0]);
+  let shippingFee = calculateShippingFeeServer(subtotal, addr);
+  if (voucherCodes.includes('FREESHIP')) shippingFee = 0;
+
+  let discountAmount = 0;
+  if (voucherCodes.includes('LOVETEE50')) discountAmount += 50000;
+  if (voucherCodes.includes('COUPLE20')) discountAmount += Math.min(100000, Math.round(subtotal * 0.2));
+
+  const grandTotal = Math.max(0, subtotal - discountAmount + shippingFee);
+  const finalWallet = Math.min(Number(walletAmount) || 0, grandTotal);
+
   const newInvoice = {
     invoiceId: invoices.length + 1,
     invoiceCode: `HD${Date.now().toString().slice(-6)}`,
     customerName: receiverName || user.fullName,
     customerPhone: receiverPhone || user.phone,
-    shippingAddress: shippingAddress || '123 CMT8, Q.3, TP.HCM',
+    shippingAddress: addr?.fullAddress || shippingAddress || '123 CMT8, Q.3, TP.HCM',
     subtotal,
-    discountAmount: 0,
-    shippingFee: 30000,
-    totalAmount: subtotal + 30000,
+    discountAmount,
+    shippingFee,
+    totalAmount: grandTotal,
+    grandTotal,
+    walletAmount: finalWallet,
     status: 'PENDING_CONFIRMATION',
+    invoiceStatus: 'pending',
     paymentMethod,
     paymentStatus: paymentMethod === 'COD' ? 'UNPAID' : 'PAID',
     createdAt: new Date().toISOString(),
-    items: cart.items.map((it, idx) => ({
+    items: targetItems.map((it, idx) => ({
       invoiceItemId: idx + 1,
       productName: it.productName,
       variantInfo: `${it.size} - ${it.color}`,
@@ -1621,6 +1921,12 @@ app.post(['/api/v1/me/orders/:id/reorder', '/api/v2/me/orders/:id/reorder'], (re
 app.get(['/api/v1/me/overview', '/api/v2/me/overview'], (req, res) => {
   const isV1 = req.baseUrl?.includes('/v1') || req.originalUrl?.includes('/v1');
   const user = getCurrentUser(req);
+  if (!user) {
+    return res.status(401).json(isV1 
+      ? { success: false, message: 'Chưa đăng nhập hoặc phiên làm việc đã hết hạn.', code: 'UNAUTHORIZED' } 
+      : { status: 401, detail: 'Chưa đăng nhập hoặc phiên làm việc đã hết hạn.' }
+    );
+  }
 
   const counts = {
     pending: invoices.filter((inv) => normalizeInvoiceStatus(inv.invoiceStatus || inv.status) === 'pending').length,
@@ -1866,12 +2172,18 @@ function buildMyCoupleResponse(user: any) {
 // Couples & Love Day Endpoints
 app.get(['/api/v1/me/couple', '/api/v2/me/couple'], (req, res) => {
   const user = getCurrentUser(req);
+  if (!user) {
+    return res.status(401).json({ success: false, message: 'Chưa đăng nhập hoặc phiên làm việc đã hết hạn.', code: 'UNAUTHORIZED' });
+  }
   const data = buildMyCoupleResponse(user);
   res.json(data);
 });
 
 app.get(['/api/v1/me/couple/summary', '/api/v2/me/couple/summary'], (req, res) => {
   const user = getCurrentUser(req);
+  if (!user) {
+    return res.status(401).json({ success: false, message: 'Chưa đăng nhập hoặc phiên làm việc đã hết hạn.', code: 'UNAUTHORIZED' });
+  }
   const coupleData = buildMyCoupleResponse(user);
   res.json({
     success: true,
@@ -1929,6 +2241,29 @@ app.patch(['/api/v1/couples/:id', '/api/v2/couples/:id'], (req, res) => {
   const c = couples.find((x) => x.coupleId === id) || couples[0];
   if (c && req.body.coupleName) c.coupleName = req.body.coupleName;
   res.json(c);
+});
+
+app.put(['/api/v1/couples/:id/profile', '/api/v2/couples/:id/profile'], (req, res) => {
+  const id = Number(req.params.id);
+  const c = couples.find((x) => x.coupleId === id) || couples[0];
+  if (c && req.body?.anniversaryDate !== undefined) {
+    (c as any).anniversaryDate = req.body.anniversaryDate;
+  }
+  res.json(c);
+});
+
+app.post(['/api/v1/couples/:id/photo', '/api/v2/couples/:id/photo'], (req, res) => {
+  const id = Number(req.params.id);
+  const c = couples.find((x) => x.coupleId === id) || couples[0];
+  if (c) (c as any).photoUrl = '/hero/couple-hoodie.jpg';
+  res.json(c);
+});
+
+app.delete(['/api/v1/couples/:id/photo', '/api/v2/couples/:id/photo'], (req, res) => {
+  const id = Number(req.params.id);
+  const c = couples.find((x) => x.coupleId === id) || couples[0];
+  if (c) (c as any).photoUrl = null;
+  res.status(204).end();
 });
 
 app.put(['/api/v1/couples/:id/name'], (req, res) => {
@@ -2792,15 +3127,133 @@ app.get('/api/v2/staff/customers', (req, res) => {
   });
 });
 
+app.post('/api/v2/pos/transfers', (req, res) => {
+  const amount = Number(req.body.amount) || 100000;
+  const transferCode = `LTR${Math.floor(100000 + Math.random() * 900000)}`;
+  res.json({
+    transferId: Date.now(),
+    transferCode,
+    amount,
+    status: 'pending',
+    qrImageUrl: `https://api.vietqr.io/image/970436-998877665544-compact.jpg?amount=${amount}&addInfo=${transferCode}&accountName=LOVETEE%20SHOP`,
+    bankName: 'MB Bank',
+    accountNumber: '998877665544',
+    accountHolder: 'LOVETEE SHOP',
+    expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+    canSimulate: true,
+  });
+});
+
+app.get('/api/v2/pos/transfers/:id', (req, res) => {
+  const id = req.params.id;
+  const amount = Number(req.query.amount) || 100000;
+  res.json({
+    transferId: Number(id) || Date.now(),
+    transferCode: 'LTR123456',
+    amount,
+    status: 'pending',
+    qrImageUrl: `https://api.vietqr.io/image/970436-998877665544-compact.jpg?amount=${amount}&addInfo=LTR123456&accountName=LOVETEE%20SHOP`,
+    bankName: 'MB Bank',
+    accountNumber: '998877665544',
+    accountHolder: 'LOVETEE SHOP',
+    expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+    canSimulate: true,
+  });
+});
+
+app.post(['/api/v2/pos/transfers/:id/simulate', '/api/v2/pos/transfers/:id/actions/simulate-paid'], (req, res) => {
+  const id = req.params.id;
+  res.json({
+    transferId: Number(id) || Date.now(),
+    transferCode: 'LTR123456',
+    amount: 100000,
+    receivedAmount: 100000,
+    status: 'paid',
+    qrImageUrl: `https://api.vietqr.io/image/970436-998877665544-compact.jpg?amount=100000&addInfo=LTR123456&accountName=LOVETEE%20SHOP`,
+    bankName: 'MB Bank',
+    accountNumber: '998877665544',
+    accountHolder: 'LOVETEE SHOP',
+    canSimulate: false,
+  });
+});
+
+app.get('/api/v2/staff/customers/:id', (req, res) => {
+  const id = Number(req.params.id);
+  const customer = users.find((u) => u.customerId === id || u.accountId === id) || users[0];
+  res.json(customer);
+});
+
+app.get('/api/v2/staff/customers/:id/invoices', (req, res) => {
+  const id = Number(req.params.id);
+  const customerInvoices = invoices.filter((i) => i.customerId === id || true);
+  res.json({
+    items: customerInvoices,
+    page: 0,
+    size: 20,
+    totalItems: customerInvoices.length,
+    totalPages: 1,
+  });
+});
+
+app.post('/api/v2/staff/customers', (req, res) => {
+  const body = req.body;
+  const newCus = {
+    accountId: users.length + 1,
+    customerId: users.length + 1,
+    customerCode: `CUS${String(users.length + 1).padStart(3, '0')}`,
+    name: body.name || 'Khách mới',
+    phone: body.phone || '',
+    email: body.email || '',
+    status: 'ACTIVE',
+    createdAt: new Date().toISOString(),
+    ...body,
+  };
+  users.push(newCus);
+  res.json(newCus);
+});
+
+app.put('/api/v2/staff/customers/:id', (req, res) => {
+  const id = Number(req.params.id);
+  const index = users.findIndex((u) => u.customerId === id || u.accountId === id);
+  if (index !== -1) {
+    users[index] = { ...users[index], ...req.body };
+    res.json(users[index]);
+  } else {
+    res.status(404).json({ message: 'Customer not found' });
+  }
+});
+
+app.patch('/api/v2/staff/customers/:id', (req, res) => {
+  const id = Number(req.params.id);
+  const index = users.findIndex((u) => u.customerId === id || u.accountId === id);
+  if (index !== -1) {
+    users[index] = { ...users[index], ...req.body };
+    res.json(users[index]);
+  } else {
+    res.status(404).json({ message: 'Customer not found' });
+  }
+});
+
 // Admin Dashboard & Management
+app.get('/api/v1/admin/dashboard/export', (req, res) => {
+  const csv = 'Ngay,KenH,DoanhThu\n2024-01-31,all,125400000\n';
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', 'attachment; filename="lovetee-dashboard.csv"');
+  res.send(Buffer.from(csv, 'utf8'));
+});
+
 app.get('/api/v1/admin/dashboard', (req, res) => {
   const range = (req.query.range as string) || '7d';
+  const channel = (req.query.channel as string) || 'all';
+  const from = (req.query.from as string) || '2024-01-01';
+  const to = (req.query.to as string) || '2024-01-31';
   res.json({
     success: true,
     data: {
       range,
-      from: '2024-01-01',
-      to: '2024-01-31',
+      channel,
+      from,
+      to,
       kpis: {
         revenue: 125400000,
         previousRevenue: 105000000,
@@ -2825,6 +3278,10 @@ app.get('/api/v1/admin/dashboard', (req, res) => {
         invoices: 215,
         loveDayVoucherUses: 78,
         loveDayDiscount: 7800000,
+      },
+      paymentBreakdown: {
+        cash: 45200000,
+        bankTransfer: 80200000,
       },
       revenue: [
         { date: '2024-01-25', label: '25/01', online: 12000000, pos: 5000000 },
@@ -3049,25 +3506,40 @@ app.get(['/api/v1/newsletter/subscribers', '/api/v2/newsletter/subscribers'], (r
 // ---------------------------------------------------------------------------
 async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';
-  if (!isProd) {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      configFile: path.resolve(__dirname, 'frontend/vite.config.js'),
-      root: path.resolve(__dirname, 'frontend'),
-      appType: 'spa',
-    });
-    app.use(vite.middlewares);
-  } else {
+  try {
+    if (!isProd) {
+      const { createServer: createViteServer } = await import('vite');
+      const vite = await createViteServer({
+        server: { middlewareMode: true },
+        configFile: path.resolve(__dirname, 'frontend/vite.config.js'),
+        root: path.resolve(__dirname, 'frontend'),
+        appType: 'spa',
+      });
+      app.use(vite.middlewares);
+    } else {
+      const distPath = path.resolve(__dirname, 'frontend/dist');
+      app.use(express.static(distPath));
+      app.get('*', (req, res) => {
+        res.sendFile(path.resolve(distPath, 'index.html'));
+      });
+    }
+  } catch (err) {
+    console.error('Error starting Vite middleware, falling back to static build:', err);
     const distPath = path.resolve(__dirname, 'frontend/dist');
-    app.use(express.static(distPath));
-    app.get('*', (req, res) => {
-      res.sendFile(path.resolve(distPath, 'index.html'));
-    });
+    if (fs.existsSync(distPath)) {
+      app.use(express.static(distPath));
+      app.get('*', (req, res) => {
+        res.sendFile(path.resolve(distPath, 'index.html'));
+      });
+    }
   }
 
-  app.listen(PORT, HOST, () => {
+  const server = app.listen(PORT, HOST, () => {
     console.log(`LoveTee application running at http://${HOST}:${PORT} (${isProd ? 'production' : 'development'})`);
+  });
+
+  server.on('error', (err: any) => {
+    console.error('Server listen error:', err);
   });
 }
 

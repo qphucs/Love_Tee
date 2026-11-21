@@ -111,6 +111,32 @@ const InvoiceDetail = () => {
         </p>
       )}
 
+      {['bank_transfer', 'vnpay'].includes(invoice.paymentMethod) && invoice.invoiceStatus === 'pending' && (
+        <section className="bg-white rounded-3xl border border-pink-200 p-6 mb-6 bg-gradient-to-br from-pink-50/50 to-white shadow-sm">
+          <div className="flex flex-col sm:flex-row items-center gap-6">
+            <div className="text-center shrink-0">
+              <img
+                src={`https://api.vietqr.io/image/970436-998877665544-compact.jpg?amount=${invoice.grandTotal}&addInfo=${invoice.invoiceCode}&accountName=LOVETEE%20SHOP`}
+                alt={`Mã QR chuyển khoản đơn hàng ${invoice.invoiceCode}`}
+                className="w-48 h-48 mx-auto rounded-xl border border-gray-200 bg-white object-contain shadow-sm"
+              />
+              <p className="mt-2 text-xs text-gray-500">Quét bằng app ngân hàng / VNPay</p>
+            </div>
+            <div className="space-y-2 text-sm flex-1">
+              <h3 className="font-bold text-gray-900 text-base">Mã QR chuyển khoản VNPay / VietQR</h3>
+              <p className="text-gray-600">Sử dụng ứng dụng ngân hàng hoặc ví điện tử quét mã bên cạnh để thanh toán tự động cho đơn hàng <strong className="text-pink-600">{invoice.invoiceCode}</strong>.</p>
+              <div className="bg-white/90 border border-gray-100 rounded-xl p-3 space-y-1 text-xs">
+                <p><span className="text-gray-500">Ngân hàng:</span> <strong className="text-gray-900">MB Bank (Quân Đội)</strong></p>
+                <p><span className="text-gray-500">Số tài khoản:</span> <strong className="font-mono text-gray-900">998877665544</strong></p>
+                <p><span className="text-gray-500">Chủ tài khoản:</span> <strong className="text-gray-900">LOVETEE SHOP</strong></p>
+                <p><span className="text-gray-500">Số tiền:</span> <strong className="text-pink-600 font-semibold">{formatCurrency(invoice.grandTotal)}</strong></p>
+                <p><span className="text-gray-500">Nội dung:</span> <strong className="font-mono text-gray-900">{invoice.invoiceCode}</strong></p>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Shipment tracking step-progress bar */}
       <ShipmentTracker invoice={invoice} className="mb-6" />
 

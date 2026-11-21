@@ -2,28 +2,40 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Truck, CreditCard, Wallet, MapPin, CheckCircle2, AlertCircle, ShoppingBag } from 'lucide-react';
 import { cartApi } from '../services/cartApi';
-import { assetUrl } from '../services/apiClient';
+import ProductThumb from '../components/pos/ProductThumb';
 import { invoiceApi } from '../services/invoiceApi';
 import { formatCurrency } from '../utils/formatCurrency';
 import Loading from '../components/shared/Loading';
 import ErrorState from '../components/shared/ErrorState';
 import EmptyState from '../components/shared/EmptyState';
 import useCart from '../hooks/useCart';
+import useAuth from '../hooks/useAuth';
 import useToast from '../hooks/useToast';
+import GoogleLoginButton from '../components/auth/GoogleLoginButton';
 import { CHECK_FIELDS_MESSAGE } from '../services/apiClient';
 import AddressPicker from '../components/account/AddressPicker';
 import WalletPaymentBox from '../components/account/WalletPaymentBox';
+import PaymentQR from '../components/shared/PaymentQR';
 import useConfirm from '../hooks/useConfirm';
-import { trackPurchase } from '../utils/analytics';
+import voucherApi from '../services/voucherApi';
+import VoucherCodeBox from '../components/shared/VoucherCodeBox';
+import VoucherPickerModal from '../components/shared/VoucherPickerModal';
+import { genderTag } from '../utils/genderLabels';
+import { calculateShippingFee, FREESHIP_THRESHOLD, isInnerRegion } from '../utils/shipping';
 
 
 const Checkout = () => {
   const location = useLocation();
   const { refreshCart, isSelected } = useCart();
+  const { isAuthenticated } = useAuth();
   const toast = useToast();
   const confirm = useConfirm();
-  // Vouchers the customer applied on the cart page.
-  const [voucherCodes] = useState(() => location.state?.voucherCodes || []);
+  // Vouchers the customer applied on the cart page (first pricing); the codes applied here are kept in codesRef.
+  const [initialCodes] = useState(() => location.state?.voucherCodes || []);
+  const codesRef = useRef(initialCodes);
+  const [voucherMessage, setVoucherMessage] = useState('');
+  const [applying, setApplying] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   // "Mua ngay" sends the one line it just added; otherwise the lines ticked in the cart are ordered.
   const [forcedIds] = useState(() => location.state?.cartItemIds || null);
 
@@ -54,14 +66,23 @@ const Checkout = () => {
   // how the shipping fee was computed: { zone: "Liên miền", weightGrams, free }
   const [shippingInfo, setShippingInfo] = useState(null);
   const applyPreview = useCallback((preview) => {
-    setSubtotal(Number(preview?.subtotalAmount) || 0);
-    setDiscount(Number(preview?.discountAmount) || 0);
-    setShipping(Number(preview?.shippingFee) || 0);
-    setShippingInfo({ zone: preview?.shippingZone, weightGrams: preview?.shippingWeightGrams, free: preview?.freeShipping });
-    setGrandTotal(Number(preview?.grandTotal) || 0);
+    const sub = Number(preview?.subtotalAmount) || 0;
+    const disc = Number(preview?.discountAmount) || 0;
+    const fee = preview?.shippingFee !== undefined
+      ? Number(preview?.shippingFee)
+      : calculateShippingFee(sub, deliveryAddress);
+    setSubtotal(sub);
+    setDiscount(disc);
+    setShipping(fee);
+    setShippingInfo({
+      zone: preview?.shippingZone || (isInnerRegion(deliveryAddress) ? 'Nội tỉnh (TP.HCM)' : 'Ngoại tỉnh / Toàn quốc'),
+      weightGrams: preview?.shippingWeightGrams,
+      free: fee === 0,
+    });
+    setGrandTotal(Number(preview?.grandTotal) || Math.max(0, sub - disc + fee));
     setAppliedVouchers(preview?.appliedVouchers || []);
-    setRejectedVouchers(preview?.rejectedVouchers || []);
-  }, []);
+    codesRef.current = (preview?.appliedVouchers || []).map((voucher) => voucher.code);
+  }, [deliveryAddress]);
 
   const loadCheckoutData = useCallback(async () => {
     try {
@@ -74,13 +95,15 @@ const Checkout = () => {
       setCartItems(items);
       if (items.length === 0) return;
 
-      applyPreview(await cartApi.previewCheckout({ addressId: addressIdRef.current, voucherCodes, cartItemIds: items.map((item) => item.cartItemId) }));
+      const preview = await cartApi.previewCheckout({ addressId: addressIdRef.current, voucherCodes: initialCodes, cartItemIds: items.map((item) => item.cartItemId) });
+      applyPreview(preview);
+      setRejectedVouchers(preview?.rejectedVouchers || []);
     } catch (err) {
       setLoadError(err.message);
     } finally {
       setLoading(false);
     }
-  }, [voucherCodes, forcedIds, isSelected, applyPreview]);
+  }, [initialCodes, forcedIds, isSelected, applyPreview]);
 
   useEffect(() => {
     loadCheckoutData();
@@ -93,10 +116,83 @@ const Checkout = () => {
     if (addressIdRef.current === addressId) return;
     addressIdRef.current = addressId;
     if (!cartItems.length) return;
-    cartApi.previewCheckout({ addressId, voucherCodes, cartItemIds: cartItems.map((item) => item.cartItemId) })
+    cartApi.previewCheckout({ addressId, voucherCodes: codesRef.current, cartItemIds: cartItems.map((item) => item.cartItemId) })
       .then(applyPreview)
       .catch((err) => toast.error(err.message));
-  }, [addressId, cartItems, voucherCodes, applyPreview, toast]);
+  }, [addressId, cartItems, applyPreview, toast]);
+
+  /** Prices the order again with these codes (same preview as the cart page); returns the preview. */
+  const previewWith = async (codes) => {
+    const preview = await cartApi.previewCheckout({
+      addressId: addressIdRef.current, voucherCodes: codes, cartItemIds: cartItems.map((item) => item.cartItemId),
+    });
+    applyPreview(preview);
+    return preview;
+  };
+
+  /** A typed code: checked first (exact reason from the backend), then the order is priced with every applied code. */
+  const applyVoucher = async (code) => {
+    if (appliedVouchers.some((voucher) => voucher.code === code)) {
+      setVoucherMessage('Mã này đã được áp dụng');
+      return false;
+    }
+    setApplying(true);
+    setVoucherMessage('');
+    try {
+      const check = await voucherApi.validate(code, subtotal, shipping);
+      if (!check.valid) {
+        setVoucherMessage(check.message);
+        return false;
+      }
+      const preview = await previewWith([...codesRef.current, code]);
+      const rejected = preview?.rejectedVouchers?.find((voucher) => voucher.code === code);
+      if (rejected) {
+        setVoucherMessage(rejected.message);
+        return false;
+      }
+      return true;
+    } catch (err) {
+      setVoucherMessage(err.message);
+      return false;
+    } finally {
+      setApplying(false);
+    }
+  };
+
+  /** Vouchers chosen in the picker replace the applied one of the same kind (as on the cart page). */
+  const applyPicked = async (picked) => {
+    const kindOf = (type) => (type === 'percent' || type === 'fixed' ? 'goods' : type);
+    const kinds = new Set(picked.map((voucher) => kindOf(voucher.discountType)));
+    const codes = [
+      ...appliedVouchers.filter((voucher) => !kinds.has(kindOf(voucher.discountType))).map((voucher) => voucher.code),
+      ...picked.map((voucher) => voucher.code),
+    ];
+    setApplying(true);
+    setVoucherMessage('');
+    try {
+      const preview = await previewWith(codes);
+      const rejected = preview?.rejectedVouchers?.find((item) => picked.some((voucher) => voucher.code === item.code));
+      if (rejected) setVoucherMessage(`${rejected.code}: ${rejected.message}`);
+      setPickerOpen(false);
+    } catch (err) {
+      setVoucherMessage(err.message);
+    } finally {
+      setApplying(false);
+    }
+  };
+
+  const removeVoucher = async (code) => {
+    setVoucherMessage('');
+    setRejectedVouchers([]);
+    setApplying(true);
+    try {
+      await previewWith(codesRef.current.filter((item) => item !== code));
+    } catch (err) {
+      setVoucherMessage(err.message);
+    } finally {
+      setApplying(false);
+    }
+  };
 
   const handlePlaceOrder = async () => {
     if (!deliveryAddress) {
@@ -134,12 +230,6 @@ const Checkout = () => {
         voucherCodes: appliedVouchers.map((voucher) => voucher.code),
       });
       setOrderData(invoice);
-      trackPurchase(
-        invoice.invoiceCode || invoice.invoiceId,
-        invoice.totalAmount || grandTotal,
-        cartItems,
-        appliedVouchers.map((voucher) => voucher.code).join(',')
-      );
       toast.success(`Đặt hàng thành công ${invoice.invoiceCode}`);
       refreshCart(); // the ordered lines leave the cart, the others stay in it
     } catch (err) {
@@ -265,7 +355,15 @@ const Checkout = () => {
       </div>
 
       <div className="flex flex-col lg:flex-row gap-8">
-        <div className="flex-1 space-y-6">
+        <div className="w-full lg:w-1/2 space-y-6">
+          {!isAuthenticated && (
+            <div className="bg-pink-50 border border-pink-100 rounded-2xl p-6 shadow-xs">
+              <h3 className="text-base font-bold text-gray-900 mb-1">Đăng nhập để thanh toán nhanh hơn</h3>
+              <p className="text-xs text-gray-600 mb-4">Sử dụng tài khoản Google của bạn để lưu lịch sử đơn hàng và tích điểm thành viên LoveTee.</p>
+              <GoogleLoginButton label="Tiếp tục với Google" onSuccess={() => loadCheckoutData()} />
+            </div>
+          )}
+
           {/* Shipping Info */}
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
             <h2 className="text-lg font-bold text-gray-900 mb-6 flex items-center gap-2">
@@ -343,27 +441,24 @@ const Checkout = () => {
               </label>
               </div>
             </div>
+            {paymentMethod === 'bank_transfer' && restToPay > 0 && (
+              <PaymentQR amount={restToPay} content="LOVETEE ORDER" className="mt-6" />
+            )}
           </div>
         </div>
 
         {/* Order Summary */}
-        <div className="w-full lg:w-[380px]">
+        <div className="w-full lg:w-1/2">
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sticky top-24">
             <h3 className="text-lg font-bold text-gray-900 mb-6">Đơn hàng của bạn</h3>
 
             <div className="space-y-4 mb-6 max-h-60 overflow-y-auto pr-1">
               {cartItems.length > 0 ? (
                 cartItems.map((item) => {
-                  const fallbackImg =
-                    'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=500&auto=format&fit=crop&q=60';
                   return (
                     <div key={item.cartItemId} className="flex gap-3">
                       <div className="w-14 h-16 bg-gray-50 rounded-lg overflow-hidden flex-shrink-0 relative border border-gray-100">
-                        <img
-                          src={assetUrl(item.imageUrl) || fallbackImg}
-                          alt={item.productName}
-                          className="w-full h-full object-cover"
-                        />
+                        <ProductThumb url={item.imageUrl} name={item.productName} className="w-full h-full rounded-none" />
                         <span className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-pink-600 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
                           {item.quantity}
                         </span>
@@ -371,8 +466,7 @@ const Checkout = () => {
                       <div className="flex-1 text-sm">
                         <p className="font-medium text-gray-900 line-clamp-1">{item.productName}</p>
                         <p className="text-xs text-gray-400">
-                          {item.pairGroupId && <span className="mr-1 font-semibold text-pink-600">Mua cặp ·</span>}
-                          {item.color} | {item.size}
+                          {[item.color, item.size, genderTag(item.gender)].filter(Boolean).join(' · ')}
                         </p>
                         <p className="font-semibold text-gray-900 mt-1">
                           {formatCurrency(item.lineTotal)}
@@ -394,26 +488,41 @@ const Checkout = () => {
               </div>
             )}
 
+            <div className="mb-6">
+              <VoucherCodeBox applied={appliedVouchers} onApply={applyVoucher} onRemove={removeVoucher}
+                onOpenPicker={() => setPickerOpen(true)} busy={applying} message={voucherMessage} />
+            </div>
+
             <div className="space-y-3 mb-6 pb-6 border-y border-gray-100 pt-6 text-sm">
               <div className="flex justify-between">
                 <span className="text-gray-500">Tạm tính</span>
                 <span className="font-medium text-gray-900">{formatCurrency(subtotal)}</span>
               </div>
-              <div className="flex justify-between text-green-600">
-                <span>Giảm giá{appliedVouchers.length > 0 ? ` (${appliedVouchers.map((v) => v.code).join(', ')})` : ''}</span>
-                <span>-{formatCurrency(discount)}</span>
-              </div>
+              {discount > 0 && (
+                <div className="flex justify-between text-green-600">
+                  <span>Giảm giá{appliedVouchers.length > 0 ? ` (${appliedVouchers.map((v) => v.code).join(', ')})` : ''}</span>
+                  <span>-{formatCurrency(discount)}</span>
+                </div>
+              )}
               <div>
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Phí vận chuyển</span>
-                  <span className="font-medium text-gray-900">
+                <div className="flex justify-between items-center">
+                  <div>
+                    <span className="text-gray-500">Phí vận chuyển</span>
+                    <p className="text-[11px] text-gray-400">
+                      {shippingInfo?.zone || (isInnerRegion(deliveryAddress) ? 'Nội tỉnh: 20.000 ₫' : 'Ngoại tỉnh: 30.000 ₫')}
+                    </p>
+                  </div>
+                  <span className={`font-medium ${shipping === 0 ? 'text-green-600 font-semibold' : 'text-gray-900'}`}>
                     {shipping === 0 ? 'Miễn phí' : formatCurrency(shipping)}
                   </span>
                 </div>
-                {shippingInfo?.zone && (
-                  <p className="text-xs text-gray-400 mt-0.5">
-                    {shippingInfo.free ? 'Miễn phí vận chuyển cho đơn từ 499.000 ₫'
-                      : `${shippingInfo.zone} · ${((shippingInfo.weightGrams || 0) / 1000).toLocaleString('vi-VN')} kg (cộng 5.000 ₫ mỗi 500 g sau 500 g đầu)`}
+                {subtotal >= FREESHIP_THRESHOLD ? (
+                  <p className="text-xs text-green-600 mt-1.5 flex items-center gap-1 font-medium bg-green-50 rounded-lg px-2.5 py-1">
+                    <span>🎉</span> Đã đạt mức Freeship toàn quốc (đơn từ {formatCurrency(FREESHIP_THRESHOLD)})
+                  </p>
+                ) : (
+                  <p className="text-xs text-amber-700 mt-1.5 bg-amber-50 rounded-lg px-2.5 py-1">
+                    Mua thêm <strong>{formatCurrency(FREESHIP_THRESHOLD - subtotal)}</strong> để được <strong>Miễn phí vận chuyển</strong>!
                   </p>
                 )}
               </div>
@@ -461,6 +570,16 @@ const Checkout = () => {
           </div>
         </div>
       </div>
+
+      <VoucherPickerModal
+        open={pickerOpen}
+        reloadKey={`${subtotal}-${shipping}`}
+        cartItemIds={cartItems.map((item) => item.cartItemId)}
+        appliedCodes={appliedVouchers.map((voucher) => voucher.code)}
+        busy={applying}
+        onPick={applyPicked}
+        onClose={() => setPickerOpen(false)}
+      />
     </div>
   );
 };

@@ -1,7 +1,7 @@
 /**
  * Product filtering constants and helper utilities for LoveTee catalogue.
  */
-import { formatNumber } from './numberFormat';
+import { formatNumber } from './numberFormat.js';
 
 export const PRICE_PRESETS = [
   { id: 'all', label: 'Tất cả mức giá', min: null, max: null },

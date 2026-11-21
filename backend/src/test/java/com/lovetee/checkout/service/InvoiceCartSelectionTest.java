@@ -54,7 +54,6 @@ class InvoiceCartSelectionTest {
                 mock(MyAddressService.class), mock(InvoiceWalletPayments.class));
 
         product = Product.builder().productId(1L).productName("Áo đôi").priceBase(new BigDecimal("250000")).isActive(true)
-                .allowPair(true).pairPrice(new BigDecimal("459001"))
                 .category(Category.builder().categoryId(1).categoryName("Áo").isActive(true).build()).build();
         ProductVariant variant = shirt(100L);
         first = CartItem.builder().cartItemId(10L).customerId(CUSTOMER).variant(variant).quantity(2).build();
@@ -77,34 +76,22 @@ class InvoiceCartSelectionTest {
     }
 
     @Test
-    void aPairIsOrderedAtThePairPriceSharedOnItsTwoLines() {
-        CartItem one = CartItem.builder().cartItemId(20L).customerId(CUSTOMER).variant(shirt(100L)).pairGroupId("p").quantity(2).build();
-        CartItem two = CartItem.builder().cartItemId(21L).customerId(CUSTOMER).variant(shirt(101L)).pairGroupId("p").quantity(2).build();
-        when(cartService.selectItems(CUSTOMER, null)).thenReturn(List.of(one, two));
+    void severalPiecesCostThePriceTimesTheQuantityWithoutDiscount() {
+        CartItem two = CartItem.builder().cartItemId(20L).customerId(CUSTOMER).variant(shirt(100L)).quantity(2).build();
+        CartItem one = CartItem.builder().cartItemId(21L).customerId(CUSTOMER).variant(shirt(101L)).quantity(1).build();
+        when(cartService.selectItems(CUSTOMER, null)).thenReturn(List.of(two, one));
 
         CreateInvoiceResponse response = service.createInvoice(CUSTOMER, request(null));
 
-        assertThat(response.getGrandTotal()).isEqualByComparingTo("918002");
+        assertThat(response.getGrandTotal()).isEqualByComparingTo("750000"); // 3 x 250.000
         ArgumentCaptor<Invoice> saved = ArgumentCaptor.forClass(Invoice.class);
         verify(invoiceRepository).save(saved.capture());
         List<InvoiceDetail> lines = saved.getValue().getDetails();
         assertThat(lines).extracting(InvoiceDetail::getUnitPrice).usingComparatorForType(BigDecimal::compareTo, BigDecimal.class)
-                .containsExactly(new BigDecimal("229500"), new BigDecimal("229501"));
-        assertThat(lines).allSatisfy(line -> {
-            assertThat(line.getPairGroupId()).isEqualTo("p");
-            assertThat(line.getOptionSnapshot()).startsWith("Mua cặp | ");
-        });
-    }
-
-    @Test
-    void aPairOfAProductThatStoppedSellingPairsIsRefused() {
-        product.setAllowPair(false);
-        CartItem one = CartItem.builder().cartItemId(20L).customerId(CUSTOMER).variant(shirt(100L)).pairGroupId("p").quantity(1).build();
-        CartItem two = CartItem.builder().cartItemId(21L).customerId(CUSTOMER).variant(shirt(101L)).pairGroupId("p").quantity(1).build();
-        when(cartService.selectItems(CUSTOMER, null)).thenReturn(List.of(one, two));
-
-        assertThatThrownBy(() -> service.createInvoice(CUSTOMER, request(null)))
-                .isInstanceOf(com.lovetee.common.exception.ConflictException.class).hasMessageContaining("theo cặp");
+                .containsExactly(new BigDecimal("250000"), new BigDecimal("250000"));
+        assertThat(lines).extracting(InvoiceDetail::getLineTotal).usingComparatorForType(BigDecimal::compareTo, BigDecimal.class)
+                .containsExactly(new BigDecimal("500000"), new BigDecimal("250000"));
+        assertThat(lines).allSatisfy(line -> assertThat(line.getOptionSnapshot()).isEqualTo("Size: M | Màu: Đen"));
     }
 
     private static CreateInvoiceRequest request(List<Long> cartItemIds) {

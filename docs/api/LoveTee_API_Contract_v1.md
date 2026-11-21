@@ -71,7 +71,7 @@ Token cấp cho vai trò cũ (manager / pos_staff) hoặc trước khi đổi va
 Nhóm    Giá trị
 Account status  active, blocked, unverified, deleted
 Invoice channel online, pos
-Invoice status  pending, confirmed, processing, shipping, completed, cancelled, refunded
+Invoice status  pending, confirmed, shipping, completed, cancelled, refunded (processing: chỉ còn ở dữ liệu cũ, không dùng nữa)
 Payment status  unpaid, partial, paid, refunded
 Payment transaction status  pending, success, failed, refunded
 Payment method  cod, cash, bank_transfer, vnpay, momo (card_pos chỉ còn ở hoá đơn cũ, quầy không nhận nữa)
@@ -138,6 +138,14 @@ JSON
       "fullName": "Nguyễn Văn A"
     }
   }
+}
+Lỗi 429 (TOO_MANY_REQUESTS): đăng nhập sai quá 5 lần trong 15 phút theo email, hoặc quá 20 lần trong 15 phút theo địa chỉ IP. Server kiểm tra giới hạn trước khi so mật khẩu; chỉ lần sai mật khẩu hoặc email không tồn tại mới được đếm, và thông báo sai thông tin vẫn là "Email hoặc mật khẩu không đúng" (không lộ email nào tồn tại). Đăng nhập đúng thì xoá bộ đếm của email đó. Không áp dụng cho /auth/register và /auth/refresh-token.
+Ví dụ:
+
+JSON
+{
+  "success": false,
+  "message": "Bạn đã đăng nhập sai quá nhiều lần. Vui lòng thử lại sau khoảng 15 phút."
 }
 2.3. Lấy thông tin tài khoản hiện tại
 GET /me
@@ -320,8 +328,9 @@ JSON
     ]
   }
 }
-4.4. Mua theo cặp
-Sản phẩm có allowPair = true bán được theo cặp: hai áo, mỗi áo chọn size + màu riêng. effectivePairPrice = pairPrice, hoặc 2 × priceBase khi pairPrice trống. POS chưa bán theo cặp (để làm sau).
+4.4. Mua từng cái
+Mọi sản phẩm bán lẻ từng cái: mỗi dòng giỏ là một biến thể, giá dòng = giá biến thể × số lượng, mua nhiều không giảm giá.
+Không còn mua theo cặp (POST /cart/pairs đã bỏ → 404; allowPair, pairPrice, pairGroupId không còn trong API).
 
 Cart APIs
 Bảng liên quan: cart_items
@@ -340,8 +349,6 @@ JSON
       {
         "cartItemId": 1,
         "variantId": 1,
-        "pairGroupId": null,
-        "pairPrice": null,
         "productName": "Áo thun Love Tee",
         "size": "M",
         "color": "black",
@@ -364,16 +371,7 @@ JSON
   "variantId": 1,
   "quantity": 2
 }
-Thêm một cặp: POST /cart/pairs
-JSON
-{
-  "firstVariantId": 1,
-  "secondVariantId": 2,
-  "quantity": 1
-}
-Trả 2 dòng cùng pairGroupId; quantity = số cặp; unitPrice mỗi dòng là phần chia của giá cặp (dòng sau nhận đồng lẻ).
-Cặp giống hệt đã có trong giỏ thì tăng số lượng. PUT /cart/items/{id} đổi số lượng cả cặp (không đổi màu / size);
-DELETE /cart/items/{id} xoá cả cặp; đặt hàng phải chọn đủ cả hai dòng (409). Hoá đơn lưu 2 dòng với option_snapshot "Mua cặp | ...".
+Biến thể đã có trong giỏ thì tăng số lượng của dòng đó. Giá dòng = giá biến thể × số lượng.
 5.3. Cập nhật số lượng
 PUT /cart/items/{cartItemId}
 Role: CUSTOMER
@@ -757,7 +755,7 @@ POST /admin/products/{productId}/images   { "imageUrl": "/uploads/... hoặc htt
 PUT /admin/product-images/{imageId}   { "isThumbnail": true } | { "isActive": false } (gỡ ảnh, xoá mềm)
 Role: ADMIN
 
-POST và PUT /admin/products nhận thêm "allowPair": true, "pairPrice": 459000 (trống = 2 × giá bán; cần ít nhất một biến thể đang bán, nếu không 409; PUT bỏ trống allowPair = giữ nguyên). POST /admin/products nhận thêm: "colorImages": [{ "color": "Trắng", "imageUrl": "/uploads/..." }] và phiếu nhập đầu tiên
+POST /admin/products nhận thêm: "colorImages": [{ "color": "Trắng", "imageUrl": "/uploads/..." }] và phiếu nhập đầu tiên
 "initialImport": { "declaredQuantity": 20, "supplierName": null, "note": null, "lines": [{ "size": "M", "color": "Trắng", "quantity": 6, "unitCost": 120000 }] }
 Tổng các dòng phải bằng declaredQuantity (lệch → 400). Sản phẩm, biến thể, ảnh và phiếu ghi trong một transaction; lỗi bất kỳ không lưu gì. Phản hồi có importDocumentCode.
 Chi tiết sản phẩm (admin và cửa hàng): "images" chỉ là ảnh chính; "colorImages": [{ colorId, color, hexCode, images }] là ảnh theo màu.
@@ -824,9 +822,11 @@ vouchers, payments, allowedNextStatuses [{ code, label, needsShipment, needsReas
 14.3. Cập nhật trạng thái hóa đơn
 PUT /admin/invoices/{invoiceId}/status | PUT /staff/invoices/{invoiceId}/status
 Role: STAFF, ADMIN
-Đơn online: pending → confirmed (trừ kho tổng, stock_movements online_sale) → processing → shipping (bắt buộc carrierName,
-trackingCode) → completed. Hủy chỉ khi pending/confirmed, bắt buộc note; đơn đã xác nhận được hoàn kho (cancel_restore)
-và trả voucher còn hạn. Hoàn tiền completed → refunded: CHỈ ADMIN (staff gọi → 403), bắt buộc note. Hóa đơn POS không có
+Đơn online: pending → confirmed (CHỈ ADMIN; trừ kho, stock_movements online_sale; kho không đủ → 409) → shipping (bắt buộc
+carrierName, trackingCode) → completed. Hủy (CHỈ ADMIN) khi pending / confirmed / shipping (giao thất bại), bắt buộc note; đơn đã
+xác nhận được hoàn kho (cancel_restore) và trả voucher còn hạn. Staff chỉ chuyển confirmed → shipping và shipping → completed;
+staff gọi confirmed / cancelled / refunded → 403. Hoàn tiền completed → refunded: CHỈ ADMIN, bắt buộc note.
+Đơn chờ xác nhận quá lovetee.order.confirm-reminder-hours giờ (mặc định 24) thì mọi admin nhận một thông báo nhắc (không tự huỷ). Hóa đơn POS không có
 bước xử lý nào cho staff. Mỗi lần đổi đều ghi invoice_histories.updated_by_account_id.
 Request:
 

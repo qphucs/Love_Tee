@@ -3,14 +3,15 @@ import colorSwatch from '../../utils/colorSwatch';
 const chip = (on) => `inline-flex items-center justify-center min-w-11 h-11 px-3 rounded-lg border text-sm transition-colors disabled:opacity-40 disabled:line-through disabled:cursor-not-allowed ${on ? 'border-primary-600 bg-primary-50 text-primary-700 font-semibold' : 'border-gray-200 bg-white text-gray-700 hover:border-primary-300'}`;
 
 /** One shirt of a pair: its own colour and size. What is sold out cannot be chosen. */
-const PairShirtPicker = ({ title, variants, color, variantId, onChange }) => {
-  const colors = [...new Set(variants.map((variant) => variant.color))];
-  const ofColor = variants.filter((variant) => variant.color === color);
-  const selected = variants.find((variant) => variant.variantId === variantId);
-  const inStock = (name) => variants.some((variant) => variant.color === name && variant.stockQuantity > 0);
+const PairShirtPicker = ({ title, variants = [], color, variantId, onChange }) => {
+  const safeVariants = variants || [];
+  const colors = [...new Set(safeVariants.map((variant) => variant.color))];
+  const ofColor = safeVariants.filter((variant) => variant.color === color);
+  const selected = safeVariants.find((variant) => variant.variantId === variantId);
+  const inStock = (name) => safeVariants.some((variant) => variant.color === name && variant.stockQuantity > 0);
 
   const pickColor = (name) => {
-    const same = variants.filter((variant) => variant.color === name);
+    const same = safeVariants.filter((variant) => variant.color === name);
     const next = same.find((variant) => variant.stockQuantity > 0) || same[0];
     onChange({ color: name, variantId: next?.variantId ?? null });
   };

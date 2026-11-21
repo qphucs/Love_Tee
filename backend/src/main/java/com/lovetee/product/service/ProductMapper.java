@@ -93,8 +93,6 @@ public class ProductMapper {
                 .maxMargin(margins.max())
                 .thumbnailUrl(thumbnailUrl(product))
                 .allowCustomization(product.getAllowCustomization())
-                .allowPair(product.getAllowPair())
-                .effectivePairPrice(product.getEffectivePairPrice())
                 .isActive(product.getIsActive())
                 .colors(sellable.stream().map(ProductVariant::getColor).distinct().toList())
                 .sizes(sellable.stream().map(ProductVariant::getSize).distinct().toList())
@@ -124,9 +122,6 @@ public class ProductMapper {
                 .maxPrice(prices.max())
                 .thumbnailUrl(thumbnailUrl(product))
                 .allowCustomization(product.getAllowCustomization())
-                .allowPair(product.getAllowPair())
-                .pairPrice(product.getPairPrice())
-                .effectivePairPrice(product.getEffectivePairPrice())
                 .isActive(product.getIsActive())
                 .totalStock(sellable.stream().mapToInt(v -> {
                     StockLevel level = levels.getOrDefault(v.getVariantId(), StockLevel.NONE);

@@ -1,12 +1,12 @@
 import InvoiceBoard from '../../components/invoices/InvoiceBoard';
 import { staffInvoiceApi } from '../../services/storeApi';
 
-/** /staff/invoices — online orders and the POS invoices of the own store; no refund (admin only). */
+/** /staff/invoices — every online order and the counter invoices this staff member sold; staff ship and complete online orders, the admin confirms, cancels and refunds. */
 const StaffInvoices = () => (
   <InvoiceBoard
     api={staffInvoiceApi}
     title="Hóa đơn"
-    description="Xử lý đơn online theo thứ tự: chờ xác nhận → đã xác nhận → đang xử lý → đang giao → hoàn thành. Hóa đơn online và tại quầy giống trang quản trị; hoàn tiền chỉ quản trị viên làm."
+    description="Đơn online: quản trị viên xác nhận (sau khi lấy đủ hàng tại quầy) hoặc huỷ; nhân viên chuyển Đang giao khi đã đặt ship và Hoàn thành khi giao xong. Hoá đơn tại quầy: chỉ các hoá đơn bạn bán."
   />
 );
 

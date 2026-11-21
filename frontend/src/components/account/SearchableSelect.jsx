@@ -8,7 +8,7 @@ import Highlight from '../shared/Highlight';
  * Enter to choose, Escape to close. options: [{ value, label, hint }].
  */
 const SearchableSelect = ({
-  label, value, options, onChange, placeholder = 'Chọn...', searchPlaceholder = 'Tìm...', disabled = false,
+  label, value, options = [], onChange, placeholder = 'Chọn...', searchPlaceholder = 'Tìm...', disabled = false,
   loading = false, error, hint, emptyText = 'Không có kết quả',
 }) => {
   const id = useId();
@@ -17,12 +17,13 @@ const SearchableSelect = ({
   const [active, setActive] = useState(0);
   const boxRef = useRef(null);
   const listRef = useRef(null);
-  const selected = options.find((option) => option.value === value);
+  const safeOptions = options || [];
+  const selected = safeOptions.find((option) => option.value === value);
   // options whose label matches come before those that only match in the hint ("vietcom" → Vietcombank first)
   const filtered = useMemo(() => (keyword.trim()
-    ? [...options.filter((option) => matchesKeyword(keyword, option.label)),
-      ...options.filter((option) => !matchesKeyword(keyword, option.label) && matchesKeyword(keyword, option.hint))]
-    : options), [keyword, options]);
+    ? [...safeOptions.filter((option) => matchesKeyword(keyword, option.label)),
+      ...safeOptions.filter((option) => !matchesKeyword(keyword, option.label) && matchesKeyword(keyword, option.hint))]
+    : safeOptions), [keyword, safeOptions]);
 
   useEffect(() => {
     if (!open) return undefined;

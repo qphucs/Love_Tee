@@ -1,10 +1,11 @@
 package com.lovetee.couple.dto.response;
 
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 
 /**
- * Row of GET /admin/couples. pairedAt: start of the love-day counter (null until accepted); endedAt: a member left.
- * loveDays at serverNow (the page keeps counting from pairedAt).
+ * Row of GET /admin/couples. anniversaryDate starts the counter; pairedAt records acceptance and stays null until accepted.
+ * endedAt freezes the counter after a member leaves. loveDays is measured at serverNow.
  */
 public record AdminCoupleSummaryResponse(
         Integer coupleId,
@@ -14,6 +15,8 @@ public record AdminCoupleSummaryResponse(
         AdminCoupleMemberResponse partner,
         LocalDateTime createdAt,
         LocalDateTime pairedAt,
+        LocalDate anniversaryDate,
+        String couplePhotoUrl,
         LocalDateTime endedAt,
         Long loveDays,
         Integer sharedPoints,

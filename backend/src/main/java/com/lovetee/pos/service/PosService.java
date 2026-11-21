@@ -43,9 +43,9 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Selling at the counter (staff, and admins: every admin has a staff profile). One shop, one stock: the counter sells
- * the stock on hand; goods held by online orders waiting for confirmation are sold only after the seller confirms
- * (Quote.reservedWarnings, OrderRequest.confirmReserved). A sale is one transaction: invoice (pos, completed, paid)
+ * Selling at the counter (staff, and admins: every admin has a staff profile). One shop, one stock, all of it at the
+ * counter: the counter sells the stock on hand first. Online orders waiting for confirmation do not stop a sale; the quote
+ * only tells the seller about them (Quote.reservedWarnings) so they can let the admin know. A sale is one transaction: invoice (pos, completed, paid)
  * + lines + payments + vouchers + stock (pos_sale movements, rows locked, any shortage cancels everything) + history.
  */
 @Slf4j
@@ -140,10 +140,6 @@ public class PosService {
     Invoice checkout(AuthenticatedUser user, OrderRequest request, BigDecimal exchangeCredit) {
         StaffMember seller = staffAccessService.sellerOf(user);
         Priced priced = price(seller, request, true);
-        if (!priced.quote().reservedWarnings().isEmpty() && !request.isConfirmReserved()) {
-            throw new ConflictException("Bán lấn vào hàng đang giữ cho đơn online chờ xác nhận, cần nhân viên xác nhận: "
-                    + String.join("; ", priced.quote().reservedWarnings().stream().map(ReservedWarning::message).toList()));
-        }
         BigDecimal total = priced.quote().total();
         List<PaymentTransaction> payments = payments(request.getPayments(), total, exchangeCredit);
         LocalDateTime now = now();

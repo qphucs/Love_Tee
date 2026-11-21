@@ -53,20 +53,20 @@ const CartItemEditModal = ({ item, open, onClose, onSaved }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, cartItemId, productId]);
 
-  const selected = variants.find((variant) => variant.variantId === variantId) || null;
+  const selected = (variants || []).find((variant) => variant.variantId === variantId) || null;
   const left = selected ? unitsLeft(selected) : 0;
   const changed = Boolean(selected) && (selected.variantId !== item?.variantId || quantity !== item?.quantity);
 
   const pickVariant = (id) => {
     setVariantId(id);
-    const next = variants.find((variant) => variant.variantId === id);
+    const next = (variants || []).find((variant) => variant.variantId === id);
     if (next) setQuantity((current) => Math.max(1, Math.min(current, unitsLeft(next))));
   };
 
   const pickColor = (next) => {
     setColor(next);
-    const sameColor = variants.filter((variant) => variant.color === next);
-    const first = sameColor.find((variant) => unitsLeft(variant) > 0) || sameColor[0];
+    const sameColor = (variants || []).filter((variant) => variant.color === next);
+    const first = (sameColor || []).find((variant) => unitsLeft(variant) > 0) || sameColor[0];
     if (first) pickVariant(first.variantId);
   };
 

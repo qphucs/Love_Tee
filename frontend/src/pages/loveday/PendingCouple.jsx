@@ -5,7 +5,7 @@ import InviteByIdForm from '../../components/couple/InviteByIdForm';
 
 /**
  * Owner of a pending couple: waiting for the partner (invited ID LoveTee and masked name; old invitations show the
- * phone), cancel, or invite someone else (cancel + new invitation with the same couple name, resolves true when sent).
+ * phone), cancel, or invite someone else (retains the selected relationship date when resending).
  */
 const PendingCouple = ({ couple, onCancel, onResend, busy }) => {
   const [resendOpen, setResendOpen] = useState(false);
@@ -41,7 +41,7 @@ const PendingCouple = ({ couple, onCancel, onResend, busy }) => {
       {resendOpen ? (
         <div className="mt-6 border-t border-amber-100 pt-5">
           <p className="text-sm font-semibold text-gray-800 mb-3">Mời người khác (lời mời hiện tại sẽ bị huỷ)</p>
-          <InviteByIdForm onInvite={resend} defaultName={couple.coupleName || ''} busy={busy === 'resend'} />
+          <InviteByIdForm onInvite={resend} defaultName={couple.coupleName || ''} defaultDate={couple.anniversaryDate} busy={busy === 'resend'} />
           <button type="button" onClick={() => setResendOpen(false)} className="mt-3 text-sm text-gray-600 hover:underline">Đóng</button>
         </div>
       ) : (

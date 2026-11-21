@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Heart, Loader2, Lock, MapPin, Pencil, Ticket, Unlock, UserPlus, UserSearch } from 'lucide-react';
+import { ChevronRight, Heart, Loader2, Lock, MapPin, Pencil, Ticket, Unlock, UserPlus, UserSearch } from 'lucide-react';
+import { CellStack, MobileCard } from '../ui';
+import formatCurrency from '../../utils/formatCurrency';
 import Modal from '../ui/Modal';
 import Drawer, { DetailGrid } from '../admin/Drawer';
 import Loading from '../shared/Loading';
@@ -10,6 +12,7 @@ import SortHeader from '../shared/SortHeader';
 import useListQuery from '../../hooks/useListQuery';
 import useConfirm from '../../hooks/useConfirm';
 import useToast from '../../hooks/useToast';
+import useWideScreen from '../../hooks/useWideScreen';
 import useUnsavedChanges, { isDirty } from '../../hooks/useUnsavedChanges';
 import SearchBox from '../shared/SearchBox';
 import Highlight from '../shared/Highlight';
@@ -28,6 +31,33 @@ const PHONE = /^0\d{9}$/;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const GENDERS = { male: 'Nam', female: 'Nữ', other: 'Khác' };
 const COUPLE_STATUS = { active: 'Đang yêu', pending: 'Đang chờ lời mời' };
+
+/** Hoạt động / Đã khóa: pill with a dot, red when locked. */
+const CustomerStatus = ({ status }) => {
+  const blocked = status === 'blocked';
+  return (
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${blocked ? 'bg-red-50 text-red-600' : 'bg-green-100 text-green-700'}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${blocked ? 'bg-red-500' : 'bg-green-600'}`} aria-hidden="true" />
+      {blocked ? 'Đã khóa' : 'Hoạt động'}
+    </span>
+  );
+};
+
+const customerType = (customer) => (customer.adminAccount ? 'Quản trị' : customer.hasAccount ? 'Online' : 'Tại quầy');
+
+/** First letter of the name in a round tile. */
+const Avatar = ({ name }) => (
+  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-warm-100 text-sm font-semibold text-warm-700" aria-hidden="true">
+    {(name || '?').trim().charAt(0).toUpperCase()}
+  </span>
+);
+
+const StatTile = ({ label, value, tone = '' }) => (
+  <div className="rounded-2xl bg-gray-50 px-4 py-3">
+    <p className="text-xs text-warm-500">{label}</p>
+    <p className={`mt-1 break-words text-base sm:text-lg font-semibold tabular-nums ${tone || 'text-warm-900'}`}>{value}</p>
+  </div>
+);
 const today = () => new Date().toISOString().slice(0, 10);
 
 /**
@@ -171,7 +201,7 @@ const CustomerInvoices = ({ api, customerId, reloadKey }) => {
 };
 
 /** Detail: information, totals, addresses, usable vouchers, couple and the invoices the viewer may see. */
-const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged, onOpenCustomer }) => {
+const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged, onOpenCustomer, inline = false }) => {
   const [detail, setDetail] = useState(null);
   const [error, setError] = useState(null);
   const [editing, setEditing] = useState(false);
@@ -216,12 +246,12 @@ const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged, onOpenCu
   const customer = detail?.customer;
   const blocked = customer?.status === 'blocked';
   return (
-    <Drawer open onClose={onClose} title={customer ? `${customer.customerCode} · ${customer.fullName}` : 'Khách hàng'}
-      badge={customer && <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${blocked ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-700'}`}>{blocked ? 'Đã khóa' : 'Hoạt động'}</span>}
-      actions={customer && (
+    <Drawer open inline={inline} onClose={onClose} title={customer ? `${customer.customerCode} · ${customer.fullName}` : 'Khách hàng'}
+      badge={customer && <CustomerStatus status={customer.status} />}
+      footer={customer && (
         <>
-          <button type="button" onClick={() => setEditing(true)} className="px-3 py-1.5 rounded-lg border border-gray-200 text-sm inline-flex items-center gap-1 hover:bg-gray-50">
-            <Pencil className="w-4 h-4" /> {isAdmin ? 'Sửa' : 'Sửa tên / SĐT'}
+          <button type="button" onClick={() => setEditing(true)} className="px-4 py-2 rounded-[14px] bg-warm-100 text-sm font-medium inline-flex items-center gap-1.5 hover:bg-warm-200">
+            <Pencil className="w-4 h-4" /> {isAdmin ? 'Sửa thông tin' : 'Sửa tên / SĐT'}
           </button>
           {isAdmin && customer.adminAccount && (
             <span className="px-3 py-1.5 rounded-lg text-xs bg-indigo-50 text-indigo-700" title="Hồ sơ mua hàng của tài khoản quản trị: không khoá ở đây">
@@ -230,7 +260,7 @@ const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged, onOpenCu
           )}
           {isAdmin && !customer.adminAccount && (
             <button type="button" onClick={toggleLock}
-              className={`px-3 py-1.5 rounded-lg text-sm inline-flex items-center gap-1 ${blocked ? 'bg-emerald-600 text-white' : 'border border-red-200 text-red-600 hover:bg-red-50'}`}>
+              className={`px-4 py-2 rounded-[14px] text-sm font-medium inline-flex items-center gap-1.5 ${blocked ? 'bg-warm-900 text-white hover:bg-black' : 'bg-red-50 text-red-600 hover:bg-red-100'}`}>
               {blocked ? <Unlock className="w-4 h-4" /> : <Lock className="w-4 h-4" />} {blocked ? 'Mở khóa' : 'Khóa'}
             </button>
           )}
@@ -238,6 +268,14 @@ const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged, onOpenCu
       )}>
       {error ? <ErrorState title="Không tải được khách hàng" message={error.message} onRetry={load} /> : !detail ? <Loading text="Đang tải..." /> : (
         <div className="space-y-6 text-sm">
+          <div className="grid grid-cols-3 gap-2">
+            <StatTile label="Đơn hàng" value={formatNumber(customer.orderCount ?? 0)} />
+            <StatTile label="Chi tiêu" value={formatCurrency(Number(customer.totalSpent) || 0)} />
+            <StatTile label="Điểm" value={formatNumber(customer.totalPoints ?? 0)} tone="text-primary-600" />
+          </div>
+          {!isAdmin && <p className="-mt-4 text-xs text-gray-500">Tổng đơn và chi tiêu tính trên đơn online và hoá đơn tại cửa hàng của bạn.</p>}
+          <section>
+          <h3 className="font-semibold text-gray-900 mb-2">Thông tin</h3>
           <DetailGrid rows={[
             ['Mã khách', <span key="code" className="font-mono">{customer.customerCode}</span>],
             ['Số điện thoại', <span key="phone" className="font-mono">{customer.phone || '—'}</span>],
@@ -245,13 +283,50 @@ const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged, onOpenCu
             ['Loại khách', customer.adminAccount ? 'Tài khoản quản trị (mua hàng như khách)' : customer.hasAccount ? 'Có tài khoản online' : 'Khách tại quầy'],
             ['Giới tính', GENDERS[customer.gender]],
             ['Ngày sinh', customer.dob ? formatDate(customer.dob) : null],
-            ['Điểm tích lũy', <span key="points" className="text-primary-600 font-semibold">{customer.totalPoints}</span>],
-            ['Tổng đơn', customer.orderCount],
-            ['Tổng chi tiêu', <MoneyText key="spent" value={customer.totalSpent} />],
             ['Ngày tạo', formatDateTime(customer.createdAt, { seconds: false })],
             ['Cập nhật', formatDateTime(customer.updatedAt, { seconds: false })],
           ]} />
-          {!isAdmin && <p className="text-xs text-gray-500">Tổng đơn và chi tiêu tính trên đơn online và hoá đơn tại cửa hàng của bạn.</p>}
+          </section>
+
+          <section>
+            <h3 className="font-semibold text-gray-900 mb-2 flex items-center gap-2"><Heart className="w-4 h-4" /> Cặp đôi</h3>
+            {!detail.couple ? <p className="text-gray-500">Chưa ghép đôi.</p> : (
+              <>
+                {detail.couple.loveDays != null && (
+                  <div className="mb-3 rounded-xl bg-rose-50 border border-rose-100 px-4 py-3">
+                    <p className="text-rose-700 font-semibold">❤ Đã yêu {formatNumber(detail.couple.loveDays)} ngày</p>
+                    {detail.couple.nextMilestoneName && (
+                      <p className={`text-xs mt-1 ${detail.couple.daysToNextMilestone <= SOON_DAYS ? 'text-amber-700 font-semibold' : 'text-gray-600'}`}>
+                        {detail.couple.daysToNextMilestone === 0 ? 'Hôm nay' : `Còn ${formatNumber(detail.couple.daysToNextMilestone)} ngày`} đến mốc
+                        {' '}{detail.couple.nextMilestoneName} (ngày yêu thứ {formatNumber(detail.couple.nextMilestoneDays)})
+                      </p>
+                    )}
+                  </div>
+                )}
+                <DetailGrid rows={[
+                  ['Tên cặp', detail.couple.coupleName || '—'],
+                  ['Trạng thái', COUPLE_STATUS[detail.couple.status] || detail.couple.status],
+                  ['Người yêu', detail.couple.partnerId && detail.couple.partnerId !== customerId ? (
+                    <button key="partner" type="button" onClick={() => onOpenCustomer?.(detail.couple.partnerId)} className="text-primary-600 hover:underline font-medium">
+                      {detail.couple.partnerName}{detail.couple.partnerCode ? ` (${detail.couple.partnerCode})` : ''}
+                    </button>
+                  ) : `${detail.couple.partnerName || '—'}${detail.couple.partnerCode ? ` (${detail.couple.partnerCode})` : ''}`],
+                  ['Điểm chung', detail.couple.sharedPoints],
+                  detail.couple.anniversaryDate && ['Ngày kỷ niệm', formatDate(detail.couple.anniversaryDate)],
+                  detail.couple.pairedAt && ['Ghép đôi lúc', formatDateTime(detail.couple.pairedAt, { seconds: false })],
+                  detail.couple.partnerSizes?.length > 0 && ['Size người yêu hay mua', detail.couple.partnerSizes.map((item) => `${item.size} (${item.quantity})`).join(' · ')],
+                ]} />
+              </>
+            )}
+            {detail.usualSizes?.length > 0 && (
+              <p className="mt-2 text-xs text-gray-600">Khách hay mua size: <strong>{detail.usualSizes.map((item) => `${item.size} (${item.quantity})`).join(' · ')}</strong></p>
+            )}
+          </section>
+
+          <section>
+            <h3 className="font-semibold text-gray-900 mb-2">Đơn gần đây</h3>
+            <CustomerInvoices api={api} customerId={customerId} reloadKey={reloadKey} />
+          </section>
 
           <section>
             <h3 className="font-semibold text-gray-900 mb-2 flex items-center gap-2"><MapPin className="w-4 h-4" /> Địa chỉ ({detail.addresses.length})</h3>
@@ -285,45 +360,7 @@ const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged, onOpenCu
             )}
           </section>
 
-          <section>
-            <h3 className="font-semibold text-gray-900 mb-2 flex items-center gap-2"><Heart className="w-4 h-4" /> Cặp đôi</h3>
-            {!detail.couple ? <p className="text-gray-500">Chưa ghép đôi.</p> : (
-              <>
-                {detail.couple.loveDays != null && (
-                  <div className="mb-3 rounded-xl bg-rose-50 border border-rose-100 px-4 py-3">
-                    <p className="text-rose-700 font-semibold">❤ Đã yêu {formatNumber(detail.couple.loveDays)} ngày</p>
-                    {detail.couple.nextMilestoneName && (
-                      <p className={`text-xs mt-1 ${detail.couple.daysToNextMilestone <= SOON_DAYS ? 'text-amber-700 font-semibold' : 'text-gray-600'}`}>
-                        {detail.couple.daysToNextMilestone === 0 ? 'Hôm nay' : `Còn ${formatNumber(detail.couple.daysToNextMilestone)} ngày`} đến mốc
-                        {' '}{detail.couple.nextMilestoneName} (ngày yêu thứ {formatNumber(detail.couple.nextMilestoneDays)})
-                      </p>
-                    )}
-                  </div>
-                )}
-                <DetailGrid rows={[
-                  ['Tên cặp', detail.couple.coupleName || '—'],
-                  ['Trạng thái', COUPLE_STATUS[detail.couple.status] || detail.couple.status],
-                  ['Người yêu', detail.couple.partnerId && detail.couple.partnerId !== customerId ? (
-                    <button type="button" onClick={() => onOpenCustomer?.(detail.couple.partnerId)} className="text-primary-600 hover:underline font-medium">
-                      {detail.couple.partnerName}{detail.couple.partnerCode ? ` (${detail.couple.partnerCode})` : ''}
-                    </button>
-                  ) : `${detail.couple.partnerName || '—'}${detail.couple.partnerCode ? ` (${detail.couple.partnerCode})` : ''}`],
-                  ['Điểm chung', detail.couple.sharedPoints],
-                  detail.couple.anniversaryDate && ['Ngày kỷ niệm', formatDate(detail.couple.anniversaryDate)],
-                  detail.couple.pairedAt && ['Ghép đôi lúc', formatDateTime(detail.couple.pairedAt, { seconds: false })],
-                  detail.couple.partnerSizes?.length > 0 && ['Size người yêu hay mua', detail.couple.partnerSizes.map((item) => `${item.size} (${item.quantity})`).join(' · ')],
-                ]} />
-              </>
-            )}
-            {detail.usualSizes?.length > 0 && (
-              <p className="mt-2 text-xs text-gray-600">Khách hay mua size: <strong>{detail.usualSizes.map((item) => `${item.size} (${item.quantity})`).join(' · ')}</strong></p>
-            )}
-          </section>
 
-          <section>
-            <h3 className="font-semibold text-gray-900 mb-2">Lịch sử hoá đơn</h3>
-            <CustomerInvoices api={api} customerId={customerId} reloadKey={reloadKey} />
-          </section>
         </div>
       )}
       <CustomerFormModal open={editing} customer={customer} api={api} isAdmin={isAdmin} onClose={() => setEditing(false)}
@@ -337,6 +374,7 @@ const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged, onOpenCu
  * Staff create counter customers and correct name / phone; the admin also edits email, gender, birthday and locks.
  */
 const CustomerBoard = ({ api, isAdmin = false }) => {
+  const wide = useWideScreen();
   const customerList = useListQuery({
     defaults: { status: '', type: '', couple: '', sort: '' },
     fetcher: (query, options) => api.getCustomers(query, options),
@@ -377,69 +415,95 @@ const CustomerBoard = ({ api, isAdmin = false }) => {
           <option value="single">Độc thân</option>
         </select>
       </div>
-      <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
+      <div className={selected && wide ? 'grid grid-cols-[minmax(0,1fr)_minmax(360px,28rem)] items-start gap-5' : ''}>
+      <div className="min-w-0 bg-white rounded-2xl border border-gray-100 overflow-hidden">
         {loading && !list ? <Loading text="Đang tải khách hàng..." /> : error ? (
           <div className="p-4"><ErrorState title="Không tải được khách hàng" message={error.message} onRetry={() => load()} /></div>
         ) : items.length === 0 ? (
           <NoResults keyword={keyword} emptyText="Không có khách hàng nào" icon={UserSearch} onClear={customerList.search.onClear} />
         ) : (
-          <div className={`overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
-            <table className="w-full text-sm min-w-[980px]">
+          <div className={loading ? 'opacity-60' : ''}>
+            <ul className="md:hidden space-y-2 p-3 bg-warm-50/60">
+              {items.map((customer) => (
+                <li key={customer.customerId}>
+                  <MobileCard active={customer.customerId === selected} onClick={() => setSelected(customer.customerId)}
+                    code={<Highlight text={customer.customerCode} keyword={keyword} />}
+                    status={<CustomerStatus status={customer.status} />}
+                    title={<>{customer.fullName}{customer.partnerName && <Heart className="ml-1 inline h-3.5 w-3.5 fill-primary-500 text-primary-500" aria-label="Có cặp đôi" />}</>}
+                    subtitle={[customer.phone, `${customer.orderCount ?? 0} đơn`].filter(Boolean).join(' · ')}
+                    amount={formatCurrency(Number(customer.totalSpent) || 0)} />
+                </li>
+              ))}
+            </ul>
+            <div className="hidden md:block overflow-x-auto">
+            <table className="w-full text-sm table-fixed min-w-[700px]">
+              <colgroup>
+                <col className="w-[40%]" /><col className="w-[20%]" /><col className="w-[20%]" /><col className="w-[16%]" /><col className="w-12" />
+              </colgroup>
               <thead className="bg-gray-50 text-gray-500 text-left">
                 <tr>
-                  <SortHeader field="code" label="ID" sort={params.sort} onSort={onSort} first="desc" />
-                  <SortHeader field="name" label="Họ tên" sort={params.sort} onSort={onSort} />
-                  <th className="px-4 py-3 font-medium">SĐT</th>
-                  <th className="px-4 py-3 font-medium">Email</th>
-                  <th className="px-4 py-3 font-medium">Loại</th>
-                  <SortHeader field="loveDays" label="Cặp đôi" sort={params.sort} onSort={onSort} first="desc" />
-                  <SortHeader field="orders" label="Tổng đơn" sort={params.sort} onSort={onSort} first="desc" align="right" />
-                  <SortHeader field="spent" label="Tổng chi tiêu" sort={params.sort} onSort={onSort} first="desc" align="right" />
-                  <SortHeader field="points" label="Điểm" sort={params.sort} onSort={onSort} first="desc" align="right" />
+                  <SortHeader field="name" label="Khách hàng" sort={params.sort} onSort={onSort} />
+                  <th className="px-4 py-3 font-medium">Số điện thoại</th>
+                  <SortHeader field="spent" label="Chi tiêu" sort={params.sort} onSort={onSort} first="desc" align="right" />
                   <th className="px-4 py-3 font-medium">Trạng thái</th>
+                  <th className="px-2 py-3"><span className="sr-only">Mở chi tiết</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
-                {items.map((customer) => (
-                  <tr key={customer.customerId} onClick={() => setSelected(customer.customerId)} className="cursor-pointer hover:bg-gray-50">
-                    <td className="px-4 py-3 font-mono text-xs"><Highlight text={customer.customerCode} keyword={keyword} /></td>
-                    <td className="px-4 py-3 font-medium text-gray-900"><Highlight text={customer.fullName} keyword={keyword} /></td>
-                    <td className="px-4 py-3 font-mono">{customer.phone ? <Highlight text={customer.phone} keyword={keyword} /> : '—'}</td>
-                    <td className="px-4 py-3 text-gray-600 max-w-[200px] truncate">{customer.email ? <Highlight text={customer.email} keyword={keyword} /> : '—'}</td>
-                    <td className="px-4 py-3 text-xs text-gray-600">
-                      {customer.adminAccount
-                        ? <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-medium">Tài khoản quản trị</span>
-                        : customer.hasAccount ? 'Online' : 'Tại quầy'}
-                    </td>
-                    <td className="px-4 py-3 text-xs">
-                      {customer.partnerName ? (
-                        <span className="text-rose-600">
-                          <span className="font-medium">❤ {customer.partnerName}</span>
-                          <span className="block text-gray-500">{formatNumber(customer.loveDays)} ngày yêu</span>
-                        </span>
-                      ) : <span className="text-gray-400">Độc thân</span>}
-                    </td>
-                    <td className="px-4 py-3 text-right">{customer.orderCount}</td>
-                    <td className="px-4 py-3 text-right"><MoneyText value={customer.totalSpent} /></td>
-                    <td className="px-4 py-3 text-right">{customer.totalPoints}</td>
-                    <td className="px-4 py-3">
-                      <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${customer.status === 'blocked' ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-700'}`}>
-                        {customer.status === 'blocked' ? 'Đã khóa' : 'Hoạt động'}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
+                {items.map((customer) => {
+                  const open = customer.customerId === selected;
+                  return (
+                    <tr key={customer.customerId} onClick={() => setSelected(customer.customerId)}
+                      className={`cursor-pointer ${open ? 'bg-primary-50' : 'hover:bg-gray-50'}`}>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <Avatar name={customer.fullName} />
+                          <CellStack
+                            primary={(
+                              <span className="font-medium">
+                                <Highlight text={customer.fullName} keyword={keyword} />
+                                {customer.partnerName && (
+                                  <Heart className="ml-1.5 inline h-3.5 w-3.5 align-[-2px] fill-primary-500 text-primary-500"
+                                    aria-label={`Đang yêu ${customer.partnerName}`} />
+                                )}
+                              </span>
+                            )}
+                            secondary={<><span className="font-mono"><Highlight text={customer.customerCode} keyword={keyword} /></span> · {customerType(customer)}</>} />
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <CellStack
+                          primary={customer.phone ? <span className="font-mono"><Highlight text={customer.phone} keyword={keyword} /></span> : '—'}
+                          secondary={customer.email ? <Highlight text={customer.email} keyword={keyword} /> : null} />
+                      </td>
+                      <td className="px-4 py-3">
+                        <CellStack align="right" primary={<MoneyText value={customer.totalSpent} className="font-semibold" />}
+                          secondary={`${formatNumber(customer.orderCount ?? 0)} đơn`} />
+                      </td>
+                      <td className="px-4 py-3"><CustomerStatus status={customer.status} /></td>
+                      <td className="px-2 py-3 text-right">
+                        <button type="button" aria-label={`Mở chi tiết ${customer.customerCode}`}
+                          onClick={(event) => { event.stopPropagation(); setSelected(customer.customerId); }}
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] text-warm-400 hover:bg-warm-100 hover:text-warm-900">
+                          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
+            </div>
           </div>
         )}
         {list && !error && (
           <Pagination page={list.page} size={list.size} totalItems={list.totalItems} totalPages={list.totalPages} onPageChange={setPage} onSizeChange={setSize} />
         )}
       </div>
+      {selected && <CustomerDrawer key={selected} api={api} customerId={selected} isAdmin={isAdmin} inline={wide} onClose={() => setSelected(null)} onChanged={load} onOpenCustomer={(id) => setSelected(id)} />}
+      </div>
       <CustomerFormModal open={creating} api={api} isAdmin={isAdmin} onClose={() => setCreating(false)}
         onSaved={(saved) => { setCreating(false); toast.success(`Đã thêm khách hàng ${saved.customerCode} · ${saved.fullName}`); load(); }} />
-      {selected && <CustomerDrawer key={selected} api={api} customerId={selected} isAdmin={isAdmin} onClose={() => setSelected(null)} onChanged={load} onOpenCustomer={(id) => setSelected(id)} />}
     </div>
   );
 };

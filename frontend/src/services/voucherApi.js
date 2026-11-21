@@ -1,4 +1,4 @@
-import apiClient, { apiV2 } from './apiClient';
+import { apiV2 } from './apiClient';
 
 export const voucherApi = {
   /**
