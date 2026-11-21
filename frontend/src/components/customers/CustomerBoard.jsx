@@ -27,7 +27,6 @@ import { SOON_DAYS } from '../pos/CoupleInsight';
 import { INVOICE_STATUS } from '../../utils/invoiceStatus';
 import { CHANNEL_LABELS } from '../invoices/invoiceLabels';
 import CustomerWalletSection from '../wallet/CustomerWalletSection';
-import IdField from '../admin/IdField';
 
 const PHONE = /^0\d{9}$/;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -131,7 +130,6 @@ export const CustomerFormModal = ({ open, customer, api, onClose, onSaved, initi
         </>
       )}>
       <div className="space-y-3 text-sm">
-        <IdField value={customer?.customerCode ?? null} />
         <div>
           <label htmlFor="customerName" className="block text-gray-700 mb-1">Họ tên *</label>
           <input id="customerName" value={form.fullName} maxLength={100} onChange={set('fullName')} className="input-field py-2" autoFocus />
@@ -430,7 +428,6 @@ const CustomerBoard = ({ api, isAdmin = false }) => {
               {items.map((customer) => (
                 <li key={customer.customerId}>
                   <MobileCard active={customer.customerId === selected} onClick={() => setSelected(customer.customerId)}
-                    code={<Highlight text={customer.customerCode} keyword={keyword} />}
                     status={<CustomerStatus status={customer.status} />}
                     title={<>{customer.fullName}{customer.partnerName && <Heart className="ml-1 inline h-3.5 w-3.5 fill-primary-500 text-primary-500" aria-label="Có cặp đôi" />}</>}
                     subtitle={[customer.phone, `${customer.orderCount ?? 0} đơn`].filter(Boolean).join(' · ')}
@@ -471,7 +468,7 @@ const CustomerBoard = ({ api, isAdmin = false }) => {
                                 )}
                               </span>
                             )}
-                            secondary={<><span className="font-mono"><Highlight text={customer.customerCode} keyword={keyword} /></span> · {customerType(customer)}</>} />
+                            secondary={customerType(customer)} />
                         </div>
                       </td>
                       <td className="px-4 py-3">

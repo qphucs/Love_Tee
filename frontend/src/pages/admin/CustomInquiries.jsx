@@ -224,7 +224,7 @@ const CustomInquiries = () => {
                         <button type="button" onClick={() => select(row.inquiryId)} aria-current={selected ? 'true' : undefined}
                           className={`w-full text-left p-4 transition-colors ${selected ? 'bg-primary-50' : 'hover:bg-warm-50'}`}>
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono text-sm font-semibold text-ink">ID <Highlight text={row.inquiryCode} keyword={keyword} /></span>
+                            <span className="font-mono text-sm font-semibold text-ink"><Highlight text={row.inquiryCode} keyword={keyword} /></span>
                             {params.tab === 'processed' && <InquiryStatusBadge status={row.status} size="sm" />}
                             {row.overdue && <span className="text-[11px] font-semibold text-danger-700 bg-danger-50 px-2 py-0.5 rounded-full">Quá 24h</span>}
                           </div>

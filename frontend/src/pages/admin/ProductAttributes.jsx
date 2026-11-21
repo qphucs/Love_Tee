@@ -3,7 +3,6 @@ import { useSearchParams } from 'react-router-dom';
 import { Plus, Edit, Power, Palette, Ruler, Loader2, AlertCircle, ArrowLeft, X } from 'lucide-react';
 import { adminAttributeApi } from '../../services/adminApi';
 import StatusBadge from '../../components/admin/StatusBadge';
-import IdField from '../../components/admin/IdField';
 import { DetailGrid } from '../../components/admin/Drawer';
 import Modal from '../../components/ui/Modal';
 import Loading from '../../components/shared/Loading';
@@ -148,7 +147,7 @@ const ProductAttributes = () => {
         <div>
           <h2 className="text-xl font-bold text-gray-900">Size & màu sắc</h2>
           <p className="text-sm text-gray-500">
-            Các size và màu bạn chọn khi tạo sản phẩm hoặc thêm biến thể. Không xoá, chỉ tắt. Đổi tên màu không làm đổi ID (SKU) của biến thể; tên size không đổi được.
+            Các size và màu bạn chọn khi tạo sản phẩm hoặc thêm biến thể. Không xoá, chỉ tắt. Đổi tên màu không làm đổi SKU của biến thể; tên size không đổi được.
           </p>
         </div>
         <button type="button" onClick={() => openForm(null)}
@@ -273,20 +272,19 @@ const ProductAttributes = () => {
         {editing && (
           <form id="attribute-form" onSubmit={save} noValidate className="space-y-4 text-sm">
             {formError && <p role="alert" className="text-red-600 bg-red-50 rounded-lg p-2">{formError}</p>}
-            <IdField value={editing.entry ? idOf(editing.entry) : null} />
             <label className="block">
               <span className="font-medium text-gray-700">{isColors ? 'Tên màu' : 'Tên size'} {(!editing.entry || isColors) && '*'}</span>
               <input value={editing.form.name} maxLength={isColors ? 50 : 10} disabled={Boolean(editing.entry) && !isColors} autoFocus={!editing.entry || isColors}
                 onChange={(event) => updateForm('name', event.target.value)}
                 className={`${inputClass} mt-1 disabled:opacity-60`} placeholder={isColors ? 'VD: Xanh rêu' : 'VD: 3XL'} />
               {editing.entry && !isColors
-                ? <span className="text-xs text-gray-500">Tên size không đổi được vì đã nằm trong ID (SKU) của các biến thể.</span>
+                ? <span className="text-xs text-gray-500">Tên size không đổi được vì đã nằm trong SKU của các biến thể.</span>
                 : <span className="text-xs text-gray-500">{editing.entry ? `Tên cũ: "${editing.entry.name}". Không được trùng tên màu khác.` : isColors ? 'Tối đa 50 ký tự.' : 'Tối đa 10 ký tự: chữ, số, khoảng trắng và . / + -'}</span>}
             </label>
             {editing.entry && isColors && editing.form.name.trim() !== editing.entry.name && (
               <p className="flex gap-2 rounded-lg bg-amber-50 text-amber-800 p-3 text-xs">
                 <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Đổi tên chỉ đổi chữ hiển thị. {editing.entry.variantCount} biến thể đang dùng màu này giữ nguyên ID; biến thể tạo mới sẽ dùng tên mới.</span>
+                <span>Đổi tên chỉ đổi chữ hiển thị. {editing.entry.variantCount} biến thể đang dùng màu này giữ nguyên SKU; biến thể tạo mới sẽ dùng tên mới.</span>
               </p>
             )}
             {isColors && (

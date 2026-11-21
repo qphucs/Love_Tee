@@ -112,7 +112,6 @@ const MilestonesTab = () => {
                 <div className={`flex-1 min-w-0 bg-white rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center gap-3 ${milestone.isActive ? 'border-gray-100' : 'border-dashed border-gray-200 opacity-70'}`}>
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs text-gray-500">ID <Highlight text={milestone.milestoneCode} keyword={keyword} /></span>
                       <button type="button" onClick={() => setViewing(milestone.milestoneId)} className="font-semibold text-gray-900 hover:text-primary-600 text-left"><Highlight text={milestone.milestoneName} keyword={keyword} /></button>
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-pinky-50 text-xs text-primary-700"><Icon className="w-3 h-3" /> {milestone.rewardTypeLabel}</span>
                       {!milestone.isActive && <span className="px-2 py-0.5 rounded-full bg-gray-100 text-xs text-gray-500">Đã tắt</span>}

@@ -148,7 +148,7 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
         <div className="flex-1 min-w-[16rem]">
           <h3 className="text-lg font-semibold text-gray-900">Biến thể & số lượng</h3>
-          <p className="text-xs text-gray-500">ID biến thể = SKU tự sinh, không sửa được. Giá bán sửa trực tiếp ở từng dòng; để trống = theo giá chung.</p>
+          <p className="text-xs text-gray-500">SKU tự sinh, không sửa được. Giá bán sửa trực tiếp ở từng dòng; để trống = theo giá chung.</p>
         </div>
         <button type="button" onClick={() => setImporting(true)} disabled={!canImport}
           title={canImport ? 'Lập phiếu nhập hàng' : 'Sản phẩm chưa có biến thể đang bán'}
@@ -272,7 +272,7 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
       )}
 
       {importing && (
-        <ProductImportModal productName={productName} productCode={productCode} onClose={() => setImporting(false)} onSave={saveImport}
+        <ProductImportModal productName={productName} onClose={() => setImporting(false)} onSave={saveImport}
           rows={variants.filter((variant) => variant.isActive).map((variant) => ({
             key: variant.variantId, sku: variant.sku, label: `${variant.size} / ${variant.color}${genderSuffix(variant.gender)}`, stock: variant.stockQuantity,
           }))} />
@@ -334,7 +334,7 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
                 label="Giá riêng" className={`${inputClass} mt-1`} placeholder={`Để trống = giá chung ${formatCurrency(priceBase)}`} />
               <span className="text-xs text-gray-500">Giá gốc nhập khi nhập kho. Đổi giá không ảnh hưởng hoá đơn cũ.</span>
             </label>
-            <p className="text-xs text-gray-500">ID (SKU) tự sinh: {productCode}-{'{MÀU}'}-{'{SIZE}'}. Biến thể mới có số lượng 0.</p>
+            <p className="text-xs text-gray-500">SKU tự sinh: {productCode}-{'{MÀU}'}-{'{SIZE}'}. Biến thể mới có số lượng 0.</p>
           </div>
         )}
       </Modal>

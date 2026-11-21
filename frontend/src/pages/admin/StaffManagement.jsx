@@ -23,7 +23,6 @@ import { dateRangeParams } from '../../utils/dateRange';
 import Highlight from '../../components/shared/Highlight';
 import NoResults from '../../components/shared/NoResults';
 import { CHECK_FIELDS_MESSAGE } from '../../services/apiClient';
-import IdField from '../../components/admin/IdField';
 import { formatDateTime } from '../../utils/formatDate';
 
 const PHONE = /^0\d{9}$/;
@@ -104,7 +103,6 @@ const StaffFormModal = ({ staff, positions, onClose, onSaved }) => {
       )}>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
         {errors.form && <p className="sm:col-span-2 text-red-600 bg-red-50 rounded-lg p-2">{errors.form}</p>}
-        <IdField value={staff?.staffCode ?? null} />
         <div><span className="block text-gray-700 mb-1">Vai trò</span><p className="py-2">{staff ? ROLE_LABELS[staff.role] || staff.role : ROLE_LABELS.staff}</p></div>
         <label className="block"><span className="text-gray-700">Họ và tên *</span>
           <input value={form.fullName} maxLength={100} onChange={set('fullName')} className="input-field py-2 mt-1" />

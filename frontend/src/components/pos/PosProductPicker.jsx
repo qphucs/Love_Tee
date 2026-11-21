@@ -114,7 +114,7 @@ const PosProductPicker = ({
           <SearchBox value={search.keyword} autoFocus onChange={search.setKeyword} onSubmit={() => {}} onClear={() => search.setKeyword('')}
             pending={loading || search.keyword.trim() !== searchedKeyword}
             onCompositionStart={search.onCompositionStart} onCompositionEnd={search.onCompositionEnd}
-            placeholder="Tìm theo tên, ID, SKU…" ariaLabel="Tìm sản phẩm" />
+            placeholder="Tìm theo tên, mã, SKU…" ariaLabel="Tìm sản phẩm" />
           {loading && !products.length ? <Loading text="Đang tải sản phẩm..." /> : products.length === 0 ? (
             <p className="text-center text-sm text-gray-500 py-10">
               {searchedKeyword ? `Không tìm thấy kết quả cho "${searchedKeyword}"` : 'Không tìm thấy sản phẩm.'}

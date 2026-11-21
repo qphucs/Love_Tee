@@ -53,7 +53,6 @@ const CouplesTable = ({ result, setPage, setSize }) => (
         <table className="w-full text-sm min-w-[520px]">
           <thead className="bg-gray-50 text-gray-500 text-left">
             <tr>
-              <th className="px-3 py-2 font-medium">ID</th>
               <th className="px-3 py-2 font-medium">Cặp đôi</th>
               <th className="px-3 py-2 font-medium">Đạt lúc</th>
               <th className="px-3 py-2 font-medium">Phần thưởng</th>
@@ -64,7 +63,6 @@ const CouplesTable = ({ result, setPage, setSize }) => (
               const couple = COUPLE_STATUS[row.coupleStatus];
               return (
                 <tr key={row.rewardId}>
-                  <td className="px-3 py-2 font-mono text-xs text-gray-600">{row.coupleId}</td>
                   <td className="px-3 py-2">
                     <p className="font-semibold text-gray-900">{row.coupleName || `Cặp đôi #${row.coupleId}`}</p>
                     <p className="text-xs text-gray-500">{row.owner?.fullName}{row.partner ? ` & ${row.partner.fullName}` : ''}</p>

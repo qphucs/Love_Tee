@@ -11,7 +11,7 @@ import { inputClass } from './productFormOptions';
  * rows: [{ key, sku, label, stock }]; initial: what a former onSave gave (the form of a new product keeps it until it is saved).
  * onSave receives the answers and the lines [{ key, quantity }]; it closes the modal itself, a thrown error keeps it open.
  */
-const ProductImportModal = ({ productName, productCode, rows, initial, onClose, onSave }) => {
+const ProductImportModal = ({ productName, rows, initial, onClose, onSave }) => {
   const [declaredQuantity, setDeclaredQuantity] = useState(initial?.declaredQuantity ?? null);
   const [quantities, setQuantities] = useState(initial?.quantities ?? {});
   const [supplierName, setSupplierName] = useState(initial?.supplierName ?? '');
@@ -68,7 +68,7 @@ const ProductImportModal = ({ productName, productCode, rows, initial, onClose, 
         </>
       )}>
       <div className="space-y-4 text-sm">
-        <p className="text-gray-500">{productName || 'Sản phẩm mới'} · ID {productCode || 'tự sinh sau khi lưu'}</p>
+        <p className="text-gray-500">{productName || 'Sản phẩm mới'}</p>
         {error && <p role="alert" className="text-red-600 bg-red-50 rounded-lg p-2">{error}</p>}
         <label className="block max-w-xs">
           <span className="font-semibold text-gray-800">Tổng số lượng nhập <span className="text-primary-600">*</span></span>
@@ -95,7 +95,7 @@ const ProductImportModal = ({ productName, productCode, rows, initial, onClose, 
           <table className="w-full min-w-[520px]">
             <thead className="bg-gray-50 text-gray-600 text-left">
               <tr>
-                <th className="px-3 py-2.5 font-semibold">ID (SKU)</th>
+                <th className="px-3 py-2.5 font-semibold">SKU</th>
                 <th className="px-3 py-2.5 font-semibold">Biến thể</th>
                 <th className="px-3 py-2.5 font-semibold text-right">Số lượng hiện có</th>
                 <th className="px-3 py-2.5 font-semibold">SL nhập</th>

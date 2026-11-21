@@ -92,7 +92,7 @@ const ProductManagement = () => {
         <div className="grid gap-3 items-end [grid-template-columns:repeat(auto-fit,minmax(170px,1fr))]">
           <div className="min-w-0 sm:col-span-2">
             <span className="block text-xs text-warm-500 mb-1">Tìm kiếm</span>
-            <SearchBox {...list.search} placeholder="Tên, ID sản phẩm…" ariaLabel="Tìm sản phẩm" />
+            <SearchBox {...list.search} placeholder="Tên hoặc mã sản phẩm…" ariaLabel="Tìm sản phẩm" />
           </div>
             <FilterSelect label="Danh mục" value={params.categoryId} onChange={(event) => setParams({ categoryId: event.target.value })} aria-label="Lọc theo danh mục">
               <option value="">Tất cả danh mục</option>
