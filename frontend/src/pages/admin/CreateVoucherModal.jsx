@@ -1,377 +1,257 @@
-import React, { useState, useEffect } from 'react';
-import { X, Tag, Gift, Truck, Ticket } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Info, Loader2, Lock } from 'lucide-react';
+import Modal from '../../components/ui/Modal';
+import NumberInput, { MoneyInput } from '../../components/ui/NumberInput';
+import useToast from '../../hooks/useToast';
+import useUnsavedChanges, { isDirty } from '../../hooks/useUnsavedChanges';
+import { CHECK_FIELDS_MESSAGE } from '../../services/apiClient';
+import { adminVoucherApi } from '../../services/adminApi';
+import { formatCurrency } from '../../utils/formatCurrency';
+import { DISCOUNT_TYPES } from '../../utils/loveRewardOptions';
+import IdField from '../../components/admin/IdField';
 
-const initialForm = {
-  code: '',
-  title: '',
-  discountType: 'percent',
-  discountValue: '',
-  maxDiscountAmount: '',
-  minInvoiceValue: '',
-  usageLimit: '',
-  isCoupleOnly: false,
-  isActive: true,
-  startDate: '',
-  endDate: ''
+const toInput = (value) => (value ? String(value).slice(0, 16) : '');
+// amounts are kept as numbers (null = empty) while typing; <NumberInput> shows them with thousand dots
+const amount = (value) => (value === '' || value == null ? null : Math.round(Number(value)));
+
+const emptyForm = () => {
+  const start = new Date();
+  start.setMinutes(0, 0, 0);
+  const end = new Date(start.getTime() + 30 * 86400000);
+  const local = (date) => new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  return {
+    code: '', title: '', discountType: 'percent', discountValue: 10, maxDiscountAmount: null, minInvoiceValue: 0,
+    usageLimit: 0, isCoupleOnly: false, isPublic: false, startDate: local(start), endDate: local(end), isActive: true,
+  };
 };
 
-const CreateVoucherModal = ({ isOpen, onClose, onCreate }) => {
-  const [form, setForm] = useState(initialForm);
+/** What the customer will read, e.g. "Giảm 10% tối đa 100.000 ₫ cho đơn từ 300.000 ₫". */
+const customerText = (form) => {
+  const max = Number(form.maxDiscountAmount) > 0 ? ` tối đa ${formatCurrency(form.maxDiscountAmount)}` : '';
+  const head = {
+    percent: `Giảm ${form.discountValue || 0}%${max}`,
+    fixed: `Giảm ${formatCurrency(form.discountValue || 0)}`,
+    free_shipping: `Miễn phí vận chuyển${max}`,
+    gift: 'Quà tặng kèm đơn hàng',
+  }[form.discountType];
+  return `${head}${Number(form.minInvoiceValue) > 0 ? ` cho đơn từ ${formatCurrency(form.minInvoiceValue)}` : ' cho tất cả đơn hàng'}`;
+};
+
+/**
+ * Create / edit a voucher (admin). voucher = null to create. The code is typed at the creation (empty = generated
+ * VC000001) and never changes. A voucher already used or issued only accepts a later end date, a higher usage limit
+ * and on/off (the other fields are shown disabled with the reason). A percent voucher needs a maximum discount.
+ */
+const CreateVoucherModal = ({ open, voucher, readOnly = false, onClose, onSaved }) => {
+  const [form, setForm] = useState(emptyForm);
+  const [initial, setInitial] = useState(null);
   const [errors, setErrors] = useState({});
+  const [formError, setFormError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const locked = Boolean(voucher?.locked);
+  const toast = useToast();
+  const { guardClose, release } = useUnsavedChanges(open && !readOnly && isDirty(form, initial));
+  const close = guardClose(onClose);
 
   useEffect(() => {
-    if (isOpen) {
-      setForm(initialForm);
-      setErrors({});
-    }
-  }, [isOpen]);
+    if (!open) return;
+    setErrors({});
+    setFormError('');
+    const next = voucher ? {
+      code: voucher.code, title: voucher.title, discountType: voucher.discountType,
+      discountValue: amount(voucher.discountValue), maxDiscountAmount: amount(voucher.maxDiscountAmount),
+      minInvoiceValue: amount(voucher.minInvoiceValue), usageLimit: voucher.usageLimit ?? 0,
+      isCoupleOnly: Boolean(voucher.isCoupleOnly), isPublic: Boolean(voucher.isPublic),
+      startDate: toInput(voucher.startDate), endDate: toInput(voucher.endDate), isActive: Boolean(voucher.isActive),
+    } : emptyForm();
+    setForm(next);
+    setInitial(next);
+  }, [open, voucher]);
 
-  if (!isOpen) return null;
-
-  const handleChange = (e) => {
-    const { name, value, type, checked } = e.target;
-    let newValue = type === 'checkbox' ? checked : value;
-    
-    if (name === 'code') {
-      newValue = value.toUpperCase();
-    }
-    
-    setForm(prev => ({ ...prev, [name]: newValue }));
-    if (errors[name]) {
-      setErrors(prev => ({ ...prev, [name]: '' }));
-    }
+  const set = (field) => (value) => {
+    setForm((current) => ({ ...current, [field]: value }));
+    setErrors((current) => ({ ...current, [field]: undefined }));
   };
+
+  const showMax = form.discountType === 'percent' || form.discountType === 'free_shipping';
+  const preview = useMemo(() => customerText(form), [form]);
 
   const validate = () => {
-    const newErrors = {};
-    if (!form.code.trim()) newErrors.code = 'Vui lòng nhập mã voucher';
-    if (!form.title.trim()) newErrors.title = 'Vui lòng nhập tên voucher';
-    if (!form.discountType) newErrors.discountType = 'Vui lòng chọn loại giảm giá';
-    
-    if (form.discountValue === '' || Number(form.discountValue) < 0) {
-      newErrors.discountValue = 'Giá trị giảm không hợp lệ';
-    } else if (form.discountType === 'percent' && Number(form.discountValue) > 100) {
-      newErrors.discountValue = 'Phần trăm giảm không được vượt quá 100';
+    const found = {};
+    const code = form.code.trim().toUpperCase();
+    if (!voucher && code && !/^[A-Z0-9_-]{3,30}$/.test(code)) found.code = 'Mã gồm 3 - 30 ký tự chữ in hoa, số, dấu - hoặc _';
+    if (!form.title.trim()) found.title = 'Vui lòng nhập tên voucher';
+    const value = Number(form.discountValue || 0);
+    if (form.discountType === 'percent' && (value < 1 || value > 100)) found.discountValue = 'Phần trăm giảm từ 1 đến 100';
+    if ((form.discountType === 'fixed' || form.discountType === 'free_shipping') && value <= 0) found.discountValue = 'Giá trị giảm phải lớn hơn 0';
+    if (form.discountType === 'percent' && !(Number(form.maxDiscountAmount) > 0)) found.maxDiscountAmount = 'Voucher giảm theo % cần mức giảm tối đa';
+    if (!form.startDate) found.startDate = 'Chọn ngày bắt đầu';
+    if (!form.endDate) found.endDate = 'Chọn ngày kết thúc';
+    else if (form.startDate && form.endDate <= form.startDate) found.endDate = 'Ngày kết thúc phải sau ngày bắt đầu';
+    if (voucher && Number(form.usageLimit) > 0 && Number(form.usageLimit) < voucher.usedCount) {
+      found.usageLimit = `Phải từ ${voucher.usedCount} (số lượt đã dùng) trở lên, hoặc 0`;
     }
-
-    if (form.startDate && form.endDate && new Date(form.endDate) <= new Date(form.startDate)) {
-      newErrors.endDate = 'Ngày kết thúc phải sau ngày bắt đầu';
+    if (locked) {
+      if (form.endDate && form.endDate < toInput(voucher.endDate)) found.endDate = 'Voucher đã dùng / đã cấp: chỉ được gia hạn';
+      const oldLimit = Number(voucher.usageLimit || 0);
+      const newLimit = Number(form.usageLimit || 0);
+      if (oldLimit === 0 ? newLimit !== 0 : newLimit !== 0 && newLimit < oldLimit) found.usageLimit = 'Voucher đã dùng / đã cấp: chỉ được tăng giới hạn';
     }
-
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+    setErrors(found);
+    if (Object.keys(found).length) toast.error(CHECK_FIELDS_MESSAGE);
+    return Object.keys(found).length === 0;
   };
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (validate()) {
-      onCreate(form);
+  const save = async () => {
+    if (!validate()) return;
+    setSaving(true);
+    setFormError('');
+    const payload = {
+      code: voucher ? voucher.code : form.code.trim().toUpperCase() || null,
+      title: form.title.trim(),
+      discountType: form.discountType,
+      discountValue: Number(form.discountValue || 0),
+      maxDiscountAmount: showMax && form.maxDiscountAmount != null ? Number(form.maxDiscountAmount) : null,
+      minInvoiceValue: Number(form.minInvoiceValue || 0),
+      usageLimit: Number(form.usageLimit || 0),
+      isCoupleOnly: form.isCoupleOnly,
+      isPublic: form.isPublic,
+      // a locked voucher keeps its exact start date and amounts (the inputs only show minutes / whole đồng)
+      startDate: locked ? voucher.startDate : `${form.startDate}:00`,
+      ...(locked ? { discountValue: voucher.discountValue, maxDiscountAmount: voucher.maxDiscountAmount, minInvoiceValue: voucher.minInvoiceValue } : {}),
+      endDate: `${form.endDate}:00`,
+      isActive: form.isActive,
+    };
+    try {
+      const saved = voucher ? await adminVoucherApi.update(voucher.voucherId, payload) : await adminVoucherApi.create(payload);
+      release();
+      onSaved(saved, voucher ? `Đã lưu voucher ${saved?.code || voucher.code}` : `Đã tạo voucher ${saved?.code || ''}`.trim());
+    } catch (err) {
+      const fieldErrors = Object.fromEntries((err.fieldErrors || []).map((item) => [item.field, item.message]));
+      setErrors(fieldErrors);
+      setFormError(Object.keys(fieldErrors).length ? '' : err.message);
+    } finally {
+      setSaving(false);
     }
   };
 
-  const getPreviewIcon = () => {
-    if (form.discountType === 'free_shipping') return <Truck className="w-6 h-6" />;
-    if (form.discountType === 'gift') return <Gift className="w-6 h-6" />;
-    return <Tag className="w-6 h-6" />;
-  };
-
-  const getPreviewBg = () => {
-    if (form.discountType === 'free_shipping') return 'bg-green-500';
-    if (form.discountType === 'gift') return 'bg-pink-500';
-    return 'bg-primary-500';
-  };
-
-  const getPreviewValue = () => {
-    if (form.discountType === 'percent') return `${form.discountValue || 0}%`;
-    if (form.discountType === 'fixed') return `${form.discountValue || 0}đ`;
-    if (form.discountType === 'free_shipping') return `Freeship ${form.maxDiscountAmount ? `tối đa ${form.maxDiscountAmount}đ` : ''}`;
-    if (form.discountType === 'gift') return form.title || 'Quà tặng';
-    return '';
-  };
+  const fieldClass = 'input-field py-2 disabled:bg-gray-50 disabled:text-gray-500';
+  const error = (field) => errors[field] && <p className="text-xs text-red-600 mt-1">{errors[field]}</p>;
+  const lockedField = locked || readOnly;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
-      {/* Overlay */}
-      <div 
-        className="absolute inset-0 bg-black/40 backdrop-blur-sm transition-opacity" 
-        onClick={onClose}
-      />
-      
-      {/* Modal */}
-      <div className="relative bg-white rounded-3xl shadow-xl w-full max-w-5xl max-h-[90vh] overflow-hidden flex flex-col">
-        {/* Header */}
-        <div className="px-6 py-5 border-b border-gray-100 flex justify-between items-center shrink-0">
+    <Modal open={open} title={readOnly ? `Voucher ${voucher?.code || ''}` : voucher ? `Sửa voucher ${voucher.code}` : 'Tạo voucher'} size="lg"
+      onClose={close} closeDisabled={saving}
+      footer={(
+        <>
+          <button type="button" onClick={close} disabled={saving} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">{readOnly ? 'Đóng' : 'Hủy'}</button>
+          {!readOnly && (
+            <button type="button" onClick={save} disabled={saving}
+              className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-medium inline-flex items-center gap-2 disabled:opacity-60">
+              {saving && <Loader2 className="w-4 h-4 animate-spin" />} {voucher ? 'Lưu thay đổi' : 'Tạo voucher'}
+            </button>
+          )}
+        </>
+      )}>
+      {locked && !readOnly && (
+        <p className="flex items-start gap-2 text-sm text-amber-800 bg-amber-50 rounded-xl px-3 py-2 mb-4">
+          <Lock className="w-4 h-4 mt-0.5 shrink-0" /> {voucher.lockedReason}
+        </p>
+      )}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          {voucher ? <IdField value={voucher.code} /> : (
+            <>
+            <label htmlFor="voucherCode" className="block text-sm font-medium text-gray-700 mb-1">ID (mã voucher)</label>
+            <input id="voucherCode" value={form.code} disabled={readOnly} maxLength={30} autoCapitalize="characters" spellCheck={false}
+              onChange={(event) => set('code')(event.target.value)}
+              onBlur={() => set('code')(form.code.trim().toUpperCase())}
+              className={`${fieldClass} font-mono uppercase`} placeholder="Để trống để tự sinh VC000001" />
+            </>
+          )}
+          {error('code')}
+        </div>
+        <div>
+          <label htmlFor="voucherTitle" className="block text-sm font-medium text-gray-700 mb-1">Tên voucher</label>
+          <input id="voucherTitle" value={form.title} disabled={lockedField} maxLength={200} onChange={(event) => set('title')(event.target.value)} className={fieldClass} />
+          {error('title')}
+        </div>
+        <div>
+          <label htmlFor="voucherType" className="block text-sm font-medium text-gray-700 mb-1">Loại giảm</label>
+          <select id="voucherType" value={form.discountType} disabled={lockedField} onChange={(event) => set('discountType')(event.target.value)} className={fieldClass}>
+            {DISCOUNT_TYPES.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
+          </select>
+        </div>
+        {form.discountType !== 'gift' && (
           <div>
-            <h2 className="text-xl font-bold text-gray-900">Tạo voucher mới</h2>
-            <p className="text-sm text-gray-500 mt-1">Thiết lập mã giảm giá, điều kiện áp dụng và thời gian hiệu lực.</p>
+            <label htmlFor="voucherValue" className="block text-sm font-medium text-gray-700 mb-1">
+              {form.discountType === 'percent' ? 'Phần trăm giảm (%)' : 'Giá trị giảm (₫)'}
+            </label>
+            {/* one input: changing the type changes the suffix and the limits, never the number typed */}
+            {form.discountType === 'percent' ? (
+              <NumberInput id="voucherValue" value={form.discountValue} onValueChange={set('discountValue')} disabled={lockedField}
+                min={1} max={100} suffix="%" label="Phần trăm" messages={{ range: 'Phần trăm từ 1 đến 100' }}
+                error={errors.discountValue} className={fieldClass} />
+            ) : (
+              <MoneyInput id="voucherValue" value={form.discountValue} onValueChange={set('discountValue')} disabled={lockedField}
+                min={1} label="Giá trị giảm" error={errors.discountValue} className={fieldClass} />
+            )}
           </div>
-          <button 
-            onClick={onClose}
-            className="w-10 h-10 rounded-full bg-gray-50 flex items-center justify-center text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
+        )}
+        {showMax && (
+          <div>
+            <label htmlFor="voucherMax" className="block text-sm font-medium text-gray-700 mb-1">Giảm tối đa (₫){form.discountType === 'percent' ? ' *' : ''}</label>
+            <MoneyInput id="voucherMax" value={form.maxDiscountAmount} onValueChange={set('maxDiscountAmount')} disabled={lockedField}
+              min={form.discountType === 'percent' ? 1 : undefined} label="Giảm tối đa" error={errors.maxDiscountAmount} className={fieldClass}
+              placeholder={form.discountType === 'percent' ? 'Bắt buộc với voucher %' : 'Không giới hạn'} />
+          </div>
+        )}
+        <div>
+          <label htmlFor="voucherMin" className="block text-sm font-medium text-gray-700 mb-1">Đơn tối thiểu (₫)</label>
+          <MoneyInput id="voucherMin" value={form.minInvoiceValue} onValueChange={set('minInvoiceValue')} disabled={lockedField}
+            min={0} label="Đơn tối thiểu" error={errors.minInvoiceValue} className={fieldClass} />
         </div>
-
-        {/* Content */}
-        <div className="flex-1 overflow-y-auto p-6">
-          <form id="voucher-form" onSubmit={handleSubmit} className="flex flex-col lg:flex-row gap-8">
-            
-            {/* Form Fields - Left Side */}
-            <div className="flex-1 space-y-8">
-              
-              {/* 1. Thông tin cơ bản */}
-              <section className="space-y-4">
-                <h3 className="text-base font-semibold text-gray-900 flex items-center gap-2">
-                  <div className="w-6 h-6 rounded bg-primary-50 text-primary-600 flex items-center justify-center text-sm">1</div>
-                  Thông tin cơ bản
-                </h3>
-                
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="block text-sm font-medium text-gray-700">Mã voucher <span className="text-red-500">*</span></label>
-                    <input
-                      type="text"
-                      name="code"
-                      value={form.code}
-                      onChange={handleChange}
-                      placeholder="VD: COUPLE10"
-                      className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-primary-100 focus:border-primary-500 transition-all text-sm outline-none font-semibold uppercase"
-                    />
-                    {errors.code && <p className="text-xs text-red-500">{errors.code}</p>}
-                  </div>
-                  
-                  <div className="space-y-1.5">
-                    <label className="block text-sm font-medium text-gray-700">Tên voucher <span className="text-red-500">*</span></label>
-                    <input
-                      type="text"
-                      name="title"
-                      value={form.title}
-                      onChange={handleChange}
-                      placeholder="VD: Giảm 10% cho cặp đôi"
-                      className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-primary-100 focus:border-primary-500 transition-all text-sm outline-none"
-                    />
-                    {errors.title && <p className="text-xs text-red-500">{errors.title}</p>}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="block text-sm font-medium text-gray-700">Loại giảm giá <span className="text-red-500">*</span></label>
-                    <select
-                      name="discountType"
-                      value={form.discountType}
-                      onChange={handleChange}
-                      className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-primary-100 focus:border-primary-500 transition-all text-sm outline-none cursor-pointer appearance-none"
-                    >
-                      <option value="percent">Giảm theo %</option>
-                      <option value="fixed">Giảm số tiền</option>
-                      <option value="free_shipping">Miễn phí vận chuyển</option>
-                      <option value="gift">Quà tặng</option>
-                    </select>
-                  </div>
-                  
-                  <div className="space-y-1.5">
-                    <label className="block text-sm font-medium text-gray-700">Giá trị giảm <span className="text-red-500">*</span></label>
-                    <input
-                      type="number"
-                      name="discountValue"
-                      value={form.discountValue}
-                      onChange={handleChange}
-                      placeholder="0"
-                      min="0"
-                      className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-primary-100 focus:border-primary-500 transition-all text-sm outline-none"
-                    />
-                    {errors.discountValue && <p className="text-xs text-red-500">{errors.discountValue}</p>}
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="block text-sm font-medium text-gray-700">Giảm tối đa</label>
-                    <input
-                      type="number"
-                      name="maxDiscountAmount"
-                      value={form.maxDiscountAmount}
-                      onChange={handleChange}
-                      placeholder="0"
-                      min="0"
-                      className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-primary-100 focus:border-primary-500 transition-all text-sm outline-none"
-                    />
-                  </div>
-                </div>
-              </section>
-
-              {/* 2. Điều kiện áp dụng */}
-              <section className="space-y-4">
-                <h3 className="text-base font-semibold text-gray-900 flex items-center gap-2">
-                  <div className="w-6 h-6 rounded bg-primary-50 text-primary-600 flex items-center justify-center text-sm">2</div>
-                  Điều kiện áp dụng
-                </h3>
-                
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="block text-sm font-medium text-gray-700">Giá trị đơn tối thiểu</label>
-                    <input
-                      type="number"
-                      name="minInvoiceValue"
-                      value={form.minInvoiceValue}
-                      onChange={handleChange}
-                      placeholder="0"
-                      min="0"
-                      className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-primary-100 focus:border-primary-500 transition-all text-sm outline-none"
-                    />
-                  </div>
-                  
-                  <div className="space-y-1.5">
-                    <label className="block text-sm font-medium text-gray-700">Giới hạn lượt dùng</label>
-                    <input
-                      type="number"
-                      name="usageLimit"
-                      value={form.usageLimit}
-                      onChange={handleChange}
-                      placeholder="VD: 100"
-                      min="1"
-                      className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-primary-100 focus:border-primary-500 transition-all text-sm outline-none"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex flex-col sm:flex-row gap-6 mt-4">
-                  <label className="flex items-center gap-3 cursor-pointer">
-                    <div className="relative">
-                      <input 
-                        type="checkbox" 
-                        name="isCoupleOnly"
-                        checked={form.isCoupleOnly}
-                        onChange={handleChange}
-                        className="sr-only peer" 
-                      />
-                      <div className="w-11 h-6 bg-gray-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-500"></div>
-                    </div>
-                    <span className="text-sm font-medium text-gray-700">Chỉ dành cho Couple</span>
-                  </label>
-
-                  <label className="flex items-center gap-3 cursor-pointer">
-                    <div className="relative">
-                      <input 
-                        type="checkbox" 
-                        name="isActive"
-                        checked={form.isActive}
-                        onChange={handleChange}
-                        className="sr-only peer" 
-                      />
-                      <div className="w-11 h-6 bg-gray-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-500"></div>
-                    </div>
-                    <span className="text-sm font-medium text-gray-700">Kích hoạt voucher ngay</span>
-                  </label>
-                </div>
-              </section>
-
-              {/* 3. Thời gian hiệu lực */}
-              <section className="space-y-4">
-                <h3 className="text-base font-semibold text-gray-900 flex items-center gap-2">
-                  <div className="w-6 h-6 rounded bg-primary-50 text-primary-600 flex items-center justify-center text-sm">3</div>
-                  Thời gian hiệu lực
-                </h3>
-                
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="block text-sm font-medium text-gray-700">Ngày bắt đầu</label>
-                    <input
-                      type="date"
-                      name="startDate"
-                      value={form.startDate}
-                      onChange={handleChange}
-                      className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-primary-100 focus:border-primary-500 transition-all text-sm outline-none"
-                    />
-                  </div>
-                  
-                  <div className="space-y-1.5">
-                    <label className="block text-sm font-medium text-gray-700">Ngày kết thúc</label>
-                    <input
-                      type="date"
-                      name="endDate"
-                      value={form.endDate}
-                      onChange={handleChange}
-                      className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-primary-100 focus:border-primary-500 transition-all text-sm outline-none"
-                    />
-                    {errors.endDate && <p className="text-xs text-red-500">{errors.endDate}</p>}
-                  </div>
-                </div>
-              </section>
-            </div>
-
-            {/* Preview Voucher - Right Side */}
-            <div className="lg:w-80 shrink-0">
-              <h3 className="text-sm font-bold text-gray-900 mb-4 uppercase tracking-wider">Xem trước Voucher</h3>
-              
-              <div className="bg-white rounded-3xl p-6 border border-primary-100 shadow-soft sticky top-0">
-                <div className="flex justify-between items-start mb-4">
-                  <div className="flex gap-3">
-                    <div className={`w-12 h-12 rounded-xl flex items-center justify-center shadow-sm shrink-0 text-white ${getPreviewBg()}`}>
-                      {getPreviewIcon()}
-                    </div>
-                    <div>
-                      <h4 className="font-black text-lg text-gray-900 tracking-wide break-all line-clamp-1">
-                        {form.code || 'MÃ VOUCHER'}
-                      </h4>
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${form.isActive ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
-                        {form.isActive ? 'ĐANG CHẠY' : 'TẠM DỪNG'}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="space-y-3 mb-6 relative">
-                  <div className="flex justify-between items-center text-sm border-b border-gray-50 pb-2">
-                    <span className="text-gray-500">Giảm:</span>
-                    <span className="font-bold text-gray-900 text-base">{getPreviewValue() || '0'}</span>
-                  </div>
-                  <div className="flex justify-between items-center text-sm border-b border-gray-50 pb-2">
-                    <span className="text-gray-500">Điều kiện:</span>
-                    <span className="font-medium text-gray-700 text-right">
-                      {form.minInvoiceValue ? `Đơn từ ${form.minInvoiceValue}đ` : 'Không giới hạn'}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center text-sm border-b border-gray-50 pb-2">
-                    <span className="text-gray-500">Hạn sử dụng:</span>
-                    <span className="font-medium text-gray-700">
-                      {form.endDate ? new Date(form.endDate).toLocaleDateString('vi-VN') : 'Không hạn'}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center text-sm">
-                    <span className="text-gray-500">Lượt dùng:</span>
-                    <span className="font-medium text-primary-600">0 / {form.usageLimit || '∞'}</span>
-                  </div>
-                </div>
-
-                <div className="w-full py-2.5 text-sm font-semibold text-primary-600 bg-primary-50 rounded-xl text-center">
-                  Preview Card
-                </div>
-              </div>
-            </div>
-            
-          </form>
+        <div>
+          <label htmlFor="voucherLimit" className="block text-sm font-medium text-gray-700 mb-1">Giới hạn lượt dùng (0 = không giới hạn)</label>
+          <NumberInput id="voucherLimit" value={form.usageLimit} onValueChange={set('usageLimit')} disabled={readOnly}
+            min={0} max={999999999} label="Giới hạn lượt dùng" error={errors.usageLimit} className={fieldClass} />
+          {voucher && <p className="text-xs text-gray-400 mt-1">Đã dùng {voucher.usedCount} lượt</p>}
         </div>
-
-        {/* Footer Actions */}
-        <div className="px-6 py-4 border-t border-gray-100 flex justify-end gap-3 bg-gray-50/50 shrink-0">
-          <button 
-            type="button"
-            onClick={onClose}
-            className="px-6 py-2.5 text-sm font-semibold text-gray-600 bg-white border border-gray-200 rounded-full hover:bg-gray-50 transition-colors shadow-sm"
-          >
-            Hủy
-          </button>
-          <button 
-            form="voucher-form"
-            type="submit"
-            className="px-6 py-2.5 text-sm font-semibold text-white bg-primary-600 rounded-full hover:bg-primary-700 transition-colors shadow-sm shadow-primary-500/30"
-          >
-            Tạo voucher
-          </button>
+        <div>
+          <label htmlFor="voucherStart" className="block text-sm font-medium text-gray-700 mb-1">Bắt đầu</label>
+          <input id="voucherStart" type="datetime-local" value={form.startDate} disabled={lockedField}
+            onChange={(event) => set('startDate')(event.target.value)} className={fieldClass} />
+          {error('startDate')}
+        </div>
+        <div>
+          <label htmlFor="voucherEnd" className="block text-sm font-medium text-gray-700 mb-1">Kết thúc</label>
+          <input id="voucherEnd" type="datetime-local" value={form.endDate} disabled={readOnly}
+            onChange={(event) => set('endDate')(event.target.value)} className={fieldClass} />
+          {error('endDate')}
+        </div>
+        <div className="sm:col-span-2 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+          <label className="inline-flex items-center gap-2">
+            <input type="checkbox" checked={form.isPublic} disabled={lockedField} onChange={(event) => set('isPublic')(event.target.checked)} className="rounded text-primary-600" />
+            Mã công khai (khách nào cũng nhập được, mỗi khách 1 lần)
+          </label>
+          <label className="inline-flex items-center gap-2">
+            <input type="checkbox" checked={form.isCoupleOnly} disabled={lockedField} onChange={(event) => set('isCoupleOnly')(event.target.checked)} className="rounded text-primary-600" />
+            Chỉ cho cặp đôi
+          </label>
+          <label className="inline-flex items-center gap-2">
+            <input type="checkbox" checked={form.isActive} disabled={readOnly} onChange={(event) => set('isActive')(event.target.checked)} className="rounded text-primary-600" />
+            Đang bật
+          </label>
         </div>
       </div>
-    </div>
+      <p className="flex items-start gap-2 mt-5 text-sm text-sky-800 bg-sky-50 rounded-xl px-3 py-2">
+        <Info className="w-4 h-4 mt-0.5 shrink-0" /> Khách sẽ thấy: {preview}
+      </p>
+      {voucher?.linkedMilestones?.length > 0 && (
+        <p className="text-xs text-gray-500 mt-2">Là phần thưởng của cột mốc: {voucher.linkedMilestones.map((m) => m.milestoneName).join(', ')}</p>
+      )}
+      {formError && <p role="alert" className="text-sm text-red-600 mt-3">{formError}</p>}
+    </Modal>
   );
 };
 

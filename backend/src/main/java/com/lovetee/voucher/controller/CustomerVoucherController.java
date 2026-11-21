@@ -1,39 +1,47 @@
 package com.lovetee.voucher.controller;
 
 import com.lovetee.common.response.ApiResponse;
-import com.lovetee.voucher.dto.VoucherDTO.*;
+import com.lovetee.common.response.PageResponse;
+import com.lovetee.common.util.SecurityUtils;
+import com.lovetee.voucher.dto.request.VoucherValidateRequest;
+import com.lovetee.voucher.dto.response.MyVoucherResponse;
+import com.lovetee.voucher.dto.response.VoucherValidateResponse;
 import com.lovetee.voucher.service.VoucherService;
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
+import com.lovetee.common.apidoc.ApiDocGroups;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
-import java.math.BigDecimal;
-
+@Tag(name = ApiDocGroups.WALLET, description = ApiDocGroups.WALLET_DESC)
 @RestController
 @RequestMapping("/api/v1")
+@RequiredArgsConstructor
 public class CustomerVoucherController {
 
-    @Autowired
-    private VoucherService voucherService;
+    private final VoucherService voucherService;
+    private final SecurityUtils securityUtils;
 
-    // Hardcoded customer ID for now since no real security is implemented in this snippet
-    private Integer getCurrentCustomerId() {
-        return 1; // Assuming customer 1 is logged in
+    /** customer_vouchers.customer_id is INT, the voucher module works with Integer ids. */
+    private Integer currentCustomerId() {
+        return securityUtils.getCurrentCustomerId().intValue();
     }
 
+    /** status: available | used | expired (empty = all). Own vouchers and those of the active couple. Paged. */
+    @Operation(summary = "Ví voucher của tôi",
+            description = "status: available | used | expired (trống = tất cả). Gồm voucher của mình và của cặp đôi đang hoạt động. Phân trang.")
     @GetMapping("/me/vouchers")
-    public ApiResponse<Object> getMyVouchers(@RequestParam(required = false) String status) {
-        return ApiResponse.success(voucherService.getMyVouchers(getCurrentCustomerId(), status));
+    public ApiResponse<PageResponse<MyVoucherResponse>> getMyVouchers(@RequestParam(required = false) String status,
+                                                                      @RequestParam(defaultValue = "0") int page,
+                                                                      @RequestParam(defaultValue = "10") int size) {
+        return ApiResponse.success(PageResponse.slice(voucherService.getMyVouchers(currentCustomerId(), status), page, size));
     }
 
-    @GetMapping("/vouchers/available")
-    public ApiResponse<Object> getAvailableVouchers(
-            @RequestParam BigDecimal subtotalAmount,
-            @RequestParam(required = false) Integer coupleId) {
-        return ApiResponse.success(voucherService.getAvailableVouchers(getCurrentCustomerId(), subtotalAmount, coupleId));
-    }
-
+    @Operation(summary = "Kiểm tra mã voucher",
+            description = "Cho biết mã có dùng được với số tiền đơn hay không, và giảm bao nhiêu.")
     @PostMapping("/vouchers/validate")
-    public ApiResponse<Object> validateVoucher(@RequestBody VoucherValidateRequest request) {
-        return ApiResponse.success(voucherService.validateVoucher(request, getCurrentCustomerId()));
+    public ApiResponse<VoucherValidateResponse> validateVoucher(@Valid @RequestBody VoucherValidateRequest request) {
+        return ApiResponse.success(voucherService.validate(currentCustomerId(), request));
     }
 }

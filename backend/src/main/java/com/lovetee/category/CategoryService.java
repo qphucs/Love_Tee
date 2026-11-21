@@ -1,12 +1,23 @@
 package com.lovetee.category;
+
+import com.lovetee.category.dto.CategoryResponse;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import java.util.List;
+
 @Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class CategoryService {
-    private final CategoryRepository repo;
-    public CategoryService(CategoryRepository repo) { this.repo = repo; }
-    public List<Category> getAll() { return repo.findAll(); }
-    public Category create(Category cat) { return repo.save(cat); }
-    public Category update(Integer id, Category cat) { cat.setCategoryId(id); return repo.save(cat); }
-    public void delete(Integer id) { repo.deleteById(id); }
+
+    private final CategoryRepository categoryRepository;
+
+    /** Categories shown on the shop: active ones only. */
+    public List<CategoryResponse> getActiveCategories() {
+        return categoryRepository.findByIsActiveTrueOrderByCategoryNameAsc().stream()
+                .map(CategoryResponse::from)
+                .toList();
+    }
 }

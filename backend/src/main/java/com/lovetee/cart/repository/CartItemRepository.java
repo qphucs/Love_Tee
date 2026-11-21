@@ -13,9 +13,8 @@ public interface CartItemRepository extends JpaRepository<CartItem, Long> {
 
     List<CartItem> findByCustomerIdOrderByUpdatedAtDesc(Long customerId);
 
+    /** The line of a variant (one line per variant). */
     Optional<CartItem> findByCustomerIdAndVariant_VariantId(Long customerId, Long variantId);
-
-    Optional<CartItem> findByCustomerIdAndBundle_BundleId(Long customerId, Long bundleId);
 
     Optional<CartItem> findByCartItemIdAndCustomerId(Long cartItemId, Long customerId);
 

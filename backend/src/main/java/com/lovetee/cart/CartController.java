@@ -7,11 +7,16 @@ import com.lovetee.cart.dto.UpdateCartItemRequest;
 import com.lovetee.cart.service.CartService;
 import com.lovetee.common.response.ApiResponse;
 import com.lovetee.common.util.SecurityUtils;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
+import com.lovetee.common.apidoc.ApiDocGroups;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
+import java.util.List;
+
+@Tag(name = ApiDocGroups.CART, description = ApiDocGroups.CART_DESC)
 @RestController
 @RequestMapping("/api/v1/cart")
 @RequiredArgsConstructor
@@ -20,45 +25,45 @@ public class CartController {
     private final CartService cartService;
     private final SecurityUtils securityUtils;
 
+    @Operation(summary = "Xem giỏ hàng",
+            description = "Dòng có sản phẩm đã ngừng bán được đánh dấu available = false (\"Sản phẩm đã ngừng bán\").")
     @GetMapping
-    public ApiResponse<CartResponse> getCart(HttpServletRequest request) {
-        Long customerId = securityUtils.getCurrentCustomerId(request);
-        CartResponse cart = cartService.getCart(customerId);
+    public ApiResponse<CartResponse> getCart() {
+        CartResponse cart = cartService.getCart(securityUtils.getCurrentCustomerId());
         return ApiResponse.success(cart);
     }
 
+    @Operation(summary = "Thêm sản phẩm vào giỏ",
+            description = "Từ chối biến thể / sản phẩm đã ngừng bán hoặc số lượng vượt số tồn.")
     @PostMapping("/items")
-    public ApiResponse<CartItemResponse> addItem(
-            HttpServletRequest request,
-            @Valid @RequestBody AddToCartRequest body) {
-        Long customerId = securityUtils.getCurrentCustomerId(request);
-        CartItemResponse response = cartService.addItem(customerId, body);
+    public ApiResponse<CartItemResponse> addItem(@Valid @RequestBody AddToCartRequest body) {
+        CartItemResponse response = cartService.addItem(securityUtils.getCurrentCustomerId(), body);
         return ApiResponse.success(response);
     }
 
+    @Operation(summary = "Đổi số lượng, màu hoặc size một dòng giỏ hàng",
+            description = "quantity bắt buộc; variantId (không bắt buộc) = màu / size khác của cùng sản phẩm, trùng một dòng đã có thì gộp hai dòng.")
     @PutMapping("/items/{cartItemId}")
     public ApiResponse<CartItemResponse> updateItem(
-            HttpServletRequest request,
             @PathVariable Long cartItemId,
             @Valid @RequestBody UpdateCartItemRequest body) {
-        Long customerId = securityUtils.getCurrentCustomerId(request);
-        CartItemResponse response = cartService.updateItem(customerId, cartItemId, body);
+        CartItemResponse response = cartService.updateItem(securityUtils.getCurrentCustomerId(), cartItemId, body);
         return ApiResponse.success(response);
     }
 
+    /** Removes a line from the customer's own cart (cart lines are temporary, not business records). */
+    @Operation(summary = "Bỏ một dòng khỏi giỏ",
+            description = "DELETE duy nhất cùng với \"xoá giỏ\": dòng giỏ hàng là dữ liệu tạm, không phải dữ liệu nghiệp vụ.")
     @DeleteMapping("/items/{cartItemId}")
-    public ApiResponse<String> deleteItem(
-            HttpServletRequest request,
-            @PathVariable Long cartItemId) {
-        Long customerId = securityUtils.getCurrentCustomerId(request);
-        cartService.deleteItem(customerId, cartItemId);
+    public ApiResponse<String> deleteItem(@PathVariable Long cartItemId) {
+        cartService.deleteItem(securityUtils.getCurrentCustomerId(), cartItemId);
         return ApiResponse.success("Item removed from cart");
     }
 
+    @Operation(summary = "Xoá toàn bộ giỏ hàng")
     @DeleteMapping
-    public ApiResponse<String> clearCart(HttpServletRequest request) {
-        Long customerId = securityUtils.getCurrentCustomerId(request);
-        cartService.clearCart(customerId);
+    public ApiResponse<String> clearCart() {
+        cartService.clearCart(securityUtils.getCurrentCustomerId());
         return ApiResponse.success("Cart cleared successfully");
     }
 }

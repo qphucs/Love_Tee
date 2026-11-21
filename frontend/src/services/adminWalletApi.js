@@ -1,0 +1,43 @@
+// "Ví & giao dịch" (admin only, API v1 envelope). Bank account numbers are shown in full here.
+import { apiClient } from './apiClient';
+
+const data = async (request) => (await request).data;
+
+const query = (params) => {
+  const search = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== '') search.set(key, value);
+  });
+  const text = search.toString();
+  return text ? `?${text}` : '';
+};
+
+export const adminWalletApi = {
+  /** { pendingWithdrawals, approvedWithdrawals, waitingWithdrawalAmount, mismatchTopups, lateTopups30Days, unmatchedTransfers30Days, totalWalletBalance } */
+  summary: (options) => data(apiClient.get('/admin/wallet/summary', options)),
+
+  withdrawals: ({ status, keyword, customerId, page = 0, size = 20 } = {}, options) =>
+    data(apiClient.get(`/admin/wallet/withdrawals${query({ status, keyword, customerId, page, size })}`, options)),
+  approve: (withdrawalId) => data(apiClient.put(`/admin/wallet/withdrawals/${withdrawalId}/approve`)),
+  complete: (withdrawalId, transferReference) =>
+    data(apiClient.put(`/admin/wallet/withdrawals/${withdrawalId}/complete`, { transferReference })),
+  reject: (withdrawalId, reason) => data(apiClient.put(`/admin/wallet/withdrawals/${withdrawalId}/reject`, { reason })),
+
+  topups: ({ status, late, keyword, customerId, page = 0, size = 20 } = {}, options) =>
+    data(apiClient.get(`/admin/wallet/topups${query({ status, late, keyword, customerId, page, size })}`, options)),
+  /** action: credit (add the amount really received) | close (money given back outside LoveTee); note required */
+  resolveTopup: (topupId, action, note) => apiClient.put(`/admin/wallet/topups/${topupId}/resolve`, { action, note }),
+
+  transfers: ({ result, page = 0, size = 20 } = {}, options) =>
+    data(apiClient.get(`/admin/wallet/transfers${query({ result, page, size })}`, options)),
+
+  /** { balance, totalTopup, totalWithdrawn, pendingWithdrawalCount, recentTransactions, bankAccounts } */
+  customerWallet: (customerId) => data(apiClient.get(`/admin/customers/${customerId}/wallet`)),
+  /** amount signed (+ adds, - takes), reason required */
+  adjust: (customerId, amount, reason) => data(apiClient.post(`/admin/customers/${customerId}/wallet/adjust`, { amount, reason }, { silent: true })),
+  bankAccounts: (customerId) => data(apiClient.get(`/admin/customers/${customerId}/bank-accounts`)),
+  decideBankAccount: (customerId, bankAccountId, status) =>
+    data(apiClient.put(`/admin/customers/${customerId}/bank-accounts/${bankAccountId}/status`, { status })),
+};
+
+export default adminWalletApi;

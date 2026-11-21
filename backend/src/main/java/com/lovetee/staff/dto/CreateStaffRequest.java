@@ -14,8 +14,6 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class CreateStaffRequest {
 
-    private String staffCode;
-
     @NotBlank(message = "Họ và tên không được để trống")
     @Size(max = 100, message = "Họ và tên tối đa 100 ký tự")
     private String fullName;
@@ -27,10 +25,6 @@ public class CreateStaffRequest {
     private String phone;
 
     private String positionName;
-
-    private String role; // 'pos_staff', 'manager', 'admin'
-
-    private Integer storeId;
 
     @NotBlank(message = "Mật khẩu không được để trống")
     @Size(min = 6, message = "Mật khẩu tối thiểu 6 ký tự")

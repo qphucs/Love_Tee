@@ -1,33 +1,34 @@
 package com.lovetee.common.util;
 
-import jakarta.servlet.http.HttpServletRequest;
+import com.lovetee.common.exception.ForbiddenException;
+import com.lovetee.common.exception.UnauthorizedException;
+import com.lovetee.security.AuthenticatedUser;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
+/** Reads the signed-in account placed in the security context by JwtAuthenticationFilter. */
 @Component
 public class SecurityUtils {
 
-    public Long getCurrentCustomerId(HttpServletRequest request) {
-        if (request != null) {
-            String customerIdHeader = request.getHeader("X-Customer-Id");
-            if (customerIdHeader != null && !customerIdHeader.trim().isEmpty()) {
-                try {
-                    return Long.parseLong(customerIdHeader.trim());
-                } catch (NumberFormatException ignored) {
-                }
-            }
-        }
-
+    public AuthenticatedUser getCurrentUser() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication != null && authentication.isAuthenticated() && !"anonymousUser".equals(authentication.getPrincipal())) {
-            Object principal = authentication.getPrincipal();
-            if (principal instanceof Number) {
-                return ((Number) principal).longValue();
-            }
+        if (authentication != null && authentication.getPrincipal() instanceof AuthenticatedUser user) {
+            return user;
         }
+        throw new UnauthorizedException("Vui lòng đăng nhập để tiếp tục");
+    }
 
-        // Default fallback to customer ID 1 for testing / development
-        return 1L;
+    public Integer getCurrentAccountId() {
+        return getCurrentUser().accountId();
+    }
+
+    /** Customer profile id of the signed-in customer; staff/admin accounts have none. */
+    public Long getCurrentCustomerId() {
+        AuthenticatedUser user = getCurrentUser();
+        if (user.customerId() == null) {
+            throw new ForbiddenException("Chức năng này chỉ dành cho tài khoản khách hàng");
+        }
+        return user.customerId();
     }
 }

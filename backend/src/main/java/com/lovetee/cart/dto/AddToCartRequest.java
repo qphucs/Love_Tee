@@ -9,8 +9,8 @@ import lombok.*;
 @AllArgsConstructor
 @Builder
 public class AddToCartRequest {
+    @NotNull(message = "Vui lòng chọn sản phẩm")
     private Long variantId;
-    private Long bundleId;
 
     @NotNull(message = "Quantity is required")
     @Min(value = 1, message = "Quantity must be at least 1")

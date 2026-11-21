@@ -1,0 +1,950 @@
+// LoveTee - database CouplesClothingDB_Reviewed, structure v8 (one shop, one stock; "Tài khoản của tôi": ID LoveTee, avatar, address book; Ví LoveTee: top-up, withdrawal, wallet payments, bank accounts).
+// Generated from a database built with LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql. Paste into https://dbdiagram.io
+// Times are Vietnam time (Asia/Ho_Chi_Minh). Check constraints are listed in each table note.
+
+Table categories {
+  category_id int [pk, increment]
+  category_name nvarchar(100) [not null]
+  slug varchar(100) [not null, unique]
+  parent_id int
+  is_active bit [not null, default: 1]
+  image_url varchar(500)
+  created_at datetime2 [not null, default: `getdate()`]
+  updated_at datetime2 [not null, default: `getdate()`]
+  category_code varchar(6) [unique]
+}
+
+Table couple_milestone_rewards {
+  reward_id int [pk, increment]
+  couple_id int [not null]
+  milestone_id int [not null]
+  customer_voucher_id int
+  achieved_at datetime2 [not null, default: `getdate()`]
+  claimed_at datetime2
+  status varchar(20) [not null, default: 'achieved']
+  fulfilled_at datetime2
+
+  indexes {
+    (couple_id, milestone_id) [unique, name: 'UQ_couple_milestone_rewards']
+  }
+
+  Note: '''
+  CK_couple_milestone_rewards_status: ([status]="expired" OR [status]="claimed" OR [status]="achieved")
+  '''
+}
+
+Table products {
+  product_id int [pk, increment]
+  category_id int [not null]
+  product_name nvarchar(200) [not null]
+  slug varchar(200) [not null, unique]
+  description nvarchar(max)
+  price_base decimal(15,2) [not null]
+  allow_customization bit [not null, default: 0]
+  allow_pair bit [not null, default: 0]
+  pair_price decimal(15,2) [note: 'NULL = 2 x price_base']
+  is_active bit [not null, default: 1]
+  created_at datetime2 [not null, default: `getdate()`]
+  updated_at datetime2 [not null, default: `getdate()`]
+  deleted_at datetime2
+  product_code varchar(8) [unique]
+  product_name_key nvarchar(200) [unique, note: 'computed: dbo.fn_product_name_key(product_name), persisted']
+
+  Note: '''
+  CK_products_price_base: ([price_base]>=(0))
+  '''
+}
+
+Table invoices {
+  invoice_id int [pk, increment]
+  invoice_code varchar(50) [not null, unique]
+  invoice_channel varchar(20) [not null, default: 'online']
+  seller_staff_id int
+  shift_id int
+  customer_id int
+  couple_id int
+  buyer_name nvarchar(100)
+  buyer_phone varchar(20)
+  receiver_name nvarchar(100)
+  receiver_phone varchar(20)
+  receiver_full_address nvarchar(max)
+  subtotal_amount decimal(15,2) [not null]
+  customization_fee decimal(15,2) [not null, default: 0]
+  discount_amount decimal(15,2) [not null, default: 0]
+  shipping_fee decimal(15,2) [not null, default: 0]
+  grand_total decimal(15,2) [not null]
+  invoice_status varchar(30) [not null, default: 'pending']
+  payment_status varchar(20) [not null, default: 'unpaid']
+  shipping_status varchar(30) [not null, default: 'not_required']
+  carrier_name nvarchar(100)
+  tracking_code varchar(100)
+  confirm_reminded_at datetime2 [note: 'one reminder to the admins after 24 hours waiting for confirmation']
+  note nvarchar(max)
+  created_at datetime2 [not null, default: `getdate()`]
+  updated_at datetime2 [not null, default: `getdate()`]
+
+  indexes {
+    (customer_id, created_at) [name: 'IX_invoices_customer_created']
+    created_at [name: 'IX_invoices_created']
+  }
+
+  Note: '''
+  CK_invoices_amounts: ([subtotal_amount]>=(0) AND [customization_fee]>=(0) AND [discount_amount]>=(0) AND [shipping_fee]>=(0) AND [grand_total]>=(0))
+  CK_invoices_channel: ([invoice_channel]="pos" OR [invoice_channel]="online")
+  CK_invoices_payment_status: ([payment_status]="refunded" OR [payment_status]="paid" OR [payment_status]="partial" OR [payment_status]="unpaid")
+  CK_invoices_shipping_status: ([shipping_status]="returned" OR [shipping_status]="failed" OR [shipping_status]="delivered" OR [shipping_status]="shipping" OR [shipping_status]="pending" OR [shipping_status]="not_required")
+  CK_invoices_status: ([invoice_status]="refunded" OR [invoice_status]="cancelled" OR [invoice_status]="completed" OR [invoice_status]="shipping" OR [invoice_status]="processing" OR [invoice_status]="confirmed" OR [invoice_status]="pending")
+  '''
+}
+
+Table product_images {
+  image_id int [pk, increment]
+  product_id int [not null]
+  image_url varchar(max) [not null]
+  is_thumbnail bit [not null, default: 0]
+  display_order int [not null, default: 0]
+  is_active bit [not null, default: 1]
+  color_id int [note: 'NULL = main image, otherwise the image of this colour']
+
+  indexes {
+    (product_id, color_id) [name: 'IX_product_images_product_color']
+  }
+}
+
+Table product_variants {
+  variant_id int [pk, increment]
+  product_id int [not null]
+  sku varchar(50) [not null, unique]
+  barcode varchar(50) [note: 'no longer used, nothing writes it']
+  gender varchar(10) [not null]
+  size varchar(10) [not null]
+  color nvarchar(50) [not null]
+  price_override decimal(15,2)
+  weight_g int [not null, default: 300]
+  is_active bit [not null, default: 1]
+
+  indexes {
+    barcode [unique, name: 'UX_product_variants_barcode_not_null', note: 'WHERE ([barcode] IS NOT NULL)']
+  }
+
+  Note: '''
+  CK_product_variants_gender: ([gender]="unisex" OR [gender]="female" OR [gender]="male")
+  CK_product_variants_price: ([price_override] IS NULL OR [price_override]>=(0))
+  CK_product_variants_weight: ([weight_g]>(0))
+  '''
+}
+
+Table inventories {
+  inventory_id int [pk, increment]
+  variant_id int [not null, unique]
+  stock_quantity int [not null, default: 0]
+  shelf_location nvarchar(50)
+  updated_at datetime2 [not null, default: `getdate()`]
+
+  Note: '''
+  One stock row per variant (online shop and counter share it).
+  CK_inventories_stock: ([stock_quantity]>=(0))
+  '''
+}
+
+Table invoice_details {
+  invoice_detail_id int [pk, increment]
+  invoice_id int [not null]
+  variant_id int
+  bundle_id int [note: 'no longer used']
+  custom_request_id int
+  pair_group_id varchar(36) [note: 'the two lines of one pair share it']
+  product_name_snapshot nvarchar(200) [not null]
+  sku_snapshot varchar(50)
+  option_snapshot nvarchar(255)
+  quantity int [not null]
+  unit_price decimal(15,2) [not null]
+  line_total decimal(15,2) [not null]
+  custom_request_item_id int
+
+  indexes {
+    custom_request_id [name: 'IX_invoice_details_custom_request', note: 'WHERE ([custom_request_id] IS NOT NULL)']
+  }
+
+  Note: '''
+  CK_invoice_details_price: ([unit_price]>=(0) AND [line_total]>=(0))
+  CK_invoice_details_quantity: ([quantity]>(0))
+  CK_invoice_details_target: ([variant_id] IS NOT NULL AND [bundle_id] IS NULL OR [variant_id] IS NULL AND [bundle_id] IS NOT NULL)
+  '''
+}
+
+Table product_bundles {
+  bundle_id int [pk, increment]
+  bundle_name nvarchar(200) [not null]
+  bundle_price decimal(15,2) [not null]
+  is_active bit [not null, default: 1]
+
+  Note: '''
+  CK_product_bundles_price: ([bundle_price]>=(0))
+  '''
+}
+
+Table bundle_items {
+  bundle_item_id int [pk, increment]
+  bundle_id int [not null]
+  product_id int [not null]
+  required_gender varchar(10) [not null]
+  quantity int [not null, default: 1]
+
+  Note: '''
+  CK_bundle_items_gender: ([required_gender]="unisex" OR [required_gender]="female" OR [required_gender]="male")
+  CK_bundle_items_quantity: ([quantity]>(0))
+  '''
+}
+
+Table invoice_vouchers {
+  invoice_voucher_id int [pk, increment]
+  invoice_id int [not null]
+  voucher_id int [not null]
+  customer_voucher_id int
+  discount_amount decimal(15,2) [not null, default: 0]
+
+  Note: '''
+  CK_invoice_vouchers_discount: ([discount_amount]>=(0))
+  '''
+}
+
+Table cart_items {
+  cart_item_id int [pk, increment]
+  customer_id int [not null]
+  variant_id int
+  bundle_id int [note: 'no longer used']
+  pair_group_id varchar(36) [note: 'the two lines of one pair share it']
+  quantity int [not null, default: 1]
+  updated_at datetime2 [not null, default: `getdate()`]
+
+  Note: '''
+  CK_cart_items_quantity: ([quantity]>(0))
+  CK_cart_items_target: ([variant_id] IS NOT NULL AND [bundle_id] IS NULL OR [variant_id] IS NULL AND [bundle_id] IS NOT NULL)
+  '''
+}
+
+Table payment_transactions {
+  payment_transaction_id int [pk, increment]
+  invoice_id int [not null]
+  payment_method varchar(30) [not null]
+  amount decimal(15,2) [not null]
+  cash_given decimal(15,2)
+  change_amount decimal(15,2)
+  provider_transaction_id varchar(100)
+  transaction_note nvarchar(255)
+  status varchar(20) [not null, default: 'pending']
+  paid_at datetime2
+  created_at datetime2 [not null, default: `getdate()`]
+
+  indexes {
+    invoice_id [name: 'IX_payment_transactions_invoice']
+    provider_transaction_id [unique, name: 'UX_payment_transactions_provider_not_null', note: 'WHERE ([provider_transaction_id] IS NOT NULL)']
+  }
+
+  Note: '''
+  CK_payment_transactions_amount: ([amount]>(0) AND ([cash_given] IS NULL OR [cash_given]>=(0)) AND ([change_amount] IS NULL OR [change_amount]>=(0)))
+  CK_payment_transactions_method: ([payment_method]="wallet" OR [payment_method]="card_pos" OR [payment_method]="momo" OR [payment_method]="vnpay" OR [payment_method]="bank_transfer" OR [payment_method]="cash" OR [payment_method]="cod")
+  CK_payment_transactions_status: ([status]="refunded" OR [status]="failed" OR [status]="success" OR [status]="pending")
+  '''
+}
+
+Table custom_requests {
+  custom_request_id int [pk, increment]
+  customer_id int [not null]
+  couple_id int
+  product_id int [not null]
+  request_code varchar(50) [not null, unique]
+  customer_note nvarchar(1000)
+  staff_note nvarchar(1000)
+  extra_fee decimal(15,2) [not null, default: 0]
+  status varchar(30) [not null, default: 'submitted']
+  created_at datetime2 [not null, default: `getdate()`]
+  updated_at datetime2 [not null, default: `getdate()`]
+  estimated_fee decimal(15,2) [not null, default: 0]
+  revision_count int [not null, default: 0]
+  handled_by_account_id int
+  approved_at datetime2
+  quote_expires_at datetime2
+  invoice_id int
+
+  indexes {
+    (customer_id, status, updated_at) [name: 'IX_custom_requests_customer_status']
+    (status, created_at) [name: 'IX_custom_requests_status_created']
+  }
+
+  Note: '''
+  CK_custom_requests_fees: ([estimated_fee]>=(0) AND [extra_fee]>=(0))
+  CK_custom_requests_revision: ([revision_count]>=(0))
+  CK_custom_requests_status: ([status]="expired" OR [status]="cancelled" OR [status]="completed" OR [status]="printing" OR [status]="rejected" OR [status]="approved" OR [status]="revision_required" OR [status]="reviewing" OR [status]="submitted")
+  '''
+}
+
+Table invoice_histories {
+  history_id int [pk, increment]
+  invoice_id int [not null]
+  status_from varchar(30)
+  status_to varchar(30) [not null]
+  updated_by_account_id int
+  note nvarchar(max)
+  created_at datetime2 [not null, default: `getdate()`]
+}
+
+Table stock_documents {
+  document_id int [pk, increment]
+  document_code varchar(8) [unique]
+  document_type varchar(20) [not null]
+  supplier_name nvarchar(150)
+  note nvarchar(255)
+  declared_quantity int [note: 'total a receipt was opened with']
+  created_by_account_id int [not null]
+  created_at datetime2(0) [not null, default: `sysdatetime()`]
+
+  indexes {
+    created_at [name: 'IX_stock_documents_created']
+  }
+
+  Note: '''
+  CK_stock_documents_type: ([document_type]="dispose" OR [document_type]="adjust" OR [document_type]="export" OR [document_type]="import")
+  '''
+}
+
+Table accounts {
+  account_id int [pk, increment]
+  email varchar(255) [not null, unique]
+  password_hash varchar(255) [not null]
+  role varchar(20) [not null, default: 'customer']
+  status varchar(20) [not null, default: 'active']
+  created_at datetime2 [not null, default: `getdate()`]
+  updated_at datetime2 [not null, default: `getdate()`]
+  deleted_at datetime2
+  password_changed_at datetime2(0) [note: 'tokens issued before it are refused']
+
+  Note: '''
+  CK_accounts_role: ([role]="staff" OR [role]="admin" OR [role]="customer")
+  CK_accounts_status: ([status]="deleted" OR [status]="unverified" OR [status]="blocked" OR [status]="active")
+  '''
+}
+
+Table custom_request_items {
+  item_id int [pk, increment]
+  custom_request_id int [not null]
+  display_order tinyint [not null, default: 1]
+  wearer_label nvarchar(50)
+  variant_id int [not null]
+  custom_type varchar(20) [not null]
+  placement varchar(30) [not null]
+  text_content nvarchar(100)
+  font_style varchar(50)
+  text_color varchar(7)
+  image_url varchar(500)
+  preview_url varchar(500)
+  estimated_item_fee decimal(15,2) [not null, default: 0]
+
+  indexes {
+    (custom_request_id, display_order) [unique, name: 'UQ_custom_request_items_order']
+  }
+
+  Note: '''
+  CK_custom_request_items_content: ([text_content] IS NOT NULL OR [image_url] IS NOT NULL)
+  CK_custom_request_items_embroidery: ([custom_type]<>"embroidery" OR [image_url] IS NULL)
+  CK_custom_request_items_fee: ([estimated_item_fee]>=(0))
+  CK_custom_request_items_order: ([display_order]>=(1) AND [display_order]<=(2))
+  CK_custom_request_items_placement: ([placement]="back_center" OR [placement]="chest_left" OR [placement]="front_center")
+  CK_custom_request_items_type: ([custom_type]="embroidery" OR [custom_type]="print")
+  '''
+}
+
+Table stock_movements {
+  movement_id int [pk, increment]
+  variant_id int [not null]
+  change_qty int [not null]
+  qty_after int [not null]
+  type varchar(20) [not null]
+  reason nvarchar(255)
+  invoice_id int
+  created_by_account_id int [not null]
+  created_at datetime2(0) [not null, default: `sysdatetime()`]
+  document_id int
+
+  indexes {
+    document_id [name: 'IX_stock_movements_document', note: 'WHERE ([document_id] IS NOT NULL)']
+    invoice_id [name: 'IX_stock_movements_invoice', note: 'WHERE ([invoice_id] IS NOT NULL)']
+    (variant_id, created_at) [name: 'IX_stock_movements_variant']
+  }
+
+  Note: '''
+  CK_stock_movements_qty: ([change_qty]<>(0) AND [qty_after]>=(0))
+  CK_stock_movements_type: ([type]="pos_return" OR [type]="cancel_restore" OR [type]="online_sale" OR [type]="pos_sale" OR [type]="discontinue" OR [type]="dispose" OR [type]="adjust" OR [type]="export" OR [type]="import")
+  '''
+}
+
+Table customer_profiles {
+  customer_id int [pk, increment]
+  account_id int
+  customer_code varchar(50) [not null, unique]
+  full_name nvarchar(100) [not null]
+  phone varchar(20)
+  email varchar(255)
+  gender varchar(10)
+  dob date
+  total_points int [not null, default: 0]
+  status varchar(20) [not null, default: 'active']
+  created_at datetime2 [not null, default: `getdate()`]
+  updated_at datetime2 [not null, default: `getdate()`]
+  deleted_at datetime2
+  avatar_url varchar(500)
+  love_id varchar(12) [note: 'ID LoveTee LT-XXXXXX, random']
+  wallet_balance decimal(15,2) [not null, default: 0, note: 'Ví LoveTee; = SUM(wallet_transactions.amount)']
+
+  indexes {
+    account_id [unique, name: 'UX_customer_profiles_account_not_null', note: 'WHERE ([account_id] IS NOT NULL)']
+    email [unique, name: 'UX_customer_profiles_email_not_null', note: 'WHERE ([email] IS NOT NULL)']
+    phone [unique, name: 'UX_customer_profiles_phone_not_null', note: 'WHERE ([phone] IS NOT NULL)']
+    love_id [unique, name: 'UX_customer_profiles_love_id', note: 'WHERE ([love_id] IS NOT NULL)']
+  }
+
+  Note: '''
+  CK_customer_profiles_wallet_balance: ([wallet_balance]>=(0))
+  CK_customer_profiles_love_id: ([love_id] IS NULL OR [love_id] like 'LT-' + 6 of [2-9A-HJKMNP-Z])
+  CK_customer_profiles_gender: ([gender] IS NULL OR ([gender]="other" OR [gender]="female" OR [gender]="male"))
+  CK_customer_profiles_points: ([total_points]>=(0))
+  CK_customer_profiles_status: ([status]="deleted" OR [status]="blocked" OR [status]="active")
+  '''
+}
+
+Table couple_point_logs {
+  log_id int [pk, increment]
+  couple_id int [not null]
+  invoice_id int
+  points_change int [not null]
+  reason nvarchar(255)
+  created_at datetime2 [not null, default: `getdate()`]
+}
+
+Table custom_request_histories {
+  history_id int [pk, increment]
+  custom_request_id int [not null]
+  status_from varchar(30)
+  status_to varchar(30) [not null]
+  changed_by_account_id int
+  note nvarchar(1000)
+  created_at datetime2 [not null, default: `getdate()`]
+
+  indexes {
+    (custom_request_id, created_at) [name: 'IX_custom_request_histories_request']
+  }
+}
+
+Table notifications {
+  notification_id int [pk, increment]
+  account_id int [not null]
+  type varchar(40) [not null]
+  title nvarchar(200) [not null]
+  content nvarchar(500)
+  ref_type varchar(30)
+  ref_id int
+  is_read bit [not null, default: 0]
+  read_at datetime2
+  created_at datetime2 [not null, default: `getdate()`]
+
+  indexes {
+    (account_id, is_read, created_at) [name: 'IX_notifications_account_read']
+  }
+
+  Note: '''
+  CK_notifications_ref_type: ([ref_type] IS NULL OR ([ref_type]="wallet_withdrawal" OR [ref_type]="wallet_topup" OR [ref_type]="customer_voucher" OR [ref_type]="invoice" OR [ref_type]="custom_request"))
+  CK_notifications_type: ([type]="wallet" OR [type]="system" OR [type]="milestone_reward" OR [type]="invoice_status" OR [type]="custom_cancelled" OR [type]="custom_expired" OR [type]="custom_completed" OR [type]="custom_printing" OR [type]="custom_rejected" OR [type]="custom_revision_required" OR [t
+  '''
+}
+
+Table custom_fee_rules {
+  rule_id int [pk, increment]
+  rule_key varchar(50) [not null, unique]
+  rule_name nvarchar(100) [not null]
+  fee_amount decimal(15,2) [not null]
+  is_active bit [not null, default: 1]
+  updated_at datetime2 [not null, default: `getdate()`]
+
+  Note: '''
+  CK_custom_fee_rules_fee: ([fee_amount]>=(0))
+  CK_custom_fee_rules_key: ([rule_key]="surcharge_back_center" OR [rule_key]="embroidery_text" OR [rule_key]="print_text_image" OR [rule_key]="print_image" OR [rule_key]="print_text")
+  '''
+}
+
+Table customer_addresses {
+  address_id int [pk, increment]
+  customer_id int [not null]
+  recipient_name nvarchar(100) [not null]
+  phone varchar(20) [not null]
+  province_id int
+  district_id int
+  ward_code varchar(20)
+  street_address nvarchar(max) [not null]
+  is_default bit [not null, default: 0]
+  created_at datetime2 [not null, default: `getdate()`]
+  province_code varchar(10)
+  province_name nvarchar(100)
+  ward_name nvarchar(100)
+  label varchar(10) [not null, default: 'home']
+  label_name nvarchar(30)
+  is_active bit [not null, default: 1]
+  updated_at datetime2 [not null, default: `getdate()`]
+
+  indexes {
+    customer_id [unique, name: 'UX_customer_addresses_default', note: 'WHERE ([is_default]=(1) AND [is_active]=(1))']
+    (customer_id, is_active) [name: 'IX_customer_addresses_customer']
+  }
+
+  Note: '''
+  Two-level units since 01/07/2025 (GSO codes + name snapshots); province_id / district_id / ward_code of rows
+  written before v7 are kept (shown "Cần cập nhật").
+  CK_customer_addresses_label: ([label]='other' OR [label]='office' OR [label]='home')
+  '''
+}
+
+Table love_id_changes {
+  change_id int [pk, increment]
+  customer_id int [not null]
+  old_love_id varchar(12)
+  new_love_id varchar(12) [not null]
+  changed_at datetime2(0) [not null, default: `sysdatetime()`]
+
+  indexes {
+    (customer_id, changed_at) [name: 'IX_love_id_changes_customer']
+  }
+
+  Note: 'Every change of an ID LoveTee (at most 3 a day, checked by the backend).'
+}
+
+Table wallet_transactions {
+  wallet_transaction_id int [pk, increment]
+  customer_id int [not null]
+  type varchar(30) [not null]
+  amount decimal(15,2) [not null, note: 'signed: + into the wallet, - out of it']
+  balance_after decimal(15,2) [not null]
+  reference_type varchar(20)
+  reference_id int
+  note nvarchar(255)
+  created_by_account_id int
+  created_at datetime2(0) [not null, default: `sysdatetime()`]
+
+  indexes {
+    (customer_id, created_at) [name: 'IX_wallet_transactions_customer']
+    (reference_type, reference_id) [name: 'IX_wallet_transactions_reference']
+  }
+
+  Note: '''
+  The wallet ledger, written only by WalletService together with customer_profiles.wallet_balance.
+  CK_wallet_transactions_type: ([type]="topup" OR [type]="withdraw" OR [type]="withdraw_reversal" OR [type]="payment_out" OR [type]="payment_reversal" OR [type]="refund_in" OR [type]="admin_adjust")
+  CK_wallet_transactions_reference: ([reference_type] IS NULL OR [reference_type]="invoice" OR [reference_type]="topup" OR [reference_type]="withdrawal" OR [reference_type]="adjust")
+  CK_wallet_transactions_amount: ([amount]<>(0) AND [balance_after]>=(0))
+  '''
+}
+
+Table customer_bank_accounts {
+  bank_account_id int [pk, increment]
+  customer_id int [not null]
+  bank_code varchar(20) [not null]
+  bank_name nvarchar(100) [not null]
+  account_number varchar(19) [not null]
+  account_holder varchar(100) [not null, note: 'IN HOA KHÔNG DẤU, = the profile name']
+  is_default bit [not null, default: 0]
+  status varchar(30) [not null, default: 'pending_verification']
+  is_active bit [not null, default: 1]
+  verified_at datetime2(0)
+  created_at datetime2(0) [not null, default: `sysdatetime()`]
+  updated_at datetime2(0) [not null, default: `sysdatetime()`]
+
+  indexes {
+    (customer_id, bank_code, account_number) [unique, name: 'UX_customer_bank_accounts_number', note: 'WHERE ([is_active]=(1))']
+    customer_id [unique, name: 'UX_customer_bank_accounts_default', note: 'WHERE ([is_default]=(1) AND [is_active]=(1))']
+  }
+
+  Note: '''
+  At most 5 active per customer (backend). Only verified accounts receive withdrawals. Soft delete (is_active).
+  CK_customer_bank_accounts_status: ([status]="pending_verification" OR [status]="verified" OR [status]="rejected")
+  CK_customer_bank_accounts_number: (len([account_number]) between 6 and 19 AND [account_number] not like '%[^0-9]%')
+  '''
+}
+
+Table wallet_topups {
+  topup_id int [pk, increment]
+  topup_code varchar(11) [note: "computed PERSISTED: 'LTNAP' + 6 digits of topup_id"]
+  customer_id int [not null]
+  amount decimal(15,2) [not null]
+  status varchar(20) [not null, default: 'pending']
+  provider varchar(20) [not null, note: 'demo | sepay']
+  provider_transaction_id varchar(100)
+  received_amount decimal(15,2)
+  late_payment bit [not null, default: 0]
+  admin_note nvarchar(255)
+  processed_by_account_id int
+  expires_at datetime2(0) [not null]
+  completed_at datetime2(0)
+  created_at datetime2(0) [not null, default: `sysdatetime()`]
+
+  indexes {
+    topup_code [unique, name: 'UX_wallet_topups_code']
+    (provider, provider_transaction_id) [unique, name: 'UX_wallet_topups_provider_transaction', note: 'WHERE ([provider_transaction_id] IS NOT NULL)']
+    (customer_id, created_at) [name: 'IX_wallet_topups_customer']
+    (status, expires_at) [name: 'IX_wallet_topups_status']
+  }
+
+  Note: '''
+  Transfer order of 30 minutes; matched by the code in the transfer text, credited once.
+  CK_wallet_topups_status: ([status]="pending" OR [status]="completed" OR [status]="expired" OR [status]="cancelled" OR [status]="mismatch")
+  CK_wallet_topups_amount: ([amount]>(0) AND ([received_amount] IS NULL OR [received_amount]>(0)))
+  '''
+}
+
+Table wallet_withdrawals {
+  withdrawal_id int [pk, increment]
+  withdrawal_code varchar(11) [note: "computed PERSISTED: 'LTRUT' + 6 digits of withdrawal_id"]
+  customer_id int [not null]
+  bank_account_id int [not null]
+  bank_code varchar(20) [not null, note: 'snapshot']
+  bank_name nvarchar(100) [not null]
+  account_number varchar(19) [not null]
+  account_holder varchar(100) [not null]
+  amount decimal(15,2) [not null]
+  fee decimal(15,2) [not null, default: 0]
+  status varchar(20) [not null, default: 'pending']
+  reject_reason nvarchar(255)
+  transfer_reference varchar(100)
+  processed_by_account_id int
+  processed_at datetime2(0)
+  created_at datetime2(0) [not null, default: `sysdatetime()`]
+  updated_at datetime2(0) [not null, default: `sysdatetime()`]
+
+  indexes {
+    withdrawal_code [unique, name: 'UX_wallet_withdrawals_code']
+    (customer_id, created_at) [name: 'IX_wallet_withdrawals_customer']
+    (status, created_at) [name: 'IX_wallet_withdrawals_status']
+  }
+
+  Note: '''
+  The wallet is debited when the request is made; rejected / cancelled requests are reversed.
+  CK_wallet_withdrawals_status: ([status]="pending" OR [status]="approved" OR [status]="completed" OR [status]="rejected" OR [status]="cancelled")
+  CK_wallet_withdrawals_amount: ([amount]>(0) AND [fee]>=(0))
+  '''
+}
+
+Table payment_webhook_events {
+  event_id int [pk, increment]
+  provider varchar(20) [not null]
+  provider_transaction_id varchar(100) [not null]
+  amount decimal(15,2) [not null]
+  content nvarchar(500)
+  receiving_account varchar(30)
+  transaction_time datetime2(0)
+  result varchar(20) [not null]
+  topup_id int
+  received_at datetime2(0) [not null, default: `sysdatetime()`]
+
+  indexes {
+    (provider, provider_transaction_id) [unique, name: 'UX_payment_webhook_events_transaction']
+  }
+
+  Note: '''
+  Every transfer reported by the payment provider, recorded once (a webhook sent twice credits nothing).
+  CK_payment_webhook_events_result: ([result]="matched" OR [result]="mismatch" OR [result]="late" OR [result]="unmatched")
+  '''
+}
+
+Table invoice_returns {
+  return_id int [pk, increment]
+  invoice_id int [not null]
+  customer_id int [not null]
+  reason nvarchar(100)
+  status varchar(30) [not null, default: 'requested']
+  refund_amount decimal(15,2) [not null, default: 0]
+  note nvarchar(max)
+  created_at datetime2 [not null, default: `getdate()`]
+
+  Note: '''
+  CK_invoice_returns_refund: ([refund_amount]>=(0))
+  CK_invoice_returns_status: ([status]="completed" OR [status]="rejected" OR [status]="approved" OR [status]="requested")
+  '''
+}
+
+Table store_settings {
+  store_settings_id int [pk, default: 1]
+  store_name nvarchar(100) [not null]
+  phone varchar(20)
+  email varchar(255)
+  address nvarchar(500)
+  receipt_footer nvarchar(255)
+  updated_at datetime2 [not null, default: `getdate()`]
+  updated_by_account_id int
+  bank_code varchar(20) [note: 'Tài khoản nhận tiền nạp ví (liên kết SePay)']
+  bank_name nvarchar(100)
+  bank_account_number varchar(19)
+  bank_account_holder varchar(100)
+
+  Note: '''
+  The one shop: exactly one row.
+  CK_store_settings_single: ([store_settings_id]=(1))
+  '''
+}
+
+Table couple_wishlists {
+  wishlist_id int [pk, increment]
+  couple_id int [not null]
+  product_id int [not null]
+  added_by_customer_id int [not null]
+  note nvarchar(255)
+  created_at datetime2 [not null, default: `getdate()`]
+
+  indexes {
+    (couple_id, product_id) [unique, name: 'UQ_couple_wishlists']
+  }
+}
+
+Table staff_profiles {
+  staff_id int [pk, increment]
+  account_id int [not null, unique]
+  staff_code varchar(50) [not null, unique]
+  full_name nvarchar(100) [not null]
+  phone varchar(20)
+  position_name nvarchar(100)
+  is_active bit [not null, default: 1]
+  created_at datetime2 [not null, default: `getdate()`]
+
+  indexes {
+    phone [unique, name: 'UX_staff_profiles_phone_not_null', note: 'WHERE ([phone] IS NOT NULL)']
+  }
+}
+
+Table invoice_return_items {
+  return_item_id int [pk, increment]
+  return_id int [not null]
+  invoice_detail_id int [not null]
+  quantity int [not null]
+  new_variant_id int
+
+  Note: '''
+  CK_invoice_return_items_quantity: ([quantity]>(0))
+  '''
+}
+
+Table vouchers {
+  voucher_id int [pk, increment]
+  code varchar(50) [not null, unique]
+  title nvarchar(200) [not null]
+  discount_type varchar(20) [not null]
+  discount_value decimal(15,2) [not null]
+  min_invoice_value decimal(15,2) [not null, default: 0]
+  max_discount_amount decimal(15,2)
+  usage_limit int [not null, default: 0]
+  used_count int [not null, default: 0]
+  is_couple_only bit [not null, default: 0]
+  start_date datetime2 [not null]
+  end_date datetime2 [not null]
+  is_active bit [not null, default: 1]
+  is_public bit [not null, default: 0]
+
+  Note: '''
+  CK_vouchers_date: ([end_date]>[start_date])
+  CK_vouchers_discount_type: ([discount_type]="free_shipping" OR [discount_type]="gift" OR [discount_type]="fixed" OR [discount_type]="percent")
+  CK_vouchers_discount_value: ([discount_value]>=(0))
+  CK_vouchers_min_invoice: ([min_invoice_value]>=(0))
+  CK_vouchers_usage: ([usage_limit]>=(0) AND [used_count]>=(0))
+  '''
+}
+
+Table reviews {
+  review_id int [pk, increment]
+  product_id int [not null]
+  customer_id int [not null]
+  invoice_id int [not null]
+  rating int [not null]
+  comment nvarchar(max)
+  is_approved bit [not null, default: 1]
+  created_at datetime2 [not null, default: `getdate()`]
+
+  indexes {
+    (customer_id, invoice_id, product_id) [unique, name: 'UQ_reviews_customer_invoice_product']
+  }
+
+  Note: '''
+  CK_reviews_rating: ([rating]>=(1) AND [rating]<=(5))
+  '''
+}
+
+Table pos_shifts {
+  shift_id int [pk, increment]
+  staff_id int [not null]
+  opened_at datetime2 [not null, default: `getdate()`]
+  closed_at datetime2
+  initial_cash decimal(15,2) [not null, default: 0]
+  expected_cash decimal(15,2)
+  actual_cash decimal(15,2)
+  note nvarchar(max)
+
+  indexes {
+    staff_id [unique, name: 'UX_pos_shifts_staff_open', note: 'WHERE ([closed_at] IS NULL)']
+  }
+
+  Note: '''
+  CK_pos_shifts_cash: ([initial_cash]>=(0) AND ([expected_cash] IS NULL OR [expected_cash]>=(0)) AND ([actual_cash] IS NULL OR [actual_cash]>=(0)))
+  '''
+}
+
+Table milestones {
+  milestone_id int [pk, increment]
+  milestone_name nvarchar(100) [not null]
+  required_days int [not null]
+  reward_type varchar(20) [not null, default: 'voucher']
+  voucher_id int
+  description nvarchar(255)
+  is_active bit [not null, default: 1]
+  reward_points int
+  created_at datetime2 [not null, default: `sysdatetime()`]
+  updated_at datetime2 [not null, default: `sysdatetime()`]
+  milestone_code varchar(5) [unique]
+
+  indexes {
+    required_days [unique, name: 'UX_milestones_required_days_active', note: 'WHERE ([is_active]=(1))']
+  }
+
+  Note: '''
+  CK_milestones_days: ([required_days]>(0))
+  CK_milestones_reward_config: (([reward_type]<>"voucher" OR [voucher_id] IS NOT NULL) AND ([reward_type]<>"points" OR [reward_points] IS NOT NULL))
+  CK_milestones_reward_points: ([reward_points] IS NULL OR [reward_points]>(0))
+  CK_milestones_reward_type: ([reward_type]="points" OR [reward_type]="gift" OR [reward_type]="voucher")
+  '''
+}
+
+Table couples {
+  couple_id int [pk, increment]
+  owner_customer_id int [not null]
+  partner_customer_id int
+  couple_name nvarchar(100)
+  anniversary_date date [not null]
+  shared_points int [not null, default: 0]
+  status varchar(20) [not null, default: 'active']
+  created_at datetime2 [not null, default: `getdate()`]
+  updated_at datetime2 [not null, default: `getdate()`]
+  invited_phone varchar(20)
+  invited_customer_id int
+  invite_expires_at datetime2(0)
+  paired_at datetime2(0)
+  ended_at datetime2(0)
+
+  indexes {
+    (invited_customer_id, status) [name: 'IX_couples_invited_status']
+    (owner_customer_id, status) [name: 'IX_couples_owner_status']
+    (partner_customer_id, status) [name: 'IX_couples_partner_status']
+  }
+
+  Note: '''
+  CK_couples_active_paired: ([status]<>"active" OR [paired_at] IS NOT NULL)
+  CK_couples_invited_not_owner: ([invited_customer_id] IS NULL OR [invited_customer_id]<>[owner_customer_id])
+  CK_couples_points: ([shared_points]>=(0))
+  CK_couples_status: ([status]="archived" OR [status]="expired" OR [status]="cancelled" OR [status]="declined" OR [status]="active" OR [status]="pending")
+  CK_couples_two_people: ([partner_customer_id] IS NULL OR [partner_customer_id]<>[owner_customer_id])
+  '''
+}
+
+Table customer_vouchers {
+  customer_voucher_id int [pk, increment]
+  customer_id int [not null]
+  couple_id int
+  voucher_id int [not null]
+  milestone_id int
+  assigned_at datetime2 [not null, default: `getdate()`]
+  expires_at datetime2
+  used_at datetime2
+  status varchar(20) [not null, default: 'available']
+
+  indexes {
+    (couple_id, status) [name: 'IX_customer_vouchers_couple_status']
+    (customer_id, status) [name: 'IX_customer_vouchers_customer_status']
+  }
+
+  Note: '''
+  CK_customer_vouchers_expiry: ([expires_at] IS NULL OR [expires_at]>[assigned_at])
+  CK_customer_vouchers_status: ([status]="cancelled" OR [status]="expired" OR [status]="used" OR [status]="available")
+  '''
+}
+
+Ref FK_bundle_items_bundles: bundle_items.bundle_id > product_bundles.bundle_id [delete: cascade]
+Ref FK_bundle_items_products: bundle_items.product_id > products.product_id
+Ref FK_love_id_changes_customers: love_id_changes.customer_id > customer_profiles.customer_id
+Ref FK_wallet_transactions_customers: wallet_transactions.customer_id > customer_profiles.customer_id
+Ref FK_wallet_transactions_accounts: wallet_transactions.created_by_account_id > accounts.account_id
+Ref FK_customer_bank_accounts_customers: customer_bank_accounts.customer_id > customer_profiles.customer_id
+Ref FK_wallet_topups_customers: wallet_topups.customer_id > customer_profiles.customer_id
+Ref FK_wallet_topups_accounts: wallet_topups.processed_by_account_id > accounts.account_id
+Ref FK_wallet_withdrawals_customers: wallet_withdrawals.customer_id > customer_profiles.customer_id
+Ref FK_wallet_withdrawals_bank_accounts: wallet_withdrawals.bank_account_id > customer_bank_accounts.bank_account_id
+Ref FK_wallet_withdrawals_accounts: wallet_withdrawals.processed_by_account_id > accounts.account_id
+Ref FK_payment_webhook_events_topups: payment_webhook_events.topup_id > wallet_topups.topup_id
+Ref FK_cart_items_bundles: cart_items.bundle_id > product_bundles.bundle_id
+Ref FK_cart_items_customers: cart_items.customer_id > customer_profiles.customer_id [delete: cascade]
+Ref FK_cart_items_variants: cart_items.variant_id > product_variants.variant_id
+Ref FK_categories_parent: categories.parent_id > categories.category_id
+Ref FK_couple_milestone_rewards_couples: couple_milestone_rewards.couple_id > couples.couple_id
+Ref FK_couple_milestone_rewards_customer_vouchers: couple_milestone_rewards.customer_voucher_id > customer_vouchers.customer_voucher_id
+Ref FK_couple_milestone_rewards_milestones: couple_milestone_rewards.milestone_id > milestones.milestone_id
+Ref FK_couple_point_logs_couples: couple_point_logs.couple_id > couples.couple_id
+Ref FK_couple_point_logs_invoices: couple_point_logs.invoice_id > invoices.invoice_id
+Ref FK_couple_wishlists_added_by: couple_wishlists.added_by_customer_id > customer_profiles.customer_id
+Ref FK_couple_wishlists_couples: couple_wishlists.couple_id > couples.couple_id
+Ref FK_couple_wishlists_products: couple_wishlists.product_id > products.product_id
+Ref FK_couples_invited_customer: couples.invited_customer_id > customer_profiles.customer_id
+Ref FK_couples_owner_customer: couples.owner_customer_id > customer_profiles.customer_id
+Ref FK_couples_partner_customer: couples.partner_customer_id > customer_profiles.customer_id
+Ref FK_custom_request_histories_accounts: custom_request_histories.changed_by_account_id > accounts.account_id
+Ref FK_custom_request_histories_requests: custom_request_histories.custom_request_id > custom_requests.custom_request_id [delete: cascade]
+Ref FK_custom_request_items_requests: custom_request_items.custom_request_id > custom_requests.custom_request_id [delete: cascade]
+Ref FK_custom_request_items_variants: custom_request_items.variant_id > product_variants.variant_id
+Ref FK_custom_requests_couples: custom_requests.couple_id > couples.couple_id
+Ref FK_custom_requests_customers: custom_requests.customer_id > customer_profiles.customer_id
+Ref FK_custom_requests_handled_by: custom_requests.handled_by_account_id > accounts.account_id
+Ref FK_custom_requests_invoices: custom_requests.invoice_id > invoices.invoice_id
+Ref FK_custom_requests_products: custom_requests.product_id > products.product_id
+Ref FK_customer_addresses_customers: customer_addresses.customer_id > customer_profiles.customer_id [delete: cascade]
+Ref FK_customer_profiles_accounts: customer_profiles.account_id > accounts.account_id
+Ref FK_customer_vouchers_couples: customer_vouchers.couple_id > couples.couple_id
+Ref FK_customer_vouchers_customers: customer_vouchers.customer_id > customer_profiles.customer_id
+Ref FK_customer_vouchers_milestones: customer_vouchers.milestone_id > milestones.milestone_id
+Ref FK_customer_vouchers_vouchers: customer_vouchers.voucher_id > vouchers.voucher_id
+Ref FK_invoice_details_bundles: invoice_details.bundle_id > product_bundles.bundle_id
+Ref FK_invoice_details_custom_request_items: invoice_details.custom_request_item_id > custom_request_items.item_id
+Ref FK_invoice_details_custom_requests: invoice_details.custom_request_id > custom_requests.custom_request_id
+Ref FK_invoice_details_invoices: invoice_details.invoice_id > invoices.invoice_id [delete: cascade]
+Ref FK_invoice_details_variants: invoice_details.variant_id > product_variants.variant_id
+Ref FK_invoice_histories_accounts: invoice_histories.updated_by_account_id > accounts.account_id
+Ref FK_invoice_histories_invoices: invoice_histories.invoice_id > invoices.invoice_id [delete: cascade]
+Ref FK_invoice_return_items_invoice_details: invoice_return_items.invoice_detail_id > invoice_details.invoice_detail_id
+Ref FK_invoice_return_items_returns: invoice_return_items.return_id > invoice_returns.return_id
+Ref FK_invoice_return_items_variants: invoice_return_items.new_variant_id > product_variants.variant_id
+Ref FK_invoice_returns_customers: invoice_returns.customer_id > customer_profiles.customer_id
+Ref FK_invoice_returns_invoices: invoice_returns.invoice_id > invoices.invoice_id
+Ref FK_invoice_vouchers_customer_vouchers: invoice_vouchers.customer_voucher_id > customer_vouchers.customer_voucher_id
+Ref FK_invoice_vouchers_invoices: invoice_vouchers.invoice_id > invoices.invoice_id [delete: cascade]
+Ref FK_invoice_vouchers_vouchers: invoice_vouchers.voucher_id > vouchers.voucher_id
+Ref FK_invoices_couples: invoices.couple_id > couples.couple_id
+Ref FK_invoices_customers: invoices.customer_id > customer_profiles.customer_id
+Ref FK_invoices_shifts: invoices.shift_id > pos_shifts.shift_id
+Ref FK_invoices_staff: invoices.seller_staff_id > staff_profiles.staff_id
+Ref FK_milestones_vouchers: milestones.voucher_id > vouchers.voucher_id
+Ref FK_notifications_accounts: notifications.account_id > accounts.account_id
+Ref FK_payment_transactions_invoices: payment_transactions.invoice_id > invoices.invoice_id [delete: cascade]
+Ref FK_pos_shifts_staff: pos_shifts.staff_id > staff_profiles.staff_id
+Ref FK_product_images_products: product_images.product_id > products.product_id [delete: cascade]
+Ref FK_product_variants_products: product_variants.product_id > products.product_id
+Ref FK_products_categories: products.category_id > categories.category_id
+Ref FK_reviews_customers: reviews.customer_id > customer_profiles.customer_id
+Ref FK_reviews_invoices: reviews.invoice_id > invoices.invoice_id
+Ref FK_reviews_products: reviews.product_id > products.product_id
+Ref FK_staff_profiles_accounts: staff_profiles.account_id > accounts.account_id
+Ref FK_stock_documents_accounts: stock_documents.created_by_account_id > accounts.account_id
+Ref FK_stock_movements_accounts: stock_movements.created_by_account_id > accounts.account_id
+Ref FK_stock_movements_documents: stock_movements.document_id > stock_documents.document_id
+Ref FK_stock_movements_invoices: stock_movements.invoice_id > invoices.invoice_id
+Ref FK_stock_movements_variants: stock_movements.variant_id > product_variants.variant_id
+Ref FK_inventories_variants: inventories.variant_id > product_variants.variant_id
+Ref FK_store_settings_accounts: store_settings.updated_by_account_id > accounts.account_id

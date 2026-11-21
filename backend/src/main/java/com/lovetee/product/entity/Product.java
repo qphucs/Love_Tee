@@ -1,5 +1,6 @@
 package com.lovetee.product.entity;
 
+import com.lovetee.category.Category;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -22,8 +23,17 @@ public class Product {
     @Column(name = "product_id")
     private Long productId;
 
+    /** SP000001: PERSISTED computed column (migration 005), read back after the insert, never written. */
+    @org.hibernate.annotations.Generated
+    @Column(name = "product_code", insertable = false, updatable = false)
+    private String productCode;
+
     @Column(name = "category_id", nullable = false)
     private Long categoryId;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "category_id", insertable = false, updatable = false)
+    private Category category;
 
     @Column(name = "product_name", nullable = false, length = 200)
     private String productName;

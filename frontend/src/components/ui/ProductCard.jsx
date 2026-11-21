@@ -1,67 +1,93 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, Star } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { assetUrl } from '../../services/apiClient';
+import { Heart, ImageOff } from 'lucide-react';
+import formatCurrency from '../../utils/formatCurrency';
+import colorSwatch from '../../utils/colorSwatch';
+import useColorCatalog from '../../hooks/useColorCatalog';
 
+const NEW_DAYS = 30;
+const WISHLIST_KEY = 'lovetee:wishlist';
+
+const readWishlist = () => {
+  try { return JSON.parse(localStorage.getItem(WISHLIST_KEY)) || []; } catch { return []; }
+};
+
+/** Heart of the card: remembered in this browser only (there is no wishlist on the server). */
+const useWished = (productId) => {
+  const [wished, setWished] = useState(() => readWishlist().includes(productId));
+  const toggle = () => {
+    const list = readWishlist().filter((id) => id !== productId);
+    if (!wished) list.push(productId);
+    try { localStorage.setItem(WISHLIST_KEY, JSON.stringify(list)); } catch { /* private mode */ }
+    setWished(!wished);
+  };
+  return [wished, toggle];
+};
+
+/** Badge of the picture: sold out, new (created in the last 30 days) or customizable. */
+const badgeOf = (product, outOfStock) => {
+  if (outOfStock) return { text: 'Hết hàng', className: 'bg-ink' };
+  const created = product.createdAt ? new Date(product.createdAt).getTime() : NaN;
+  if (Number.isFinite(created) && Date.now() - created < NEW_DAYS * 86400000) return { text: 'Mới', className: 'bg-btn' };
+  if (product.allowCustomization) return { text: 'Custom được', className: 'bg-warm-500' };
+  return null;
+};
+
+/**
+ * Card for one item of GET /products (ProductSummaryResponse), as in the shop design: picture with badge and heart,
+ * name, price and colour dots. Safe with missing fields.
+ */
 const ProductCard = ({ product }) => {
-  return (
-    <motion.div 
-      whileHover={{ y: -5 }}
-      className="card group cursor-pointer"
-    >
-      <div className="relative aspect-[4/5] overflow-hidden bg-gray-100">
-        <Link to={`/products/${product.id}`}>
-          <img 
-            src={product.image} 
-            alt={product.name} 
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-          />
-        </Link>
-        
-        {/* Badge */}
-        {product.badge && (
-          <div className="absolute top-3 left-3 bg-white/90 backdrop-blur text-primary-600 text-xs font-bold px-3 py-1.5 rounded-full shadow-sm">
-            {product.badge}
-          </div>
-        )}
+  useColorCatalog(); // swatches use the colour codes of "Size & màu sắc"
+  const [wished, toggleWished] = useWished(product?.productId);
+  if (!product) return null;
+  const colors = product.colors || [];
+  const outOfStock = Number(product.totalStock) <= 0;
+  const hasPriceRange = product.minPrice != null && product.maxPrice != null
+    && Number(product.minPrice) !== Number(product.maxPrice);
+  const detailPath = `/products/${product.productId}`;
+  const badge = badgeOf(product, outOfStock);
 
-        {/* Favorite Button */}
-        <button className="absolute top-3 right-3 w-8 h-8 bg-white/90 backdrop-blur rounded-full flex items-center justify-center text-gray-400 hover:text-primary-500 transition-colors shadow-sm z-10">
-          <Heart className="w-4 h-4" />
+  return (
+    <article className="round-ui group relative flex h-full flex-col overflow-hidden rounded-[14px] bg-white shadow-card">
+      <div className="relative">
+        <Link to={detailPath} className="block aspect-[4/3.7] bg-warm-100" tabIndex={-1} aria-hidden="true">
+          {product.thumbnailUrl ? (
+            <img src={assetUrl(product.thumbnailUrl)} alt="" loading="lazy" className="h-full w-full object-cover" />
+          ) : (
+            <span className="flex h-full w-full items-center justify-center text-warm-300">
+              <ImageOff className="h-10 w-10" />
+            </span>
+          )}
+        </Link>
+        {badge && (
+          <span className={`absolute left-3 top-3 rounded-full px-2.5 py-0.5 text-xs font-semibold text-white ${badge.className}`}>{badge.text}</span>
+        )}
+        <button type="button" onClick={toggleWished} aria-pressed={wished} aria-label={wished ? 'Bỏ yêu thích' : 'Yêu thích'}
+          className="absolute right-3 top-3 inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-ink transition-colors hover:text-btn">
+          <Heart className={`h-4 w-4 ${wished ? 'fill-btn text-btn' : ''}`} aria-hidden="true" />
         </button>
       </div>
 
-      <div className="p-4">
-        <Link to={`/products/${product.id}`}>
-          <h3 className="font-medium text-gray-900 mb-1 group-hover:text-primary-600 transition-colors line-clamp-1">
-            {product.name}
-          </h3>
-        </Link>
-        
-        <div className="flex items-center gap-1 mb-2">
-          <Star className="w-3.5 h-3.5 text-yellow-400 fill-yellow-400" />
-          <span className="text-xs text-gray-600 font-medium">{product.rating}</span>
-          <span className="text-xs text-gray-400">({product.reviews})</span>
-        </div>
-
-        <div className="flex items-center gap-2 mb-3">
-          <span className="font-bold text-primary-600">{product.price.toLocaleString('vi-VN')}đ</span>
-          {product.originalPrice > product.price && (
-            <span className="text-sm text-gray-400 line-through">{product.originalPrice.toLocaleString('vi-VN')}đ</span>
-          )}
-        </div>
-
-        <div className="flex items-center gap-1">
-          {product.colors.map((color, index) => (
-            <div 
-              key={index} 
-              className="w-4 h-4 rounded-full border border-gray-200"
-              style={{ backgroundColor: color }}
-            />
-          ))}
-          <span className="text-xs text-gray-400 ml-1">+{product.sizes.length} sizes</span>
+      <div className="flex flex-1 flex-col gap-1 px-3.5 pb-3.5 pt-3">
+        <h3 className="text-sm font-semibold leading-snug text-ink line-clamp-1">
+          <Link to={detailPath} className="hover:text-btn transition-colors">{product.productName}</Link>
+        </h3>
+        <div className="mt-auto flex items-center justify-between gap-2">
+          <span className="text-[15px] font-bold text-price tabular-nums">
+            {formatCurrency(product.minPrice ?? product.priceBase)}
+            {hasPriceRange && ` – ${formatCurrency(product.maxPrice)}`}
+          </span>
+          <span className="flex shrink-0 items-center gap-1">
+            {colors.slice(0, 4).map((color) => (
+              <span key={color} title={color} className="inline-block h-3 w-3 rounded-full shadow-[inset_0_0_0_1px_rgba(58,42,36,.2)]"
+                style={{ backgroundColor: colorSwatch(color) }} />
+            ))}
+          </span>
         </div>
       </div>
-    </motion.div>
+    </article>
   );
 };
 

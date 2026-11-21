@@ -5,6 +5,8 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   server: {
+    allowedHosts: true,
+    hmr: process.env.DISABLE_HMR !== 'true',
     proxy: {
       '/api': {
         target: 'http://localhost:8080',

@@ -1,6 +1,5 @@
 package com.lovetee.cart.entity;
 
-import com.lovetee.product.entity.ProductBundle;
 import com.lovetee.product.entity.ProductVariant;
 import jakarta.persistence.*;
 import lombok.*;
@@ -27,10 +26,6 @@ public class CartItem {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "variant_id")
     private ProductVariant variant;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "bundle_id")
-    private ProductBundle bundle;
 
     @Column(name = "quantity", nullable = false)
     @Builder.Default

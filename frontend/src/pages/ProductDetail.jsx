@@ -1,248 +1,310 @@
-import { useState } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
-import { Star, Heart, Share2, ShoppingCart, Info, CheckCircle2, Check } from 'lucide-react';
-import { products } from '../utils/mockData';
-import { cartApi } from '../services/cartApi';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
+import { ImageOff, PackageX } from 'lucide-react';
+import { getProductById } from '../services/productApi';
+import { assetUrl } from '../services/apiClient';
+import cartApi from '../services/cartApi';
+import useAuth from '../hooks/useAuth';
+import useCart from '../hooks/useCart';
+import useToast from '../hooks/useToast';
+import Loading from '../components/shared/Loading';
+import ErrorState from '../components/shared/ErrorState';
+import EmptyState from '../components/shared/EmptyState';
+import formatCurrency from '../utils/formatCurrency';
+import colorSwatch from '../utils/colorSwatch';
+import useColorCatalog from '../hooks/useColorCatalog';
+import pendingCartAction from '../utils/pendingCartAction';
+import { GENDER_LABELS } from '../utils/genderLabels';
+import { loginPathFor } from '../routes/routePaths';
+
+// Titles of the size groups when a product has several genders
+const GROUP_TITLES = { male: 'Áo nam', female: 'Áo nữ', unisex: 'Unisex' };
 
 const ProductDetail = () => {
+  useColorCatalog(); // swatches use the colour codes of "Size & màu sắc"
   const { id } = useParams();
   const navigate = useNavigate();
-  const product = products.find(p => p.id === Number(id)) || products[0];
-  
-  const [selectedColor, setSelectedColor] = useState(product.colors[0]);
-  const [maleSize, setMaleSize] = useState('L');
-  const [femaleSize, setFemaleSize] = useState('M');
+  const location = useLocation();
+  const { isAuthenticated, canShop, initializing } = useAuth();
+  const { refreshCart, setItemsSelected } = useCart();
+
+  const [product, setProduct] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
+  const [selectedImage, setSelectedImage] = useState(0);
+  const [selectedColor, setSelectedColor] = useState('');
+  const [selectedVariantId, setSelectedVariantId] = useState(null);
   const [quantity, setQuantity] = useState(1);
-  const [customText, setCustomText] = useState('');
+  const toast = useToast();
   const [adding, setAdding] = useState(false);
-  const [addedMessage, setAddedMessage] = useState('');
+  const pendingHandled = useRef(false);
 
-  const handleAddToCart = async (redirect = null) => {
+  const loadProduct = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
     try {
-      setAdding(true);
-      await cartApi.addToCart({
-        variantId: product.id || 1,
-        quantity: quantity,
-        productInfo: {
-          name: product.name,
-          price: product.price,
-          image: product.image,
-          color: selectedColor,
-          size: `Nam: ${maleSize} / Nữ: ${femaleSize}`,
-        },
-      });
-
-      if (redirect) {
-        navigate(redirect);
-      } else {
-        setAddedMessage('Đã thêm sản phẩm vào giỏ hàng!');
-        setTimeout(() => setAddedMessage(''), 3000);
-      }
+      const data = await getProductById(id);
+      setProduct(data);
+      setSelectedImage(0);
+      const firstAvailable = data.variants?.find((variant) => variant.stockQuantity > 0) || data.variants?.[0];
+      setSelectedColor(firstAvailable?.color || '');
+      setSelectedVariantId(firstAvailable?.variantId ?? null);
+      setQuantity(1);
     } catch (err) {
-      console.warn('API error when adding to cart:', err);
-      if (redirect) {
-        navigate(redirect);
-      } else {
-        setAddedMessage('Đã thêm vào giỏ hàng!');
-        setTimeout(() => setAddedMessage(''), 3000);
-      }
+      setLoadError(err);
     } finally {
-      setAdding(false);
+      setLoading(false);
     }
+  }, [id]);
+
+  useEffect(() => {
+    pendingHandled.current = false;
+    loadProduct();
+  }, [loadProduct]);
+
+  const variants = useMemo(() => product?.variants || [], [product]);
+  const colors = useMemo(() => [...new Set(variants.map((variant) => variant.color))], [variants]);
+  const variantsOfColor = variants.filter((variant) => variant.color === selectedColor);
+  const selectedVariant = variants.find((variant) => variant.variantId === selectedVariantId) || null;
+  const stock = selectedVariant?.stockQuantity ?? 0;
+
+  // "Mua ngay": the cart page opens with only the line(s) just added ticked, the other lines stay in the cart un-ticked
+  const openCartWithOnly = useCallback(async (cartItemIds) => {
+    const cart = await cartApi.getCart();
+    const others = (cart?.items || []).map((item) => item.cartItemId).filter((id) => !cartItemIds.includes(id));
+    setItemsSelected(others, false);
+    setItemsSelected(cartItemIds, true);
+    navigate('/cart');
+  }, [navigate, setItemsSelected]);
+
+  const addToCart = useCallback(
+    async ({ variantId, quantity: amount, buyNow }) => {
+      setAdding(true);
+      try {
+        const line = await cartApi.addToCart({ variantId, quantity: amount });
+        await refreshCart();
+        if (buyNow) {
+          await openCartWithOnly([line.cartItemId]);
+          return;
+        }
+        toast.success(`Đã thêm ${amount} sản phẩm vào giỏ hàng`);
+      } catch {
+        // apiClient showed the reason (out of stock, discontinued...)
+      } finally {
+        setAdding(false);
+      }
+    },
+    [openCartWithOnly, refreshCart, toast]
+  );
+
+  // Finish the "add to cart" a guest started before being sent to the login page.
+  useEffect(() => {
+    if (!product || initializing || !canShop || pendingHandled.current) return;
+    pendingHandled.current = true;
+    const pending = pendingCartAction.takeFor(product.productId);
+    if (!pending) return;
+    const variant = product.variants?.find((item) => item.variantId === pending.variantId);
+    if (!variant) return;
+    setSelectedColor(variant.color);
+    setSelectedImage(0);
+    setSelectedVariantId(variant.variantId);
+    setQuantity(pending.quantity);
+    addToCart({ variantId: variant.variantId, quantity: pending.quantity, buyNow: pending.buyNow });
+  }, [product, initializing, canShop, addToCart]);
+
+  const handleSelectColor = (color) => {
+    setSelectedColor(color);
+    setSelectedImage(0);
+    const sameColor = variants.filter((variant) => variant.color === color);
+    const next = sameColor.find((variant) => variant.stockQuantity > 0) || sameColor[0];
+    setSelectedVariantId(next?.variantId ?? null);
+    setQuantity(1);
   };
 
+  const handleAddToCart = (buyNow) => {
+    if (!selectedVariant) {
+      toast.warning('Vui lòng chọn màu và size.');
+      return;
+    }
+    if (!isAuthenticated) {
+      pendingCartAction.save({
+        productId: product.productId,
+        variantId: selectedVariant.variantId,
+        quantity,
+        buyNow,
+      });
+      navigate(loginPathFor(location));
+      return;
+    }
+    if (!canShop) {
+      toast.warning('Tài khoản nhân viên không mua hàng được. Vui lòng dùng tài khoản khách hàng.');
+      return;
+    }
+    addToCart({ variantId: selectedVariant.variantId, quantity, buyNow });
+  };
+
+  if (loading) return <Loading text="Đang tải sản phẩm..." />;
+
+  if (loadError) {
+    return (
+      <div className="w-full px-4 sm:px-6 lg:px-10 py-16">
+        {loadError.status === 404 ? (
+          <EmptyState
+            icon={PackageX}
+            title="Sản phẩm không tồn tại"
+            description="Sản phẩm có thể đã ngừng bán hoặc đường dẫn không đúng."
+            actionText="Xem sản phẩm khác"
+            actionLink="/products"
+          />
+        ) : (
+          <ErrorState title="Không tải được sản phẩm" message={loadError.message} onRetry={loadProduct} />
+        )}
+      </div>
+    );
+  }
+
+  // the gallery of the chosen colour; a colour without images shows the main images
+  const colorGroup = (product.colorImages || []).find((group) => group.color.toLowerCase() === selectedColor.toLowerCase());
+  const images = colorGroup?.images.length ? colorGroup.images : product.images || [];
+  const currentImage = images[selectedImage]?.imageUrl || product.thumbnailUrl;
+  const price = selectedVariant?.price ?? product.minPrice ?? product.priceBase;
+  const canBuy = Boolean(selectedVariant) && stock > 0;
+
+  // sizes of the colour, in rows by gender (Nam / Nữ) as in Shop-Detail; unisex sizes have no row title
+  const genderRows = ['male', 'female', 'unisex', '']
+    .map((gender) => ({ gender, items: variantsOfColor.filter((variant) => (variant.gender || '') === gender) }))
+    .filter((row) => row.items.length > 0);
+  // one gender only (or unisex): one group, no title
+  const showGenderTitles = genderRows.length > 1;
+  const maxQuantity = Math.max(stock, 1);
+  const stockText = !selectedVariant ? 'Sản phẩm chưa có phân loại để bán' : stock > 0 ? `Còn ${stock} sản phẩm` : 'Hết hàng';
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <nav className="text-sm text-gray-500 mb-8">
-        Trang chủ <span className="mx-2">/</span> Bộ sưu tập <span className="mx-2">/</span> <span className="text-gray-900 font-medium">{product.name}</span>
+    <div className="round-ui w-full text-ink">
+      <nav aria-label="Đường dẫn" className="px-4 pb-4 pt-5 text-[13px] text-warm-500 sm:px-6 lg:px-10">
+        <Link to="/" className="hover:text-ink">Trang chủ</Link>
+        <span className="mx-1.5">/</span>
+        <Link to="/products" className="hover:text-ink">Bộ sưu tập</Link>
+        {product.category && (
+          <>
+            <span className="mx-1.5">/</span>
+            <Link to={`/products?categoryId=${product.category.categoryId}`} className="hover:text-ink">{product.category.categoryName}</Link>
+          </>
+        )}
+        <span className="mx-1.5">/</span>
+        <span className="text-ink">{product.productName}</span>
       </nav>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 mb-16">
-        {/* Gallery */}
-        <div className="space-y-4">
-          <div className="aspect-[4/5] bg-gray-100 rounded-3xl overflow-hidden relative">
-            <img src={product.image} alt={product.name} className="w-full h-full object-cover" />
-            <button className="absolute top-4 right-4 w-12 h-12 bg-white/90 backdrop-blur rounded-full flex items-center justify-center text-gray-400 hover:text-primary-500 transition-colors shadow-md z-10">
-              <Heart className="w-6 h-6" />
-            </button>
+      <div className="grid items-start gap-7 px-4 pb-12 sm:px-6 lg:grid-cols-[1.1fr_1fr] lg:px-10">
+        <div className="ds-card flex flex-col gap-3.5 p-4">
+          <div className="aspect-[4/3] overflow-hidden rounded-[14px] bg-warm-100">
+            {currentImage ? (
+              <img src={assetUrl(currentImage)} alt={product.productName} className="h-full w-full object-cover" />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center text-warm-300"><ImageOff className="h-16 w-16" /></div>
+            )}
           </div>
-          <div className="grid grid-cols-4 gap-4">
-            {[1,2,3,4].map(i => (
-              <div key={i} className="aspect-square bg-gray-100 rounded-2xl overflow-hidden cursor-pointer border-2 border-transparent hover:border-primary-400 transition-colors">
-                <img src={product.image} alt="Thumbnail" className="w-full h-full object-cover" />
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Product Info */}
-        <div className="flex flex-col">
-          {product.badge && (
-            <span className="inline-block px-3 py-1 bg-pinky-100 text-primary-600 text-xs font-bold rounded-full w-max mb-4">
-              {product.badge}
-            </span>
-          )}
-          
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">{product.name}</h1>
-          
-          <div className="flex items-center gap-4 mb-6">
-            <div className="flex items-center gap-1">
-              {[1,2,3,4,5].map(i => (
-                <Star key={i} className={`w-4 h-4 ${i <= Math.floor(product.rating) ? 'text-yellow-400 fill-yellow-400' : 'text-gray-300'}`} />
+          {images.length > 1 && (
+            <div className="flex flex-wrap gap-2.5">
+              {images.map((image, index) => (
+                <button key={image.imageId} type="button" onClick={() => setSelectedImage(index)}
+                  aria-label={`Ảnh ${index + 1}`} aria-pressed={index === selectedImage}
+                  className={`h-[76px] w-[76px] overflow-hidden rounded-[14px] bg-warm-100 ${index === selectedImage ? 'ring-2 ring-btn' : ''}`}>
+                  <img src={assetUrl(image.imageUrl)} alt="" className="h-full w-full object-cover" />
+                </button>
               ))}
             </div>
-            <span className="text-sm text-gray-500">{product.rating} ({product.reviews} đánh giá)</span>
-            <span className="text-gray-300">|</span>
-            <span className="text-sm text-green-500 font-medium flex items-center gap-1">
-              <CheckCircle2 className="w-4 h-4" /> Còn hàng
-            </span>
-          </div>
-
-          <div className="flex items-end gap-3 mb-8">
-            <span className="text-3xl font-bold text-primary-600">{product.price.toLocaleString('vi-VN')}đ</span>
-            {product.originalPrice > product.price && (
-              <span className="text-lg text-gray-400 line-through mb-1">{product.originalPrice.toLocaleString('vi-VN')}đ</span>
-            )}
-          </div>
-
-          <div className="space-y-6 mb-8 flex-1">
-            {/* Color Selection */}
-            <div>
-              <h4 className="font-semibold text-gray-900 mb-3 text-sm">Màu sắc</h4>
-              <div className="flex flex-wrap gap-3">
-                {product.colors.map(color => (
-                  <button 
-                    key={color} 
-                    onClick={() => setSelectedColor(color)}
-                    className={`w-10 h-10 rounded-full border-2 shadow-sm transition-all ${selectedColor === color ? 'border-primary-500 scale-110' : 'border-gray-200'}`}
-                    style={{ backgroundColor: color }}
-                  />
-                ))}
-              </div>
-            </div>
-
-            {/* Size Selection */}
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <div className="flex justify-between mb-3">
-                  <h4 className="font-semibold text-gray-900 text-sm">Size Nam</h4>
-                  <a href="#" className="text-xs text-primary-600 font-medium hover:underline">Bảng size</a>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {['M', 'L', 'XL', 'XXL'].map(size => (
-                    <button 
-                      key={`m-${size}`} 
-                      onClick={() => setMaleSize(size)}
-                      className={`w-12 h-12 rounded-xl border text-sm font-medium transition-colors ${maleSize === size ? 'border-primary-500 bg-primary-50 text-primary-600' : 'border-gray-200 text-gray-600 hover:border-primary-300'}`}
-                    >
-                      {size}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              
-              <div>
-                <div className="flex justify-between mb-3">
-                  <h4 className="font-semibold text-gray-900 text-sm">Size Nữ</h4>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {['S', 'M', 'L', 'XL'].map(size => (
-                    <button 
-                      key={`f-${size}`} 
-                      onClick={() => setFemaleSize(size)}
-                      className={`w-12 h-12 rounded-xl border text-sm font-medium transition-colors ${femaleSize === size ? 'border-primary-500 bg-primary-50 text-primary-600' : 'border-gray-200 text-gray-600 hover:border-primary-300'}`}
-                    >
-                      {size}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Custom Text (if category is Custom) */}
-            {product.category === 'Custom' && (
-              <div>
-                <h4 className="font-semibold text-gray-900 mb-3 text-sm flex items-center gap-2">
-                  In tên/Ngày kỷ niệm (Tùy chọn) <Info className="w-4 h-4 text-gray-400" />
-                </h4>
-                <input 
-                  type="text" 
-                  value={customText}
-                  onChange={(e) => setCustomText(e.target.value)}
-                  placeholder="VD: H & T 14.02.2023" 
-                  className="input-field"
-                />
-              </div>
-            )}
-
-            {/* Quantity */}
-            <div>
-              <h4 className="font-semibold text-gray-900 mb-3 text-sm">Số lượng (Cặp)</h4>
-              <div className="flex items-center gap-4">
-                <div className="flex items-center border border-gray-200 rounded-xl overflow-hidden bg-white">
-                  <button 
-                    onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                    className="w-10 h-10 flex items-center justify-center text-gray-500 hover:bg-gray-50 hover:text-primary-600 transition-colors"
-                  >
-                    -
-                  </button>
-                  <span className="w-12 text-center font-medium text-gray-900">{quantity}</span>
-                  <button 
-                    onClick={() => setQuantity(quantity + 1)}
-                    className="w-10 h-10 flex items-center justify-center text-gray-500 hover:bg-gray-50 hover:text-primary-600 transition-colors"
-                  >
-                    +
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {addedMessage && (
-            <div className="mb-4 p-3 bg-green-50 border border-green-200 text-green-700 text-sm font-medium rounded-xl flex items-center gap-2">
-              <CheckCircle2 className="w-5 h-5 text-green-600 flex-shrink-0" />
-              <span>{addedMessage}</span>
-              <Link to="/cart" className="ml-auto underline font-semibold text-green-800">
-                Xem giỏ hàng
-              </Link>
-            </div>
           )}
+        </div>
 
-          <div className="flex gap-4">
-            <button
-              onClick={() => handleAddToCart(null)}
-              disabled={adding}
-              className="flex-1 btn-primary py-4 flex items-center justify-center gap-2 text-lg disabled:opacity-60 cursor-pointer"
-            >
-              <ShoppingCart className="w-5 h-5" /> {adding ? 'Đang thêm...' : 'Thêm vào giỏ'}
+        <div className="flex flex-col gap-[22px]">
+          <div className="ds-card flex flex-col gap-3.5 p-[26px]">
+            {product.allowCustomization && (
+              <div className="flex flex-wrap gap-2"><span className="ds-tag px-2.5 py-1">Hỗ trợ in / thêu theo yêu cầu</span></div>
+            )}
+            <h1 className="text-[26px] sm:text-[30px] font-extrabold leading-[1.15] tracking-[-0.02em]">{product.productName}</h1>
+            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
+              <span className="text-[30px] font-extrabold text-price tabular-nums">{formatCurrency(price)}</span>
+              <span className={`ds-sub ${selectedVariant && stock <= 0 ? 'font-semibold text-btn' : ''}`}>
+                {selectedVariant?.sku ? `SKU: ${selectedVariant.sku} · ` : ''}{stockText}
+              </span>
+            </div>
+            <p className="whitespace-pre-line text-sm leading-relaxed text-warm-500">
+              {product.description || 'Sản phẩm chưa có mô tả chi tiết.'}
+            </p>
+          </div>
+
+          <div className="ds-card flex flex-col gap-[22px] p-[26px]">
+            {colors.length > 0 && (
+              <div>
+                <h2 className="ds-label mb-2.5">Màu sắc · {selectedColor}</h2>
+                <div className="flex flex-wrap gap-3">
+                  {colors.map((color) => (
+                    <button key={color} type="button" title={color} aria-label={`Màu ${color}`} aria-pressed={selectedColor === color}
+                      onClick={() => handleSelectColor(color)}
+                      className={`h-[30px] w-[30px] rounded-[10px] shadow-[inset_0_0_0_1px_rgba(17,17,17,.18)] ${selectedColor === color ? 'ring-2 ring-btn ring-offset-2' : ''}`}
+                      style={{ backgroundColor: colorSwatch(color) }} />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {genderRows.length > 0 && (
+              <div>
+                <h2 className="ds-label mb-2.5">Kích cỡ</h2>
+                <div className="flex flex-col gap-2">
+                  {genderRows.map((row, index) => (
+                    <div key={row.gender || 'any'} className="flex flex-col gap-2">
+                      {showGenderTitles && (
+                        <p className={`text-[13px] font-semibold text-warm-700 ${index ? 'mt-2' : ''}`}>{GROUP_TITLES[row.gender] || 'Khác'}</p>
+                      )}
+                      <div className="flex flex-wrap gap-2">
+                        {row.items.map((variant) => {
+                          const selected = variant.variantId === selectedVariantId;
+                          const soldOut = variant.stockQuantity <= 0;
+                          return (
+                            <button key={variant.variantId} type="button" aria-pressed={selected}
+                              aria-label={`Size ${variant.size}${variant.gender && variant.gender !== 'unisex' ? ` ${GENDER_LABELS[variant.gender]}` : ''}${soldOut ? ', hết hàng' : ''}`}
+                              onClick={() => { setSelectedVariantId(variant.variantId); setQuantity(1); }}
+                              className={`h-11 min-w-14 rounded-[12px] px-3 text-sm font-semibold transition-colors ${selected
+                                ? 'bg-ink text-white' : 'bg-fill text-warm-700 hover:bg-warm-100'} ${soldOut ? 'opacity-40 line-through' : ''}`}>
+                              {variant.size}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between">
+              <h2 className="ds-label">Số lượng</h2>
+              <div className="flex items-center gap-3 rounded-[14px] bg-fill p-1">
+                <button type="button" onClick={() => setQuantity((value) => Math.max(1, value - 1))} disabled={quantity <= 1}
+                  aria-label="Giảm số lượng" className="h-10 min-w-10 rounded-[12px] bg-white text-sm font-semibold disabled:opacity-40">−</button>
+                <span className="min-w-6 text-center font-bold tabular-nums" aria-live="polite">{quantity}</span>
+                <button type="button" onClick={() => setQuantity((value) => Math.min(maxQuantity, value + 1))} disabled={quantity >= maxQuantity}
+                  aria-label="Tăng số lượng" className="h-10 min-w-10 rounded-[12px] bg-white text-sm font-semibold disabled:opacity-40">+</button>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex gap-2.5">
+            <button type="button" onClick={() => handleAddToCart(false)} disabled={adding || !canBuy}
+              className="ds-btn ds-btn-lg ds-btn-p flex-1">
+              {adding ? 'Đang thêm...' : 'Thêm vào giỏ'}
             </button>
-            <button
-              onClick={() => handleAddToCart('/checkout')}
-              disabled={adding}
-              className="flex-1 bg-gray-900 text-white font-medium py-4 px-6 rounded-xl hover:bg-gray-800 transition-all text-center text-lg disabled:opacity-60 cursor-pointer"
-            >
+            <button type="button" onClick={() => handleAddToCart(true)} disabled={adding || !canBuy}
+              className="ds-btn ds-btn-lg ds-btn-k flex-1">
               Mua ngay
             </button>
           </div>
-        </div>
-      </div>
-
-      {/* Tabs */}
-      <div className="border-t border-gray-100 pt-12">
-        <div className="flex items-center gap-8 border-b border-gray-100 mb-8">
-          <button className="text-primary-600 font-semibold pb-4 border-b-2 border-primary-500">Chi tiết sản phẩm</button>
-          <button className="text-gray-500 font-medium pb-4 hover:text-gray-900">Bảng size</button>
-          <button className="text-gray-500 font-medium pb-4 hover:text-gray-900">Đánh giá (124)</button>
-        </div>
-        
-        <div className="prose prose-pink max-w-none text-gray-600">
-          <p>Áo đôi thiết kế độc quyền từ LoveTee, mang thông điệp tình yêu tinh tế. Chất liệu cotton 100% cao cấp, thoáng mát, thấm hút mồ hôi tốt.</p>
-          <ul>
-            <li>Chất liệu: 100% Cotton Premium 2 chiều</li>
-            <li>Định lượng: 250gsm dày dặn, đứng form</li>
-            <li>Hình in: Công nghệ in Pet cao cấp, không bong tróc</li>
-            <li>Thiết kế: Oversize năng động, trẻ trung</li>
-          </ul>
+          {product.allowCustomization && (
+            <Link to={`/custom/${product.productId}`} className="ds-btn ds-btn-lg ds-btn-s w-full">Custom mẫu này</Link>
+          )}
+          {!isAuthenticated && <p className="text-[13px] text-warm-500">Bạn cần đăng nhập để thêm vào giỏ hàng và đặt mua.</p>}
         </div>
       </div>
     </div>

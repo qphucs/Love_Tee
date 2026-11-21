@@ -1,164 +1,419 @@
-import React, { useState } from 'react';
-import { Ticket, Plus, Tag, Gift, Truck, Pause, Edit, Trash2 } from 'lucide-react';
-import { vouchers as mockVouchers } from '../../utils/mockData';
+import { useCallback, useEffect, useState } from 'react';
+import { Check, ChevronRight, Copy, Pencil, Plus, Power, RotateCcw, Ticket } from 'lucide-react';
+import { CellStack, MobileCard } from '../../components/ui';
+import useWideScreen from '../../hooks/useWideScreen';
+import { adminVoucherApi } from '../../services/adminApi';
+import Drawer, { DetailGrid } from '../../components/admin/Drawer';
+import Loading from '../../components/shared/Loading';
+import ErrorState from '../../components/shared/ErrorState';
+import MoneyText from '../../components/shared/MoneyText';
+import Pagination from '../../components/shared/Pagination';
+import SortHeader from '../../components/shared/SortHeader';
+import { StatusBadge as InvoiceStatusBadge } from '../../components/invoices/InvoiceDrawer';
+import { CHANNEL_LABELS } from '../../components/invoices/invoiceLabels';
+import useListQuery from '../../hooks/useListQuery';
+import useConfirm from '../../hooks/useConfirm';
+import useToast from '../../hooks/useToast';
+import SearchBox from '../../components/shared/SearchBox';
+import Highlight from '../../components/shared/Highlight';
+import NoResults from '../../components/shared/NoResults';
+import usePaged from '../../hooks/usePaged';
+import { formatCurrency } from '../../utils/formatCurrency';
+import { formatDate, formatDateTime } from '../../utils/formatDate';
+import { DISCOUNT_TYPES } from '../../utils/loveRewardOptions';
 import CreateVoucherModal from './CreateVoucherModal';
 
+const FILTER_DEFAULTS = { discountType: '', isPublic: '', isActive: '', state: '', couple: '', sort: '' };
+
+const valueText = (voucher) => {
+  switch (voucher.discountType) {
+    case 'percent': return `${Number(voucher.discountValue)}%`;
+    case 'fixed': return formatCurrency(voucher.discountValue);
+    case 'free_shipping': return 'Ship';
+    default: return 'Quà';
+  }
+};
+
+/** Running / scheduled / ended / off, from the dates and the switch. */
+const runState = (voucher) => {
+  if (!voucher.isActive) return { label: 'Đã tắt', className: 'bg-gray-100 text-gray-500', dot: 'bg-gray-400' };
+  const now = Date.now();
+  if (new Date(voucher.startDate).getTime() > now) return { label: 'Sắp diễn ra', className: 'bg-sky-100 text-sky-700', dot: 'bg-sky-500' };
+  if (new Date(voucher.endDate).getTime() < now) return { label: 'Hết hạn', className: 'bg-stone-200 text-stone-600', dot: 'bg-stone-500' };
+  return { label: 'Đang chạy', className: 'bg-green-100 text-green-700', dot: 'bg-green-600' };
+};
+
+const StatePill = ({ voucher }) => {
+  const state = runState(voucher);
+  return (
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${state.className}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${state.dot}`} aria-hidden="true" />
+      {state.label}
+    </span>
+  );
+};
+
+/** "Tối đa 50.000 ₫ · Đơn từ 300.000 ₫" (only the limits the voucher has). */
+const limitsText = (voucher) => [
+  Number(voucher.maxDiscountAmount) > 0 && `Tối đa ${formatCurrency(voucher.maxDiscountAmount)}`,
+  Number(voucher.minInvoiceValue) > 0 && `Đơn từ ${formatCurrency(voucher.minInvoiceValue)}`,
+].filter(Boolean).join(' · ') || 'Mọi đơn hàng';
+
+const DAY = 24 * 60 * 60 * 1000;
+/** Small line under the end date: "Còn N ngày" (red at 7 days or less), "Bắt đầu dd/mm/yyyy", "Đã hết hạn". */
+const deadline = (voucher) => {
+  const now = Date.now();
+  const start = new Date(voucher.startDate).getTime();
+  const end = new Date(voucher.endDate).getTime();
+  if (start > now) return { text: `Bắt đầu ${formatDate(voucher.startDate)}`, tone: '' };
+  if (end < now) return { text: 'Đã hết hạn', tone: '' };
+  const days = Math.ceil((end - now) / DAY);
+  return { text: days <= 1 ? 'Hết hạn hôm nay' : `Còn ${days} ngày`, tone: days <= 7 ? 'font-semibold text-red-600' : '' };
+};
+
+/** Used count with a bar against the limit (or against the vouchers issued when there is no limit). */
+const UsageCell = ({ voucher }) => {
+  const total = voucher.usageLimit > 0 ? voucher.usageLimit : voucher.issuedCount;
+  const ratio = total > 0 ? Math.min(1, voucher.usedCount / total) : 0;
+  return (
+    <div className="min-w-0">
+      <div className="flex items-baseline gap-1 tabular-nums text-warm-900">
+        <span className="font-semibold">{voucher.usedCount}</span>
+        <span className="text-xs text-warm-500">{voucher.usageLimit > 0 ? `/ ${voucher.usageLimit}` : 'lượt'}</span>
+      </div>
+      <div className="mt-1 h-1.5 w-full max-w-28 bg-warm-100" role="progressbar" aria-label={`Đã dùng ${voucher.code}`}
+        aria-valuemin={0} aria-valuemax={total || 0} aria-valuenow={voucher.usedCount}>
+        <div className="h-full bg-primary-600" style={{ width: `${Math.round(ratio * 100)}%` }} />
+      </div>
+      <p className="mt-1 truncate text-xs text-warm-500 tabular-nums">{voucher.usedCount} / {voucher.issuedCount ?? 0} đã cấp</p>
+    </div>
+  );
+};
+
+/** The code in a black block with a copy button. */
+const CodeBlock = ({ code }) => {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch { /* clipboard refused: the code stays on screen */ }
+  };
+  return (
+    <div className="flex items-center justify-between gap-3 bg-warm-900 px-5 py-4 text-white">
+      <span className="min-w-0 break-all font-mono text-xl font-bold tracking-wider">{code}</span>
+      <button type="button" onClick={copy} aria-label={`Sao chép mã ${code}`}
+        className="inline-flex shrink-0 items-center gap-1.5 bg-white/10 px-3 py-2 text-xs font-semibold hover:bg-white/20">
+        {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
+        {copied ? 'Đã chép' : 'Sao chép'}
+      </button>
+    </div>
+  );
+};
+
+/** Invoices that used the voucher, page by page. */
+const VoucherInvoices = ({ voucherId }) => {
+  const { result, error, setPage, setSize } = usePaged((page, size) => adminVoucherApi.getInvoices(voucherId, { page, size }), String(voucherId));
+  if (error) return <ErrorState title="Không tải được hoá đơn" message={error.message} />;
+  if (!result) return <Loading text="Đang tải hoá đơn..." />;
+  if (!result.items.length) return <p className="text-sm text-gray-500">Chưa có hoá đơn nào dùng voucher này.</p>;
+  return (
+    <div className="border border-gray-100 rounded-xl overflow-hidden">
+      <div className="overflow-x-auto [contain:paint]">
+        <table className="w-full text-sm min-w-[560px]">
+          <thead className="bg-gray-50 text-gray-500 text-left">
+            <tr><th className="px-3 py-2 font-medium">Hoá đơn</th><th className="px-3 py-2 font-medium">Khách</th>
+              <th className="px-3 py-2 font-medium text-right">Giảm</th><th className="px-3 py-2 font-medium text-right">Tổng đơn</th><th className="px-3 py-2 font-medium">Trạng thái</th></tr>
+          </thead>
+          <tbody className="divide-y divide-gray-50">
+            {result.items.map((invoice) => (
+              <tr key={invoice.invoiceId}>
+                <td className="px-3 py-2"><p className="font-mono text-xs">{invoice.invoiceCode}</p>
+                  <p className="text-xs text-gray-500">{CHANNEL_LABELS[invoice.channel]} · {formatDateTime(invoice.createdAt, { seconds: false })}</p></td>
+                <td className="px-3 py-2 text-xs">{invoice.buyerName || '—'}{invoice.customerCode && <p className="font-mono text-gray-500">{invoice.customerCode}</p>}</td>
+                <td className="px-3 py-2 text-right text-pink-600"><MoneyText value={invoice.discountAmount} /></td>
+                <td className="px-3 py-2 text-right"><MoneyText value={invoice.grandTotal} /></td>
+                <td className="px-3 py-2"><InvoiceStatusBadge status={invoice.invoiceStatus} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <Pagination page={result.page} size={result.size} totalItems={result.totalItems} totalPages={result.totalPages} onPageChange={setPage} onSizeChange={setSize} />
+    </div>
+  );
+};
+
+/** Detail: the voucher, its usage numbers and the invoices that used it. */
+const VoucherDrawer = ({ voucherId, onClose, onEdit, onToggle, inline = false }) => {
+  const [detail, setDetail] = useState(null);
+  const [error, setError] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    adminVoucherApi.get(voucherId).then((data) => { if (!cancelled) setDetail(data); }).catch((err) => { if (!cancelled) setError(err); });
+    return () => { cancelled = true; };
+  }, [voucherId, reloadKey]);
+  const voucher = detail?.voucher;
+  return (
+    <Drawer open inline={inline} onClose={onClose} title={voucher ? voucher.title : 'Voucher'}
+      badge={voucher && <StatePill voucher={voucher} />}
+      footer={voucher && (
+        <>
+          <button type="button" onClick={() => onEdit(voucher)}
+            className="inline-flex items-center gap-1.5 rounded-[14px] bg-warm-100 px-4 py-2 text-sm font-medium hover:bg-warm-200">
+            <Pencil className="w-4 h-4" /> Sửa voucher
+          </button>
+          <button type="button" onClick={async () => { if (await onToggle(voucher)) setReloadKey((key) => key + 1); }}
+            className={`inline-flex items-center gap-1.5 rounded-[14px] px-4 py-2 text-sm font-medium ${voucher.isActive ? 'bg-red-50 text-red-600 hover:bg-red-100' : 'bg-warm-900 text-white hover:bg-black'}`}>
+            <Power className="w-4 h-4" /> {voucher.isActive ? 'Tắt voucher' : 'Bật voucher'}
+          </button>
+        </>
+      )}>
+      {error ? <ErrorState title="Không tải được voucher" message={error.message} /> : !detail ? <Loading text="Đang tải voucher..." /> : (
+        <div className="space-y-6 text-sm">
+          <CodeBlock code={voucher.code} />
+          <section>
+          <h3 className="font-semibold text-gray-900 mb-2">Điều kiện</h3>
+          <DetailGrid rows={[
+            ['Ưu đãi', `${voucher.discountTypeLabel} · ${valueText(voucher)}`],
+            ['Giới hạn', limitsText(voucher)],
+            ['Khách thấy', voucher.summary],
+            ['Phạm vi', `${voucher.isPublic ? 'Mã công khai' : 'Cấp riêng'}${voucher.isCoupleOnly ? ' · chỉ cặp đôi' : ''}`],
+            ['Thời gian', `${formatDateTime(voucher.startDate, { seconds: false })} → ${formatDateTime(voucher.endDate, { seconds: false })}`],
+            voucher.linkedMilestones.length > 0 && ['Quà cột mốc', voucher.linkedMilestones.map((milestone) => milestone.milestoneName).join(', ')],
+            voucher.locked && ['Khoá sửa', voucher.lockedReason],
+          ]} />
+          </section>
+          <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {[
+              ['Lượt đã cấp', detail.stats.issued],
+              ['Lượt đã dùng', `${voucher.usedCount}${voucher.usageLimit > 0 ? ` / ${voucher.usageLimit}` : ''}`],
+              ['Hoá đơn hiệu lực', detail.stats.invoiceCount],
+              ['Tổng tiền đã giảm', <MoneyText key="discount" value={detail.stats.totalDiscount} />],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-xl bg-gray-50 p-3"><p className="text-xs text-gray-500">{label}</p><p className="text-lg font-bold text-gray-900">{value}</p></div>
+            ))}
+          </section>
+          <section>
+            <h3 className="font-semibold text-gray-900 mb-2">Hoá đơn đã dùng voucher</h3>
+            <VoucherInvoices voucherId={voucherId} />
+          </section>
+        </div>
+      )}
+    </Drawer>
+  );
+};
+
+/**
+ * /admin/vouchers — voucher administration (admin): codes typed or generated, never changed; used / issued vouchers
+ * only extend their end date, raise their limit or turn on / off. Nothing is deleted. Server paging kept in the URL.
+ */
 const Vouchers = () => {
-  const [localVouchers, setLocalVouchers] = useState(mockVouchers);
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const wide = useWideScreen();
+  const voucherList = useListQuery({
+    defaults: FILTER_DEFAULTS,
+    fetcher: ({ couple, ...query }, options) => adminVoucherApi.search({ ...query, isCoupleOnly: couple || undefined }, options),
+  });
+  const { params, setParams, setPage, setSize, result: list, loading, error, keyword, reload } = voucherList;
+  const toast = useToast();
+  const confirm = useConfirm();
+  const [stats, setStats] = useState(null);
+  const [editing, setEditing] = useState(null); // { voucher | null }
+  const [viewing, setViewing] = useState(null);
 
-  const kpis = [
-    { title: 'Voucher đang chạy', value: localVouchers.filter(v => v.status === 'Đang chạy').length, bg: 'bg-primary-50', color: 'text-primary-600' },
-    { title: 'Lượt sử dụng', value: 3450, bg: 'bg-blue-50', color: 'text-blue-600' },
-    { title: 'Tổng giảm giá', value: '45.2M', bg: 'bg-green-50', color: 'text-green-600' },
-    { title: 'Voucher hết hạn', value: localVouchers.filter(v => v.status === 'Hết hạn').length, bg: 'bg-gray-100', color: 'text-gray-500' },
-  ];
-
-  const handleCreateVoucher = (newVoucher) => {
-    // Format the incoming form data to match the mock data structure
-    let type = 'Giảm %';
-    if (newVoucher.discountType === 'fixed') type = 'Giảm tiền';
-    if (newVoucher.discountType === 'free_shipping') type = 'Freeship';
-    if (newVoucher.discountType === 'gift') type = 'Quà tặng';
-
-    let valueStr = '';
-    if (newVoucher.discountType === 'percent') valueStr = `${newVoucher.discountValue}%`;
-    if (newVoucher.discountType === 'fixed') valueStr = `${newVoucher.discountValue}đ`;
-    if (newVoucher.discountType === 'free_shipping') valueStr = newVoucher.maxDiscountAmount ? `Tối đa ${newVoucher.maxDiscountAmount}đ` : 'Miễn phí';
-    if (newVoucher.discountType === 'gift') valueStr = newVoucher.title;
-
-    const formattedVoucher = {
-      id: `VOU-NEW-${Date.now()}`,
-      code: newVoucher.code,
-      type: type,
-      value: valueStr,
-      condition: newVoucher.minInvoiceValue ? `Đơn từ ${newVoucher.minInvoiceValue}đ` : 'Không giới hạn',
-      expire: newVoucher.endDate ? new Date(newVoucher.endDate).toLocaleDateString('vi-VN') : 'Không hạn',
-      used: 0,
-      status: newVoucher.isActive ? 'Đang chạy' : 'Tạm dừng',
-    };
-
-    setLocalVouchers([formattedVoucher, ...localVouchers]);
-    setIsModalOpen(false);
+  const loadStats = useCallback(() => {
+    adminVoucherApi.getStats().then(setStats).catch(() => setStats(null));
+  }, []);
+  useEffect(() => {
+    loadStats();
+  }, [loadStats]);
+  const load = () => {
+    reload();
+    loadStats();
   };
 
+  const toggleVoucher = async (voucher) => {
+    const linked = voucher.linkedMilestones?.filter((milestone) => milestone.isActive) || [];
+    let updated = null;
+    const ok = await confirm({
+      title: voucher.isActive ? `Tắt voucher ${voucher.code}?` : `Bật voucher ${voucher.code}?`,
+      message: voucher.isActive
+        ? `"${voucher.title}": khách sẽ không dùng được voucher này nữa. Voucher đã cấp vẫn được giữ.`
+        : `"${voucher.title}" sẽ dùng được trong khoảng thời gian đã đặt.`,
+      blocked: voucher.isActive && linked.length
+        ? `Voucher đang là quà của cột mốc đang bật: ${linked.map((milestone) => milestone.milestoneName).join(', ')}. Hãy đổi voucher của cột mốc hoặc tắt cột mốc trước.`
+        : null,
+      confirmText: voucher.isActive ? 'Tắt voucher' : 'Bật voucher',
+      tone: voucher.isActive ? 'danger' : 'default',
+      onConfirm: async () => { updated = await adminVoucherApi.setStatus(voucher.voucherId, !voucher.isActive); },
+    });
+    if (!ok) return false;
+    toast.success(`${updated?.isActive ? 'Đã bật' : 'Đã tắt'} voucher ${updated?.code || voucher.code}`);
+    load();
+    return true;
+  };
+
+  const cards = [
+    { label: 'Tổng voucher', value: stats?.total, tone: 'text-gray-900' },
+    { label: 'Đang chạy', value: stats?.running, tone: 'text-green-600' },
+    { label: 'Sắp hết hạn (≤ 7 ngày)', value: stats?.expiringSoon, tone: 'text-amber-600' },
+    { label: 'Lượt đã dùng', value: stats?.totalUsed, tone: 'text-primary-600' },
+  ];
+  const items = list?.items || [];
+  const hasFilters = Object.entries(params).some(([key, value]) => key !== 'sort' && value);
+  const onSort = (sort) => setParams({ sort });
+
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div className="space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-gray-900">Voucher & Ưu đãi</h2>
-          <p className="text-sm text-gray-500 mt-1">Tạo và quản lý các chương trình khuyến mãi, mã giảm giá.</p>
+          <h2 className="text-xl font-bold text-gray-900">Voucher & ưu đãi</h2>
+          <p className="text-sm text-gray-500 mt-1">Mã công khai, voucher cặp đôi và quà cột mốc. Voucher không bị xóa, chỉ bật/tắt; mã không đổi sau khi tạo.</p>
         </div>
-        <button 
-          onClick={() => setIsModalOpen(true)}
-          className="px-4 py-2 bg-primary-600 text-white rounded-xl text-sm font-medium flex items-center gap-2 hover:bg-primary-700 transition-colors shadow-sm"
-        >
-          <Plus className="w-4 h-4" /> Tạo voucher mới
+        <button type="button" onClick={() => setEditing({ voucher: null })} className="btn-primary px-4 py-2.5 text-sm inline-flex items-center gap-2 self-start">
+          <Plus className="w-4 h-4" /> Tạo voucher
         </button>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {kpis.map((kpi, index) => (
-          <div key={index} className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
-            <p className="text-sm font-medium text-gray-500 mb-2">{kpi.title}</p>
-            <div className="flex justify-between items-end">
-              <h3 className={`text-2xl font-bold ${kpi.color}`}>{kpi.value}</h3>
-              <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${kpi.bg} ${kpi.color}`}>
-                <Ticket className="w-4 h-4" />
-              </div>
-            </div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {cards.map((card) => (
+          <div key={card.label} className="bg-white rounded-2xl border border-gray-100 p-4">
+            <p className="text-xs text-gray-500">{card.label}</p>
+            <p className={`mt-1 text-2xl font-bold ${card.tone}`}>{card.value ?? '—'}</p>
           </div>
         ))}
       </div>
 
-      {/* Filter Tabs */}
-      <div className="flex gap-2 mb-6 overflow-x-auto pb-2">
-        {['Tất cả', 'Đang chạy', 'Sắp diễn ra', 'Hết hạn'].map(tab => (
-          <button key={tab} className={`shrink-0 px-4 py-2 rounded-xl text-sm font-medium transition-colors ${tab === 'Tất cả' ? 'bg-white border-primary-500 text-primary-600 border-2 shadow-sm' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'}`}>
-            {tab}
-          </button>
-        ))}
-      </div>
-
-      {/* Voucher Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {localVouchers.map((voucher, i) => (
-          <div key={i} className={`bg-white rounded-3xl p-6 border ${voucher.status === 'Đang chạy' ? 'border-primary-100 shadow-soft' : 'border-gray-200 opacity-75'}`}>
-            <div className="flex justify-between items-start mb-4">
-              <div className="flex gap-3">
-                <div className={`w-12 h-12 rounded-xl flex items-center justify-center shadow-sm shrink-0 ${
-                  voucher.type === 'Giảm tiền' || voucher.type === 'Giảm %' ? 'bg-primary-500 text-white' :
-                  voucher.type === 'Freeship' ? 'bg-green-500 text-white' : 'bg-pink-500 text-white'
-                }`}>
-                  {voucher.type === 'Freeship' ? <Truck className="w-6 h-6" /> : 
-                   voucher.type === 'Quà tặng' ? <Gift className="w-6 h-6" /> : <Tag className="w-6 h-6" />}
-                </div>
-                <div>
-                  <h4 className="font-black text-lg text-gray-900 tracking-wide">{voucher.code}</h4>
-                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
-                    voucher.status === 'Đang chạy' ? 'bg-green-100 text-green-700' : 
-                    voucher.status === 'Tạm dừng' ? 'bg-orange-100 text-orange-700' : 'bg-gray-100 text-gray-500'
-                  }`}>
-                    {voucher.status}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-3 mb-6 relative">
-              <div className="flex justify-between items-center text-sm border-b border-gray-50 pb-2">
-                <span className="text-gray-500">Giảm:</span>
-                <span className="font-bold text-gray-900 text-base">{voucher.value}</span>
-              </div>
-              <div className="flex justify-between items-center text-sm border-b border-gray-50 pb-2">
-                <span className="text-gray-500">Điều kiện:</span>
-                <span className="font-medium text-gray-700">{voucher.condition}</span>
-              </div>
-              <div className="flex justify-between items-center text-sm border-b border-gray-50 pb-2">
-                <span className="text-gray-500">Hạn sử dụng:</span>
-                <span className={`font-medium ${voucher.status === 'Hết hạn' ? 'text-red-500' : 'text-gray-700'}`}>{voucher.expire}</span>
-              </div>
-              <div className="flex justify-between items-center text-sm">
-                <span className="text-gray-500">Lượt dùng:</span>
-                <span className="font-medium text-primary-600">{voucher.used} / &infin;</span>
-              </div>
-            </div>
-
-            <div className="flex justify-between gap-2 border-t border-gray-100 pt-4">
-              <button className="flex-1 py-2 text-sm font-medium text-gray-600 bg-gray-50 rounded-xl hover:bg-gray-100 flex items-center justify-center gap-1">
-                <Edit className="w-4 h-4" /> Sửa
-              </button>
-              {voucher.status === 'Đang chạy' && (
-                <button className="flex-1 py-2 text-sm font-medium text-orange-600 bg-orange-50 rounded-xl hover:bg-orange-100 flex items-center justify-center gap-1">
-                  <Pause className="w-4 h-4" /> Tạm dừng
-                </button>
-              )}
-              <button className="flex-1 py-2 text-sm font-medium text-red-600 bg-red-50 rounded-xl hover:bg-red-100 flex items-center justify-center gap-1">
-                <Trash2 className="w-4 h-4" /> Xóa
-              </button>
-            </div>
-          </div>
-        ))}
-        
-        {/* Empty Add New Card */}
-        <div 
-          onClick={() => setIsModalOpen(true)}
-          className="bg-white rounded-3xl border-2 border-dashed border-gray-200 hover:border-primary-300 hover:bg-primary-50/50 transition-colors flex flex-col items-center justify-center cursor-pointer min-h-[300px]"
-        >
-          <div className="w-16 h-16 bg-primary-100 text-primary-500 rounded-full flex items-center justify-center mb-4">
-            <Plus className="w-8 h-8" />
-          </div>
-          <p className="font-bold text-gray-700">Tạo voucher mới</p>
-          <p className="text-sm text-gray-400 mt-1">Tùy chỉnh nhiều loại giảm giá</p>
+      <div className="bg-white rounded-2xl border border-gray-100 p-4 grid grid-cols-1 md:grid-cols-3 xl:grid-cols-6 gap-3 text-sm">
+        <SearchBox {...voucherList.search} className="md:col-span-3 xl:col-span-2" placeholder="Tìm theo mã, tên voucher…" ariaLabel="Tìm voucher" />
+        <select value={params.discountType} onChange={(event) => setParams({ discountType: event.target.value })} aria-label="Loại giảm" className="px-3 py-2 border border-gray-200 rounded-xl bg-white">
+          <option value="">Tất cả loại giảm</option>
+          {DISCOUNT_TYPES.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
+        </select>
+        <select value={params.state} onChange={(event) => setParams({ state: event.target.value })} aria-label="Thời gian" className="px-3 py-2 border border-gray-200 rounded-xl bg-white">
+          <option value="">Tất cả thời gian</option>
+          <option value="running">Đang chạy</option>
+          <option value="upcoming">Sắp diễn ra</option>
+          <option value="expired">Đã hết hạn</option>
+        </select>
+        <select value={params.isPublic} onChange={(event) => setParams({ isPublic: event.target.value })} aria-label="Phạm vi" className="px-3 py-2 border border-gray-200 rounded-xl bg-white">
+          <option value="">Công khai & cấp riêng</option>
+          <option value="true">Mã công khai</option>
+          <option value="false">Cấp riêng</option>
+        </select>
+        <div className="flex gap-2">
+          <select value={params.isActive} onChange={(event) => setParams({ isActive: event.target.value })} aria-label="Trạng thái" className="flex-1 px-3 py-2 border border-gray-200 rounded-xl bg-white">
+            <option value="">Bật & tắt</option>
+            <option value="true">Đang bật</option>
+            <option value="false">Đã tắt</option>
+          </select>
+          <select value={params.couple} onChange={(event) => setParams({ couple: event.target.value })} aria-label="Cặp đôi" className="flex-1 px-3 py-2 border border-gray-200 rounded-xl bg-white">
+            <option value="">Tất cả khách</option>
+            <option value="true">Chỉ cặp đôi</option>
+          </select>
+          {hasFilters && (
+            <button type="button" title="Xóa bộ lọc" aria-label="Xóa bộ lọc" onClick={() => setParams({ ...FILTER_DEFAULTS, keyword: '', sort: params.sort })}
+              className="px-2 rounded-xl border border-gray-200 text-gray-500 hover:text-primary-600"><RotateCcw className="w-4 h-4" /></button>
+          )}
         </div>
       </div>
 
-      <CreateVoucherModal 
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        onCreate={handleCreateVoucher}
+      <div className={viewing && wide ? 'grid grid-cols-[minmax(0,1fr)_minmax(360px,28rem)] items-start gap-5' : ''}>
+      <div className="min-w-0 bg-white rounded-2xl border border-gray-100 overflow-hidden">
+        {loading && !list ? <Loading text="Đang tải voucher..." /> : error ? (
+          <div className="p-4"><ErrorState title="Không tải được voucher" message={error.message} onRetry={() => load()} /></div>
+        ) : items.length === 0 ? (
+          <NoResults keyword={keyword} emptyText={`Không có voucher nào${hasFilters ? ' khớp bộ lọc' : ''}`} icon={Ticket} onClear={voucherList.search.onClear} />
+        ) : (
+          <div className={loading ? 'opacity-60' : ''}>
+            <ul className="md:hidden space-y-2 p-3 bg-warm-50/60">
+              {items.map((voucher) => (
+                <li key={voucher.voucherId}>
+                  <MobileCard active={voucher.voucherId === viewing} onClick={() => setViewing(voucher.voucherId)}
+                    code={<Highlight text={voucher.code} keyword={keyword} />}
+                    status={<StatePill voucher={voucher} />}
+                    title={voucher.title}
+                    subtitle={`Hết hạn ${formatDate(voucher.endDate)} · đã dùng ${voucher.usedCount}${voucher.usageLimit > 0 ? `/${voucher.usageLimit}` : ''}`}
+                    amount={valueText(voucher)} />
+                </li>
+              ))}
+            </ul>
+            <div className="hidden md:block overflow-x-auto">
+            <table className="w-full min-w-[820px] table-fixed text-sm">
+              <colgroup>
+                <col className="w-[28%]" /><col className="w-[22%]" /><col className="w-[18%]" /><col className="w-[15%]" /><col className="w-[13%]" /><col className="w-12" />
+              </colgroup>
+              <thead className="bg-gray-50 text-gray-500 text-left">
+                <tr>
+                  <SortHeader field="code" label="Voucher" sort={params.sort} onSort={onSort} />
+                  <th className="px-4 py-3 font-medium">Ưu đãi</th>
+                  <SortHeader field="usedCount" label="Đã dùng" sort={params.sort} onSort={onSort} first="desc" />
+                  <SortHeader field="endDate" label="Hạn dùng" sort={params.sort} onSort={onSort} first="desc" />
+                  <th className="px-4 py-3 font-medium">Trạng thái</th>
+                  <th className="px-2 py-3"><span className="sr-only">Mở chi tiết</span></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-50">
+                {items.map((voucher) => {
+                  const open = voucher.voucherId === viewing;
+                  const due = deadline(voucher);
+                  return (
+                    <tr key={voucher.voucherId} onClick={() => setViewing(voucher.voucherId)}
+                      className={`cursor-pointer ${open ? 'bg-primary-50' : 'hover:bg-gray-50'}`}>
+                      <td className="px-4 py-3">
+                        <CellStack
+                          primary={<span className="font-mono font-semibold"><Highlight text={voucher.code} keyword={keyword} /></span>}
+                          secondary={(
+                            <>
+                              <Highlight text={voucher.title} keyword={keyword} />
+                              {voucher.isCoupleOnly && <span className="text-primary-600"> · Cặp đôi</span>}
+                            </>
+                          )} />
+                      </td>
+                      <td className="px-4 py-3">
+                        <CellStack primary={<span className="font-semibold tabular-nums">{valueText(voucher)}</span>} secondary={limitsText(voucher)} />
+                      </td>
+                      <td className="px-4 py-3"><UsageCell voucher={voucher} /></td>
+                      <td className="px-4 py-3">
+                        <CellStack primary={formatDate(voucher.endDate)} secondary={<span className={due.tone}>{due.text}</span>} />
+                      </td>
+                      <td className="px-4 py-3"><StatePill voucher={voucher} /></td>
+                      <td className="px-2 py-3 text-right">
+                        <button type="button" aria-label={`Mở chi tiết ${voucher.code}`}
+                          onClick={(event) => { event.stopPropagation(); setViewing(voucher.voucherId); }}
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] text-warm-400 hover:bg-warm-100 hover:text-warm-900">
+                          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            </div>
+          </div>
+        )}
+        {list && !error && (
+          <Pagination page={list.page} size={list.size} totalItems={list.totalItems} totalPages={list.totalPages} onPageChange={setPage} onSizeChange={setSize} />
+        )}
+      </div>
+      {viewing && (
+        <VoucherDrawer key={viewing} voucherId={viewing} inline={wide} onClose={() => setViewing(null)}
+          onEdit={(voucher) => { setViewing(null); setEditing({ voucher }); }} onToggle={toggleVoucher} />
+      )}
+      </div>
+
+      <CreateVoucherModal
+        open={Boolean(editing)}
+        voucher={editing?.voucher || null}
+        onClose={() => setEditing(null)}
+        onSaved={(saved, text) => {
+          setEditing(null);
+          toast.success(text);
+          load();
+        }}
       />
     </div>
   );

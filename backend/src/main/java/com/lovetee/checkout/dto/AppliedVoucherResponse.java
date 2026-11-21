@@ -12,5 +12,6 @@ public class AppliedVoucherResponse {
     private Integer voucherId;
     private Integer customerVoucherId;
     private String code;
+    private String discountType;
     private BigDecimal discountAmount;
 }

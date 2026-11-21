@@ -1,56 +1,336 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
 @import "tailwindcss";
 
 @theme {
-  --color-primary-50: #fff1f2;
-  --color-primary-100: #ffe4e6;
-  --color-primary-200: #fecdd3;
-  --color-primary-300: #fda4af;
-  --color-primary-400: #fb7185;
-  --color-primary-500: #f43f5e;
-  --color-primary-600: #e11d48;
-  --color-primary-700: #be123c;
-  --color-primary-800: #9f1239;
-  --color-primary-900: #881337;
+  /* === LOVETEE · "NÂU CACAO · KEM · NÂU ĐẤT" theo giao diện khách hàng (xem /DESIGN.md) ===
+     Nâu cacao là màu chính (nút, nhấn), kem là nền, nâu đậm cho chữ, đỏ gạch chỉ dùng cho giá / giảm giá. */
+  --color-ink: #3a2a24;
+  --color-cream: #faf6f1;
 
-  --color-lavender-50: #F7F6FF;
+  --color-fill: #f4ece3;
+  --color-price: #b3241c;
+  --color-ok: #1f6b2a;
+  --color-ok-bg: #e6f2e4;
+  --shadow-card: 0 1px 2px rgba(58, 42, 36, 0.04), 0 10px 28px -14px rgba(58, 42, 36, 0.14);
+
+  --color-btn: #6b4c41;
+  --color-btn-hover: #573d34;
+  --color-btn-fg: #ffffff;
+  --color-edge: transparent;
+  --shadow-btn: 0 4px 12px -2px rgba(107, 76, 65, 0.35);
+  --shadow-btn-sm: 0 2px 10px rgba(58, 42, 36, 0.08);
+
+  /* Nâu cacao — màu nhấn; "rose" / "pink" / "pinky" cũ trỏ cùng họ nâu để mọi màn hình đổi theo */
+  --color-primary-50: #faf5f0;
+  --color-primary-100: #f2e7dc;
+  --color-primary-200: #e6d3c1;
+  --color-primary-300: #d2b49c;
+  --color-primary-400: #a98672;
+  --color-primary-500: #84604f;
+  --color-primary-600: #6b4c41;
+  --color-primary-700: #573d34;
+  --color-primary-800: #43302a;
+  --color-primary-900: #34251f;
+  --color-primary-950: #1f1511;
+
+  --color-rose-50: #faf5f0;
+  --color-rose-100: #f2e7dc;
+  --color-rose-200: #e6d3c1;
+  --color-rose-300: #d2b49c;
+  --color-rose-400: #a98672;
+  --color-rose-500: #84604f;
+  --color-rose-600: #6b4c41;
+  --color-rose-700: #573d34;
+  --color-rose-800: #43302a;
+  --color-rose-900: #34251f;
+  --color-rose-950: #1f1511;
+
+  --color-pink-50: #faf5f0;
+  --color-pink-100: #f2e7dc;
+  --color-pink-200: #e6d3c1;
+  --color-pink-300: #d2b49c;
+  --color-pink-400: #a98672;
+  --color-pink-500: #84604f;
+  --color-pink-600: #6b4c41;
+  --color-pink-700: #573d34;
+  --color-pink-800: #43302a;
+  --color-pink-900: #34251f;
+  --color-pink-950: #1f1511;
+
+  /* Warm Neutral (kem, be, nâu đất) */
+  --color-warm-50: #faf6f1;
+  --color-warm-100: #f3eae0;
+  --color-warm-200: #e8dcc9;
+  --color-warm-300: #d6c5b0;
+  --color-warm-400: #a8978a;
+  --color-warm-500: #7a665b;
+  --color-warm-600: #5c4a40;
+  --color-warm-700: #4a3a32;
+  --color-warm-800: #3a2c25;
+  --color-warm-900: #2f221c;
+
+  /* Clean Neutral for Admin & Staff (Slate / Neutral) */
+  --color-neutral-50: #f8fafc;
+  --color-neutral-100: #f1f5f9;
+  --color-neutral-200: #e2e8f0;
+  --color-neutral-300: #cbd5e1;
+  --color-neutral-400: #94a3b8;
+  --color-neutral-500: #64748b;
+  --color-neutral-600: #475569;
+  --color-neutral-700: #334155;
+  --color-neutral-800: #1e293b;
+  --color-neutral-900: #0f172a;
+
+  /* Semantic - Success (Emerald) */
+  --color-success-50: #ecfdf5;
+  --color-success-100: #d1fae5;
+  --color-success-200: #a7f3d0;
+  --color-success-500: #10b981;
+  --color-success-600: #059669;
+  --color-success-700: #047857;
+  --color-success-800: #065f46;
+
+  /* Semantic - Warning (Amber) */
+  --color-warning-50: #fffbeb;
+  --color-warning-100: #fef3c7;
+  --color-warning-200: #fde68a;
+  --color-warning-500: #f59e0b;
+  --color-warning-600: #d97706;
+  --color-warning-700: #b45309;
+  --color-warning-800: #92400e;
+
+  /* Semantic - Danger (Red) */
+  --color-danger-50: #fef2f2;
+  --color-danger-100: #fee2e2;
+  --color-danger-200: #fecaca;
+  --color-danger-500: #ef4444;
+  --color-danger-600: #dc2626;
+  --color-danger-700: #b91c1c;
+  --color-danger-800: #991b1b;
+
+  /* Semantic - Info (Sky) */
+  --color-info-50: #f0f9ff;
+  --color-info-100: #e0f2fe;
+  --color-info-200: #bae6fd;
+  --color-info-500: #0ea5e9;
+  --color-info-600: #0284c7;
+  --color-info-700: #0369a1;
+  --color-info-800: #075985;
+
+  /* Accents for Love Day */
+  --color-lavender-50: #f7f6ff;
   --color-lavender-100: #ebe9fe;
   --color-lavender-200: #ddd6fe;
   --color-lavender-300: #c4b5fd;
-  --color-lavender-400: #a78bfa;
   --color-lavender-500: #8b5cf6;
 
-  --color-pinky-50: #fdf2f8;
-  --color-pinky-100: #fce7f3;
-  --color-pinky-200: #fbcfe8;
-  --color-pinky-300: #f9a8d4;
+  --color-pinky-50: #faf5f0;
+  --color-pinky-100: #f2e7dc;
+  --color-pinky-200: #e6d3c1;
+  --color-pinky-300: #d2b49c;
+  --color-pinky-400: #a98672;
 
-  --font-sans: 'Inter', sans-serif;
+  /* Typography */
+  --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  /* Tiêu đề: cùng họ Be Vietnam Pro nhưng đậm 800 — bỏ chữ serif "boutique" */
+  --font-serif: 'Be Vietnam Pro', system-ui, sans-serif;
 
-  --radius-xl: 14px;
-  --radius-2xl: 18px;
+  /* Border Radius (sm 8px, md 12px, lg 20px, full) */
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 22px;
+  --radius-xl: 28px;
+  --radius-full: 9999px;
 
+  /* Shadows (Soft, layered, modern) */
+  --shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.04);
+  --shadow-sm: 0 2px 8px -1px rgba(0, 0, 0, 0.05), 0 1px 3px -1px rgba(0, 0, 0, 0.03);
+  --shadow-md: 0 4px 16px -2px rgba(0, 0, 0, 0.06), 0 2px 6px -1px rgba(0, 0, 0, 0.03);
+  --shadow-lg: 0 12px 32px -4px rgba(0, 0, 0, 0.08), 0 4px 12px -2px rgba(0, 0, 0, 0.03);
+  --shadow-glow: 0 0 24px rgba(107, 76, 65, 0.28);
+  /* Sticker: bóng cứng màu mực — dấu ấn Gen Z */
+  --shadow-pop: 0 4px 12px -2px rgba(107, 76, 65, 0.3);
+  --shadow-pop-sm: 0 2px 10px rgba(58, 42, 36, 0.08);
   --shadow-soft: 0 4px 20px -2px rgba(0, 0, 0, 0.05);
-  --shadow-glow: 0 0 20px rgba(225, 29, 72, 0.15);
+
+  /* Motion Timing & Curves */
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 320ms;
+  --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
+
+/* Khu quản trị (tên class giữ nguyên): tiêu đề nhẹ hơn cho bảng dày dữ liệu */
+.theme-rose h1, .theme-rose h2, .theme-rose h3 { font-weight: 700; letter-spacing: -0.01em; }
+.theme-rose ::selection { background: var(--color-primary-200); }
 
 @layer base {
+  html {
+    font-family: var(--font-sans);
+    color: var(--color-warm-900);
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, .font-serif {
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  ::selection {
+    background: var(--color-primary-300);
+    color: var(--color-ink);
+  }
+
   body {
-    @apply bg-lavender-50 text-gray-800 font-sans antialiased;
+    background-color: var(--color-warm-50);
+    color: var(--color-warm-900);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Accessible outline for keyboard navigation */
+  :focus-visible {
+    outline: 2px solid var(--color-primary-500);
+    outline-offset: 2px;
   }
 }
 
+/* Numeric & currency displays */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Shimmer animation for Skeleton */
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.animate-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.animate-shimmer::after {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  transform: translateX(-100%);
+  background-image: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0,
+    rgba(255, 255, 255, 0.4) 20%,
+    rgba(255, 255, 255, 0.6) 60%,
+    rgba(255, 255, 255, 0)
+  );
+  animation: shimmer 1.6s infinite;
+  content: '';
+}
+
+/* Compatibility component classes updated to new design tokens */
 @layer components {
   .btn-primary {
-    @apply bg-primary-600 text-white font-medium py-3 px-6 rounded-xl shadow-soft hover:bg-primary-700 hover:shadow-glow transition-all duration-300;
+    @apply inline-flex items-center justify-center font-bold py-2.5 px-5 rounded-[14px] bg-btn text-btn-fg border-2 border-edge shadow-btn hover:bg-btn-hover hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all duration-200 ease-pop disabled:opacity-50 disabled:pointer-events-none;
   }
   .btn-secondary {
-    @apply bg-pinky-100 text-primary-600 font-medium py-3 px-6 rounded-xl hover:bg-pinky-200 transition-all duration-300;
+    @apply inline-flex items-center justify-center font-bold py-2.5 px-5 rounded-[14px] bg-warm-100 text-ink border-2 border-edge hover:bg-warm-200 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all duration-200 ease-pop disabled:opacity-50 disabled:pointer-events-none;
   }
   .card {
-    @apply bg-white rounded-2xl border border-gray-100 shadow-soft overflow-hidden;
+    @apply bg-white rounded-[22px] border-2 border-edge shadow-btn-sm overflow-hidden transition-all duration-200 ease-pop;
   }
   .input-field {
-    @apply w-full border border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-400 focus:border-transparent transition-all;
+    @apply w-full border-2 border-warm-300 rounded-[12px] px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:border-ink focus:shadow-pop-sm transition-all;
+  }
+
+  /* Khối dựng theo bản thiết kế shop (Shop-*.dc.html) — dùng trong phần tử có lớp .round-ui */
+  .ds-card { @apply bg-white rounded-[18px] shadow-card; }
+  .ds-btn { @apply inline-flex items-center justify-center gap-2 h-11 px-[18px] rounded-[14px] text-sm font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed; }
+  .ds-btn-lg { @apply h-[52px] px-5 text-[15px]; }
+  .ds-btn-p { @apply bg-btn text-white shadow-btn hover:bg-btn-hover; }
+  .ds-btn-s { @apply bg-warm-100 text-ink hover:bg-warm-200; }
+  .ds-btn-k { @apply bg-ink text-white hover:bg-warm-800; }
+  .ds-chip { @apply inline-flex items-center justify-center h-9 max-md:h-10 px-3.5 rounded-full bg-fill text-[13px] font-medium text-warm-700 whitespace-nowrap transition-colors hover:bg-warm-100; }
+  .ds-chip-on { @apply bg-ink text-white hover:bg-ink; }
+  .ds-size { @apply inline-flex items-center justify-center h-9 max-md:h-10 min-w-11 px-2.5 rounded-[12px] bg-fill text-[13px] font-semibold text-warm-700 transition-colors hover:bg-warm-100; }
+  .ds-size-on { @apply bg-ink text-white hover:bg-ink; }
+  .ds-sub { @apply text-xs text-warm-500; }
+  .ds-label { @apply text-xs font-bold uppercase tracking-[.06em] text-warm-500; }
+  .ds-tag { @apply inline-block px-[9px] py-[3px] rounded-full bg-primary-50 text-primary-700 text-xs font-semibold; }
+  .ds-tag-dark { @apply inline-block px-[9px] py-[3px] rounded-[8px] bg-ink text-white text-[11px] font-bold; }
+  .ds-tag-soft { @apply inline-block px-[9px] py-[3px] rounded-full bg-warm-100 text-warm-700 text-xs font-semibold; }
+  .ds-input { @apply h-11 w-full rounded-[14px] bg-fill px-3.5 text-sm text-ink placeholder:text-warm-500 focus:outline-none focus:ring-2 focus:ring-primary-200; }
+  .ds-swatch { @apply inline-block w-3.5 h-3.5 rounded-[5px] shadow-[inset_0_0_0_1px_rgba(17,17,17,.18)]; }
+}
+
+/* Toasts (components/feedback/ToastProvider.jsx) */
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(-8px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes toast-progress {
+  from { width: 100%; }
+  to { width: 0; }
+}
+.toast-enter {
+  animation: toast-in 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.toast-progress {
+  animation-name: toast-progress;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast-enter { animation: none; }
+  .animate-shimmer::after { animation: none; }
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* <SearchBox> clear button reset */
+.search-box::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* Không viền: nút bỏ đường viền trung tính (xám / đỏ cảnh báo). Giữ nguyên viền màu chủ đạo của trạng thái "đang chọn"
+   và gạch chân của tab. Nằm ngoài layer nên thắng cả class border-* viết tay. */
+button:is([class*="border-gray-"], [class*="border-warm-"], [class*="border-neutral-"], [class*="border-red-"], [class*="border-danger-"]):not([class*="border-primary-"]):not([class*="border-b-"]):not([class*="border-t-"]),
+.btn-primary,
+.btn-secondary,
+a[class*="btn-"] {
+  border-color: transparent;
+}
+/* nút trắng / không nền: tô nền xám nhạt để vẫn nhận ra nút khi đã bỏ viền */
+button:is([class*="border-gray-"], [class*="border-warm-"], [class*="border-neutral-"]):not([class*="border-primary-"]):not([class*="border-b-"]):not([class*="bg-"]),
+button.bg-white:is([class*="border-gray-"], [class*="border-warm-"], [class*="border-neutral-"]):not([class*="border-primary-"]) {
+  background-color: var(--color-warm-100);
+}
+
+/* Giao diện vuông góc: không bo góc ở bất kỳ đâu (nút, thẻ, ô nhập, hộp thoại, ảnh, nhãn...).
+   Một quy tắc chung thay cho hàng trăm lớp rounded-*; chỉ giữ tròn cho vòng xoay "đang tải" và ô chọn tròn (radio).
+   Muốn bo lại một khối: thêm lớp .keep-round cho nó.
+   Nằm trong @layer base (đứng trước utilities): với !important lớp đứng trước thắng, nên cả !rounded-full cũng bị bỏ. */
+@layer base {
+  /* .round-ui: các trang shop đã có bản thiết kế (bo góc 18 / 14 / 999px) không theo quy tắc vuông */
+  *:not(.round-ui, .round-ui *),
+  *:not(.round-ui, .round-ui *)::before,
+  *:not(.round-ui, .round-ui *)::after {
+    border-radius: 0 !important;
+  }
+  .animate-spin,
+  input[type="radio"],
+  .keep-round {
+    border-radius: 9999px !important;
+  }
+  /* Nút bo 14px như ảnh mẫu (đứng sau quy tắc chung nên thắng theo độ đặc hiệu). */
+  button:not(.round-ui, .round-ui *) {
+    border-radius: 14px !important;
   }
 }
