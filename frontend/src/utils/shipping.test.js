@@ -28,3 +28,11 @@ test('shipping.js: isInnerRegion recognizes nội tỉnh variations', () => {
   assert.equal(isInnerRegion('ngoại tỉnh'), false);
   assert.equal(isInnerRegion('Hà Nội'), false);
 });
+
+test('shipping.js: calculateShippingFee applies volumetric weight calculation (max of actual weight or L*W*H/6000)', () => {
+  // 30 x 20 x 10 cm = 6000 / 6000 = 1.0 kg volumetric weight. Actual weight 0.6 kg -> chargeable = 1.0 kg -> base fee (outer 30000)
+  assert.equal(calculateShippingFee(200000, 'ngoại tỉnh', { weight: 0.6, length: 30, width: 20, height: 10 }), 30000);
+
+  // 40 x 30 x 20 cm = 24000 / 6000 = 4.0 kg volumetric weight. Actual weight 1.0 kg -> chargeable = 4.0 kg -> base fee (20000) + 3 extra kg * 10000 = 50000
+  assert.equal(calculateShippingFee(200000, 'nội tỉnh', 1.0, { length: 40, width: 30, height: 20 }), 50000);
+});

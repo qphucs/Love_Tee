@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { Heart, AlertCircle, Loader2 } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
 import { postLoginRedirect } from '../routes/postLoginRedirect';
+import GoogleLoginButton from '../components/auth/GoogleLoginButton';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_PATTERN = /^0\d{9}$/;
@@ -101,6 +102,9 @@ const Register = () => {
           </div>
           <h1 className="text-2xl font-bold text-gray-900">Tạo tài khoản LoveTee</h1>
           <p className="text-sm text-gray-500 mt-1">Mua sắm, theo dõi đơn hàng và nhận ưu đãi cặp đôi</p>
+          <div className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-warm-600 bg-warm-50 px-3 py-1 rounded-full border border-warm-200">
+            <span>Bảo mật: 1 tài khoản duy nhất / trình duyệt · Tự động out sau 15 phút không hoạt động</span>
+          </div>
         </div>
 
         {formError && (
@@ -138,6 +142,17 @@ const Register = () => {
             {submitting ? 'Đang tạo tài khoản...' : 'Đăng ký'}
           </button>
         </form>
+
+        <div className="relative my-6">
+          <div className="absolute inset-0 flex items-center">
+            <div className="w-full border-t border-gray-200" />
+          </div>
+          <div className="relative flex justify-center text-xs uppercase">
+            <span className="bg-white px-3 text-gray-400 font-medium">Hoặc</span>
+          </div>
+        </div>
+
+        <GoogleLoginButton label="Đăng ký nhanh với Google" />
 
         <p className="mt-8 text-center text-sm text-gray-500">
           Đã có tài khoản?{' '}

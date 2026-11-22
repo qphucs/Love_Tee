@@ -1,125 +1,140 @@
-import { useRef, useState } from 'react';
-import { CalendarHeart, ImagePlus, Loader2, Trash2, UsersRound } from 'lucide-react';
-import { assetUrl } from '../../services/apiClient';
+import { useState, useRef } from 'react';
+import { CalendarHeart, Camera, Loader2, Trash2, Check } from 'lucide-react';
 import coupleApi from '../../services/coupleApi';
-import useConfirm from '../../hooks/useConfirm';
+import { assetUrl } from '../../services/apiClient';
 import useToast from '../../hooks/useToast';
 
-const localToday = () => {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+const toDateInputValue = (value) => {
+  if (!value) return '';
+  const str = String(value);
+  return str.length >= 10 ? str.slice(0, 10) : str;
 };
 
+/**
+ * Allows an active couple to update their anniversary date and couple cover photo.
+ */
 const CoupleProfileEditor = ({ couple, onUpdated }) => {
-  const [date, setDate] = useState(couple.anniversaryDate || '');
-  const [busy, setBusy] = useState(false);
-  const fileInput = useRef(null);
-  const confirm = useConfirm();
   const toast = useToast();
+  const fileInputRef = useRef(null);
+  const [anniversaryDate, setAnniversaryDate] = useState(() => toDateInputValue(couple?.anniversaryDate));
+  const [savingDate, setSavingDate] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
-  const saveDate = async () => {
-    if (!date || date === couple.anniversaryDate) return;
-    if (date > localToday()) {
-      toast.warning('Ngày bắt đầu yêu không được ở tương lai');
-      return;
-    }
-    setBusy(true);
+  if (!couple?.coupleId) return null;
+
+  const photoSrc = couple.photoUrl ? assetUrl(couple.photoUrl) : null;
+
+  const handleSaveDate = async (event) => {
+    event.preventDefault();
     try {
-      await coupleApi.updateProfile(couple.coupleId, date);
-      await onUpdated();
-      toast.success('Đã cập nhật ngày bắt đầu yêu');
-    } catch {
-      // API reports the validation or milestone restriction message.
+      setSavingDate(true);
+      await coupleApi.updateProfile(couple.coupleId, anniversaryDate || null);
+      toast.success('Đã cập nhật ngày kỷ niệm của cặp đôi!');
+      onUpdated?.();
+    } catch (err) {
+      toast.error(err?.message || 'Không thể cập nhật ngày kỷ niệm.');
     } finally {
-      setBusy(false);
+      setSavingDate(false);
     }
   };
 
-  const uploadPhoto = async (event) => {
+  const handlePhotoChange = async (event) => {
     const file = event.target.files?.[0];
-    event.target.value = '';
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      toast.warning('Ảnh cặp đôi tối đa 5 MB');
-      return;
-    }
-    setBusy(true);
     try {
+      setUploadingPhoto(true);
       await coupleApi.uploadPhoto(couple.coupleId, file);
-      await onUpdated();
-      toast.success('Đã cập nhật ảnh cặp đôi');
-    } catch {
-      // API reports the image validation message.
+      toast.success('Đã cập nhật ảnh bìa cặp đôi!');
+      onUpdated?.();
+    } catch (err) {
+      toast.error(err?.message || 'Không thể tải ảnh lên.');
     } finally {
-      setBusy(false);
+      setUploadingPhoto(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
 
-  const deletePhoto = async () => {
-    const ok = await confirm({
-      title: 'Gỡ ảnh cặp đôi?',
-      message: 'Ảnh chung sẽ được gỡ khỏi hồ sơ Love Day.',
-      confirmText: 'Gỡ ảnh',
-      tone: 'danger',
-    });
-    if (!ok) return;
-    setBusy(true);
+  const handleDeletePhoto = async () => {
     try {
+      setUploadingPhoto(true);
       await coupleApi.deletePhoto(couple.coupleId);
-      await onUpdated();
-      toast.success('Đã gỡ ảnh cặp đôi');
-    } catch {
-      // API reports the server error.
+      toast.success('Đã xóa ảnh cặp đôi.');
+      onUpdated?.();
+    } catch (err) {
+      toast.error(err?.message || 'Không thể xóa ảnh.');
     } finally {
-      setBusy(false);
+      setUploadingPhoto(false);
     }
   };
 
   return (
-    <section className="bg-white rounded-3xl border border-pink-100 p-5 sm:p-6 shadow-sm">
-      <div className="flex items-center gap-2 mb-4">
-        <UsersRound className="w-5 h-5 text-primary-500" />
-        <h2 className="text-lg font-bold text-gray-900">Hồ sơ cặp đôi</h2>
-      </div>
-      <div className="grid gap-6 md:grid-cols-[180px_1fr]">
-        <div>
-          {couple.couplePhotoUrl ? (
-            <img src={assetUrl(couple.couplePhotoUrl)} alt={`Ảnh của ${couple.coupleName || 'cặp đôi'}`}
-              className="w-full aspect-square rounded-2xl object-cover border border-pink-100" />
-          ) : (
-            <div className="w-full aspect-square rounded-2xl bg-pinky-50 text-primary-300 flex items-center justify-center border border-pink-100">
-              <UsersRound className="w-12 h-12" />
-            </div>
-          )}
-          <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={uploadPhoto} />
-          <div className="flex gap-2 mt-3">
-            <button type="button" onClick={() => fileInput.current?.click()} disabled={busy}
-              className="flex-1 justify-center px-3 py-2 rounded-xl bg-primary-50 text-primary-700 text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50">
-              {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImagePlus className="w-4 h-4" />}
-              {couple.couplePhotoUrl ? 'Đổi ảnh' : 'Thêm ảnh'}
-            </button>
-            {couple.couplePhotoUrl && (
-              <button type="button" onClick={deletePhoto} disabled={busy} aria-label="Gỡ ảnh cặp đôi"
-                className="px-3 py-2 rounded-xl border border-red-100 text-red-600 hover:bg-red-50 disabled:opacity-50">
-                <Trash2 className="w-4 h-4" />
-              </button>
+    <section className="rounded-3xl bg-white border border-warm-200 p-5 sm:p-6 shadow-sm">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
+        <div className="flex items-center gap-4">
+          <div className="w-16 h-16 rounded-2xl bg-primary-50 border border-primary-100 overflow-hidden flex items-center justify-center shrink-0">
+            {photoSrc ? (
+              <img src={photoSrc} alt={couple.coupleName || 'Ảnh cặp đôi'} className="w-full h-full object-cover" />
+            ) : (
+              <Camera className="w-6 h-6 text-primary-500" aria-hidden="true" />
             )}
           </div>
-          <p className="mt-2 text-xs text-gray-400">JPG, PNG hoặc WEBP · tối đa 5 MB · ảnh từ 200 × 200 px</p>
+          <div>
+            <h3 className="text-base font-bold text-warm-900">Hồ sơ cặp đôi</h3>
+            <p className="text-xs text-warm-500 mt-0.5">Cập nhật ảnh kỷ niệm và ngày bắt đầu yêu của hai bạn.</p>
+            <div className="flex flex-wrap items-center gap-2 mt-2">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handlePhotoChange}
+                className="hidden"
+                aria-label="Chọn ảnh cặp đôi"
+              />
+              <button
+                type="button"
+                disabled={uploadingPhoto}
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-warm-100 hover:bg-warm-200 px-3 py-1.5 text-xs font-semibold text-ink transition-colors disabled:opacity-60"
+              >
+                {uploadingPhoto ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
+                {photoSrc ? 'Đổi ảnh' : 'Tải ảnh lên'}
+              </button>
+              {photoSrc && (
+                <button
+                  type="button"
+                  disabled={uploadingPhoto}
+                  onClick={handleDeletePhoto}
+                  className="inline-flex items-center gap-1 rounded-xl bg-red-50 hover:bg-red-100 px-3 py-1.5 text-xs font-semibold text-red-700 transition-colors disabled:opacity-60"
+                >
+                  <Trash2 className="w-3.5 h-3.5" /> Xóa ảnh
+                </button>
+              )}
+            </div>
+          </div>
         </div>
-        <div className="flex flex-col items-start">
-          <label htmlFor="coupleStartDate" className="text-sm font-semibold text-gray-700 inline-flex items-center gap-2">
-            <CalendarHeart className="w-4 h-4 text-primary-500" /> Ngày bắt đầu yêu
-          </label>
-          <input id="coupleStartDate" type="date" value={date}
-            onChange={(event) => setDate(event.target.value)} disabled={busy}
-            className="input-field h-11 mt-2 max-w-xs" />
-          <p className="text-xs text-gray-500 mt-2">Chỉ để ghi trên hồ sơ; ngày yêu và cột mốc Love Day tính từ lúc hai bạn ghép đôi.</p>
-          <button type="button" onClick={saveDate} disabled={busy || !date || date === couple.anniversaryDate}
-            className="mt-4 px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50">
-            {busy && <Loader2 className="w-4 h-4 animate-spin" />} Lưu ngày
+
+        <form onSubmit={handleSaveDate} className="flex flex-wrap items-end gap-2.5">
+          <div>
+            <label htmlFor="couple-anniversary-date" className="block text-xs font-semibold text-warm-700 mb-1">
+              <span className="inline-flex items-center gap-1"><CalendarHeart className="w-3.5 h-3.5 text-primary-600" /> Ngày bắt đầu yêu</span>
+            </label>
+            <input
+              id="couple-anniversary-date"
+              type="date"
+              value={anniversaryDate}
+              onChange={(e) => setAnniversaryDate(e.target.value)}
+              className="h-10 rounded-xl border border-warm-300 px-3 text-sm text-ink bg-white focus:outline-none focus:border-primary-500"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={savingDate}
+            className="h-10 inline-flex items-center gap-1.5 rounded-xl bg-btn hover:bg-btn-hover px-4 text-sm font-semibold text-white transition-colors disabled:opacity-60"
+          >
+            {savingDate ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+            Lưu ngày
           </button>
-        </div>
+        </form>
       </div>
     </section>
   );

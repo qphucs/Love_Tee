@@ -9,6 +9,7 @@ import adminWalletApi from '../../services/adminWalletApi';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDateTime } from '../../utils/formatDate';
 import useToast from '../../hooks/useToast';
+import RevenueChart from '../../components/admin/RevenueChart';
 
 const RANGES = [
   { key: '7d', label: '7 ngày qua', previous: 'so với 7 ngày trước' },
@@ -78,23 +79,125 @@ const Card = ({ title, value, icon, color, children, to }) => {
     : <div className={frame}>{body}</div>;
 };
 
-const PaymentBreakdownCard = ({ payments }) => (
-  <section className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
-    <div className="mb-4">
-      <h3 className="font-bold text-gray-900">Tiền đã thu theo phương thức</h3>
-    </div>
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-      <div className="rounded-xl bg-green-50 p-4">
-        <p className="text-sm text-gray-600">Tiền mặt / COD</p>
-        <p className="text-xl font-bold text-green-700 mt-1"><MoneyText value={payments?.cash ?? 0} /></p>
+const PaymentBreakdownCard = ({ payments }) => {
+  const cash = payments?.cash ?? 0;
+  const bank = payments?.bankTransfer ?? 0;
+  const total = cash + bank;
+  const cashPercent = total > 0 ? (cash / total) * 100 : 50;
+  const bankPercent = total > 0 ? (bank / total) * 100 : 50;
+
+  const radius = 36;
+  const circ = 2 * Math.PI * radius;
+  const cashStroke = (cashPercent / 100) * circ;
+  const cashOffset = 0;
+  const bankOffset = -cashStroke;
+
+  return (
+    <section className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+        <div>
+          <h3 className="text-lg font-bold text-gray-900">Tiền đã thu theo phương thức</h3>
+          <p className="text-xs text-gray-500 mt-0.5">Thống kê tỷ trọng doanh thu theo hình thức thanh toán</p>
+        </div>
+        <div className="text-sm font-semibold text-gray-700 bg-gray-50 px-3 py-1.5 rounded-xl border border-gray-200 inline-flex items-center gap-2">
+          <span>Tổng thu:</span>
+          <span className="text-primary-600 font-bold"><MoneyText value={total} /></span>
+        </div>
       </div>
-      <div className="rounded-xl bg-blue-50 p-4">
-        <p className="text-sm text-gray-600">Chuyển khoản / VNPay</p>
-        <p className="text-xl font-bold text-blue-700 mt-1"><MoneyText value={payments?.bankTransfer ?? 0} /></p>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+        {/* Left: Donut Chart & Legend */}
+        <div className="lg:col-span-5 flex flex-col sm:flex-row items-center justify-center gap-6 bg-gray-50/70 p-5 rounded-2xl border border-gray-100">
+          <div className="relative w-36 h-36 flex items-center justify-center shrink-0">
+            <svg className="w-36 h-36 transform -rotate-90" viewBox="0 0 100 100">
+              <circle cx="50" cy="50" r={radius} fill="transparent" stroke="#e5e7eb" strokeWidth="16" />
+              <circle cx="50" cy="50" r={radius} fill="transparent" stroke="#10b981" strokeWidth="16"
+                strokeDasharray={`${cashStroke} ${circ}`} strokeDashoffset={cashOffset} />
+              <circle cx="50" cy="50" r={radius} fill="transparent" stroke="#3b82f6" strokeWidth="16"
+                strokeDasharray={`${circ - cashStroke} ${circ}`} strokeDashoffset={bankOffset} />
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+              <span className="text-[11px] font-medium text-gray-500">Tỷ trọng</span>
+              <span className="text-xs font-bold text-gray-900">100%</span>
+            </div>
+          </div>
+          <div className="space-y-3 w-full">
+            <div className="flex items-center justify-between gap-3 text-sm">
+              <div className="flex items-center gap-2">
+                <span className="w-3 h-3 rounded-full bg-emerald-500 shrink-0" />
+                <span className="text-gray-600 font-medium">Tiền mặt / COD</span>
+              </div>
+              <span className="font-bold text-emerald-700">{cashPercent.toFixed(1)}%</span>
+            </div>
+            <div className="flex items-center justify-between gap-3 text-sm">
+              <div className="flex items-center gap-2">
+                <span className="w-3 h-3 rounded-full bg-blue-500 shrink-0" />
+                <span className="text-gray-600 font-medium">CK / VNPay</span>
+              </div>
+              <span className="font-bold text-blue-700">{bankPercent.toFixed(1)}%</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Detailed Statistical Table & Cards */}
+        <div className="lg:col-span-7 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="rounded-xl bg-emerald-50/80 border border-emerald-100 p-4 transition hover:shadow-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-emerald-800 uppercase tracking-wider">Tiền mặt / COD</span>
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+              </div>
+              <p className="text-xl font-bold text-emerald-700 mt-2"><MoneyText value={cash} /></p>
+              <p className="text-xs text-emerald-600 mt-1">{cashPercent.toFixed(1)}% tổng doanh thu</p>
+            </div>
+            <div className="rounded-xl bg-blue-50/80 border border-blue-100 p-4 transition hover:shadow-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-blue-800 uppercase tracking-wider">Chuyển khoản / VNPay</span>
+                <span className="w-2.5 h-2.5 rounded-full bg-blue-500" />
+              </div>
+              <p className="text-xl font-bold text-blue-700 mt-2"><MoneyText value={bank} /></p>
+              <p className="text-xs text-blue-600 mt-1">{bankPercent.toFixed(1)}% tổng doanh thu</p>
+            </div>
+          </div>
+
+          {/* Statistical Table */}
+          <div className="overflow-x-auto rounded-xl border border-gray-100">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-gray-50 text-xs font-semibold text-gray-500 uppercase tracking-wider border-b border-gray-100">
+                <tr>
+                  <th className="px-4 py-2.5">Phương thức thanh toán</th>
+                  <th className="px-4 py-2.5 text-right">Doanh thu (VNĐ)</th>
+                  <th className="px-4 py-2.5 text-right">Tỷ trọng (%)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100 text-gray-700 bg-white">
+                <tr>
+                  <td className="px-4 py-3 font-medium flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500" /> Tiền mặt / COD
+                  </td>
+                  <td className="px-4 py-3 text-right font-bold text-gray-900"><MoneyText value={cash} /></td>
+                  <td className="px-4 py-3 text-right font-semibold text-emerald-700">{cashPercent.toFixed(1)}%</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3 font-medium flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-blue-500" /> Chuyển khoản / VNPay
+                  </td>
+                  <td className="px-4 py-3 text-right font-bold text-gray-900"><MoneyText value={bank} /></td>
+                  <td className="px-4 py-3 text-right font-semibold text-blue-700">{bankPercent.toFixed(1)}%</td>
+                </tr>
+                <tr className="bg-gray-50/50 font-bold">
+                  <td className="px-4 py-3 text-gray-900">Tổng cộng</td>
+                  <td className="px-4 py-3 text-right text-primary-600"><MoneyText value={total} /></td>
+                  <td className="px-4 py-3 text-right text-gray-900">100.0%</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
-    </div>
-  </section>
-);
+    </section>
+  );
+};
 
 /** LoveTee's own figures: what couples buy and what the Love Day vouchers cost. */
 const CoupleRevenueCard = ({ couples, net }) => {
@@ -255,6 +358,8 @@ const Dashboard = () => {
       </div>
 
       <PaymentBreakdownCard payments={data.paymentBreakdown} />
+
+      <RevenueChart />
 
       <WalletCard />
 

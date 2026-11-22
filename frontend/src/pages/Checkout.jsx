@@ -9,7 +9,9 @@ import Loading from '../components/shared/Loading';
 import ErrorState from '../components/shared/ErrorState';
 import EmptyState from '../components/shared/EmptyState';
 import useCart from '../hooks/useCart';
+import useAuth from '../hooks/useAuth';
 import useToast from '../hooks/useToast';
+import GoogleLoginButton from '../components/auth/GoogleLoginButton';
 import { CHECK_FIELDS_MESSAGE } from '../services/apiClient';
 import AddressPicker from '../components/account/AddressPicker';
 import WalletPaymentBox from '../components/account/WalletPaymentBox';
@@ -25,6 +27,7 @@ import { calculateShippingFee, FREESHIP_THRESHOLD, isInnerRegion } from '../util
 const Checkout = () => {
   const location = useLocation();
   const { refreshCart, isSelected } = useCart();
+  const { isAuthenticated } = useAuth();
   const toast = useToast();
   const confirm = useConfirm();
   // Vouchers the customer applied on the cart page (first pricing); the codes applied here are kept in codesRef.
@@ -353,6 +356,14 @@ const Checkout = () => {
 
       <div className="flex flex-col lg:flex-row gap-8">
         <div className="w-full lg:w-1/2 space-y-6">
+          {!isAuthenticated && (
+            <div className="bg-pink-50 border border-pink-100 rounded-2xl p-6 shadow-xs">
+              <h3 className="text-base font-bold text-gray-900 mb-1">Đăng nhập để thanh toán nhanh hơn</h3>
+              <p className="text-xs text-gray-600 mb-4">Sử dụng tài khoản Google của bạn để lưu lịch sử đơn hàng và tích điểm thành viên LoveTee.</p>
+              <GoogleLoginButton label="Tiếp tục với Google" onSuccess={() => loadCheckoutData()} />
+            </div>
+          )}
+
           {/* Shipping Info */}
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
             <h2 className="text-lg font-bold text-gray-900 mb-6 flex items-center gap-2">

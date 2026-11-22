@@ -45,6 +45,7 @@ export const FAQSection = () => {
 
   return (
     <section
+      id="faq"
       aria-label="Câu hỏi thường gặp"
       className="mx-4 sm:mx-6 lg:mx-10 mt-12 rounded-[22px] bg-white border border-[#eee1d4] p-6 sm:p-9 shadow-card"
     >
