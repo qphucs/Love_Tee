@@ -2,6 +2,8 @@ package com.lovetee.wallet.service;
 
 import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.response.PageResponse;
+import com.lovetee.common.search.DateRanges;
+import com.lovetee.common.search.KeywordSearch;
 import com.lovetee.common.util.Paging;
 import com.lovetee.customer.entity.CustomerProfile;
 import com.lovetee.customer.repository.CustomerProfileRepository;
@@ -165,10 +167,13 @@ public class WalletQueryService {
     }
 
     /** status: pending | completed | expired | cancelled | mismatch; late = only payments that came after the deadline. */
-    public PageResponse<AdminTopupView> topups(String status, Boolean late, String keyword, Long customerId, int page, int size) {
+    public PageResponse<AdminTopupView> topups(String status, Boolean late, String keyword, Long customerId,
+                                                LocalDate fromDate, LocalDate toDate, int page, int size) {
+        DateRanges.requireOrdered(fromDate, toDate);
         String code = keyword == null || keyword.isBlank() ? null : "%" + keyword.trim().toUpperCase(Locale.ROOT) + "%";
         Page<WalletTopup> rows = topupRepository.search(status == null || status.isBlank() ? null : status, late, code,
-                customerId, Paging.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt", "topupId")));
+                customerId, DateRanges.startOf(fromDate), DateRanges.endExclusiveOf(toDate),
+                Paging.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt", "topupId")));
         Map<Long, CustomerProfile> customers = customerProfileRepository.findAllById(
                         rows.getContent().stream().map(WalletTopup::getCustomerId).distinct().toList()).stream()
                 .collect(Collectors.toMap(CustomerProfile::getCustomerId, Function.identity()));
@@ -201,8 +206,12 @@ public class WalletQueryService {
     }
 
     /** result: matched | mismatch | late | unmatched, empty = every transfer; newest first. */
-    public PageResponse<AdminTransferView> transfers(String result, int page, int size) {
+    public PageResponse<AdminTransferView> transfers(String result, String keyword, LocalDate fromDate, LocalDate toDate,
+                                                      int page, int size) {
+        DateRanges.requireOrdered(fromDate, toDate);
         Page<PaymentWebhookEvent> rows = eventRepository.search(result == null || result.isBlank() ? null : result,
+                KeywordSearch.pattern(keyword),
+                DateRanges.startOf(fromDate), DateRanges.endExclusiveOf(toDate),
                 Paging.of(page, size, Sort.by(Sort.Direction.DESC, "receivedAt", "eventId")));
         Map<Integer, String> codes = new HashMap<>();
         topupRepository.findAllById(rows.getContent().stream().map(PaymentWebhookEvent::getTopupId).filter(Objects::nonNull)

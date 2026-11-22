@@ -16,7 +16,8 @@ import useConfirm from '../../hooks/useConfirm';
 import useToast from '../../hooks/useToast';
 import useUnsavedChanges, { isDirty } from '../../hooks/useUnsavedChanges';
 import SearchBox from '../../components/shared/SearchBox';
-import IdField from '../../components/admin/IdField';
+import DateRangeFilter from '../../components/shared/DateRangeFilter';
+import { dateRangeParams } from '../../utils/dateRange';
 import Highlight from '../../components/shared/Highlight';
 import NoResults from '../../components/shared/NoResults';
 import { slugify } from '../../utils/searchText';
@@ -55,12 +56,11 @@ const CategoryProducts = ({ categoryId }) => {
     <div className="border border-gray-100 rounded-xl overflow-hidden">
       <table className="w-full text-sm">
         <thead className="bg-gray-50 text-gray-500 text-left">
-          <tr><th className="px-3 py-2 font-medium">ID</th><th className="px-3 py-2 font-medium">Sản phẩm</th><th className="px-3 py-2 font-medium text-right">Giá</th><th className="px-3 py-2 font-medium text-right">Tồn</th></tr>
+          <tr><th className="px-3 py-2 font-medium">Sản phẩm</th><th className="px-3 py-2 font-medium text-right">Giá</th><th className="px-3 py-2 font-medium text-right">Tồn</th></tr>
         </thead>
         <tbody className="divide-y divide-gray-50">
           {result.items.map((product) => (
             <tr key={product.productId} className={product.isActive ? '' : 'opacity-60'}>
-              <td className="px-3 py-2 font-mono text-xs">{product.productCode}</td>
               <td className="px-3 py-2">
                 <Link to={`/admin/products/${product.productId}/edit`} className="hover:text-primary-600 font-medium">{product.productName}</Link>
                 {!product.isActive && <span className="ml-2 text-[11px] text-gray-500">Ngừng kinh doanh</span>}
@@ -80,8 +80,10 @@ const CategoryProducts = ({ categoryId }) => {
 const Categories = () => {
   const list = useListQuery({
     // shows the active categories first; 'all' is the explicit "Tất cả trạng thái" (an empty value would fall back to the default)
-    defaults: { status: 'active', sort: '' },
-    fetcher: ({ status, ...query }, options) => adminCategoryApi.getCategories({ ...query, status: status === 'all' ? '' : status }, options),
+    defaults: { status: 'active', sort: '', from: '', to: '' },
+    fetcher: ({ status, from, to, ...query }, options) => adminCategoryApi.getCategories({
+      ...query, status: status === 'all' ? '' : status, ...dateRangeParams(from, to),
+    }, options),
   });
   const { params, setParams, setPage, setSize, result, loading, error, keyword, reload } = list;
   const toast = useToast();
@@ -237,6 +239,7 @@ const Categories = () => {
             <option value="active">Đang hoạt động</option>
             <option value="inactive">Ngừng</option>
           </select>
+          <DateRangeFilter from={params.from} to={params.to} onChange={setParams} label="Ngày tạo" />
         </div>
       </div>
 
@@ -349,7 +352,6 @@ const Categories = () => {
         {editing && (
           <form id="category-form" onSubmit={save} noValidate className="space-y-4 text-sm">
             {formErrors.form && <p className="text-red-600 bg-red-50 rounded-lg p-2">{formErrors.form}</p>}
-            <IdField value={editing.category?.categoryCode ?? null} />
             <label className="block">
               <span className="font-medium text-gray-700">Tên danh mục *</span>
               <input value={editing.form.categoryName} maxLength={100} onChange={(event) => updateForm('categoryName', event.target.value)} className={`${inputClass} mt-1`} />

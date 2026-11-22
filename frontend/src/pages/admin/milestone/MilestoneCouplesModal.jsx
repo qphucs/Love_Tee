@@ -3,25 +3,56 @@ import { Pencil } from 'lucide-react';
 import Drawer, { DetailGrid } from '../../../components/admin/Drawer';
 import Loading from '../../../components/shared/Loading';
 import ErrorState from '../../../components/shared/ErrorState';
+import NoResults from '../../../components/shared/NoResults';
 import Pagination from '../../../components/shared/Pagination';
+import SearchBox from '../../../components/shared/SearchBox';
+import DateRangeFilter from '../../../components/shared/DateRangeFilter';
 import usePaged from '../../../hooks/usePaged';
+import useLocalSearch from '../../../hooks/useLocalSearch';
 import { adminMilestoneApi } from '../../../services/adminApi';
+import { dateRangeParams } from '../../../utils/dateRange';
 import { formatDateTime } from '../../../utils/formatDate';
 import { COUPLE_STATUS, REWARD_STATUS } from './coupleStatus';
 
 /** Couples that reached the milestone and the state of their reward, page by page. */
 const MilestoneCouples = ({ milestoneId }) => {
-  const { result, error, setPage, setSize } = usePaged((page, size) => adminMilestoneApi.couples(milestoneId, { page, size }), String(milestoneId));
-  if (error) return <ErrorState title="Không tải được danh sách" message={error.message} />;
-  if (!result) return <Loading text="Đang tải cặp đôi..." />;
-  if (!result.items.length) return <p className="py-6 text-center text-sm text-gray-500">Chưa có cặp đôi nào đạt cột mốc này.</p>;
+  // filters: couple / member name, code or phone (search), the day the milestone was reached (date range)
+  const search = useLocalSearch();
+  const [range, setRange] = useState({ from: '', to: '' });
+  const { result, error, setPage, setSize } = usePaged(
+    (page, size) => adminMilestoneApi.couples(milestoneId, {
+      page, size, keyword: search.keyword || undefined, ...dateRangeParams(range.from, range.to),
+    }),
+    JSON.stringify([milestoneId, search.keyword, range.from, range.to]),
+  );
+  const filtered = Boolean(search.keyword || range.from || range.to);
+
+  let body;
+  if (error) body = <ErrorState title="Không tải được danh sách" message={error.message} />;
+  else if (!result) body = <Loading text="Đang tải cặp đôi..." />;
+  else if (!result.items.length) {
+    body = filtered
+      ? <NoResults keyword={search.keyword} emptyText="Không có cặp đôi nào khớp bộ lọc" onClear={search.search.onClear} />
+      : <p className="py-6 text-center text-sm text-gray-500">Chưa có cặp đôi nào đạt cột mốc này.</p>;
+  } else body = <CouplesTable result={result} setPage={setPage} setSize={setSize} />;
+
   return (
+    <div className="space-y-3">
+      <div className="flex flex-col lg:flex-row gap-3">
+        <SearchBox {...search.search} className="flex-1" placeholder="Tên cặp đôi, tên / SĐT / mã khách…" ariaLabel="Tìm cặp đôi đạt cột mốc" />
+        <DateRangeFilter from={range.from} to={range.to} onChange={setRange} label="Ngày đạt cột mốc" />
+      </div>
+      <div className={result && !error && search.search.pending ? 'opacity-60' : ''}>{body}</div>
+    </div>
+  );
+};
+
+const CouplesTable = ({ result, setPage, setSize }) => (
     <div className="border border-gray-100 rounded-xl overflow-hidden">
       <div className="overflow-x-auto">
         <table className="w-full text-sm min-w-[520px]">
           <thead className="bg-gray-50 text-gray-500 text-left">
             <tr>
-              <th className="px-3 py-2 font-medium">ID</th>
               <th className="px-3 py-2 font-medium">Cặp đôi</th>
               <th className="px-3 py-2 font-medium">Đạt lúc</th>
               <th className="px-3 py-2 font-medium">Phần thưởng</th>
@@ -32,7 +63,6 @@ const MilestoneCouples = ({ milestoneId }) => {
               const couple = COUPLE_STATUS[row.coupleStatus];
               return (
                 <tr key={row.rewardId}>
-                  <td className="px-3 py-2 font-mono text-xs text-gray-600">{row.coupleId}</td>
                   <td className="px-3 py-2">
                     <p className="font-semibold text-gray-900">{row.coupleName || `Cặp đôi #${row.coupleId}`}</p>
                     <p className="text-xs text-gray-500">{row.owner?.fullName}{row.partner ? ` & ${row.partner.fullName}` : ''}</p>
@@ -52,8 +82,7 @@ const MilestoneCouples = ({ milestoneId }) => {
       </div>
       <Pagination page={result.page} size={result.size} totalItems={result.totalItems} totalPages={result.totalPages} onPageChange={setPage} onSizeChange={setSize} />
     </div>
-  );
-};
+);
 
 /** Milestone detail: code, days, reward, counts, dates and the couples that reached it (eye icon of the list). */
 const MilestoneCouplesModal = ({ milestoneId, onClose, onEdit }) => {

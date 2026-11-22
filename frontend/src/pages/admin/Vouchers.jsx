@@ -15,6 +15,8 @@ import useListQuery from '../../hooks/useListQuery';
 import useConfirm from '../../hooks/useConfirm';
 import useToast from '../../hooks/useToast';
 import SearchBox from '../../components/shared/SearchBox';
+import DateRangeFilter from '../../components/shared/DateRangeFilter';
+import { dateRangeParams } from '../../utils/dateRange';
 import Highlight from '../../components/shared/Highlight';
 import NoResults from '../../components/shared/NoResults';
 import usePaged from '../../hooks/usePaged';
@@ -23,7 +25,7 @@ import { formatDate, formatDateTime } from '../../utils/formatDate';
 import { DISCOUNT_TYPES } from '../../utils/loveRewardOptions';
 import CreateVoucherModal from './CreateVoucherModal';
 
-const FILTER_DEFAULTS = { discountType: '', isPublic: '', isActive: '', state: '', couple: '', sort: '' };
+const FILTER_DEFAULTS = { discountType: '', isPublic: '', isActive: '', state: '', couple: '', sort: '', from: '', to: '' };
 
 const valueText = (voucher) => {
   switch (voucher.discountType) {
@@ -214,7 +216,9 @@ const Vouchers = () => {
   const wide = useWideScreen();
   const voucherList = useListQuery({
     defaults: FILTER_DEFAULTS,
-    fetcher: ({ couple, ...query }, options) => adminVoucherApi.search({ ...query, isCoupleOnly: couple || undefined }, options),
+    fetcher: ({ couple, from, to, ...query }, options) => adminVoucherApi.search({
+      ...query, isCoupleOnly: couple || undefined, ...dateRangeParams(from, to),
+    }, options),
   });
   const { params, setParams, setPage, setSize, result: list, loading, error, keyword, reload } = voucherList;
   const toast = useToast();
@@ -317,6 +321,10 @@ const Vouchers = () => {
             <button type="button" title="Xóa bộ lọc" aria-label="Xóa bộ lọc" onClick={() => setParams({ ...FILTER_DEFAULTS, keyword: '', sort: params.sort })}
               className="px-2 rounded-xl border border-gray-200 text-gray-500 hover:text-primary-600"><RotateCcw className="w-4 h-4" /></button>
           )}
+        </div>
+        <div className="md:col-span-3 xl:col-span-6">
+          {/* voucher whose validity period overlaps the range (not only the ones created then) */}
+          <DateRangeFilter from={params.from} to={params.to} onChange={setParams} label="Hiệu lực trong khoảng" />
         </div>
       </div>
 

@@ -62,7 +62,7 @@ public class MyOverviewService {
         WalletOverview wallet = walletQueryService.overview(customerId);
         WalletPart walletPart = new WalletPart(wallet.balance(), wallet.pendingTopupCount(), wallet.pendingWithdrawalCount());
 
-        MyOrdersView orders = myOrderService.search(customerId, "all", null, 0, RECENT_ORDERS);
+        MyOrdersView orders = myOrderService.search(customerId, "all", null, null, null, 0, RECENT_ORDERS);
         OrdersPart ordersPart = new OrdersPart(orders.counts(), orders.page().getItems());
 
         CoupleSummaryResponse summary = coupleSummaryService.summary(customerId.intValue());

@@ -6,7 +6,6 @@ import { assetUrl } from '../../services/apiClient';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
 import StatusBadge from '../../components/admin/StatusBadge';
-import IdField from '../../components/admin/IdField';
 import { MoneyInput } from '../../components/ui/NumberInput';
 import useAttributeOptions from '../../hooks/useAttributeOptions';
 import useProductStatusChange from '../../hooks/useProductStatusChange';
@@ -377,7 +376,6 @@ const ProductFormContent = () => {
           <form id="product-info-form" onSubmit={handleSubmit} noValidate className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-5">
             <h3 className="text-lg font-semibold text-gray-900">Thông tin cơ bản</h3>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              <IdField value={isEdit ? product?.productCode : null} />
               <div className="md:col-span-2">
                 <label htmlFor="productName" className="block text-sm font-medium text-gray-700 mb-1.5">Tên sản phẩm <span className="text-red-500">*</span></label>
                 <input id="productName" name="productName" value={info.productName} maxLength={200} onChange={changeInfo} className={inputClass} placeholder="VD: Áo thun đôi Forever" />
@@ -449,7 +447,7 @@ const ProductFormContent = () => {
               <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-5">
                 <div>
                   <h3 className="text-lg font-semibold text-gray-900">Biến thể (size × màu)</h3>
-                  <p className="text-xs text-gray-500">Chọn size và màu, bảng biến thể tự cập nhật. ID (SKU) tự sinh dạng ID-MÀU-SIZE khi lưu.</p>
+                  <p className="text-xs text-gray-500">Chọn size và màu, bảng biến thể tự cập nhật. SKU tự sinh dạng MÃ-MÀU-SIZE khi lưu.</p>
                 </div>
                 <div>
                   <p className="text-sm font-medium text-gray-700 mb-2">Size</p>
@@ -498,7 +496,6 @@ const ProductFormContent = () => {
                     <table className="w-full text-sm whitespace-nowrap">
                       <thead className="bg-gray-50 text-gray-500 text-left">
                         <tr>
-                          <th className="px-3 py-2 font-medium">ID</th>
                           <th className="px-3 py-2 font-medium">Biến thể</th>
                           <th className="px-3 py-2 font-medium">Giá bán riêng (trống = giá chung)</th>
                           <th className="px-3 py-2 font-medium">Lãi</th>
@@ -508,7 +505,6 @@ const ProductFormContent = () => {
                       <tbody className="divide-y divide-gray-100">
                         {newVariants.map((variant) => (
                           <tr key={variant.key}>
-                            <td className="px-3 py-2 text-xs text-gray-500">Tự sinh sau khi lưu</td>
                             <td className="px-3 py-2">{variant.size} / {variant.color}</td>
                             <td className="px-3 py-2">
                               <MoneyInput value={newPrices[variant.key] ?? null} onValueChange={(value) => setNewPrices((current) => ({ ...current, [variant.key]: value }))} min={0} label="Giá riêng" aria-label={`Giá riêng ${variant.size} / ${variant.color}`} className="w-32 px-2 py-1.5 border border-gray-200 rounded-lg" placeholder="Theo giá chung" />

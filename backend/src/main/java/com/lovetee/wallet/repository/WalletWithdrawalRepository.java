@@ -11,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.Optional;
 
@@ -44,13 +45,15 @@ public interface WalletWithdrawalRepository extends JpaRepository<WalletWithdraw
 
     long countByStatusIn(Collection<String> statuses);
 
-    /** Admin list: every filter null = all. */
+    /** Admin list: every filter null = all; created in [fromTime, toTime) (open ends: DateRanges.OPEN_START / OPEN_END). */
     @Query("""
             SELECT w FROM WalletWithdrawal w
             WHERE (:status IS NULL OR w.status = :status)
               AND (:code IS NULL OR w.withdrawalCode LIKE :code)
               AND (:customerId IS NULL OR w.customerId = :customerId)
+              AND w.createdAt >= :fromTime AND w.createdAt < :toTime
             """)
     Page<WalletWithdrawal> search(@Param("status") String status, @Param("code") String code,
-                                  @Param("customerId") Long customerId, Pageable pageable);
+                                  @Param("customerId") Long customerId, @Param("fromTime") LocalDateTime fromTime,
+                                  @Param("toTime") LocalDateTime toTime, Pageable pageable);
 }

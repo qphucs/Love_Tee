@@ -10,8 +10,10 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 import com.lovetee.common.apidoc.ApiDocGroups;
+import org.springframework.format.annotation.DateTimeFormat;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
@@ -37,9 +39,11 @@ public class AdminCategoryController {
             @RequestParam(required = false) String status,
             @RequestParam(required = false) Integer parentId,
             @RequestParam(required = false) String sort,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
-        return ApiResponse.success(adminCategoryService.search(keyword, status, parentId, sort, page, size));
+        return ApiResponse.success(adminCategoryService.search(keyword, status, parentId, sort, fromDate, toDate, page, size));
     }
 
     /** Every category (drop-down lists). */

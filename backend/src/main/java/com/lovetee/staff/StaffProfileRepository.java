@@ -57,11 +57,14 @@ public interface StaffProfileRepository extends JpaRepository<StaffProfile, Inte
            "   OR ci_ai(s.fullName) LIKE :keyword OR s.phone LIKE :keyword " +
            "   OR ci_ai(a.email) LIKE :keyword) " +
            "AND (:isActive IS NULL OR s.isActive = :isActive) " +
-           "AND (:positionName IS NULL OR TRIM(:positionName) = '' OR s.positionName = :positionName)")
+           "AND (:positionName IS NULL OR TRIM(:positionName) = '' OR s.positionName = :positionName) " +
+           "AND s.createdAt >= :fromTime AND s.createdAt < :toTime")
     Page<StaffProfile> searchStaff(
             @Param("keyword") String keyword,
             @Param("isActive") Boolean isActive,
             @Param("positionName") String positionName,
+            @Param("fromTime") LocalDateTime fromTime,
+            @Param("toTime") LocalDateTime toTime,
             Pageable pageable
     );
 
@@ -72,10 +75,13 @@ public interface StaffProfileRepository extends JpaRepository<StaffProfile, Inte
            "   OR ci_ai(a.email) LIKE :keyword) " +
            "AND (:isActive IS NULL OR s.isActive = :isActive) " +
            "AND (:positionName IS NULL OR TRIM(:positionName) = '' OR s.positionName = :positionName) " +
+           "AND s.createdAt >= :fromTime AND s.createdAt < :toTime " +
            "ORDER BY s.staffId DESC")
     List<StaffProfile> searchStaffList(
             @Param("keyword") String keyword,
             @Param("isActive") Boolean isActive,
-            @Param("positionName") String positionName
+            @Param("positionName") String positionName,
+            @Param("fromTime") LocalDateTime fromTime,
+            @Param("toTime") LocalDateTime toTime
     );
 }

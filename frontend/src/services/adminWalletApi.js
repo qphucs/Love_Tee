@@ -16,20 +16,21 @@ export const adminWalletApi = {
   /** { pendingWithdrawals, approvedWithdrawals, waitingWithdrawalAmount, mismatchTopups, lateTopups30Days, unmatchedTransfers30Days, totalWalletBalance } */
   summary: (options) => data(apiClient.get('/admin/wallet/summary', options)),
 
-  withdrawals: ({ status, keyword, customerId, page = 0, size = 20 } = {}, options) =>
-    data(apiClient.get(`/admin/wallet/withdrawals${query({ status, keyword, customerId, page, size })}`, options)),
+  /** fromDate / toDate (yyyy-MM-dd): ngày tạo yêu cầu, cả hai ngày đều được tính */
+  withdrawals: ({ status, keyword, customerId, fromDate, toDate, page = 0, size = 20 } = {}, options) =>
+    data(apiClient.get(`/admin/wallet/withdrawals${query({ status, keyword, customerId, fromDate, toDate, page, size })}`, options)),
   approve: (withdrawalId) => data(apiClient.put(`/admin/wallet/withdrawals/${withdrawalId}/approve`)),
   complete: (withdrawalId, transferReference) =>
     data(apiClient.put(`/admin/wallet/withdrawals/${withdrawalId}/complete`, { transferReference })),
   reject: (withdrawalId, reason) => data(apiClient.put(`/admin/wallet/withdrawals/${withdrawalId}/reject`, { reason })),
 
-  topups: ({ status, late, keyword, customerId, page = 0, size = 20 } = {}, options) =>
-    data(apiClient.get(`/admin/wallet/topups${query({ status, late, keyword, customerId, page, size })}`, options)),
+  topups: ({ status, late, keyword, customerId, fromDate, toDate, page = 0, size = 20 } = {}, options) =>
+    data(apiClient.get(`/admin/wallet/topups${query({ status, late, keyword, customerId, fromDate, toDate, page, size })}`, options)),
   /** action: credit (add the amount really received) | close (money given back outside LoveTee); note required */
   resolveTopup: (topupId, action, note) => apiClient.put(`/admin/wallet/topups/${topupId}/resolve`, { action, note }),
 
-  transfers: ({ result, page = 0, size = 20 } = {}, options) =>
-    data(apiClient.get(`/admin/wallet/transfers${query({ result, page, size })}`, options)),
+  transfers: ({ result, keyword, fromDate, toDate, page = 0, size = 20 } = {}, options) =>
+    data(apiClient.get(`/admin/wallet/transfers${query({ result, keyword, fromDate, toDate, page, size })}`, options)),
 
   /** { balance, totalTopup, totalWithdrawn, pendingWithdrawalCount, recentTransactions, bankAccounts } */
   customerWallet: (customerId) => data(apiClient.get(`/admin/customers/${customerId}/wallet`)),
