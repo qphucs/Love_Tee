@@ -1,20 +1,30 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Plus, Edit, Eye, Trash2, RotateCcw, ImageOff, PackageSearch, Tag, ChevronDown } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Plus, ImageOff, PackageSearch, Tag, ChevronDown } from 'lucide-react';
 import { adminCategoryApi, adminProductApi } from '../../services/adminApi';
 import { assetUrl } from '../../services/apiClient';
-import formatCurrency from '../../utils/formatCurrency';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
 import Pagination from '../../components/shared/Pagination';
 import SortHeader from '../../components/shared/SortHeader';
 import useListQuery from '../../hooks/useListQuery';
-import useProductStatusChange from '../../hooks/useProductStatusChange';
 import SearchBox from '../../components/shared/SearchBox';
+import DateRangeFilter from '../../components/shared/DateRangeFilter';
+import { dateRangeParams } from '../../utils/dateRange';
 import Highlight from '../../components/shared/Highlight';
 import NoResults from '../../components/shared/NoResults';
 import Modal from '../../components/ui/Modal';
 import { toCategoryTree, categoryOptionLabel } from '../../utils/categoryTree';
+import formatCurrency from '../../utils/formatCurrency';
+
+/** "199.000 ₫ – 249.000 ₫" from the variants' prices; one price when they are all the same. */
+const priceRange = (product) => {
+  const min = product.minPrice == null ? null : Number(product.minPrice);
+  const max = product.maxPrice == null ? null : Number(product.maxPrice);
+  if (min == null && max == null) return null;
+  if (min == null || max == null || min === max) return formatCurrency(min ?? max);
+  return `${formatCurrency(min)} – ${formatCurrency(max)}`;
+};
 
 const selectClass = 'w-full bg-white border border-warm-200 rounded-xl pl-3 pr-9 py-2.5 text-sm text-gray-700 appearance-none focus:outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-100';
 
@@ -44,37 +54,21 @@ const STATUS_PILL = {
 };
 const stockState = (product) => (!product.isActive ? 'off' : product.totalStock === 0 ? 'out' : product.totalStock <= 5 ? 'low' : 'ok');
 
-/** "120.000 ₫" or "120.000 ₫ - 150.000 ₫" when the variants differ. */
-const moneyRange = (min, max) => (Number(min) === Number(max) ? formatCurrency(min) : `${formatCurrency(min)} - ${formatCurrency(max)}`);
-
-const iconButton ='w-9 h-9 inline-flex items-center justify-center rounded-lg border border-warm-200 text-gray-500 hover:text-primary-600 hover:border-primary-200 hover:bg-primary-50 transition-colors';
-
 const ProductManagement = () => {
   const list = useListQuery({
-    defaults: { categoryId: '', status: '', stock: '', custom: '', sort: '' },
-    fetcher: ({ custom, ...query }, options) => adminProductApi.getProducts({ ...query, allowCustomization: custom || undefined }, options),
+    defaults: { categoryId: '', status: '', stock: '', custom: '', sort: '', from: '', to: '' },
+    fetcher: ({ custom, from, to, ...query }, options) => adminProductApi.getProducts({
+      ...query, allowCustomization: custom || undefined, ...dateRangeParams(from, to),
+    }, options),
   });
   const { params, setParams, setPage, setSize, result, loading, error, keyword, reload: load } = list;
-  const changeStatus = useProductStatusChange();
-  const [statistics, setStatistics] = useState(null);
+  const navigate = useNavigate();
   const [categories, setCategories] = useState([]);
   const [zoomed, setZoomed] = useState(null); // { url, name } of the thumbnail opened full size
 
-  const loadStatistics = useCallback(() => {
-    adminProductApi.getStatistics().then(setStatistics).catch(() => setStatistics(null));
-  }, []);
-
   useEffect(() => {
-    loadStatistics();
     adminCategoryApi.getOptions().then(setCategories).catch(() => setCategories([]));
-  }, [loadStatistics]);
-
-  const toggleStatus = async (product) => {
-    const changed = await changeStatus({ kind: 'product', id: product.productId, code: product.productCode, name: product.productName, isActive: product.isActive });
-    if (!changed) return;
-    load();
-    loadStatistics();
-  };
+  }, []);
 
   const items = result?.items || [];
   const onSort = (sort) => setParams({ sort });
@@ -98,7 +92,7 @@ const ProductManagement = () => {
         <div className="grid gap-3 items-end [grid-template-columns:repeat(auto-fit,minmax(170px,1fr))]">
           <div className="min-w-0 sm:col-span-2">
             <span className="block text-xs text-warm-500 mb-1">Tìm kiếm</span>
-            <SearchBox {...list.search} placeholder="Tên, ID sản phẩm…" ariaLabel="Tìm sản phẩm" />
+            <SearchBox {...list.search} placeholder="Tên hoặc mã sản phẩm…" ariaLabel="Tìm sản phẩm" />
           </div>
             <FilterSelect label="Danh mục" value={params.categoryId} onChange={(event) => setParams({ categoryId: event.target.value })} aria-label="Lọc theo danh mục">
               <option value="">Tất cả danh mục</option>
@@ -122,14 +116,10 @@ const ProductManagement = () => {
               <option value="true">Cho phép custom</option>
               <option value="false">Không custom</option>
             </FilterSelect>
+            <div className="sm:col-span-2">
+              <DateRangeFilter from={params.from} to={params.to} onChange={setParams} label="Ngày tạo" />
+            </div>
         </div>
-        <dl className="flex flex-wrap gap-x-8 gap-y-2 pt-4 border-t border-warm-100 text-sm">
-              <div><dt className="text-xs text-warm-500">Tổng sản phẩm</dt><dd className="font-bold text-gray-900">{statistics?.totalProducts ?? '—'}</dd></div>
-              <div><dt className="text-xs text-warm-500">Đang kinh doanh</dt><dd className="font-bold text-emerald-600">{statistics?.activeProducts ?? '—'}</dd></div>
-              <div><dt className="text-xs text-warm-500">Ngừng kinh doanh</dt><dd className="font-bold text-gray-500">{statistics?.inactiveProducts ?? '—'}</dd></div>
-              <div><dt className="text-xs text-warm-500">Biến thể hết hàng</dt><dd className="font-bold text-red-600">{statistics?.outOfStockVariants ?? '—'}</dd></div>
-              <div><dt className="text-xs text-warm-500">Bán được theo cặp</dt><dd className="font-bold text-primary-600">{statistics?.pairProducts ?? '—'}</dd></div>
-        </dl>
       </div>
 
       <div className="bg-white rounded-2xl border border-warm-200/70 overflow-hidden">
@@ -144,27 +134,23 @@ const ProductManagement = () => {
             <table className="w-full text-left text-sm whitespace-nowrap">
               <thead className="bg-primary-50/70 text-gray-800">
                 <tr>
-                  <SortHeader field="code" label="ID" sort={params.sort} onSort={onSort} />
                   <th className="px-4 py-3.5 font-semibold">Hình ảnh</th>
                   <SortHeader field="name" label="Tên sản phẩm" sort={params.sort} onSort={onSort} />
                   <th className="px-4 py-3.5 font-semibold">Danh mục</th>
-                  <SortHeader field="price" label="Giá bán" sort={params.sort} onSort={onSort} />
-                  <th className="px-4 py-3.5 font-semibold" title="Giá vốn = bình quân các lần nhập hàng; lãi = giá bán − giá vốn, tính trên 1 cái">Giá vốn / Lãi</th>
+                  <th className="px-4 py-3.5 font-semibold text-right">Giá</th>
                   <SortHeader field="stock" label="Số lượng" sort={params.sort} onSort={onSort} />
-                  <th className="px-4 py-3.5 font-semibold">Bán theo</th>
                   <th className="px-4 py-3.5 font-semibold">Trạng thái</th>
-                  <th className="px-4 py-3.5 font-semibold text-center">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-warm-100">
                 {items.map((product) => {
                   const [pill, dot, label] = STATUS_PILL[stockState(product)];
                   return (
-                    <tr key={product.productId} className={`hover:bg-primary-50/30 ${product.isActive ? '' : 'bg-gray-50/60'}`}>
-                      <td className="px-4 py-3 font-mono text-xs text-gray-600"><Highlight text={product.productCode} keyword={keyword} /></td>
+                    <tr key={product.productId} onClick={() => navigate(`/admin/products/${product.productId}/edit`)}
+                      className={`cursor-pointer hover:bg-primary-50/30 ${product.isActive ? '' : 'bg-gray-50/60'}`}>
                       <td className="px-4 py-3">
                         {product.thumbnailUrl ? (
-                          <button type="button" onClick={() => setZoomed({ url: assetUrl(product.thumbnailUrl), name: product.productName })}
+                          <button type="button" onClick={(event) => { event.stopPropagation(); setZoomed({ url: assetUrl(product.thumbnailUrl), name: product.productName }); }}
                             className="block w-14 h-14 aspect-square rounded-xl overflow-hidden bg-warm-100 cursor-zoom-in ring-primary-300 hover:ring-2 transition"
                             title="Phóng to ảnh" aria-label={`Phóng to ảnh ${product.productName}`}>
                             <img src={assetUrl(product.thumbnailUrl)} alt={product.productName} className="w-full h-full object-cover" />
@@ -184,62 +170,12 @@ const ProductManagement = () => {
                           ? <span className={`px-3 py-1 rounded-full text-xs font-medium ${pillClass(product.categoryId)}`}>{product.categoryName}</span>
                           : <span className="text-warm-400">—</span>}
                       </td>
-                      <td className="px-4 py-3 font-bold text-gray-900">
-                        {formatCurrency(product.minPrice)}
-                        {Number(product.maxPrice) !== Number(product.minPrice) && <span className="font-medium text-gray-500"> - {formatCurrency(product.maxPrice)}</span>}
-                      </td>
-                      <td className="px-4 py-3">
-                        {product.minCost == null ? (
-                          <>
-                            <span className="text-xs text-warm-400">Chưa có giá vốn</span>
-                            {product.isActive && (
-                              <Link to={`/admin/inventory?tab=documents&new=import&productCode=${product.productCode}`}
-                                className="block text-xs font-medium text-emerald-600 hover:underline">Nhập hàng</Link>
-                            )}
-                          </>
-                        ) : (
-                          <>
-                            <span className="text-gray-700">{moneyRange(product.minCost, product.maxCost)}</span>
-                            <p className={`text-xs font-semibold ${Number(product.minMargin) < 0 ? 'text-red-600' : 'text-green-600'}`}>
-                              {Number(product.minMargin) < 0 ? 'Có biến thể bán lỗ' : `Lãi ${moneyRange(product.minMargin, product.maxMargin)}`}
-                            </p>
-                          </>
-                        )}
-                      </td>
+                      <td className="px-4 py-3 text-right tabular-nums text-gray-900">{priceRange(product) || <span className="text-warm-400">—</span>}</td>
                       <td className="px-4 py-3 text-gray-800 tabular-nums">{product.totalStock}</td>
-                      <td className="px-4 py-3">
-                        {product.allowPair ? (
-                          <>
-                            <span className="text-gray-800">Lẻ + Cặp</span>
-                            <p className="text-xs text-warm-500">Giá cặp {formatCurrency(product.effectivePairPrice)}</p>
-                          </>
-                        ) : <span className="text-gray-600">Chỉ bán lẻ</span>}
-                      </td>
                       <td className="px-4 py-3">
                         <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${pill}`}>
                           <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />{label}
                         </span>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex justify-center gap-2">
-                          <Link to={`/admin/products/${product.productId}/edit`} className={iconButton} title="Chi tiết / sửa" aria-label={`Sửa ${product.productName}`}>
-                            <Edit className="w-4 h-4" />
-                          </Link>
-                          <Link to={`/products/${product.productId}`} target="_blank" rel="noreferrer" className={iconButton} title="Xem trên cửa hàng" aria-label={`Xem ${product.productName} trên cửa hàng`}>
-                            <Eye className="w-4 h-4" />
-                          </Link>
-                          {product.isActive ? (
-                            <button type="button" onClick={() => toggleStatus(product)} className={`${iconButton} hover:!text-red-600 hover:!border-red-200 hover:!bg-red-50`}
-                              title="Xoá (ngừng kinh doanh)" aria-label={`Ngừng kinh doanh ${product.productName}`}>
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          ) : (
-                            <button type="button" onClick={() => toggleStatus(product)} className={`${iconButton} hover:!text-emerald-600 hover:!border-emerald-200 hover:!bg-emerald-50`}
-                              title="Kinh doanh lại" aria-label={`Kinh doanh lại ${product.productName}`}>
-                              <RotateCcw className="w-4 h-4" />
-                            </button>
-                          )}
-                        </div>
                       </td>
                     </tr>
                   );

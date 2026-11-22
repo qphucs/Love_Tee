@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { History, Info, PackageMinus, PackagePlus, PackageSearch } from 'lucide-react';
+import { ArrowLeft, History, Info, PackageMinus, PackagePlus, PackageSearch, X } from 'lucide-react';
+import { DetailGrid } from '../admin/Drawer';
 import Loading from '../shared/Loading';
 import ErrorState from '../shared/ErrorState';
 import Pagination from '../shared/Pagination';
@@ -43,6 +44,7 @@ const StockTab = ({ isAdmin, reloadKey, onNewDocument, onHistory }) => {
   });
   const { params, setParams, setPage, setSize, result: data, loading, error, keyword, reload: load } = stockList;
   const [categories, setCategories] = useState([]);
+  const [selected, setSelected] = useState(null); // the SKU whose detail replaces the list
 
   useEffect(() => {
     getCategories().then(setCategories).catch(() => setCategories([]));
@@ -50,10 +52,24 @@ const StockTab = ({ isAdmin, reloadKey, onNewDocument, onHistory }) => {
 
   const counts = data?.counts;
   const rows = data?.items || [];
+  // the row as the last list answered (after a receipt the stock changed), else the one that was opened
+  const current = selected ? rows.find((row) => row.variantId === selected.variantId) || selected : null;
+
+  // Escape goes back to the list (unless a form or a confirmation is open)
+  useEffect(() => {
+    if (!selected) return undefined;
+    const onKey = (event) => {
+      if (event.key === 'Escape' && !document.querySelector('[role="dialog"], [role="alertdialog"]')) setSelected(null);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [selected]);
   const onSort = (sort) => setParams({ sort });
 
   return (
     <div className="space-y-4">
+      {!current && (
+      <>
       <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col lg:flex-row gap-3 lg:items-center">
         <div className="flex gap-2 overflow-x-auto">
           {FILTERS.map((item) => (
@@ -68,7 +84,7 @@ const StockTab = ({ isAdmin, reloadKey, onNewDocument, onHistory }) => {
           <option value="">Tất cả danh mục</option>
           {toCategoryTree(categories).map((category) => <option key={category.categoryId} value={category.categoryId}>{categoryOptionLabel(category)}</option>)}
         </select>
-        <SearchBox {...stockList.search} className="flex-1" placeholder="Tìm theo tên, ID, SKU…" ariaLabel="Tìm sản phẩm" />
+        <SearchBox {...stockList.search} className="flex-1" placeholder="Tìm theo tên, mã, SKU…" ariaLabel="Tìm sản phẩm" />
       </div>
 
       <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
@@ -78,24 +94,19 @@ const StockTab = ({ isAdmin, reloadKey, onNewDocument, onHistory }) => {
           <NoResults keyword={keyword} emptyText="Không có sản phẩm nào khớp bộ lọc" icon={PackageSearch} onClear={stockList.search.onClear} />
         ) : (
           <div className={`overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
-            <table className="w-full text-sm min-w-[1000px]">
+            <table className="w-full text-sm min-w-[760px]">
               <thead className="bg-gray-50 text-gray-500 text-left">
                 <tr>
-                  <SortHeader field="sku" label="ID" sort={params.sort} onSort={onSort} />
-                  <SortHeader field="code" label="ID sản phẩm" sort={params.sort} onSort={onSort} />
                   <SortHeader field="name" label="Tên sản phẩm" sort={params.sort} onSort={onSort} />
                   <th className="px-4 py-3 font-medium">Size</th>
                   <th className="px-4 py-3 font-medium">Màu</th>
                   <SortHeader field="stock" label="Số tồn" sort={params.sort} onSort={onSort} align="right" />
                   <HelpHeader label="Có thể bán" help={AVAILABLE_HELP} />
-                  <th className="px-4 py-3 font-medium text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
                 {rows.map((row) => (
-                  <tr key={row.variantId} className={row.active ? '' : 'opacity-60'}>
-                    <td className="px-4 py-3 font-mono text-xs"><Highlight text={row.sku} keyword={keyword} /></td>
-                    <td className="px-4 py-3 font-mono text-xs"><Highlight text={row.productCode} keyword={keyword} /></td>
+                  <tr key={row.variantId} onClick={() => setSelected(row)} className={`cursor-pointer hover:bg-gray-50 ${row.active ? '' : 'opacity-60'}`}>
                     <td className="px-4 py-3">
                       <p className="font-medium text-gray-900"><Highlight text={row.productName} keyword={keyword} /></p>
                       {!row.active && <p className="text-[11px] text-gray-500">Ngừng kinh doanh</p>}
@@ -104,18 +115,6 @@ const StockTab = ({ isAdmin, reloadKey, onNewDocument, onHistory }) => {
                     <td className="px-4 py-3">{row.color}</td>
                     <td className="px-4 py-3 text-right"><span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${stockClass(row.stock)}`}>{row.stock}</span></td>
                     <td className="px-4 py-3 text-right font-semibold text-gray-900">{row.available}</td>
-                    <td className="px-4 py-3">
-                      <div className="flex justify-end gap-1">
-                        <button type="button" disabled={!row.active} onClick={() => onNewDocument('import', [row])} title={row.active ? 'Nhập hàng' : 'Ngừng kinh doanh: không nhập được'}
-                          aria-label={`Nhập hàng ${row.sku}`} className="p-2 rounded-lg text-emerald-600 hover:bg-emerald-50 disabled:opacity-30"><PackagePlus className="w-4 h-4" /></button>
-                        {isAdmin && (
-                          <button type="button" disabled={row.stock === 0} onClick={() => onNewDocument('dispose', [row])} title="Xuất huỷ"
-                            aria-label={`Xuất huỷ ${row.sku}`} className="p-2 rounded-lg text-red-600 hover:bg-red-50 disabled:opacity-30"><PackageMinus className="w-4 h-4" /></button>
-                        )}
-                        <button type="button" onClick={() => onHistory(row)} title="Lịch sử" aria-label={`Lịch sử ${row.sku}`}
-                          className="p-2 rounded-lg text-gray-500 hover:bg-gray-100"><History className="w-4 h-4" /></button>
-                      </div>
-                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -127,6 +126,54 @@ const StockTab = ({ isAdmin, reloadKey, onNewDocument, onHistory }) => {
             onPageChange={setPage} onSizeChange={setSize} />
         )}
       </div>
+      </>
+      )}
+
+      {current && (
+        <section aria-label="Chi tiết SKU" className="bg-white rounded-2xl border border-gray-100 shadow-sm">
+          <div className="border-b border-gray-100 px-6 py-4 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <button type="button" onClick={() => setSelected(null)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 -ml-2 rounded-lg text-sm font-medium text-gray-600 hover:text-primary-600 hover:bg-gray-50 whitespace-nowrap">
+                <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Quay lại danh sách
+              </button>
+              <h2 className="text-lg font-bold text-gray-900 truncate">{current.productName} · {current.size} / {current.color}</h2>
+              <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${stockClass(current.stock)}`}>Tồn {current.stock}</span>
+            </div>
+            <button type="button" onClick={() => setSelected(null)} className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100" aria-label="Đóng"><X className="w-5 h-5" /></button>
+          </div>
+          <div className="p-6 space-y-6">
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={!current.active} onClick={() => onNewDocument('import', [current])} title={current.active ? 'Nhập hàng' : 'Ngừng kinh doanh: không nhập được'}
+                className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 inline-flex items-center gap-1.5 disabled:opacity-40">
+                <PackagePlus className="w-4 h-4" /> Nhập hàng
+              </button>
+              {isAdmin && (
+                <button type="button" disabled={current.stock === 0} onClick={() => onNewDocument('dispose', [current])}
+                  className="px-4 py-2 rounded-xl border border-red-200 text-red-600 text-sm font-semibold hover:bg-red-50 inline-flex items-center gap-1.5 disabled:opacity-40">
+                  <PackageMinus className="w-4 h-4" /> Xuất huỷ
+                </button>
+              )}
+              <button type="button" onClick={() => onHistory(current)}
+                className="px-4 py-2 rounded-xl border border-gray-200 text-gray-700 text-sm font-semibold hover:bg-gray-50 inline-flex items-center gap-1.5">
+                <History className="w-4 h-4" /> Lịch sử
+              </button>
+            </div>
+            <DetailGrid rows={[
+              ['ID (SKU)', <span key="sku" className="font-mono">{current.sku}</span>],
+              ['ID sản phẩm', <span key="code" className="font-mono">{current.productCode}</span>],
+              ['Tên sản phẩm', current.productName],
+              ['Size / màu', `${current.size} / ${current.color}`],
+              ['Số tồn', current.stock],
+              ['Đang giữ cho đơn online', current.reserved],
+              ['Có thể bán', current.available],
+              ['Vị trí kệ', current.shelfLocation || '—'],
+              ['Trạng thái', current.active ? 'Đang kinh doanh' : 'Ngừng kinh doanh'],
+            ]} />
+            <p className="text-xs text-gray-500">{AVAILABLE_HELP}</p>
+          </div>
+        </section>
+      )}
     </div>
   );
 };

@@ -15,7 +15,7 @@ public class AdminInvoiceSearchCriteria {
     private String invoiceStatus;
     private String paymentStatus;
     private String invoiceChannel;
-    /** Set by the service for a staff member (not admin): only the invoices he or she sold. Not a request parameter. */
+    /** Set by the service for a staff member (not admin): every online order plus the counter invoices he or she sold. Not a request parameter. */
     private Integer sellerStaffId;
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private LocalDate fromDate;

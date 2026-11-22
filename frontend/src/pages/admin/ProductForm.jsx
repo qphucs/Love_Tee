@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Trash2, Loader2, ImagePlus, RotateCcw, RefreshCw, ExternalLink, PackagePlus } from 'lucide-react';
+import { ArrowLeft, Trash2, Loader2, ImagePlus, RotateCcw, RefreshCw, ExternalLink, PackagePlus, Eye } from 'lucide-react';
 import { adminCategoryApi, adminProductApi, adminUploadApi } from '../../services/adminApi';
 import { assetUrl } from '../../services/apiClient';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
 import StatusBadge from '../../components/admin/StatusBadge';
-import IdField from '../../components/admin/IdField';
 import { MoneyInput } from '../../components/ui/NumberInput';
 import useAttributeOptions from '../../hooks/useAttributeOptions';
 import useProductStatusChange from '../../hooks/useProductStatusChange';
@@ -26,7 +25,7 @@ import formatCurrency from '../../utils/formatCurrency';
 import { DEFAULT_GENDER, inputClass, marginOf, toNumberOrNull } from './product/productFormOptions';
 
 // priceBase is a number (null while empty)
-const EMPTY_INFO = { categoryId: '', productName: '', slug: '', description: '', priceBase: null, allowCustomization: false, allowPair: false, pairPrice: null };
+const EMPTY_INFO = { categoryId: '', productName: '', slug: '', description: '', priceBase: null, allowCustomization: false };
 
 const TABS = [
   { key: 'variants', label: 'Biến thể & số lượng' },
@@ -53,23 +52,6 @@ const PriceMargin = ({ price, variants, cost }) => {
   return (
     <p className={`mt-1.5 text-sm font-medium ${low.loss ? 'text-red-600' : 'text-emerald-700'}`}>
       Tiền lời / cái: {low.text}{low.text !== high.text && ` đến ${high.text}`}
-    </p>
-  );
-};
-
-/** "Lãi cặp 59.000 ₫ (13%) · Khách tiết kiệm 41.000 ₫": the highest cost counts when the variants cost differently. */
-const PairMargin = ({ price, pairPrice, variants, cost }) => {
-  if (price == null) return null;
-  const pair = pairPrice ?? 2 * Number(price);
-  const saved = 2 * Number(price) - Number(pair);
-  const costs = variants ? costsOf(variants) : cost > 0 ? [Number(cost)] : [];
-  const margin = costs.length > 0 ? marginOf(pair, 2 * Math.max(...costs)) : null;
-  return (
-    <p className={`text-xs font-medium ${margin?.loss ? 'text-red-600' : 'text-emerald-700'}`}>
-      {margin && <>{margin.text.replace(/^(Lãi|Lỗ)/, '$1 cặp')} · </>}
-      {saved > 0 && `Khách tiết kiệm ${formatCurrency(saved)}`}
-      {saved === 0 && 'Bằng giá 2 áo mua lẻ'}
-      {saved < 0 && <span className="text-amber-700">Giá cặp cao hơn 2 áo mua lẻ {formatCurrency(-saved)}</span>}
     </p>
   );
 };
@@ -140,8 +122,6 @@ const ProductFormContent = () => {
       description: data.description || '',
       priceBase: data.priceBase == null ? null : Number(data.priceBase),
       allowCustomization: Boolean(data.allowCustomization),
-      allowPair: Boolean(data.allowPair),
-      pairPrice: data.pairPrice == null ? null : Number(data.pairPrice),
     };
     setInfo(loaded);
     setSavedInfo(loaded);
@@ -196,7 +176,6 @@ const ProductFormContent = () => {
   const newColors = [...new Set(newVariants.map((variant) => variant.color))];
   const importLines = (draftImport?.lines || []).filter((line) => newVariants.some((variant) => variant.key === line.key));
   const importTotal = importLines.reduce((sum, line) => sum + line.quantity, 0);
-  const importAmount = importLines.reduce((sum, line) => sum + line.quantity * line.unitCost, 0);
   // a variant taken out of the table after the receipt was written: its quantity is gone, the receipt must be shared again
   const importUneven = importLines.length > 0 && importTotal !== draftImport.declaredQuantity;
 
@@ -229,8 +208,6 @@ const ProductFormContent = () => {
     description: info.description.trim() || null,
     priceBase: info.priceBase,
     allowCustomization: info.allowCustomization,
-    allowPair: info.allowPair,
-    pairPrice: info.pairPrice,
   });
 
   // ------------------------------------------------------------ create-mode helpers
@@ -312,9 +289,9 @@ const ProductFormContent = () => {
             declaredQuantity: draftImport.declaredQuantity,
             supplierName: draftImport.supplierName,
             note: draftImport.note,
-            lines: importLines.map(({ key, quantity, unitCost }) => {
+            lines: importLines.map(({ key, quantity }) => {
               const variant = newVariants.find((item) => item.key === key);
-              return { size: variant.size, color: variant.color, quantity, unitCost };
+              return { size: variant.size, color: variant.color, quantity, unitCost: purchasePrice > 0 ? purchasePrice : null }; // the price typed with the product (Giá gốc / giá nhập)
             }),
           },
         });
@@ -375,6 +352,12 @@ const ProductFormContent = () => {
             )}
           </div>
         </div>
+        {isEdit && (
+          <Link to={`/products/${product?.productId}`} target="_blank" rel="noreferrer"
+            className="px-4 py-2 rounded-xl border border-gray-200 text-gray-700 text-sm font-medium hover:bg-gray-50 flex items-center gap-2">
+            <Eye className="w-4 h-4" /> Xem trên cửa hàng
+          </Link>
+        )}
         {isEdit && (product?.isActive ? (
           <button type="button" onClick={toggleProductStatus}
             className="px-4 py-2 rounded-xl border border-red-200 text-red-600 text-sm font-medium hover:bg-red-50 flex items-center gap-2">
@@ -393,7 +376,6 @@ const ProductFormContent = () => {
           <form id="product-info-form" onSubmit={handleSubmit} noValidate className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-5">
             <h3 className="text-lg font-semibold text-gray-900">Thông tin cơ bản</h3>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              <IdField value={isEdit ? product?.productCode : null} />
               <div className="md:col-span-2">
                 <label htmlFor="productName" className="block text-sm font-medium text-gray-700 mb-1.5">Tên sản phẩm <span className="text-red-500">*</span></label>
                 <input id="productName" name="productName" value={info.productName} maxLength={200} onChange={changeInfo} className={inputClass} placeholder="VD: Áo thun đôi Forever" />
@@ -465,7 +447,7 @@ const ProductFormContent = () => {
               <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-5">
                 <div>
                   <h3 className="text-lg font-semibold text-gray-900">Biến thể (size × màu)</h3>
-                  <p className="text-xs text-gray-500">Chọn size và màu, bảng biến thể tự cập nhật. ID (SKU) tự sinh dạng ID-MÀU-SIZE khi lưu.</p>
+                  <p className="text-xs text-gray-500">Chọn size và màu, bảng biến thể tự cập nhật. SKU tự sinh dạng MÃ-MÀU-SIZE khi lưu.</p>
                 </div>
                 <div>
                   <p className="text-sm font-medium text-gray-700 mb-2">Size</p>
@@ -514,7 +496,6 @@ const ProductFormContent = () => {
                     <table className="w-full text-sm whitespace-nowrap">
                       <thead className="bg-gray-50 text-gray-500 text-left">
                         <tr>
-                          <th className="px-3 py-2 font-medium">ID</th>
                           <th className="px-3 py-2 font-medium">Biến thể</th>
                           <th className="px-3 py-2 font-medium">Giá bán riêng (trống = giá chung)</th>
                           <th className="px-3 py-2 font-medium">Lãi</th>
@@ -524,7 +505,6 @@ const ProductFormContent = () => {
                       <tbody className="divide-y divide-gray-100">
                         {newVariants.map((variant) => (
                           <tr key={variant.key}>
-                            <td className="px-3 py-2 text-xs text-gray-500">Tự sinh sau khi lưu</td>
                             <td className="px-3 py-2">{variant.size} / {variant.color}</td>
                             <td className="px-3 py-2">
                               <MoneyInput value={newPrices[variant.key] ?? null} onValueChange={(value) => setNewPrices((current) => ({ ...current, [variant.key]: value }))} min={0} label="Giá riêng" aria-label={`Giá riêng ${variant.size} / ${variant.color}`} className="w-32 px-2 py-1.5 border border-gray-200 rounded-lg" placeholder="Theo giá chung" />
@@ -547,7 +527,7 @@ const ProductFormContent = () => {
                   <PackagePlus className="w-5 h-5 text-primary-600 shrink-0" aria-hidden="true" />
                   <div className="flex-1 min-w-[14rem] text-sm">
                     <p className="font-semibold text-gray-900">
-                      Số lượng nhập kho: {importLines.length ? `${importTotal} / ${draftImport.declaredQuantity} cái · ${formatCurrency(importAmount)}` : 'chưa nhập'}
+                      Số lượng nhập kho: {importLines.length ? `${importTotal} / ${draftImport.declaredQuantity} cái` : 'chưa nhập'}
                     </p>
                     {importUneven && <p role="alert" className="text-xs font-medium text-red-600">Số lượng các biến thể ({importTotal}) không bằng tổng số lượng nhập ({draftImport.declaredQuantity}). Hãy mở Nhập kho và chia đủ.</p>}
                     <p className="text-xs text-gray-600">{newVariants.length} biến thể. Bấm Nhập kho để nhập tổng số lượng, giá gốc và chia cho từng biến thể. Phiếu nhập được lưu cùng lúc với sản phẩm.</p>
@@ -563,12 +543,11 @@ const ProductFormContent = () => {
               </div>
 
               {importOpen && (
-                <ProductImportModal productName={info.productName.trim()} priceBase={info.priceBase} initial={draftImport} initialCost={purchasePrice}
+                <ProductImportModal productName={info.productName.trim()} initial={draftImport}
                   rows={newVariants.map((variant) => ({ key: variant.key, label: `${variant.size} / ${variant.color}`, stock: 0 }))}
                   onClose={() => setImportOpen(false)}
                   onSave={(answers) => {
                     setDraftImport(answers);
-                    if (answers.commonCost) setPurchasePrice(answers.commonCost);
                     setImportOpen(false);
                   }} />
               )}
@@ -664,29 +643,6 @@ const ProductFormContent = () => {
               <input type="checkbox" name="allowCustomization" checked={info.allowCustomization} onChange={changeInfo} className="rounded text-primary-500" />
               Cho phép in/thêu theo yêu cầu (custom)
             </label>
-            {(() => {
-              const canPair = isEdit ? (product?.variants || []).some((variant) => variant.isActive) : newVariants.length > 0;
-              return (
-                <div className="rounded-xl border border-primary-100 bg-primary-50/40 p-3.5 space-y-2.5">
-                  <label className="flex items-center gap-3 text-sm font-medium text-gray-800">
-                    <input type="checkbox" name="allowPair" checked={info.allowPair} disabled={!canPair && !info.allowPair} onChange={changeInfo} className="rounded text-primary-500" />
-                    Cho phép mua theo cặp
-                  </label>
-                  {!canPair && <p className="text-xs text-gray-500">Cần ít nhất 1 biến thể đang bán.</p>}
-                  {info.allowPair && (
-                    <>
-                      <label className="block text-sm text-gray-700">
-                        Giá cặp (2 cái) – trống = 2 × giá bán
-                        <MoneyInput value={info.pairPrice} min={0} label="Giá cặp" className={`${inputClass} mt-1 font-semibold`}
-                          placeholder={info.priceBase ? new Intl.NumberFormat('vi-VN').format(2 * info.priceBase) : ''}
-                          onValueChange={(value) => setInfo((previous) => ({ ...previous, pairPrice: value }))} />
-                      </label>
-                      <PairMargin price={info.priceBase} pairPrice={info.pairPrice} variants={isEdit ? product?.variants : null} cost={purchasePrice} />
-                    </>
-                  )}
-                </div>
-              );
-            })()}
             {isEdit && (
               <div className="rounded-xl bg-gray-50 p-3 text-sm space-y-1">
                 <p className="flex justify-between"><span className="text-gray-500">Tổng số lượng (biến thể đang bán)</span><strong>{product?.totalStock}</strong></p>

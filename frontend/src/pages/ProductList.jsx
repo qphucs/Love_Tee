@@ -1,20 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Filter, LayoutGrid, List, X, PackageSearch } from 'lucide-react';
+import { X, PackageSearch, SlidersHorizontal } from 'lucide-react';
 import ProductCard from '../components/ui/ProductCard';
-import { MoneyInput } from '../components/ui/NumberInput';
-import { formatNumber } from '../utils/numberFormat';
+import ProductFilterSidebar from '../components/products/ProductFilterSidebar';
 import Loading from '../components/shared/Loading';
 import ErrorState from '../components/shared/ErrorState';
 import EmptyState from '../components/shared/EmptyState';
-import Pagination from '../components/shared/Pagination';
-import { getCategories, getProducts, PRODUCT_SORTS } from '../services/productApi';
-import { toCategoryTree } from '../utils/categoryTree';
-import PageContainer from '../components/layout/PageContainer';
+import { getCategories, getProducts, getProductColors, PRODUCT_SORTS } from '../services/productApi';
+import {
+  formatPriceRangeLabel,
+  countActiveFilters,
+} from '../utils/productFilters';
 
 /** Products per page of the grid (?perPage=24); multiples of the 2 / 3 / 4 columns. */
 const PAGE_SIZES = [12, 24, 48];
-const SIZE_OPTIONS = ['S', 'M', 'L', 'XL', 'XXL', 'Free'];
 // values of API v2 (sort=field,direction); createdAt,desc is the default
 const SORT_OPTIONS = [
   { value: 'createdAt,desc', label: 'Mới nhất' },
@@ -24,15 +23,28 @@ const SORT_OPTIONS = [
 ];
 const DEFAULT_SORT = SORT_OPTIONS[0].value;
 // Filters kept in the URL so links like /products?keyword=hoodie work and survive reloads.
-const FILTER_KEYS = ['keyword', 'categoryId', 'size', 'minPrice', 'maxPrice', 'allowCustomization', 'sort', 'page', 'perPage'];
+const FILTER_KEYS = [
+  'keyword',
+  'categoryId',
+  'size',
+  'color',
+  'minPrice',
+  'maxPrice',
+  'allowCustomization',
+  'sort',
+  'page',
+  'perPage',
+];
 
 const ProductList = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [view, setView] = useState('grid');
   const [categories, setCategories] = useState([]);
+  const [colors, setColors] = useState([]);
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+
   // numbers (null = no limit); the URL keeps plain digits
   const [priceInput, setPriceInput] = useState(() => ({
     minPrice: searchParams.get('minPrice') ? Number(searchParams.get('minPrice')) : null,
@@ -64,6 +76,7 @@ const ProductList = () => {
         keyword: params.keyword,
         categoryId: params.categoryId,
         clothingSize: params.size,
+        color: params.color,
         minPrice: params.minPrice,
         maxPrice: params.maxPrice,
         allowCustomization: params.allowCustomization,
@@ -86,10 +99,11 @@ const ProductList = () => {
 
   useEffect(() => {
     getCategories().then(setCategories).catch(() => setCategories([]));
+    getProductColors().then(setColors).catch(() => setColors([]));
   }, []);
 
   const applyPrice = (event) => {
-    event.preventDefault();
+    if (event?.preventDefault) event.preventDefault();
     if (priceInput.minPrice != null && priceInput.maxPrice != null && priceInput.minPrice > priceInput.maxPrice) {
       setPriceError('Giá "Từ" phải nhỏ hơn hoặc bằng giá "Đến"');
       return;
@@ -100,6 +114,7 @@ const ProductList = () => {
 
   const clearFilters = () => {
     setPriceInput({ minPrice: null, maxPrice: null });
+    setPriceError('');
     setSearchParams(new URLSearchParams());
   };
 
@@ -107,11 +122,12 @@ const ProductList = () => {
   const activeChips = [
     filters.keyword && { key: 'keyword', label: `Từ khóa: ${filters.keyword}` },
     activeCategory && { key: 'categoryId', label: `Danh mục: ${activeCategory.categoryName}` },
+    filters.color && { key: 'color', label: `Màu: ${filters.color}` },
     filters.size && { key: 'size', label: `Size: ${filters.size}` },
     filters.allowCustomization === 'true' && { key: 'allowCustomization', label: 'Áo custom' },
     (filters.minPrice || filters.maxPrice) && {
       key: 'price',
-      label: `Giá: ${formatNumber(filters.minPrice || 0)} - ${filters.maxPrice ? formatNumber(filters.maxPrice) : '∞'} ₫`,
+      label: `Giá: ${formatPriceRangeLabel(filters.minPrice, filters.maxPrice)}`,
     },
   ].filter(Boolean);
 
@@ -124,193 +140,115 @@ const ProductList = () => {
     }
   };
 
+  const activeCount = countActiveFilters(filters);
   const items = result?.items || [];
   const totalPages = result?.totalPages || 0;
 
+  const goToPage = (index) => updateFilters({ page: index || '' }, { resetPage: false });
+  const firstShown = result?.totalItems ? page * perPage + 1 : 0;
+  const lastShown = result ? Math.min((page + 1) * perPage, result.totalItems) : 0;
+  // page chips: all of them up to 7, otherwise the first, the last and the neighbours of the current one
+  const pageChips = totalPages <= 7
+    ? Array.from({ length: totalPages }, (_, index) => index)
+    : [...new Set([0, page - 1, page, page + 1, totalPages - 1])].filter((index) => index >= 0 && index < totalPages).sort((a, b) => a - b);
+
+  const sidebarProps = {
+    filters, categories, colors, priceInput, setPriceInput, priceError, setPriceError,
+    onUpdateFilter: updateFilters, onClearFilters: clearFilters, activeCount,
+  };
+
   return (
-    <PageContainer className="py-8">
-      <nav className="text-sm text-gray-500 mb-8">
-        Trang chủ <span className="mx-2">/</span> <span className="text-gray-900 font-medium">Bộ sưu tập</span>
-      </nav>
+    <div className="round-ui grid w-full items-start gap-6 px-4 pb-10 pt-6 sm:px-6 lg:grid-cols-[260px_minmax(0,1fr)] lg:px-10">
+      <aside className="hidden lg:block sticky top-24">
+        <ProductFilterSidebar {...sidebarProps} onApplyPrice={applyPrice} />
+      </aside>
 
-      <div className="flex flex-col lg:flex-row gap-8">
-        <aside className="w-full lg:w-72 flex-shrink-0">
-          <div className="bg-white p-6 rounded-2xl shadow-soft border border-gray-100">
-            <div className="flex items-center justify-between mb-6 pb-4 border-b border-gray-100">
-              <span className="flex items-center gap-2 font-bold text-gray-900">
-                <Filter className="w-5 h-5" /> Bộ lọc
-              </span>
-              {activeChips.length > 0 && (
-                <button type="button" onClick={clearFilters} className="text-xs text-primary-600 font-medium hover:underline">
-                  Xóa lọc
-                </button>
-              )}
-            </div>
-
-            <div className="space-y-6">
-              <div>
-                <h4 className="font-semibold text-gray-900 mb-3 text-sm">Danh mục</h4>
-                <div className="space-y-2">
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="category"
-                      checked={!filters.categoryId}
-                      onChange={() => updateFilters({ categoryId: '' })}
-                      className="text-primary-500 focus:ring-primary-500"
-                    />
-                    <span className="text-sm text-gray-600">Tất cả</span>
-                  </label>
-                  {toCategoryTree(categories).map((category) => (
-                    <label key={category.categoryId} className={`flex items-center gap-2 cursor-pointer ${category.depth ? 'pl-6' : ''}`}>
-                      <input
-                        type="radio"
-                        name="category"
-                        checked={filters.categoryId === String(category.categoryId)}
-                        onChange={() => updateFilters({ categoryId: category.categoryId })}
-                        className="text-primary-500 focus:ring-primary-500"
-                      />
-                      <span className="text-sm text-gray-600">{category.categoryName}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <h4 className="font-semibold text-gray-900 mb-3 text-sm">Kích cỡ</h4>
-                <div className="flex flex-wrap gap-2">
-                  {SIZE_OPTIONS.map((size) => {
-                    const selected = filters.size === size;
-                    return (
-                      <button
-                        key={size}
-                        type="button"
-                        onClick={() => updateFilters({ size: selected ? '' : size })}
-                        className={`min-w-10 h-10 px-2 rounded-xl border text-sm font-medium transition-colors ${selected
-                          ? 'border-primary-500 bg-primary-50 text-primary-600'
-                          : 'border-gray-200 text-gray-600 hover:border-primary-500 hover:text-primary-500'}`}
-                      >
-                        {size}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <form onSubmit={applyPrice}>
-                <h4 className="font-semibold text-gray-900 mb-3 text-sm">Khoảng giá (₫)</h4>
-                <div className="flex items-center gap-2">
-                  <MoneyInput placeholder="Từ" aria-label="Giá từ" value={priceInput.minPrice} min={0} suffix={null} label="Giá từ"
-                    onValueChange={(value) => { setPriceInput((p) => ({ ...p, minPrice: value })); setPriceError(''); }}
-                    wrapperClassName="flex-1 min-w-0" className="w-full border border-gray-200 rounded-lg px-2 py-2 text-sm" />
-                  <span className="text-gray-400">-</span>
-                  <MoneyInput placeholder="Đến" aria-label="Giá đến" value={priceInput.maxPrice} min={0} suffix={null} label="Giá đến"
-                    onValueChange={(value) => { setPriceInput((p) => ({ ...p, maxPrice: value })); setPriceError(''); }}
-                    wrapperClassName="flex-1 min-w-0" className="w-full border border-gray-200 rounded-lg px-2 py-2 text-sm" />
-                </div>
-                {priceError && <p className="text-xs text-red-600 mt-1">{priceError}</p>}
-                <button type="submit" className="mt-3 w-full text-sm font-medium py-2 rounded-lg bg-pinky-100 text-primary-600 hover:bg-pinky-200">
-                  Áp dụng
-                </button>
-              </form>
-
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={filters.allowCustomization === 'true'}
-                  onChange={(event) => updateFilters({ allowCustomization: event.target.checked ? 'true' : '' })}
-                  className="rounded text-primary-500 focus:ring-primary-500"
-                />
-                <span className="text-sm text-gray-600">Chỉ áo in/thêu theo yêu cầu</span>
-              </label>
-            </div>
+      {mobileFilterOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div className="fixed inset-0 bg-black/40" onClick={() => setMobileFilterOpen(false)} />
+          <div className="relative ml-auto h-full w-full max-w-xs overflow-y-auto bg-warm-50 p-3 sm:max-w-sm">
+            <ProductFilterSidebar {...sidebarProps}
+              onApplyPrice={(event) => { applyPrice(event); setMobileFilterOpen(false); }}
+              onCloseMobile={() => setMobileFilterOpen(false)} />
           </div>
-        </aside>
-
-        <div className="flex-1 min-w-0">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900">Bộ Sưu Tập Áo Đôi Tình Yêu</h1>
-              {result && <p className="text-sm text-gray-500 mt-1">{result.totalItems} sản phẩm</p>}
-            </div>
-
-            <div className="flex items-center gap-4">
-              <select
-                value={PRODUCT_SORTS.includes(filters.sort) ? filters.sort : DEFAULT_SORT}
-                onChange={(event) => updateFilters({ sort: event.target.value === DEFAULT_SORT ? '' : event.target.value })}
-                className="bg-white px-4 py-2 rounded-xl border border-gray-100 shadow-sm text-sm text-gray-600"
-                aria-label="Sắp xếp"
-              >
-                {SORT_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>Sắp xếp: {option.label}</option>
-                ))}
-              </select>
-
-              <div className="bg-white rounded-xl border border-gray-100 p-1 shadow-sm hidden sm:flex">
-                <button
-                  type="button"
-                  aria-label="Dạng lưới"
-                  className={`p-1.5 rounded-lg ${view === 'grid' ? 'bg-primary-50 text-primary-600' : 'text-gray-400 hover:text-gray-600'}`}
-                  onClick={() => setView('grid')}
-                >
-                  <LayoutGrid className="w-5 h-5" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Dạng danh sách"
-                  className={`p-1.5 rounded-lg ${view === 'list' ? 'bg-primary-50 text-primary-600' : 'text-gray-400 hover:text-gray-600'}`}
-                  onClick={() => setView('list')}
-                >
-                  <List className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {activeChips.length > 0 && (
-            <div className="flex flex-wrap gap-2 mb-6">
-              {activeChips.map((chip) => (
-                <button
-                  key={chip.key}
-                  type="button"
-                  onClick={() => removeChip(chip.key)}
-                  className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-pinky-50 border border-pinky-100 text-xs font-medium text-primary-600"
-                >
-                  {chip.label} <X className="w-3 h-3" />
-                </button>
-              ))}
-            </div>
-          )}
-
-          {loading ? (
-            <Loading text="Đang tải sản phẩm..." />
-          ) : error ? (
-            <ErrorState title="Không tải được sản phẩm" message={error} onRetry={loadProducts} />
-          ) : items.length === 0 ? (
-            <EmptyState
-              icon={PackageSearch}
-              title="Không tìm thấy sản phẩm"
-              description="Thử đổi từ khóa hoặc bỏ bớt bộ lọc nhé."
-              actionText="Xem tất cả sản phẩm"
-              actionLink="/products"
-            />
-          ) : (
-            <div className={`grid gap-6 ${view === 'grid' ? 'grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 min-[1800px]:grid-cols-6' : 'grid-cols-1 xl:grid-cols-2'}`}>
-              {items.map((product) => (
-                <ProductCard key={product.productId} product={product} />
-              ))}
-            </div>
-          )}
-
-          {!loading && !error && result && (
-            <Pagination page={page} size={perPage} totalItems={result.totalItems} totalPages={totalPages} sizes={PAGE_SIZES}
-              onPageChange={(index) => updateFilters({ page: index || '' }, { resetPage: false })}
-              onSizeChange={(value) => updateFilters({ perPage: value === PAGE_SIZES[0] ? '' : value })}
-              className="mt-8 bg-white rounded-2xl border border-gray-100" />
-          )}
         </div>
-      </div>
-    </PageContainer>
+      )}
+
+      <main className="flex min-w-0 flex-col gap-4">
+        <div className="ds-card flex flex-col gap-3 px-[22px] py-[18px] sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-extrabold tracking-[-0.02em]">Bộ sưu tập áo đôi tình yêu</h1>
+            {result && <p className="ds-sub mt-1">Hiển thị {result.totalItems} sản phẩm phù hợp</p>}
+          </div>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => setMobileFilterOpen(true)} className="ds-chip h-10 gap-1.5 px-4 lg:hidden">
+              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" /> Bộ lọc{activeCount > 0 && ` (${activeCount})`}
+            </button>
+            <select
+              value={PRODUCT_SORTS.includes(filters.sort) ? filters.sort : DEFAULT_SORT}
+              onChange={(event) => updateFilters({ sort: event.target.value === DEFAULT_SORT ? '' : event.target.value })}
+              className="ds-chip h-10 cursor-pointer appearance-none px-4 focus:outline-none focus:ring-2 focus:ring-primary-200"
+              aria-label="Sắp xếp"
+            >
+              {SORT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>Sắp xếp: {option.label} ▾</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {activeChips.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            {activeChips.map((chip) => (
+              <button key={chip.key} type="button" onClick={() => removeChip(chip.key)} title="Nhấn để gỡ điều kiện này"
+                className="ds-chip h-[34px] gap-1.5">
+                {chip.label} <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            ))}
+            <button type="button" onClick={clearFilters} className="h-[34px] px-2 text-[13px] font-semibold text-btn">Xóa tất cả</button>
+          </div>
+        )}
+
+        {loading ? (
+          <Loading text="Đang tải danh sách sản phẩm..." />
+        ) : error ? (
+          <ErrorState title="Không tải được sản phẩm" message={error} onRetry={loadProducts} />
+        ) : items.length === 0 ? (
+          <EmptyState
+            icon={PackageSearch}
+            title="Không tìm thấy sản phẩm phù hợp"
+            description="Không có sản phẩm nào khớp với bộ lọc bạn đã chọn. Hãy thử nới lỏng khoảng giá hoặc chọn màu/kích cỡ khác nhé!"
+            actionText="Xóa tất cả bộ lọc"
+            onAction={clearFilters}
+          />
+        ) : (
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+            {items.map((product) => <ProductCard key={product.productId} product={product} />)}
+          </div>
+        )}
+
+        {!loading && !error && result && result.totalItems > 0 && (
+          <nav aria-label="Phân trang" className="ds-card flex flex-col gap-3 px-[18px] py-3.5 text-[13px] text-warm-500 sm:flex-row sm:items-center sm:justify-between">
+            <span>Hiển thị {firstShown}–{lastShown} trong {result.totalItems} sản phẩm</span>
+            {totalPages > 1 && (
+              <div className="flex flex-wrap gap-1.5">
+                {page > 0 && <button type="button" onClick={() => goToPage(page - 1)} className="ds-chip h-[34px]">Trước</button>}
+                {pageChips.map((index, position) => (
+                  <span key={index} className="flex items-center gap-1.5">
+                    {position > 0 && index - pageChips[position - 1] > 1 && <span aria-hidden="true">…</span>}
+                    <button type="button" onClick={() => goToPage(index)} aria-current={index === page ? 'page' : undefined}
+                      className={`ds-chip h-[34px] min-w-[34px] px-3 ${index === page ? 'ds-chip-on' : ''}`}>
+                      {index + 1}
+                    </button>
+                  </span>
+                ))}
+                {page < totalPages - 1 && <button type="button" onClick={() => goToPage(page + 1)} className="ds-chip h-[34px]">Sau</button>}
+              </div>
+            )}
+          </nav>
+        )}
+      </main>
+    </div>
   );
 };
 

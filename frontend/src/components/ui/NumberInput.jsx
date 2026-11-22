@@ -211,7 +211,7 @@ QuantityInput.displayName = 'QuantityInput';
  * Quantity with "-" / "+" buttons (cart, POS). Typing and the buttons change the number on screen at once;
  * onCommit(quantity) runs 400 ms after the last change or on blur, never on each key.
  */
-export const QuantityStepper = ({ value, onCommit, min = 1, max, disabled, size = 'md', label = 'Số lượng', delay = 400 }) => {
+export const QuantityStepper = ({ value, onCommit, min = 1, max, disabled, size = 'md', label = 'Số lượng', delay = 400, variant = 'default' }) => {
   const [draft, setDraft] = useState(value);
   const timer = useRef(null);
   const committed = useRef(value);
@@ -235,11 +235,15 @@ export const QuantityStepper = ({ value, onCommit, min = 1, max, disabled, size 
     timer.current = setTimeout(() => commit(next), delay);
   };
 
+  // soft: the shop design (white 30px cells on a #f3f2f1 track, 40px on a phone); default: the bordered admin look
+  const soft = variant === 'soft';
   const box = size === 'sm' ? 'h-8' : 'h-9';
-  const button = `w-8 ${box} flex items-center justify-center text-gray-500 hover:text-primary-600 hover:bg-gray-50 disabled:opacity-40 disabled:hover:bg-transparent`;
+  const button = soft
+    ? 'round-ui min-w-[30px] h-[30px] max-md:min-w-10 max-md:h-10 rounded-[9px] bg-white flex items-center justify-center text-ink font-bold disabled:opacity-40'
+    : `w-8 ${box} flex items-center justify-center text-gray-500 hover:text-primary-600 hover:bg-gray-50 disabled:opacity-40 disabled:hover:bg-transparent`;
   return (
     <div className="inline-flex flex-col">
-      <div className="inline-flex items-center border border-gray-200 rounded-lg bg-white overflow-hidden">
+      <div className={soft ? 'round-ui inline-flex items-center gap-2 rounded-[12px] bg-fill p-[3px]' : 'inline-flex items-center border border-gray-200 rounded-lg bg-white overflow-hidden'}>
         <button type="button" className={button} aria-label={`Giảm ${label.toLowerCase()}`}
           disabled={disabled || draft == null || draft <= min} onClick={() => schedule(Math.max(min, (draft ?? min) - 1))}>
           <Minus className="w-3.5 h-3.5" />
@@ -247,7 +251,7 @@ export const QuantityStepper = ({ value, onCommit, min = 1, max, disabled, size 
         <NumberInput value={draft} min={min} max={max} label={label} aria-label={label} disabled={disabled} arrows={false}
           onValueChange={(next) => (next === null ? setDraft(null) : schedule(next))}
           onBlur={() => commit(draft)} onEnter={() => commit(draft)}
-          inputClassName={`w-12 ${box} text-center text-sm font-medium text-gray-900 border-x border-gray-200 focus:outline-none focus:bg-primary-50`}
+          inputClassName={soft ? 'w-8 h-[30px] bg-transparent text-center text-sm font-bold text-ink focus:outline-none' : `w-12 ${box} text-center text-sm font-medium text-gray-900 border-x border-gray-200 focus:outline-none focus:bg-primary-50`}
           messages={max != null ? { max: `Không vượt quá số tồn ${formatNumber(max)}` } : undefined} />
         <button type="button" className={button} aria-label={`Tăng ${label.toLowerCase()}`}
           disabled={disabled || (max != null && draft != null && draft >= max)} onClick={() => schedule((draft ?? 0) + 1)}>

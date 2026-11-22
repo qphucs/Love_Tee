@@ -1,6 +1,5 @@
 package com.lovetee.checkout.service;
 
-import com.lovetee.cart.dto.AddPairToCartRequest;
 import com.lovetee.cart.dto.AddToCartRequest;
 import com.lovetee.cart.service.CartService;
 import com.lovetee.checkout.dto.MyOrderDtos.*;
@@ -8,6 +7,7 @@ import com.lovetee.checkout.entity.InvoiceStatus;
 import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ResourceNotFoundException;
 import com.lovetee.common.response.PageResponse;
+import com.lovetee.common.search.DateRanges;
 import com.lovetee.common.search.KeywordSearch;
 import com.lovetee.common.util.Paging;
 import lombok.RequiredArgsConstructor;
@@ -19,6 +19,8 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.util.*;
 
 /**
@@ -45,7 +47,8 @@ public class MyOrderService {
     private final NamedParameterJdbcTemplate jdbc;
     private final CartService cartService;
 
-    public MyOrdersView search(Long customerId, String tab, String keyword, int page, int size) {
+    public MyOrdersView search(Long customerId, String tab, String keyword, LocalDate fromDate, LocalDate toDate,
+                                 int page, int size) {
         String wanted = tab == null || tab.isBlank() ? "all" : tab.trim().toLowerCase(Locale.ROOT);
         if (!TABS.contains(wanted)) {
             throw new BadRequestException("Tab không hợp lệ: " + tab + " (chọn " + String.join(", ", TABS) + ")");
@@ -55,6 +58,16 @@ public class MyOrderService {
         String where = "i.customer_id = :customerId" + (pattern == null ? "" : " AND (" + KeywordSearch.sqlAnyContains("kw", "i.invoice_code")
                 + " OR EXISTS (SELECT 1 FROM invoice_details d WHERE d.invoice_id = i.invoice_id AND "
                 + KeywordSearch.sqlAnyContains("kw", "d.product_name_snapshot", "d.sku_snapshot") + "))");
+        // the day the order was placed; both days included
+        DateRanges.requireOrdered(fromDate, toDate);
+        if (fromDate != null) {
+            where += " AND i.created_at >= :fromTime";
+            params.addValue("fromTime", Timestamp.valueOf(fromDate.atStartOfDay()));
+        }
+        if (toDate != null) {
+            where += " AND i.created_at < :toTime";
+            params.addValue("toTime", Timestamp.valueOf(toDate.plusDays(1).atStartOfDay()));
+        }
 
         Map<String, Object> c = jdbc.queryForMap("""
                 SELECT COUNT(*) AS all_count,
@@ -94,14 +107,14 @@ public class MyOrderService {
     }
 
     /**
-     * "Mua lại": every shirt / pair of the order goes back into the cart (same quantity, today's price). Custom shirts,
+     * "Mua lại": every shirt of the order goes back into the cart (same quantity, today's price). Custom shirts,
      * products no longer sold and lines without enough stock are skipped with the reason. Each line is added on its
      * own (one failure does not undo the others).
      */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ReorderResult reorder(Long customerId, Long invoiceId) {
         List<Map<String, Object>> rows = jdbc.queryForList("""
-                SELECT d.variant_id, d.pair_group_id, d.custom_request_id, d.product_name_snapshot, d.option_snapshot, d.quantity
+                SELECT d.variant_id, d.custom_request_id, d.product_name_snapshot, d.option_snapshot, d.quantity
                 FROM invoice_details d JOIN invoices i ON i.invoice_id = d.invoice_id
                 WHERE d.invoice_id = :invoiceId AND i.customer_id = :customerId
                 ORDER BY d.invoice_detail_id
@@ -112,7 +125,6 @@ public class MyOrderService {
         int addedLines = 0;
         int addedQuantity = 0;
         List<SkippedLine> skipped = new ArrayList<>();
-        Set<String> pairsDone = new HashSet<>();
         for (Map<String, Object> row : rows) {
             String name = (String) row.get("product_name_snapshot")
                     + (row.get("option_snapshot") == null ? "" : " (" + row.get("option_snapshot") + ")");
@@ -124,24 +136,6 @@ public class MyOrderService {
             Long variantId = row.get("variant_id") == null ? null : ((Number) row.get("variant_id")).longValue();
             if (variantId == null) {
                 skipped.add(new SkippedLine(name, "Sản phẩm không còn trong hệ thống"));
-                continue;
-            }
-            String pairGroupId = (String) row.get("pair_group_id");
-            if (pairGroupId != null) {
-                // the two lines of a pair go back together, once
-                if (!pairsDone.add(pairGroupId)) {
-                    continue;
-                }
-                List<Long> shirts = rows.stream().filter(other -> pairGroupId.equals(other.get("pair_group_id")))
-                        .map(other -> ((Number) other.get("variant_id")).longValue()).toList();
-                try {
-                    cartService.addPair(customerId, AddPairToCartRequest.builder().firstVariantId(shirts.get(0))
-                            .secondVariantId(shirts.get(1)).quantity(quantity).build());
-                    addedLines += 2;
-                    addedQuantity += 2 * quantity;
-                } catch (RuntimeException e) {
-                    skipped.add(new SkippedLine(name, reasonOf(e)));
-                }
                 continue;
             }
             try {

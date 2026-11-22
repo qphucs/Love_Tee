@@ -1,6 +1,9 @@
 package com.lovetee.category;
 
+import com.lovetee.common.search.DateRanges;
 import com.lovetee.common.search.KeywordSearch;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import com.lovetee.category.dto.CategoryDetailResponse;
 import com.lovetee.category.dto.CategoryResponse;
 import com.lovetee.category.dto.CategoryUpsertRequest;
@@ -40,11 +43,11 @@ public class AdminCategoryService {
 
     /**
      * status: active | inactive; parentId: 0 = top level; sort: code | name | createdAt with ,asc / ,desc, or empty /
-     * "tree" = each top-level category followed by its sub-categories.
+     * "tree" = each top-level category followed by its sub-categories. fromDate / toDate: created in that date range.
      */
     @Transactional(readOnly = true)
     public PageResponse<CategoryResponse> search(String keyword, String status, Integer parentId, String sort,
-                                                 int page, int size) {
+                                                 LocalDate fromDate, LocalDate toDate, int page, int size) {
         boolean tree = sort == null || sort.isBlank() || "tree".equalsIgnoreCase(sort.trim());
         Specification<Category> spec = (root, query, cb) -> {
             // tree order: group of the top-level category (its own id, or the parent id of a child), parent first
@@ -66,6 +69,10 @@ public class AdminCategoryService {
             }
             if (parentId != null) {
                 predicates.add(parentId == 0 ? cb.isNull(root.get("parentId")) : cb.equal(root.get("parentId"), parentId));
+            }
+            Predicate created = DateRanges.within(cb, root.<LocalDateTime>get("createdAt"), fromDate, toDate);
+            if (created != null) {
+                predicates.add(created);
             }
             return cb.and(predicates.toArray(Predicate[]::new));
         };

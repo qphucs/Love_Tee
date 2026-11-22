@@ -1,18 +1,22 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Plus, Edit, Power, Palette, Ruler, Loader2, AlertCircle } from 'lucide-react';
+import { Plus, Edit, Power, Palette, Ruler, Loader2, AlertCircle, ArrowLeft, X } from 'lucide-react';
 import { adminAttributeApi } from '../../services/adminApi';
 import StatusBadge from '../../components/admin/StatusBadge';
-import IdField from '../../components/admin/IdField';
+import { DetailGrid } from '../../components/admin/Drawer';
 import Modal from '../../components/ui/Modal';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
 import Pagination from '../../components/shared/Pagination';
+import NoResults from '../../components/shared/NoResults';
+import SearchBox from '../../components/shared/SearchBox';
 import useAttributeOptions from '../../hooks/useAttributeOptions';
 import useClientPaging from '../../hooks/useClientPaging';
+import useLocalSearch from '../../hooks/useLocalSearch';
 import useConfirm from '../../hooks/useConfirm';
 import useToast from '../../hooks/useToast';
 import { inputClass } from './product/productFormOptions';
+import { matchesKeyword } from '../../utils/searchText';
 
 const TABS = [
   { key: 'sizes', label: 'Size', icon: Ruler },
@@ -34,16 +38,32 @@ const ProductAttributes = () => {
   const isColors = tab === 'colors';
   const { sizes, colors, loading, error, reload } = useAttributeOptions();
   const rows = isColors ? colors : sizes;
-  const { pageItems, pagination } = useClientPaging(rows);
+  // search by name (and colour code), no case and no marks; the list is short, so it is filtered on the page
+  const search = useLocalSearch();
+  const visibleRows = search.keyword ? rows.filter((row) => matchesKeyword(search.keyword, row.name, row.hexCode)) : rows;
+  const { pageItems, pagination } = useClientPaging(visibleRows);
   const toast = useToast();
   const confirm = useConfirm();
   const [editing, setEditing] = useState(null); // { entry?, form }
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [selectedId, setSelectedId] = useState(null); // the entry whose detail replaces the list
 
   const noun = isColors ? 'màu' : 'size';
   const nameOf = (entry) => entry.name;
   const idOf = (entry) => (isColors ? entry.colorId : entry.sizeId);
+  const selected = selectedId == null ? null : rows.find((entry) => idOf(entry) === selectedId) || null;
+
+  // another tab = another list: back to it; Escape goes back too (unless the edit form or a confirmation is open)
+  useEffect(() => { setSelectedId(null); }, [tab]);
+  useEffect(() => {
+    if (!selected || editing) return undefined;
+    const onKey = (event) => {
+      if (event.key === 'Escape' && !document.querySelector('[role="dialog"], [role="alertdialog"]')) setSelectedId(null);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [selected, editing]);
 
   const openForm = (entry) => {
     setFormError('');
@@ -127,7 +147,7 @@ const ProductAttributes = () => {
         <div>
           <h2 className="text-xl font-bold text-gray-900">Size & màu sắc</h2>
           <p className="text-sm text-gray-500">
-            Các size và màu bạn chọn khi tạo sản phẩm hoặc thêm biến thể. Không xoá, chỉ tắt. Đổi tên màu không làm đổi ID (SKU) của biến thể; tên size không đổi được.
+            Các size và màu bạn chọn khi tạo sản phẩm hoặc thêm biến thể. Không xoá, chỉ tắt. Đổi tên màu không làm đổi SKU của biến thể; tên size không đổi được.
           </p>
         </div>
         <button type="button" onClick={() => openForm(null)}
@@ -136,6 +156,8 @@ const ProductAttributes = () => {
         </button>
       </div>
 
+      {!selected && (
+      <>
       <div className="flex gap-2" role="tablist" aria-label="Loại thuộc tính">
         {TABS.map(({ key, label, icon: Icon }) => {
           const count = key === 'colors' ? colors.length : sizes.length;
@@ -151,29 +173,31 @@ const ProductAttributes = () => {
         })}
       </div>
 
+      <SearchBox {...search.search} className="max-w-md" placeholder={`Tìm ${noun} theo tên${isColors ? ' hoặc mã màu (#…)' : ''}…`} ariaLabel={`Tìm ${noun}`} />
+
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
         {loading && rows.length === 0 ? <Loading text="Đang tải danh sách..." /> : error ? (
           <div className="p-4"><ErrorState title="Không tải được danh sách" message={error.message} onRetry={reload} /></div>
         ) : rows.length === 0 ? (
           <p className="py-14 text-center text-sm text-gray-500">Chưa có {noun} nào. Bấm "Thêm {noun} mới" để tạo.</p>
+        ) : visibleRows.length === 0 ? (
+          <NoResults keyword={search.keyword} emptyText={`Không có ${noun} nào khớp tìm kiếm`} onClear={search.search.onClear} />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm whitespace-nowrap">
               <thead className="bg-gray-50 text-gray-500">
                 <tr>
-                  <th className="px-4 py-3 font-medium">ID</th>
                   <th className="px-4 py-3 font-medium">{isColors ? 'Màu' : 'Size'}</th>
                   {isColors && <th className="px-4 py-3 font-medium">Mã màu</th>}
                   <th className="px-4 py-3 font-medium text-right">Thứ tự</th>
                   <th className="px-4 py-3 font-medium text-right">Biến thể đang bán</th>
                   <th className="px-4 py-3 font-medium">Trạng thái</th>
-                  <th className="px-4 py-3 font-medium text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {pageItems.map((entry) => (
-                  <tr key={idOf(entry)} className={`hover:bg-gray-50 ${entry.isActive ? '' : 'bg-gray-50/60 text-gray-500'}`}>
-                    <td className="px-4 py-3 font-mono text-xs text-gray-600">{idOf(entry)}</td>
+                  <tr key={idOf(entry)} onClick={() => setSelectedId(idOf(entry))}
+                    className={`cursor-pointer hover:bg-gray-50 ${entry.isActive ? '' : 'bg-gray-50/60 text-gray-500'}`}>
                     <td className="px-4 py-3 font-medium text-gray-900">
                       <span className="inline-flex items-center gap-3">
                         {isColors && (
@@ -186,16 +210,6 @@ const ProductAttributes = () => {
                     <td className="px-4 py-3 text-right text-gray-600">{entry.displayOrder}</td>
                     <td className="px-4 py-3 text-right text-gray-900">{entry.variantCount > 0 ? entry.variantCount : <span className="text-gray-400">—</span>}</td>
                     <td className="px-4 py-3"><StatusBadge active={entry.isActive} activeText="Đang dùng" inactiveText="Đã tắt" /></td>
-                    <td className="px-4 py-3">
-                      <div className="flex justify-end gap-1 text-gray-400">
-                        <button type="button" onClick={() => openForm(entry)} className="p-1.5 hover:text-primary-600"
-                          title={isColors ? 'Sửa tên, mã màu và thứ tự' : 'Sửa thứ tự'} aria-label={`Sửa ${noun} ${entry.name}`}><Edit className="w-4 h-4" /></button>
-                        <button type="button" onClick={() => toggle(entry)}
-                          className={`p-1.5 ${entry.isActive ? 'hover:text-red-600' : 'hover:text-green-600'}`}
-                          title={entry.isActive ? `Tắt ${noun}` : `Bật ${noun}`}
-                          aria-label={`${entry.isActive ? 'Tắt' : 'Bật'} ${noun} ${entry.name}`}><Power className="w-4 h-4" /></button>
-                      </div>
-                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -204,6 +218,46 @@ const ProductAttributes = () => {
         )}
         {rows.length > 0 && !error && <Pagination {...pagination} />}
       </div>
+      </>
+      )}
+
+      {selected && (
+        <section aria-label={`Chi tiết ${noun}`} className="bg-white rounded-2xl border border-gray-100 shadow-sm">
+          <div className="border-b border-gray-100 px-6 py-4 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <button type="button" onClick={() => setSelectedId(null)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 -ml-2 rounded-lg text-sm font-medium text-gray-600 hover:text-primary-600 hover:bg-gray-50 whitespace-nowrap">
+                <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Quay lại danh sách
+              </button>
+              <h2 className="text-lg font-bold text-gray-900 truncate">{isColors ? 'Màu' : 'Size'} {selected.name}</h2>
+              <StatusBadge active={selected.isActive} activeText="Đang dùng" inactiveText="Đã tắt" />
+            </div>
+            <button type="button" onClick={() => setSelectedId(null)} className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100" aria-label="Đóng">
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+          <div className="p-6 space-y-6">
+            <div className="flex gap-2">
+              <button type="button" onClick={() => openForm(selected)} title={isColors ? 'Sửa tên, mã màu và thứ tự' : 'Sửa thứ tự'}
+                className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-semibold hover:bg-primary-700 inline-flex items-center gap-1.5">
+                <Edit className="w-4 h-4" /> Sửa
+              </button>
+              <button type="button" onClick={() => toggle(selected)}
+                className={`px-4 py-2 rounded-xl border text-sm font-semibold inline-flex items-center gap-1.5 ${selected.isActive
+                  ? 'border-red-200 text-red-600 hover:bg-red-50' : 'border-green-200 text-green-700 hover:bg-green-50'}`}>
+                <Power className="w-4 h-4" /> {selected.isActive ? `Tắt ${noun}` : `Bật ${noun}`}
+              </button>
+            </div>
+            <DetailGrid rows={[
+              ['ID', <span key="id" className="font-mono">{idOf(selected)}</span>],
+              [isColors ? 'Tên màu' : 'Tên size', selected.name],
+              isColors && ['Mã màu', <span key="hex" className="inline-flex items-center gap-2 font-mono"><span className="w-5 h-5 rounded-full border border-gray-200 keep-round" style={{ backgroundColor: selected.hexCode }} aria-hidden="true" />{selected.hexCode}</span>],
+              ['Thứ tự hiển thị', selected.displayOrder],
+              ['Biến thể đang bán', selected.variantCount > 0 ? selected.variantCount : '—'],
+            ]} />
+          </div>
+        </section>
+      )}
 
       <Modal open={Boolean(editing)} size="sm" onClose={() => !saving && setEditing(null)} closeDisabled={saving}
         title={editing?.entry ? `Sửa ${noun} ${editing.entry.name}` : `Thêm ${noun} mới`}
@@ -218,20 +272,19 @@ const ProductAttributes = () => {
         {editing && (
           <form id="attribute-form" onSubmit={save} noValidate className="space-y-4 text-sm">
             {formError && <p role="alert" className="text-red-600 bg-red-50 rounded-lg p-2">{formError}</p>}
-            <IdField value={editing.entry ? idOf(editing.entry) : null} />
             <label className="block">
               <span className="font-medium text-gray-700">{isColors ? 'Tên màu' : 'Tên size'} {(!editing.entry || isColors) && '*'}</span>
               <input value={editing.form.name} maxLength={isColors ? 50 : 10} disabled={Boolean(editing.entry) && !isColors} autoFocus={!editing.entry || isColors}
                 onChange={(event) => updateForm('name', event.target.value)}
                 className={`${inputClass} mt-1 disabled:opacity-60`} placeholder={isColors ? 'VD: Xanh rêu' : 'VD: 3XL'} />
               {editing.entry && !isColors
-                ? <span className="text-xs text-gray-500">Tên size không đổi được vì đã nằm trong ID (SKU) của các biến thể.</span>
+                ? <span className="text-xs text-gray-500">Tên size không đổi được vì đã nằm trong SKU của các biến thể.</span>
                 : <span className="text-xs text-gray-500">{editing.entry ? `Tên cũ: "${editing.entry.name}". Không được trùng tên màu khác.` : isColors ? 'Tối đa 50 ký tự.' : 'Tối đa 10 ký tự: chữ, số, khoảng trắng và . / + -'}</span>}
             </label>
             {editing.entry && isColors && editing.form.name.trim() !== editing.entry.name && (
               <p className="flex gap-2 rounded-lg bg-amber-50 text-amber-800 p-3 text-xs">
                 <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Đổi tên chỉ đổi chữ hiển thị. {editing.entry.variantCount} biến thể đang dùng màu này giữ nguyên ID; biến thể tạo mới sẽ dùng tên mới.</span>
+                <span>Đổi tên chỉ đổi chữ hiển thị. {editing.entry.variantCount} biến thể đang dùng màu này giữ nguyên SKU; biến thể tạo mới sẽ dùng tên mới.</span>
               </p>
             )}
             {isColors && (

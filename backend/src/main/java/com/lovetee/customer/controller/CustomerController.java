@@ -2,11 +2,13 @@ package com.lovetee.customer.controller;
 
 import com.lovetee.common.response.ApiResponse;
 import com.lovetee.common.response.PageResponse;
+import java.time.LocalDate;
 import com.lovetee.common.util.SecurityUtils;
 import com.lovetee.customer.dto.CustomerDtos.*;
 import com.lovetee.customer.service.CustomerManagementService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 import com.lovetee.common.apidoc.ApiDocGroups;
 import io.swagger.v3.oas.annotations.Operation;
@@ -28,18 +30,22 @@ public class CustomerController {
 
     /**
      * keyword: code, name, phone or email; status: active | blocked; type: online | counter;
-     * sort: code | name | createdAt | orders | spent | points with ,asc / ,desc. Paging: page (zero-based), size.
+     * sort: code | name | createdAt | orders | spent | points with ,asc / ,desc; fromDate / toDate: registered in that
+     * date range. Paging: page (zero-based), size.
      */
     @Operation(summary = "Danh sách khách hàng",
-            description = "keyword: mã, tên, SĐT, email; status: active | blocked; type: online | counter; sort: code | name | createdAt | orders | spent | points, kèm ,asc hoặc ,desc.")
+            description = "keyword: mã, tên, SĐT, email; status: active | blocked; type: online | counter; sort: code | name | createdAt | orders | spent | points, kèm ,asc hoặc ,desc; fromDate / toDate (yyyy-MM-dd): ngày đăng ký.")
     @GetMapping
     public ApiResponse<PageResponse<CustomerSummary>> getCustomers(@RequestParam(required = false) String keyword,
                                                                    @RequestParam(required = false) String status,
                                                                    @RequestParam(required = false) String type,
                                                                    @RequestParam(required = false) String sort,
+                                                                   @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+                                                                   @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
                                                                    @RequestParam(defaultValue = "0") int page,
                                                                    @RequestParam(defaultValue = "10") int size) {
-        return ApiResponse.success(customerService.search(securityUtils.getCurrentUser(), keyword, status, type, sort, page, size));
+        return ApiResponse.success(customerService.search(securityUtils.getCurrentUser(), keyword, status, type,
+                null, sort, fromDate, toDate, page, size));
     }
 
     @Operation(summary = "Chi tiết khách hàng",

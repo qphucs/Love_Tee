@@ -5,6 +5,7 @@ import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ConflictException;
 import com.lovetee.common.exception.ResourceNotFoundException;
 import com.lovetee.common.response.PageResponse;
+import com.lovetee.common.search.DateRanges;
 import com.lovetee.common.search.KeywordSearch;
 import com.lovetee.custominquiry.config.CustomInquiryProperties;
 import com.lovetee.custominquiry.dto.CustomInquiryDtos.*;
@@ -25,6 +26,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -57,17 +59,20 @@ public class AdminCustomInquiryService {
      * New inquiries oldest first (the longest waiting on top); processed ones by processing time, newest first.
      *
      * @param status processed tab only: accepted | cancelled, null = both
+     * @param fromDate / toDate the request was sent (created) in that date range
      */
     @Transactional(readOnly = true)
-    public PageResponse<InquirySummary> search(Tab tab, String status, String keyword, int page, int size) {
+    public PageResponse<InquirySummary> search(Tab tab, String status, String keyword, LocalDate fromDate, LocalDate toDate,
+                                               int page, int size) {
         Tab currentTab = tab == null ? Tab.PENDING : tab;
         if (status != null && !status.isBlank() && !List.of(CustomInquiry.ACCEPTED, CustomInquiry.CANCELLED).contains(status)) {
             throw new BadRequestException("Trạng thái không hợp lệ: " + status);
         }
+        DateRanges.requireOrdered(fromDate, toDate);
         Sort sort = currentTab == Tab.PENDING
                 ? Sort.by(Sort.Direction.ASC, "createdAt", "inquiryId")
                 : Sort.by(Sort.Direction.DESC, "processedAt", "inquiryId");
-        Page<CustomInquiry> result = inquiryRepository.findAll(matching(currentTab, status, keyword),
+        Page<CustomInquiry> result = inquiryRepository.findAll(matching(currentTab, status, keyword, fromDate, toDate),
                 PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PAGE_SIZE), sort));
         LocalDateTime now = now();
         return PageResponse.<InquirySummary>builder()
@@ -164,7 +169,8 @@ public class AdminCustomInquiryService {
         return CustomInquiryMapper.toDetail(inquiry, processedBy, now());
     }
 
-    private static Specification<CustomInquiry> matching(Tab tab, String status, String keyword) {
+    private static Specification<CustomInquiry> matching(Tab tab, String status, String keyword,
+                                                         LocalDate fromDate, LocalDate toDate) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (tab == Tab.PENDING) {
@@ -178,6 +184,10 @@ public class AdminCustomInquiryService {
                     root.get("contactName"), root.get("contactPhone"), root.get("zaloPhone"));
             if (matchesKeyword != null) {
                 predicates.add(matchesKeyword);
+            }
+            Predicate sent = DateRanges.within(cb, root.<LocalDateTime>get("createdAt"), fromDate, toDate);
+            if (sent != null) {
+                predicates.add(sent);
             }
             return cb.and(predicates.toArray(Predicate[]::new));
         };

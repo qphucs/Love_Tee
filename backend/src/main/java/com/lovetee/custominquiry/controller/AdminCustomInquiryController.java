@@ -13,9 +13,11 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 
@@ -32,14 +34,17 @@ public class AdminCustomInquiryController {
 
     @Operation(summary = "Danh sách yêu cầu custom",
             description = "tab: pending (yêu cầu mới, chờ lâu nhất lên đầu) | processed (đã xử lý, mới xử lý trước); "
-                    + "status (tab processed): accepted | cancelled; keyword: mã LTC, tên, SĐT, Zalo.")
+                    + "status (tab processed): accepted | cancelled; keyword: mã LTC, tên, SĐT, Zalo; "
+                    + "fromDate / toDate (yyyy-MM-dd): ngày gửi yêu cầu.")
     @GetMapping("/custom-inquiries")
     public ApiResponse<PageResponse<InquirySummary>> search(@RequestParam(defaultValue = "pending") String tab,
                                                             @RequestParam(required = false) String status,
                                                             @RequestParam(required = false) String keyword,
+                                                            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+                                                            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
                                                             @RequestParam(defaultValue = "0") int page,
                                                             @RequestParam(defaultValue = "10") int size) {
-        return ApiResponse.success(inquiryService.search(parseTab(tab), status, keyword, page, size));
+        return ApiResponse.success(inquiryService.search(parseTab(tab), status, keyword, fromDate, toDate, page, size));
     }
 
     @Operation(summary = "Số liệu yêu cầu custom", description = "Mới trong ngày, quá 24h chưa xử lý và số yêu cầu theo trạng thái.")

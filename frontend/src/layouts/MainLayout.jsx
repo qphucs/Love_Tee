@@ -7,6 +7,7 @@ import desktop from '../services/desktop';
 import toast from '../components/feedback/toastStore';
 import UnsavedChangesGuard from '../components/feedback/UnsavedChangesGuard';
 import ChatBot from '../components/chatbot/ChatBot';
+import ScrollToTop from '../components/ScrollToTop';
 
 const MainLayout = () => {
   const location = useLocation();
@@ -53,6 +54,7 @@ const MainLayout = () => {
       </main>
       <Footer />
       <ChatBot />
+      <ScrollToTop />
     </div>
   );
 };

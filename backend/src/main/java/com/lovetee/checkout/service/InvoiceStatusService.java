@@ -68,15 +68,19 @@ public class InvoiceStatusService {
 
     /**
      * Status change by store staff or the admin (PUT /staff/invoices/{id}/status, PUT /admin/invoices/{id}/status).
-     * Staff follow the online order flow; only the admin refunds (completed → refunded). The caller checks that the
-     * invoice is in the actor's scope.
+     * Only the admin confirms, cancels and refunds; staff move a confirmed order to shipping and completed. The caller
+     * checks that the invoice is in the actor's scope.
      */
     public Invoice changeStatusByShop(Invoice locked, ShopChange change, Integer actorAccountId, boolean admin) {
         InvoiceStatus target = InvoiceStatus.fromCode(change.targetCode())
                 .orElseThrow(() -> new BadRequestException("Trạng thái hóa đơn không hợp lệ: " + change.targetCode()));
         InvoiceStatus current = currentStatus(locked);
         if (InvoiceStatusPolicy.isAdminOnly(target) && !admin) {
-            throw new ForbiddenException("Chỉ quản trị viên được hoàn tiền hóa đơn");
+            throw new ForbiddenException(switch (target) {
+                case CONFIRMED -> "Chỉ quản trị viên được xác nhận đơn hàng";
+                case CANCELLED -> "Chỉ quản trị viên được hủy đơn hàng";
+                default -> "Chỉ quản trị viên được hoàn tiền hóa đơn";
+            });
         }
         if (!InvoiceStatusPolicy.canChange(current, target, locked.isPos(), admin)) {
             throw new ConflictException(String.format("Không thể chuyển hóa đơn từ \"%s\" sang \"%s\"",

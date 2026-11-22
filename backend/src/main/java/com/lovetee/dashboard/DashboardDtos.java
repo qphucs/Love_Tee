@@ -79,6 +79,11 @@ public final class DashboardDtos {
         public static final CounterReturns NONE = new CounterReturns(BigDecimal.ZERO, 0);
     }
 
+    /** Successfully collected cash/COD and bank-transfer payments for the selected period and channel. */
+    public record PaymentBreakdown(BigDecimal cash, BigDecimal bankTransfer) {
+        public static final PaymentBreakdown EMPTY = new PaymentBreakdown(BigDecimal.ZERO, BigDecimal.ZERO);
+    }
+
     /**
      * LoveTee's own figures: revenue of the customers who were in a paired couple when their invoice was completed, and
      * the Love Day vouchers (couple-only) used on the revenue invoices.
@@ -99,8 +104,8 @@ public final class DashboardDtos {
     }
 
     /** range: 7d | 30d | 12m; from / to: the period shown (to included). */
-    public record Overview(String range, LocalDate from, LocalDate to, Kpis kpis, NetRevenue netRevenue,
-                           CoupleRevenue coupleRevenue, List<RevenuePoint> revenue,
+    public record Overview(String range, String channel, LocalDate from, LocalDate to, Kpis kpis, NetRevenue netRevenue,
+                           PaymentBreakdown paymentBreakdown, CoupleRevenue coupleRevenue, List<RevenuePoint> revenue,
                            List<StatusCount> onlineOrdersByStatus, List<TopProduct> topProducts,
                            List<LowStock> lowStock, List<TopVoucher> topVouchers, List<RecentInvoice> recentInvoices) {
     }

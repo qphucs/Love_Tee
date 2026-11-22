@@ -9,6 +9,8 @@ import com.lovetee.common.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
+import java.time.LocalDate;
 import org.springframework.web.bind.annotation.*;
 
 /** "Đơn mua" in "Tài khoản của tôi": tabs with counts, search on the server, "Mua lại". Detail and cancel: /me/invoices. */
@@ -28,9 +30,11 @@ public class MyOrderController {
     @GetMapping
     public ApiResponse<MyOrdersView> orders(@RequestParam(required = false) String tab,
                                             @RequestParam(required = false) String keyword,
+                                            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+                                            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
                                             @RequestParam(defaultValue = "0") int page,
                                             @RequestParam(defaultValue = "10") int size) {
-        return ApiResponse.success(myOrderService.search(securityUtils.getCurrentCustomerId(), tab, keyword, page, size));
+        return ApiResponse.success(myOrderService.search(securityUtils.getCurrentCustomerId(), tab, keyword, fromDate, toDate, page, size));
     }
 
     @Operation(summary = "Mua lại đơn hàng",

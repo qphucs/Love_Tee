@@ -49,6 +49,9 @@ if not defined PAYMENT_DEMO_WEBHOOK_SECRET (
 
 REM 4. Khoi dong Backend trong cua so rieng (ke thua cac bien moi truong o tren), cho phep Vercel goi API
 set "LOVETEE_CORS_ALLOWED_ORIGINS=https://lovetee.vercel.app,http://localhost:5173,http://localhost:3000"
+REM    Moi nguoi vao qua ngrok deu co cung dia chi 127.0.0.1: tin dia chi ngrok ghi vao X-Forwarded-For de gioi han
+REM    dang nhap sai tinh rieng tung nguoi (khong thi 20 lan sai cua ca lop chan tat ca moi nguoi).
+set "LOVETEE_TRUST_FORWARDED_FOR=true"
 echo [1/2] Dang khoi dong Backend (Port 8080) cho phep https://lovetee.vercel.app ...
 start "LoveTee Demo - Backend (Port 8080)" cmd /k "cd /d "%ROOT_DIR%backend" && echo [BACKEND DANG CHAY...] && mvn spring-boot:run"
 

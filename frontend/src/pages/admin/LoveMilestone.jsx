@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CalendarHeart, Coins, Eye, Gift, Heart, HeartCrack, PartyPopper, Pencil, Plus, Power, Ticket } from 'lucide-react';
+import { CalendarHeart, ChevronRight, Coins, Eye, Gift, Heart, HeartCrack, PartyPopper, Pencil, Plus, Power, Ticket } from 'lucide-react';
 import { adminCoupleApi, adminMilestoneApi } from '../../services/adminApi';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
@@ -9,9 +9,12 @@ import useListQuery from '../../hooks/useListQuery';
 import useConfirm from '../../hooks/useConfirm';
 import useToast from '../../hooks/useToast';
 import SearchBox from '../../components/shared/SearchBox';
+import DateRangeFilter from '../../components/shared/DateRangeFilter';
+import { dateRangeParams } from '../../utils/dateRange';
 import Highlight from '../../components/shared/Highlight';
 import NoResults from '../../components/shared/NoResults';
-import { formatDateTime } from '../../utils/formatDate';
+import { formatDate } from '../../utils/formatDate';
+import { CellStack, MobileCard } from '../../components/ui';
 import { REWARD_TYPES } from '../../utils/loveRewardOptions';
 import MilestoneFormModal from './milestone/MilestoneFormModal';
 import MilestoneCouplesModal from './milestone/MilestoneCouplesModal';
@@ -23,12 +26,24 @@ import { COUPLE_STATUS } from './milestone/coupleStatus';
 
 const REWARD_ICON = { voucher: Ticket, points: Coins, gift: Gift };
 
+const COUPLE_DOT = { active: 'bg-pink-500', pending: 'bg-amber-500', declined: 'bg-red-500' };
+/** Couple status: pill with a dot. */
+const CouplePill = ({ status }) => {
+  const state = COUPLE_STATUS[status] || { label: status, className: 'bg-gray-100 text-gray-600' };
+  return (
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${state.className}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${COUPLE_DOT[status] || 'bg-gray-400'}`} aria-hidden="true" />
+      {state.label}
+    </span>
+  );
+};
+
 /** Milestones tab: by number of days, with code, reward, counts and on/off; server paging and filters in the URL. */
 const MilestonesTab = () => {
   const milestoneList = useListQuery({
-    defaults: { status: '', rewardType: '', sort: '' },
+    defaults: { status: '', rewardType: '', sort: '', from: '', to: '' },
     prefix: 'ms',
-    fetcher: (query, options) => adminMilestoneApi.list(query, options),
+    fetcher: ({ from, to, ...query }, options) => adminMilestoneApi.list({ ...query, ...dateRangeParams(from, to) }, options),
   });
   const { params, setParams, setPage, setSize, result: list, loading, error, keyword, reload: load } = milestoneList;
   const toast = useToast();
@@ -55,7 +70,7 @@ const MilestonesTab = () => {
   const milestones = list?.items || [];
   return (
     <>
-      <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col lg:flex-row gap-3 text-sm">
+      <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col lg:flex-row lg:flex-wrap gap-3 text-sm">
         <SearchBox {...milestoneList.search} className="flex-1" placeholder="Tìm theo mã, tên cột mốc…" ariaLabel="Tìm cột mốc" />
         <select value={params.rewardType} onChange={(event) => setParams({ rewardType: event.target.value })} aria-label="Loại phần thưởng" className="px-3 py-2 border border-gray-200 rounded-xl bg-white">
           <option value="">Tất cả phần thưởng</option>
@@ -72,6 +87,7 @@ const MilestonesTab = () => {
           <option value="code,asc">Mã cột mốc</option>
           <option value="name,asc">Tên A–Z</option>
         </select>
+        <DateRangeFilter from={params.from} to={params.to} onChange={setParams} label="Ngày tạo" />
         <button type="button" onClick={() => setEditing({ milestone: null })} className="btn-primary px-4 py-2 text-sm inline-flex items-center gap-2 justify-center">
           <Plus className="w-4 h-4" /> Tạo cột mốc
         </button>
@@ -96,7 +112,6 @@ const MilestonesTab = () => {
                 <div className={`flex-1 min-w-0 bg-white rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center gap-3 ${milestone.isActive ? 'border-gray-100' : 'border-dashed border-gray-200 opacity-70'}`}>
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs text-gray-500">ID <Highlight text={milestone.milestoneCode} keyword={keyword} /></span>
                       <button type="button" onClick={() => setViewing(milestone.milestoneId)} className="font-semibold text-gray-900 hover:text-primary-600 text-left"><Highlight text={milestone.milestoneName} keyword={keyword} /></button>
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-pinky-50 text-xs text-primary-700"><Icon className="w-3 h-3" /> {milestone.rewardTypeLabel}</span>
                       {!milestone.isActive && <span className="px-2 py-0.5 rounded-full bg-gray-100 text-xs text-gray-500">Đã tắt</span>}
@@ -155,9 +170,9 @@ const MilestonesTab = () => {
 /** Couples tab: every couple with its love-day counter ticking in real time; detail in a drawer. */
 const CouplesTab = () => {
   const coupleList = useListQuery({
-    defaults: { status: '' },
+    defaults: { status: '', from: '', to: '' },
     prefix: 'cp',
-    fetcher: (query, options) => adminCoupleApi.search(query, options),
+    fetcher: ({ from, to, ...query }, options) => adminCoupleApi.search({ ...query, ...dateRangeParams(from, to) }, options),
   });
   const { params, setParams, setPage, setSize, result: list, loading, error, keyword, reload: load } = coupleList;
   const [selected, setSelected] = useState(null);
@@ -165,12 +180,13 @@ const CouplesTab = () => {
   const items = list?.items || [];
   return (
     <>
-      <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col sm:flex-row gap-3 text-sm">
+      <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col sm:flex-row sm:flex-wrap gap-3 text-sm">
         <SearchBox {...coupleList.search} className="flex-1" placeholder="Tìm theo tên cặp đôi, tên / SĐT / mã khách…" ariaLabel="Tìm cặp đôi" />
         <select value={params.status} onChange={(event) => setParams({ status: event.target.value })} aria-label="Trạng thái cặp đôi" className="px-3 py-2 border border-gray-200 rounded-xl bg-white">
           <option value="">Tất cả trạng thái</option>
           {Object.entries(COUPLE_STATUS).map(([code, item]) => <option key={code} value={code}>{item.label}</option>)}
         </select>
+        <DateRangeFilter from={params.from} to={params.to} onChange={setParams} label="Ngày tạo cặp đôi" />
       </div>
       <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
         {loading && !list ? <Loading text="Đang tải cặp đôi..." /> : error ? (
@@ -178,50 +194,65 @@ const CouplesTab = () => {
         ) : items.length === 0 ? (
           <NoResults keyword={keyword} emptyText="Không có cặp đôi nào" icon={HeartCrack} onClear={coupleList.search.onClear} />
         ) : (
-          <div className={`overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
-            <table className="w-full text-sm">
+          <div className={loading ? 'opacity-60' : ''}>
+            <ul className="md:hidden space-y-2 p-3 bg-warm-50/60">
+              {items.map((couple) => (
+                <li key={couple.coupleId}>
+                  <MobileCard active={couple.coupleId === selected} onClick={() => setSelected(couple.coupleId)}
+                    code={couple.coupleName || `Cặp đôi #${couple.coupleId}`}
+                    status={<CouplePill status={couple.status} />}
+                    title={[couple.owner?.fullName, couple.partner?.fullName].filter(Boolean).join(' & ') || '—'}
+                    subtitle={couple.pairedAt ? `từ ${formatDate(couple.pairedAt)}` : 'Chưa bắt đầu'}
+                    amount={<LoveCounterText pairedAt={couple.pairedAt} serverNow={couple.serverNow} endedAt={couple.endedAt} />} />
+                </li>
+              ))}
+            </ul>
+            <div className="hidden md:block overflow-x-auto">
+            <table className="w-full table-fixed text-sm min-w-[680px]">
+              <colgroup><col className="w-[38%]" /><col className="w-[20%]" /><col className="w-[18%]" /><col className="w-[18%]" /><col className="w-12" /></colgroup>
               <thead className="bg-gray-50 text-gray-500 text-left">
                 <tr>
-                  <th className="px-4 py-3 font-medium">ID</th>
                   <th className="px-4 py-3 font-medium">Cặp đôi</th>
-                  <th className="px-4 py-3 font-medium">Thành viên</th>
-                  <th className="px-4 py-3 font-medium">Bên nhau từ</th>
-                  <th className="px-4 py-3 font-medium text-right">Đã yêu</th>
-                  <th className="px-4 py-3 font-medium text-right">Điểm</th>
+                  <th className="px-4 py-3 font-medium">Đã yêu</th>
                   <th className="px-4 py-3 font-medium text-right">Cột mốc</th>
                   <th className="px-4 py-3 font-medium">Trạng thái</th>
+                  <th className="px-2 py-3"><span className="sr-only">Mở chi tiết</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
                 {items.map((couple) => {
-                  const state = COUPLE_STATUS[couple.status] || { label: couple.status, className: 'bg-gray-100 text-gray-600' };
+                  const open = couple.coupleId === selected;
+                  const member = (person) => (person ? <><Highlight text={person.fullName} keyword={keyword} /> · <Highlight text={person.phone} keyword={keyword} /></> : '—');
                   return (
-                    <tr key={couple.coupleId} onClick={() => setSelected(couple.coupleId)} className="cursor-pointer hover:bg-gray-50">
-                      <td className="px-4 py-3 font-mono text-xs text-gray-600">{couple.coupleId}</td>
+                    <tr key={couple.coupleId} onClick={() => setSelected(couple.coupleId)}
+                      className={`cursor-pointer ${open ? 'bg-primary-50' : 'hover:bg-gray-50'}`}>
                       <td className="px-4 py-3">
-                        <button type="button" onClick={(event) => { event.stopPropagation(); setSelected(couple.coupleId); }} className="font-semibold text-gray-900 hover:text-primary-600 text-left">
-                          {couple.coupleName ? <Highlight text={couple.coupleName} keyword={keyword} /> : `Cặp đôi #${couple.coupleId}`}
+                        <CellStack
+                          primary={<span className="font-semibold">{couple.coupleName ? <Highlight text={couple.coupleName} keyword={keyword} /> : `Cặp đôi #${couple.coupleId}`}</span>}
+                          secondary={<>{member(couple.owner)} & {member(couple.partner)}</>} />
+                      </td>
+                      <td className="px-4 py-3">
+                        <CellStack
+                          primary={<span className="font-semibold"><LoveCounterText pairedAt={couple.pairedAt} serverNow={couple.serverNow} endedAt={couple.endedAt} /></span>}
+                          secondary={couple.pairedAt ? `từ ${formatDate(couple.pairedAt)}` : 'Chưa bắt đầu'} />
+                      </td>
+                      <td className="px-4 py-3">
+                        <CellStack align="right" primary={`${couple.achievedCount} đã đạt`} secondary={`${couple.claimedCount} đã nhận quà`} />
+                      </td>
+                      <td className="px-4 py-3"><CouplePill status={couple.status} /></td>
+                      <td className="px-2 py-3 text-right">
+                        <button type="button" aria-label={`Mở chi tiết cặp đôi ${couple.coupleName || couple.coupleId}`}
+                          onClick={(event) => { event.stopPropagation(); setSelected(couple.coupleId); }}
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] text-warm-400 hover:bg-warm-100 hover:text-warm-900">
+                          <ChevronRight className="h-4 w-4" aria-hidden="true" />
                         </button>
                       </td>
-                      <td className="px-4 py-3 text-xs text-gray-600">
-                        <p><Highlight text={couple.owner?.fullName} keyword={keyword} /> · <Highlight text={couple.owner?.phone} keyword={keyword} /></p>
-                        <p>{couple.partner ? <><Highlight text={couple.partner.fullName} keyword={keyword} /> · <Highlight text={couple.partner.phone} keyword={keyword} /></> : '—'}</p>
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        {couple.pairedAt ? formatDateTime(couple.pairedAt) : '—'}
-                        <p className="text-xs text-gray-400">Tạo lúc {formatDateTime(couple.createdAt)}</p>
-                      </td>
-                      <td className="px-4 py-3 text-right font-semibold whitespace-nowrap">
-                        <LoveCounterText pairedAt={couple.pairedAt} serverNow={couple.serverNow} endedAt={couple.endedAt} />
-                      </td>
-                      <td className="px-4 py-3 text-right">{couple.sharedPoints}</td>
-                      <td className="px-4 py-3 text-right whitespace-nowrap">{couple.claimedCount}/{couple.achievedCount}</td>
-                      <td className="px-4 py-3"><span className={`px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${state.className}`}>{state.label}</span></td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
+            </div>
           </div>
         )}
         {list && !error && <Pagination page={list.page} size={list.size} totalItems={list.totalItems} totalPages={list.totalPages} onPageChange={setPage} onSizeChange={setSize} />}

@@ -39,6 +39,9 @@ public class Couple {
     @Column(name = "anniversary_date", nullable = false)
     private LocalDate anniversaryDate;
 
+    @Column(name = "couple_photo_url", length = 500)
+    private String couplePhotoUrl;
+
     @Column(name = "shared_points", nullable = false)
     @Builder.Default
     private Integer sharedPoints = 0;

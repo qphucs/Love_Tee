@@ -17,7 +17,9 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.time.LocalDate;
 import java.util.List;
+import org.springframework.format.annotation.DateTimeFormat;
 import com.lovetee.common.apidoc.ApiDocGroups;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -55,9 +57,11 @@ public class StaffController {
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Boolean status,
             @RequestParam(required = false) String position,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
             @PageableDefault(size = 10, sort = "staffId", direction = Sort.Direction.DESC) Pageable pageable
     ) {
-        return ApiResponse.success(staffService.getStaffPage(keyword, status, position, pageable));
+        return ApiResponse.success(staffService.getStaffPage(keyword, status, position, fromDate, toDate, pageable));
     }
 
     /** Information and POS sales. */
@@ -120,9 +124,11 @@ public class StaffController {
     public ResponseEntity<byte[]> exportStaff(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Boolean status,
-            @RequestParam(required = false) String position
+            @RequestParam(required = false) String position,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate
     ) throws IOException {
-        byte[] excelBytes = staffService.exportToExcel(keyword, status, position);
+        byte[] excelBytes = staffService.exportToExcel(keyword, status, position, fromDate, toDate);
 
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"danh-sach-nhan-vien.xlsx\"")

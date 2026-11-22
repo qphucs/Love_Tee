@@ -1,132 +1,132 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import {
-  CalendarHeart, Gift, ArrowRight, ShoppingBag,
-  Flame, Clock, Copy, Check,
-  ChevronLeft, ChevronRight, Tag, Palette, CheckCircle2
-} from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, Check, ChevronLeft, ChevronRight, Gift, Heart } from 'lucide-react';
 import ProductCard from '../components/ui/ProductCard';
+import CategoryIcon from '../components/ui/CategoryIcon';
 import Loading from '../components/shared/Loading';
-import useAuth from '../hooks/useAuth';
-import useCart from '../hooks/useCart';
 import useToast from '../hooks/useToast';
 import { getCategories, getProducts } from '../services/productApi';
-import { assetUrl } from '../services/apiClient';
-import cartApi from '../services/cartApi';
-import { formatCurrency } from '../utils/formatCurrency';
 import { topLevelCategories } from '../utils/categoryTree';
 
-// Hero Carousel Slides
-const HERO_SLIDES = [
-  {
-    id: 1,
-    tag: 'Bộ sưu tập mùa tình yêu 2024',
-    title: 'Gắn kết yêu thương',
-    highlight: 'qua từng sợi vải',
-    desc: 'Thời trang áo đôi thiết kế cao cấp cho các cặp đôi. Từng đường may tinh tế minh chứng cho tình yêu bền chặt.',
-    ctaPrimary: 'Khám phá bộ sưu tập',
-    ctaPrimaryLink: '/products',
-    ctaSecondary: 'Tự thiết kế áo',
-    ctaSecondaryLink: '/products?allowCustomization=true',
-    badgeText: 'Đánh giá 5 sao từ +5,000 cặp đôi',
-    badgeValue: 'Best Seller 2024',
-    image: '/hero/couple-tee.jpg',
-    imageAlt: 'Áo thun đôi LoveTee màu trắng và đen thêu trái tim Love',
-    gradient: 'from-rose-500/10 via-pinky-100/30 to-warm-50',
-  },
-  {
-    id: 2,
-    tag: 'Độc bản & Ý nghĩa riêng',
-    title: 'Studio Áo Đôi Custom',
-    highlight: 'In thêu theo yêu cầu',
-    desc: 'Tự tay chọn vị trí in tên, ngày kỷ niệm, hình chibi và ký tự đặc biệt của hai bạn với công nghệ in ấn sắc nét.',
-    ctaPrimary: 'Thử thiết kế áo đôi 3D',
-    ctaPrimaryLink: '/products?allowCustomization=true',
-    ctaSecondary: 'Xem mẫu custom đẹp',
-    ctaSecondaryLink: '/products',
-    badgeText: 'Thiết kế theo yêu cầu',
-    badgeValue: 'In & giao trong 48h',
-    image: '/hero/couple-cap.jpg',
-    imageAlt: 'Nón đôi LoveTee màu trắng và đen thêu trái tim Love',
-    gradient: 'from-pinky-500/10 via-rose-100/30 to-warm-50',
-  },
-  {
-    id: 3,
-    tag: 'Càng yêu lâu - Ưu đãi càng sâu',
-    title: 'Love Day Milestone',
-    highlight: 'Đếm từng ngày bên nhau',
-    desc: 'Lưu giữ số ngày yêu của hai bạn, nhận voucher lên đến 500K cho mỗi cột mốc 100 ngày, 1 năm và các ngày kỷ niệm.',
-    ctaPrimary: 'Đăng ký hồ sơ cặp đôi',
-    ctaPrimaryLink: '/loveday',
-    ctaSecondary: 'Nhận voucher kỷ niệm',
-    ctaSecondaryLink: '/me/vouchers',
-    badgeText: 'Ưu đãi độc quyền cặp đôi',
-    badgeValue: 'Voucher tới 500K',
-    image: '/hero/couple-hoodie.jpg',
-    imageAlt: 'Áo hoodie đôi LoveTee màu trắng và đen thêu trái tim Love',
-    gradient: 'from-lavender-500/10 via-rose-100/30 to-warm-50',
-  },
-];
-
-// Promotional Coupons
+// Promotional coupons shown on the home page; a click copies the code.
 const PROMO_COUPONS = [
-  {
-    code: 'LOVETEE50',
-    title: 'Giảm 50.000₫',
-    condition: 'Đơn từ 299.000₫ cho thành viên mới',
-    tag: 'Khách hàng mới',
-    bg: 'from-rose-500 to-pinky-500',
-  },
-  {
-    code: 'COUPLE20',
-    title: 'Giảm 20% Tối Đa 100K',
-    condition: 'Áp dụng cho tất cả set áo đôi',
-    tag: 'Hot Nhất',
-    bg: 'from-pinky-500 to-rose-600',
-  },
-  {
-    code: 'FREESHIP',
-    title: 'Freeship Toàn Quốc',
-    condition: 'Đơn hàng từ 499.000₫',
-    tag: 'Phổ biến',
-    bg: 'from-emerald-500 to-teal-600',
-  },
-  {
-    code: 'LOVE365',
-    title: 'Quà Kỷ Niệm 1 Năm',
-    condition: 'Dành cho cặp đôi có Love Day >= 365 ngày',
-    tag: 'Cặp đôi VIP',
-    bg: 'from-purple-500 to-rose-500',
-  },
+  { code: 'LOVETEE50', tag: 'Khách hàng mới', title: 'Giảm 50.000 ₫', condition: 'Đơn từ 299.000 ₫' },
+  { code: 'COUPLE20', tag: 'Hot nhất', title: 'Giảm 20%', condition: 'Tối đa 100.000 ₫' },
+  { code: 'FREESHIP', tag: 'Phổ biến', title: 'Freeship', condition: 'Đơn từ 499.000 ₫' },
+  { code: 'LOVE365', tag: 'Cặp đôi', title: 'Quà 1 năm yêu', condition: 'Giảm 10%, tối đa 100.000 ₫' },
 ];
 
-/** Featured grid is 2 / 3 / 5 columns (base / md / xl): fewer products are shown on narrower screens so it is always one row. */
-const FEATURED_COUNT = 5;
-const FEATURED_ROW_CLASSES = ['', '', 'hidden md:block', 'hidden xl:block', 'hidden xl:block'];
+/** Featured grid: one row of 4 next to the promo card (2 per row on a phone). */
+const FEATURED_COUNT = 4;
+const STRIP_COUNT = 8;
+const SIDE = 'mx-4 sm:mx-6 lg:mx-10';
+
+/**
+ * Banner slides. The first one is the design picture: its photo is cut out of /hero/home-banner-ref.webp (1344×896,
+ * the photo part is x 600–1268, y 113–435) so "Better Together" is part of it. The others use plain photos.
+ */
+const SLIDES = [
+  { headline: 'Cùng nhau, mặc đẹp hơn', cut: true },
+  { headline: 'Hoodie đôi, ấm cả mùa', photo: '/hero/couple-hoodie.jpg' },
+  { headline: 'Nón đôi, đi đâu cũng có nhau', photo: '/hero/couple-cap.jpg' },
+];
+
+const SectionTitle = ({ children, to = '/products', linkText = 'Xem tất cả', size = 'md' }) => (
+  <div className="flex items-center justify-between gap-4">
+    <h2 className="flex items-center gap-3 text-[22px] font-semibold tracking-normal text-ink">
+      <span className="h-6 w-1 rounded-full bg-btn" aria-hidden="true" /> {children}
+    </h2>
+    <Link to={to} className={`inline-flex items-center gap-1.5 font-medium text-ink hover:text-btn ${size === 'sm' ? 'text-xs' : 'text-sm'}`}>
+      {linkText} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+    </Link>
+  </div>
+);
+
+/** Script "Love Tee" with the little heart and swoosh. */
+const Wordmark = () => (
+  <div className="flex items-end gap-[1.5cqw]">
+    <span className="font-['Mrs_Saint_Delafield'] text-[56px] leading-[0.9] text-primary-700 [-webkit-text-stroke:0.5px] lg:text-[8.6cqw]">Love Tee</span>
+    <svg viewBox="0 0 120 50" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"
+      className="mb-[1.2cqw] hidden w-[11cqw] text-primary-700 lg:block" aria-hidden="true">
+      <path d="M30 30C20 22 20 8 30 8c4 0 7 3 8 6 1-3 4-6 8-6 10 0 10 14 0 22l-8 7z" transform="translate(12 -2) scale(.85)" />
+      <path d="M2 44C30 48 70 40 118 28" />
+    </svg>
+  </div>
+);
+
+const Hero = () => {
+  const [index, setIndex] = useState(0);
+  const slide = SLIDES[index];
+  const go = (step) => setIndex((current) => (current + step + SLIDES.length) % SLIDES.length);
+
+  return (
+    <section aria-roledescription="carousel" aria-label="Banner"
+      className={`${SIDE} relative mt-1 overflow-hidden rounded-[22px] bg-gradient-to-r from-[#eee1d4] via-[#e2d0bf] to-[#d6bfab] shadow-card [container-type:inline-size]`}>
+      <div className="flex flex-col lg:block lg:aspect-[1288/322]">
+        {/* copy */}
+        <div className="relative z-10 flex flex-col justify-center gap-[1.4cqw] px-6 pb-4 pt-8 sm:px-10 lg:absolute lg:inset-y-0 lg:left-0 lg:w-[52%] lg:gap-[0.8cqw] lg:p-0 lg:pl-[13cqw]">
+          <Wordmark />
+          <p className="font-['Playfair_Display'] text-[26px] italic leading-tight text-primary-800 lg:text-[2.6cqw]">
+            {slide.headline} <Heart className="ml-1 inline h-[0.8em] w-[0.8em]" aria-hidden="true" />
+          </p>
+          <p className="text-sm text-primary-800 lg:text-[max(13px,1.2cqw)]">Thời trang cặp đôi hiện đại, tối giản và đầy cảm xúc.</p>
+          <div className="mt-2 flex flex-wrap gap-3 lg:mt-[0.6cqw]">
+            <Link to="/products" className="inline-flex h-11 items-center gap-2 rounded-full bg-btn px-6 text-sm font-semibold text-white shadow-btn hover:bg-btn-hover lg:h-[3.6cqw] lg:min-h-9 lg:px-[2cqw] lg:text-[max(12px,1.05cqw)]">
+              Khám phá ngay <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+            <Link to="/products" className="inline-flex h-11 items-center rounded-full border border-btn/60 px-6 text-sm font-medium text-primary-700 hover:bg-white/40 lg:h-[3.6cqw] lg:min-h-9 lg:px-[2cqw] lg:text-[max(12px,1.05cqw)]">
+              Xem bộ sưu tập
+            </Link>
+          </div>
+        </div>
+
+        {/* photo */}
+        <div className="relative aspect-[668/322] w-full overflow-hidden lg:absolute lg:inset-y-0 lg:right-[3.8%] lg:aspect-auto lg:w-[51.9%]"
+          style={{ maskImage: 'linear-gradient(90deg, transparent 0, #000 16%, #000 94%, transparent 100%)', WebkitMaskImage: 'linear-gradient(90deg, transparent 0, #000 16%, #000 94%, transparent 100%)' }}>
+          {slide.cut ? (
+            <img src="/hero/home-banner-ref.webp" alt="Cặp đôi mặc áo polo nâu và kem LoveTee" className="absolute max-w-none"
+              style={{ width: '201.2%', left: '-89.8%', top: '-35.1%' }} />
+          ) : (
+            <img src={slide.photo} alt="" className="h-full w-full object-cover" />
+          )}
+        </div>
+      </div>
+
+      <button type="button" onClick={() => go(-1)} aria-label="Banner trước"
+        className="absolute left-3 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white hover:bg-black/50 max-lg:hidden">
+        <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+      </button>
+      <button type="button" onClick={() => go(1)} aria-label="Banner sau"
+        className="absolute right-3 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white hover:bg-black/50 max-lg:hidden">
+        <ChevronRight className="h-5 w-5" aria-hidden="true" />
+      </button>
+      <div className="absolute bottom-3 left-6 flex gap-2 lg:bottom-[3.4cqw] lg:left-[3.6cqw]">
+        {SLIDES.map((item, dot) => (
+          <button key={item.headline} type="button" onClick={() => setIndex(dot)} aria-label={`Banner ${dot + 1}`} aria-current={dot === index}
+            className={`h-2.5 w-2.5 rounded-full ${dot === index ? 'bg-btn' : 'bg-white/90'}`} />
+        ))}
+      </div>
+    </section>
+  );
+};
+
+/** A bag with a ribbon, drawn in brown and cream (promo card). */
+const GiftArt = () => (
+  <svg viewBox="0 0 140 130" fill="none" className="w-[46%] max-w-[150px]" aria-hidden="true">
+    <rect x="14" y="52" width="112" height="72" rx="3" fill="#f6ede3" stroke="#e6d3c1" />
+    <rect x="8" y="36" width="124" height="24" rx="3" fill="#f2e7dc" stroke="#e6d3c1" />
+    <rect x="62" y="36" width="16" height="88" fill="#6b4c41" />
+    <path d="M70 36C52 12 30 18 40 30c6 7 22 6 30 6ZM70 36c18-24 40-18 30-6-6 7-22 6-30 6Z" fill="#84604f" />
+  </svg>
+);
 
 const Home = () => {
-  const { isAuthenticated } = useAuth();
-  const { refreshCart } = useCart();
   const toast = useToast();
-  const navigate = useNavigate();
-
-  // State
-  const [currentSlide, setCurrentSlide] = useState(0);
   const [featuredProducts, setFeaturedProducts] = useState([]);
   const [categories, setCategories] = useState([]);
-  const [activeCategory, setActiveCategory] = useState('all'); // 'all' or a categoryId
   const [loadingProducts, setLoadingProducts] = useState(true);
   const [productError, setProductError] = useState('');
   const [copiedCode, setCopiedCode] = useState(null);
-
-  // Auto slide carousel
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentSlide((prev) => (prev + 1) % HERO_SLIDES.length);
-    }, 6000);
-    return () => clearInterval(timer);
-  }, []);
 
   useEffect(() => {
     getCategories()
@@ -134,18 +134,15 @@ const Home = () => {
       .catch(() => setCategories([]));
   }, []);
 
-  // Featured products of the picked category pill: one row only (5 = the widest row, see FEATURED_ROW_CLASSES)
   useEffect(() => {
     let cancelled = false;
-    setLoadingProducts(true);
-    getProducts({ size: FEATURED_COUNT, sort: 'createdAt,desc', categoryId: activeCategory === 'all' ? undefined : activeCategory })
+    getProducts({ size: FEATURED_COUNT, sort: 'createdAt,desc' })
       .then((data) => { if (!cancelled) { setFeaturedProducts(data?.items || []); setProductError(''); } })
       .catch((err) => { if (!cancelled) setProductError(err.message); })
       .finally(() => { if (!cancelled) setLoadingProducts(false); });
     return () => { cancelled = true; };
-  }, [activeCategory]);
+  }, []);
 
-  // Copy coupon handler
   const handleCopyCoupon = (code) => {
     navigator.clipboard?.writeText(code);
     setCopiedCode(code);
@@ -153,293 +150,94 @@ const Home = () => {
     setTimeout(() => setCopiedCode(null), 2500);
   };
 
-  // Quick Add to Cart Handler
-  const handleQuickAddToCart = async (product) => {
-    if (!isAuthenticated) {
-      toast.info('Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng');
-      navigate('/login');
-      return;
-    }
-    const variant = product?.variants?.[0];
-    if (!variant) {
-      navigate(`/products/${product.productId}`);
-      return;
-    }
-    try {
-      await cartApi.addToCart({ variantId: variant.variantId, quantity: 1 });
-      toast.success(`Đã thêm "${product.productName}" vào giỏ hàng`);
-      refreshCart();
-    } catch (err) {
-      toast.error(`Không thể thêm vào giỏ: ${err.message}`);
-    }
-  };
+  const topCategories = topLevelCategories(categories);
 
   return (
-    <div className="w-full overflow-x-hidden font-sans">
-      {/* 1. Hero banner: copy on the left, photo filling the right half */}
-      <section className="w-full px-4 sm:px-6 lg:px-10 pt-4">
-        <div className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-primary-50 via-warm-50 to-primary-100/70 border border-warm-200 min-h-[420px] lg:min-h-[470px]">
-          <AnimatePresence mode="wait">
-            {HERO_SLIDES.map((slide, index) => {
-              if (index !== currentSlide) return null;
-              return (
-                <motion.div key={slide.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.5 }}
-                  className="relative lg:absolute lg:inset-0 flex flex-col lg:flex-row">
-                  <div className="lg:w-1/2 flex flex-col justify-center px-8 sm:px-14 lg:px-20 pt-10 pb-6 lg:py-10 space-y-4 z-10">
-                    <p className="text-xs sm:text-sm font-bold tracking-[0.2em] uppercase text-primary-600">{slide.tag}</p>
-                    <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-warm-900 leading-[1.15]">
-                      {slide.title}.<br />
-                      <span className="text-primary-600">{slide.highlight}.</span>
-                    </h1>
-                    <p className="text-sm sm:text-base text-warm-600 leading-relaxed max-w-md">{slide.desc}</p>
-                    <div className="flex flex-wrap items-center gap-3 pt-2">
-                      <Link to={slide.ctaPrimaryLink}
-                        className="btn-primary !rounded-full !px-7 !py-3 text-sm gap-2 group">
-                        {slide.ctaPrimary} <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                      </Link>
-                      <Link to={slide.ctaSecondaryLink} className="btn-secondary !rounded-full !px-6 !py-3 text-sm">{slide.ctaSecondary}</Link>
-                    </div>
-                  </div>
-                  {/* the whole product on white (the photos have a white background), fading into the banner on the left */}
-                  <div className="lg:w-1/2 h-64 sm:h-80 lg:h-auto relative bg-white lg:[mask-image:linear-gradient(to_right,transparent,black_28%)]">
-                    <img src={slide.image} alt={slide.imageAlt} className="absolute inset-0 w-full h-full object-contain" />
-                  </div>
-                </motion.div>
-              );
-            })}
-          </AnimatePresence>
+    <div className="round-ui w-full pb-10 text-ink">
+      <Hero />
 
-          <button type="button" onClick={() => setCurrentSlide((prev) => (prev === 0 ? HERO_SLIDES.length - 1 : prev - 1))}
-            className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white text-warm-800 border border-warm-200 shadow-sm flex items-center justify-center hover:text-primary-600 z-20"
-            aria-label="Slide trước"><ChevronLeft size={18} /></button>
-          <button type="button" onClick={() => setCurrentSlide((prev) => (prev + 1) % HERO_SLIDES.length)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white text-warm-800 border border-warm-200 shadow-sm flex items-center justify-center hover:text-primary-600 z-20"
-            aria-label="Slide tiếp theo"><ChevronRight size={18} /></button>
-
-          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2 z-20">
-            {HERO_SLIDES.map((_, i) => (
-              <button key={i} type="button" onClick={() => setCurrentSlide(i)} aria-label={`Đi tới slide ${i + 1}`}
-                className={`h-2 rounded-full transition-all ${i === currentSlide ? 'w-6 bg-primary-600' : 'w-2 bg-white/90 hover:bg-white'}`} />
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 6. Featured products: centered title, category pills, 5 columns */}
-      <section className="w-full px-4 sm:px-6 lg:px-10 mt-12 sm:mt-14">
-        <div className="text-center">
-          <div className="flex items-center justify-center gap-3 text-xs font-bold tracking-[0.2em] uppercase text-primary-600">
-            <span className="hidden sm:block h-px w-16 bg-primary-300" /> Love Tee Collection <span className="hidden sm:block h-px w-16 bg-primary-300" />
-          </div>
-          <h2 className="text-2xl sm:text-3xl font-black text-warm-900 mt-1">Sản phẩm nổi bật</h2>
-        </div>
-
-        <div className="flex items-center justify-between gap-4 mt-5 mb-6">
-          <div className="flex items-center gap-2 overflow-x-auto max-w-full pb-1">
-            {[{ categoryId: 'all', categoryName: 'Tất cả' }, ...topLevelCategories(categories)].map((category) => {
-              const active = String(activeCategory) === String(category.categoryId);
-              return (
-                <button key={category.categoryId} type="button" onClick={() => setActiveCategory(category.categoryId)}
-                  className={`px-4 py-1.5 rounded-full text-sm font-medium whitespace-nowrap border transition-colors ${active
-                    ? 'bg-primary-600 text-white border-primary-600' : 'bg-white text-warm-700 border-warm-200 hover:border-primary-300 hover:text-primary-600'}`}>
-                  {category.categoryName}
-                </button>
-              );
-            })}
-          </div>
-          <Link to={activeCategory === 'all' ? '/products' : `/products?categoryId=${activeCategory}`}
-            className="hidden sm:inline-flex items-center gap-1 text-sm font-semibold text-primary-600 hover:text-primary-700 whitespace-nowrap">
-            Xem tất cả <ArrowRight size={14} />
+      {/* Category strip */}
+      <nav aria-label="Danh mục" className={`${SIDE} mt-4 flex items-stretch gap-0 overflow-x-auto rounded-[16px] bg-[#f4ebe1] p-1.5 shadow-card`}>
+        {topCategories.slice(0, STRIP_COUNT).map((category, i) => (
+          <Link key={category.categoryId} to={`/products?categoryId=${category.categoryId}`}
+            className={`flex min-w-[96px] flex-1 flex-col items-center justify-center gap-1.5 px-3 py-3 text-[13px] text-ink transition-colors hover:text-btn ${i ? 'relative before:absolute before:left-0 before:top-1/4 before:h-1/2 before:w-px before:bg-warm-300' : ''}`}>
+            <CategoryIcon name={category.categoryName} className="h-9 w-9 text-primary-600" />
+            <span className="whitespace-nowrap">{category.categoryName}</span>
           </Link>
+        ))}
+        <Link to="/products"
+          className="ml-1 flex min-w-[130px] flex-1 flex-col items-center justify-center gap-1 rounded-[12px] bg-btn px-3 py-3 text-center text-[13px] font-medium leading-tight text-white hover:bg-btn-hover">
+          <Gift className="h-7 w-7" aria-hidden="true" />
+          Khuyến mãi<br />Hot <ArrowRight className="inline h-3 w-3" aria-hidden="true" />
+        </Link>
+      </nav>
+
+      {/* Featured products + special offer */}
+      <section className={`${SIDE} mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,312px)]`}>
+        <div className="flex flex-col gap-4">
+          <SectionTitle size="sm" linkText="Xem tất cả">Sản phẩm nổi bật</SectionTitle>
+          {loadingProducts ? (
+            <div className="py-24"><Loading text="Đang tải sản phẩm..." /></div>
+          ) : productError ? (
+            <div className="ds-card py-16 text-center font-semibold text-btn">Không thể tải danh sách sản phẩm: {productError}</div>
+          ) : featuredProducts.length === 0 ? (
+            <div className="ds-card py-16 text-center text-warm-500">Chưa có sản phẩm nào.</div>
+          ) : (
+            <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+              {featuredProducts.slice(0, FEATURED_COUNT).map((product) => (
+                <ProductCard key={product.productId} product={product} />
+              ))}
+            </div>
+          )}
         </div>
 
-        {loadingProducts ? (
-          <div className="py-24"><Loading text="Đang tải sản phẩm..." /></div>
-        ) : productError ? (
-          <div className="py-16 text-center text-red-500 bg-red-50 rounded-3xl border border-red-100">
-            <p className="font-bold">Không thể tải danh sách sản phẩm: {productError}</p>
+        <aside id="uu-dai" className="relative flex min-h-[340px] flex-col justify-between overflow-hidden rounded-[18px] bg-gradient-to-br from-[#f6ede3] to-[#e6d3c1] p-7 shadow-card">
+          <Heart className="absolute right-8 top-8 h-12 w-12 fill-primary-200 text-primary-200" aria-hidden="true" />
+          <Heart className="absolute right-[18%] top-[52%] h-5 w-5 text-primary-600" aria-hidden="true" />
+          <div className="relative">
+            <p className="font-['Playfair_Display'] text-lg italic text-primary-700">Ưu đãi đặc biệt</p>
+            <p className="mt-3 text-[28px] font-bold leading-tight text-primary-800">Giảm đến</p>
+            <p className="text-[84px] font-extrabold leading-[0.95] tracking-[-0.03em] text-primary-700">40%</p>
+            <p className="mt-2 text-sm text-primary-800">Cho đơn hàng từ 499K</p>
           </div>
-        ) : featuredProducts.length === 0 ? (
-          <div className="py-16 text-center text-warm-500 bg-white rounded-3xl border border-warm-200">
-            <p>Chưa có sản phẩm nào trong danh mục này.</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
-            {featuredProducts.slice(0, FEATURED_COUNT).map((product, index) => (
-              <div key={product.productId} className={`relative group ${FEATURED_ROW_CLASSES[index] || ''}`}>
-                <ProductCard product={product} />
-                <button type="button" onClick={() => handleQuickAddToCart(product)}
-                  className="mt-2 w-full py-2 rounded-full bg-primary-50 hover:bg-primary-600 hover:text-white text-primary-700 text-xs font-bold transition-colors flex items-center justify-center gap-1.5 border border-primary-100">
-                  <ShoppingBag size={14} /> Thêm vào giỏ
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* 5. Promotional Mega Center & Interactive Coupons (Khuyến mãi) */}
-      <section className="w-full px-4 sm:px-6 lg:px-10 mt-14 sm:mt-18">
-        <div className="bg-gradient-to-br from-rose-900 via-primary-950 to-gray-950 rounded-3xl p-6 sm:p-10 lg:p-12 text-white relative overflow-hidden shadow-xl">
-          {/* Background sparkles */}
-          <div className="absolute top-0 right-0 w-96 h-96 bg-primary-500/20 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 pointer-events-none" />
-
-          <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 mb-8 relative z-10">
-            <div>
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-bold uppercase tracking-wider mb-2">
-                <Flame size={14} className="text-rose-400" /> Ưu đãi cặp đôi hôm nay
-              </div>
-              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black">
-                Mã giảm giá & Quà tặng tình yêu
-              </h2>
-              <p className="text-sm text-rose-100/80 mt-1">
-                Lưu mã ưu đãi để áp dụng trực tiếp khi thanh toán đơn hàng của hai bạn
-              </p>
-            </div>
-
-            {/* Flash Deals countdown badge */}
-            <div className="flex items-center gap-3 bg-white/10 backdrop-blur-md px-4 py-3 rounded-2xl border border-white/15">
-              <Clock className="w-5 h-5 text-rose-400 animate-spin" style={{ animationDuration: '8s' }} />
-              <div>
-                <span className="text-[11px] uppercase tracking-wider text-rose-200 block">Flash Deals kết thúc sau:</span>
-                <span className="text-sm font-mono font-black text-white">08 Giờ : 34 Phút : 22 Giây</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Coupon Cards Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 relative z-10">
-            {PROMO_COUPONS.map((coupon) => (
-              <div
-                key={coupon.code}
-                className="bg-white/10 backdrop-blur-md rounded-2xl p-4 sm:p-5 border border-white/20 hover:border-rose-400/60 transition-all flex flex-col justify-between group"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-rose-500/30 text-rose-200 border border-rose-400/30">
-                      {coupon.tag}
-                    </span>
-                    <Tag size={14} className="text-rose-400" />
-                  </div>
-                  <h4 className="text-lg font-black text-white group-hover:text-rose-300 transition-colors">
-                    {coupon.title}
-                  </h4>
-                  <p className="text-xs text-rose-100/70 mt-1 min-h-[32px]">{coupon.condition}</p>
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-white/15 flex items-center justify-between gap-2">
-                  <div className="font-mono text-xs font-bold text-rose-200 bg-white/10 px-2.5 py-1 rounded-lg border border-white/10 tracking-wider">
-                    {coupon.code}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleCopyCoupon(coupon.code)}
-                    className="p-1.5 rounded-lg bg-white/20 hover:bg-rose-500 text-white text-xs font-bold transition-colors flex items-center gap-1"
-                    title="Sao chép mã"
-                  >
-                    {copiedCode === coupon.code ? <Check size={14} /> : <Copy size={14} />}
-                    <span>{copiedCode === coupon.code ? 'Đã chép' : 'Chép'}</span>
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 7. Couple Custom Studio Feature Section */}
-      <section className="w-full px-4 sm:px-6 lg:px-10 mt-16 sm:mt-20">
-        <div className="bg-gradient-to-r from-pinky-100/70 via-rose-50 to-lavender-100/70 rounded-3xl p-6 sm:p-10 lg:p-14 border border-rose-200/70 shadow-sm flex flex-col lg:flex-row items-center justify-between gap-10">
-          <div className="flex-1 space-y-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/80 border border-rose-200 text-primary-600 font-bold text-xs">
-              <Palette size={14} /> Studio Tự Thiết Kế Áo Đôi 3D
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-black text-gray-900 leading-tight">
-              Biến kỷ niệm của hai bạn <br />
-              thành chiếc áo duy nhất trên đời
-            </h2>
-            <p className="text-sm sm:text-base text-gray-600 max-w-lg leading-relaxed">
-              Dễ dàng tải lên ảnh cặp đôi, thêu biệt danh thân mật, in ngày bắt đầu yêu hay tọa độ nơi hai bạn lần đầu gặp gỡ với độ hoàn thiện cao cấp nhất.
-            </p>
-            <div className="flex flex-wrap gap-3">
-              <Link
-                to="/products?allowCustomization=true"
-                className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-primary-600 to-rose-500 hover:from-primary-700 text-white font-bold text-sm shadow-md transition-all flex items-center gap-2"
-              >
-                Tự thiết kế áo đôi ngay <ArrowRight size={15} />
-              </Link>
-            </div>
-          </div>
-
-          <div className="flex-1 w-full max-w-md">
-            <div className="bg-white rounded-3xl p-6 shadow-xl border border-rose-100 space-y-4">
-              <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-                <span className="font-extrabold text-sm text-gray-900">Tính năng Studio Custom</span>
-                <span className="text-[11px] font-bold text-primary-600 bg-rose-50 px-2 py-0.5 rounded-full">Trực quan 2 mặt</span>
-              </div>
-              <ul className="space-y-3 text-xs text-gray-600">
-                <li className="flex items-center gap-2.5">
-                  <CheckCircle2 size={16} className="text-primary-500 shrink-0" />
-                  <span>Xem trước mẫu áo thật trên dáng nam & nữ</span>
-                </li>
-                <li className="flex items-center gap-2.5">
-                  <CheckCircle2 size={16} className="text-primary-500 shrink-0" />
-                  <span>Chèn tên, ngày tháng kỷ niệm với font chữ tình yêu</span>
-                </li>
-                <li className="flex items-center gap-2.5">
-                  <CheckCircle2 size={16} className="text-primary-500 shrink-0" />
-                  <span>Bộ sticker & hình chibi cặp đôi độc quyền Love Tee</span>
-                </li>
-                <li className="flex items-center gap-2.5">
-                  <CheckCircle2 size={16} className="text-primary-500 shrink-0" />
-                  <span>Báo giá tự động minh bạch theo số lượng ký tự & hình in</span>
-                </li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 8. Love Day Tracker Spotlight */}
-      <section className="w-full px-4 sm:px-6 lg:px-10 mt-16 sm:mt-20">
-        <div className="bg-gradient-to-r from-rose-500 via-primary-600 to-pinky-500 rounded-3xl p-6 sm:p-10 lg:p-12 text-white flex flex-col lg:flex-row items-center justify-between gap-8 shadow-xl">
-          <div className="flex-1 space-y-5 text-center lg:text-left">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 text-white text-xs font-bold">
-              <CalendarHeart size={14} /> Love Day Tracker Cặp Đôi
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-black">
-              Đếm từng ngày yêu, <br />nhận ngàn voucher quà tặng
-            </h2>
-            <p className="text-rose-100 text-sm max-w-lg leading-relaxed">
-              Tạo hồ sơ cặp đôi để cùng lưu giữ cột mốc 100 ngày, 365 ngày, 500 ngày và các ngày kỷ niệm đặc biệt. Love Tee dành tặng voucher giảm giá trực tiếp vào ví của hai bạn!
-            </p>
-            <Link
-              to="/loveday"
-              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-2xl bg-white text-primary-600 font-extrabold text-sm shadow-md hover:bg-rose-50 transition-colors"
-            >
-              Tạo hồ sơ cặp đôi ngay <Gift size={15} />
+          <div className="relative flex items-end justify-between gap-2">
+            <Link to="/products" className="inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-btn px-6 text-sm font-semibold text-white shadow-btn hover:bg-btn-hover">
+              Mua ngay <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
+            <GiftArt />
           </div>
+        </aside>
+      </section>
 
-          <div className="flex-1 flex justify-center w-full max-w-sm">
-            <div className="bg-white text-gray-900 rounded-3xl p-6 shadow-2xl w-full border border-rose-100 text-center space-y-4">
-              <p className="text-xs font-bold uppercase tracking-wider text-gray-400">Thời gian bên nhau</p>
-              <div className="flex items-baseline justify-center gap-1.5">
-                <span className="text-6xl font-black text-primary-600">365</span>
-                <span className="text-lg font-bold text-gray-400">Ngày</span>
-              </div>
-              <div className="p-3 bg-rose-50 rounded-2xl border border-rose-100 text-left flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-bold text-primary-700">Mốc 1 Năm Yêu Nhau</p>
-                  <p className="text-[11px] text-gray-500">Tặng Voucher giảm 100.000₫</p>
-                </div>
-                <span className="px-2.5 py-1 rounded-lg bg-primary-600 text-white text-xs font-bold">
-                  Khả dụng
-                </span>
-              </div>
-            </div>
-          </div>
+      {/* Vouchers: brown / dark cards, the code at the bottom; a click copies it */}
+      <section className={`${SIDE} mt-9 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4`}>
+        {PROMO_COUPONS.map((coupon, index) => (
+          <button key={coupon.code} type="button" onClick={() => handleCopyCoupon(coupon.code)}
+            aria-label={`Sao chép mã ${coupon.code}`}
+            className={`flex min-h-[150px] flex-col gap-1.5 rounded-[18px] p-[18px] text-left text-white transition-opacity hover:opacity-95 ${index % 2 ? 'bg-primary-500' : 'bg-btn'}`}>
+            <span className="text-xs opacity-80">{coupon.tag}</span>
+            <span className="text-[26px] font-extrabold leading-tight">{coupon.title}</span>
+            <span className="text-[13px] opacity-85">{coupon.condition}</span>
+            <span className="mt-auto flex items-center justify-between gap-2 font-mono text-[13px] font-bold">
+              {coupon.code}
+              {copiedCode === coupon.code && (
+                <span className="inline-flex items-center gap-1 font-sans text-xs font-semibold"><Check className="h-3.5 w-3.5" /> Đã chép</span>
+              )}
+            </span>
+          </button>
+        ))}
+      </section>
+
+      {/* Love Day */}
+      <section className={`${SIDE} ds-card mt-9 flex flex-col justify-between gap-6 px-6 py-7 sm:px-8 md:flex-row md:items-center`}>
+        <div className="flex max-w-[620px] flex-col gap-2">
+          <span className="ds-tag self-start">Love Day</span>
+          <h2 className="text-2xl font-semibold tracking-normal">Đếm từng ngày yêu, nhận quà cột mốc</h2>
+          <p className="text-sm leading-relaxed text-warm-500">
+            Tạo hồ sơ cặp đôi để cùng theo dõi cột mốc 100, 365, 500 ngày. Voucher được tặng thẳng vào ví của hai bạn.
+          </p>
         </div>
+        <Link to="/loveday" className="ds-btn ds-btn-p self-start md:self-auto">Tạo hồ sơ cặp đôi</Link>
       </section>
     </div>
   );

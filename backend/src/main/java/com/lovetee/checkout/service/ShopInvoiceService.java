@@ -108,16 +108,25 @@ public class ShopInvoiceService {
         StaffMember member = staffAccessService.memberOf(user);
         Invoice invoice = invoiceRepository.findById(invoiceId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hóa đơn #" + invoiceId));
-        if (!member.isAdmin() && !Objects.equals(invoice.getSellerStaffId(), member.staffId())) {
-            throw new ResourceNotFoundException("Không tìm thấy hóa đơn #" + invoiceId);
-        }
+        requireVisible(member, invoice);
         return toDetail(invoice, member.isAdmin());
+    }
+
+    /**
+     * What a staff member may open: every online order (they ship and complete them; only the admin confirms and
+     * cancels) and the counter invoices they sold. Another staff member's counter invoice answers 404. The admin sees all.
+     */
+    private static void requireVisible(StaffMember member, Invoice invoice) {
+        if (!member.isAdmin() && invoice.isPos() && !Objects.equals(invoice.getSellerStaffId(), member.staffId())) {
+            throw new ResourceNotFoundException("Không tìm thấy hóa đơn #" + invoice.getInvoiceId());
+        }
     }
 
     @Transactional
     public AdminInvoiceDetailResponse changeStatus(AuthenticatedUser user, Long invoiceId, InvoiceStatusUpdateRequest request) {
         StaffMember member = staffAccessService.memberOf(user);
         Invoice invoice = invoiceStatusService.lockInvoice(invoiceId);
+        requireVisible(member, invoice);
         invoiceStatusService.changeStatusByShop(invoice, new InvoiceStatusService.ShopChange(request.getInvoiceStatus(),
                 request.getNote(), request.getCarrierName(), request.getTrackingCode(),
                 new InvoiceWalletPayments.RefundInstruction(request.getRefundMethod(), request.getRefundBankAccountId(),
@@ -130,6 +139,7 @@ public class ShopInvoiceService {
     public AdminInvoiceDetailResponse confirmPayment(AuthenticatedUser user, Long invoiceId, String transferReference) {
         StaffMember member = staffAccessService.memberOf(user);
         Invoice invoice = invoiceStatusService.lockInvoice(invoiceId);
+        requireVisible(member, invoice);
         invoiceStatusService.confirmPayment(invoice, transferReference, user.accountId());
         return toDetail(invoice, member.isAdmin());
     }
@@ -259,7 +269,9 @@ public class ShopInvoiceService {
                 predicates.add(cb.equal(root.get("invoiceChannel"), criteria.getInvoiceChannel().trim()));
             }
             if (criteria.getSellerStaffId() != null) {
-                predicates.add(cb.equal(root.get("sellerStaffId"), criteria.getSellerStaffId()));
+                // staff: every online order (they ship and complete them) and only their own counter invoices
+                predicates.add(cb.or(cb.equal(root.get("invoiceChannel"), "online"),
+                        cb.equal(root.get("sellerStaffId"), criteria.getSellerStaffId())));
             }
             String dateField = criteria.byCompletionDate() ? "completedAt" : "createdAt";
             if (criteria.getFromDate() != null) {

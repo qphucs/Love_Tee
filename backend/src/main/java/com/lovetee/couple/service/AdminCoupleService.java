@@ -1,6 +1,8 @@
 package com.lovetee.couple.service;
 
+import com.lovetee.common.search.DateRanges;
 import com.lovetee.common.search.KeywordSearch;
+import java.time.LocalDate;
 import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ResourceNotFoundException;
 import com.lovetee.common.response.PageResponse;
@@ -51,11 +53,13 @@ public class AdminCoupleService {
     private final MilestoneRepository milestoneRepository;
     private final CustomerQuery customerQuery;
 
-    /** keyword: couple name, member name, phone or customer code. */
-    public PageResponse<AdminCoupleSummaryResponse> search(String keyword, String status, int page, int size) {
+    /** keyword: couple name, member name, phone or customer code; fromDate / toDate: created in that date range. */
+    public PageResponse<AdminCoupleSummaryResponse> search(String keyword, String status, LocalDate fromDate,
+                                                           LocalDate toDate, int page, int size) {
         if (status != null && !status.isBlank() && !STATUSES.contains(status)) {
             throw new BadRequestException("Trạng thái cặp đôi không hợp lệ: " + status);
         }
+        DateRanges.requireOrdered(fromDate, toDate);
         List<Integer> memberIds = keyword == null || keyword.isBlank() ? null
                 : customerProfileRepository.findIdsMatching(KeywordSearch.pattern(keyword)).stream()
                 .map(Long::intValue).toList();
@@ -63,6 +67,10 @@ public class AdminCoupleService {
             List<Predicate> predicates = new ArrayList<>();
             if (status != null && !status.isBlank()) {
                 predicates.add(cb.equal(root.get("status"), status));
+            }
+            Predicate created = DateRanges.within(cb, root.<LocalDateTime>get("createdAt"), fromDate, toDate);
+            if (created != null) {
+                predicates.add(created);
             }
             if (memberIds != null) {
                 List<Predicate> matches = new ArrayList<>();
@@ -144,7 +152,8 @@ public class AdminCoupleService {
         return new AdminCoupleSummaryResponse(couple.getCoupleId(), couple.getCoupleName(), couple.getStatus(),
                 CoupleViewAssembler.adminMember(couple.getOwnerCustomerId(), profiles),
                 CoupleViewAssembler.adminMember(couple.getPartnerCustomerId(), profiles),
-                couple.getCreatedAt(), couple.getPairedAt(), couple.getEndedAt(), loveDays, couple.getSharedPoints(),
+                couple.getCreatedAt(), couple.getPairedAt(), couple.getAnniversaryDate(), couple.getCouplePhotoUrl(),
+                couple.getEndedAt(), loveDays, couple.getSharedPoints(),
                 counts == null ? 0 : counts[0], counts == null ? 0 : counts[1],
                 CoupleStatus.PENDING.is(couple.getStatus()) ? couple.getInviteExpiresAt() : null, now);
     }

@@ -1,6 +1,11 @@
 package com.lovetee.couple.service;
 
+import com.lovetee.common.search.DateRanges;
+import com.lovetee.couple.dto.response.AdminCoupleMemberResponse;
 import com.lovetee.common.search.KeywordSearch;
+import com.lovetee.common.search.TextFold;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ConflictException;
 import com.lovetee.common.exception.ResourceNotFoundException;
@@ -56,15 +61,19 @@ public class AdminMilestoneService {
 
     /**
      * keyword: code or name; status: active | inactive; rewardType: voucher | points | gift;
-     * sort: days | code | name with ,asc / ,desc (default: days ascending).
+     * sort: days | code | name with ,asc / ,desc (default: days ascending); fromDate / toDate: created in that date range.
      */
     @Transactional(readOnly = true)
     public PageResponse<AdminMilestoneResponse> list(String keyword, String status, String rewardType, String sort,
-                                                     int page, int size) {
+                                                     LocalDate fromDate, LocalDate toDate, int page, int size) {
         Specification<Milestone> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (keyword != null && !keyword.isBlank()) {
                 predicates.add(KeywordSearch.anyContains(cb, keyword, root.get("milestoneCode"), root.get("milestoneName")));
+            }
+            Predicate created = DateRanges.within(cb, root.<LocalDateTime>get("createdAt"), fromDate, toDate);
+            if (created != null) {
+                predicates.add(created);
             }
             if ("active".equalsIgnoreCase(status)) {
                 predicates.add(cb.isTrue(root.get("isActive")));
@@ -153,10 +162,38 @@ public class AdminMilestoneService {
         return toResponses(List.of(milestone)).get(0);
     }
 
-    /** GET /admin/milestones/{id}/couples: couples that reached the milestone and the state of their reward, paged. */
+    /**
+     * GET /admin/milestones/{id}/couples: couples that reached the milestone and the state of their reward, paged.
+     * keyword: couple name, member name, customer code or phone (no case, no marks); fromDate / toDate: the day the
+     * milestone was reached (both days included).
+     */
     @Transactional(readOnly = true)
-    public PageResponse<MilestoneCoupleResponse> couplesOf(Integer milestoneId, int page, int size) {
-        return PageResponse.slice(couplesOf(milestoneId), page, size);
+    public PageResponse<MilestoneCoupleResponse> couplesOf(Integer milestoneId, String keyword, LocalDate fromDate,
+                                                           LocalDate toDate, int page, int size) {
+        DateRanges.requireOrdered(fromDate, toDate);
+        List<MilestoneCoupleResponse> matched = couplesOf(milestoneId).stream()
+                .filter(row -> TextFold.matches(keyword, row.coupleName(), memberText(row.owner()), memberText(row.partner())))
+                .filter(row -> reachedOn(row.achievedAt(), fromDate, toDate))
+                .toList();
+        return PageResponse.slice(matched, page, size);
+    }
+
+    /** Customer code, name and phone of a member, as one text for the keyword. */
+    private static String memberText(AdminCoupleMemberResponse member) {
+        return member == null ? null : String.join(" ", Objects.toString(member.customerCode(), ""),
+                Objects.toString(member.fullName(), ""), Objects.toString(member.phone(), ""));
+    }
+
+    /** Reached on a day inside the range; without a range every couple passes. */
+    private static boolean reachedOn(LocalDateTime achievedAt, LocalDate fromDate, LocalDate toDate) {
+        if (fromDate == null && toDate == null) {
+            return true;
+        }
+        if (achievedAt == null) {
+            return false;
+        }
+        LocalDate day = achievedAt.toLocalDate();
+        return (fromDate == null || !day.isBefore(fromDate)) && (toDate == null || !day.isAfter(toDate));
     }
 
     private List<MilestoneCoupleResponse> couplesOf(Integer milestoneId) {

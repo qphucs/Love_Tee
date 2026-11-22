@@ -93,12 +93,12 @@ const NotificationBell = () => {
             ) : latest.length === 0 ? (
               <p className="py-8 text-center text-sm text-gray-500">Bạn chưa có thông báo nào.</p>
             ) : (
-              latest.map((notification) => {
+              latest.map((notification, index) => {
                 const style = NOTIFICATION_STYLE[notification.type] || NOTIFICATION_STYLE.system;
                 const Icon = style.icon;
                 return (
                   <button
-                    key={notification.notificationId}
+                    key={notification.notificationId ?? notification.id ?? `notif-${index}`}
                     type="button"
                     onClick={() => openNotification(notification)}
                     className={`w-full text-left flex gap-3 px-4 py-3 border-b border-gray-50 hover:bg-gray-50 ${notification.isRead ? '' : 'bg-primary-50/50'}`}

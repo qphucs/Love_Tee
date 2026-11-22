@@ -7,6 +7,7 @@ import com.lovetee.common.exception.ResourceNotFoundException;
 import com.lovetee.common.exception.TooManyRequestsException;
 import com.lovetee.common.response.FieldErrorResponse;
 import com.lovetee.common.response.PageResponse;
+import com.lovetee.common.search.DateRanges;
 import com.lovetee.common.util.Masking;
 import com.lovetee.common.util.MoneyFormat;
 import com.lovetee.common.util.Paging;
@@ -138,9 +139,12 @@ public class WithdrawalService {
     // ---------------------------------------------------------------- admin
 
     @Transactional(readOnly = true)
-    public PageResponse<AdminWithdrawalView> search(String status, String keyword, Long customerId, int page, int size) {
+    public PageResponse<AdminWithdrawalView> search(String status, String keyword, Long customerId,
+                                                    LocalDate fromDate, LocalDate toDate, int page, int size) {
+        DateRanges.requireOrdered(fromDate, toDate);
         String code = keyword == null || keyword.isBlank() ? null : "%" + keyword.trim().toUpperCase(Locale.ROOT) + "%";
         Page<WalletWithdrawal> rows = repository.search(status == null || status.isBlank() ? null : status, code, customerId,
+                DateRanges.startOf(fromDate), DateRanges.endExclusiveOf(toDate),
                 Paging.of(page, size, newestFirst()));
         return adminPage(rows);
     }

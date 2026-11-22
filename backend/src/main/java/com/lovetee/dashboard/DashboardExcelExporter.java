@@ -48,8 +48,14 @@ public class DashboardExcelExporter {
         Kpis kpis = overview.kpis();
         Row title = sheet.createRow(0);
         text(title, 0, "BÁO CÁO DOANH THU LOVETEE", styles.title);
+        String channelLabel = switch (overview.channel()) {
+            case "online" -> "bán hàng online";
+            case "pos" -> "bán hàng tại quầy";
+            default -> "tất cả kênh bán hàng";
+        };
         text(sheet.createRow(1), 0, "Từ " + overview.from().format(DATE) + " đến " + overview.to().format(DATE)
-                + ". Doanh thu = đơn đã hoàn thành và đã thanh toán (online + tại quầy), theo ngày hoàn thành, trừ hàng khách trả tại quầy theo ngày trả.", styles.text);
+                + ". Doanh thu " + channelLabel + ": đơn đã hoàn thành và đã thanh toán, theo ngày hoàn thành"
+                + ("online".equals(overview.channel()) ? "." : ", trừ hàng khách trả tại quầy theo ngày trả."), styles.text);
 
         header(sheet.createRow(3), styles, "Chỉ số", "Kỳ này", "Kỳ trước");
         moneyRow(sheet.createRow(4), styles, "Doanh thu", kpis.revenue(), kpis.previousRevenue());
@@ -77,6 +83,11 @@ public class DashboardExcelExporter {
         countRow(sheet.createRow(21), styles, "Số hoá đơn của cặp đôi", couples.invoices(), null);
         countRow(sheet.createRow(22), styles, "Lượt dùng voucher Love Day", couples.loveDayVoucherUses(), null);
         moneyRow(sheet.createRow(23), styles, "Tiền giảm từ voucher Love Day", couples.loveDayDiscount(), null);
+
+        PaymentBreakdown payments = overview.paymentBreakdown();
+        header(sheet.createRow(25), styles, "Phương thức thanh toán", "Số tiền đã thu");
+        moneyRow(sheet.createRow(26), styles, "Tiền mặt / COD", payments.cash(), null);
+        moneyRow(sheet.createRow(27), styles, "Chuyển khoản / VNPay", payments.bankTransfer(), null);
         autosize(sheet, 3);
     }
 
