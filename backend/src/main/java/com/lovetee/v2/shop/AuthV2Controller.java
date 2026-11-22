@@ -5,6 +5,7 @@ import com.lovetee.account.dto.CurrentUserResponse;
 import com.lovetee.account.dto.UpdateProfileRequest;
 import com.lovetee.account.service.AccountService;
 import com.lovetee.auth.dto.AuthResponse;
+import com.lovetee.auth.dto.GoogleLoginRequest;
 import com.lovetee.auth.dto.LoginRequest;
 import com.lovetee.auth.dto.RefreshTokenRequest;
 import com.lovetee.auth.dto.RegisterRequest;
@@ -51,6 +52,14 @@ public class AuthV2Controller {
     @PostMapping("/auth/login")
     public AuthResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
         return loginLimiter.attempt(request.getEmail(), http, () -> authService.login(request));
+    }
+
+    @Operation(summary = "Đăng nhập bằng Google",
+            description = "Xác thực Google ID Token và trả về thông tin đăng nhập.")
+    @CrossOrigin(origins = "*")
+    @PostMapping("/auth/google")
+    public ResponseEntity<AuthResponse> authenticateGoogle(@Valid @RequestBody GoogleLoginRequest request) {
+        return ResponseEntity.ok(authService.loginWithGoogle(request));
     }
 
     @Operation(summary = "Làm mới access token",

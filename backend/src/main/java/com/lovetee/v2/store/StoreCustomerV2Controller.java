@@ -15,9 +15,11 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
+import java.time.LocalDate;
 import java.util.List;
 import com.lovetee.common.apidoc.ApiDocGroups;
 import io.swagger.v3.oas.annotations.Operation;
@@ -54,6 +56,8 @@ public class StoreCustomerV2Controller {
                                         @RequestParam(required = false) String type,
                                         @RequestParam(required = false) String couple,
                                         @RequestParam(required = false) String sort,
+                                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+                                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
                                         @RequestParam(defaultValue = "0") int page,
                                         @RequestParam(defaultValue = "10") int size) {
         V2Paging paging = V2Paging.of(page, size);
@@ -62,7 +66,7 @@ public class StoreCustomerV2Controller {
                 V2Params.oneOf("type", type, List.of("online", "counter")),
                 V2Params.oneOf("couple", couple, List.of("in_love", "single")),
                 V2Params.sort(sort, List.of("code", "name", "createdAt", "orders", "spent", "points", "loveDays")),
-                paging.page(), paging.size()));
+                fromDate, toDate, paging.page(), paging.size()));
     }
 
     /** Information, addresses, usable vouchers and the couple. */

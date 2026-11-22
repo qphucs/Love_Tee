@@ -15,6 +15,8 @@ import useToast from '../../hooks/useToast';
 import useWideScreen from '../../hooks/useWideScreen';
 import useUnsavedChanges, { isDirty } from '../../hooks/useUnsavedChanges';
 import SearchBox from '../shared/SearchBox';
+import DateRangeFilter from '../shared/DateRangeFilter';
+import { dateRangeParams } from '../../utils/dateRange';
 import Highlight from '../shared/Highlight';
 import NoResults from '../shared/NoResults';
 import { CHECK_FIELDS_MESSAGE } from '../../services/apiClient';
@@ -25,7 +27,6 @@ import { SOON_DAYS } from '../pos/CoupleInsight';
 import { INVOICE_STATUS } from '../../utils/invoiceStatus';
 import { CHANNEL_LABELS } from '../invoices/invoiceLabels';
 import CustomerWalletSection from '../wallet/CustomerWalletSection';
-import IdField from '../admin/IdField';
 
 const PHONE = /^0\d{9}$/;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -129,7 +130,6 @@ export const CustomerFormModal = ({ open, customer, api, onClose, onSaved, initi
         </>
       )}>
       <div className="space-y-3 text-sm">
-        <IdField value={customer?.customerCode ?? null} />
         <div>
           <label htmlFor="customerName" className="block text-gray-700 mb-1">Họ tên *</label>
           <input id="customerName" value={form.fullName} maxLength={100} onChange={set('fullName')} className="input-field py-2" autoFocus />
@@ -376,8 +376,8 @@ const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged, onOpenCu
 const CustomerBoard = ({ api, isAdmin = false }) => {
   const wide = useWideScreen();
   const customerList = useListQuery({
-    defaults: { status: '', type: '', couple: '', sort: '' },
-    fetcher: (query, options) => api.getCustomers(query, options),
+    defaults: { status: '', type: '', couple: '', sort: '', from: '', to: '' },
+    fetcher: ({ from, to, ...query }, options) => api.getCustomers({ ...query, ...dateRangeParams(from, to) }, options),
   });
   const { params, setParams, setPage, setSize, result: list, loading, error, keyword, reload: load } = customerList;
   const toast = useToast();
@@ -397,7 +397,7 @@ const CustomerBoard = ({ api, isAdmin = false }) => {
           <UserPlus className="w-4 h-4" /> Thêm khách hàng
         </button>
       </div>
-      <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col md:flex-row gap-3">
+      <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col md:flex-row md:flex-wrap gap-3">
         <SearchBox {...customerList.search} className="flex-1" placeholder="Tìm theo mã, họ tên, SĐT, email…" ariaLabel="Tìm khách hàng" />
         <select value={params.type} onChange={(event) => setParams({ type: event.target.value })} aria-label="Loại khách" className="px-3 py-2 border border-gray-200 rounded-xl bg-white text-sm">
           <option value="">Tất cả loại khách</option>
@@ -414,6 +414,7 @@ const CustomerBoard = ({ api, isAdmin = false }) => {
           <option value="in_love">Đang yêu</option>
           <option value="single">Độc thân</option>
         </select>
+        <DateRangeFilter from={params.from} to={params.to} onChange={setParams} label="Ngày đăng ký" />
       </div>
       <div className={selected && wide ? 'grid grid-cols-[minmax(0,1fr)_minmax(360px,28rem)] items-start gap-5' : ''}>
       <div className="min-w-0 bg-white rounded-2xl border border-gray-100 overflow-hidden">
@@ -427,7 +428,6 @@ const CustomerBoard = ({ api, isAdmin = false }) => {
               {items.map((customer) => (
                 <li key={customer.customerId}>
                   <MobileCard active={customer.customerId === selected} onClick={() => setSelected(customer.customerId)}
-                    code={<Highlight text={customer.customerCode} keyword={keyword} />}
                     status={<CustomerStatus status={customer.status} />}
                     title={<>{customer.fullName}{customer.partnerName && <Heart className="ml-1 inline h-3.5 w-3.5 fill-primary-500 text-primary-500" aria-label="Có cặp đôi" />}</>}
                     subtitle={[customer.phone, `${customer.orderCount ?? 0} đơn`].filter(Boolean).join(' · ')}
@@ -468,7 +468,7 @@ const CustomerBoard = ({ api, isAdmin = false }) => {
                                 )}
                               </span>
                             )}
-                            secondary={<><span className="font-mono"><Highlight text={customer.customerCode} keyword={keyword} /></span> · {customerType(customer)}</>} />
+                            secondary={customerType(customer)} />
                         </div>
                       </td>
                       <td className="px-4 py-3">

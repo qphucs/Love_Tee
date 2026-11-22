@@ -9,6 +9,7 @@ import adminWalletApi from '../../services/adminWalletApi';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDateTime } from '../../utils/formatDate';
 import useToast from '../../hooks/useToast';
+import RevenueChart from '../../components/admin/RevenueChart';
 
 const RANGES = [
   { key: '7d', label: '7 ngày qua', previous: 'so với 7 ngày trước' },
@@ -357,6 +358,8 @@ const Dashboard = () => {
       </div>
 
       <PaymentBreakdownCard payments={data.paymentBreakdown} />
+
+      <RevenueChart />
 
       <WalletCard />
 

@@ -4,6 +4,8 @@ import { Button, Card, CellStack, EmptyState, Select, Skeleton } from '../../com
 import ErrorState from '../../components/shared/ErrorState';
 import Pagination from '../../components/shared/Pagination';
 import SearchBox from '../../components/shared/SearchBox';
+import DateRangeFilter from '../../components/shared/DateRangeFilter';
+import { dateRangeParams } from '../../utils/dateRange';
 import useConfirm from '../../hooks/useConfirm';
 import useListQuery from '../../hooks/useListQuery';
 import useReorder from '../../hooks/useReorder';
@@ -81,8 +83,8 @@ const OrdersPage = () => {
   const toast = useToast();
   const navigate = useNavigate();
   const list = useListQuery({
-    defaults: { tab: 'all' },
-    fetcher: (query, { signal }) => myOrdersApi.search(query, { signal }),
+    defaults: { tab: 'all', from: '', to: '' },
+    fetcher: ({ from, to, ...query }, { signal }) => myOrdersApi.search({ ...query, ...dateRangeParams(from, to) }, { signal }),
   });
   const { params, result, error, loading, reload, setParams, setPage, setSize } = list;
   const counts = result?.counts;
@@ -118,10 +120,11 @@ const OrdersPage = () => {
       </header>
 
       <Card>
-        <div className="flex flex-col sm:flex-row gap-3 p-4 border-b border-warm-100">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 p-4 border-b border-warm-100">
           <Select value={params.tab} onChange={(event) => setParams({ tab: event.target.value })} options={statusOptions}
             aria-label="Lọc theo trạng thái" className="sm:w-64 shrink-0" />
           <SearchBox {...list.search} placeholder="Tìm theo mã đơn, tên sản phẩm hoặc SKU…" ariaLabel="Tìm đơn hàng" className="flex-1" />
+          <DateRangeFilter from={params.from} to={params.to} onChange={setParams} label="Ngày đặt" />
         </div>
         <div className={`transition-opacity ${loading && result ? 'opacity-60' : ''}`}>
           {error ? <div className="p-4"><ErrorState title="Không tải được đơn hàng" message={error.message} onRetry={reload} /></div>

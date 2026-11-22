@@ -38,14 +38,16 @@ public interface WalletTopupRepository extends JpaRepository<WalletTopup, Intege
     @Query("UPDATE WalletTopup t SET t.status = 'expired' WHERE t.status = 'pending' AND t.expiresAt <= :now")
     int expirePending(@Param("now") LocalDateTime now);
 
-    /** Admin list: every filter null = all. */
+    /** Admin list: every filter null = all; created in [fromTime, toTime) (open ends: DateRanges.OPEN_START / OPEN_END). */
     @Query("""
             SELECT t FROM WalletTopup t
             WHERE (:status IS NULL OR t.status = :status)
               AND (:late IS NULL OR t.latePayment = :late)
               AND (:code IS NULL OR t.topupCode LIKE :code)
               AND (:customerId IS NULL OR t.customerId = :customerId)
+              AND t.createdAt >= :fromTime AND t.createdAt < :toTime
             """)
     Page<WalletTopup> search(@Param("status") String status, @Param("late") Boolean late, @Param("code") String code,
-                             @Param("customerId") Long customerId, Pageable pageable);
+                             @Param("customerId") Long customerId, @Param("fromTime") LocalDateTime fromTime,
+                             @Param("toTime") LocalDateTime toTime, Pageable pageable);
 }

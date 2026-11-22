@@ -9,6 +9,8 @@ import useListQuery from '../../hooks/useListQuery';
 import useConfirm from '../../hooks/useConfirm';
 import useToast from '../../hooks/useToast';
 import SearchBox from '../../components/shared/SearchBox';
+import DateRangeFilter from '../../components/shared/DateRangeFilter';
+import { dateRangeParams } from '../../utils/dateRange';
 import Highlight from '../../components/shared/Highlight';
 import NoResults from '../../components/shared/NoResults';
 import { formatDate } from '../../utils/formatDate';
@@ -39,9 +41,9 @@ const CouplePill = ({ status }) => {
 /** Milestones tab: by number of days, with code, reward, counts and on/off; server paging and filters in the URL. */
 const MilestonesTab = () => {
   const milestoneList = useListQuery({
-    defaults: { status: '', rewardType: '', sort: '' },
+    defaults: { status: '', rewardType: '', sort: '', from: '', to: '' },
     prefix: 'ms',
-    fetcher: (query, options) => adminMilestoneApi.list(query, options),
+    fetcher: ({ from, to, ...query }, options) => adminMilestoneApi.list({ ...query, ...dateRangeParams(from, to) }, options),
   });
   const { params, setParams, setPage, setSize, result: list, loading, error, keyword, reload: load } = milestoneList;
   const toast = useToast();
@@ -68,7 +70,7 @@ const MilestonesTab = () => {
   const milestones = list?.items || [];
   return (
     <>
-      <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col lg:flex-row gap-3 text-sm">
+      <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col lg:flex-row lg:flex-wrap gap-3 text-sm">
         <SearchBox {...milestoneList.search} className="flex-1" placeholder="Tìm theo mã, tên cột mốc…" ariaLabel="Tìm cột mốc" />
         <select value={params.rewardType} onChange={(event) => setParams({ rewardType: event.target.value })} aria-label="Loại phần thưởng" className="px-3 py-2 border border-gray-200 rounded-xl bg-white">
           <option value="">Tất cả phần thưởng</option>
@@ -85,6 +87,7 @@ const MilestonesTab = () => {
           <option value="code,asc">Mã cột mốc</option>
           <option value="name,asc">Tên A–Z</option>
         </select>
+        <DateRangeFilter from={params.from} to={params.to} onChange={setParams} label="Ngày tạo" />
         <button type="button" onClick={() => setEditing({ milestone: null })} className="btn-primary px-4 py-2 text-sm inline-flex items-center gap-2 justify-center">
           <Plus className="w-4 h-4" /> Tạo cột mốc
         </button>
@@ -109,7 +112,6 @@ const MilestonesTab = () => {
                 <div className={`flex-1 min-w-0 bg-white rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center gap-3 ${milestone.isActive ? 'border-gray-100' : 'border-dashed border-gray-200 opacity-70'}`}>
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs text-gray-500">ID <Highlight text={milestone.milestoneCode} keyword={keyword} /></span>
                       <button type="button" onClick={() => setViewing(milestone.milestoneId)} className="font-semibold text-gray-900 hover:text-primary-600 text-left"><Highlight text={milestone.milestoneName} keyword={keyword} /></button>
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-pinky-50 text-xs text-primary-700"><Icon className="w-3 h-3" /> {milestone.rewardTypeLabel}</span>
                       {!milestone.isActive && <span className="px-2 py-0.5 rounded-full bg-gray-100 text-xs text-gray-500">Đã tắt</span>}
@@ -168,9 +170,9 @@ const MilestonesTab = () => {
 /** Couples tab: every couple with its love-day counter ticking in real time; detail in a drawer. */
 const CouplesTab = () => {
   const coupleList = useListQuery({
-    defaults: { status: '' },
+    defaults: { status: '', from: '', to: '' },
     prefix: 'cp',
-    fetcher: (query, options) => adminCoupleApi.search(query, options),
+    fetcher: ({ from, to, ...query }, options) => adminCoupleApi.search({ ...query, ...dateRangeParams(from, to) }, options),
   });
   const { params, setParams, setPage, setSize, result: list, loading, error, keyword, reload: load } = coupleList;
   const [selected, setSelected] = useState(null);
@@ -178,12 +180,13 @@ const CouplesTab = () => {
   const items = list?.items || [];
   return (
     <>
-      <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col sm:flex-row gap-3 text-sm">
+      <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col sm:flex-row sm:flex-wrap gap-3 text-sm">
         <SearchBox {...coupleList.search} className="flex-1" placeholder="Tìm theo tên cặp đôi, tên / SĐT / mã khách…" ariaLabel="Tìm cặp đôi" />
         <select value={params.status} onChange={(event) => setParams({ status: event.target.value })} aria-label="Trạng thái cặp đôi" className="px-3 py-2 border border-gray-200 rounded-xl bg-white">
           <option value="">Tất cả trạng thái</option>
           {Object.entries(COUPLE_STATUS).map(([code, item]) => <option key={code} value={code}>{item.label}</option>)}
         </select>
+        <DateRangeFilter from={params.from} to={params.to} onChange={setParams} label="Ngày tạo cặp đôi" />
       </div>
       <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
         {loading && !list ? <Loading text="Đang tải cặp đôi..." /> : error ? (

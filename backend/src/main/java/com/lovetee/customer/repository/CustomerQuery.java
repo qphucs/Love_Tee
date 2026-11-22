@@ -1,5 +1,6 @@
 package com.lovetee.customer.repository;
 
+import com.lovetee.common.search.DateRanges;
 import com.lovetee.common.search.KeywordSearch;
 import com.lovetee.couple.service.LoveDayCalculator;
 import com.lovetee.customer.dto.CustomerDtos.CustomerInvoice;
@@ -13,6 +14,7 @@ import org.springframework.stereotype.Repository;
 
 import java.sql.Date;
 import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
@@ -29,9 +31,10 @@ public class CustomerQuery {
 
     /**
      * status: active | blocked; type: online (has an account) | counter (no account); couple: in_love (active couple) |
-     * single. sort: field,asc|desc.
+     * single. sort: field,asc|desc. fromDate / toDate: registered (created_at) in that date range, both days included.
      */
-    public record Criteria(String keyword, String status, String type, String couple, String sort) {
+    public record Criteria(String keyword, String status, String type, String couple, String sort,
+                           LocalDate fromDate, LocalDate toDate) {
     }
 
     private static final String FROM = """
@@ -162,6 +165,13 @@ public class CustomerQuery {
         } else if ("single".equalsIgnoreCase(criteria.couple())) {
             where.append("  AND cpl.partner_id IS NULL\n");
         }
+        DateRanges.requireOrdered(criteria.fromDate(), criteria.toDate());
+        if (criteria.fromDate() != null) {
+            where.append("  AND c.created_at >= :fromDate\n");
+        }
+        if (criteria.toDate() != null) {
+            where.append("  AND c.created_at < :toDateExclusive\n");
+        }
         return where.toString();
     }
 
@@ -184,6 +194,12 @@ public class CustomerQuery {
         }
         if (criteria.status() != null) {
             params.addValue("status", criteria.status().trim().toLowerCase(Locale.ROOT));
+        }
+        if (criteria.fromDate() != null) {
+            params.addValue("fromDate", Timestamp.valueOf(criteria.fromDate().atStartOfDay()));
+        }
+        if (criteria.toDate() != null) {
+            params.addValue("toDateExclusive", Timestamp.valueOf(criteria.toDate().plusDays(1).atStartOfDay()));
         }
         return params;
     }

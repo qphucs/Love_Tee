@@ -7,6 +7,7 @@ import com.lovetee.checkout.entity.InvoiceStatus;
 import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ResourceNotFoundException;
 import com.lovetee.common.response.PageResponse;
+import com.lovetee.common.search.DateRanges;
 import com.lovetee.common.search.KeywordSearch;
 import com.lovetee.common.util.Paging;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +19,8 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.util.*;
 
 /**
@@ -44,7 +47,8 @@ public class MyOrderService {
     private final NamedParameterJdbcTemplate jdbc;
     private final CartService cartService;
 
-    public MyOrdersView search(Long customerId, String tab, String keyword, int page, int size) {
+    public MyOrdersView search(Long customerId, String tab, String keyword, LocalDate fromDate, LocalDate toDate,
+                                 int page, int size) {
         String wanted = tab == null || tab.isBlank() ? "all" : tab.trim().toLowerCase(Locale.ROOT);
         if (!TABS.contains(wanted)) {
             throw new BadRequestException("Tab không hợp lệ: " + tab + " (chọn " + String.join(", ", TABS) + ")");
@@ -54,6 +58,16 @@ public class MyOrderService {
         String where = "i.customer_id = :customerId" + (pattern == null ? "" : " AND (" + KeywordSearch.sqlAnyContains("kw", "i.invoice_code")
                 + " OR EXISTS (SELECT 1 FROM invoice_details d WHERE d.invoice_id = i.invoice_id AND "
                 + KeywordSearch.sqlAnyContains("kw", "d.product_name_snapshot", "d.sku_snapshot") + "))");
+        // the day the order was placed; both days included
+        DateRanges.requireOrdered(fromDate, toDate);
+        if (fromDate != null) {
+            where += " AND i.created_at >= :fromTime";
+            params.addValue("fromTime", Timestamp.valueOf(fromDate.atStartOfDay()));
+        }
+        if (toDate != null) {
+            where += " AND i.created_at < :toTime";
+            params.addValue("toTime", Timestamp.valueOf(toDate.plusDays(1).atStartOfDay()));
+        }
 
         Map<String, Object> c = jdbc.queryForMap("""
                 SELECT COUNT(*) AS all_count,

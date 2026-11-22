@@ -1,5 +1,6 @@
 package com.lovetee.voucher.service;
 
+import com.lovetee.common.search.DateRanges;
 import com.lovetee.common.search.KeywordSearch;
 import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ConflictException;
@@ -31,6 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
@@ -73,7 +75,8 @@ public class AdminVoucherService {
     @Transactional(readOnly = true)
     public PageResponse<AdminVoucherResponse> search(String keyword, Boolean isActive, String discountType,
                                                      Boolean isPublic, Boolean isCoupleOnly, String state, String sort,
-                                                     int page, int size) {
+                                                     LocalDate fromDate, LocalDate toDate, int page, int size) {
+        DateRanges.requireOrdered(fromDate, toDate);
         LocalDateTime now = now();
         Specification<Voucher> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
@@ -91,6 +94,11 @@ public class AdminVoucherService {
             }
             if (isCoupleOnly != null) {
                 predicates.add(cb.equal(root.get("isCoupleOnly"), isCoupleOnly));
+            }
+            // valid at some time inside the range: the voucher period overlaps it
+            Predicate valid = DateRanges.overlaps(cb, root.<LocalDateTime>get("startDate"), root.<LocalDateTime>get("endDate"), fromDate, toDate);
+            if (valid != null) {
+                predicates.add(valid);
             }
             if ("running".equalsIgnoreCase(state)) {
                 predicates.add(cb.isTrue(root.get("isActive")));
