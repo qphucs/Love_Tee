@@ -6,6 +6,7 @@ import Footer from './Footer';
 import desktop from '../services/desktop';
 import toast from '../components/feedback/toastStore';
 import UnsavedChangesGuard from '../components/feedback/UnsavedChangesGuard';
+import ChatBot from '../components/chatbot/ChatBot';
 
 const MainLayout = () => {
   const location = useLocation();
@@ -51,6 +52,7 @@ const MainLayout = () => {
         <Outlet />
       </main>
       <Footer />
+      <ChatBot />
     </div>
   );
 };
