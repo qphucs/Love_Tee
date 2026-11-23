@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  AlertTriangle, Camera, CheckCircle2, ChevronDown, FileText, Lightbulb, Maximize2, RotateCcw, Minimize2,
+  AlertTriangle, Camera, CheckCircle2, ChevronDown, Clock, FileText, Lightbulb, Maximize2, RotateCcw, Minimize2,
   PackageSearch, Plus, Printer, ShoppingCart, Ticket,
   Trash2, UserPlus, UserRound, X,
 } from 'lucide-react';
@@ -26,6 +26,14 @@ import ReturnModal from '../../components/pos/ReturnModal';
 import { PAY_METHODS } from '../../components/pos/payMethods';
 import { posApi, staffCustomerApi } from '../../services/storeApi';
 import { formatCurrency } from '../../utils/formatCurrency';
+import {
+  MAX_DRAFT_TABS,
+  createDraftTab,
+  formatCountdown,
+  getRemainingMs,
+  normalizeDraftTab,
+  pruneExpiredDraftTabs,
+} from '../../utils/posDraftTabs';
 import { useStaffPos } from '../../layouts/staffPosContext';
 
 /** "SKU (M / Đen): tồn 6, đang giữ 6, bán 1 sẽ còn 5" (a quote warning of the backend). */
@@ -40,20 +48,32 @@ const reservedText = (warning) => `${warning.sku} (${warning.size} / ${warning.c
  */
 const TABS_KEY = 'lovetee_pos_tabs';
 const OLD_HELD_SALES_KEY = 'lovetee_pos_held_sales';
-const MAX_TABS = 10;
-const newTabOf = (no) => ({ id: `${Date.now()}-${no}`, no, cart: [], customer: null, voucherCodes: [] });
+const MAX_TABS = MAX_DRAFT_TABS;
+const newTabOf = (no) => createDraftTab(no);
 const readTabs = (email) => {
+  const now = Date.now();
   try {
     const saved = JSON.parse(localStorage.getItem(`${TABS_KEY}_${email}`));
     if (Array.isArray(saved?.tabs) && saved.tabs.length) {
-      const activeId = saved.tabs.some((tab) => tab.id === saved.activeId) ? saved.activeId : saved.tabs[0].id;
-      return { tabs: saved.tabs, activeId };
+      const normalized = saved.tabs.map((tab, index) => normalizeDraftTab(tab, index + 1, now));
+      const pruned = pruneExpiredDraftTabs(normalized, saved.activeId, now);
+      return { tabs: pruned.tabs, activeId: pruned.activeId };
     }
     // the held sales of the previous version become tabs after an empty one
     const held = JSON.parse(localStorage.getItem(`${OLD_HELD_SALES_KEY}_${email}`));
     localStorage.removeItem(`${OLD_HELD_SALES_KEY}_${email}`);
-    const tabs = [newTabOf(1), ...(Array.isArray(held) ? held : []).slice(0, MAX_TABS - 1)
-      .map((sale, index) => ({ id: sale.id, no: index + 2, cart: sale.cart || [], customer: sale.customer || null, voucherCodes: sale.voucherCodes || [] }))];
+    const tabs = [
+      newTabOf(1),
+      ...(Array.isArray(held) ? held : [])
+        .slice(0, MAX_TABS - 1)
+        .map((sale, index) => normalizeDraftTab({
+          id: sale.id,
+          no: index + 2,
+          cart: sale.cart || [],
+          customer: sale.customer || null,
+          voucherCodes: sale.voucherCodes || [],
+        }, index + 2, now)),
+    ];
     return { tabs, activeId: tabs[0].id };
   } catch {
     const tab = newTabOf(1);
@@ -67,9 +87,12 @@ const StaffPos = () => {
   const { user } = useAuth();
   const tabsKey = `${TABS_KEY}_${user?.email || 'pos'}`;
   const [initial] = useState(() => readTabs(user?.email || 'pos'));
-  const initialTab = (initial?.tabs || []).find((tab) => tab.id === initial.activeId);
+  const initialTab = (initial?.tabs || []).find((tab) => tab.id === initial.activeId) || initial.tabs[0];
   const [tabs, setTabs] = useState(initial.tabs); // the active tab's data lives in cart / customer / voucherCodes
   const [activeId, setActiveId] = useState(initial.activeId);
+  const [activeUpdatedAt, setActiveUpdatedAt] = useState(() => initialTab?.updatedAt ?? Date.now());
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const touchActiveTab = useCallback(() => setActiveUpdatedAt(Date.now()), []);
   const { print: printReceipt, status: printStatus, reset: resetPrint } = useReceiptPrinter();
   const { setPosCartCount } = useStaffPos();
   const toast = useToast();
@@ -164,11 +187,54 @@ const StaffPos = () => {
   }, [keyword, composing, reloadProductsKey]);
 
   // every tab with the active one's live data: what is saved and what the tab bar shows
-  const liveTabs = tabs.map((tab) => (tab.id === activeId ? { ...tab, cart, customer, voucherCodes } : tab));
+  const liveTabs = tabs.map((tab) => (
+    tab.id === activeId
+      ? { ...tab, cart, customer, voucherCodes, updatedAt: activeUpdatedAt }
+      : tab
+  ));
   const liveTabsJson = JSON.stringify({ tabs: liveTabs, activeId });
   useEffect(() => {
     try { localStorage.setItem(tabsKey, liveTabsJson); } catch { /* storage unavailable: kept for this page only */ }
   }, [tabsKey, liveTabsJson]);
+
+  const draftStateRef = useRef({ liveTabs, activeId, paying, hasReceipt: Boolean(receipt) });
+  useEffect(() => {
+    draftStateRef.current = { liveTabs, activeId, paying, hasReceipt: Boolean(receipt) };
+  }, [liveTabs, activeId, paying, receipt]);
+
+  // Countdown tick & automatic removal of pending draft orders after 10 minutes
+  useEffect(() => {
+    const interval = setInterval(() => {
+      const currentNow = Date.now();
+      setNowMs(currentNow);
+      const snapshot = draftStateRef.current;
+      if (snapshot.paying || snapshot.hasReceipt) return;
+      const hasExpired = snapshot.liveTabs.some((tab) => getRemainingMs(tab, currentNow) <= 0);
+      if (!hasExpired) return;
+
+      const pruned = pruneExpiredDraftTabs(snapshot.liveTabs, snapshot.activeId, currentNow);
+      setTabs(pruned.tabs);
+      if (pruned.activeWasRemoved) {
+        const nextActive = pruned.tabs.find((tab) => tab.id === pruned.activeId) || pruned.tabs[0];
+        setActiveId(nextActive.id);
+        setCart(nextActive.cart);
+        setCustomer(nextActive.customer);
+        setVoucherCodes(nextActive.voucherCodes || []);
+        setActiveUpdatedAt(nextActive.updatedAt ?? currentNow);
+        setPhone('');
+        setPhoneMessage('');
+        setCustomerSuggestions([]);
+        setShowSuggestions(false);
+        setVoucherOpen(false);
+        setQuote(null);
+      }
+      if (pruned.notifiableRemovedTabs.length > 0) {
+        const labels = pruned.notifiableRemovedTabs.map((tab) => `Đơn ${tab.no}`).join(', ');
+        toast.info(`Hóa đơn chờ ${labels} đã tự động xóa sau 10 phút`);
+      }
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [toast]);
 
   // the logout box of the staff layout warns about the items not paid yet (all tabs)
   const unpaidUnits = liveTabs.reduce((sum, tab) => sum + unitsOf(tab.cart), 0);
@@ -218,6 +284,7 @@ const StaffPos = () => {
     setCart((current) => (current.some((item) => item.variantId === variant.variantId)
       ? current.map((item) => (item.variantId === variant.variantId ? { ...item, quantity: item.quantity + 1 } : item))
       : [...current, { ...variant, productName, thumbnailUrl, quantity: 1 }]));
+    touchActiveTab();
   };
 
   // "Quét mã" (camera): each code read is a SKU added like a pick in "Chọn sản phẩm"
@@ -237,10 +304,16 @@ const StaffPos = () => {
   };
 
   /** Typed or +/- quantity of a cart line (at most the stock on hand). */
-  const setQuantity = (variantId, quantity) => setCart((current) => current
-    .map((item) => (item.variantId === variantId ? { ...item, quantity: Math.min(item.stock, quantity) } : item))
-    .filter((item) => item.quantity > 0));
-  const removeLine = (variantId) => setCart((current) => current.filter((item) => item.variantId !== variantId));
+  const setQuantity = (variantId, quantity) => {
+    setCart((current) => current
+      .map((item) => (item.variantId === variantId ? { ...item, quantity: Math.min(item.stock, quantity) } : item))
+      .filter((item) => item.quantity > 0));
+    touchActiveTab();
+  };
+  const removeLine = (variantId) => {
+    setCart((current) => current.filter((item) => item.variantId !== variantId));
+    touchActiveTab();
+  };
 
   // ---- sale tabs: nothing is reserved while a tab waits; prices and stock are quoted again when it is shown
   /** Shows a tab: its cart, customer and voucher become the sale being made. */
@@ -249,6 +322,7 @@ const StaffPos = () => {
     setCart(tab.cart);
     setCustomer(tab.customer);
     setVoucherCodes(tab.voucherCodes || []);
+    setActiveUpdatedAt(tab.updatedAt ?? Date.now());
     setPhone('');
     setPhoneMessage('');
     setCustomerSuggestions([]);
@@ -309,6 +383,7 @@ const StaffPos = () => {
     if (!ok) return;
     setCart([]);
     setVoucherCodes([]);
+    touchActiveTab();
     toast.info('Đã xoá giỏ hàng đang bán');
   };
 
@@ -338,6 +413,7 @@ const StaffPos = () => {
         const exact = phoneDigits.length >= 10 ? items.find((item) => item.phone === phoneDigits) : null;
         if (exact) {
           setCustomer(exact);
+          touchActiveTab();
           setPhone('');
           setPhoneMessage('');
           setCustomerSuggestions([]);
@@ -363,7 +439,7 @@ const StaffPos = () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [phone, customer]);
+  }, [phone, customer, touchActiveTab]);
 
   // "Voucher giảm giá cao nhất" (as in the first project): once per chosen customer, the usable voucher that takes the
   // most off this cart is applied for the cashier; removing it is respected (it is not applied again for that customer)
@@ -381,6 +457,7 @@ const StaffPos = () => {
   const chooseVoucher = (code) => {
     setVoucherOpen(false);
     setVoucherCodes([code]);
+    touchActiveTab();
   };
   const usableVouchers = voucherOptions.filter((option) => option.eligible && !voucherCodes.includes(option.code)).length;
 
@@ -452,10 +529,15 @@ const StaffPos = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:h-[calc(100dvh-7rem)]">
         <section className="lg:col-span-7 xl:col-span-8 flex flex-col gap-4 min-h-0">
           <div className={card}>
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <h2 className="text-sm font-semibold text-primary-700 inline-flex items-center gap-2">
-                <FileText className="w-4 h-4" /> Hóa đơn chờ <span className="font-normal text-gray-400">({tabs.length}/{MAX_TABS})</span>
-              </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-semibold text-primary-700 inline-flex items-center gap-2">
+                  <FileText className="w-4 h-4" /> Hóa đơn chờ <span className="font-normal text-gray-400">({tabs.length}/{MAX_TABS})</span>
+                </h2>
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 text-amber-700 px-2 py-0.5 text-[11px] font-medium">
+                  <Clock className="w-3 h-3" /> Tự xóa sau 10 phút
+                </span>
+              </div>
               <div className="flex items-center gap-2">
                 <div className="relative" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false); }}>
                   <button type="button" onClick={() => setMenuOpen((open) => !open)} aria-expanded={menuOpen} aria-haspopup="menu"
@@ -482,9 +564,15 @@ const StaffPos = () => {
               {liveTabs.map((tab) => {
                 const active = tab.id === activeId;
                 const units = unitsOf(tab.cart);
+                const remainingMs = getRemainingMs(tab, nowMs);
+                const timerBadgeClass = remainingMs <= 60_000
+                  ? 'bg-red-50 text-red-600 font-semibold'
+                  : remainingMs <= 120_000
+                    ? 'bg-amber-50 text-amber-700 font-medium'
+                    : 'bg-gray-100 text-gray-600';
                 return (
                   <div key={tab.id} role="presentation"
-                    className={`relative shrink-0 w-44 rounded-xl border p-3 transition ${active ? 'border-primary-400 bg-primary-50/60 ring-1 ring-primary-400' : 'border-gray-200 bg-white hover:border-primary-200'}`}>
+                    className={`relative shrink-0 w-48 rounded-xl border p-3 transition ${active ? 'border-primary-400 bg-primary-50/60 ring-1 ring-primary-400' : 'border-gray-200 bg-white hover:border-primary-200'}`}>
                     <button type="button" role="tab" aria-selected={active} onClick={() => switchTab(tab.id)} className="block w-full text-left pr-5">
                       <span className="block text-sm font-semibold text-gray-900">Đơn {tab.no}</span>
                       <span className="block text-xs text-gray-500 truncate">{tab.customer?.fullName || 'Khách lẻ'}</span>
@@ -492,7 +580,16 @@ const StaffPos = () => {
                         : units > 0 ? 'bg-amber-50 text-amber-700' : 'bg-gray-100 text-gray-500'}`}>
                         {active ? 'Đang bán' : units > 0 ? 'Chờ xử lý' : 'Trống'}
                       </span>
-                      <span className="block mt-1 text-xs text-gray-500">{units} sản phẩm</span>
+                      <span className="mt-1.5 flex items-center justify-between gap-2 text-xs text-gray-500 whitespace-nowrap">
+                        <span className="whitespace-nowrap">{units} sản phẩm</span>
+                        <span
+                          title="Thời gian còn lại trước khi hóa đơn chờ tự động xóa"
+                          className={`inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[11px] tabular-nums ${timerBadgeClass}`}
+                        >
+                          <Clock className="w-3 h-3" />
+                          {formatCountdown(remainingMs)}
+                        </span>
+                      </span>
                     </button>
                     <button type="button" onClick={() => closeTab(tab)} aria-label={`Đóng Đơn ${tab.no}`} title="Đóng đơn"
                       className="absolute top-2 right-2 p-1 rounded text-gray-400 hover:text-red-600 hover:bg-red-50"><Trash2 className="w-3.5 h-3.5" /></button>
@@ -588,7 +685,7 @@ const StaffPos = () => {
                   <p className="font-semibold text-gray-900">{customer.fullName}</p>
                   <p className="text-xs text-gray-600">{customer.customerCode} · {customer.phone} · {customer.totalPoints} điểm</p>
                 </div>
-                <button type="button" onClick={() => { setCustomer(null); setPhone(''); setPhoneMessage(''); setCustomerSuggestions([]); setVoucherCodes([]); }} className="p-1 text-gray-400 hover:text-red-600" aria-label="Bỏ chọn khách"><X className="w-4 h-4" /></button>
+                <button type="button" onClick={() => { setCustomer(null); setPhone(''); setPhoneMessage(''); setCustomerSuggestions([]); setVoucherCodes([]); touchActiveTab(); }} className="p-1 text-gray-400 hover:text-red-600" aria-label="Bỏ chọn khách"><X className="w-4 h-4" /></button>
               </div>
             ) : null}
             {customer && <CoupleInsight customer={customer} insight={insight} />}
@@ -609,6 +706,7 @@ const StaffPos = () => {
                         type="button"
                         onClick={() => {
                           setCustomer(item);
+                          touchActiveTab();
                           setPhone('');
                           setPhoneMessage('');
                           setCustomerSuggestions([]);
@@ -632,7 +730,7 @@ const StaffPos = () => {
                     <p className="px-3 pt-1.5 pb-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400">Khách quen · mua nhiều nhất</p>
                     {regulars.map((item, index) => (
                       <button key={item.customerId} type="button"
-                        onClick={() => { setCustomer(item); setPhone(''); setPhoneMessage(''); setShowRegulars(false); }}
+                        onClick={() => { setCustomer(item); touchActiveTab(); setPhone(''); setPhoneMessage(''); setShowRegulars(false); }}
                         className="w-full text-left px-3 py-2 hover:bg-pinky-50 flex items-center justify-between gap-3 text-xs border-b border-gray-50 last:border-0">
                         <span className="flex items-center gap-2 min-w-0">
                           <span className="w-5 h-5 shrink-0 rounded-full bg-primary-600 text-white text-[10px] font-bold flex items-center justify-center">{index + 1}</span>
@@ -682,7 +780,7 @@ const StaffPos = () => {
                 return refused ? (
                   <div key={code} className="text-xs px-3 py-2 rounded-xl bg-red-50 text-red-700 flex justify-between items-center gap-2">
                     <span className="min-w-0"><strong className="font-mono">{code}</strong> · {refused.message}</span>
-                    <button type="button" onClick={() => setVoucherCodes([])} aria-label={`Gỡ ${code}`} className="p-0.5 rounded hover:bg-black/5"><X className="w-3.5 h-3.5" /></button>
+                    <button type="button" onClick={() => { setVoucherCodes([]); touchActiveTab(); }} aria-label={`Gỡ ${code}`} className="p-0.5 rounded hover:bg-black/5"><X className="w-3.5 h-3.5" /></button>
                   </div>
                 ) : (
                   <div key={code} className="rounded-xl border border-green-200 bg-green-50 px-3 py-2.5 text-sm text-green-900">
@@ -691,7 +789,7 @@ const StaffPos = () => {
                         Đang áp dụng voucher{option?.recommended ? ' tốt nhất' : ''}</p>
                       <span className="inline-flex gap-1 shrink-0">
                         <button type="button" onClick={() => setVoucherOpen((open) => !open)} className="px-2 py-0.5 rounded-md text-xs font-semibold text-green-800 hover:bg-green-100">Đổi</button>
-                        <button type="button" onClick={() => setVoucherCodes([])} aria-label={`Gỡ ${code}`} className="p-0.5 rounded hover:bg-green-100"><X className="w-3.5 h-3.5" /></button>
+                        <button type="button" onClick={() => { setVoucherCodes([]); touchActiveTab(); }} aria-label={`Gỡ ${code}`} className="p-0.5 rounded hover:bg-green-100"><X className="w-3.5 h-3.5" /></button>
                       </span>
                     </div>
                     <div className="mt-1 flex items-center justify-between gap-2">
@@ -855,7 +953,7 @@ const StaffPos = () => {
       </Modal>
 
       <CustomerFormModal open={creatingCustomer} api={staffCustomerApi} initialPhone={/^[\d\s.-]+$/.test(phone.trim()) ? phone.replace(/\D/g, '') : ''}onClose={() => setCreatingCustomer(false)}
-        onSaved={(saved) => { setCreatingCustomer(false); setCustomer(saved); setPhoneMessage(''); toast.success(`Đã thêm khách hàng ${saved.customerCode} · ${saved.fullName}`); }} />
+        onSaved={(saved) => { setCreatingCustomer(false); setCustomer(saved); touchActiveTab(); setPhoneMessage(''); toast.success(`Đã thêm khách hàng ${saved.customerCode} · ${saved.fullName}`); }} />
 
 
     </div>

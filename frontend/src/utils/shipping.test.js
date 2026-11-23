@@ -36,3 +36,12 @@ test('shipping.js: calculateShippingFee applies volumetric weight calculation (m
   // 40 x 30 x 20 cm = 24000 / 6000 = 4.0 kg volumetric weight. Actual weight 1.0 kg -> chargeable = 4.0 kg -> base fee (20000) + 3 extra kg * 10000 = 50000
   assert.equal(calculateShippingFee(200000, 'nội tỉnh', 1.0, { length: 40, width: 30, height: 20 }), 50000);
 });
+
+test('shipping.js: calculateShippingFee(actualWeight, length, width, height) direct signature', () => {
+  // actualWeight 0.6kg, dimensions 30x20x10 -> vol weight 1.0kg -> max = 1.0kg (<= 1kg -> 20000)
+  assert.equal(calculateShippingFee(0.6, 30, 20, 10), 20000);
+
+  // actualWeight 1.5kg, dimensions 20x20x20 (8000/6000 = 1.33kg) -> max = 1.5kg (> 1kg -> 30000)
+  assert.equal(calculateShippingFee(1.5, 20, 20, 20), 30000);
+});
+

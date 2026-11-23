@@ -58,8 +58,24 @@ export function isInnerRegion(region) {
  * @param {object} [dimensions=null] - Optional dimensions { length, width, height } in cm
  * @returns {number} 0 if orderValue >= 350000, otherwise base regional fee + weight surcharge
  */
-export function calculateShippingFee(orderValue, region = 'ngoại tỉnh', weightOrOptions = 0, dimensions = null) {
-  const value = Math.max(0, Number(orderValue) || 0);
+export function calculateShippingFee(arg1, arg2 = 'ngoại tỉnh', arg3 = 0, arg4 = null) {
+  // Support direct signature: calculateShippingFee(actualWeight, length, width, height) when arg2 is a number
+  if (typeof arg2 === 'number') {
+    const actualWeight = Number(arg1) || 0;
+    const length = Number(arg2) || 0;
+    const width = Number(arg3) || 0;
+    const height = Number(arg4) || 0;
+
+    let volumetricWeight = 0;
+    if (length > 0 && width > 0 && height > 0) {
+      volumetricWeight = (length * width * height) / 6000;
+    }
+
+    const chargeableWeight = Math.max(actualWeight, volumetricWeight);
+    return chargeableWeight <= 1 ? 20000 : 30000;
+  }
+
+  const value = Math.max(0, Number(arg1) || 0);
 
   if (value >= FREESHIP_THRESHOLD) {
     return 0;
@@ -70,25 +86,25 @@ export function calculateShippingFee(orderValue, region = 'ngoại tỉnh', weig
   let width = 0;
   let height = 0;
 
-  if (typeof weightOrOptions === 'object' && weightOrOptions !== null) {
-    actualWeight = Number(weightOrOptions.weight || weightOrOptions.actualWeight || 0);
-    length = Number(weightOrOptions.length || 0);
-    width = Number(weightOrOptions.width || 0);
-    height = Number(weightOrOptions.height || 0);
+  if (typeof arg3 === 'object' && arg3 !== null) {
+    actualWeight = Number(arg3.weight || arg3.actualWeight || 0);
+    length = Number(arg3.length || 0);
+    width = Number(arg3.width || 0);
+    height = Number(arg3.height || 0);
   } else {
-    actualWeight = Number(weightOrOptions || 0);
-    if (dimensions && typeof dimensions === 'object') {
-      length = Number(dimensions.length || 0);
-      width = Number(dimensions.width || 0);
-      height = Number(dimensions.height || 0);
+    actualWeight = Number(arg3 || 0);
+    if (arg4 && typeof arg4 === 'object') {
+      length = Number(arg4.length || 0);
+      width = Number(arg4.width || 0);
+      height = Number(arg4.height || 0);
     }
   }
 
-  if (typeof region === 'object' && region !== null) {
-    if (!actualWeight) actualWeight = Number(region.weight || region.actualWeight || 0);
-    if (!length) length = Number(region.length || 0);
-    if (!width) width = Number(region.width || 0);
-    if (!height) height = Number(region.height || 0);
+  if (typeof arg2 === 'object' && arg2 !== null) {
+    if (!actualWeight) actualWeight = Number(arg2.weight || arg2.actualWeight || 0);
+    if (!length) length = Number(arg2.length || 0);
+    if (!width) width = Number(arg2.width || 0);
+    if (!height) height = Number(arg2.height || 0);
   }
 
   // Volumetric weight formula: (length * width * height) / 6000
@@ -98,7 +114,7 @@ export function calculateShippingFee(orderValue, region = 'ngoại tỉnh', weig
   }
 
   const chargeableWeight = Math.max(actualWeight, volumetricWeight);
-  const baseFee = isInnerRegion(region) ? INNER_SHIPPING_FEE : OUTER_SHIPPING_FEE;
+  const baseFee = isInnerRegion(arg2) ? INNER_SHIPPING_FEE : OUTER_SHIPPING_FEE;
 
   // Add 10,000đ surcharge for each kg exceeding 1kg
   let weightSurcharge = 0;
