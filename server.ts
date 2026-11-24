@@ -7,6 +7,30 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+// Load local .env variables (without overriding runtime container environment variables)
+try {
+  const envPath = path.resolve(__dirname, '.env');
+  if (fs.existsSync(envPath)) {
+    const envRaw = fs.readFileSync(envPath, 'utf8');
+    for (const line of envRaw.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#')) continue;
+      const eqIdx = trimmed.indexOf('=');
+      if (eqIdx <= 0) continue;
+      const key = trimmed.slice(0, eqIdx).trim();
+      let val = trimmed.slice(eqIdx + 1).trim();
+      if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+        val = val.slice(1, -1);
+      }
+      if (key && process.env[key] === undefined) {
+        process.env[key] = val;
+      }
+    }
+  }
+} catch (envErr) {
+  console.warn('Could not load .env file:', envErr);
+}
+
 const administrativeUnitsFile = path.resolve(__dirname, 'backend/src/main/resources/address/vn-administrative-units-2025.json');
 let administrativeUnits: Array<{
   code: string;
@@ -807,17 +831,29 @@ function parseCookies(req: express.Request): Record<string, string> {
   return list;
 }
 
-function setAuthCookies(res: express.Response, token: string, email: string) {
+function getCookieSecurityFlags(req?: express.Request) {
+  const proto = req?.headers['x-forwarded-proto'];
+  const isHttps =
+    Boolean(req?.secure) ||
+    proto === 'https' ||
+    (Array.isArray(proto) && proto.includes('https')) ||
+    Boolean(process.env.APP_URL?.startsWith('https://'));
+  return isHttps ? 'SameSite=None; Secure' : 'SameSite=Lax';
+}
+
+function setAuthCookies(res: express.Response, token: string, email: string, req?: express.Request) {
+  const sameSiteFlags = getCookieSecurityFlags(req);
   res.setHeader('Set-Cookie', [
-    `lovetee_session=${encodeURIComponent(token)}; Path=/; Max-Age=1800; SameSite=Lax; HttpOnly`,
-    `lovetee_active_account=${encodeURIComponent(email)}; Path=/; Max-Age=1800; SameSite=Lax`,
+    `lovetee_session=${encodeURIComponent(token)}; Path=/; Max-Age=1800; ${sameSiteFlags}; HttpOnly`,
+    `lovetee_active_account=${encodeURIComponent(email)}; Path=/; Max-Age=1800; ${sameSiteFlags}`,
   ]);
 }
 
-function clearAuthCookies(res: express.Response) {
+function clearAuthCookies(res: express.Response, req?: express.Request) {
+  const sameSiteFlags = getCookieSecurityFlags(req);
   res.setHeader('Set-Cookie', [
-    'lovetee_session=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0; HttpOnly; SameSite=Lax',
-    'lovetee_active_account=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0; SameSite=Lax',
+    `lovetee_session=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0; HttpOnly; ${sameSiteFlags}`,
+    `lovetee_active_account=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0; ${sameSiteFlags}`,
   ]);
 }
 
@@ -1670,10 +1706,10 @@ app.get('/api/v2/checkout/vouchers', (req, res) => {
 
 app.post('/api/v2/me/invoices', (req, res) => {
   const user = getCurrentUser(req);
-  const { receiverName, receiverPhone, shippingAddress, addressId, paymentMethod = 'COD', voucherCodes = [], walletAmount = 0 } = req.body;
+  const { receiverName, receiverPhone, shippingAddress, addressId, paymentMethod = 'cod', voucherCodes = [], walletAmount = 0 } = req.body;
   const targetItems = cart.items;
   const subtotal = targetItems.reduce((sum, item) => sum + (item.price || 0) * (item.quantity || 1), 0);
-  
+
   let address = null;
   if (addressId) {
     address = customerAddresses.find((a) => a.addressId === Number(addressId));
@@ -1688,14 +1724,28 @@ app.post('/api/v2/me/invoices', (req, res) => {
 
   const grandTotal = Math.max(0, subtotal - discountAmount + shippingFee);
   const finalWallet = Math.min(Number(walletAmount) || 0, grandTotal);
+  const normalizedMethod = String(paymentMethod || 'cod').toLowerCase();
+  const restToPay = Math.max(0, grandTotal - finalWallet);
+  const isBankTransfer = normalizedMethod === 'bank_transfer' || normalizedMethod === 'vnpay';
+  const awaitingTransfer = isBankTransfer && restToPay > 0;
+  const paymentStatus = restToPay === 0
+    ? 'paid'
+    : (normalizedMethod === 'cod' || awaitingTransfer ? 'unpaid' : 'paid');
+  const nowIso = new Date().toISOString();
 
   const newInvoice = {
     invoiceId: invoices.length + 1,
     invoiceCode: `HD${Date.now().toString().slice(-6)}`,
-    customerName: receiverName || user.fullName,
-    customerPhone: receiverPhone || user.phone,
+    invoiceChannel: 'online',
+    buyerName: user?.fullName || receiverName || 'Khách hàng',
+    buyerPhone: user?.phone || receiverPhone || '',
+    receiverName: receiverName || user?.fullName || 'Khách hàng',
+    receiverPhone: receiverPhone || user?.phone || '',
+    receiverFullAddress: addr?.fullAddress || shippingAddress || '123 CMT8, Q.3, TP.HCM',
     shippingAddress: addr?.fullAddress || shippingAddress || '123 CMT8, Q.3, TP.HCM',
+    subtotalAmount: subtotal,
     subtotal,
+    customizationFee: 0,
     discountAmount,
     shippingFee,
     totalAmount: grandTotal,
@@ -1703,17 +1753,45 @@ app.post('/api/v2/me/invoices', (req, res) => {
     walletAmount: finalWallet,
     status: 'PENDING_CONFIRMATION',
     invoiceStatus: 'pending',
-    paymentMethod,
-    paymentStatus: paymentMethod === 'COD' ? 'UNPAID' : 'PAID',
-    createdAt: new Date().toISOString(),
+    paymentMethod: normalizedMethod,
+    paymentStatus,
+    awaitingTransfer,
+    paymentExpiresAt: awaitingTransfer ? new Date(Date.now() + 30 * 60 * 1000).toISOString() : null,
+    shippingStatus: 'pending',
+    createdAt: nowIso,
     items: targetItems.map((it, idx) => ({
-      invoiceItemId: idx + 1,
+      invoiceDetailId: idx + 1,
       productName: it.productName,
+      sku: it.sku || `SKU-${it.variantId}`,
+      option: `Size: ${it.size || 'M'} | Màu: ${it.color || 'Trắng'}`,
       variantInfo: `${it.size} - ${it.color}`,
+      unitPrice: it.price,
       price: it.price,
       quantity: it.quantity,
+      lineTotal: it.price * it.quantity,
       totalPrice: it.price * it.quantity,
     })),
+    payments: [
+      ...(finalWallet > 0 ? [{
+        paymentTransactionId: Date.now(),
+        method: 'wallet',
+        paymentMethod: 'wallet',
+        amount: finalWallet,
+        status: 'success',
+        paidAt: nowIso,
+      }] : []),
+      ...(restToPay > 0 ? [{
+        paymentTransactionId: Date.now() + 1,
+        method: normalizedMethod,
+        paymentMethod: normalizedMethod,
+        amount: restToPay,
+        status: awaitingTransfer || normalizedMethod === 'cod' ? 'pending' : 'success',
+        paidAt: awaitingTransfer || normalizedMethod === 'cod' ? null : nowIso,
+      }] : []),
+    ],
+    histories: [
+      { historyId: 1, statusTo: 'pending', createdAt: nowIso, note: 'Khách đặt hàng qua website' },
+    ],
   };
   invoices.unshift(newInvoice);
   cart.items = []; // Clear cart on order creation
@@ -3025,77 +3103,659 @@ app.post('/api/v1/custom-inquiries', (req, res) => {
 });
 
 // Staff & POS
-app.get('/api/v2/pos/products', (req, res) => {
-  const { keyword } = req.query;
-  let filtered = products;
-  if (keyword) {
-    const kw = String(keyword).toLowerCase();
-    filtered = filtered.filter((p) => p.productName.toLowerCase().includes(kw));
+const posTransfers = new Map<number, any>();
+let nextPosTransferId = 1;
+
+function buildPosQrUrl(amount: number, transferCode: string) {
+  return `https://api.vietqr.io/image/970436-998877665544-compact.jpg?amount=${Math.max(0, Math.round(amount))}&addInfo=${encodeURIComponent(transferCode)}&accountName=LOVETEE%20SHOP`;
+}
+
+function mapPosVariant(variant: any, product: any) {
+  const stock = Number(variant.stockQuantity ?? variant.stock ?? 0);
+  const reserved = Number(variant.reserved ?? 0);
+  return {
+    variantId: variant.variantId,
+    sku: variant.sku,
+    size: variant.size,
+    color: variant.color,
+    price: Number(variant.price ?? product?.priceBase ?? 0),
+    stock,
+    reserved,
+  };
+}
+
+function findVariantById(variantId: number) {
+  for (const product of products) {
+    const variant = (product.variants || []).find((v) => v.variantId === variantId);
+    if (variant) return { product, variant };
   }
-  res.json(filtered);
+  return null;
+}
+
+function computePosVoucherDiscount(voucher: any, subtotal: number) {
+  if (!voucher) return 0;
+  if (voucher.discountType === 'fixed') {
+    return Math.min(subtotal, Number(voucher.discountValue) || 0);
+  }
+  if (voucher.discountType === 'percent') {
+    const raw = Math.round((subtotal * (Number(voucher.discountValue) || 0)) / 100);
+    const cap = Number(voucher.maxDiscountAmount) || raw;
+    return Math.min(subtotal, cap, raw);
+  }
+  return 0;
+}
+
+function computePosPricing({ customerId, items = [], voucherCodes = [] }: { customerId?: number | null; items?: any[]; voucherCodes?: string[] }) {
+  const customer = customerId == null
+    ? null
+    : users.find((u) => u.customerId === Number(customerId)) || null;
+
+  const quantities = new Map<number, number>();
+  for (const item of items) {
+    const vId = Number(item?.variantId);
+    const qty = Math.max(0, Math.round(Number(item?.quantity) || 0));
+    if (!vId || qty <= 0) continue;
+    quantities.set(vId, (quantities.get(vId) || 0) + qty);
+  }
+
+  const lines: any[] = [];
+  const reservedWarnings: any[] = [];
+  let subtotal = 0;
+
+  for (const [variantId, quantity] of quantities.entries()) {
+    const found = findVariantById(variantId);
+    if (!found) {
+      throw Object.assign(new Error(`Không tìm thấy sản phẩm #${variantId}`), { status: 409 });
+    }
+    const { product, variant } = found;
+    const stock = Number(variant.stockQuantity ?? variant.stock ?? 0);
+    const reserved = Number(variant.reserved ?? 0);
+    const unitPrice = Number(variant.price ?? product.priceBase ?? 0);
+    const lineTotal = unitPrice * quantity;
+    subtotal += lineTotal;
+
+    lines.push({
+      variantId,
+      sku: variant.sku,
+      productName: product.productName,
+      size: variant.size,
+      color: variant.color,
+      unitPrice,
+      quantity,
+      lineTotal,
+      stock,
+      reserved,
+    });
+
+    if (reserved > 0 && stock - quantity < reserved) {
+      reservedWarnings.push({
+        variantId,
+        sku: variant.sku,
+        productName: product.productName,
+        size: variant.size,
+        color: variant.color,
+        stock,
+        reserved,
+        quantity,
+      });
+    }
+  }
+
+  const appliedVouchers: any[] = [];
+  const rejectedVouchers: any[] = [];
+  const cleanCodes = (Array.isArray(voucherCodes) ? voucherCodes : [])
+    .map((c) => String(c || '').trim().toUpperCase())
+    .filter(Boolean);
+
+  if (cleanCodes.length > 0 && !customer) {
+    for (const code of cleanCodes) {
+      rejectedVouchers.push({ code, message: 'Chọn khách hàng (theo số điện thoại) để áp dụng voucher' });
+    }
+  } else {
+    for (const code of cleanCodes) {
+      const voucher = vouchers.find((v) => v.code.toUpperCase() === code && v.isActive);
+      if (!voucher) {
+        rejectedVouchers.push({ code, message: 'Mã voucher không tồn tại hoặc đã hết hạn' });
+      } else if (voucher.discountType === 'free_shipping') {
+        rejectedVouchers.push({ code, message: 'Không áp dụng tại quầy (không có phí vận chuyển)' });
+      } else if (subtotal < Number(voucher.minInvoiceValue || 0)) {
+        rejectedVouchers.push({ code, message: `Đơn tối thiểu ${Number(voucher.minInvoiceValue).toLocaleString('vi-VN')} ₫` });
+      } else {
+        const discountAmount = computePosVoucherDiscount(voucher, subtotal);
+        appliedVouchers.push({
+          code: voucher.code,
+          discountType: voucher.discountType,
+          discountAmount,
+        });
+      }
+    }
+  }
+
+  const discount = Math.min(
+    subtotal,
+    appliedVouchers.reduce((sum, v) => sum + Number(v.discountAmount || 0), 0),
+  );
+  const total = Math.max(0, subtotal - discount);
+
+  return {
+    customer,
+    quote: {
+      lines,
+      subtotal,
+      discount,
+      total,
+      appliedVouchers,
+      rejectedVouchers,
+      customerId: customer?.customerId ?? null,
+      customerName: customer?.fullName ?? 'Khách lẻ',
+      customerPhone: customer?.phone ?? null,
+      reservedWarnings,
+    },
+  };
+}
+
+function toStaffInvoiceSummary(inv: any) {
+  const status = normalizeInvoiceStatus(inv.invoiceStatus || inv.status || 'pending');
+  const channel = inv.invoiceChannel || (String(inv.invoiceCode || '').startsWith('POS') ? 'pos' : 'online');
+  const paymentStatus = (inv.paymentStatus || 'unpaid').toLowerCase();
+  const grandTotal = Number(inv.grandTotal ?? inv.totalAmount ?? 0);
+  return {
+    invoiceId: inv.invoiceId,
+    invoiceCode: inv.invoiceCode,
+    invoiceChannel: channel,
+    invoiceStatus: status,
+    paymentStatus,
+    paymentMethod: (inv.paymentMethod || 'cod').toLowerCase(),
+    awaitingTransfer: Boolean(inv.awaitingTransfer),
+    buyerName: inv.buyerName || inv.customerName || 'Khách lẻ',
+    buyerPhone: inv.buyerPhone || inv.customerPhone || null,
+    receiverName: inv.receiverName || inv.buyerName || inv.customerName || null,
+    receiverPhone: inv.receiverPhone || inv.buyerPhone || inv.customerPhone || null,
+    grandTotal,
+    totalAmount: grandTotal,
+    itemCount: Array.isArray(inv.items)
+      ? inv.items.reduce((sum: number, item: any) => sum + (Number(item.quantity) || 1), 0)
+      : 0,
+    createdAt: inv.createdAt || new Date().toISOString(),
+  };
+}
+
+function toStaffInvoiceDetail(inv: any) {
+  if (inv?.invoice && Array.isArray(inv.invoice.items)) {
+    return inv;
+  }
+  const summary = toStaffInvoiceSummary(inv);
+  const isPos = summary.invoiceChannel === 'pos';
+  const items = (inv.items || []).map((it: any, idx: number) => {
+    const qty = Number(it.quantity) || 1;
+    const unitPrice = Number(it.unitPrice ?? it.price ?? (qty ? (Number(it.lineTotal ?? it.totalPrice ?? 0) / qty) : 0));
+    const lineTotal = Number(it.lineTotal ?? it.totalPrice ?? unitPrice * qty);
+    return {
+      invoiceDetailId: it.invoiceDetailId || it.invoiceItemId || idx + 1,
+      variantId: it.variantId || null,
+      productName: it.productName || 'Sản phẩm LoveTee',
+      sku: it.sku || `SKU-${idx + 1}`,
+      option: it.option || it.variantInfo || '',
+      imageUrl: it.imageUrl || null,
+      customRequestId: it.customRequestId || null,
+      quantity: qty,
+      unitPrice,
+      lineTotal,
+    };
+  });
+  const subtotalAmount = Number(inv.subtotalAmount ?? inv.subtotal ?? items.reduce((s: number, it: any) => s + it.lineTotal, 0));
+  const discountAmount = Number(inv.discountAmount ?? inv.discount ?? 0);
+  const shippingFee = Number(inv.shippingFee ?? 0);
+  const grandTotal = Number(inv.grandTotal ?? inv.totalAmount ?? Math.max(0, subtotalAmount - discountAmount + shippingFee));
+
+  const nextStatuses: any[] = [];
+  if (!isPos) {
+    if (summary.invoiceStatus === 'pending') {
+      nextStatuses.push({ code: 'confirmed', label: 'Đã xác nhận' });
+      nextStatuses.push({ code: 'cancelled', label: 'Hủy đơn', needsReason: true });
+    } else if (summary.invoiceStatus === 'confirmed') {
+      nextStatuses.push({ code: 'processing', label: 'Đang xử lý' });
+      nextStatuses.push({ code: 'cancelled', label: 'Hủy đơn', needsReason: true });
+    } else if (summary.invoiceStatus === 'processing') {
+      nextStatuses.push({ code: 'shipping', label: 'Đang giao', needsShipment: true });
+    } else if (summary.invoiceStatus === 'shipping') {
+      nextStatuses.push({ code: 'completed', label: 'Hoàn thành' });
+      nextStatuses.push({ code: 'cancelled', label: 'Giao thất bại (hủy đơn)', needsReason: true });
+    }
+  }
+
+  return {
+    invoice: {
+      invoiceId: summary.invoiceId,
+      invoiceCode: summary.invoiceCode,
+      invoiceChannel: summary.invoiceChannel,
+      invoiceStatus: summary.invoiceStatus,
+      paymentStatus: summary.paymentStatus,
+      awaitingTransfer: summary.awaitingTransfer,
+      paymentExpiresAt: inv.paymentExpiresAt || null,
+      shippingStatus: inv.shippingStatus || (isPos ? 'not_required' : 'pending'),
+      carrierName: inv.carrierName || null,
+      trackingCode: inv.trackingCode || null,
+      buyerName: summary.buyerName,
+      buyerPhone: summary.buyerPhone,
+      receiverName: inv.receiverName || summary.buyerName,
+      receiverPhone: inv.receiverPhone || summary.buyerPhone,
+      receiverFullAddress: inv.receiverFullAddress || inv.shippingAddress || null,
+      subtotalAmount,
+      customizationFee: Number(inv.customizationFee ?? 0),
+      discountAmount,
+      shippingFee,
+      grandTotal,
+      note: inv.note || null,
+      createdAt: summary.createdAt,
+      items,
+      histories: inv.histories || [
+        { historyId: 1, statusTo: summary.invoiceStatus, createdAt: summary.createdAt, note: isPos ? 'Bán tại quầy' : 'Khách đặt hàng' },
+      ],
+    },
+    customer: inv.customer || null,
+    store: storeInfo,
+    seller: inv.seller || { staffId: 3, staffCode: 'POS001', fullName: 'Thu ngân LoveTee' },
+    vouchers: inv.vouchers || [],
+    payments: inv.payments || [
+      {
+        paymentTransactionId: summary.invoiceId * 10 + 1,
+        method: summary.paymentMethod,
+        paymentMethod: summary.paymentMethod,
+        amount: grandTotal,
+        status: summary.paymentStatus === 'paid' ? 'success' : 'pending',
+        paidAt: summary.paymentStatus === 'paid' ? summary.createdAt : null,
+      },
+    ],
+    shippingCarriers: [
+      { code: 'GHN', label: 'Giao Hàng Nhanh (GHN)' },
+      { code: 'GHTK', label: 'Giao Hàng Tiết Kiệm (GHTK)' },
+      { code: 'VTP', label: 'Viettel Post' },
+    ],
+    allowedNextStatuses: nextStatuses,
+  };
+}
+
+app.get('/api/v2/pos/products', (req, res) => {
+  const kw = String(req.query.keyword || '').trim().toLowerCase();
+  const mapped = products
+    .map((p) => {
+      const variants = (p.variants || []).map((v) => mapPosVariant(v, p));
+      const matchesProduct = !kw
+        || p.productName.toLowerCase().includes(kw)
+        || (p.productCode || '').toLowerCase().includes(kw)
+        || variants.some((v) => v.sku.toLowerCase().includes(kw));
+      if (!matchesProduct) return null;
+      const prices = variants.map((v) => v.price);
+      return {
+        productId: p.productId,
+        productCode: p.productCode,
+        productName: p.productName,
+        thumbnailUrl: p.thumbnailUrl,
+        minPrice: prices.length ? Math.min(...prices) : p.minPrice,
+        maxPrice: prices.length ? Math.max(...prices) : p.maxPrice,
+        totalStock: variants.reduce((sum, v) => sum + v.stock, 0),
+        variants,
+      };
+    })
+    .filter(Boolean);
+  res.json(mapped);
 });
 
 app.get('/api/v2/pos/variants/by-code/:code', (req, res) => {
-  const code = req.params.code;
+  const code = String(req.params.code || '').trim().toLowerCase();
   for (const p of products) {
-    const v = p.variants?.find((varItem) => varItem.barcode === code || varItem.sku === code);
+    const v = (p.variants || []).find(
+      (varItem) => String(varItem.sku || '').toLowerCase() === code || String(varItem.barcode || '').toLowerCase() === code,
+    );
     if (v) {
-      return res.json({ product: p, variant: v });
+      return res.json(mapPosVariant(v, p));
     }
   }
-  // Return first variant as fallback
-  res.json({ product: products[0], variant: products[0].variants[0] });
+  return res.status(404).json({
+    status: 404,
+    title: 'Không tìm thấy sản phẩm',
+    detail: `Không tìm thấy sản phẩm có mã "${req.params.code}"`,
+    code: 'NOT_FOUND',
+  });
 });
 
 app.post('/api/v2/pos/quote', (req, res) => {
-  const { items = [] } = req.body;
-  const subtotal = items.reduce((sum: number, it: any) => sum + (it.price || 0) * (it.quantity || 1), 0);
-  res.json({ subtotal, discountAmount: 0, finalAmount: subtotal });
+  try {
+    const { customerId = null, items = [], voucherCodes = [] } = req.body || {};
+    if (!Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({ status: 400, detail: 'Giỏ hàng đang trống', code: 'VALIDATION_FAILED' });
+    }
+    const { quote } = computePosPricing({ customerId, items, voucherCodes });
+    res.json(quote);
+  } catch (err: any) {
+    res.status(err.status || 400).json({ status: err.status || 400, detail: err.message });
+  }
 });
 
 app.get('/api/v2/pos/vouchers', (req, res) => {
-  res.json(vouchers.filter((v) => v.isActive));
+  const hasCustomer = req.query.customerId !== undefined && req.query.customerId !== null && String(req.query.customerId).trim() !== '';
+  const subtotal = Math.max(0, Number(req.query.subtotal) || 0);
+
+  const options = vouchers
+    .filter((v) => v.isActive)
+    .map((v) => {
+      const isShipping = v.discountType === 'free_shipping';
+      const minVal = Number(v.minInvoiceValue || 0);
+      let eligible = !isShipping && hasCustomer && subtotal >= minVal;
+      let reason: string | null = null;
+      if (isShipping) {
+        reason = 'Không áp dụng tại quầy (không có phí vận chuyển)';
+      } else if (!hasCustomer) {
+        reason = 'Chọn khách hàng để áp dụng';
+      } else if (subtotal < minVal) {
+        reason = `Đơn từ ${minVal.toLocaleString('vi-VN')} ₫`;
+      }
+
+      const discountIfReached = isShipping ? 0 : computePosVoucherDiscount(v, Math.max(subtotal, minVal));
+      const discountAmount = eligible ? computePosVoucherDiscount(v, subtotal) : 0;
+      const summary = v.discountType === 'percent'
+        ? `Giảm ${v.discountValue}%${v.maxDiscountAmount ? ` tối đa ${Number(v.maxDiscountAmount).toLocaleString('vi-VN')} ₫` : ''}`
+        : v.discountType === 'fixed'
+          ? `Giảm ${Number(v.discountValue).toLocaleString('vi-VN')} ₫`
+          : v.title;
+
+      return {
+        voucherId: v.voucherId,
+        code: v.code,
+        title: v.title,
+        discountType: v.discountType,
+        summary,
+        minInvoiceValue: minVal,
+        isCoupleOnly: Boolean(v.isCoupleOnly),
+        eligible,
+        discountAmount,
+        discountIfReached,
+        reason,
+        recommended: false,
+      };
+    });
+
+  let bestOption: any = null;
+  for (const opt of options) {
+    if (opt.eligible && opt.discountAmount > 0 && (!bestOption || opt.discountAmount > bestOption.discountAmount)) {
+      bestOption = opt;
+    }
+  }
+  if (bestOption) bestOption.recommended = true;
+
+  res.json(options);
 });
 
 app.post('/api/v2/pos/invoices', (req, res) => {
-  const { items = [], totalAmount = 0, paymentMethod = 'TIỀN MẶT' } = req.body;
-  const newInv = {
-    invoiceId: invoices.length + 1,
-    invoiceCode: `POS${Date.now().toString().slice(-6)}`,
-    customerName: 'Khách mua tại quầy',
-    subtotal: totalAmount,
-    totalAmount,
-    status: 'COMPLETED',
-    paymentMethod,
-    paymentStatus: 'PAID',
-    createdAt: new Date().toISOString(),
-    items,
-  };
-  invoices.unshift(newInv);
-  res.status(201).json(newInv);
+  try {
+    const user = getCurrentUser(req);
+    const { customerId = null, items = [], voucherCodes = [], payments = [], note = null } = req.body || {};
+    if (!Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({ status: 400, detail: 'Giỏ hàng đang trống', code: 'VALIDATION_FAILED' });
+    }
+
+    const { customer, quote } = computePosPricing({ customerId, items, voucherCodes });
+    if (quote.rejectedVouchers.length > 0) {
+      return res.status(400).json({
+        status: 400,
+        detail: quote.rejectedVouchers[0].message || 'Voucher không hợp lệ',
+        code: 'VALIDATION_FAILED',
+      });
+    }
+
+    const total = quote.total;
+    const givenPayments = Array.isArray(payments) ? payments : [];
+    if (total > 0 && givenPayments.length === 0) {
+      return res.status(400).json({ status: 400, detail: 'Vui lòng nhập thanh toán', code: 'VALIDATION_FAILED' });
+    }
+
+    let paidSum = 0;
+    const txRecords: any[] = [];
+    const nowIso = new Date().toISOString();
+
+    for (const line of givenPayments) {
+      const method = String(line?.method || '').trim().toLowerCase();
+      if (!['cash', 'bank_transfer'].includes(method)) {
+        return res.status(400).json({ status: 400, detail: `Phương thức thanh toán không hợp lệ: ${line?.method}`, code: 'VALIDATION_FAILED' });
+      }
+      const amount = Math.round(Number(line?.amount) || 0);
+      if (amount <= 0) {
+        return res.status(400).json({ status: 400, detail: 'Số tiền thanh toán phải lớn hơn 0', code: 'VALIDATION_FAILED' });
+      }
+      if (method === 'cash') {
+        const cashGiven = line.cashGiven == null ? amount : Math.round(Number(line.cashGiven) || 0);
+        if (cashGiven < amount) {
+          return res.status(400).json({ status: 400, detail: 'Tiền khách đưa ít hơn phần thanh toán tiền mặt', code: 'VALIDATION_FAILED' });
+        }
+        txRecords.push({
+          paymentTransactionId: Date.now() + txRecords.length + 1,
+          method: 'cash',
+          paymentMethod: 'cash',
+          amount,
+          cashGiven,
+          changeAmount: cashGiven - amount,
+          status: 'success',
+          note: line.note || null,
+          paidAt: nowIso,
+        });
+      } else {
+        if (line.transferId != null) {
+          const transfer = posTransfers.get(Number(line.transferId));
+          if (!transfer) {
+            return res.status(400).json({ status: 400, detail: 'Không tìm thấy mã chuyển khoản của quầy', code: 'VALIDATION_FAILED' });
+          }
+          if (transfer.status !== 'paid') {
+            return res.status(409).json({
+              status: 409,
+              detail: `Chuyển khoản ${transfer.transferCode} chưa nhận được tiền hoặc đã dùng cho hoá đơn khác`,
+              code: 'CONFLICT',
+            });
+          }
+          if (Math.round(Number(transfer.amount)) !== amount) {
+            return res.status(400).json({
+              status: 400,
+              detail: `Phần chuyển khoản phải bằng số tiền của mã ${transfer.transferCode}`,
+              code: 'VALIDATION_FAILED',
+            });
+          }
+        }
+        txRecords.push({
+          paymentTransactionId: Date.now() + txRecords.length + 1,
+          method: 'bank_transfer',
+          paymentMethod: 'bank_transfer',
+          amount,
+          cashGiven: null,
+          changeAmount: null,
+          status: 'success',
+          note: line.note || null,
+          paidAt: nowIso,
+        });
+      }
+      paidSum += amount;
+    }
+
+    if (paidSum !== total) {
+      return res.status(400).json({
+        status: 400,
+        detail: `Tổng thanh toán (${paidSum}) phải bằng số tiền phải trả (${total})`,
+        code: 'VALIDATION_FAILED',
+      });
+    }
+
+    // Check and deduct stock
+    for (const qLine of quote.lines) {
+      const found = findVariantById(qLine.variantId);
+      if (found) {
+        const currentStock = Number(found.variant.stockQuantity ?? 0);
+        if (currentStock < qLine.quantity) {
+          return res.status(409).json({
+            status: 409,
+            detail: `${qLine.sku} chỉ còn ${currentStock} sản phẩm`,
+            code: 'CONFLICT',
+          });
+        }
+        found.variant.stockQuantity = currentStock - qLine.quantity;
+        found.product.totalStock = (found.product.variants || []).reduce(
+          (sum: number, v: any) => sum + Number(v.stockQuantity ?? 0),
+          0,
+        );
+      }
+    }
+
+    const nextId = invoices.reduce((max: number, inv: any) => Math.max(max, Number(inv.invoiceId) || 0), 0) + 1;
+    const invoiceCode = `POS${String(nextId).padStart(5, '0')}`;
+
+    // Mark any matched QR transfers as used so one transfer pays one invoice only
+    for (const line of givenPayments) {
+      if (line?.transferId != null && String(line?.method).toLowerCase() === 'bank_transfer') {
+        const transfer = posTransfers.get(Number(line.transferId));
+        if (transfer) {
+          transfer.status = 'used';
+          transfer.invoiceId = nextId;
+        }
+      }
+    }
+
+    const detailItems = quote.lines.map((qLine: any, idx: number) => ({
+      invoiceDetailId: nextId * 100 + idx + 1,
+      variantId: qLine.variantId,
+      productName: qLine.productName,
+      sku: qLine.sku,
+      option: `Size: ${qLine.size} | Màu: ${qLine.color}`,
+      unitPrice: qLine.unitPrice,
+      quantity: qLine.quantity,
+      lineTotal: qLine.lineTotal,
+    }));
+
+    const storedInvoice = {
+      invoiceId: nextId,
+      invoiceCode,
+      invoiceChannel: 'pos',
+      invoiceStatus: 'completed',
+      paymentStatus: 'paid',
+      shippingStatus: 'not_required',
+      buyerName: customer?.fullName || 'Khách lẻ',
+      buyerPhone: customer?.phone || null,
+      subtotalAmount: quote.subtotal,
+      subtotal: quote.subtotal,
+      customizationFee: 0,
+      discountAmount: quote.discount,
+      shippingFee: 0,
+      grandTotal: quote.total,
+      totalAmount: quote.total,
+      paymentMethod: txRecords.length === 1 ? txRecords[0].method : 'bank_transfer',
+      note: note ? String(note).trim() : null,
+      createdAt: nowIso,
+      items: detailItems,
+      customer: customer ? {
+        customerId: customer.customerId,
+        customerCode: customer.customerCode,
+        fullName: customer.fullName,
+        phone: customer.phone,
+      } : null,
+      seller: user ? {
+        staffId: user.staffId || user.accountId,
+        staffCode: user.staffCode || 'POS001',
+        fullName: user.fullName || 'Thu ngân LoveTee',
+      } : { staffId: 3, staffCode: 'POS001', fullName: 'Thu ngân LoveTee' },
+      vouchers: quote.appliedVouchers.map((v: any) => ({ code: v.code, discountAmount: v.discountAmount })),
+      payments: txRecords,
+      histories: [
+        { historyId: 1, statusTo: 'completed', createdAt: nowIso, note: 'Bán tại quầy' },
+      ],
+    };
+
+    invoices.unshift(storedInvoice);
+    const detail = toStaffInvoiceDetail(storedInvoice);
+    res.status(201).json(detail);
+  } catch (err: any) {
+    res.status(err.status || 400).json({ status: err.status || 400, detail: err.message });
+  }
 });
 
 app.get('/api/v2/staff/invoices', (req, res) => {
+  const channel = String(req.query.channel || '').trim().toLowerCase();
+  const status = String(req.query.status || '').trim().toLowerCase();
+  const paymentStatus = String(req.query.paymentStatus || '').trim().toLowerCase();
+  const keyword = String(req.query.keyword || '').trim().toLowerCase();
+  const page = Math.max(0, parseInt(req.query.page as string, 10) || 0);
+  const size = Math.max(1, parseInt(req.query.size as string, 10) || 20);
+
+  const items = invoices
+    .map(toStaffInvoiceSummary)
+    .filter((item) => (!channel || item.invoiceChannel === channel))
+    .filter((item) => (!status || item.invoiceStatus === status))
+    .filter((item) => (!paymentStatus || item.paymentStatus === paymentStatus))
+    .filter((item) => {
+      if (!keyword) return true;
+      return (item.invoiceCode || '').toLowerCase().includes(keyword)
+        || (item.buyerName || '').toLowerCase().includes(keyword)
+        || (item.buyerPhone || '').toLowerCase().includes(keyword);
+    });
+
+  const paged = items.slice(page * size, page * size + size);
   res.json({
-    items: invoices,
-    page: 0,
-    size: 20,
-    totalItems: invoices.length,
-    totalPages: 1,
+    items: paged,
+    page,
+    size,
+    totalItems: items.length,
+    totalPages: Math.max(1, Math.ceil(items.length / size)),
   });
 });
 
 app.get('/api/v2/staff/invoices/:id', (req, res) => {
   const id = Number(req.params.id);
-  const found = invoices.find((inv) => inv.invoiceId === id) || invoices[0];
-  res.json(found);
+  const found = invoices.find((inv) => inv.invoiceId === id);
+  if (!found) {
+    return res.status(404).json({ status: 404, detail: 'Không tìm thấy hóa đơn', code: 'NOT_FOUND' });
+  }
+  res.json(toStaffInvoiceDetail(found));
 });
 
 app.patch('/api/v2/staff/invoices/:id', (req, res) => {
   const id = Number(req.params.id);
   const found = invoices.find((inv) => inv.invoiceId === id);
-  if (found) Object.assign(found, req.body);
-  res.json(found);
+  if (!found) {
+    return res.status(404).json({ status: 404, detail: 'Không tìm thấy hóa đơn', code: 'NOT_FOUND' });
+  }
+  const { status, note, carrierName } = req.body || {};
+  if (status) {
+    found.invoiceStatus = status;
+    found.status = status.toUpperCase();
+    found.histories = found.histories || [];
+    found.histories.push({
+      historyId: found.histories.length + 1,
+      statusTo: status,
+      createdAt: new Date().toISOString(),
+      note: note || null,
+    });
+  }
+  if (carrierName) {
+    found.carrierName = carrierName;
+    found.trackingCode = found.trackingCode || `${carrierName}${Date.now().toString().slice(-6)}`;
+  }
+  res.json(toStaffInvoiceDetail(found));
+});
+
+app.post('/api/v2/staff/invoices/:id/payment-confirmation', (req, res) => {
+  const id = Number(req.params.id);
+  const found = invoices.find((inv) => inv.invoiceId === id);
+  if (!found) {
+    return res.status(404).json({ status: 404, detail: 'Không tìm thấy hóa đơn', code: 'NOT_FOUND' });
+  }
+  const transferReference = String(req.body?.transferReference || '').trim();
+  const nowIso = new Date().toISOString();
+  found.paymentStatus = 'paid';
+  found.awaitingTransfer = false;
+  if (Array.isArray(found.payments)) {
+    found.payments = found.payments.map((p: any) => (
+      p.status === 'pending' && p.method !== 'cod'
+        ? { ...p, status: 'success', paidAt: nowIso, note: transferReference ? `Mã GD: ${transferReference}` : p.note }
+        : p
+    ));
+  }
+  res.json(toStaffInvoiceDetail(found));
 });
 
 app.get('/api/v2/staff/inventory', (req, res) => {
@@ -3107,8 +3767,12 @@ app.get('/api/v2/staff/inventory', (req, res) => {
       sku: v.sku,
       size: v.size,
       color: v.color,
+      stock: v.stockQuantity,
       stockQuantity: v.stockQuantity,
+      reserved: (v as any).reserved ?? 0,
+      available: Number(v.stockQuantity ?? 0) - Number((v as any).reserved ?? 0),
       price: v.price || p.priceBase,
+      active: p.isActive !== false,
     }))
   );
   res.json({
@@ -3132,53 +3796,71 @@ app.get('/api/v2/staff/customers', (req, res) => {
 });
 
 app.post('/api/v2/pos/transfers', (req, res) => {
-  const amount = Number(req.body.amount) || 100000;
-  const transferCode = `LTR${Math.floor(100000 + Math.random() * 900000)}`;
-  res.json({
-    transferId: Date.now(),
+  const amount = Math.round(Number(req.body?.amount) || 0);
+  if (amount <= 0) {
+    return res.status(400).json({
+      status: 400,
+      title: 'Dữ liệu không hợp lệ',
+      detail: 'Số tiền chuyển khoản phải lớn hơn 0',
+      code: 'VALIDATION_FAILED',
+    });
+  }
+  const transferId = nextPosTransferId++;
+  const transferCode = `LTQ${String(transferId).padStart(6, '0')}`;
+  const created = {
+    transferId,
     transferCode,
     amount,
+    receivedAmount: 0,
     status: 'pending',
-    qrImageUrl: `https://api.vietqr.io/image/970436-998877665544-compact.jpg?amount=${amount}&addInfo=${transferCode}&accountName=LOVETEE%20SHOP`,
+    paidAt: null,
+    qrImageUrl: buildPosQrUrl(amount, transferCode),
     bankName: 'MB Bank',
     accountNumber: '998877665544',
     accountHolder: 'LOVETEE SHOP',
     expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
     canSimulate: true,
-  });
+  };
+  posTransfers.set(transferId, created);
+  res.status(201).json(created);
 });
 
 app.get('/api/v2/pos/transfers/:id', (req, res) => {
-  const id = req.params.id;
-  const amount = Number(req.query.amount) || 100000;
-  res.json({
-    transferId: Number(id) || Date.now(),
-    transferCode: 'LTR123456',
-    amount,
-    status: 'pending',
-    qrImageUrl: `https://api.vietqr.io/image/970436-998877665544-compact.jpg?amount=${amount}&addInfo=LTR123456&accountName=LOVETEE%20SHOP`,
-    bankName: 'MB Bank',
-    accountNumber: '998877665544',
-    accountHolder: 'LOVETEE SHOP',
-    expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
-    canSimulate: true,
-  });
+  const transferId = Number(req.params.id);
+  const found = posTransfers.get(transferId);
+  if (!found) {
+    return res.status(404).json({
+      status: 404,
+      title: 'Không tìm thấy mã chuyển khoản',
+      detail: 'Không tìm thấy mã chuyển khoản của quầy',
+      code: 'NOT_FOUND',
+    });
+  }
+  if (found.status === 'pending' && found.expiresAt && Date.now() >= new Date(found.expiresAt).getTime()) {
+    found.status = 'expired';
+    found.canSimulate = false;
+  }
+  res.json(found);
 });
 
 app.post(['/api/v2/pos/transfers/:id/simulate', '/api/v2/pos/transfers/:id/actions/simulate-paid'], (req, res) => {
-  const id = req.params.id;
-  res.json({
-    transferId: Number(id) || Date.now(),
-    transferCode: 'LTR123456',
-    amount: 100000,
-    receivedAmount: 100000,
-    status: 'paid',
-    qrImageUrl: `https://api.vietqr.io/image/970436-998877665544-compact.jpg?amount=100000&addInfo=LTR123456&accountName=LOVETEE%20SHOP`,
-    bankName: 'MB Bank',
-    accountNumber: '998877665544',
-    accountHolder: 'LOVETEE SHOP',
-    canSimulate: false,
-  });
+  const transferId = Number(req.params.id);
+  const found = posTransfers.get(transferId);
+  if (!found) {
+    return res.status(404).json({
+      status: 404,
+      title: 'Không tìm thấy mã chuyển khoản',
+      detail: 'Không tìm thấy mã chuyển khoản của quầy',
+      code: 'NOT_FOUND',
+    });
+  }
+  if (found.status === 'pending' || found.status === 'expired') {
+    found.status = 'paid';
+    found.receivedAmount = found.amount;
+    found.paidAt = new Date().toISOString();
+    found.canSimulate = false;
+  }
+  res.json(found);
 });
 
 app.get('/api/v2/staff/customers/:id', (req, res) => {

@@ -1,9 +1,14 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Layers, Loader2 } from 'lucide-react';
+import { CheckCircle2, Layers, Loader2, RefreshCw } from 'lucide-react';
 import Modal from '../ui/Modal';
 import { MoneyInput } from '../ui/NumberInput';
 import useConfirm from '../../hooks/useConfirm';
 import { formatCurrency } from '../../utils/formatCurrency';
+import {
+  buildPosPaymentLines,
+  computePosPaymentState,
+  evaluateTransferStatus,
+} from '../../utils/posPayment';
 import { PAY_METHODS } from './payMethods';
 import { posApi } from '../../services/storeApi';
 
@@ -24,17 +29,18 @@ const cashSuggestions = (amount) => [
 /**
  * Payment at the counter, the way a cashier works:
  * - one method (the one chosen in the counter panel): cash = type what the customer hands over, the change is computed
- *   and too little is refused; transfer = the money has to be seen received (tick) before paying;
- * - "Kết hợp": the amount split over several methods, which must add up exactly to the amount due.
+ *   and too little is refused; transfer = dynamic VietQR for the exact amount due + confirmation before paying;
+ * - "Kết hợp": the amount split over cash and bank transfer, generating a dynamic VietQR for the transfer portion.
  * "Thanh toán" asks "Bạn có chắc chắn muốn thanh toán?" with the summary before anything is saved.
  */
 const PosPaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, error }) => {
   const [mode, setMode] = useState(method);
   const [amounts, setAmounts] = useState({ cash: null, bank_transfer: null });
+  const [typed, setTyped] = useState([]);
   const [cashGiven, setCashGiven] = useState(null);
   const [received, setReceived] = useState(false);
   const [reference, setReference] = useState('');
-  // QR transfer of the counter: opened when "Chuyển khoản" is shown, polled until the bank reports the money
+  // QR transfer of the counter: opened when "Chuyển khoản" or split transfer is active, polled until settled
   const [transfer, setTransfer] = useState(null);
   const [transferError, setTransferError] = useState('');
   const [simulating, setSimulating] = useState(false);
@@ -44,6 +50,7 @@ const PosPaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, e
   useEffect(() => {
     if (!open) return;
     setMode(method);
+    setTyped([]);
     setAmounts({ cash: null, bank_transfer: null, [method]: total });
     setCashGiven(null);
     setReceived(false);
@@ -52,32 +59,70 @@ const PosPaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, e
     setTransferError('');
   }, [open, total, method]);
 
-  const showQr = open && mode === 'bank_transfer';
+  const paymentState = computePosPaymentState({
+    total,
+    mode,
+    amounts,
+    cashGiven,
+    received,
+    transfer,
+  });
+
+  const {
+    split,
+    lines,
+    remaining,
+    cash,
+    given,
+    change,
+    nonCash,
+    qrPaid,
+    qrMismatch,
+    actualReceived,
+    problem,
+    valid,
+  } = paymentState;
+
+  const expectedQrAmount = mode === 'bank_transfer'
+    ? paymentState.total
+    : (split ? nonCash : 0);
+  const showQr = open && expectedQrAmount > 0 && (mode === 'bank_transfer' || (split && nonCash > 0));
+
   useEffect(() => {
-    if (!showQr) return undefined;
+    if (!showQr) {
+      setTransfer(null);
+      setTransferError('');
+      return undefined;
+    }
     let cancelled = false;
-    const amountToQR = Math.max(1000, Number(total) || 100000);
-    posApi.createTransfer(amountToQR)
-      .then((created) => { if (!cancelled) { setTransfer(created); setTransferError(''); } })
-      .catch(() => {
-        if (!cancelled) {
-          const code = `LTR${Math.floor(100000 + Math.random() * 900000)}`;
-          setTransfer({
-            transferId: Date.now(),
-            transferCode: code,
-            amount: amountToQR,
-            status: 'pending',
-            qrImageUrl: `https://api.vietqr.io/image/970436-998877665544-compact.jpg?amount=${amountToQR}&addInfo=${code}&accountName=LOVETEE%20SHOP`,
-            bankName: 'MB Bank',
-            accountNumber: '998877665544',
-            accountHolder: 'LOVETEE SHOP',
-            canSimulate: true,
-          });
+    setTransfer(null);
+    setTransferError('');
+    setReceived(false);
+
+    const delayMs = split ? 250 : 0;
+    const timer = setTimeout(() => {
+      posApi.createTransfer(expectedQrAmount)
+        .then((created) => {
+          if (cancelled) return;
+          setTransfer(created);
           setTransferError('');
-        }
-      });
-    return () => { cancelled = true; };
-  }, [showQr, total, qrAttempt]);
+          if (evaluateTransferStatus(created, expectedQrAmount).qrPaid) {
+            setReceived(true);
+          }
+        })
+        .catch((err) => {
+          if (!cancelled) {
+            setTransfer(null);
+            setTransferError(err?.message || 'Không tạo được mã QR chuyển khoản tự động.');
+          }
+        });
+    }, delayMs);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [showQr, expectedQrAmount, split, qrAttempt]);
 
   const transferId = transfer?.transferId;
   const transferPending = transfer?.status === 'pending';
@@ -87,58 +132,45 @@ const PosPaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, e
       posApi.getTransfer(transferId)
         .then((latest) => {
           setTransfer(latest);
-          if (latest.status === 'paid') setReceived(true);
+          if (evaluateTransferStatus(latest, expectedQrAmount).qrPaid) {
+            setReceived(true);
+          }
         })
         .catch(() => {});
     }, 2000);
     return () => clearInterval(timer);
-  }, [showQr, transferId, transferPending]);
+  }, [showQr, transferId, transferPending, expectedQrAmount]);
 
   const simulatePaid = async () => {
+    if (!transferId) return;
     setSimulating(true);
     try {
       const latest = await posApi.simulateTransfer(transferId);
       setTransfer(latest);
-      if (latest.status === 'paid') setReceived(true);
+      if (evaluateTransferStatus(latest, expectedQrAmount).qrPaid) {
+        setReceived(true);
+      }
     } catch {
       // apiClient showed the error
     } finally {
       setSimulating(false);
     }
   };
-  const qrPaid = transfer?.status === 'paid';
-
-  const split = mode === 'split';
-  const lines = split ? amounts : { cash: 0, bank_transfer: 0, [mode]: total };
-  const paid = PAY_METHODS.reduce((sum, item) => sum + (lines[item.code] || 0), 0);
-  const remaining = total - paid;
-  const cash = lines.cash || 0;
-  const given = cashGiven ?? (split ? cash : null);
-  const change = given == null ? null : given - cash;
-  const nonCash = lines.bank_transfer || 0;
-  const cashOk = cash === 0 || (given != null && given >= cash);
-  const valid = total > 0 && remaining === 0 && cashOk && (nonCash === 0 || received);
-
-  const problem = remaining > 0 ? `Còn thiếu ${formatCurrency(remaining)}`
-    : remaining < 0 ? `Thừa ${formatCurrency(-remaining)} so với số phải trả`
-      : !cashOk ? (given == null ? 'Nhập số tiền khách đưa' : `Khách đưa thiếu ${formatCurrency(cash - given)}`)
-        : nonCash > 0 && !received ? 'Xác nhận đã nhận tiền chuyển khoản'
-          : null;
 
   /**
    * "Kết hợp": the cashier types some methods, the rest of the amount goes by itself into the first method not typed
    * (transfer, then cash). Typing 500.000 cash fills 880.000 transfer for a 1.380.000 order.
    */
-  const [typed, setTyped] = useState([]);
   const setAmount = (code, value) => {
     const nowTyped = typed.includes(code) ? typed : [...typed, code];
     setTyped(nowTyped);
+    setReceived(false);
     setAmounts((current) => {
       const next = { ...current, [code]: value };
       const target = SPLIT_FILL_ORDER.find((item) => !nowTyped.includes(item));
       if (!target) return next;
       const typedSum = nowTyped.reduce((sum, item) => sum + (next[item] || 0), 0);
-      const rest = Math.max(0, total - typedSum);
+      const rest = Math.max(0, paymentState.total - typedSum);
       PAY_METHODS.forEach(({ code: item }) => { if (!nowTyped.includes(item)) next[item] = null; });
       next[target] = rest > 0 ? rest : null;
       return next;
@@ -148,29 +180,28 @@ const PosPaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, e
   const chooseMode = (code) => {
     setMode(code);
     setReceived(false);
+    setReference('');
+    setTransfer(null);
+    setTransferError('');
     if (code === 'split') {
       setTyped([]);
       setAmounts({ cash: null, bank_transfer: null });
+      setCashGiven(null);
     }
   };
 
   const pay = async () => {
-    const payments = PAY_METHODS
-      .filter((item) => (lines[item.code] || 0) > 0)
-      .map((item) => ({
-        method: item.code,
-        label: item.label,
-        amount: lines[item.code],
-        cashGiven: item.code === 'cash' ? given : null,
-        note: item.code === 'bank_transfer' && !split && qrPaid ? `QR ${transfer.transferCode}`
-          : item.code === 'bank_transfer' && !split && transfer ? `QR ${transfer.transferCode} (thu ngân xác nhận)`
-          : item.code !== 'cash' && reference.trim() ? `Mã giao dịch: ${reference.trim()}` : null,
-        // the paid counter QR is taken by this invoice (the backend checks it is paid and not used yet)
-        transferId: item.code === 'bank_transfer' && !split && qrPaid ? transfer.transferId : null,
-      }));
+    const payments = buildPosPaymentLines({
+      lines,
+      given,
+      split,
+      transfer,
+      qrPaid,
+      reference,
+    });
     await confirm({
       title: 'Bạn có chắc chắn muốn thanh toán?',
-      message: `Khách cần trả ${formatCurrency(total)}. Sau khi thanh toán, hoá đơn được ghi nhận và trừ hàng, không sửa được.`,
+      message: `Khách cần trả ${formatCurrency(paymentState.total)}. Sau khi thanh toán, hoá đơn được ghi nhận và trừ hàng, không sửa được.`,
       details: [
         ...payments.map((payment) => `${payment.label}: ${formatCurrency(payment.amount)}`),
         cash > 0 && `Khách đưa ${formatCurrency(given)} · tiền thừa trả khách ${formatCurrency(change)}`,
@@ -188,11 +219,111 @@ const PosPaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, e
       <span className={received ? 'text-green-800' : 'text-amber-900'}>{text}</span>
     </label>
   );
+
   const referenceInput = (
     <input value={reference} onChange={(event) => setReference(event.target.value)} maxLength={60}
       placeholder="Mã giao dịch / mã chuẩn chi (không bắt buộc)" aria-label="Mã giao dịch"
       className="input-field py-2 text-sm" />
   );
+
+  const renderTransferSection = (compact = false) => {
+    if (expectedQrAmount <= 0) {
+      return (
+        <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3">
+          Chưa có số tiền cần chuyển khoản. Vui lòng kiểm tra lại giỏ hàng.
+        </p>
+      );
+    }
+    if (transfer?.qrImageUrl) {
+      return (
+        <div className="space-y-3">
+          <div className="grid grid-cols-[auto,1fr] gap-4 items-start">
+            <div className="relative">
+              <img
+                src={transfer.qrImageUrl}
+                alt={`Mã QR chuyển khoản ${formatCurrency(expectedQrAmount)}`}
+                className={`${compact ? 'w-36 h-36' : 'w-48 h-48'} rounded-xl border border-gray-200 bg-white object-contain ${qrPaid ? 'opacity-30' : ''}`}
+              />
+              {qrPaid && (
+                <span className="absolute inset-0 flex flex-col items-center justify-center text-green-700 font-bold text-sm">
+                  <CheckCircle2 className={compact ? 'w-9 h-9' : 'w-12 h-12'} /> Đã nhận tiền
+                </span>
+              )}
+            </div>
+            <div className="text-sm space-y-1.5 min-w-0">
+              <p className="text-gray-500">Khách quét mã bằng app ngân hàng</p>
+              <p><span className="text-gray-500">Ngân hàng:</span> <b>{transfer.bankName}</b></p>
+              <p><span className="text-gray-500">Số tài khoản:</span> <b className="font-mono">{transfer.accountNumber}</b></p>
+              <p className="truncate"><span className="text-gray-500">Chủ tài khoản:</span> <b>{transfer.accountHolder}</b></p>
+              <p><span className="text-gray-500">Số tiền:</span> <b className="text-primary-600">{formatCurrency(transfer.amount)}</b></p>
+              <p><span className="text-gray-500">Nội dung:</span> <b className="font-mono">{transfer.transferCode}</b></p>
+
+              {transfer.status === 'pending' && (
+                <p className="inline-flex items-center gap-1.5 text-amber-700 font-medium pt-1">
+                  <Loader2 className="w-4 h-4 animate-spin" /> Đang chờ tiền về…
+                </p>
+              )}
+              {qrPaid && (
+                <p className="text-green-700 font-semibold pt-1">
+                  Ngân hàng đã báo nhận {formatCurrency(actualReceived)}
+                </p>
+              )}
+              {qrMismatch && (
+                <div className="pt-1 space-y-1">
+                  <p className="text-red-600 font-medium">
+                    Khách chuyển {formatCurrency(actualReceived)}, khác số tiền cần trả ({formatCurrency(expectedQrAmount)}). Kiểm tra lại với khách.
+                  </p>
+                  <button type="button" onClick={() => setQrAttempt((n) => n + 1)} className="text-primary-600 font-medium underline inline-flex items-center gap-1">
+                    <RefreshCw className="w-3.5 h-3.5" /> Tạo lại mã QR đúng số tiền
+                  </button>
+                </div>
+              )}
+              {transfer.status === 'expired' && (
+                <button type="button" onClick={() => setQrAttempt((n) => n + 1)} className="text-primary-600 font-medium underline pt-1">
+                  Mã đã hết hạn, tạo mã mới
+                </button>
+              )}
+              {transfer.canSimulate && transfer.status === 'pending' && (
+                <button type="button" onClick={simulatePaid} disabled={simulating}
+                  className="mt-2 block text-xs px-3 py-1.5 rounded-lg border border-dashed border-gray-400 text-gray-600 hover:bg-gray-50 disabled:opacity-50">
+                  {simulating ? 'Đang giả lập…' : 'Giả lập khách đã chuyển khoản (demo)'}
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* the bank may be slow to notify: the cashier who saw the money in the shop's bank app ticks it */}
+          {!qrPaid && (
+            <>
+              {receivedBox(`Đã chuyển khoản: tôi đã thấy ${formatCurrency(expectedQrAmount)} về tài khoản cửa hàng`)}
+              {referenceInput}
+            </>
+          )}
+        </div>
+      );
+    }
+
+    return (
+      <div className="space-y-3">
+        <div className="text-sm text-gray-600 bg-gray-50 rounded-xl p-3 space-y-1">
+          <p className="inline-flex items-center gap-2">
+            {!transferError && <Loader2 className="w-4 h-4 animate-spin text-primary-600" />}
+            <span>{transferError || `Đang tạo mã QR cho ${formatCurrency(expectedQrAmount)}…`}</span>
+          </p>
+          {transferError && (
+            <div className="pt-1 space-y-2">
+              <p>Khách chuyển khoản <b className="text-gray-900">{formatCurrency(expectedQrAmount)}</b>, kiểm tra app ngân hàng thấy tiền về rồi xác nhận bằng tay.</p>
+              <button type="button" onClick={() => setQrAttempt((n) => n + 1)} className="text-xs font-medium text-primary-600 underline inline-flex items-center gap-1">
+                <RefreshCw className="w-3.5 h-3.5" /> Thử tạo lại mã QR
+              </button>
+            </div>
+          )}
+        </div>
+        {transferError && receivedBox(`Đã thấy ${formatCurrency(expectedQrAmount)} về tài khoản cửa hàng`)}
+        {transferError && referenceInput}
+      </div>
+    );
+  };
 
   return (
     <Modal open={open} size="md" title="Thanh toán" onClose={onClose} closeDisabled={busy}
@@ -201,13 +332,13 @@ const PosPaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, e
           <button type="button" onClick={onClose} disabled={busy} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Quay lại</button>
           <button type="button" onClick={pay} disabled={busy || !valid}
             className="px-5 py-2 rounded-xl bg-primary-600 text-white text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50">
-            {busy && <Loader2 className="w-4 h-4 animate-spin" />} Thanh toán {formatCurrency(total)}
+            {busy && <Loader2 className="w-4 h-4 animate-spin" />} Thanh toán {formatCurrency(paymentState.total)}
           </button>
         </>
       )}>
       <div className="text-center mb-4">
         <p className="text-sm text-gray-500">Khách cần trả</p>
-        <p className="text-3xl font-extrabold text-primary-600">{formatCurrency(total)}</p>
+        <p className="text-3xl font-extrabold text-primary-600">{formatCurrency(paymentState.total)}</p>
       </div>
 
       <div className="grid grid-cols-3 gap-2 mb-4" role="radiogroup" aria-label="Phương thức thanh toán">
@@ -230,70 +361,17 @@ const PosPaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, e
                 onValueChange={setCashGiven} wrapperClassName="flex-1 min-w-0" className="input-field py-2.5 text-right text-lg font-semibold" autoFocus />
             </div>
             <div className="flex flex-wrap gap-2 pl-[7.75rem]">
-              {cashSuggestions(total).map((value) => (
+              {cashSuggestions(paymentState.total).map((value) => (
                 <button key={value} type="button" onClick={() => setCashGiven(value)}
                   className={`text-xs px-3 py-1.5 rounded-full border ${given === value ? 'border-primary-600 bg-primary-50 text-primary-700' : 'border-gray-200 bg-white hover:border-primary-300'}`}>
-                  {value === total ? 'Đủ tiền' : formatCurrency(value)}
+                  {value === paymentState.total ? 'Đủ tiền' : formatCurrency(value)}
                 </button>
               ))}
             </div>
           </>
         )}
 
-        {mode === 'bank_transfer' && (
-          transfer?.qrImageUrl ? (
-            <div className="grid grid-cols-[auto,1fr] gap-4 items-start">
-              <div className="relative">
-                <img src={transfer.qrImageUrl} alt={`Mã QR chuyển khoản ${formatCurrency(total)}`}
-                  className={`w-48 h-48 rounded-xl border border-gray-200 bg-white object-contain ${qrPaid ? 'opacity-30' : ''}`} />
-                {qrPaid && (
-                  <span className="absolute inset-0 flex flex-col items-center justify-center text-green-700 font-bold text-sm">
-                    <CheckCircle2 className="w-12 h-12" /> Đã nhận tiền
-                  </span>
-                )}
-              </div>
-              <div className="text-sm space-y-1.5 min-w-0">
-                <p className="text-gray-500">Khách quét mã bằng app ngân hàng</p>
-                <p><span className="text-gray-500">Ngân hàng:</span> <b>{transfer.bankName}</b></p>
-                <p><span className="text-gray-500">Số tài khoản:</span> <b className="font-mono">{transfer.accountNumber}</b></p>
-                <p className="truncate"><span className="text-gray-500">Chủ tài khoản:</span> <b>{transfer.accountHolder}</b></p>
-                <p><span className="text-gray-500">Số tiền:</span> <b className="text-primary-600">{formatCurrency(transfer.amount)}</b></p>
-                <p><span className="text-gray-500">Nội dung:</span> <b className="font-mono">{transfer.transferCode}</b></p>
-                {transfer.status === 'pending' && (
-                  <p className="inline-flex items-center gap-1.5 text-amber-700 font-medium pt-1"><Loader2 className="w-4 h-4 animate-spin" /> Đang chờ tiền về…</p>
-                )}
-                {qrPaid && <p className="text-green-700 font-semibold pt-1">Ngân hàng đã báo nhận {formatCurrency(transfer.receivedAmount ?? transfer.amount)}</p>}
-                {transfer.status === 'mismatch' && (
-                  <p className="text-red-600 font-medium pt-1">Khách chuyển {formatCurrency(transfer.receivedAmount)}, khác số tiền cần trả. Kiểm tra lại với khách.</p>
-                )}
-                {transfer.status === 'expired' && (
-                  <button type="button" onClick={() => setQrAttempt((n) => n + 1)} className="text-primary-600 font-medium underline pt-1">Mã đã hết hạn, tạo mã mới</button>
-                )}
-                {transfer.canSimulate && transfer.status === 'pending' && (
-                  <button type="button" onClick={simulatePaid} disabled={simulating}
-                    className="mt-2 text-xs px-3 py-1.5 rounded-lg border border-dashed border-gray-400 text-gray-600 hover:bg-gray-50 disabled:opacity-50">
-                    {simulating ? 'Đang giả lập…' : 'Giả lập khách đã chuyển khoản (demo)'}
-                  </button>
-                )}
-              </div>
-              {/* the bank may be slow to notify: the cashier who saw the money in the shop's bank app ticks it */}
-              {!qrPaid && (
-                <div className="col-span-2">
-                  {receivedBox(`Đã chuyển khoản: tôi đã thấy ${formatCurrency(total)} về tài khoản cửa hàng`)}
-                </div>
-              )}
-            </div>
-          ) : (
-            <>
-              <p className="text-sm text-gray-600 bg-gray-50 rounded-xl p-3">
-                {transferError || 'Đang tạo mã QR…'}
-                {transferError && <> Khách chuyển khoản <b className="text-gray-900">{formatCurrency(total)}</b>, kiểm tra app ngân hàng thấy tiền về rồi xác nhận bằng tay.</>}
-              </p>
-              {transferError && receivedBox(`Đã thấy ${formatCurrency(total)} về tài khoản cửa hàng`)}
-              {transferError && referenceInput}
-            </>
-          )
-        )}
+        {mode === 'bank_transfer' && renderTransferSection(false)}
 
         {split && (
           <>
@@ -318,8 +396,11 @@ const PosPaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, e
                 <span className="w-24 shrink-0" />
               </div>
             )}
-            {nonCash > 0 && receivedBox('Đã nhận đủ phần chuyển khoản')}
-            {nonCash > 0 && referenceInput}
+            {nonCash > 0 && (
+              <div className="rounded-xl border border-gray-100 bg-gray-50/70 p-3">
+                {renderTransferSection(true)}
+              </div>
+            )}
           </>
         )}
 
@@ -332,7 +413,7 @@ const PosPaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, e
 
         {problem
           ? <p className="text-sm font-semibold text-amber-700">{problem}</p>
-          : <p className="text-sm font-semibold text-green-700 inline-flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4" /> Sẵn sàng thanh toán</p>}
+          : valid && <p className="text-sm font-semibold text-green-700 inline-flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4" /> Sẵn sàng thanh toán</p>}
         {error && <p className="text-sm text-red-600 bg-red-50 rounded-xl px-3 py-2">{error}</p>}
       </div>
     </Modal>

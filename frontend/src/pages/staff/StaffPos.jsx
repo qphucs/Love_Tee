@@ -148,6 +148,7 @@ const StaffPos = () => {
   const [voucherOptionsFor, setVoucherOptionsFor] = useState(null); // customer the options were loaded for
   const [voucherOpen, setVoucherOpen] = useState(false);
   const [quote, setQuote] = useState(null);
+  const [quotePending, setQuotePending] = useState(false);
   const [quoteError, setQuoteError] = useState('');
   const [paying, setPaying] = useState(false);
   const [payMethod, setPayMethod] = useState('cash'); // chosen before "Thanh toán", filled in the payment box
@@ -247,14 +248,26 @@ const StaffPos = () => {
   useEffect(() => {
     if (!cart.length) {
       setQuote(null);
+      setQuotePending(false);
       setQuoteError('');
       return undefined;
     }
     let cancelled = false;
+    setQuotePending(true);
     const timer = setTimeout(() => {
       posApi.quote({ customerId: customer?.customerId ?? null, items: cart.map(({ variantId, quantity }) => ({ variantId, quantity })), voucherCodes })
-        .then((result) => { if (!cancelled) { setQuote(result); setQuoteError(''); } })
-        .catch((err) => { if (!cancelled) setQuoteError(err.message); });
+        .then((result) => {
+          if (!cancelled) {
+            setQuote(result);
+            setQuoteError('');
+          }
+        })
+        .catch((err) => {
+          if (!cancelled) setQuoteError(err.message);
+        })
+        .finally(() => {
+          if (!cancelled) setQuotePending(false);
+        });
     }, 250);
     return () => { cancelled = true; clearTimeout(timer); };
   }, [cart, customer, voucherCodes]);
@@ -488,7 +501,7 @@ const StaffPos = () => {
       const detail = await posApi.checkout({
         customerId: customer?.customerId ?? null,
         items: cart.map(({ variantId, quantity }) => ({ variantId, quantity })),
-        voucherCodes: quote?.appliedVouchers.map((voucher) => voucher.code) || [],
+        voucherCodes: quote?.appliedVouchers?.map((voucher) => voucher.code) || [],
         payments,
       });
       setPaying(false);
@@ -897,7 +910,7 @@ const StaffPos = () => {
           </div>
 
           <div className="shrink-0">
-            <button type="button" disabled={!cart.length || !quote || Boolean(quoteError) || rejected.length > 0}
+            <button type="button" disabled={!cart.length || !quote || quotePending || Boolean(quoteError) || rejected.length > 0 || total <= 0}
               onClick={() => { setPayError(''); setPaying(true); }}
               className="btn-primary w-full py-3.5 text-base font-bold shadow-lg disabled:opacity-50 flex items-center justify-between px-5">
               <span>Thanh toán</span>

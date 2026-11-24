@@ -1,16 +1,23 @@
 {
   "entities": {
     "User": {
+      "title": "User",
+      "description": "LoveTee authenticated user profile synced from Firebase Auth (Google or local).",
       "type": "object",
       "properties": {
-        "uid": { "type": "string" },
-        "email": { "type": "string" },
-        "displayName": { "type": "string" },
-        "photoURL": { "type": "string" },
-        "createdAt": { "type": "string" }
-      }
+        "uid": { "type": "string", "description": "Firebase Authentication UID" },
+        "email": { "type": "string", "format": "email", "description": "User email address" },
+        "displayName": { "type": "string", "description": "Display name" },
+        "photoURL": { "type": "string", "description": "Profile avatar URL" },
+        "provider": { "type": "string", "enum": ["google", "local"], "description": "Authentication provider" },
+        "lastLoginAt": { "type": "string", "description": "Server timestamp of latest login" },
+        "createdAt": { "type": "string", "description": "Account creation timestamp" }
+      },
+      "required": ["uid"]
     },
     "Order": {
+      "title": "Order",
+      "description": "Customer order placed on LoveTee",
       "type": "object",
       "properties": {
         "orderId": { "type": "string" },
@@ -20,13 +27,14 @@
         "shippingAddress": { "type": "object" },
         "status": { "type": "string" },
         "createdAt": { "type": "string" }
-      }
+      },
+      "required": ["orderId", "userId", "totalAmount", "status"]
     }
   },
   "firestore": {
     "users/{userId}": {
       "schema": "User",
-      "description": "User profile document"
+      "description": "User profile document keyed by Firebase Auth UID"
     },
     "orders/{orderId}": {
       "schema": "Order",

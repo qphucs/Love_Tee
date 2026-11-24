@@ -6,14 +6,11 @@ export const authApi = {
   // the sign-in / sign-up pages show the error next to the form (no toast)
   login: (email, password) => apiV2.post('/auth/login', { email, password }, { silent: true }),
 
-  /** Google sign-in */
+  /** Google OAuth sign in / sign up */
   loginGoogle: (payload) => apiV2.post('/auth/google', payload, { silent: true }),
 
   /** 201, same shape as login: the new customer is signed in. */
   register: (payload) => apiV2.post('/auth/register', payload, { silent: true }),
-
-  /** Google OAuth sign in / sign up */
-  loginGoogle: (payload) => apiV2.post('/auth/google', payload, { silent: true }),
 
   logout: () => apiV2.post('/auth/logout', undefined, { silent: true }),
 
