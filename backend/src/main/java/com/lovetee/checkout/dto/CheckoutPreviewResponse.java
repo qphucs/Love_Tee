@@ -17,6 +17,12 @@ public class CheckoutPreviewResponse {
     /** How the fee was computed: zone ("Nội tỉnh", "Liên miền"...), weight of the lines, free from 499.000 ₫. */
     private String shippingZone;
     private Integer shippingWeightGrams;
+    /** Driving distance from the shop measured by the map service; null when it could not answer (zone estimate). */
+    private Integer shippingDistanceMeters;
+    /** Driving time of that route (seconds); null with the zone estimate. */
+    private Integer shippingDurationSeconds;
+    /** goong | osrm | estimate: which service measured the distance (estimate = province zone). */
+    private String shippingSource;
     private Boolean freeShipping;
     private BigDecimal grandTotal;
     private List<AppliedVoucherResponse> appliedVouchers;

@@ -34,6 +34,23 @@ lovetee:
   # e.g. https://lovetee.vercel.app on the server. Defaults are the local dev servers.
   cors:
     allowed-origins: ${LOVETEE_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:5174,http://127.0.0.1:5173,http://localhost:3000,http://localhost:8080}
+  # Delivery distance: measured by a map API instead of the province zone estimate. auto uses Goong when a key is set,
+  # otherwise the keyless OSRM + Nominatim pair; any failure falls back to the province zone so checkout never blocks.
+  shipping:
+    provider: ${LOVETEE_SHIPPING_PROVIDER:auto}
+    timeout-ms: ${LOVETEE_SHIPPING_TIMEOUT_MS:2500}
+    cache-ttl-seconds: ${LOVETEE_SHIPPING_CACHE_TTL_SECONDS:600}
+    shop-province-code: ${LOVETEE_SHIPPING_SHOP_PROVINCE:01}
+    # Centre of Hà Nội: the starting point of the route; set both from the environment for the real shop.
+    shop-latitude: ${LOVETEE_SHIPPING_SHOP_LAT:21.0285}
+    shop-longitude: ${LOVETEE_SHIPPING_SHOP_LNG:105.8542}
+    goong:
+      base-url: https://rsapi.goong.io
+      api-key: ${GOONG_API_KEY:}
+    osrm:
+      base-url: https://router.project-osrm.org
+      nominatim-base-url: https://nominatim.openstreetmap.org
+      user-agent: ${LOVETEE_SHIPPING_USER_AGENT:LoveTee/1.0 (shipping distance)}
   custom:
     shipping:
       flat-fee: 30000

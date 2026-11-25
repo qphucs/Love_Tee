@@ -27,6 +27,11 @@ public class InvoiceDetailResponse {
     private BigDecimal customizationFee;
     private BigDecimal discountAmount;
     private BigDecimal shippingFee;
+    /** Distance measured at order creation (metres); null when the map service fell back to the zone estimate. */
+    private Integer shippingDistanceM;
+    private Integer shippingDurationS;
+    /** goong | osrm | estimate. */
+    private String shippingSource;
     private BigDecimal grandTotal;
     private String paymentMethod;
     /** Part paid from Ví LoveTee (0 when none); paymentMethod is then the method of the rest, or "wallet". */

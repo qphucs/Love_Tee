@@ -58,13 +58,20 @@ const Checkout = () => {
   const walletPart = Math.min(walletAmount || 0, grandTotal);
   const restToPay = grandTotal - walletPart;
 
-  // how the shipping fee was computed: { zone: "Liên miền", weightGrams, free }
+  // how the shipping fee was computed: { zone, weightGrams, free, distanceMeters, durationSeconds, source }
   const [shippingInfo, setShippingInfo] = useState(null);
   const applyPreview = useCallback((preview) => {
     setSubtotal(Number(preview?.subtotalAmount) || 0);
     setDiscount(Number(preview?.discountAmount) || 0);
     setShipping(Number(preview?.shippingFee) || 0);
-    setShippingInfo({ zone: preview?.shippingZone, weightGrams: preview?.shippingWeightGrams, free: preview?.freeShipping });
+    setShippingInfo({
+      zone: preview?.shippingZone,
+      weightGrams: preview?.shippingWeightGrams,
+      free: preview?.freeShipping,
+      distanceMeters: preview?.shippingDistanceMeters ?? null,
+      durationSeconds: preview?.shippingDurationSeconds ?? null,
+      source: preview?.shippingSource ?? null,
+    });
     setGrandTotal(Number(preview?.grandTotal) || 0);
     setAppliedVouchers(preview?.appliedVouchers || []);
     codesRef.current = (preview?.appliedVouchers || []).map((voucher) => voucher.code);
@@ -488,8 +495,14 @@ const Checkout = () => {
                 </div>
                 {shippingInfo?.zone && (
                   <p className="text-xs text-gray-400 mt-0.5">
-                    {shippingInfo.free ? 'Miễn phí vận chuyển cho đơn từ 499.000 ₫'
-                      : `${shippingInfo.zone} · ${((shippingInfo.weightGrams || 0) / 1000).toLocaleString('vi-VN')} kg (cộng 5.000 ₫ mỗi 500 g sau 500 g đầu)`}
+                    {shippingInfo.free ? 'Miễn phí vận chuyển cho đơn từ 499.000 ₫' : (
+                      <>
+                        {shippingInfo.distanceMeters != null
+                          ? `Cách ${(shippingInfo.distanceMeters / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} km${shippingInfo.durationSeconds != null ? ` · ${Math.max(1, Math.round(shippingInfo.durationSeconds / 60))} phút` : ''}`
+                          : shippingInfo.zone}
+                        {' · '}{((shippingInfo.weightGrams || 0) / 1000).toLocaleString('vi-VN')} kg (cộng 5.000 ₫ mỗi 500 g sau 500 g đầu)
+                      </>
+                    )}
                   </p>
                 )}
               </div>

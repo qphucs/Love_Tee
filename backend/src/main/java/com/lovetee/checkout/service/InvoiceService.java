@@ -104,9 +104,10 @@ public class InvoiceService {
                     .build());
         }
 
-        // same fee as the checkout preview: zone of the chosen address, weight of the ordered lines
-        BigDecimal shippingFee = checkoutService.shippingQuote(customerId, request.getAddressId(), cartItems, subtotal).fee();
-        InvoiceTotals totals = calculateTotals(customerId, subtotal, BigDecimal.ZERO, shippingFee, request.getVoucherCodes(), true);
+        // same fee as the checkout preview: measured distance from the shop (or province zone), weight of the lines
+        ShippingFeePolicy.ShippingQuote shipping = checkoutService.shippingQuote(customerId, request.getAddressId(),
+                request.getReceiverFullAddress(), cartItems, subtotal);
+        InvoiceTotals totals = calculateTotals(customerId, subtotal, BigDecimal.ZERO, shipping.fee(), request.getVoucherCodes(), true);
 
         Invoice invoice = Invoice.builder()
                 .invoiceCode(invoiceCodeGenerator.nextCode())
@@ -119,6 +120,9 @@ public class InvoiceService {
                 .customizationFee(totals.customizationFee())
                 .discountAmount(totals.discountAmount())
                 .shippingFee(totals.shippingFee())
+                .shippingDistanceM(shipping.distanceMeters())
+                .shippingDurationS(shipping.durationSeconds())
+                .shippingSource(shipping.source())
                 .grandTotal(totals.grandTotal())
                 .invoiceStatus(InvoiceStatus.PENDING.getCode())
                 .paymentStatus("unpaid")
@@ -280,6 +284,9 @@ public class InvoiceService {
                 .customizationFee(inv.getCustomizationFee())
                 .discountAmount(inv.getDiscountAmount())
                 .shippingFee(inv.getShippingFee())
+                .shippingDistanceM(inv.getShippingDistanceM())
+                .shippingDurationS(inv.getShippingDurationS())
+                .shippingSource(inv.getShippingSource())
                 .grandTotal(inv.getGrandTotal())
                 .paymentMethod(method)
                 .walletAmount(walletAmount)

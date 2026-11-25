@@ -126,6 +126,10 @@
 --   waiting). Online orders go pending -> confirmed -> shipping -> completed; 'processing' stays allowed for older rows.
 --   Upgrade with database/migrations/024_admin_confirms_online_orders.sql.
 --
+-- v25 (shipping distance by map API): invoices.shipping_distance_m / shipping_duration_s / shipping_source keep the
+--   route (or "estimate" when the map service could not answer) used for the shipping fee of an online order.
+--   Upgrade with database/migrations/025_shipping_distance.sql.
+--
 -- Note:
 --   This script creates a review database to avoid overwriting old work.
 --   After final approval, you can rename CouplesClothingDB_Reviewed
@@ -812,6 +816,9 @@ CREATE TABLE invoices (
     customization_fee DECIMAL(15,2) NOT NULL DEFAULT 0,
     discount_amount DECIMAL(15,2) NOT NULL DEFAULT 0,
     shipping_fee DECIMAL(15,2) NOT NULL DEFAULT 0,
+    shipping_distance_m INT NULL,                  -- v25: driving distance from the shop (metres), from the map API
+    shipping_duration_s INT NULL,                  -- v25: driving time of that route (seconds)
+    shipping_source VARCHAR(20) NULL,              -- v25: goong | osrm | estimate
     grand_total DECIMAL(15,2) NOT NULL,
 
     invoice_status VARCHAR(30) NOT NULL DEFAULT 'pending',

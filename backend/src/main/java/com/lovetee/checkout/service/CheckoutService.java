@@ -11,8 +11,11 @@ import com.lovetee.checkout.dto.CheckoutPreviewRequest;
 import com.lovetee.checkout.dto.CheckoutPreviewResponse;
 import com.lovetee.checkout.dto.ReceiverInfoResponse;
 import com.lovetee.checkout.dto.RejectedVoucherResponse;
+import com.lovetee.customer.entity.CustomerAddress;
 import com.lovetee.customer.entity.CustomerProfile;
 import com.lovetee.customer.repository.CustomerProfileRepository;
+import com.lovetee.shipping.DeliveryDistanceService;
+import com.lovetee.shipping.DeliveryRoute;
 import com.lovetee.voucher.dto.response.AvailableVoucherResponse;
 import com.lovetee.voucher.service.VoucherApplication;
 import com.lovetee.voucher.service.VoucherService;
@@ -33,15 +36,33 @@ public class CheckoutService {
     private final CustomerProfileRepository customerProfileRepository;
     private final ShippingFeePolicy shippingFeePolicy;
     private final MyAddressService myAddressService;
+    private final DeliveryDistanceService deliveryDistanceService;
 
     /**
      * Shipping fee of cart lines delivered to an address of the customer's book (addressId null = not chosen yet:
-     * estimate): zone of its province, total weight of the lines.
+     * estimate): the driving distance from the shop measured by the map service, or the province zone when the map
+     * service has no answer, plus the total weight of the lines.
      */
     public ShippingQuote shippingQuote(Long customerId, Long addressId, List<CartItem> items, BigDecimal subtotal) {
-        String provinceCode = addressId == null ? null
-                : myAddressService.usableAddress(customerId, addressId.intValue()).getProvinceCode();
-        return shippingFeePolicy.quote(subtotal, provinceCode, weightOf(items));
+        return shippingQuote(customerId, addressId, null, items, subtotal);
+    }
+
+    /**
+     * Same fee, also accepting the address typed on the order (no saved address): its free text is geocoded by the map
+     * service. With an addressId the structured address of the book wins (its province also feeds the zone fallback).
+     */
+    public ShippingQuote shippingQuote(Long customerId, Long addressId, String freeTextAddress, List<CartItem> items,
+                                       BigDecimal subtotal) {
+        String provinceCode = null;
+        DeliveryRoute route;
+        if (addressId != null) {
+            CustomerAddress address = myAddressService.usableAddress(customerId, addressId.intValue());
+            provinceCode = address.getProvinceCode();
+            route = deliveryDistanceService.routeTo(address).orElse(null);
+        } else {
+            route = deliveryDistanceService.routeTo(freeTextAddress).orElse(null);
+        }
+        return shippingFeePolicy.quote(subtotal, provinceCode, weightOf(items), route);
     }
 
     /** Grams of the lines: variant weight x quantity. */
@@ -62,8 +83,9 @@ public class CheckoutService {
         BigDecimal subtotal = cart.getSubtotalAmount() != null ? cart.getSubtotalAmount() : BigDecimal.ZERO;
         BigDecimal customizationFee = BigDecimal.ZERO;
 
-        // Shipping fee: shared rule with invoice creation (zone of the chosen address + weight of the ticked lines,
-        // free from 499.000 ₫); a fee sent by the client is ignored so the preview always matches the invoice
+        // Shipping fee: shared rule with invoice creation (measured distance from the shop, province zone when the map
+        // service cannot answer, weight of the ticked lines, free from 499.000 ₫); a fee sent by the client is ignored
+        // so the preview always matches the invoice
         ShippingQuote shipping = shippingQuote(customerId, request != null ? request.getAddressId() : null,
                 cartService.selectItems(customerId, request != null ? request.getCartItemIds() : null), subtotal);
         BigDecimal shippingFee = shipping.fee();
@@ -93,6 +115,9 @@ public class CheckoutService {
                 .shippingFee(shippingFee)
                 .shippingZone(shipping.zone().getLabel())
                 .shippingWeightGrams(shipping.weightGrams())
+                .shippingDistanceMeters(shipping.distanceMeters())
+                .shippingDurationSeconds(shipping.durationSeconds())
+                .shippingSource(shipping.source())
                 .freeShipping(shipping.free())
                 .grandTotal(grandTotal)
                 .appliedVouchers(appliedVouchers)

@@ -73,6 +73,18 @@ public class Invoice {
     @Builder.Default
     private BigDecimal shippingFee = BigDecimal.ZERO;
 
+    /** Driving distance from the shop to the receiver (metres), measured when the order was created. */
+    @Column(name = "shipping_distance_m")
+    private Integer shippingDistanceM;
+
+    /** Driving time of that route (seconds). */
+    @Column(name = "shipping_duration_s")
+    private Integer shippingDurationS;
+
+    /** goong | osrm | estimate: which service measured the distance (estimate = province zone fallback). */
+    @Column(name = "shipping_source", length = 20)
+    private String shippingSource;
+
     @Column(name = "grand_total", nullable = false, precision = 15, scale = 2)
     private BigDecimal grandTotal;
 

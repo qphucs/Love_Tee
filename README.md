@@ -101,6 +101,17 @@ cd frontend
 npm install
 npm run dev
 
+## Tính phí giao hàng theo khoảng cách
+
+Backend tự tính phí vận chuyển khi preview checkout và khi tạo hoá đơn (client gửi `shippingFee` lên bị bỏ qua):
+địa chỉ giao hàng được geocode, quãng đường lái xe từ cửa hàng tới đó được gọi API bản đồ (Google-free).
+
+- `LOVETEE_SHIPPING_PROVIDER=auto` (mặc định): dùng **Goong Maps** khi có `GOONG_API_KEY`, nếu không dùng **OSRM + Nominatim** (không cần key). Có thể ép `goong`, `osrm` hoặc `offline`.
+- Toạ độ cửa hàng: `LOVETEE_SHIPPING_SHOP_LAT` / `LOVETEE_SHIPPING_SHOP_LNG` (mặc định trung tâm Hà Nội); nếu bỏ trống, backend geocode địa chỉ trong `store_settings.address`.
+- Bảng phí theo quãng đường: ≤5 km 20.000 ₫, ≤20 km 30.000 ₫, ≤50 km 40.000 ₫, ≤150 km 50.000 ₫, trên 150 km cộng 5.000 ₫ mỗi 50 km bắt đầu, tối đa 200.000 ₫. Cộng 5.000 ₫ mỗi 500 g bắt đầu sau 500 g đầu; miễn phí từ 499.000 ₫ tiền hàng.
+- API lỗi/timeout/không tìm thấy địa chỉ: fallback về phí ước lượng theo tỉnh như cũ (cùng miền / khác miền). Không bao giờ chặn đặt hàng. Kết quả geocode/route được cache ngắn hạn (`LOVETEE_SHIPPING_CACHE_TTL_SECONDS`, mặc định 600 giây).
+- `previewCheckout` trả `shippingDistanceMeters`, `shippingDurationSeconds`, `shippingSource` (`goong` / `osrm` / `estimate`); ba giá trị này cũng được lưu trên hoá đơn (`shipping_distance_m`, `shipping_duration_s`, `shipping_source`, migration 025) để giải thích lại phí sau này.
+
 ## Run backend
 
 cd backend

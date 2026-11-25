@@ -419,6 +419,13 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
                     </div>
                   )}
                   {!isPos && <div className="flex justify-between"><dt className="text-gray-500">Phí ship</dt><dd>{Number(invoice.shippingFee) === 0 ? 'Miễn phí' : <MoneyText value={invoice.shippingFee} />}</dd></div>}
+                  {invoice.shippingDistanceM != null && (
+                    <div className="flex justify-between"><dt className="text-gray-500">Khoảng cách giao</dt>
+                      <dd>{(invoice.shippingDistanceM / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} km
+                        {invoice.shippingDurationS != null && ` · ${Math.max(1, Math.round(invoice.shippingDurationS / 60))} phút`}
+                      </dd>
+                    </div>
+                  )}
                   <div className="flex justify-between pt-2 border-t border-gray-100 text-base"><dt className="font-semibold">Tổng</dt><dd><MoneyText value={invoice.grandTotal} className="font-bold text-primary-600" /></dd></div>
                 </dl>
                 {detail.payments?.length ? (
