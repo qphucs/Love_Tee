@@ -55,6 +55,15 @@ public class DashboardQuery {
                         rs.getBigDecimal("discounts"), rs.getBigDecimal("refunds"), rs.getLong("refunded_invoices")));
     }
 
+    /** Counter returns made in [from, to) (by pos_returns.created_at, the day the goods came back). */
+    public CounterReturns counterReturns(LocalDateTime from, LocalDateTime to) {
+        return jdbc.queryForObject("""
+                SELECT COALESCE(SUM(r.returned_value), 0) AS value, COUNT(*) AS returns
+                FROM pos_returns r
+                WHERE r.created_at >= :from AND r.created_at < :to
+                """, period(from, to, "all"), (rs, n) -> new CounterReturns(rs.getBigDecimal("value"), rs.getLong("returns")));
+    }
+
     /** Cash includes POS cash and online COD; pending and refunded payment transactions are excluded. */
     public PaymentBreakdown paymentBreakdown(LocalDateTime from, LocalDateTime to, String channel) {
         return jdbc.queryForObject("""

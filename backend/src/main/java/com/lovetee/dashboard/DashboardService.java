@@ -99,15 +99,19 @@ public class DashboardService {
         String selectedChannel = channel(channel);
         LocalDateTime start = p.start(), end = p.end(), previousStart = p.previousStart();
 
-        Kpis kpis = new Kpis(query.revenue(start, end, selectedChannel), query.revenue(previousStart, start, selectedChannel),
+        // goods given back at the counter come off the revenue of the day they came back (not on the online channel)
+        CounterReturns returns = returnsOf(start, end, selectedChannel);
+        Kpis kpis = new Kpis(revenueOf(start, end, selectedChannel).subtract(returns.value()),
+                revenueOf(previousStart, start, selectedChannel).subtract(returnsOf(previousStart, start, selectedChannel).value()),
                 query.orders(start, end, selectedChannel), query.orders(previousStart, start, selectedChannel), query.pendingOnlineOrders(),
                 query.openCustomInquiries(), query.newCouples(start, end), query.newCouples(previousStart, start));
 
-        NetRevenue net = query.netRevenue(start, end, selectedChannel);
+        NetRevenue sold = query.netRevenue(start, end, selectedChannel);
+        NetRevenue net = (sold == null ? NetRevenue.EMPTY : sold).withReturns(returns);
         PaymentBreakdown payments = query.paymentBreakdown(start, end, selectedChannel);
         CoupleRevenue couples = query.coupleRevenue(start, end, selectedChannel);
         return new Overview(p.key(), selectedChannel, p.from(), p.to(), kpis,
-                net == null ? NetRevenue.EMPTY : net, payments == null ? PaymentBreakdown.EMPTY : payments,
+                net, payments == null ? PaymentBreakdown.EMPTY : payments,
                 couples == null ? CoupleRevenue.EMPTY : couples,
                 revenueSeries(p.from(), p.to(), p.monthly(), query.revenueByPeriod(start, end, p.monthly(), selectedChannel)),
                 byStatus(query.onlineOrdersByStatus()), query.topProducts(start, end, LIST_SIZE, selectedChannel),
@@ -135,6 +139,18 @@ public class DashboardService {
                 query.topProducts(p.start(), p.end(), EXPORT_PRODUCTS, selectedChannel));
         String fileName = "bao-cao-doanh-thu-" + selectedChannel + "-" + p.from() + "-den-" + p.to() + ".xlsx";
         return new ExcelReport(fileName, content);
+    }
+
+    private BigDecimal revenueOf(LocalDateTime from, LocalDateTime to, String channel) {
+        BigDecimal revenue = query.revenue(from, to, channel);
+        return revenue == null ? BigDecimal.ZERO : revenue;
+    }
+
+    /** Counter returns of the period; none on the online channel (goods given back at the counter are counter sales). */
+    private CounterReturns returnsOf(LocalDateTime from, LocalDateTime to, String channel) {
+        if ("online".equals(channel)) return CounterReturns.NONE;
+        CounterReturns returns = query.counterReturns(from, to);
+        return returns == null ? CounterReturns.NONE : returns;
     }
 
     private static String channel(String value) {

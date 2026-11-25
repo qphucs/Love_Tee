@@ -19,6 +19,7 @@ const ReturnModal = ({ onClose, onDone }) => {
   const [invoice, setInvoice] = useState(null);
   const [quantities, setQuantities] = useState({});
   const [replacements, setReplacements] = useState({}); // invoiceDetailId -> variant chosen instead
+  const [defective, setDefective] = useState({}); // invoiceDetailId -> true: torn / dirty, not put back on sale
   const [variantsOf, setVariantsOf] = useState({}); // invoiceDetailId -> variants of the same product
   const [mode, setMode] = useState('refund');
   const [refundMethod, setRefundMethod] = useState('cash');
@@ -36,6 +37,7 @@ const ReturnModal = ({ onClose, onDone }) => {
       setInvoice(found);
       setQuantities({});
       setReplacements({});
+      setDefective({});
       // variants of each product sold, to exchange for another size / colour
       const lists = {};
       await Promise.all(found.lines.filter((line) => line.variantId).map(async (line) => {
@@ -71,7 +73,8 @@ const ReturnModal = ({ onClose, onDone }) => {
     try {
       const payload = {
         invoiceId: invoice.invoiceId,
-        lines: chosen.map((line) => ({ invoiceDetailId: line.invoiceDetailId, quantity: quantities[line.invoiceDetailId] })),
+        lines: chosen.map((line) => ({ invoiceDetailId: line.invoiceDetailId, quantity: quantities[line.invoiceDetailId],
+          defective: Boolean(defective[line.invoiceDetailId]) })),
         reason: reason.trim(),
         refundMethod,
       };
@@ -142,6 +145,16 @@ const ReturnModal = ({ onClose, onDone }) => {
                             onCommit={(quantity) => setQuantities((current) => ({ ...current, [line.invoiceDetailId]: quantity }))} />
                         ) : <span className="text-xs text-gray-400">Đã trả hết</span>}
                       </div>
+                      {(quantities[line.invoiceDetailId] || 0) > 0 && (
+                        <label className={`flex items-start gap-2 text-xs rounded-lg px-2 py-1.5 cursor-pointer ${defective[line.invoiceDetailId] ? 'bg-red-50 text-red-700' : 'text-gray-600'}`}>
+                          <input type="checkbox" checked={Boolean(defective[line.invoiceDetailId])} className="mt-0.5"
+                            onChange={(event) => setDefective((current) => ({ ...current, [line.invoiceDetailId]: event.target.checked }))} />
+                          <span>
+                            <strong>Hàng lỗi</strong> (rách, bẩn, hỏng): không cộng lại tồn để bán, ghi "Xuất huỷ" trong sổ kho.
+                            Khách vẫn được hoàn / đổi như thường.
+                          </span>
+                        </label>
+                      )}
                       {mode === 'exchange' && (quantities[line.invoiceDetailId] || 0) > 0 && (
                         <select value={replacements[line.invoiceDetailId]?.variantId || ''} aria-label={`Đổi ${line.sku} sang`}
                           onChange={(event) => setReplacements((current) => ({ ...current,

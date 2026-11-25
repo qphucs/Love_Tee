@@ -34,8 +34,15 @@ public class AdminInvoiceDetailResponse {
     /** Returns / exchanges made at the counter on this invoice (pos_returns), oldest first. */
     private List<ReturnSummary> returns;
 
+    /** staffName: who made it; exchangeInvoiceCode: the invoice of the new goods (exchange); lines: what came back. */
     public record ReturnSummary(String returnCode, java.time.LocalDateTime createdAt, BigDecimal returnedValue,
-                                BigDecimal refundAmount, String refundMethod, Integer exchangeInvoiceId, String reason) {
+                                BigDecimal refundAmount, String refundMethod, Integer exchangeInvoiceId, String reason,
+                                String staffName, String exchangeInvoiceCode, List<ReturnLine> lines) {
+    }
+
+    /** invoiceDetailId: the invoice line the units came from ("đã trả x/y" on that line). */
+    public record ReturnLine(Long invoiceDetailId, String sku, String productName, String option, int quantity,
+                             BigDecimal returnedValue) {
     }
 
     public record Customer(Long customerId, String customerCode, String fullName, String phone, String email) {

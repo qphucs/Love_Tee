@@ -30,6 +30,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -75,7 +76,18 @@ public class ShopInvoiceService {
         Map<Long, String> customerCodes = customerProfileRepository.findAllById(result.getContent().stream()
                         .map(Invoice::getCustomerId).filter(Objects::nonNull).collect(Collectors.toSet()))
                 .stream().collect(Collectors.toMap(CustomerProfile::getCustomerId, CustomerProfile::getCustomerCode));
-        return PageResponse.from(result, invoice -> toSummary(invoice, customerCodes));
+        // one query for the counter returns of the page (no query at all when the page is empty)
+        Set<Integer> ids = result.getContent().stream().map(invoice -> invoice.getInvoiceId().intValue()).collect(Collectors.toSet());
+        Map<Long, BigDecimal> returned = new HashMap<>();
+        if (!ids.isEmpty()) {
+            returnRepository.returnedValuesOf(ids)
+                    .forEach(row -> returned.put(((Number) row[0]).longValue(), (BigDecimal) row[1]));
+        }
+        return PageResponse.from(result, invoice -> {
+            AdminInvoiceSummaryResponse summary = toSummary(invoice, customerCodes);
+            summary.setReturnedAmount(returned.get(invoice.getInvoiceId()));
+            return summary;
+        });
     }
 
     private static Sort sortOf(String sort) {
@@ -178,12 +190,33 @@ public class ShopInvoiceService {
                         .map(carrier -> new AdminInvoiceDetailResponse.ShippingCarrierOption(carrier.getCode(), carrier.getLabel()))
                         .toList())
                 .loveNote(coupleLoveNote.forCustomer(invoice.getCustomerId()).orElse(null))
-                .returns(returnRepository.findByInvoiceIdOrderByReturnIdAsc(invoice.getInvoiceId().intValue()).stream()
-                        .map(item -> new AdminInvoiceDetailResponse.ReturnSummary(item.getReturnCode(), item.getCreatedAt(),
-                                item.getReturnedValue(), item.getRefundAmount(), item.getRefundMethod(),
-                                item.getExchangeInvoiceId(), item.getReason()))
-                        .toList())
+                .returns(returnsOf(invoice))
                 .build();
+    }
+
+    /** The counter returns of the invoice, oldest first, each with its lines, who made it and the exchange invoice. */
+    private List<AdminInvoiceDetailResponse.ReturnSummary> returnsOf(Invoice invoice) {
+        List<com.lovetee.pos.entity.PosReturn> returns = returnRepository.findByInvoiceIdOrderByReturnIdAsc(invoice.getInvoiceId().intValue());
+        if (returns.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, com.lovetee.checkout.entity.InvoiceDetail> details = new java.util.HashMap<>();
+        invoice.getDetails().forEach(detail -> details.put(detail.getInvoiceDetailId(), detail));
+        Map<Integer, String> staffNames = new java.util.HashMap<>();
+        staffProfileRepository.findAllById(returns.stream().map(com.lovetee.pos.entity.PosReturn::getStaffId).distinct().toList())
+                .forEach(staff -> staffNames.put(staff.getStaffId(), staff.getFullName()));
+        return returns.stream().map(item -> new AdminInvoiceDetailResponse.ReturnSummary(item.getReturnCode(),
+                item.getCreatedAt(), item.getReturnedValue(), item.getRefundAmount(), item.getRefundMethod(),
+                item.getExchangeInvoiceId(), item.getReason(),
+                staffNames.getOrDefault(item.getStaffId(), "Nhân viên #" + item.getStaffId()),
+                item.getExchangeInvoiceId() == null ? null : invoiceRepository.findById(item.getExchangeInvoiceId().longValue())
+                        .map(Invoice::getInvoiceCode).orElse(null),
+                item.getLines().stream().map(line -> {
+                    com.lovetee.checkout.entity.InvoiceDetail detail = details.get(line.getInvoiceDetailId());
+                    return new AdminInvoiceDetailResponse.ReturnLine(line.getInvoiceDetailId(),
+                            detail == null ? null : detail.getSkuSnapshot(), detail == null ? null : detail.getProductNameSnapshot(),
+                            detail == null ? null : detail.getOptionSnapshot(), line.getQuantity(), line.getReturnedValue());
+                }).toList())).toList();
     }
 
     private static AdminInvoiceSummaryResponse toSummary(Invoice invoice, Map<Long, String> customerCodes) {

@@ -229,7 +229,15 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
                           primary={<MoneyText value={row.grandTotal} className="font-semibold" />}
                           secondary={<span className={COLLECTED_TONE[row.paymentStatus] || ''}>{COLLECTED[row.paymentStatus] || PAYMENT_STATUS[row.paymentStatus] || '—'}</span>} />
                       </td>
-                      <td className="px-4 py-3"><StatusBadge status={row.invoiceStatus} label={row.invoiceStatusLabel} /></td>
+                      <td className="px-4 py-3">
+                        <StatusBadge status={row.invoiceStatus} label={row.invoiceStatusLabel} />
+                        {Number(row.returnedAmount) > 0 && (
+                          <span title={`Khách đã trả ${formatCurrency(row.returnedAmount)}`}
+                            className="block mt-1 w-fit text-[11px] font-semibold rounded-full bg-amber-50 text-amber-700 px-2 py-0.5 whitespace-nowrap">
+                            {Number(row.returnedAmount) >= Number(row.grandTotal) ? 'Đã trả hết' : 'Đã trả 1 phần'}
+                          </span>
+                        )}
+                      </td>
                       <td className="px-4 py-3"><CellStack primary={formatDate(row.createdAt)} secondary={time} /></td>
                       <td className="px-2 py-3 text-right">
                         <button type="button" aria-label={`Mở chi tiết ${row.invoiceCode}`}

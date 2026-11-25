@@ -49,11 +49,13 @@ public final class DashboardDtos {
     }
 
     /**
-     * Net revenue of the period, the accounting way: gross (goods + shipping charged) − discounts − refunds = net.
-     * Over the invoices completed in the period that were paid, or refunded since. net equals the revenue KPI.
+     * Net revenue of the period, the accounting way: gross (goods + shipping charged) − discounts − refunds − counter
+     * returns = net. Over the invoices completed in the period that were paid, or refunded since; returns: the goods
+     * given back at the counter (đổi / trả) in the period, on the day they came back. net equals the revenue KPI.
      */
     public record NetRevenue(BigDecimal goods, BigDecimal shipping, BigDecimal gross, BigDecimal discounts,
-                             BigDecimal refunds, BigDecimal net, long refundedInvoices) {
+                             BigDecimal refunds, BigDecimal net, long refundedInvoices, BigDecimal returns,
+                             long returnCount) {
 
         public static final NetRevenue EMPTY = of(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0);
 
@@ -61,8 +63,20 @@ public final class DashboardDtos {
                                     long refundedInvoices) {
             BigDecimal gross = goods.add(shipping);
             return new NetRevenue(goods, shipping, gross, discounts, refunds, gross.subtract(discounts).subtract(refunds),
-                    refundedInvoices);
+                    refundedInvoices, BigDecimal.ZERO, 0);
         }
+
+        /** The same figures with the counter returns of the period taken off the net. */
+        public NetRevenue withReturns(CounterReturns counter) {
+            return new NetRevenue(goods, shipping, gross, discounts, refunds, net.add(returns).subtract(counter.value()),
+                    refundedInvoices, counter.value(), counter.count());
+        }
+    }
+
+    /** Goods given back at the counter (pos_returns) in a period, by the day they came back: value and number of returns. */
+    public record CounterReturns(BigDecimal value, long count) {
+
+        public static final CounterReturns NONE = new CounterReturns(BigDecimal.ZERO, 0);
     }
 
     /** Successfully collected cash/COD and bank-transfer payments for the selected period and channel. */

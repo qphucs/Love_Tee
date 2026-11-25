@@ -30,4 +30,6 @@ public class AdminInvoiceSummaryResponse {
     private String paymentStatus;
     private String shippingStatus;
     private LocalDateTime createdAt;
+    /** Value of the goods given back at the counter (đổi / trả), null when none: "Đã trả 1 phần / hết" in the list. */
+    private BigDecimal returnedAmount;
 }
