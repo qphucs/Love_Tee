@@ -1,5 +1,6 @@
 package com.lovetee.checkout.service;
 
+import com.lovetee.cart.dto.AddPairToCartRequest;
 import com.lovetee.cart.dto.AddToCartRequest;
 import com.lovetee.cart.service.CartService;
 import com.lovetee.checkout.dto.MyOrderDtos.*;
@@ -114,7 +115,8 @@ public class MyOrderService {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ReorderResult reorder(Long customerId, Long invoiceId) {
         List<Map<String, Object>> rows = jdbc.queryForList("""
-                SELECT d.variant_id, d.custom_request_id, d.product_name_snapshot, d.option_snapshot, d.quantity
+                SELECT d.variant_id, d.custom_request_id, d.product_name_snapshot, d.option_snapshot, d.quantity,
+                       d.pair_group_id
                 FROM invoice_details d JOIN invoices i ON i.invoice_id = d.invoice_id
                 WHERE d.invoice_id = :invoiceId AND i.customer_id = :customerId
                 ORDER BY d.invoice_detail_id
@@ -125,10 +127,34 @@ public class MyOrderService {
         int addedLines = 0;
         int addedQuantity = 0;
         List<SkippedLine> skipped = new ArrayList<>();
+        Set<String> pairsDone = new HashSet<>();
         for (Map<String, Object> row : rows) {
             String name = (String) row.get("product_name_snapshot")
                     + (row.get("option_snapshot") == null ? "" : " (" + row.get("option_snapshot") + ")");
             int quantity = ((Number) row.get("quantity")).intValue();
+            String pairGroup = (String) row.get("pair_group_id");
+            if (pairGroup != null) {
+                // the two lines of a pair go back to the cart as one pair (at the pair price of today)
+                if (!pairsDone.add(pairGroup)) {
+                    continue;
+                }
+                List<Map<String, Object>> pair = rows.stream().filter(other -> pairGroup.equals(other.get("pair_group_id"))).toList();
+                if (pair.size() != 2 || pair.stream().anyMatch(other -> other.get("variant_id") == null)) {
+                    skipped.add(new SkippedLine(name, "Cặp áo không còn đủ trong hệ thống"));
+                    continue;
+                }
+                try {
+                    cartService.addPair(customerId, AddPairToCartRequest.builder()
+                            .firstVariantId(((Number) pair.get(0).get("variant_id")).longValue())
+                            .secondVariantId(((Number) pair.get(1).get("variant_id")).longValue())
+                            .quantity(quantity).build());
+                    addedLines += 2;
+                    addedQuantity += quantity * 2;
+                } catch (RuntimeException e) {
+                    skipped.add(new SkippedLine(name, reasonOf(e)));
+                }
+                continue;
+            }
             if (row.get("custom_request_id") != null) {
                 skipped.add(new SkippedLine(name, "Áo custom: không đặt lại được, hãy liên hệ shop"));
                 continue;

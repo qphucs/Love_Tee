@@ -14,6 +14,7 @@ import com.lovetee.shop.StoreSettingsService;
 import com.lovetee.v2.common.SortParam;
 import com.lovetee.v2.common.V2Page;
 import com.lovetee.v2.common.V2Paging;
+import com.lovetee.v2.common.V2Params;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -75,6 +76,7 @@ public class CatalogV2Controller {
                                                    @RequestParam(required = false) String color,
                                                    @RequestParam(required = false) String gender,
                                                    @RequestParam(required = false) Boolean allowCustomization,
+                                                   @RequestParam(required = false) String collection,
                                                    @RequestParam(required = false) String sort,
                                                    @RequestParam(defaultValue = "0") int page,
                                                    @RequestParam(defaultValue = "12") int size) {
@@ -89,6 +91,7 @@ public class CatalogV2Controller {
         criteria.setColor(color);
         criteria.setGender(gender);
         criteria.setAllowCustomization(allowCustomization);
+        criteria.setCollection(V2Params.oneOf("collection", collection, List.of("single", "pair")));
         criteria.setSort(PRODUCT_SORTS.get(order.value()));
         return V2Page.of(productService.searchProducts(criteria, paging.page(), paging.size()));
     }

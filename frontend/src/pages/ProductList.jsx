@@ -31,6 +31,7 @@ const FILTER_KEYS = [
   'minPrice',
   'maxPrice',
   'allowCustomization',
+  'collection',
   'sort',
   'page',
   'perPage',
@@ -53,6 +54,8 @@ const ProductList = () => {
   const [priceError, setPriceError] = useState('');
 
   const filters = Object.fromEntries(FILTER_KEYS.map((key) => [key, searchParams.get(key) || '']));
+  // collection: "Áo đơn" (every product, price of one shirt) or "Áo cặp" (products sold as a pair, price per pair)
+  const isPair = filters.collection === 'pair';
   const page = Number(filters.page) || 0;
   const perPage = PAGE_SIZES.includes(Number(filters.perPage)) ? Number(filters.perPage) : PAGE_SIZES[0];
   const queryKey = searchParams.toString();
@@ -80,6 +83,7 @@ const ProductList = () => {
         minPrice: params.minPrice,
         maxPrice: params.maxPrice,
         allowCustomization: params.allowCustomization,
+        collection: params.collection === 'pair' ? 'pair' : undefined,
         // an old link (?sort=price_asc) falls back to the default instead of failing
         sort: PRODUCT_SORTS.includes(params.sort) ? params.sort : DEFAULT_SORT,
         page: Number(params.page) || 0,
@@ -115,7 +119,8 @@ const ProductList = () => {
   const clearFilters = () => {
     setPriceInput({ minPrice: null, maxPrice: null });
     setPriceError('');
-    setSearchParams(new URLSearchParams());
+    // the collection (Áo đơn / Áo cặp) is not a filter: clearing keeps it
+    setSearchParams(isPair ? new URLSearchParams({ collection: 'pair' }) : new URLSearchParams());
   };
 
   const activeCategory = categories.find((category) => String(category.categoryId) === filters.categoryId);
@@ -175,10 +180,28 @@ const ProductList = () => {
       )}
 
       <main className="flex min-w-0 flex-col gap-4">
+        <div className="flex gap-2" role="tablist" aria-label="Bộ sưu tập">
+          {[{ key: 'single', label: 'Áo đơn', hint: 'Giá từng áo' }, { key: 'pair', label: 'Áo cặp', hint: 'Mua 2 áo giá cặp' }].map((tab) => {
+            const active = (tab.key === 'pair') === isPair;
+            return (
+              <button key={tab.key} type="button" role="tab" aria-selected={active}
+                onClick={() => updateFilters({ collection: tab.key === 'pair' ? 'pair' : '' })}
+                className={`ds-chip h-11 flex-col items-start gap-0 px-5 leading-tight ${active ? 'ds-chip-on' : ''}`}>
+                <span className="text-sm font-bold">{tab.label}</span>
+                <span className="text-[11px] opacity-80">{tab.hint}</span>
+              </button>
+            );
+          })}
+        </div>
         <div className="ds-card flex flex-col gap-3 px-[22px] py-[18px] sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-extrabold tracking-[-0.02em]">Bộ sưu tập áo đôi tình yêu</h1>
-            {result && <p className="ds-sub mt-1">Hiển thị {result.totalItems} sản phẩm phù hợp</p>}
+            <h1 className="text-2xl font-extrabold tracking-[-0.02em]">{isPair ? 'Bộ sưu tập áo cặp' : 'Bộ sưu tập áo đơn'}</h1>
+            {result && (
+              <p className="ds-sub mt-1">
+                Hiển thị {result.totalItems} sản phẩm phù hợp
+                {isPair ? ' · giá tính theo cặp 2 áo, mỗi áo tự chọn size và màu' : ' · giá tính theo từng áo'}
+              </p>
+            )}
           </div>
           <div className="flex items-center gap-2">
             <button type="button" onClick={() => setMobileFilterOpen(true)} className="ds-chip h-10 gap-1.5 px-4 lg:hidden">
@@ -223,7 +246,7 @@ const ProductList = () => {
           />
         ) : (
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-            {items.map((product) => <ProductCard key={product.productId} product={product} />)}
+            {items.map((product) => <ProductCard key={product.productId} product={product} collection={isPair ? 'pair' : 'single'} />)}
           </div>
         )}
 

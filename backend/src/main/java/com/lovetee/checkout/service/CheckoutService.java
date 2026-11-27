@@ -160,6 +160,7 @@ public class CheckoutService {
                         .code(applied.code())
                         .discountType(applied.discountType())
                         .discountAmount(applied.discountAmount())
+                        .label(applied.label())
                         .build())
                 .toList();
     }

@@ -45,7 +45,7 @@ const VoucherCard = ({ voucher, tab }) => {
       </div>
       <div className="flex-1 min-w-0 p-4">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono font-bold text-gray-900">{voucher.code}</span>
+          <span className="font-mono font-bold text-gray-900">{voucher.label || voucher.code}</span>
           {voucher.source === 'milestone' && voucher.milestoneName && (
             <span className="text-[11px] px-2 py-0.5 rounded-full bg-pink-50 text-pink-700">Quà cột mốc {voucher.milestoneName}</span>
           )}

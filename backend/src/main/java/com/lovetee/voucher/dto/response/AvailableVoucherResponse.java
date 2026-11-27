@@ -27,5 +27,17 @@ public record AvailableVoucherResponse(
         BigDecimal discountAmount,
         boolean recommended,
         BigDecimal minInvoiceValue,
-        BigDecimal discountIfReached) {
+        BigDecimal discountIfReached,
+        /** "LOVE10 - Giảm 10%", "SALE50 - Giảm 50.000 ₫" (code and value, shown to the customer). */
+        String label) {
+
+    public AvailableVoucherResponse(Integer voucherId, Integer customerVoucherId, String code, String title,
+                                    String discountType, String summary, String conditions, Boolean isCoupleOnly,
+                                    String source, String milestoneName, LocalDateTime expiresAt, boolean eligible,
+                                    String reason, BigDecimal discountAmount, boolean recommended,
+                                    BigDecimal minInvoiceValue, BigDecimal discountIfReached) {
+        this(voucherId, customerVoucherId, code, title, discountType, summary, conditions, isCoupleOnly, source,
+                milestoneName, expiresAt, eligible, reason, discountAmount, recommended, minInvoiceValue,
+                discountIfReached, code);
+    }
 }

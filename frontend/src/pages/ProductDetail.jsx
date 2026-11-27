@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
+import { useParams, Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { ImageOff, PackageX } from 'lucide-react';
+import PairShirtPicker from '../components/shared/PairShirtPicker';
+import { discountBadge, discountText, pairPriceOf, windowText } from '../utils/priceDisplay';
 import { getProductById } from '../services/productApi';
 import { assetUrl } from '../services/apiClient';
 import cartApi from '../services/cartApi';
@@ -38,6 +40,10 @@ const ProductDetail = () => {
   const toast = useToast();
   const [adding, setAdding] = useState(false);
   const pendingHandled = useRef(false);
+  // "Mua đơn" (one shirt at the single price) or "Mua cặp" (two shirts at the pair price); ?mode=pair opens the pair
+  const [searchParams] = useSearchParams();
+  const [buyMode, setBuyMode] = useState(searchParams.get('mode') === 'pair' ? 'pair' : 'single');
+  const [pairShirts, setPairShirts] = useState([{ color: '', variantId: null }, { color: '', variantId: null }]);
 
   const loadProduct = useCallback(async () => {
     setLoading(true);
@@ -49,6 +55,9 @@ const ProductDetail = () => {
       const firstAvailable = data.variants?.find((variant) => variant.stockQuantity > 0) || data.variants?.[0];
       setSelectedColor(firstAvailable?.color || '');
       setSelectedVariantId(firstAvailable?.variantId ?? null);
+      const firstShirt = { color: firstAvailable?.color || '', variantId: firstAvailable?.variantId ?? null };
+      setPairShirts([firstShirt, firstShirt]);
+      if (!data.pricing?.allowPair) setBuyMode('single');
       setQuantity(1);
     } catch (err) {
       setLoadError(err);
@@ -78,16 +87,20 @@ const ProductDetail = () => {
   }, [navigate, setItemsSelected]);
 
   const addToCart = useCallback(
-    async ({ variantId, quantity: amount, buyNow }) => {
+    async ({ variantId, secondVariantId, quantity: amount, buyNow }) => {
       setAdding(true);
       try {
-        const line = await cartApi.addToCart({ variantId, quantity: amount });
+        // a pair answers its two lines, a single shirt its line
+        const added = secondVariantId
+          ? await cartApi.addPair({ firstVariantId: variantId, secondVariantId, quantity: amount })
+          : await cartApi.addToCart({ variantId, quantity: amount });
+        const lineIds = (Array.isArray(added) ? added : [added]).map((line) => line.cartItemId);
         await refreshCart();
         if (buyNow) {
-          await openCartWithOnly([line.cartItemId]);
+          await openCartWithOnly(lineIds);
           return;
         }
-        toast.success(`Đã thêm ${amount} sản phẩm vào giỏ hàng`);
+        toast.success(secondVariantId ? `Đã thêm ${amount} cặp áo vào giỏ hàng` : `Đã thêm ${amount} sản phẩm vào giỏ hàng`);
       } catch {
         // apiClient showed the reason (out of stock, discontinued...)
       } finally {
@@ -105,11 +118,18 @@ const ProductDetail = () => {
     if (!pending) return;
     const variant = product.variants?.find((item) => item.variantId === pending.variantId);
     if (!variant) return;
-    setSelectedColor(variant.color);
+    const second = pending.secondVariantId ? product.variants?.find((item) => item.variantId === pending.secondVariantId) : null;
+    if (pending.secondVariantId && !second) return;
     setSelectedImage(0);
-    setSelectedVariantId(variant.variantId);
     setQuantity(pending.quantity);
-    addToCart({ variantId: variant.variantId, quantity: pending.quantity, buyNow: pending.buyNow });
+    if (second) {
+      setBuyMode('pair');
+      setPairShirts([{ color: variant.color, variantId: variant.variantId }, { color: second.color, variantId: second.variantId }]);
+    } else {
+      setSelectedColor(variant.color);
+      setSelectedVariantId(variant.variantId);
+    }
+    addToCart({ variantId: variant.variantId, secondVariantId: second?.variantId, quantity: pending.quantity, buyNow: pending.buyNow });
   }, [product, initializing, canShop, addToCart]);
 
   const handleSelectColor = (color) => {
@@ -122,17 +142,15 @@ const ProductDetail = () => {
   };
 
   const handleAddToCart = (buyNow) => {
-    if (!selectedVariant) {
-      toast.warning('Vui lòng chọn màu và size.');
+    const pairMode = buyMode === 'pair';
+    const firstId = pairMode ? pairShirts[0].variantId : selectedVariant?.variantId;
+    const secondId = pairMode ? pairShirts[1].variantId : null;
+    if (!firstId || (pairMode && !secondId)) {
+      toast.warning(pairMode ? 'Vui lòng chọn màu và size cho cả 2 áo.' : 'Vui lòng chọn màu và size.');
       return;
     }
     if (!isAuthenticated) {
-      pendingCartAction.save({
-        productId: product.productId,
-        variantId: selectedVariant.variantId,
-        quantity,
-        buyNow,
-      });
+      pendingCartAction.save({ productId: product.productId, variantId: firstId, secondVariantId: secondId, quantity, buyNow });
       navigate(loginPathFor(location));
       return;
     }
@@ -140,7 +158,12 @@ const ProductDetail = () => {
       toast.warning('Tài khoản nhân viên không mua hàng được. Vui lòng dùng tài khoản khách hàng.');
       return;
     }
-    addToCart({ variantId: selectedVariant.variantId, quantity, buyNow });
+    addToCart({ variantId: firstId, secondVariantId: secondId, quantity, buyNow });
+  };
+
+  const switchMode = (mode) => {
+    setBuyMode(mode);
+    setQuantity(1);
   };
 
   if (loading) return <Loading text="Đang tải sản phẩm..." />;
@@ -167,8 +190,26 @@ const ProductDetail = () => {
   const colorGroup = (product.colorImages || []).find((group) => group.color.toLowerCase() === selectedColor.toLowerCase());
   const images = colorGroup?.images.length ? colorGroup.images : product.images || [];
   const currentImage = images[selectedImage]?.imageUrl || product.thumbnailUrl;
-  const price = selectedVariant?.price ?? product.minPrice ?? product.priceBase;
-  const canBuy = Boolean(selectedVariant) && stock > 0;
+  const pricing = product.pricing || {};
+  const canPair = Boolean(pricing.allowPair) && variants.length > 0;
+  const pairMode = canPair && buyMode === 'pair';
+  const pairVariants = pairShirts.map((shirt) => variants.find((variant) => variant.variantId === shirt.variantId) || null);
+  const pairPrice = pairMode ? pairPriceOf(product, pairVariants[0], pairVariants[1]) : null;
+  // shown price: one shirt (sale applied) or one pair; original struck through when lower
+  const price = pairMode
+    ? pairPrice?.price ?? pricing.pairPrice
+    : selectedVariant?.price ?? product.minPrice ?? product.priceBase;
+  const originalPrice = pairMode
+    ? pairPrice?.original ?? pricing.pairOriginalPrice
+    : selectedVariant?.originalPrice ?? (pricing.saleActive ? pricing.originalMinPrice : null);
+  const saleEnds = pairMode ? (pricing.pairSaleActive && pricing.pairSaleEndsAt) : (pricing.saleActive && pricing.saleEndsAt);
+  // how many pairs can be bought: the same variant twice needs 2 per pair
+  const pairStock = pairMode && pairVariants[0] && pairVariants[1]
+    ? (pairVariants[0].variantId === pairVariants[1].variantId
+      ? Math.floor(pairVariants[0].stockQuantity / 2)
+      : Math.min(pairVariants[0].stockQuantity, pairVariants[1].stockQuantity))
+    : 0;
+  const canBuy = pairMode ? pairStock > 0 : Boolean(selectedVariant) && stock > 0;
 
   // sizes of the colour, in rows by gender (Nam / Nữ) as in Shop-Detail; unisex sizes have no row title
   const genderRows = ['male', 'female', 'unisex', '']
@@ -176,8 +217,10 @@ const ProductDetail = () => {
     .filter((row) => row.items.length > 0);
   // one gender only (or unisex): one group, no title
   const showGenderTitles = genderRows.length > 1;
-  const maxQuantity = Math.max(stock, 1);
-  const stockText = !selectedVariant ? 'Sản phẩm chưa có phân loại để bán' : stock > 0 ? `Còn ${stock} sản phẩm` : 'Hết hàng';
+  const maxQuantity = Math.max(pairMode ? pairStock : stock, 1);
+  const stockText = pairMode
+    ? (pairStock > 0 ? `Còn đủ hàng cho ${pairStock} cặp` : 'Cặp này đã hết hàng, hãy chọn màu / size khác')
+    : !selectedVariant ? 'Sản phẩm chưa có phân loại để bán' : stock > 0 ? `Còn ${stock} sản phẩm` : 'Hết hàng';
 
   return (
     <div className="round-ui w-full text-ink">
@@ -224,18 +267,57 @@ const ProductDetail = () => {
             )}
             <h1 className="text-[26px] sm:text-[30px] font-extrabold leading-[1.15] tracking-[-0.02em]">{product.productName}</h1>
             <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
-              <span className="text-[30px] font-extrabold text-price tabular-nums">{formatCurrency(price)}</span>
-              <span className={`ds-sub ${selectedVariant && stock <= 0 ? 'font-semibold text-btn' : ''}`}>
-                {selectedVariant?.sku ? `SKU: ${selectedVariant.sku} · ` : ''}{stockText}
+              <span className="text-[30px] font-extrabold text-price tabular-nums">
+                {formatCurrency(price)}{pairMode && <span className="text-base font-bold"> / cặp</span>}
+              </span>
+              {discountBadge(originalPrice, price) && (
+                <>
+                  <span className="text-lg text-warm-400 line-through tabular-nums">{formatCurrency(originalPrice)}</span>
+                  <span className="rounded-full bg-price px-2.5 py-0.5 text-xs font-bold text-white">{discountBadge(originalPrice, price)}</span>
+                </>
+              )}
+              <span className={`ds-sub ${!canBuy ? 'font-semibold text-btn' : ''}`}>
+                {!pairMode && selectedVariant?.sku ? `SKU: ${selectedVariant.sku} · ` : ''}{stockText}
               </span>
             </div>
+            {discountText(originalPrice, price) && (
+              <p className="text-sm font-medium text-emerald-700">
+                {pairMode ? `Mua cặp tiết kiệm hơn 2 áo lẻ · ${discountText(originalPrice, price)}` : discountText(originalPrice, price)}
+                {saleEnds && <span className="font-normal text-warm-500"> · {windowText(null, saleEnds).replace('Đến', 'đến')}</span>}
+              </p>
+            )}
             <p className="whitespace-pre-line text-sm leading-relaxed text-warm-500">
               {product.description || 'Sản phẩm chưa có mô tả chi tiết.'}
             </p>
           </div>
 
           <div className="ds-card flex flex-col gap-[22px] p-[26px]">
-            {colors.length > 0 && (
+            {canPair && (
+              <div role="radiogroup" aria-label="Cách mua" className="grid grid-cols-2 gap-2.5">
+                {[
+                  { key: 'single', title: 'Mua đơn', text: `1 áo · ${formatCurrency(selectedVariant?.price ?? product.minPrice)}` },
+                  { key: 'pair', title: 'Mua cặp', text: `2 áo · ${formatCurrency(pricing.pairPrice)}` },
+                ].map((option) => (
+                  <button key={option.key} type="button" role="radio" aria-checked={buyMode === option.key} onClick={() => switchMode(option.key)}
+                    className={`rounded-[14px] border p-3 text-left transition-colors ${buyMode === option.key ? 'border-btn bg-primary-50' : 'border-warm-200 hover:border-warm-300'}`}>
+                    <span className="block text-sm font-bold text-ink">{option.title}</span>
+                    <span className="block text-xs text-warm-500">{option.text}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {pairMode && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {['Áo 1', 'Áo 2'].map((title, index) => (
+                  <PairShirtPicker key={title} title={title} variants={variants} color={pairShirts[index].color}
+                    variantId={pairShirts[index].variantId}
+                    onChange={(shirt) => { setPairShirts((current) => current.map((item, at) => (at === index ? shirt : item))); setQuantity(1); }} />
+                ))}
+              </div>
+            )}
+
+            {!pairMode && colors.length > 0 && (
               <div>
                 <h2 className="ds-label mb-2.5">Màu sắc · {selectedColor}</h2>
                 <div className="flex flex-wrap gap-3">
@@ -249,7 +331,7 @@ const ProductDetail = () => {
               </div>
             )}
 
-            {genderRows.length > 0 && (
+            {!pairMode && genderRows.length > 0 && (
               <div>
                 <h2 className="ds-label mb-2.5">Kích cỡ</h2>
                 <div className="flex flex-col gap-2">
@@ -280,7 +362,7 @@ const ProductDetail = () => {
             )}
 
             <div className="flex items-center justify-between">
-              <h2 className="ds-label">Số lượng</h2>
+              <h2 className="ds-label">{pairMode ? 'Số cặp (1 cặp = 2 áo)' : 'Số lượng'}</h2>
               <div className="flex items-center gap-3 rounded-[14px] bg-fill p-1">
                 <button type="button" onClick={() => setQuantity((value) => Math.max(1, value - 1))} disabled={quantity <= 1}
                   aria-label="Giảm số lượng" className="h-10 min-w-10 rounded-[12px] bg-white text-sm font-semibold disabled:opacity-40">−</button>

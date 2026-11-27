@@ -1,5 +1,6 @@
 package com.lovetee.v2.shop;
 
+import com.lovetee.cart.dto.AddPairToCartRequest;
 import com.lovetee.cart.dto.AddToCartRequest;
 import com.lovetee.cart.dto.CartItemResponse;
 import com.lovetee.cart.dto.CartResponse;
@@ -51,6 +52,16 @@ public class CartV2Controller {
     public ResponseEntity<CartItemResponse> addItem(@Valid @RequestBody AddToCartRequest request) {
         CartItemResponse item = cartService.addItem(securityUtils.getCurrentCustomerId(), request);
         return ResponseEntity.created(URI.create(ApiVersion.V2 + "/cart/items/" + item.getCartItemId())).body(item);
+    }
+
+    /** 201 with the two lines of the pair (the same two variants already in the cart as a pair get more pairs). */
+    @Operation(summary = "Thêm một cặp áo vào giỏ",
+            description = "201 với hai dòng giỏ chung pairGroupId; quantity = số cặp. Sản phẩm phải mở bán áo cặp. v1: POST /cart/pairs",
+            responses = {@ApiResponse(responseCode = "201", description = "Đã thêm cặp")})
+    @PostMapping("/cart/pairs")
+    public ResponseEntity<List<CartItemResponse>> addPair(@Valid @RequestBody AddPairToCartRequest request) {
+        List<CartItemResponse> lines = cartService.addPair(securityUtils.getCurrentCustomerId(), request);
+        return ResponseEntity.created(URI.create(ApiVersion.V2 + "/cart/items/" + lines.get(0).getCartItemId())).body(lines);
     }
 
     @Operation(summary = "Đổi số lượng một dòng giỏ hàng",

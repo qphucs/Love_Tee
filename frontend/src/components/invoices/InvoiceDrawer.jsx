@@ -21,12 +21,17 @@ import { formatDateTime } from '../../utils/formatDate';
 import { SHOP_CANCEL_REASONS } from '../../utils/cancelReasons';
 import { CHANNEL_LABELS, PAYMENT_METHOD_LABELS, PAYMENT_TX_STATUS } from './invoiceLabels';
 
-/** "Size: M | Màu: Đen" (snapshot of the line) → "Đen · M"; anything else is shown as it is. */
+/**
+ * "Size: M | Màu: Đen" (snapshot of the line) → "Đen · M"; a line bought as a pair ("Áo cặp | Size: M | Màu: Đen")
+ * → "Áo cặp · Đen · M"; anything else is shown as it is.
+ */
 const optionLine = (option) => {
   if (!option) return '—';
+  const pair = option.trim().startsWith('Áo cặp');
   const parts = Object.fromEntries(option.split('|').map((part) => part.split(':').map((text) => text.trim())).filter((pair) => pair.length === 2));
   const shown = [parts['Màu'], parts.Size].filter(Boolean);
-  return shown.length ? shown.join(' · ') : option;
+  if (!shown.length) return option;
+  return (pair ? ['Áo cặp', ...shown] : shown).join(' · ');
 };
 
 export const StatusBadge = ({ status, label }) => {
@@ -348,7 +353,13 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
                           {item.customRequestId && <span className="ml-2 text-[11px] font-semibold text-primary-600 bg-primary-50 px-2 py-0.5 rounded-full">Custom</span>}
                         </p>
                         <p className="text-xs text-gray-500 break-words">{optionLine(item.option)} × {item.quantity}</p>
-                        <p className="text-xs text-gray-400">SKU {item.sku} · <MoneyText value={item.unitPrice} /> / cái</p>
+                        <p className="text-xs text-gray-400">
+                          SKU {item.sku} ·{' '}
+                          {item.originalUnitPrice != null && Number(item.originalUnitPrice) > Number(item.unitPrice) && (
+                            <span className="mr-1 line-through"><MoneyText value={item.originalUnitPrice} /></span>
+                          )}
+                          <MoneyText value={item.unitPrice} /> / cái{item.pairGroupId ? ' (phần của áo trong cặp)' : ''}
+                        </p>
                         {returnedOf[item.invoiceDetailId] > 0 && (
                           <p className="text-xs font-semibold text-amber-700">Đã trả {returnedOf[item.invoiceDetailId]}/{item.quantity}</p>
                         )}
@@ -414,7 +425,7 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
                   {Number(invoice.customizationFee) > 0 && <div className="flex justify-between"><dt className="text-gray-500">Phí custom</dt><dd><MoneyText value={invoice.customizationFee} /></dd></div>}
                   {Number(invoice.discountAmount) > 0 && (
                     <div className="flex justify-between gap-3 text-green-600">
-                      <dt>Giảm giá{detail.vouchers?.length ? <span className="ml-1 font-mono text-xs">({detail.vouchers.map((voucher) => voucher.code).join(', ')})</span> : null}</dt>
+                      <dt>Giảm giá{detail.vouchers?.length ? <span className="ml-1 font-mono text-xs">({detail.vouchers.map((voucher) => voucher.label || voucher.code).join(', ')})</span> : null}</dt>
                       <dd className="tabular-nums">-<MoneyText value={invoice.discountAmount} /></dd>
                     </div>
                   )}

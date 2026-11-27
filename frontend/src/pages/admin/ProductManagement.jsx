@@ -170,7 +170,15 @@ const ProductManagement = () => {
                           ? <span className={`px-3 py-1 rounded-full text-xs font-medium ${pillClass(product.categoryId)}`}>{product.categoryName}</span>
                           : <span className="text-warm-400">—</span>}
                       </td>
-                      <td className="px-4 py-3 text-right tabular-nums text-gray-900">{priceRange(product) || <span className="text-warm-400">—</span>}</td>
+                      <td className="px-4 py-3 text-right tabular-nums text-gray-900">
+                        {priceRange(product) || <span className="text-warm-400">—</span>}
+                        {(product.pricing?.saleActive || product.pricing?.allowPair) && (
+                          <span className="mt-1 flex flex-wrap justify-end gap-1 text-[11px] font-medium">
+                            {product.pricing?.saleActive && <span className="rounded-full bg-red-50 px-2 py-0.5 text-red-600">Đang giảm {product.pricing.discountPercent}%</span>}
+                            {product.pricing?.allowPair && <span className="rounded-full bg-primary-50 px-2 py-0.5 text-primary-700">Có áo cặp</span>}
+                          </span>
+                        )}
+                      </td>
                       <td className="px-4 py-3 text-gray-800 tabular-nums">{product.totalStock}</td>
                       <td className="px-4 py-3">
                         <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${pill}`}>

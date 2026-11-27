@@ -47,6 +47,32 @@ public class Product {
     @Column(name = "price_base", nullable = false, precision = 15, scale = 2)
     private BigDecimal priceBase;
 
+    /** Sale price of one shirt bought on its own (NULL = no discount); under priceBase. See ProductPricing. */
+    @Column(name = "sale_price", precision = 15, scale = 2)
+    private BigDecimal salePrice;
+
+    /** Optional window of salePrice (NULL = no limit), Vietnam time. */
+    @Column(name = "sale_starts_at")
+    private LocalDateTime saleStartsAt;
+
+    @Column(name = "sale_ends_at")
+    private LocalDateTime saleEndsAt;
+
+    /** Also sold as a pair: 2 shirts of this product, each with its own size and colour ("Áo cặp" collection). */
+    @Column(name = "allow_pair", nullable = false)
+    @Builder.Default
+    private Boolean allowPair = false;
+
+    /** Sale price of one pair of two shirts at the shared price (NULL = a pair costs its two original prices). */
+    @Column(name = "pair_price", precision = 15, scale = 2)
+    private BigDecimal pairPrice;
+
+    @Column(name = "pair_sale_starts_at")
+    private LocalDateTime pairSaleStartsAt;
+
+    @Column(name = "pair_sale_ends_at")
+    private LocalDateTime pairSaleEndsAt;
+
     @Column(name = "allow_customization", nullable = false)
     @Builder.Default
     private Boolean allowCustomization = false;

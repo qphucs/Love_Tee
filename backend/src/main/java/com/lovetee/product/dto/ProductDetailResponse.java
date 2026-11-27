@@ -21,9 +21,13 @@ public class ProductDetailResponse {
     private String slug;
     private String description;
     private CategoryResponse category;
+    /** Original shared price (giá bán chung, without sale). */
     private BigDecimal priceBase;
+    /** Price range of a single shirt now (sale applied). */
     private BigDecimal minPrice;
     private BigDecimal maxPrice;
+    /** Single and pair prices now, with the sale settings. */
+    private ProductPricingResponse pricing;
     private String thumbnailUrl;
     private Boolean allowCustomization;
     private Boolean isActive;

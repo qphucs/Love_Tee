@@ -150,7 +150,7 @@ public class CoupleViewAssembler {
                 && customerVoucher.getExpiresAt() != null && !customerVoucher.getExpiresAt().isAfter(now)
                 ? CustomerVoucherStatus.EXPIRED.getCode() : customerVoucher.getStatus();
         return new RewardVoucherResponse(customerVoucher.getCustomerVoucherId(), voucher.getCode(), voucher.getTitle(),
-                VoucherDiscountCalculator.customerText(voucher), status, customerVoucher.getExpiresAt());
+                VoucherDiscountCalculator.customerText(voucher), status, customerVoucher.getExpiresAt(), VoucherDiscountCalculator.label(voucher));
     }
 
     public String summaryOf(Milestone milestone) {

@@ -32,7 +32,8 @@ class CartVariantChangeTest {
     private final CartItemRepository repository = mock(CartItemRepository.class);
     private final ProductVariantRepository variantRepository = mock(ProductVariantRepository.class);
     private final ProductMapper productMapper = mock(ProductMapper.class);
-    private final CartService service = new CartService(repository, variantRepository, productMapper);
+    private final CartService service = new CartService(repository, variantRepository, productMapper,
+            new CartLinePricing(new com.lovetee.product.service.ProductPricing(java.time.Clock.systemDefaultZone())));
 
     private ProductVariant black;
     private ProductVariant white;
@@ -56,7 +57,7 @@ class CartVariantChangeTest {
         line = CartItem.builder().cartItemId(10L).customerId(CUSTOMER).variant(black).quantity(1).build();
 
         when(repository.findByCartItemIdAndCustomerId(10L, CUSTOMER)).thenReturn(Optional.of(line));
-        when(repository.findByCustomerIdAndVariant_VariantId(eq(CUSTOMER), anyLong())).thenReturn(Optional.empty());
+        when(repository.findByCustomerIdAndVariant_VariantIdAndPairGroupIdIsNull(eq(CUSTOMER), anyLong())).thenReturn(Optional.empty());
         when(repository.save(any(CartItem.class))).thenAnswer(call -> call.getArgument(0));
         when(variantRepository.findById(102L)).thenReturn(Optional.of(white));
         when(variantRepository.findById(201L)).thenReturn(Optional.of(otherProduct));
@@ -82,7 +83,7 @@ class CartVariantChangeTest {
     @Test
     void aVariantAlreadyInTheCartAbsorbsTheLine() {
         CartItem existing = CartItem.builder().cartItemId(11L).customerId(CUSTOMER).variant(white).quantity(1).build();
-        when(repository.findByCustomerIdAndVariant_VariantId(CUSTOMER, 102L)).thenReturn(Optional.of(existing));
+        when(repository.findByCustomerIdAndVariant_VariantIdAndPairGroupIdIsNull(CUSTOMER, 102L)).thenReturn(Optional.of(existing));
 
         CartItemResponse response = service.updateItem(CUSTOMER, 10L, request(2, 102L));
 
@@ -94,7 +95,7 @@ class CartVariantChangeTest {
     @Test
     void mergingStillRespectsTheStock() {
         CartItem existing = CartItem.builder().cartItemId(11L).customerId(CUSTOMER).variant(white).quantity(9).build();
-        when(repository.findByCustomerIdAndVariant_VariantId(CUSTOMER, 102L)).thenReturn(Optional.of(existing));
+        when(repository.findByCustomerIdAndVariant_VariantIdAndPairGroupIdIsNull(CUSTOMER, 102L)).thenReturn(Optional.of(existing));
 
         assertThatThrownBy(() -> service.updateItem(CUSTOMER, 10L, request(2, 102L)))
                 .isInstanceOf(BadRequestException.class).hasMessageContaining("Chỉ còn 10");

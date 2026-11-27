@@ -34,7 +34,7 @@ const TimelineItem = ({ item, onClaim, claiming }) => {
             {item.state === 'locked' && <p className="text-xs text-gray-400 mt-1">Còn {item.daysLeft} ngày nữa</p>}
             {item.state === 'claimed' && voucher && (
               <p className="text-xs text-emerald-700 mt-1">
-                Mã <span className="font-mono font-bold">{voucher.code}</span>
+                Mã <span className="font-mono font-bold">{voucher.label || voucher.code}</span>
                 {voucher.expiresAt ? ` · HSD ${formatDate(voucher.expiresAt)}` : ''}
                 {voucher.status !== 'available' ? ` · ${voucher.status === 'used' ? 'đã dùng' : 'hết hạn'}` : ''}
               </p>

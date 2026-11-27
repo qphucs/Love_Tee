@@ -23,6 +23,7 @@ import com.lovetee.product.entity.ProductVariant;
 import com.lovetee.product.repository.ProductRepository;
 import com.lovetee.product.repository.ProductVariantRepository;
 import com.lovetee.product.service.ProductMapper;
+import com.lovetee.product.service.ProductPricing;
 import com.lovetee.security.AuthenticatedUser;
 import com.lovetee.staff.StaffAccessService;
 import com.lovetee.staff.StaffAccessService.StaffMember;
@@ -89,15 +90,25 @@ public class PosService {
                 .collect(Collectors.groupingBy(StockRow::productId, LinkedHashMap::new, Collectors.toList()));
         Map<Long, Product> products = productRepository.findAllById(byProduct.keySet()).stream()
                 .collect(Collectors.toMap(Product::getProductId, Function.identity()));
+        ProductPricing pricing = new ProductPricing(clock);
+        Map<Long, ProductVariant> entities = variantRepository.findAllById(
+                        rows.stream().map(row -> row.variantId().longValue()).toList()).stream()
+                .collect(Collectors.toMap(ProductVariant::getVariantId, Function.identity()));
         return byProduct.entrySet().stream().map(entry -> {
-            List<StockRow> variants = entry.getValue();
+            List<PosVariant> variants = entry.getValue().stream()
+                    .map(row -> toVariant(row, entities.get(row.variantId().longValue()), pricing)).toList();
             Product product = products.get(entry.getKey());
-            return new PosProduct(entry.getKey(), variants.get(0).productName(),
+            boolean allowPair = product != null && Boolean.TRUE.equals(product.getAllowPair());
+            ProductVariant cheapest = entry.getValue().stream().map(row -> entities.get(row.variantId().longValue()))
+                    .filter(java.util.Objects::nonNull)
+                    .min(Comparator.comparing(ProductVariant::getEffectivePrice)).orElse(null);
+            ProductPricing.PairPrice pair = allowPair && cheapest != null ? pricing.pair(cheapest, cheapest) : null;
+            return new PosProduct(entry.getKey(), entry.getValue().get(0).productName(),
                     product == null ? null : productMapper.thumbnailUrlOf(product),
-                    variants.stream().map(StockRow::price).min(Comparator.naturalOrder()).orElse(BigDecimal.ZERO),
-                    variants.stream().map(StockRow::price).max(Comparator.naturalOrder()).orElse(BigDecimal.ZERO),
-                    variants.stream().mapToInt(StockRow::stock).sum(),
-                    variants.stream().map(PosService::toVariant).toList());
+                    variants.stream().map(PosVariant::price).min(Comparator.naturalOrder()).orElse(BigDecimal.ZERO),
+                    variants.stream().map(PosVariant::price).max(Comparator.naturalOrder()).orElse(BigDecimal.ZERO),
+                    entry.getValue().stream().mapToInt(StockRow::stock).sum(),
+                    variants, allowPair, pair == null ? null : pair.price(), pair == null ? null : pair.original());
         }).toList();
     }
 
@@ -108,7 +119,9 @@ public class PosService {
         if (code == null || code.isBlank()) {
             throw new BadRequestException("Vui lòng nhập mã SKU");
         }
-        return stockQuery.findByCode(code).map(PosService::toVariant)
+        ProductPricing pricing = new ProductPricing(clock);
+        return stockQuery.findByCode(code)
+                .map(row -> toVariant(row, variantRepository.findById(row.variantId().longValue()).orElse(null), pricing))
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm có mã \"" + code.trim() + "\""));
     }
 
@@ -196,41 +209,64 @@ public class PosService {
         for (OrderItem item : request.getItems()) {
             quantities.merge(item.getVariantId(), item.getQuantity(), Integer::sum);
         }
-        if (quantities.isEmpty()) {
+        List<OrderPair> pairs = request.getPairs() == null ? List.of() : request.getPairs();
+        if (quantities.isEmpty() && pairs.isEmpty()) {
             throw new BadRequestException("Giỏ hàng đang trống");
         }
+        ProductPricing pricing = new ProductPricing(clock);
         List<QuoteLine> lines = new ArrayList<>();
-        List<ReservedWarning> warnings = new ArrayList<>();
         List<InvoiceDetail> details = new ArrayList<>();
+        // units of each variant in the whole cart (single shirts and pairs), for the reserved-stock warnings
+        Map<Integer, Integer> units = new TreeMap<>(quantities);
         BigDecimal subtotal = BigDecimal.ZERO;
         for (Map.Entry<Integer, Integer> entry : quantities.entrySet()) {
-            ProductVariant variant = variantRepository.findById(entry.getKey().longValue())
-                    .filter(found -> Boolean.TRUE.equals(found.getIsActive()) && found.getProduct() != null
-                            && Boolean.TRUE.equals(found.getProduct().getIsActive()) && found.getProduct().getDeletedAt() == null)
-                    .orElseThrow(() -> new ConflictException("Sản phẩm #" + entry.getKey() + " không còn bán"));
+            ProductVariant variant = sellableVariant(entry.getKey());
             int quantity = entry.getValue();
-            BigDecimal unitPrice = variant.getEffectivePrice();
+            ProductPricing.Price price = pricing.single(variant);
+            BigDecimal unitPrice = price.price();
             BigDecimal lineTotal = unitPrice.multiply(BigDecimal.valueOf(quantity));
             subtotal = subtotal.add(lineTotal);
-            StockRow row = stockQuery.findOne(entry.getKey()).orElse(null);
+            lines.add(quoteLine(variant, unitPrice, quantity, lineTotal, price.original(), null, null));
+            details.add(detail(variant, "", quantity, unitPrice, lineTotal, price.discounted() ? price.original() : null, null));
+        }
+        // pairs: two shirts of one product at the pair price split between them (the same rule as online)
+        int pairIndex = 0;
+        for (OrderPair pair : pairs) {
+            pairIndex++;
+            ProductVariant first = sellableVariant(pair.getFirstVariantId());
+            ProductVariant second = sellableVariant(pair.getSecondVariantId());
+            if (!first.getProduct().getProductId().equals(second.getProduct().getProductId())) {
+                throw new BadRequestException("Hai áo của một cặp phải cùng một sản phẩm");
+            }
+            if (!Boolean.TRUE.equals(first.getProduct().getAllowPair())) {
+                throw new BadRequestException("\"" + first.getProduct().getProductName() + "\" chưa mở bán theo cặp");
+            }
+            ProductPricing.PairPrice price = pricing.pair(first, second);
+            String key = "pair-" + pairIndex;
+            String group = java.util.UUID.randomUUID().toString();
+            int count = pair.getQuantity();
+            for (int shirt = 0; shirt < 2; shirt++) {
+                ProductVariant variant = shirt == 0 ? first : second;
+                BigDecimal share = shirt == 0 ? price.firstShare() : price.secondShare();
+                BigDecimal lineTotal = share.multiply(BigDecimal.valueOf(count));
+                subtotal = subtotal.add(lineTotal);
+                units.merge(variant.getVariantId().intValue(), count, Integer::sum);
+                lines.add(quoteLine(variant, share, count, lineTotal, variant.getEffectivePrice(), key, price.price()));
+                details.add(detail(variant, "Áo cặp | ", count, share, lineTotal,
+                        price.discounted() ? variant.getEffectivePrice() : null, group));
+            }
+        }
+        List<ReservedWarning> warnings = new ArrayList<>();
+        units.forEach((variantId, quantity) -> {
+            StockRow row = stockQuery.findOne(variantId).orElse(null);
             int stock = row == null ? 0 : row.stock();
             int reserved = row == null ? 0 : row.reserved();
-            lines.add(new QuoteLine(entry.getKey(), variant.getSku(), variant.getProduct().getProductName(), variant.getSize(),
-                    variant.getColor(), unitPrice, quantity, lineTotal, stock, reserved));
             if (reserved > 0 && stock - quantity < reserved) {
-                warnings.add(new ReservedWarning(entry.getKey(), variant.getSku(), variant.getProduct().getProductName(),
+                ProductVariant variant = variantRepository.findById(variantId.longValue()).orElseThrow();
+                warnings.add(new ReservedWarning(variantId, variant.getSku(), variant.getProduct().getProductName(),
                         variant.getSize(), variant.getColor(), stock, reserved, quantity));
             }
-            details.add(InvoiceDetail.builder()
-                    .variant(variant)
-                    .productNameSnapshot(variant.getProduct().getProductName())
-                    .skuSnapshot(variant.getSku())
-                    .optionSnapshot("Size: " + variant.getSize() + " | Màu: " + variant.getColor())
-                    .quantity(quantity)
-                    .unitPrice(unitPrice)
-                    .lineTotal(lineTotal)
-                    .build());
-        }
+        });
 
         List<String> codes = request.getVoucherCodes() == null ? List.of()
                 : request.getVoucherCodes().stream().filter(code -> code != null && !code.isBlank()).toList();
@@ -251,6 +287,37 @@ public class PosService {
     }
 
     private record Priced(Quote quote, List<InvoiceDetail> details, List<AppliedVoucher> applied, CustomerProfile customer) {
+    }
+
+    /** A variant the counter can still sell (active variant of an active, not deleted product). */
+    private ProductVariant sellableVariant(Integer variantId) {
+        return variantRepository.findById(variantId.longValue())
+                .filter(found -> Boolean.TRUE.equals(found.getIsActive()) && found.getProduct() != null
+                        && Boolean.TRUE.equals(found.getProduct().getIsActive()) && found.getProduct().getDeletedAt() == null)
+                .orElseThrow(() -> new ConflictException("Sản phẩm #" + variantId + " không còn bán"));
+    }
+
+    private QuoteLine quoteLine(ProductVariant variant, BigDecimal unitPrice, int quantity, BigDecimal lineTotal,
+                                BigDecimal originalUnitPrice, String pairKey, BigDecimal pairPrice) {
+        StockRow row = stockQuery.findOne(variant.getVariantId().intValue()).orElse(null);
+        return new QuoteLine(variant.getVariantId().intValue(), variant.getSku(), variant.getProduct().getProductName(),
+                variant.getSize(), variant.getColor(), unitPrice, quantity, lineTotal, row == null ? 0 : row.stock(),
+                row == null ? 0 : row.reserved(), originalUnitPrice, pairKey, pairPrice);
+    }
+
+    private static InvoiceDetail detail(ProductVariant variant, String prefix, int quantity, BigDecimal unitPrice,
+                                        BigDecimal lineTotal, BigDecimal originalUnitPrice, String pairGroupId) {
+        return InvoiceDetail.builder()
+                .variant(variant)
+                .productNameSnapshot(variant.getProduct().getProductName())
+                .skuSnapshot(variant.getSku())
+                .optionSnapshot(prefix + "Size: " + variant.getSize() + " | Màu: " + variant.getColor())
+                .quantity(quantity)
+                .unitPrice(unitPrice)
+                .lineTotal(lineTotal)
+                .originalUnitPrice(originalUnitPrice)
+                .pairGroupId(pairGroupId)
+                .build();
     }
 
     /**
@@ -313,9 +380,12 @@ public class PosService {
         return payments;
     }
 
-    private static PosVariant toVariant(StockRow row) {
-        return new PosVariant(row.variantId(), row.sku(), row.size(), row.color(), row.price(), row.stock(),
-                row.reserved());
+    /** Price now from the entity (sale applied, same rule as the shop); the row's price when the entity is missing. */
+    private static PosVariant toVariant(StockRow row, ProductVariant variant, ProductPricing pricing) {
+        ProductPricing.Price price = variant == null ? null : pricing.single(variant);
+        return new PosVariant(row.variantId(), row.sku(), row.size(), row.color(),
+                price == null ? row.price() : price.price(), row.stock(), row.reserved(),
+                price == null ? row.price() : price.original());
     }
 
     private LocalDateTime now() {

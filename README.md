@@ -95,6 +95,21 @@ Backend la lop chan that (SecurityConfig + kiem tra pham vi cua hang trong servi
 | pos2@lovetee.com | staff | cửa hàng 2 (ST-HCM-01) |
 | cus1@gmail.com, cus2@gmail.com | customer | cặp "Anh & Hiền" |
 
+## Áo đơn, áo cặp và giá giảm sản phẩm
+
+- Mỗi sản phẩm bán trong bộ sưu tập **Áo đơn** (giá từng áo, mua 2 áo vẫn tính 2 lần giá đơn). Khi admin bật **Mở bán áo cặp**,
+  sản phẩm còn nằm trong bộ sưu tập **Áo cặp**: 1 cặp = 2 áo của sản phẩm đó, mỗi áo khách tự chọn size và màu (cùng một biến thể
+  hai lần cũng được); số lượng tính theo cặp (4 áo = 2 cặp, giá = 2 × giá cặp). Shop: `/products` (Áo đơn), `/products?collection=pair`.
+- **Giá gốc đơn** = giá bán chung (`price_base`, không phải giá vốn); biến thể có giá riêng giữ giá riêng. **Giá gốc cặp** tự suy ra
+  = giá gốc 2 áo (2 × giá bán đơn khi cả hai dùng giá chung).
+- **Giá giảm áo đơn** (`sale_price`) và **giá giảm áo cặp** (`pair_price`) nhập riêng, không phải voucher; mỗi giá có thể bật thời
+  hạn (từ – đến, ngoài khoảng đó tự về giá gốc), tắt thời hạn thì áp đến khi admin xoá. Biến thể có giá riêng được giảm cùng %
+  (làm tròn 1.000 ₫). Admin thấy % và số tiền giảm; khách thấy giá gốc gạch và giá đã giảm (chưa tính voucher).
+- Giá cặp chia cho 2 dòng theo tỷ lệ giá gốc, tổng đúng bằng giá cặp: trả 1 áo của cặp tại quầy hoàn đúng phần của áo đó.
+- Voucher, ngưỡng miễn phí ship và đơn tối thiểu tính trên tạm tính **sau** giá giảm / giá cặp. Voucher bên khách hiện dạng
+  `MÃ - Giảm 10%` / `MÃ - Giảm 50.000 ₫`.
+- Một chỗ tính giá cho shop, giỏ, hoá đơn và quầy: `ProductPricing` (backend). DB cũ: chạy `database/migrations/026_pair_and_sale_price.sql`.
+
 ## Run frontend
 
 cd frontend

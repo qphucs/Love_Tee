@@ -127,6 +127,15 @@ const Home = () => {
   const [loadingProducts, setLoadingProducts] = useState(true);
   const [productError, setProductError] = useState('');
   const [copiedCode, setCopiedCode] = useState(null);
+  const [pairProducts, setPairProducts] = useState([]); // "Áo cặp giá tốt": products sold as a pair, cheapest first
+
+  useEffect(() => {
+    let cancelled = false;
+    getProducts({ size: FEATURED_COUNT, sort: 'price,asc', collection: 'pair' })
+      .then((data) => { if (!cancelled) setPairProducts(data?.items || []); })
+      .catch(() => { if (!cancelled) setPairProducts([]); });
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     getCategories()
@@ -208,6 +217,17 @@ const Home = () => {
           </div>
         </aside>
       </section>
+
+      {/* Pair collection: shown only when some product is sold as a pair */}
+      {pairProducts.length > 0 && (
+        <section className={`${SIDE} mt-9 flex flex-col gap-4`}>
+          <SectionTitle to="/products?collection=pair" linkText="Xem bộ sưu tập áo cặp">Áo cặp giá tốt</SectionTitle>
+          <p className="-mt-2 text-sm text-warm-500">Mua 2 áo giá cặp, rẻ hơn mua lẻ. Mỗi áo tự chọn size và màu.</p>
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            {pairProducts.map((product) => <ProductCard key={product.productId} product={product} collection="pair" />)}
+          </div>
+        </section>
+      )}
 
       {/* Vouchers: brown / dark cards, the code at the bottom; a click copies it */}
       <section className={`${SIDE} mt-9 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4`}>

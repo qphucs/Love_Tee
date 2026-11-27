@@ -76,7 +76,7 @@ class ProductCatalogRulesTest {
         when(colors.saveAndFlush(any(ProductColor.class))).thenAnswer(call -> call.getArgument(0));
         service = new AdminProductService(products, variants, images, categories,
                 mock(CategoryTree.class), mock(AdminProductQuery.class), mapper, new InMemoryStock().service,
-                securityUtils, mock(EntityManager.class), colors, documents);
+                securityUtils, mock(EntityManager.class), colors, documents, new ProductPricing(java.time.Clock.systemDefaultZone()));
     }
 
     @Test

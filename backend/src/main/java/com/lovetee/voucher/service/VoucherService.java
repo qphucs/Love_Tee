@@ -85,12 +85,12 @@ public class VoucherService {
                 request.getSubtotalAmount(), request.getShippingFee(), now());
         if (!result.valid()) {
             return new VoucherValidateResponse(false, result.message(), voucher == null ? null : voucher.getVoucherId(),
-                    null, code, voucher == null ? null : voucher.getDiscountType(), null, BigDecimal.ZERO);
+                    null, code, voucher == null ? null : voucher.getDiscountType(), null, BigDecimal.ZERO, code);
         }
         CustomerVoucher record = result.customerVoucher();
         return new VoucherValidateResponse(true, result.message(), voucher.getVoucherId(),
                 record == null ? null : record.getCustomerVoucherId(), voucher.getCode(), voucher.getDiscountType(),
-                VoucherDiscountCalculator.describe(voucher), result.discountAmount());
+                VoucherDiscountCalculator.describe(voucher), result.discountAmount(), VoucherDiscountCalculator.label(voucher));
     }
 
     /**
@@ -132,7 +132,7 @@ public class VoucherService {
             }
             CustomerVoucher record = result.customerVoucher();
             applied.add(new AppliedVoucher(voucher.getVoucherId(), record == null ? null : record.getCustomerVoucherId(),
-                    voucher.getCode(), voucher.getDiscountType(), result.discountAmount()));
+                    voucher.getCode(), voucher.getDiscountType(), result.discountAmount(), VoucherDiscountCalculator.label(voucher)));
         }
         if (strict && !rejected.isEmpty()) {
             RejectedVoucher first = rejected.get(0);
@@ -384,7 +384,7 @@ public class VoucherService {
                             record == null ? null : milestoneName(milestoneNames, record),
                             record == null ? null : record.getExpiresAt(),
                             option.eligible(), option.reason(), option.discount(), recommended.contains(option),
-                            option.minInvoiceValue(), option.discountIfReached());
+                            option.minInvoiceValue(), option.discountIfReached(), VoucherDiscountCalculator.label(voucher));
                 })
                 .toList();
     }
@@ -404,7 +404,7 @@ public class VoucherService {
                     return new AvailableVoucherResponse(voucher.getVoucherId(), null, voucher.getCode(),
                             voucher.getTitle(), voucher.getDiscountType(), VoucherDiscountCalculator.describe(voucher),
                             VoucherDiscountCalculator.conditions(voucher), voucher.getIsCoupleOnly(),
-                            isPublic ? "public" : "private", null, null, false, reason, BigDecimal.ZERO, false, null, null);
+                            isPublic ? "public" : "private", null, null, false, reason, BigDecimal.ZERO, false, null, null, VoucherDiscountCalculator.label(voucher));
                 })
                 .toList();
     }
@@ -519,7 +519,7 @@ public class VoucherService {
                 VoucherDiscountCalculator.describe(voucher), VoucherDiscountCalculator.conditions(voucher),
                 voucher.getIsCoupleOnly(), record.getCoupleId() != null, record.source(),
                 milestoneName(milestoneNames, record), status, record.getAssignedAt(), record.getExpiresAt(),
-                record.getUsedAt(), daysLeft);
+                record.getUsedAt(), daysLeft, VoucherDiscountCalculator.label(voucher));
     }
 
     /** Voucher codes are upper case without surrounding spaces. */

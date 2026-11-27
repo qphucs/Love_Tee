@@ -18,6 +18,7 @@ import voucherApi from '../services/voucherApi';
 import VoucherCodeBox from '../components/shared/VoucherCodeBox';
 import VoucherPickerModal from '../components/shared/VoucherPickerModal';
 import { genderTag } from '../utils/genderLabels';
+import { isDiscounted } from '../utils/priceDisplay';
 
 
 const Checkout = () => {
@@ -446,11 +447,20 @@ const Checkout = () => {
                         </span>
                       </div>
                       <div className="flex-1 text-sm">
-                        <p className="font-medium text-gray-900 line-clamp-1">{item.productName}</p>
+                        <p className="font-medium text-gray-900 line-clamp-1">
+                          {item.pairGroupId && <span className="mr-1.5 rounded-full bg-btn px-1.5 py-0.5 text-[10px] font-bold text-white align-middle">Áo cặp</span>}
+                          {item.productName}
+                        </p>
                         <p className="text-xs text-gray-400">
                           {[item.color, item.size, genderTag(item.gender)].filter(Boolean).join(' · ')}
+                          {item.pairGroupId && ` · ${item.quantity} cặp, giá cặp ${formatCurrency(item.pairPrice)}`}
                         </p>
                         <p className="font-semibold text-gray-900 mt-1">
+                          {isDiscounted(item.originalUnitPrice, item.unitPrice) && (
+                            <span className="mr-1.5 text-xs font-normal text-gray-400 line-through">
+                              {formatCurrency(Number(item.originalUnitPrice) * item.quantity)}
+                            </span>
+                          )}
                           {formatCurrency(item.lineTotal)}
                         </p>
                       </div>
@@ -482,7 +492,7 @@ const Checkout = () => {
               </div>
               {discount > 0 && (
                 <div className="flex justify-between text-green-600">
-                  <span>Giảm giá{appliedVouchers.length > 0 ? ` (${appliedVouchers.map((v) => v.code).join(', ')})` : ''}</span>
+                  <span>Giảm giá{appliedVouchers.length > 0 ? ` (${appliedVouchers.map((v) => v.label || v.code).join(', ')})` : ''}</span>
                   <span>-{formatCurrency(discount)}</span>
                 </div>
               )}

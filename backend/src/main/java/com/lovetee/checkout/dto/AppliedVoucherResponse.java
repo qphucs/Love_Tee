@@ -14,4 +14,6 @@ public class AppliedVoucherResponse {
     private String code;
     private String discountType;
     private BigDecimal discountAmount;
+    /** "LOVE10 - Giảm 10%", "SALE50 - Giảm 50.000 ₫" (code and value of the voucher). */
+    private String label;
 }

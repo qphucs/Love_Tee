@@ -51,7 +51,8 @@ class InvoiceCartSelectionTest {
         service = new InvoiceService(invoiceRepository, mock(InvoiceHistoryRepository.class), cartItemRepository, cartService,
                 checkoutService, mock(VoucherService.class), codeGenerator, shippingFeePolicy,
                 mock(InvoiceStatusService.class), mock(AccountDirectory.class), mock(InventoryService.class),
-                mock(MyAddressService.class), mock(InvoiceWalletPayments.class));
+                mock(MyAddressService.class), mock(InvoiceWalletPayments.class),
+                new com.lovetee.cart.service.CartLinePricing(new com.lovetee.product.service.ProductPricing(java.time.Clock.systemDefaultZone())));
 
         product = Product.builder().productId(1L).productName("Áo đôi").priceBase(new BigDecimal("250000")).isActive(true)
                 .category(Category.builder().categoryId(1).categoryName("Áo").isActive(true).build()).build();

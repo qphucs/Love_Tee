@@ -18,6 +18,8 @@ import { slugify } from '../../utils/searchText';
 import ProductVariantsSection from './product/ProductVariantsSection';
 import ProductImagesSection from './product/ProductImagesSection';
 import ProductImportModal from './product/ProductImportModal';
+import ProductPricingFields from './product/ProductPricingFields';
+import { toInputDateTime } from '../../utils/priceDisplay';
 import { ProductSalesSection, ProductStockHistorySection } from './product/ProductHistorySections';
 import { formatDateTime } from '../../utils/formatDate';
 import { toCategoryTree, categoryOptionLabel } from '../../utils/categoryTree';
@@ -25,7 +27,25 @@ import formatCurrency from '../../utils/formatCurrency';
 import { DEFAULT_GENDER, inputClass, marginOf, toNumberOrNull } from './product/productFormOptions';
 
 // priceBase is a number (null while empty)
-const EMPTY_INFO = { categoryId: '', productName: '', slug: '', description: '', priceBase: null, allowCustomization: false };
+const EMPTY_INFO = {
+  categoryId: '', productName: '', slug: '', description: '', priceBase: null, allowCustomization: false,
+  // sale of a single shirt and pair sale (see ProductPricingFields); dates are <input type="datetime-local"> values
+  salePrice: null, saleWindow: false, saleStartsAt: '', saleEndsAt: '',
+  allowPair: false, pairPrice: null, pairWindow: false, pairStartsAt: '', pairEndsAt: '',
+};
+
+/** Pricing part of the form from the API (product.pricing). */
+const pricingInfo = (pricing) => ({
+  salePrice: pricing?.salePrice == null ? null : Number(pricing.salePrice),
+  saleWindow: Boolean(pricing?.saleStartsAt || pricing?.saleEndsAt),
+  saleStartsAt: toInputDateTime(pricing?.saleStartsAt),
+  saleEndsAt: toInputDateTime(pricing?.saleEndsAt),
+  allowPair: Boolean(pricing?.allowPair),
+  pairPrice: pricing?.pairSalePrice == null ? null : Number(pricing.pairSalePrice),
+  pairWindow: Boolean(pricing?.pairSaleStartsAt || pricing?.pairSaleEndsAt),
+  pairStartsAt: toInputDateTime(pricing?.pairSaleStartsAt),
+  pairEndsAt: toInputDateTime(pricing?.pairSaleEndsAt),
+});
 
 const TABS = [
   { key: 'variants', label: 'Biến thể & số lượng' },
@@ -122,6 +142,7 @@ const ProductFormContent = () => {
       description: data.description || '',
       priceBase: data.priceBase == null ? null : Number(data.priceBase),
       allowCustomization: Boolean(data.allowCustomization),
+      ...pricingInfo(data.pricing),
     };
     setInfo(loaded);
     setSavedInfo(loaded);
@@ -195,6 +216,20 @@ const ProductFormContent = () => {
     else if (info.productName.trim().length > 200) errors.productName = 'Tên sản phẩm tối đa 200 ký tự';
     if (!info.categoryId) errors.categoryId = 'Vui lòng chọn danh mục';
     if (info.priceBase === null || info.priceBase < 0) errors.priceBase = 'Giá bán phải lớn hơn hoặc bằng 0';
+    if (info.salePrice != null && (info.salePrice <= 0 || info.priceBase == null || info.salePrice >= info.priceBase)) {
+      errors.salePrice = 'Giá giảm áo đơn phải lớn hơn 0 và nhỏ hơn giá bán';
+    }
+    if (info.allowPair && info.pairPrice != null && (info.pairPrice <= 0 || info.priceBase == null || info.pairPrice >= info.priceBase * 2)) {
+      errors.pairPrice = 'Giá giảm áo cặp phải lớn hơn 0 và nhỏ hơn 2 × giá bán đơn';
+    }
+    const windowError = (enabled, startsAt, endsAt) => {
+      if (!enabled) return undefined;
+      if (!startsAt || !endsAt) return 'Vui lòng chọn thời gian bắt đầu và kết thúc';
+      return startsAt < endsAt ? undefined : 'Thời gian kết thúc phải sau thời gian bắt đầu';
+    };
+    if (info.salePrice != null) errors.saleWindow = windowError(info.saleWindow, info.saleStartsAt, info.saleEndsAt);
+    if (info.allowPair && info.pairPrice != null) errors.pairWindow = windowError(info.pairWindow, info.pairStartsAt, info.pairEndsAt);
+    Object.keys(errors).forEach((key) => errors[key] === undefined && delete errors[key]);
     if (info.slug.trim() && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(info.slug.trim())) errors.slug = 'Slug chỉ gồm chữ thường không dấu, số và dấu gạch ngang';
     setFieldErrors(errors);
     if (Object.keys(errors).length) toast.error(CHECK_FIELDS_MESSAGE);
@@ -208,6 +243,13 @@ const ProductFormContent = () => {
     description: info.description.trim() || null,
     priceBase: info.priceBase,
     allowCustomization: info.allowCustomization,
+    salePrice: info.salePrice,
+    saleStartsAt: info.salePrice != null && info.saleWindow ? info.saleStartsAt || null : null,
+    saleEndsAt: info.salePrice != null && info.saleWindow ? info.saleEndsAt || null : null,
+    allowPair: info.allowPair,
+    pairPrice: info.allowPair ? info.pairPrice : null,
+    pairSaleStartsAt: info.allowPair && info.pairPrice != null && info.pairWindow ? info.pairStartsAt || null : null,
+    pairSaleEndsAt: info.allowPair && info.pairPrice != null && info.pairWindow ? info.pairEndsAt || null : null,
   });
 
   // ------------------------------------------------------------ create-mode helpers
@@ -639,6 +681,11 @@ const ProductFormContent = () => {
                 );
               })()}
             </div>
+            <ProductPricingFields info={info} errors={fieldErrors}
+              onChange={(patch) => {
+                setInfo((previous) => ({ ...previous, ...patch }));
+                setFieldErrors((previous) => ({ ...previous, salePrice: undefined, pairPrice: undefined, saleWindow: undefined, pairWindow: undefined }));
+              }} />
             <label className="flex items-center gap-3 text-sm text-gray-700">
               <input type="checkbox" name="allowCustomization" checked={info.allowCustomization} onChange={changeInfo} className="rounded text-primary-500" />
               Cho phép in/thêu theo yêu cầu (custom)

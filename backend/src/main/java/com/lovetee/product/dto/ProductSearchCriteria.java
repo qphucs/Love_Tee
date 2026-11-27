@@ -22,6 +22,10 @@ public class ProductSearchCriteria {
     private Boolean allowCustomization;
     /** Admin only: "active", "inactive" or empty for both. The shop always shows active products. */
     private String status;
+    /** Shop collection: "single" (default, every product), "pair" (products also sold as a pair, priced per pair). */
+    private String collection;
+    /** Filled by the service: the shop clock, for the sale windows (never read from the request). */
+    private java.time.LocalDateTime now;
     /** newest (default), price_asc, price_desc, name_asc */
     private String sort;
 }

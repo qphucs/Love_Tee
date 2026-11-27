@@ -31,6 +31,21 @@ public final class VoucherDiscountCalculator {
         return amount.setScale(0, RoundingMode.HALF_UP);
     }
 
+    /** The value of the voucher without its cap: "Giảm 10%", "Giảm 50.000 ₫", "Miễn phí ship", "Quà tặng". */
+    public static String shortLabel(Voucher voucher) {
+        return switch (voucher.discountTypeEnum()) {
+            case PERCENT -> "Giảm " + valueOf(voucher).stripTrailingZeros().toPlainString() + "%";
+            case FIXED -> "Giảm " + MoneyFormat.vnd(valueOf(voucher));
+            case FREE_SHIPPING -> "Miễn phí ship";
+            case GIFT -> "Quà tặng";
+        };
+    }
+
+    /** What the customer sees next to a code: "LOVE10 - Giảm 10%", "SALE50 - Giảm 50.000 ₫". */
+    public static String label(Voucher voucher) {
+        return voucher.getCode() + " - " + shortLabel(voucher);
+    }
+
     /** "Giảm 10% tối đa 100.000 ₫", "Giảm 50.000 ₫", "Miễn phí vận chuyển tối đa 30.000 ₫", "Quà tặng kèm đơn hàng". */
     public static String describe(Voucher voucher) {
         BigDecimal max = voucher.getMaxDiscountAmount();

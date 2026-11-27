@@ -27,6 +27,10 @@ public class CartItem {
     @JoinColumn(name = "variant_id")
     private ProductVariant variant;
 
+    /** Shared by the two lines of a pair ("Áo cặp"); null = a shirt bought on its own. quantity = number of pairs. */
+    @Column(name = "pair_group_id", length = 36)
+    private String pairGroupId;
+
     @Column(name = "quantity", nullable = false)
     @Builder.Default
     private Integer quantity = 1;

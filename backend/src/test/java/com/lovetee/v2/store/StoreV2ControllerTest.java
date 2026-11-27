@@ -81,7 +81,7 @@ class StoreV2ControllerTest {
         mvc.perform(post("/api/v2/pos/invoices").contentType(MediaType.APPLICATION_JSON).content("{\"items\":[]}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
-                .andExpect(jsonPath("$.errors[0].field").value("items"));
+                .andExpect(jsonPath("$.errors[0].field").value("cartNotEmpty"));
         mvc.perform(get("/api/v2/pos/variants/by-code/MK-WOOD")).andExpect(status().isOk());
         verify(posService).lookup(STAFF, "MK-WOOD");
     }

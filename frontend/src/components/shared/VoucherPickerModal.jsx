@@ -46,7 +46,7 @@ const VoucherPickerModal = ({ open, reloadKey, cartItemIds, appliedCodes = [], o
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-pink-50 px-4 py-3 text-sm">
               <span className="flex items-center gap-2 text-pink-700">
                 <Sparkles className="w-4 h-4" />
-                Gợi ý: {suggested.map((voucher) => `${voucher.code} (-${formatCurrency(voucher.discountAmount)})`).join(' + ')}
+                Gợi ý: {suggested.map((voucher) => `${voucher.label || voucher.code} (-${formatCurrency(voucher.discountAmount)})`).join(' + ')}
               </span>
               <button type="button" disabled={busy} onClick={() => onPick(suggested)}
                 className="rounded-xl bg-pink-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-pink-700 disabled:opacity-60">
@@ -73,7 +73,7 @@ const VoucherPickerModal = ({ open, reloadKey, cartItemIds, appliedCodes = [], o
                     </span>
                     <span className="flex-1 min-w-0">
                       <span className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono font-bold text-gray-900">{voucher.code}</span>
+                        <span className="font-mono font-bold text-gray-900">{voucher.label || voucher.code}</span>
                         {voucher.recommended && <span className="text-[11px] px-2 py-0.5 rounded-full bg-pink-600 text-white">Giảm nhiều nhất</span>}
                         {voucher.milestoneName && <span className="text-[11px] px-2 py-0.5 rounded-full bg-pink-50 text-pink-700">Quà cột mốc {voucher.milestoneName}</span>}
                         {voucher.source === 'public' && <span className="text-[11px] px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">Mã công khai</span>}

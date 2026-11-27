@@ -58,7 +58,7 @@ class ProductDiscontinueTest {
                 mock(CategoryRepository.class), mock(CategoryTree.class), productQuery, mock(ProductMapper.class),
                 stock.service, securityUtils, mock(EntityManager.class),
                 mock(com.lovetee.product.repository.ProductColorRepository.class),
-                mock(com.lovetee.inventory.service.StockDocumentService.class));
+                mock(com.lovetee.inventory.service.StockDocumentService.class), new ProductPricing(java.time.Clock.systemDefaultZone()));
     }
 
     @Test

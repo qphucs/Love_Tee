@@ -102,7 +102,7 @@ public class PosV2Controller {
                 : new AvailableVoucherResponse(option.voucherId(), option.customerVoucherId(), option.code(), option.title(),
                         option.discountType(), option.summary(), option.conditions(), option.isCoupleOnly(), option.source(),
                         option.milestoneName(), option.expiresAt(), false, "Không áp dụng tại quầy (không có phí vận chuyển)",
-                        BigDecimal.ZERO, false, null, null)).toList();
+                        BigDecimal.ZERO, false, null, null, option.label())).toList();
     }
 
     /** QR bank transfer: a request of the exact amount, shown as a VietQR of the shop account (transfer text = its code). */

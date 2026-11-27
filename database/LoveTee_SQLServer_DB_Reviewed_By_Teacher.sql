@@ -130,6 +130,13 @@
 --   route (or "estimate" when the map service could not answer) used for the shipping fee of an online order.
 --   Upgrade with database/migrations/025_shipping_distance.sql.
 --
+-- v26 (single / pair collections, product sale prices): products.allow_pair / pair_price are used again (pair_price =
+--   sale price of a pair of two shirts at the shared price, under 2 x price_base); products.sale_price (sale price of
+--   one shirt, under price_base) with sale_starts_at / sale_ends_at, and pair_sale_starts_at / pair_sale_ends_at
+--   (NULL = no limit); invoice_details.original_unit_price (original price of a unit sold at a discount).
+--   cart_items.pair_group_id / invoice_details.pair_group_id hold the two lines of a pair again.
+--   Upgrade with database/migrations/026_pair_and_sale_price.sql.
+--
 -- Note:
 --   This script creates a review database to avoid overwriting old work.
 --   After final approval, you can rename CouplesClothingDB_Reviewed
@@ -421,9 +428,15 @@ CREATE TABLE products (
     description NVARCHAR(MAX) NULL,
     price_base DECIMAL(15,2) NOT NULL,
     allow_customization BIT NOT NULL DEFAULT 0,
-    -- v20: can be bought as a pair; pair_price NULL = 2 x price_base
+    -- v26: sale price of one shirt (NULL = no discount) and its optional window
+    sale_price DECIMAL(15,2) NULL,
+    sale_starts_at DATETIME2(0) NULL,
+    sale_ends_at DATETIME2(0) NULL,
+    -- v20/v26: also sold as a pair; pair_price = sale price of a pair (NULL = the two original prices), optional window
     allow_pair BIT NOT NULL CONSTRAINT DF_products_allow_pair DEFAULT 0,
     pair_price DECIMAL(15,2) NULL,
+    pair_sale_starts_at DATETIME2(0) NULL,
+    pair_sale_ends_at DATETIME2(0) NULL,
     is_active BIT NOT NULL DEFAULT 1,
     created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
     updated_at DATETIME2 NOT NULL DEFAULT GETDATE(),
@@ -436,7 +449,11 @@ CREATE TABLE products (
     CONSTRAINT FK_products_categories
         FOREIGN KEY (category_id) REFERENCES categories(category_id),
     CONSTRAINT CK_products_price_base CHECK (price_base >= 0),
-    CONSTRAINT CK_products_pair_price CHECK (pair_price IS NULL OR pair_price >= 0)
+    CONSTRAINT CK_products_pair_price CHECK (pair_price IS NULL OR (pair_price > 0 AND pair_price < 2 * price_base)),
+    CONSTRAINT CK_products_sale_price CHECK (sale_price IS NULL OR (sale_price > 0 AND sale_price < price_base)),
+    CONSTRAINT CK_products_sale_window CHECK (sale_starts_at IS NULL OR sale_ends_at IS NULL OR sale_starts_at < sale_ends_at),
+    CONSTRAINT CK_products_pair_sale_window
+        CHECK (pair_sale_starts_at IS NULL OR pair_sale_ends_at IS NULL OR pair_sale_starts_at < pair_sale_ends_at)
 );
 
 CREATE UNIQUE INDEX UX_products_product_code ON products(product_code);
@@ -888,6 +905,7 @@ CREATE TABLE invoice_details (
     quantity INT NOT NULL,
     unit_price DECIMAL(15,2) NOT NULL,
     line_total DECIMAL(15,2) NOT NULL,
+    original_unit_price DECIMAL(15,2) NULL,     -- v26: original price of a unit sold at a discount
     custom_request_item_id INT NULL,            -- shirt of a custom request (v2)
 
     CONSTRAINT FK_invoice_details_invoices

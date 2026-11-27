@@ -3,6 +3,7 @@ package com.lovetee.checkout.service;
 import com.lovetee.account.service.AccountDirectory;
 import com.lovetee.cart.entity.CartItem;
 import com.lovetee.cart.repository.CartItemRepository;
+import com.lovetee.cart.service.CartLinePricing;
 import com.lovetee.cart.service.CartService;
 import com.lovetee.common.exception.ConflictException;
 import com.lovetee.checkout.dto.*;
@@ -51,6 +52,7 @@ public class InvoiceService {
     private final InventoryService inventoryService;
     private final MyAddressService myAddressService;
     private final InvoiceWalletPayments walletPayments;
+    private final CartLinePricing linePricing;
 
     /**
      * Online orders accept cash on delivery or bank transfer, with or without a part from Ví LoveTee, or the wallet
@@ -77,6 +79,8 @@ public class InvoiceService {
 
         BigDecimal subtotal = BigDecimal.ZERO;
         List<InvoiceDetail> details = new ArrayList<>();
+        // single shirts at their price now (sale applied), pairs at the pair price split between their two lines
+        Map<Long, CartLinePricing.LinePrice> prices = linePricing.pricesOf(cartItems);
 
         for (CartItem item : cartItems) {
             ProductVariant variant = item.getVariant();
@@ -84,11 +88,15 @@ public class InvoiceService {
                 throw new ConflictException("Sản phẩm \"" + (variant != null && variant.getProduct() != null ? variant.getProduct().getProductName() : "trong giỏ")
                         + "\"" + (variant != null ? " (" + variant.getSize() + " / " + variant.getColor() + ")" : "") + " đã ngừng bán, vui lòng xoá khỏi giỏ hàng");
             }
-            // every piece at the price of its variant: no discount for several pieces
-            BigDecimal unitPrice = CartService.unitPriceOf(item);
+            if (!CartService.isLineSellable(item)) {
+                throw new ConflictException("\"" + variant.getProduct().getProductName() + "\": " + CartService.PAIR_NOT_SOLD
+                        + ", vui lòng xoá cặp khỏi giỏ hàng");
+            }
+            CartLinePricing.LinePrice price = prices.get(item.getCartItemId());
+            BigDecimal unitPrice = price.unitPrice();
             String productName = variant.getProduct().getProductName();
             String sku = variant.getSku();
-            String option = "Size: " + variant.getSize() + " | Màu: " + variant.getColor();
+            String option = (item.getPairGroupId() != null ? "Áo cặp | " : "") + "Size: " + variant.getSize() + " | Màu: " + variant.getColor();
 
             BigDecimal lineTotal = unitPrice.multiply(BigDecimal.valueOf(item.getQuantity()));
             subtotal = subtotal.add(lineTotal);
@@ -100,6 +108,8 @@ public class InvoiceService {
                     .optionSnapshot(option)
                     .quantity(item.getQuantity())
                     .unitPrice(unitPrice)
+                    .originalUnitPrice(price.discounted() ? price.originalUnitPrice() : null)
+                    .pairGroupId(item.getPairGroupId())
                     .lineTotal(lineTotal)
                     .build());
         }
@@ -182,7 +192,7 @@ public class InvoiceService {
         voucherService.consume(customerId.intValue(), invoice.getInvoiceId().intValue(), totals.subtotalAmount(),
                 totals.shippingFee(), totals.appliedVouchers().stream()
                         .map(applied -> new AppliedVoucher(applied.getVoucherId(), applied.getCustomerVoucherId(),
-                                applied.getCode(), applied.getDiscountType(), applied.getDiscountAmount()))
+                                applied.getCode(), applied.getDiscountType(), applied.getDiscountAmount(), applied.getLabel()))
                         .toList());
     }
 
@@ -250,7 +260,9 @@ public class InvoiceService {
                         .option(d.getOptionSnapshot())
                         .quantity(d.getQuantity())
                         .unitPrice(d.getUnitPrice())
+                        .originalUnitPrice(d.getOriginalUnitPrice())
                         .lineTotal(d.getLineTotal())
+                        .pairGroupId(d.getPairGroupId())
                         .customRequestId(d.getCustomRequestId())
                         .customRequestItemId(d.getCustomRequestItemId())
                         .build());

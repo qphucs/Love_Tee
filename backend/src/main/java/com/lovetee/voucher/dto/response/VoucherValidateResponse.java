@@ -14,5 +14,7 @@ public record VoucherValidateResponse(
         String code,
         String discountType,
         String summary,
-        BigDecimal discountAmount) {
+        BigDecimal discountAmount,
+        /** "LOVE10 - Giảm 10%"; the code alone when the code is unknown. */
+        String label) {
 }

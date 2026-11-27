@@ -60,7 +60,22 @@ const readTabs = (email) => {
     return { tabs: [tab], activeId: tab.id };
   }
 };
-const unitsOf = (cart) => cart.reduce((sum, item) => sum + item.quantity, 0);
+// a pair line holds 2 shirts per pair
+const unitsOf = (cart) => cart.reduce((sum, item) => sum + item.quantity * (item.pairKey ? 2 : 1), 0);
+
+/** Key of a cart line: variantId of a shirt sold on its own, pairKey of a pair ("Áo cặp"). */
+const lineKey = (item) => item.pairKey || item.variantId;
+
+/** Pairs both shirts allow (the same variant twice needs 2 per pair). */
+const pairLimit = ({ first, second }) => (first.variantId === second.variantId
+  ? Math.floor(first.stock / 2) : Math.min(first.stock, second.stock));
+
+/** Body of quote / checkout: single shirts in items, pairs in pairs (in cart order: quote lines "pair-N"). */
+const cartPayload = (cart) => ({
+  items: cart.filter((item) => !item.pairKey).map(({ variantId, quantity }) => ({ variantId, quantity })),
+  pairs: cart.filter((item) => item.pairKey)
+    .map(({ first, second, quantity }) => ({ firstVariantId: first.variantId, secondVariantId: second.variantId, quantity })),
+});
 
 /** /staff/pos — the counter: products and the shop stock on the left, the cart, customer, vouchers and payment on the right. */
 const StaffPos = () => {
@@ -186,7 +201,7 @@ const StaffPos = () => {
     }
     let cancelled = false;
     const timer = setTimeout(() => {
-      posApi.quote({ customerId: customer?.customerId ?? null, items: cart.map(({ variantId, quantity }) => ({ variantId, quantity })), voucherCodes })
+      posApi.quote({ customerId: customer?.customerId ?? null, ...cartPayload(cart), voucherCodes })
         .then((result) => { if (!cancelled) { setQuote(result); setQuoteError(''); } })
         .catch((err) => { if (!cancelled) setQuoteError(err.message); });
     }, 250);
@@ -210,14 +225,33 @@ const StaffPos = () => {
       toast.warning(`${variant.sku} đã hết hàng`);
       return;
     }
-    const line = cart.find((item) => item.variantId === variant.variantId);
+    const isSame = (item) => !item.pairKey && item.variantId === variant.variantId;
+    const line = cart.find(isSame);
     if (line && line.quantity >= variant.stock) {
       toast.warning(`${variant.sku} chỉ còn ${variant.stock} sản phẩm`);
       return;
     }
-    setCart((current) => (current.some((item) => item.variantId === variant.variantId)
-      ? current.map((item) => (item.variantId === variant.variantId ? { ...item, quantity: item.quantity + 1 } : item))
+    setCart((current) => (current.some(isSame)
+      ? current.map((item) => (isSame(item) ? { ...item, quantity: item.quantity + 1 } : item))
       : [...current, { ...variant, productName, thumbnailUrl, quantity: 1 }]));
+  };
+
+  /** "Bán cặp": two shirts of one product at the pair price; the same two shirts again add one pair. */
+  const addPair = (first, second, product) => {
+    const ids = [first.variantId, second.variantId].sort((a, b) => a - b).join('-');
+    const existing = cart.find((item) => item.pairKey && item.pairIds === ids);
+    const limit = pairLimit({ first, second });
+    if ((existing?.quantity || 0) >= limit) {
+      toast.warning(limit === 0 ? 'Cặp áo này đã hết hàng' : `Chỉ còn đủ hàng cho ${limit} cặp`);
+      return;
+    }
+    setCart((current) => (existing
+      ? current.map((item) => (item === existing ? { ...item, quantity: item.quantity + 1 } : item))
+      : [...current, {
+        pairKey: `pair-${Date.now()}`, pairIds: ids, first, second, quantity: 1,
+        productName: product.productName, thumbnailUrl: product.thumbnailUrl, pairPrice: product.pairPrice,
+      }]));
+    toast.success(`Đã thêm cặp ${first.color}/${first.size} + ${second.color}/${second.size}`);
   };
 
   // "Quét mã" (camera): each code read is a SKU added like a pick in "Chọn sản phẩm"
@@ -236,11 +270,15 @@ const StaffPos = () => {
     }
   };
 
-  /** Typed or +/- quantity of a cart line (at most the stock on hand). */
-  const setQuantity = (variantId, quantity) => setCart((current) => current
-    .map((item) => (item.variantId === variantId ? { ...item, quantity: Math.min(item.stock, quantity) } : item))
+  /**
+   * Typed or +/- quantity of a cart line, by its key (variantId of a single shirt, pairKey of a pair): at most the
+   * stock on hand, for a pair the number of pairs both shirts allow.
+   */
+  const setQuantity = (key, quantity) => setCart((current) => current
+    .map((item) => (lineKey(item) === key
+      ? { ...item, quantity: Math.min(item.pairKey ? pairLimit(item) : item.stock, quantity) } : item))
     .filter((item) => item.quantity > 0));
-  const removeLine = (variantId) => setCart((current) => current.filter((item) => item.variantId !== variantId));
+  const removeLine = (key) => setCart((current) => current.filter((item) => lineKey(item) !== key));
 
   // ---- sale tabs: nothing is reserved while a tab waits; prices and stock are quoted again when it is shown
   /** Shows a tab: its cart, customer and voucher become the sale being made. */
@@ -410,7 +448,7 @@ const StaffPos = () => {
     try {
       const detail = await posApi.checkout({
         customerId: customer?.customerId ?? null,
-        items: cart.map(({ variantId, quantity }) => ({ variantId, quantity })),
+        ...cartPayload(cart),
         voucherCodes: quote?.appliedVouchers.map((voucher) => voucher.code) || [],
         payments,
       });
@@ -538,7 +576,48 @@ const StaffPos = () => {
                   </thead>
                   <tbody className="divide-y divide-gray-100">
                     {cart.map((item) => {
-                      const line = quote?.lines.find((quoted) => quoted.variantId === item.variantId);
+                      if (item.pairKey) {
+                        // the N-th pair of the cart is priced by the quote lines "pair-N"
+                        const index = cart.filter((other) => other.pairKey).indexOf(item) + 1;
+                        const pairLines = quote?.lines.filter((quoted) => quoted.pairKey === `pair-${index}`) || [];
+                        const total = pairLines.reduce((sum, quoted) => sum + Number(quoted.lineTotal), 0);
+                        const pairPrice = pairLines[0]?.pairPrice ?? item.pairPrice;
+                        const original = pairLines.reduce((sum, quoted) => sum + Number(quoted.originalUnitPrice || 0), 0);
+                        return (
+                          <tr key={item.pairKey}>
+                            <td className="px-3 py-2"><ProductThumb url={item.thumbnailUrl} name={item.productName} className="w-12 h-12" /></td>
+                            <td className="px-3 py-2 min-w-[10rem]">
+                              <p className="font-medium text-gray-900">
+                                <span className="mr-1.5 rounded-md bg-primary-600 px-1.5 py-0.5 text-[10px] font-bold text-white">Áo cặp</span>
+                                {item.productName}
+                              </p>
+                              <p className="text-xs font-mono text-gray-500">{item.first.sku} + {item.second.sku}</p>
+                            </td>
+                            <td className="px-3 py-2 text-[11px]">
+                              <p>Áo 1: {item.first.color} / {item.first.size}</p>
+                              <p>Áo 2: {item.second.color} / {item.second.size}</p>
+                            </td>
+                            <td className="px-3 py-2 text-right whitespace-nowrap">
+                              {original > Number(pairPrice) && <span className="block text-[11px] text-gray-400 line-through"><MoneyText value={original} /></span>}
+                              <MoneyText value={pairPrice} /> <span className="text-[11px] text-gray-500">/ cặp</span>
+                            </td>
+                            <td className="px-3 py-2">
+                              <div className="flex flex-col items-center gap-0.5">
+                                <QuantityStepper value={item.quantity} min={1} max={Math.max(pairLimit(item), 1)} size="sm" label={`Số cặp ${item.productName}`}
+                                  onCommit={(quantity) => setQuantity(item.pairKey, quantity)} />
+                                <span className="text-[11px] text-gray-400">{item.quantity} cặp = {item.quantity * 2} áo</span>
+                              </div>
+                            </td>
+                            <td className="px-3 py-2 text-right whitespace-nowrap font-semibold text-primary-600">
+                              <MoneyText value={pairLines.length ? total : Number(item.pairPrice || 0) * item.quantity} />
+                            </td>
+                            <td className="px-3 py-2 text-right">
+                              <button type="button" onClick={() => removeLine(item.pairKey)} className="p-1 text-gray-400 hover:text-red-600" aria-label={`Bỏ cặp ${item.productName} khỏi giỏ`}><Trash2 className="w-4 h-4" /></button>
+                            </td>
+                          </tr>
+                        );
+                      }
+                      const line = quote?.lines.find((quoted) => !quoted.pairKey && quoted.variantId === item.variantId);
                       return (
                         <tr key={item.variantId}>
                           <td className="px-3 py-2"><ProductThumb url={item.thumbnailUrl} name={item.productName} className="w-12 h-12" /></td>
@@ -550,7 +629,12 @@ const StaffPos = () => {
                             <span className="inline-block mr-1 mb-1 text-[11px] font-medium rounded-md bg-sky-50 text-sky-700 px-1.5 py-0.5">Size {item.size}</span>
                             <span className="inline-block text-[11px] font-medium rounded-md bg-rose-50 text-rose-700 px-1.5 py-0.5">{item.color}</span>
                           </td>
-                          <td className="px-3 py-2 text-right whitespace-nowrap"><MoneyText value={line?.unitPrice ?? item.price} /></td>
+                          <td className="px-3 py-2 text-right whitespace-nowrap">
+                            {Number(line?.originalUnitPrice ?? item.originalPrice ?? 0) > Number(line?.unitPrice ?? item.price) && (
+                              <span className="block text-[11px] text-gray-400 line-through"><MoneyText value={line?.originalUnitPrice ?? item.originalPrice} /></span>
+                            )}
+                            <MoneyText value={line?.unitPrice ?? item.price} />
+                          </td>
                           <td className="px-3 py-2">
                             <div className="flex flex-col items-center gap-0.5">
                               <QuantityStepper value={item.quantity} min={1} max={item.stock} size="sm" label={`Số lượng ${item.sku}`}
@@ -818,7 +902,8 @@ const StaffPos = () => {
           onCompositionEnd: (event) => { setComposing(false); setKeyword(event.currentTarget.value); },
         }}
         products={products} loading={productsLoading} searchedKeyword={searchedKeyword} cart={cart} sizeTags={sizeTags}
-        onAdd={(variant, product) => addVariant(variant, product.productName, product.thumbnailUrl)} />
+        onAdd={(variant, product) => addVariant(variant, product.productName, product.thumbnailUrl)}
+        onAddPair={addPair} />
       <CameraScanModal open={cameraOpen} onClose={() => setCameraOpen(false)} onCode={scan} />
 
       {returning && <ReturnModal onClose={() => setReturning(false)} onDone={returnDone} />}

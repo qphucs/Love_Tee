@@ -17,6 +17,68 @@ import EmptyState from '../components/shared/EmptyState';
 import CartSuggestions from '../components/shared/CartSuggestions';
 import CartItemEditModal from '../components/shared/CartItemEditModal';
 import useCart from '../hooks/useCart';
+import { groupCartLines, isLineSelectable } from '../utils/cartPairs';
+import { discountBadge, isDiscounted } from '../utils/priceDisplay';
+
+/**
+ * "Áo cặp" in the cart: its two lines as one block (one tick, one number of pairs, removed together), at the pair
+ * price; the original price of the pair is struck through when the pair is cheaper.
+ */
+const PairCartRow = ({ lines, selected, selectable, updating, quantitySync, onToggle, onQuantity, onRemove }) => {
+  const [first] = lines;
+  const pairs = first.quantity;
+  const total = lines.reduce((sum, line) => sum + Number(line.lineTotal || 0), 0);
+  const unavailable = lines.find((line) => line.available === false);
+  const left = Math.min(...lines.map((line) => Number(line.availableQuantity || 0)));
+  return (
+    <div className={`flex flex-wrap items-start gap-3 border-b border-fill py-[18px] last:border-b-0 sm:flex-nowrap sm:gap-4 ${updating || unavailable ? 'opacity-60' : ''}`}>
+      <Checkbox checked={selected} disabled={!selectable} onChange={(event) => onToggle(event.target.checked)}
+        aria-label={`Chọn cặp ${first.productName} để thanh toán`} />
+      <div className="flex shrink-0 -space-x-4">
+        {lines.map((line) => (
+          <span key={line.cartItemId} className="h-16 w-16 overflow-hidden rounded-[14px] bg-warm-100 ring-2 ring-white sm:h-[70px] sm:w-[70px]">
+            <ProductThumb url={line.imageUrl} name={line.productName} className="h-full w-full" />
+          </span>
+        ))}
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <div className="min-w-0 break-words text-[15px] font-semibold leading-snug">
+          <span className="mr-2 rounded-full bg-btn px-2 py-0.5 align-middle text-[11px] font-bold text-white">Áo cặp</span>
+          {first.productName}
+          {unavailable && <span className="ds-tag ml-2 align-middle">{unavailable.unavailableReason || 'Không mua được'}</span>}
+        </div>
+        <div className="flex flex-col gap-1">
+          {lines.map((line, index) => (
+            <span key={line.cartItemId} className="flex flex-wrap gap-2 text-xs">
+              <b className="text-warm-700">Áo {index + 1}:</b>
+              <span className="ds-tag-soft">Màu: {line.color}</span>
+              <span className="ds-tag-soft">Size: {line.size}</span>
+            </span>
+          ))}
+        </div>
+        <span className="ds-sub">
+          {isDiscounted(first.pairOriginalPrice, first.pairPrice) && (
+            <span className="mr-1.5 text-warm-400 line-through">{formatCurrency(first.pairOriginalPrice)}</span>
+          )}
+          {formatCurrency(first.pairPrice)} / cặp
+          {discountBadge(first.pairOriginalPrice, first.pairPrice) && (
+            <span className="ml-1.5 font-semibold text-price">{discountBadge(first.pairOriginalPrice, first.pairPrice)}</span>
+          )}
+        </span>
+      </div>
+      <div className="flex shrink-0 flex-col items-end gap-2.5 max-sm:basis-full max-sm:flex-row max-sm:items-center max-sm:justify-between max-sm:pl-8">
+        <span className="font-extrabold text-price tabular-nums">{formatCurrency(total)}</span>
+        <QuantityStepper variant="soft" key={`${first.cartItemId}-${quantitySync}`} value={pairs} min={1}
+          max={left > 0 ? Math.max(left, pairs) : 99} disabled={Boolean(unavailable) && !(left > 0)} label={`Số cặp ${first.productName}`}
+          onCommit={onQuantity} />
+        <span className="text-[11px] text-warm-500">{pairs} cặp = {pairs * 2} áo</span>
+        <button type="button" onClick={onRemove} disabled={updating} className="h-8 text-xs text-warm-500 hover:text-btn max-md:h-10">
+          Xóa cả cặp
+        </button>
+      </div>
+    </div>
+  );
+};
 
 
 const Cart = () => {
@@ -31,7 +93,8 @@ const Cart = () => {
   const [error, setError] = useState(null);
   // a discontinued product, or more than what can still be ordered (stock minus pending online orders), cannot be
   // ticked: it stays in the cart until it is removed or reduced, and does not block the other lines
-  const selectableItems = items.filter((item) => item.available !== false);
+  // the two lines of a pair are ticked together: both must be available
+  const selectableItems = items.filter((item) => isLineSelectable(item, items));
   const unavailableCount = items.length - selectableItems.length;
   // only the ticked lines are priced and ordered; the others stay in the cart
   const selectedItems = items.filter(isSelected);
@@ -159,7 +222,13 @@ const Cart = () => {
     try {
       setUpdatingId(cartItemId);
       const updatedItem = await cartApi.updateCartItem(cartItemId, newQty);
-      setItems((current) => current.map((item) => (item.cartItemId === cartItemId ? updatedItem : item)));
+      if (updatedItem?.pairGroupId) {
+        // the number of pairs changes both lines of the pair: read them again
+        const data = await cartApi.getCart();
+        setItems(data?.items || []);
+      } else {
+        setItems((current) => current.map((item) => (item.cartItemId === cartItemId ? updatedItem : item)));
+      }
       await refreshPreview(appliedVouchers.map((v) => v.code), selectedIds);
       refreshCart();
     } catch {
@@ -171,15 +240,18 @@ const Cart = () => {
   };
 
   const handleRemoveItem = async (item) => {
+    const pair = item.pairGroupId ? items.filter((current) => current.pairGroupId === item.pairGroupId) : null;
     const ok = await confirm({
-      title: 'Xoá sản phẩm khỏi giỏ?',
-      message: `${item.productName}${item.size || item.color ? ` (${[item.color, item.size].filter(Boolean).join(' / ')})` : ''} × ${item.quantity} sẽ bị xoá khỏi giỏ hàng.`,
-      confirmText: 'Xoá khỏi giỏ',
+      title: pair ? 'Xoá cặp áo khỏi giỏ?' : 'Xoá sản phẩm khỏi giỏ?',
+      message: pair
+        ? `${item.productName}: cặp ${pair.map((line) => `${line.color} / ${line.size}`).join(' + ')} × ${item.quantity} cặp sẽ bị xoá khỏi giỏ hàng (cả hai áo).`
+        : `${item.productName}${item.size || item.color ? ` (${[item.color, item.size].filter(Boolean).join(' / ')})` : ''} × ${item.quantity} sẽ bị xoá khỏi giỏ hàng.`,
+      confirmText: pair ? 'Xoá cả cặp' : 'Xoá khỏi giỏ',
       tone: 'danger',
       onConfirm: () => cartApi.removeCartItem(item.cartItemId),
     });
     if (!ok) return;
-    const remaining = items.filter((current) => current.cartItemId !== item.cartItemId);
+    const remaining = items.filter((current) => (pair ? current.pairGroupId !== item.pairGroupId : current.cartItemId !== item.cartItemId));
     setItems(remaining); // a removed ticked line changes the ticks, which prices the cart again
     toast.success(`Đã xoá ${item.productName} khỏi giỏ hàng`);
     refreshCart();
@@ -350,7 +422,20 @@ const Cart = () => {
               <button type="button" onClick={handleClearCart} className="h-10 px-1 text-xs text-warm-500 hover:text-btn">Xóa tất cả</button>
             </div>
 
-            {items.map((item) => (
+            {groupCartLines(items).map((row) => {
+              if (row.type === 'pair') {
+                return (
+                  <PairCartRow key={row.key} lines={row.lines} quantitySync={quantitySync}
+                    selected={row.lines.every((line) => isSelected(line))}
+                    selectable={isLineSelectable(row.lines[0], items)}
+                    updating={row.lines.some((line) => line.cartItemId === updatingId)}
+                    onToggle={(checked) => setItemsSelected(row.lines.map((line) => line.cartItemId), checked)}
+                    onQuantity={(pairs) => handleUpdateQuantity(row.lines[0].cartItemId, pairs)}
+                    onRemove={() => handleRemoveItem(row.lines[0])} />
+                );
+              }
+              const { item } = row;
+              return (
               <div key={item.cartItemId}
                 className={`flex flex-wrap items-center gap-3 sm:flex-nowrap sm:gap-4 border-b border-fill py-[18px] last:border-b-0 transition-opacity ${
                   updatingId === item.cartItemId || item.available === false ? 'opacity-60' : ''}`}>
@@ -378,7 +463,12 @@ const Cart = () => {
                     {item.size && <span className="ds-tag-soft">Size: {item.size}</span>}
                     {genderTag(item.gender) && <span className="ds-tag-soft">{genderTag(item.gender)}</span>}
                   </div>
-                  <span className="ds-sub">{formatCurrency(item.unitPrice)} / cái</span>
+                  <span className="ds-sub">
+                    {isDiscounted(item.originalUnitPrice, item.unitPrice) && (
+                      <span className="mr-1.5 text-warm-400 line-through">{formatCurrency(item.originalUnitPrice)}</span>
+                    )}
+                    {formatCurrency(item.unitPrice)} / cái
+                  </span>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-2.5 max-sm:basis-full max-sm:flex-row max-sm:items-center max-sm:justify-between max-sm:pl-8">
                   <span className="font-extrabold text-price tabular-nums">{formatCurrency(item.lineTotal)}</span>
@@ -392,7 +482,8 @@ const Cart = () => {
                   </button>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
           <p className="text-[13px] text-warm-500">Mỗi sản phẩm có thể in tên hoặc ngày kỷ niệm. Xem trước mẫu trước khi gửi shop duyệt.</p>
         </div>

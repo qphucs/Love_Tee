@@ -3,9 +3,10 @@
 const PENDING_CART_KEY = 'lovetee_pending_cart_action';
 
 export const pendingCartAction = {
-  save({ productId, variantId, quantity, buyNow = false }) {
+  /** secondVariantId: set for a pair ("Áo cặp"), quantity is then the number of pairs. */
+  save({ productId, variantId, secondVariantId = null, quantity, buyNow = false }) {
     try {
-      sessionStorage.setItem(PENDING_CART_KEY, JSON.stringify({ productId, variantId, quantity, buyNow }));
+      sessionStorage.setItem(PENDING_CART_KEY, JSON.stringify({ productId, variantId, secondVariantId, quantity, buyNow }));
     } catch {
       // ignore: the guest just has to click again after signing in
     }

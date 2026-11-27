@@ -42,7 +42,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.lovetee.common.util.MoneyFormat;
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -75,6 +77,7 @@ public class AdminProductService {
     private final EntityManager entityManager;
     private final ProductColorRepository colorRepository;
     private final StockDocumentService stockDocumentService;
+    private final ProductPricing pricing;
 
     // ---------------------------------------------------------------- products
 
@@ -141,6 +144,10 @@ public class AdminProductService {
                 .allowCustomization(Boolean.TRUE.equals(request.getAllowCustomization()))
                 .isActive(active)
                 .build();
+        applyPrices(product, request);
+        if (request.getInitialImport() != null) {
+            refuseImportAboveSellingPrice(product, request);
+        }
         // the generated product_code is read back after the insert (it prefixes the SKUs)
         product = productRepository.saveAndFlush(product);
 
@@ -218,7 +225,8 @@ public class AdminProductService {
         if (request.getAllowCustomization() != null) {
             product.setAllowCustomization(request.getAllowCustomization());
         }
-        refuseBelowCost(product.getVariants(), request.getConfirmBelowCost());
+        applyPrices(product, request);
+        refuseBelowCost(product.getVariants(), request.getConfirmBelowCost(), pricing);
         productRepository.save(product);
         return productMapper.toDetail(product, false);
     }
@@ -330,7 +338,7 @@ public class AdminProductService {
         if (request.getWeightG() != null) {
             variant.setWeightG(request.getWeightG());
         }
-        refuseBelowCost(List.of(variant), request.getConfirmBelowCost());
+        refuseBelowCost(List.of(variant), request.getConfirmBelowCost(), pricing);
         return toVariantResponse(variantRepository.save(variant));
     }
 
@@ -342,15 +350,107 @@ public class AdminProductService {
      * unless the admin confirms it (clearance, damaged goods). Variants never bought with a price have no cost.
      */
     static void refuseBelowCost(List<ProductVariant> variants, Boolean confirmed) {
+        refuseBelowCost(variants, confirmed, null);
+    }
+
+    /**
+     * Same check on the prices the shop sells at now: the single price (sale applied) and, when the pair sale is on, the
+     * share of one shirt in a pair of two of this variant. pricing null = original prices only (older callers).
+     */
+    static void refuseBelowCost(List<ProductVariant> variants, Boolean confirmed, ProductPricing pricing) {
         if (Boolean.TRUE.equals(confirmed)) {
             return;
         }
-        List<String> losses = variants.stream()
-                .filter(variant -> Boolean.TRUE.equals(variant.getIsActive()) && variant.getCostPrice() != null)
-                .filter(variant -> variant.getEffectivePrice().compareTo(variant.getCostPrice()) < 0)
-                .map(variant -> variant.getSku() + ": bán " + MoneyFormat.vnd(variant.getEffectivePrice())
-                        + " < vốn " + MoneyFormat.vnd(variant.getCostPrice()))
-                .toList();
+        List<String> losses = new ArrayList<>();
+        for (ProductVariant variant : variants) {
+            if (!Boolean.TRUE.equals(variant.getIsActive()) || variant.getCostPrice() == null) {
+                continue;
+            }
+            BigDecimal single = pricing == null ? variant.getEffectivePrice() : pricing.single(variant).price();
+            if (single.compareTo(variant.getCostPrice()) < 0) {
+                losses.add(variant.getSku() + ": bán " + MoneyFormat.vnd(single) + " < vốn "
+                        + MoneyFormat.vnd(variant.getCostPrice()));
+            } else if (pricing != null && pricing.pairSaleActive(variant.getProduct())) {
+                BigDecimal share = pricing.pair(variant, variant).firstShare();
+                if (share.compareTo(variant.getCostPrice()) < 0) {
+                    losses.add(variant.getSku() + ": bán theo cặp " + MoneyFormat.vnd(share) + "/áo < vốn "
+                            + MoneyFormat.vnd(variant.getCostPrice()));
+                }
+            }
+        }
+        if (!losses.isEmpty()) {
+            throw new ConflictException(BELOW_COST + " (" + String.join("; ", losses)
+                    + "). Xác nhận bán dưới giá vốn nếu muốn vẫn lưu.");
+        }
+    }
+
+    /**
+     * Sale prices of a create / update. Single sale: under the shared price, optional window. Pair: allowPair (null =
+     * unchanged on update), pair sale price under 2 x the shared price, optional window. A window needs its price and
+     * an end after its start.
+     */
+    private void applyPrices(Product product, ProductUpsertRequest request) {
+        BigDecimal base = product.getPriceBase();
+        BigDecimal sale = request.getSalePrice();
+        if (sale != null && (sale.signum() <= 0 || sale.compareTo(base) >= 0)) {
+            throw new BadRequestException("Giá giảm áo đơn phải lớn hơn 0 và nhỏ hơn giá bán " + MoneyFormat.vnd(base));
+        }
+        checkWindow(sale, request.getSaleStartsAt(), request.getSaleEndsAt(), "giá giảm áo đơn");
+        product.setSalePrice(sale);
+        product.setSaleStartsAt(sale == null ? null : request.getSaleStartsAt());
+        product.setSaleEndsAt(sale == null ? null : request.getSaleEndsAt());
+
+        if (request.getAllowPair() != null) {
+            product.setAllowPair(request.getAllowPair());
+        }
+        BigDecimal pairPrice = request.getPairPrice();
+        BigDecimal sharedPair = base.multiply(BigDecimal.TWO);
+        if (pairPrice != null && (pairPrice.signum() <= 0 || pairPrice.compareTo(sharedPair) >= 0)) {
+            throw new BadRequestException("Giá giảm áo cặp phải lớn hơn 0 và nhỏ hơn giá 2 áo đơn "
+                    + MoneyFormat.vnd(sharedPair));
+        }
+        checkWindow(pairPrice, request.getPairSaleStartsAt(), request.getPairSaleEndsAt(), "giá giảm áo cặp");
+        product.setPairPrice(pairPrice);
+        product.setPairSaleStartsAt(pairPrice == null ? null : request.getPairSaleStartsAt());
+        product.setPairSaleEndsAt(pairPrice == null ? null : request.getPairSaleEndsAt());
+    }
+
+    private static void checkWindow(BigDecimal price, LocalDateTime startsAt, LocalDateTime endsAt, String what) {
+        if (price == null) {
+            return;
+        }
+        if (startsAt != null && endsAt != null && !startsAt.isBefore(endsAt)) {
+            throw new BadRequestException("Thời gian kết thúc " + what + " phải sau thời gian bắt đầu");
+        }
+    }
+
+    /**
+     * Creation with its first receipt: a purchase price above what one shirt sells at (single price, or its share of a
+     * pair when the pair sale is on) is selling at a loss; refused unless the admin confirmed it.
+     */
+    private void refuseImportAboveSellingPrice(Product product, ProductUpsertRequest request) {
+        if (Boolean.TRUE.equals(request.getConfirmBelowCost())) {
+            return;
+        }
+        List<String> losses = new ArrayList<>();
+        for (ProductImportRequest.Line line : request.getInitialImport().getLines()) {
+            BigDecimal ownPrice = request.getVariants().stream()
+                    .filter(variant -> variant.getSize() != null && variant.getColor() != null
+                            && variant.getSize().trim().equalsIgnoreCase(line.getSize().trim())
+                            && variant.getColor().trim().equalsIgnoreCase(line.getColor().trim()))
+                    .map(VariantUpsertRequest::getPriceOverride)
+                    .filter(Objects::nonNull)
+                    .findFirst().orElse(null);
+            ProductVariant priced = ProductVariant.builder().product(product).priceOverride(ownPrice).build();
+            BigDecimal selling = pricing.single(priced).price();
+            if (pricing.pairSaleActive(product)) {
+                selling = selling.min(pricing.pair(priced, priced).firstShare());
+            }
+            if (line.getUnitCost() != null && selling.compareTo(line.getUnitCost()) < 0) {
+                losses.add(line.getSize().trim() + " / " + line.getColor().trim() + ": bán " + MoneyFormat.vnd(selling)
+                        + " < giá nhập " + MoneyFormat.vnd(line.getUnitCost()));
+            }
+        }
         if (!losses.isEmpty()) {
             throw new ConflictException(BELOW_COST + " (" + String.join("; ", losses)
                     + "). Xác nhận bán dưới giá vốn nếu muốn vẫn lưu.");

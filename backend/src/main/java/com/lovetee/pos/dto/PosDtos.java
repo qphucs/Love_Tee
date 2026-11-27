@@ -16,13 +16,18 @@ public final class PosDtos {
 
     // ---------------------------------------------------------------- catalogue
 
-    /** stock: on hand (the counter sells it); reserved: held by online orders waiting for confirmation. */
+    /**
+     * stock: on hand (the counter sells it); reserved: held by online orders waiting for confirmation.
+     * price: one shirt bought on its own now (sale applied); originalPrice: without sale.
+     */
     public record PosVariant(Integer variantId, String sku, String size, String color, BigDecimal price,
-                             int stock, int reserved) {
+                             int stock, int reserved, BigDecimal originalPrice) {
     }
 
+    /** allowPair: also sold as a pair; pairPrice / pairOriginalPrice: cheapest pair now and its original price. */
     public record PosProduct(Long productId, String productName, String thumbnailUrl, BigDecimal minPrice,
-                             BigDecimal maxPrice, int totalStock, List<PosVariant> variants) {
+                             BigDecimal maxPrice, int totalStock, List<PosVariant> variants, boolean allowPair,
+                             BigDecimal pairPrice, BigDecimal pairOriginalPrice) {
     }
 
     // ---------------------------------------------------------------- order
@@ -35,6 +40,21 @@ public final class PosDtos {
         @NotNull(message = "Thiếu số lượng")
         @Min(value = 1, message = "Số lượng phải lớn hơn 0")
         @Max(value = 999, message = "Số lượng tối đa 999")
+        private Integer quantity;
+    }
+
+    /** "Áo cặp" at the counter: two shirts of one product (the same variant twice allowed); quantity = pairs. */
+    @Data
+    public static class OrderPair {
+        @NotNull(message = "Thiếu áo 1 của cặp")
+        private Integer firstVariantId;
+
+        @NotNull(message = "Thiếu áo 2 của cặp")
+        private Integer secondVariantId;
+
+        @NotNull(message = "Thiếu số cặp")
+        @Min(value = 1, message = "Số cặp phải lớn hơn 0")
+        @Max(value = 499, message = "Số cặp tối đa 499")
         private Integer quantity;
     }
 
@@ -66,9 +86,13 @@ public final class PosDtos {
     public static class OrderRequest {
         private Long customerId;
 
-        @NotEmpty(message = "Giỏ hàng đang trống")
+        /** Shirts bought on their own (at least one item or one pair). */
         @Size(max = 100, message = "Tối đa 100 dòng sản phẩm")
         private List<@Valid OrderItem> items = new ArrayList<>();
+
+        /** Pairs ("Áo cặp") at the pair price. */
+        @Size(max = 50, message = "Tối đa 50 cặp áo")
+        private List<@Valid OrderPair> pairs = new ArrayList<>();
 
         private List<String> voucherCodes = new ArrayList<>();
 
@@ -78,10 +102,21 @@ public final class PosDtos {
         private String note;
 
         private boolean confirmReserved;
+
+        /** At least one shirt or one pair (400 "Giỏ hàng đang trống" otherwise). */
+        @jakarta.validation.constraints.AssertTrue(message = "Giỏ hàng đang trống")
+        public boolean isCartNotEmpty() {
+            return (items != null && !items.isEmpty()) || (pairs != null && !pairs.isEmpty());
+        }
     }
 
+    /**
+     * unitPrice: price of one unit now (sale price, or this shirt's share of the pair price); originalUnitPrice: without
+     * discount. pairKey: "pair-N" for the two lines of the N-th pair of the request (null = bought on its own).
+     */
     public record QuoteLine(Integer variantId, String sku, String productName, String size, String color,
-                            BigDecimal unitPrice, int quantity, BigDecimal lineTotal, int stock, int reserved) {
+                            BigDecimal unitPrice, int quantity, BigDecimal lineTotal, int stock, int reserved,
+                            BigDecimal originalUnitPrice, String pairKey, BigDecimal pairPrice) {
     }
 
     /**

@@ -162,7 +162,7 @@ public class ShopInvoiceService {
         List<AdminInvoiceDetailResponse.Voucher> vouchers = invoiceVoucherRepository
                 .findByInvoiceId(invoice.getInvoiceId().intValue()).stream()
                 .map(used -> new AdminInvoiceDetailResponse.Voucher(used.getVoucher().getCode(), used.getVoucher().getTitle(),
-                        used.getVoucher().getDiscountType(), used.getDiscountAmount()))
+                        used.getVoucher().getDiscountType(), used.getDiscountAmount(), com.lovetee.voucher.service.VoucherDiscountCalculator.label(used.getVoucher())))
                 .toList();
         List<AdminInvoiceDetailResponse.Payment> payments = invoice.getTransactions().stream()
                 .map(payment -> new AdminInvoiceDetailResponse.Payment(payment.getPaymentTransactionId(),

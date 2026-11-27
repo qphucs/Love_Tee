@@ -22,9 +22,13 @@ public class ProductSummaryResponse {
     private String slug;
     private Integer categoryId;
     private String categoryName;
+    /** Original shared price (giá bán chung, without sale). */
     private BigDecimal priceBase;
+    /** Price range of a single shirt now (sale applied). */
     private BigDecimal minPrice;
     private BigDecimal maxPrice;
+    /** Single and pair prices now, with the sale settings. */
+    private ProductPricingResponse pricing;
     /** Admin only: cost range (giá vốn) of the variants on sale that were received at least once; null = never received. */
     private BigDecimal minCost;
     private BigDecimal maxCost;

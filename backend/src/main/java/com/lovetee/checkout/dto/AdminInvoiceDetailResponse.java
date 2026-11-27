@@ -55,7 +55,8 @@ public class AdminInvoiceDetailResponse {
     public record Seller(Integer staffId, String staffCode, String fullName) {
     }
 
-    public record Voucher(String code, String title, String discountType, BigDecimal discountAmount) {
+    /** label: "LOVE10 - Giảm 10%" (printed on the receipt). */
+    public record Voucher(String code, String title, String discountType, BigDecimal discountAmount, String label) {
     }
 
     public record Payment(Long paymentTransactionId, String method, BigDecimal amount, BigDecimal cashGiven,

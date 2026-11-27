@@ -254,4 +254,40 @@ class PosServiceTest {
                     .isInstanceOf(BadRequestException.class);
         }
     }
+
+    @Test
+    void aPairAtTheCounterIsTwoLinesAtThePairPriceAndASaleAppliesToSingles() {
+        Product pairShirt = Product.builder().productId(2L).productName("Áo Cặp").isActive(true)
+                .priceBase(BigDecimal.valueOf(250_000)).salePrice(BigDecimal.valueOf(200_000))
+                .allowPair(true).pairPrice(BigDecimal.valueOf(450_000)).build();
+        when(variantRepository.findById(anyLong())).thenAnswer(call -> Optional.of(ProductVariant.builder()
+                .variantId(call.getArgument(0)).sku("AC-" + call.getArgument(0)).size("M").color("Black").isActive(true)
+                .product(pairShirt).build()));
+        OrderRequest request = order(List.of(item(1, 1)), List.of());
+        OrderPair pair = new OrderPair();
+        pair.setFirstVariantId(1);
+        pair.setSecondVariantId(2);
+        pair.setQuantity(1);
+        request.setPairs(List.of(pair));
+
+        Quote quote = service.quote(POS1, request);
+
+        assertThat(quote.lines()).hasSize(3);
+        assertThat(quote.subtotal()).isEqualByComparingTo("650000"); // single on sale 200.000 + pair 450.000
+        assertThat(quote.lines().stream().filter(line -> "pair-1".equals(line.pairKey())))
+                .hasSize(2).allSatisfy(line -> assertThat(line.pairPrice()).isEqualByComparingTo("450000"));
+        assertThat(quote.lines().get(0).originalUnitPrice()).isEqualByComparingTo("250000");
+    }
+
+    @Test
+    void aPairOfAProductNotSoldAsAPairIsRefused() {
+        OrderRequest request = order(List.of(), List.of());
+        OrderPair pair = new OrderPair();
+        pair.setFirstVariantId(1);
+        pair.setSecondVariantId(1);
+        pair.setQuantity(1);
+        request.setPairs(List.of(pair));
+        assertThatThrownBy(() -> service.quote(POS1, request))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("chưa mở bán theo cặp");
+    }
 }

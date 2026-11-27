@@ -76,7 +76,7 @@ const Receipt = ({ detail }) => {
         <Row label="Tạm tính" value={formatCurrency(invoice.subtotalAmount)} />
         {Number(invoice.customizationFee) > 0 && <Row label="Phí custom" value={formatCurrency(invoice.customizationFee)} />}
         {Number(invoice.discountAmount) > 0 && (
-          <Row label={`Giảm giá${detail.vouchers?.length ? ` (${detail.vouchers.map((voucher) => voucher.code).join(', ')})` : ''}`}
+          <Row label={`Giảm giá${detail.vouchers?.length ? ` (${detail.vouchers.map((voucher) => voucher.label || voucher.code).join(', ')})` : ''}`}
             value={`-${formatCurrency(invoice.discountAmount)}`} />
         )}
         {online && (

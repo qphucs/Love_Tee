@@ -34,6 +34,7 @@ const ClaimResultModal = ({ result, onClose }) => {
           <>
             <div className="mt-4 rounded-2xl border-2 border-dashed border-primary-300 bg-pinky-50 p-4">
               <p className="font-mono text-2xl font-extrabold tracking-wider text-primary-600">{voucher.code}</p>
+              {voucher.label && <p className="mt-1 text-sm font-semibold text-primary-700">{voucher.label}</p>}
               <p className="text-sm text-gray-700 mt-1">{voucher.summary}</p>
               {voucher.expiresAt && <p className="text-xs text-gray-500 mt-1">Hạn dùng đến {formatDateTime(voucher.expiresAt)} · dùng chung cho cả hai, dùng một lần</p>}
             </div>

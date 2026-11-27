@@ -53,4 +53,12 @@ public class InvoiceDetail {
 
     @Column(name = "line_total", nullable = false, precision = 15, scale = 2)
     private BigDecimal lineTotal;
+
+    /** Original price of one unit when it was sold at a discount (sale price or pair price); null = no discount. */
+    @Column(name = "original_unit_price", precision = 15, scale = 2)
+    private BigDecimal originalUnitPrice;
+
+    /** Shared by the two lines of a pair bought together; null = sold on its own. */
+    @Column(name = "pair_group_id", length = 36)
+    private String pairGroupId;
 }

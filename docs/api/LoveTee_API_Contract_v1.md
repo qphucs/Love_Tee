@@ -328,9 +328,18 @@ JSON
     ]
   }
 }
-4.4. Mua từng cái
-Mọi sản phẩm bán lẻ từng cái: mỗi dòng giỏ là một biến thể, giá dòng = giá biến thể × số lượng, mua nhiều không giảm giá.
-Không còn mua theo cặp (POST /cart/pairs đã bỏ → 404; allowPair, pairPrice, pairGroupId không còn trong API).
+4.4. Áo đơn, áo cặp và giá giảm (migration 026)
+Áo đơn: mỗi dòng giỏ là một biến thể, giá dòng = giá một áo bây giờ (giá giảm nếu đang áp) × số lượng; mua nhiều vẫn giá đơn.
+Áo cặp (sản phẩm có allowPair = true): POST /cart/pairs { firstVariantId, secondVariantId, quantity } (quantity = số cặp; hai áo cùng
+sản phẩm, mỗi áo một size / màu, cùng biến thể hai lần được). Trả về 2 dòng giỏ chung pairGroupId, quantity của mỗi dòng = số cặp.
+PUT/PATCH số lượng một dòng cặp đổi cả hai dòng; DELETE xoá cả cặp; checkout phải chọn đủ hai dòng ("Cặp áo phải được chọn cả hai áo").
+Dòng giỏ có unitPrice (giá đang bán hoặc phần của áo trong giá cặp), originalUnitPrice, pairGroupId, pairPrice, pairOriginalPrice.
+Sản phẩm (shop + admin) có pricing: { originalMinPrice, originalMaxPrice, minPrice, maxPrice, saleActive, discountPercent, salePrice,
+saleStartsAt, saleEndsAt, allowPair, pairOriginalPrice, pairPrice, pairSaleActive, pairDiscountPercent, pairSalePrice, pairSaleStartsAt,
+pairSaleEndsAt }; biến thể có price (giá đang bán) và originalPrice. GET /api/v2/products?collection=single|pair (lọc và sắp xếp
+giá theo giá đang bán; collection=pair theo giá cặp). Admin PUT/POST /admin/products nhận salePrice, saleStartsAt, saleEndsAt,
+allowPair, pairPrice, pairSaleStartsAt, pairSaleEndsAt (giá giảm đơn < giá bán, giá cặp < 2 × giá bán, kết thúc sau bắt đầu).
+Dòng hoá đơn có originalUnitPrice và pairGroupId. Voucher trả cho khách có label "MÃ - Giảm 10%" / "MÃ - Giảm 50.000 ₫".
 
 Cart APIs
 Bảng liên quan: cart_items

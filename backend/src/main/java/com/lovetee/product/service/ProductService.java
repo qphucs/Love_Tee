@@ -30,10 +30,12 @@ public class ProductService {
     private final ProductRepository productRepository;
     private final ProductMapper productMapper;
     private final CategoryTree categoryTree;
+    private final ProductPricing pricing;
 
     public PageResponse<ProductSummaryResponse> searchProducts(ProductSearchCriteria criteria, int page, int pageSize) {
         // a category shows the products of its sub-categories too
         criteria.setCategoryIds(categoryTree.withDescendants(criteria.getCategoryId()));
+        criteria.setNow(pricing.now());
         PageRequest pageRequest = PageRequest.of(Math.max(page, 0), Math.min(Math.max(pageSize, 1), MAX_PAGE_SIZE),
                 ProductSpecifications.sortOf(criteria.getSort()));
         Page<Product> products = productRepository.findAll(ProductSpecifications.matching(criteria, true), pageRequest);

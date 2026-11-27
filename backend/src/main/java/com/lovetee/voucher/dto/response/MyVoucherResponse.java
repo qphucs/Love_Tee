@@ -27,5 +27,7 @@ public record MyVoucherResponse(
         LocalDateTime assignedAt,
         LocalDateTime expiresAt,
         LocalDateTime usedAt,
-        Long daysLeft) {
+        Long daysLeft,
+        /** "LOVE10 - Giảm 10%", "SALE50 - Giảm 50.000 ₫". */
+        String label) {
 }

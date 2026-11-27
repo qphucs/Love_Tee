@@ -5,6 +5,7 @@ import { Heart, ImageOff } from 'lucide-react';
 import formatCurrency from '../../utils/formatCurrency';
 import colorSwatch from '../../utils/colorSwatch';
 import useColorCatalog from '../../hooks/useColorCatalog';
+import { discountBadge } from '../../utils/priceDisplay';
 
 const NEW_DAYS = 30;
 const WISHLIST_KEY = 'lovetee:wishlist';
@@ -35,18 +36,33 @@ const badgeOf = (product, outOfStock) => {
 };
 
 /**
- * Card for one item of GET /products (ProductSummaryResponse), as in the shop design: picture with badge and heart,
- * name, price and colour dots. Safe with missing fields.
+ * Prices shown on the card: one shirt (sale applied, range over the variants) or, in the pair collection, the
+ * cheapest pair. original = struck through when the shown price is lower.
  */
-const ProductCard = ({ product }) => {
+const cardPrices = (product, collection) => {
+  const pricing = product.pricing || {};
+  if (collection === 'pair' && pricing.allowPair && pricing.pairPrice != null) {
+    return { min: pricing.pairPrice, max: null, original: pricing.pairOriginalPrice, suffix: ' / cặp' };
+  }
+  const min = product.minPrice ?? product.priceBase;
+  const max = product.maxPrice != null && Number(product.maxPrice) !== Number(min) ? product.maxPrice : null;
+  return { min, max, original: pricing.saleActive ? pricing.originalMinPrice : null, suffix: '' };
+};
+
+/**
+ * Card for one item of GET /products (ProductSummaryResponse), as in the shop design: picture with badge and heart,
+ * name, price (original struck through when on sale) and colour dots. collection = 'pair' shows the price of a pair
+ * and links to the pair purchase. Safe with missing fields.
+ */
+const ProductCard = ({ product, collection }) => {
   useColorCatalog(); // swatches use the colour codes of "Size & màu sắc"
   const [wished, toggleWished] = useWished(product?.productId);
   if (!product) return null;
   const colors = product.colors || [];
   const outOfStock = Number(product.totalStock) <= 0;
-  const hasPriceRange = product.minPrice != null && product.maxPrice != null
-    && Number(product.minPrice) !== Number(product.maxPrice);
-  const detailPath = `/products/${product.productId}`;
+  const prices = cardPrices(product, collection);
+  const discount = discountBadge(prices.original, prices.min);
+  const detailPath = `/products/${product.productId}${collection === 'pair' ? '?mode=pair' : ''}`;
   const badge = badgeOf(product, outOfStock);
 
   return (
@@ -61,9 +77,11 @@ const ProductCard = ({ product }) => {
             </span>
           )}
         </Link>
-        {badge && (
-          <span className={`absolute left-3 top-3 rounded-full px-2.5 py-0.5 text-xs font-semibold text-white ${badge.className}`}>{badge.text}</span>
-        )}
+        <span className="absolute left-3 top-3 flex flex-col items-start gap-1">
+          {badge && <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold text-white ${badge.className}`}>{badge.text}</span>}
+          {discount && !outOfStock && <span className="rounded-full bg-price px-2.5 py-0.5 text-xs font-semibold text-white">{discount}</span>}
+          {collection === 'pair' && <span className="rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-semibold text-ink">Áo cặp</span>}
+        </span>
         <button type="button" onClick={toggleWished} aria-pressed={wished} aria-label={wished ? 'Bỏ yêu thích' : 'Yêu thích'}
           className="absolute right-3 top-3 inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-ink transition-colors hover:text-btn">
           <Heart className={`h-4 w-4 ${wished ? 'fill-btn text-btn' : ''}`} aria-hidden="true" />
@@ -75,9 +93,15 @@ const ProductCard = ({ product }) => {
           <Link to={detailPath} className="hover:text-btn transition-colors">{product.productName}</Link>
         </h3>
         <div className="mt-auto flex items-center justify-between gap-2">
-          <span className="text-[15px] font-bold text-price tabular-nums">
-            {formatCurrency(product.minPrice ?? product.priceBase)}
-            {hasPriceRange && ` – ${formatCurrency(product.maxPrice)}`}
+          <span className="flex flex-col">
+            {discount && (
+              <span className="text-xs text-warm-400 line-through tabular-nums">{formatCurrency(prices.original)}</span>
+            )}
+            <span className="text-[15px] font-bold text-price tabular-nums">
+              {formatCurrency(prices.min)}
+              {prices.max != null && ` – ${formatCurrency(prices.max)}`}
+              {prices.suffix && <span className="text-xs font-semibold">{prices.suffix}</span>}
+            </span>
           </span>
           <span className="flex shrink-0 items-center gap-1">
             {colors.slice(0, 4).map((color) => (

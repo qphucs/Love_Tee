@@ -5,6 +5,7 @@ import com.lovetee.category.dto.CategoryResponse;
 import com.lovetee.product.dto.ProductColorImagesResponse;
 import com.lovetee.product.dto.ProductDetailResponse;
 import com.lovetee.product.dto.ProductImageResponse;
+import com.lovetee.product.dto.ProductPricingResponse;
 import com.lovetee.product.dto.ProductSummaryResponse;
 import com.lovetee.product.dto.ProductVariantResponse;
 import com.lovetee.product.entity.Product;
@@ -30,6 +31,7 @@ import java.util.function.ToIntFunction;
 public class ProductMapper {
 
     private final InventoryService inventoryService;
+    private final ProductPricing pricing;
 
     /** Stock, reserved and available per variant id; variants without a stock row get 0. */
     public Map<Long, StockLevel> levelsByVariantId(Collection<ProductVariant> variants) {
@@ -76,7 +78,7 @@ public class ProductMapper {
                 : sellable.stream().filter(variant -> variant.getCostPrice() != null).toList();
         PriceRange costs = range(costed.stream().map(ProductVariant::getCostPrice).toList());
         PriceRange margins = range(costed.stream()
-                .map(variant -> variant.getEffectivePrice().subtract(variant.getCostPrice())).toList());
+                .map(variant -> pricing.single(variant).price().subtract(variant.getCostPrice())).toList());
         return ProductSummaryResponse.builder()
                 .productId(product.getProductId())
                 .productCode(product.getProductCode())
@@ -87,6 +89,7 @@ public class ProductMapper {
                 .priceBase(product.getPriceBase())
                 .minPrice(prices.min())
                 .maxPrice(prices.max())
+                .pricing(pricingOf(product, sellable))
                 .minCost(costs.min())
                 .maxCost(costs.max())
                 .minMargin(margins.min())
@@ -120,6 +123,7 @@ public class ProductMapper {
                 .priceBase(product.getPriceBase())
                 .minPrice(prices.min())
                 .maxPrice(prices.max())
+                .pricing(pricingOf(product, sellable))
                 .thumbnailUrl(thumbnailUrl(product))
                 .allowCustomization(product.getAllowCustomization())
                 .isActive(product.getIsActive())
@@ -145,7 +149,8 @@ public class ProductMapper {
                 .gender(variant.getGender())
                 .size(variant.getSize())
                 .color(variant.getColor())
-                .price(variant.getEffectivePrice())
+                .price(pricing.single(variant).price())
+                .originalPrice(variant.getEffectivePrice())
                 .priceOverride(variant.getPriceOverride())
                 .costPrice(shopView ? null : variant.getCostPrice())
                 .weightG(variant.getWeightG())
@@ -205,12 +210,53 @@ public class ProductMapper {
         return images.isEmpty() ? null : images.get(0).getImageUrl();
     }
 
+    /** Price range of a single shirt now (sale applied) over the variants on sale. */
     private PriceRange priceRange(Product product, List<ProductVariant> variants) {
         if (variants.isEmpty()) {
-            return new PriceRange(product.getPriceBase(), product.getPriceBase());
+            BigDecimal shared = sharedSinglePrice(product).price();
+            return new PriceRange(shared, shared);
         }
-        List<BigDecimal> prices = variants.stream().map(ProductVariant::getEffectivePrice).toList();
+        List<BigDecimal> prices = variants.stream().map(variant -> pricing.single(variant).price()).toList();
         return new PriceRange(Collections.min(prices), Collections.max(prices));
+    }
+
+    /** Single and pair prices now, with the sale settings (see ProductPricing). */
+    public ProductPricingResponse pricingOf(Product product, List<ProductVariant> sellable) {
+        List<ProductVariant> priced = sellable.isEmpty() ? List.of(sharedVariant(product)) : sellable;
+        List<ProductPricing.Price> singles = priced.stream().map(pricing::single).toList();
+        ProductVariant cheapest = priced.stream()
+                .min(Comparator.comparing(ProductVariant::getEffectivePrice)).orElseThrow();
+        ProductPricing.Price cheapestSingle = pricing.single(sharedVariant(product));
+        ProductPricing.PairPrice pair = pricing.pair(cheapest, cheapest);
+        boolean allowPair = Boolean.TRUE.equals(product.getAllowPair());
+        return ProductPricingResponse.builder()
+                .originalMinPrice(singles.stream().map(ProductPricing.Price::original).min(BigDecimal::compareTo).orElse(null))
+                .originalMaxPrice(singles.stream().map(ProductPricing.Price::original).max(BigDecimal::compareTo).orElse(null))
+                .minPrice(singles.stream().map(ProductPricing.Price::price).min(BigDecimal::compareTo).orElse(null))
+                .maxPrice(singles.stream().map(ProductPricing.Price::price).max(BigDecimal::compareTo).orElse(null))
+                .saleActive(pricing.saleActive(product))
+                .discountPercent(cheapestSingle.percentOff())
+                .salePrice(product.getSalePrice())
+                .saleStartsAt(product.getSaleStartsAt())
+                .saleEndsAt(product.getSaleEndsAt())
+                .allowPair(allowPair)
+                .pairOriginalPrice(allowPair ? pair.original() : null)
+                .pairPrice(allowPair ? pair.price() : null)
+                .pairSaleActive(pricing.pairSaleActive(product))
+                .pairDiscountPercent(allowPair ? pair.percentOff() : 0)
+                .pairSalePrice(product.getPairPrice())
+                .pairSaleStartsAt(product.getPairSaleStartsAt())
+                .pairSaleEndsAt(product.getPairSaleEndsAt())
+                .build();
+    }
+
+    /** A variant at the shared price, for the prices of a product without variants on sale. */
+    private static ProductVariant sharedVariant(Product product) {
+        return ProductVariant.builder().product(product).build();
+    }
+
+    private ProductPricing.Price sharedSinglePrice(Product product) {
+        return pricing.single(sharedVariant(product));
     }
 
     /** Min and max of the values; both null when there are none. */

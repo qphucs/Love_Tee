@@ -14,13 +14,32 @@ const PAGE_SIZE = 8;
  * colours as chips; the variant (SKU, price, stock) is shown before it goes to the cart. The search, the product list
  * and adding to the cart stay in StaffPos (same stock figures as before).
  */
+/** "Áo 1" / "Áo 2" of a pair at the counter: one select of the variants of the product (sold out disabled). */
+const PairSelect = ({ label, variants, value, onChange }) => (
+  <label className="block text-sm">
+    <span className="mb-1 block text-xs font-medium text-gray-500">{label}</span>
+    <select value={value ?? ''} onChange={(event) => onChange(event.target.value ? Number(event.target.value) : null)}
+      className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm">
+      <option value="">Chọn màu / size…</option>
+      {variants.map((variant) => (
+        <option key={variant.variantId} value={variant.variantId} disabled={variant.stock === 0}>
+          {variant.color} / {variant.size} — còn {variant.stock}
+        </option>
+      ))}
+    </select>
+  </label>
+);
+
 const PosProductPicker = ({
-  open, onClose, search, products, loading, searchedKeyword, cart, sizeTags, onAdd,
+  open, onClose, search, products, loading, searchedKeyword, cart, sizeTags, onAdd, onAddPair,
 }) => {
   const [page, setPage] = useState(0);
   const [product, setProduct] = useState(null); // product whose sizes / colours are shown
   const [size, setSize] = useState(null);
   const [color, setColor] = useState(null);
+  // "Bán cặp": two shirts of the product at the pair price, each its own colour / size
+  const [pairMode, setPairMode] = useState(false);
+  const [pairIds, setPairIds] = useState([null, null]);
 
   // a new search starts at page 1; closing the box goes back to the list
   useEffect(() => { setPage(0); }, [products]);
@@ -31,6 +50,8 @@ const PosProductPicker = ({
 
   const choose = (item) => {
     setProduct(item);
+    setPairMode(false);
+    setPairIds([null, null]);
     // pre-select when there is only one choice, or the only size / colour in stock
     const sizes = [...new Set(item.variants.map((variant) => variant.size))];
     const colors = [...new Set(item.variants.map((variant) => variant.color))];
@@ -89,11 +110,53 @@ const PosProductPicker = ({
               </div>
             </div>
           </div>
-          {variant ? (
+          {product.allowPair && (
+            <div className="flex gap-2" role="radiogroup" aria-label="Cách bán">
+              {[{ key: false, label: 'Bán đơn' }, { key: true, label: `Bán cặp · ${formatCurrency(product.pairPrice)}` }].map((option) => (
+                <button key={String(option.key)} type="button" role="radio" aria-checked={pairMode === option.key}
+                  onClick={() => setPairMode(option.key)} className={chip(pairMode === option.key, false)}>
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          )}
+          {pairMode ? (() => {
+            const [first, second] = pairIds.map((id) => product.variants.find((item) => item.variantId === id) || null);
+            const pairsLeft = first && second
+              ? (first.variantId === second.variantId ? Math.floor(first.stock / 2) : Math.min(first.stock, second.stock)) : 0;
+            return (
+              <div className="space-y-3 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {['Áo 1', 'Áo 2'].map((label, index) => (
+                    <PairSelect key={label} label={label} variants={product.variants} value={pairIds[index]}
+                      onChange={(id) => setPairIds((current) => current.map((value, at) => (at === index ? id : value)))} />
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-sm">
+                    {product.pairOriginalPrice != null && Number(product.pairOriginalPrice) > Number(product.pairPrice) && (
+                      <span className="mr-1.5 text-gray-400 line-through">{formatCurrency(product.pairOriginalPrice)}</span>
+                    )}
+                    <span className="font-semibold text-primary-600">{formatCurrency(product.pairPrice)} / cặp</span>
+                    <span className="block text-xs text-gray-500">Giá chính xác theo 2 áo đã chọn hiện ở giỏ. {first && second ? `Đủ hàng cho ${pairsLeft} cặp.` : ''}</span>
+                  </p>
+                  <button type="button" disabled={!first || !second || pairsLeft === 0} onClick={() => onAddPair(first, second, product)}
+                    className="btn-primary px-4 py-2 text-sm inline-flex items-center gap-1.5 disabled:opacity-50">
+                    <Plus className="w-4 h-4" /> Thêm cặp vào giỏ
+                  </button>
+                </div>
+              </div>
+            );
+          })() : variant ? (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3">
               <div className="text-sm">
                 <p className="font-semibold text-gray-900">{variant.size} · {variant.color} · <span className="font-mono">{variant.sku}</span></p>
-                <p className="text-primary-600 font-semibold">{formatCurrency(variant.price)}</p>
+                <p className="text-primary-600 font-semibold">
+                  {variant.originalPrice != null && Number(variant.originalPrice) > Number(variant.price) && (
+                    <span className="mr-1.5 font-normal text-gray-400 line-through">{formatCurrency(variant.originalPrice)}</span>
+                  )}
+                  {formatCurrency(variant.price)}
+                </p>
                 <p className={`text-xs ${variant.stock === 0 ? 'text-red-600 inline-flex items-center gap-1' : 'text-gray-500'}`}>
                   {variant.stock === 0 ? <><PackageX className="w-3.5 h-3.5" /> Hết hàng</> : `Còn ${variant.stock}`}
                   {inCart > 0 && ` · trong giỏ ${inCart}`}

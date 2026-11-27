@@ -63,4 +63,16 @@ class VoucherDiscountCalculatorTest {
         assertThat(VoucherDiscountCalculator.customerText(voucher("fixed", 50_000, null, 0)))
                 .isEqualTo("Giảm 50.000 ₫ cho tất cả đơn hàng");
     }
+
+    @Test
+    void labelShowsTheCodeAndTheValueWithoutTheCap() {
+        Voucher percent = voucher("percent", 10, 100_000L, 300_000);
+        percent.setCode("LOVE10");
+        assertThat(VoucherDiscountCalculator.label(percent)).isEqualTo("LOVE10 - Giảm 10%");
+        Voucher fixed = voucher("fixed", 50_000, null, 0);
+        fixed.setCode("SALE50");
+        assertThat(VoucherDiscountCalculator.label(fixed)).startsWith("SALE50 - Giảm 50.000");
+        assertThat(VoucherDiscountCalculator.shortLabel(voucher("free_shipping", 30_000, 30_000L, 0))).isEqualTo("Miễn phí ship");
+        assertThat(VoucherDiscountCalculator.shortLabel(voucher("gift", 0, null, 0))).isEqualTo("Quà tặng");
+    }
 }

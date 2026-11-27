@@ -31,7 +31,11 @@ const NAV_LINKS = [
   {
     to: '/products', label: 'Sản phẩm',
     match: ({ pathname }) => pathname.startsWith('/products') || pathname.startsWith('/custom'),
-    children: [{ to: '/products', label: 'Bộ sưu tập' }, { to: '/custom', label: 'Áo đôi Custom' }],
+    children: [
+      { to: '/products', label: 'Áo đơn' },
+      { to: '/products?collection=pair', label: 'Áo cặp' },
+      { to: '/custom', label: 'Áo đôi Custom' },
+    ],
   },
   { to: '/me/vouchers', label: 'Khuyến mãi', match: ({ pathname }) => pathname.startsWith('/me/vouchers') },
   { to: '/loveday', label: 'Tin tức', match: ({ pathname }) => pathname.startsWith('/loveday') },

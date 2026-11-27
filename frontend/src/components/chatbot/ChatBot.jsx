@@ -211,7 +211,7 @@ const ChatBot = () => {
               ))}
               {msg.vouchers?.map((voucher) => (
                 <div key={voucher.customerVoucherId || voucher.code} className="rounded-xl bg-white border border-dashed border-primary-300 p-2 text-sm">
-                  <span className="font-mono font-bold">{voucher.code}</span>
+                  <span className="font-mono font-bold">{voucher.label || voucher.code}</span>
                   <span className="block text-xs text-gray-600">{voucher.summary}</span>
                 </div>
               ))}

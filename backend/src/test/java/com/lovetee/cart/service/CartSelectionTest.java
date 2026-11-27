@@ -30,7 +30,8 @@ class CartSelectionTest {
 
     private final CartItemRepository repository = mock(CartItemRepository.class);
     private final ProductMapper mapper = mock(ProductMapper.class);
-    private final CartService service = new CartService(repository, mock(ProductVariantRepository.class), mapper);
+    private final CartService service = new CartService(repository, mock(ProductVariantRepository.class), mapper,
+            new CartLinePricing(new com.lovetee.product.service.ProductPricing(java.time.Clock.systemDefaultZone())));
     private CartItem first;
     private CartItem second;
 

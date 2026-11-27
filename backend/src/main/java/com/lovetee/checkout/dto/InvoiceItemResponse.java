@@ -15,7 +15,11 @@ public class InvoiceItemResponse {
     private String option;
     private Integer quantity;
     private BigDecimal unitPrice;
+    /** Original price of one unit when sold at a discount (sale or pair price); null = no discount. */
+    private BigDecimal originalUnitPrice;
     private BigDecimal lineTotal;
+    /** Shared by the two lines of a pair ("Áo cặp"); null = bought on its own. */
+    private String pairGroupId;
     /** Filled for lines of a custom request. */
     private Long customRequestId;
     private Long customRequestItemId;

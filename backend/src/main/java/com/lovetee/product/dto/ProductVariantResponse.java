@@ -18,8 +18,10 @@ public class ProductVariantResponse {
     private String gender;
     private String size;
     private String color;
-    /** Selling price: price override when set, otherwise the product base price. */
+    /** Price of this shirt bought on its own now (sale applied). */
     private BigDecimal price;
+    /** Original price: price override when set, otherwise the product base price. */
+    private BigDecimal originalPrice;
     private BigDecimal priceOverride;
     /** Admin view only (null in the shop): cost of one unit, weighted average of the purchase prices. */
     private BigDecimal costPrice;
