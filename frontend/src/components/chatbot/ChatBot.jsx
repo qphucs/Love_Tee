@@ -88,7 +88,7 @@ async function answer(message, { canShop }) {
     case 'shipping':
       return { text: `Phí ship LoveTee: cùng tỉnh ${formatCurrency(SHIPPING.sameProvince)}, cùng miền ${formatCurrency(SHIPPING.sameRegion)}, `
         + `khác miền ${formatCurrency(SHIPPING.otherRegion)}; hàng nặng hơn 500 g thì cộng ${formatCurrency(SHIPPING.perExtraHalfKg)} mỗi 500 g. `
-        + `🎉 Miễn phí ship cho đơn từ ${formatCurrency(SHIPPING.freeFrom)}. Phí chính xác hiện ở bước thanh toán khi bạn chọn địa chỉ.` };
+        + `Phí chính xác hiện ở bước thanh toán khi bạn chọn địa chỉ; mã FREESHIP giảm tối đa bằng phí ship.` };
     case 'voucher': {
       if (!canShop) return { text: 'Bạn đăng nhập để xem các mã giảm giá trong ví của mình nhé. Cặp đôi tạo hồ sơ Love Day còn được tặng voucher theo cột mốc ngày yêu 💕', links: [loginLink] };
       const page = await voucherApi.getMine('available', 0, 3);

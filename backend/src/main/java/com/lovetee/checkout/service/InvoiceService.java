@@ -164,7 +164,7 @@ public class InvoiceService {
     @Transactional(readOnly = true)
     public InvoiceTotals calculateTotals(Long customerId, BigDecimal subtotal, BigDecimal customizationFee,
                                         List<String> voucherCodes, boolean strict) {
-        return calculateTotals(customerId, subtotal, customizationFee, shippingFeePolicy.calculate(subtotal), voucherCodes, strict);
+        return calculateTotals(customerId, subtotal, customizationFee, shippingFeePolicy.quote(subtotal, null, 0).fee(), voucherCodes, strict);
     }
 
     /** Same, with the shipping fee already computed (zone and weight known). */

@@ -4,8 +4,6 @@ import StoreSettingsSection from './StoreSettingsSection';
 import { MoneyInput } from '../../components/ui/NumberInput';
 
 const Settings = () => {
-  const [shippingFee, setShippingFee] = useState(30000);
-  const [freeShippingFrom, setFreeShippingFrom] = useState(499000);
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
       {/* Header */}
@@ -47,18 +45,6 @@ const Settings = () => {
               <Truck className="w-5 h-5 text-primary-500" /> Cấu hình vận chuyển
             </h3>
             <div className="space-y-5">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Phí vận chuyển mặc định (VNĐ)</label>
-                  <MoneyInput value={shippingFee} onValueChange={setShippingFee} min={0} label="Phí vận chuyển"
-                    className="w-full border border-gray-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary-200 bg-gray-50 text-gray-900 font-medium" />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Miễn phí vận chuyển từ (VNĐ)</label>
-                  <MoneyInput value={freeShippingFrom} onValueChange={setFreeShippingFrom} min={0} label="Mức miễn phí vận chuyển"
-                    className="w-full border border-gray-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary-200 bg-gray-50 font-medium text-primary-600" />
-                </div>
-              </div>
               <div className="pt-4 flex items-center justify-between">
                 <div>
                   <p className="font-bold text-gray-900 text-sm">Giao hàng hỏa tốc nội thành</p>

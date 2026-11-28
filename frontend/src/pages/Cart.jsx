@@ -381,8 +381,6 @@ const Cart = () => {
     );
   }
 
-  const freeShipThreshold = 499000;
-  const isFreeShip = subtotal >= freeShipThreshold;
   const steps = [['1', 'Giỏ hàng'], ['2', 'Giao hàng'], ['3', 'Hoàn tất']];
 
   return (
@@ -402,14 +400,6 @@ const Cart = () => {
 
       <div className="grid items-start gap-6 px-4 pb-12 pt-6 sm:px-6 lg:grid-cols-2 lg:px-10">
         <div className="flex flex-col gap-4">
-          <div className="rounded-[14px] bg-ok-bg px-4 py-3 text-sm font-semibold text-ok">
-            {isFreeShip ? (
-              <>Chúc mừng! Đơn hàng của bạn đã đủ điều kiện <b>Miễn phí vận chuyển</b>.</>
-            ) : (
-              <>Mua thêm <b>{formatCurrency(freeShipThreshold - subtotal)}</b> để nhận <b>Miễn phí vận chuyển</b>.</>
-            )}
-          </div>
-
           <div className="ds-card px-[22px] py-2">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-warm-100 py-3.5 text-sm">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

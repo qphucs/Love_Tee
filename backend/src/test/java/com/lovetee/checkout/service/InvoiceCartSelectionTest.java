@@ -61,7 +61,7 @@ class InvoiceCartSelectionTest {
         second = CartItem.builder().cartItemId(11L).customerId(CUSTOMER).variant(variant).quantity(1).build();
 
         when(codeGenerator.nextCode()).thenReturn("INV000001");
-        when(shippingFeePolicy.calculate(any())).thenReturn(BigDecimal.ZERO);
+        when(shippingFeePolicy.quote(any(), any(), anyInt())).thenReturn(new ShippingFeePolicy.ShippingQuote(BigDecimal.valueOf(30_000), ShippingFeePolicy.Zone.SAME_PROVINCE, 300, false));
         when(checkoutService.applyVouchers(anyLong(), any(), any(), any(), anyBoolean())).thenReturn(List.of());
         when(checkoutService.shippingQuote(any(), any(), any(), any(), any())).thenReturn(new ShippingFeePolicy.ShippingQuote(
                 BigDecimal.ZERO, ShippingFeePolicy.Zone.SAME_REGION, 300, true));

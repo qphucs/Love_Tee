@@ -414,7 +414,7 @@ JSON
 Phí vận chuyển do backend tính (cùng quy tắc với lúc tạo hoá đơn); `shippingFee` client gửi lên bị bỏ qua.
 Backend geocode địa chỉ (`addressId` trong sổ địa chỉ) rồi gọi API bản đồ để lấy quãng đường lái xe từ cửa hàng.
 Bảng phí: ≤5 km 20.000 ₫, ≤20 km 30.000 ₫, ≤50 km 40.000 ₫, ≤150 km 50.000 ₫, >150 km +5.000 ₫/50 km bắt đầu (tối đa
-200.000 ₫); cộng 5.000 ₫ mỗi 500 g sau 500 g đầu; miễn phí từ 499.000 ₫ tiền hàng. Khi API bản đồ không trả lời
+200.000 ₫); cộng 5.000 ₫ mỗi 500 g sau 500 g đầu; không còn ngưỡng miễn phí, miễn phí ship chỉ đến từ voucher FREESHIP (giảm tối đa bằng phí ship). Khi API bản đồ không trả lời
 (không có key, lỗi, timeout) backend dùng lại phí ước lượng theo tỉnh (cùng miền / khác miền): `shippingSource` sẽ là
 `estimate` và `shippingDistanceMeters` / `shippingDurationSeconds` là `null`. Response:
 

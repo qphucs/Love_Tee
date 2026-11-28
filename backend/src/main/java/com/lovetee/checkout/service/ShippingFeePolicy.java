@@ -16,7 +16,7 @@ import java.util.Map;
  *   <li>when the map service cannot answer: the province zone estimate — same province 20.000 ₫, same region
  *       (Bắc / Trung / Nam) 30.000 ₫, another region 40.000 ₫, no address chosen yet 30.000 ₫;</li>
  *   <li>weight: the first 500 g are included, then 5.000 ₫ per started 500 g;</li>
- *   <li>free when the goods subtotal reaches 499.000 ₫.</li>
+ *   <li>every online order pays a fee: the distance table (or the province zone when no route), plus the weight.
  * </ul>
  * The shop's province is lovetee.shipping.shop-province-code (default 01 = Hà Nội).
  */
@@ -88,13 +88,8 @@ public class ShippingFeePolicy {
             Map.entry("86", SOUTH), Map.entry("91", SOUTH), Map.entry("92", SOUTH), Map.entry("96", SOUTH));
 
     private final String shopProvinceCode;
-    private final BigDecimal freeThreshold;
-
-    public ShippingFeePolicy(
-            @Value("${lovetee.shipping.shop-province-code:01}") String shopProvinceCode,
-            @Value("${lovetee.custom.shipping.free-threshold:499000}") BigDecimal freeThreshold) {
+    public ShippingFeePolicy(@Value("${lovetee.shipping.shop-province-code:01}") String shopProvinceCode) {
         this.shopProvinceCode = shopProvinceCode;
-        this.freeThreshold = freeThreshold;
     }
 
     /** Fee of an order of goodsSubtotal, weightGrams, delivered to provinceCode (null = not chosen yet). */
@@ -108,22 +103,13 @@ public class ShippingFeePolicy {
      */
     public ShippingQuote quote(BigDecimal goodsSubtotal, String provinceCode, int weightGrams, DeliveryRoute route) {
         Zone zone = zoneOf(provinceCode);
-        boolean free = goodsSubtotal != null && goodsSubtotal.signum() > 0 && goodsSubtotal.compareTo(freeThreshold) >= 0;
         Integer distance = route == null ? null : route.distanceMeters();
         Integer duration = route == null ? null : route.durationSeconds();
         String source = route == null ? DeliveryRoute.ESTIMATE : route.source();
-        if (free) {
-            return new ShippingQuote(BigDecimal.ZERO, zone, weightGrams, true, distance, duration, source);
-        }
         long baseFee = route == null ? zone.baseFee : distanceFee(route.distanceMeters());
         long extraSteps = weightGrams <= INCLUDED_GRAMS ? 0 : (weightGrams - INCLUDED_GRAMS + 499) / 500;
         return new ShippingQuote(BigDecimal.valueOf(baseFee + extraSteps * FEE_PER_STEP), zone, weightGrams, false,
                 distance, duration, source);
-    }
-
-    /** Estimate without address nor weight (voucher list before checkout). */
-    public BigDecimal calculate(BigDecimal goodsSubtotal) {
-        return quote(goodsSubtotal, null, 0).fee();
     }
 
     /** Base fee of a measured route: 20.000 ₫ up to 5 km, then the table in the class comment, capped at 200.000 ₫. */

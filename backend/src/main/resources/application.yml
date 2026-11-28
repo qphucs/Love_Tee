@@ -52,9 +52,6 @@ lovetee:
       nominatim-base-url: https://nominatim.openstreetmap.org
       user-agent: ${LOVETEE_SHIPPING_USER_AGENT:LoveTee/1.0 (shipping distance)}
   custom:
-    shipping:
-      flat-fee: 30000
-      free-threshold: 499000
     upload-dir: uploads
   # Simple custom form ("Gửi ý tưởng"): the shop accepts it, then calls the customer and works outside the website.
   custom-inquiry:

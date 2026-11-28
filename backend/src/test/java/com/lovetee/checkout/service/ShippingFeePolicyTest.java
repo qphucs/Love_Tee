@@ -9,10 +9,10 @@ import java.math.BigDecimal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Shipping fee by zone (shop in Hà Nội) and weight, free from 499.000 ₫. */
+/** Shipping fee by zone (shop in Hà Nội) and weight; every online order pays it. */
 class ShippingFeePolicyTest {
 
-    private final ShippingFeePolicy policy = new ShippingFeePolicy("01", BigDecimal.valueOf(499_000));
+    private final ShippingFeePolicy policy = new ShippingFeePolicy("01");
 
     private static BigDecimal vnd(long amount) {
         return BigDecimal.valueOf(amount);
@@ -45,11 +45,10 @@ class ShippingFeePolicyTest {
     }
 
     @Test
-    void freeFrom499Thousand() {
-        ShippingQuote quote = policy.quote(vnd(499_000), "79", 3000);
-        assertThat(quote.free()).isTrue();
-        assertThat(quote.fee()).isEqualByComparingTo("0");
-        assertThat(policy.quote(vnd(498_999), "79", 300).free()).isFalse();
+    void everyOrderPaysTheFeeWhateverItsValue() {
+        ShippingQuote big = policy.quote(vnd(3_000_000), "79", 3000);
+        assertThat(big.free()).isFalse();
+        assertThat(big.fee()).isGreaterThan(BigDecimal.ZERO);
     }
 
     @Test
@@ -93,9 +92,9 @@ class ShippingFeePolicyTest {
     }
 
     @Test
-    void freeShippingStillReportsTheMeasuredDistance() {
+    void theMeasuredDistanceIsReportedWithItsFee() {
         ShippingQuote quote = policy.quote(vnd(499_000), "01", 300, new DeliveryRoute(4_000, 600, DeliveryRoute.OSRM));
-        assertThat(quote.fee()).isEqualByComparingTo("0");
+        assertThat(quote.fee()).isEqualByComparingTo("20000");
         assertThat(quote.distanceMeters()).isEqualTo(4_000);
         assertThat(quote.source()).isEqualTo(DeliveryRoute.OSRM);
     }

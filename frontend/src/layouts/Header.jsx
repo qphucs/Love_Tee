@@ -133,7 +133,7 @@ const Header = () => {
               <Gift className="h-4 w-4" aria-hidden="true" /> Mua hàng được tặng quà
             </span>
             <span className="hidden h-4 w-px bg-white/40 md:block" aria-hidden="true" />
-            <span className="truncate">Miễn phí vận chuyển cho đơn từ 499K</span>
+            <span className="truncate">Freeship theo voucher FREESHIP, giảm tối đa bằng phí ship</span>
           </div>
           <div className="flex shrink-0 items-center gap-4">
             <span className="hidden sm:block"><LoveDays enabled={isAuthenticated && canShop} /></span>

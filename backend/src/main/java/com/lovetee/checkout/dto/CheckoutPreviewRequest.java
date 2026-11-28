@@ -11,6 +11,8 @@ import java.util.List;
 @Builder
 public class CheckoutPreviewRequest {
     private Long addressId;
+    /** Address typed on the order when no saved address is chosen: geocoded like the invoice does. */
+    private String receiverFullAddress;
     private List<String> voucherCodes;
     /** Cart lines ticked for this checkout. Missing = the whole cart; an empty list is refused (nothing selected). */
     private List<Long> cartItemIds;

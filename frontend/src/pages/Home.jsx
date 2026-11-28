@@ -12,7 +12,7 @@ import { topLevelCategories } from '../utils/categoryTree';
 const PROMO_COUPONS = [
   { code: 'LOVETEE50', tag: 'Khách hàng mới', title: 'Giảm 50.000 ₫', condition: 'Đơn từ 299.000 ₫' },
   { code: 'COUPLE20', tag: 'Hot nhất', title: 'Giảm 20%', condition: 'Tối đa 100.000 ₫' },
-  { code: 'FREESHIP', tag: 'Phổ biến', title: 'Freeship', condition: 'Đơn từ 499.000 ₫' },
+  { code: 'FREESHIP', tag: 'Phổ biến', title: 'Freeship', condition: 'Giảm tối đa bằng phí ship' },
   { code: 'LOVE365', tag: 'Cặp đôi', title: 'Quà 1 năm yêu', condition: 'Giảm 10%, tối đa 100.000 ₫' },
 ];
 
@@ -207,7 +207,7 @@ const Home = () => {
             <p className="font-['Playfair_Display'] text-lg italic text-primary-700">Ưu đãi đặc biệt</p>
             <p className="mt-3 text-[28px] font-bold leading-tight text-primary-800">Giảm đến</p>
             <p className="text-[84px] font-extrabold leading-[0.95] tracking-[-0.03em] text-primary-700">40%</p>
-            <p className="mt-2 text-sm text-primary-800">Cho đơn hàng từ 499K</p>
+            <p className="mt-2 text-sm text-primary-800">Freeship theo voucher FREESHIP, giảm tối đa bằng phí ship</p>
           </div>
           <div className="relative flex items-end justify-between gap-2">
             <Link to="/products" className="inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-btn px-6 text-sm font-semibold text-white shadow-btn hover:bg-btn-hover">

@@ -500,17 +500,17 @@ const Checkout = () => {
                 <div className="flex justify-between">
                   <span className="text-gray-500">Phí vận chuyển</span>
                   <span className="font-medium text-gray-900">
-                    {shipping === 0 ? 'Miễn phí' : formatCurrency(shipping)}
+                    {formatCurrency(shipping)}
                   </span>
                 </div>
                 {shippingInfo?.zone && (
                   <p className="text-xs text-gray-400 mt-0.5">
-                    {shippingInfo.free ? 'Miễn phí vận chuyển cho đơn từ 499.000 ₫' : (
+                    {shippingInfo.free ? 'Miễn phí vận chuyển (voucher)' : (
                       <>
                         {shippingInfo.distanceMeters != null
                           ? `Cách ${(shippingInfo.distanceMeters / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} km${shippingInfo.durationSeconds != null ? ` · ${Math.max(1, Math.round(shippingInfo.durationSeconds / 60))} phút` : ''}`
                           : shippingInfo.zone}
-                        {' · '}{((shippingInfo.weightGrams || 0) / 1000).toLocaleString('vi-VN')} kg (cộng 5.000 ₫ mỗi 500 g sau 500 g đầu)
+                        {' · '}{((shippingInfo.weightGrams || 0) / 1000).toLocaleString('vi-VN')} kg
                       </>
                     )}
                   </p>

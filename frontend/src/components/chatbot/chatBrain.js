@@ -8,7 +8,6 @@ export const SHIPPING = {
   sameRegion: 30000,
   otherRegion: 40000,
   perExtraHalfKg: 5000,
-  freeFrom: 499000,
 };
 
 /**

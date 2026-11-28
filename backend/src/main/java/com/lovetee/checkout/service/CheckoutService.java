@@ -84,9 +84,10 @@ public class CheckoutService {
         BigDecimal customizationFee = BigDecimal.ZERO;
 
         // Shipping fee: shared rule with invoice creation (measured distance from the shop, province zone when the map
-        // service cannot answer, weight of the ticked lines, free from 499.000 ₫); a fee sent by the client is ignored
+        // service cannot answer, weight of the ticked lines; every online order pays it); a fee sent by the client is ignored
         // so the preview always matches the invoice
         ShippingQuote shipping = shippingQuote(customerId, request != null ? request.getAddressId() : null,
+                request != null ? request.getReceiverFullAddress() : null,
                 cartService.selectItems(customerId, request != null ? request.getCartItemIds() : null), subtotal);
         BigDecimal shippingFee = shipping.fee();
 
@@ -140,7 +141,7 @@ public class CheckoutService {
 
     /** Vouchers for an order of the given goods subtotal (cart or custom request). */
     public List<AvailableVoucherResponse> voucherOptions(Long customerId, BigDecimal subtotal) {
-        return voucherService.checkoutOptions(customerId.intValue(), subtotal, shippingFeePolicy.calculate(subtotal));
+        return voucherService.checkoutOptions(customerId.intValue(), subtotal, shippingFeePolicy.quote(subtotal, null, 0).fee());
     }
 
     /**
