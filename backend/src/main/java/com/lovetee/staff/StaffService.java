@@ -48,6 +48,7 @@ public class StaffService {
     private final AccountRepository accountRepository;
     private final PasswordEncoder passwordEncoder;
     private final StaffQuery staffQuery;
+    private final com.lovetee.pos.repository.PosShiftRepository shiftRepository;
     private final SecurityUtils securityUtils;
     private final Clock clock;
 
@@ -189,6 +190,11 @@ public class StaffService {
             if (account != null && account.getAccountId().equals(securityUtils.getCurrentAccountId())) {
                 throw new ConflictException("Không thể tự chuyển tài khoản của chính mình sang nghỉ việc");
             }
+            // the drawer of an open shift must be counted first (the admin can close it for them)
+            shiftRepository.findOpenByStaffId(staffId).ifPresent(shift -> {
+                throw new ConflictException(staff.getFullName() + " đang có ca bán hàng chưa đóng (ca #" + shift.getShiftId()
+                        + "). Hãy đóng ca trước khi chuyển sang nghỉ việc");
+            });
         }
         staff.setIsActive(active);
         if (account != null) {

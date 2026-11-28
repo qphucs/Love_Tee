@@ -77,6 +77,7 @@ public class PosService {
     private final InvoiceStatusService invoiceStatusService;
     private final ShopInvoiceService shopInvoiceService;
     private final PosTransferService posTransferService;
+    private final PosShiftService shiftService;
     private final Clock clock;
 
     // ---------------------------------------------------------------- catalogue
@@ -152,6 +153,8 @@ public class PosService {
      */
     Invoice checkout(AuthenticatedUser user, OrderRequest request, BigDecimal exchangeCredit) {
         StaffMember seller = staffAccessService.sellerOf(user);
+        // the sale belongs to the seller's open shift (its cash goes into that drawer)
+        Integer shiftId = shiftService.requireOpenShift(seller.staffId(), "bán hàng").getShiftId();
         Priced priced = price(seller, request, true);
         BigDecimal total = priced.quote().total();
         List<PaymentTransaction> payments = payments(request.getPayments(), total, exchangeCredit);
@@ -161,6 +164,7 @@ public class PosService {
                 .invoiceCode(invoiceCodeGenerator.nextCode())
                 .invoiceChannel("pos")
                 .sellerStaffId(seller.staffId())
+                .shiftId(shiftId)
                 .customerId(priced.customer() == null ? null : priced.customer().getCustomerId())
                 .buyerName(priced.customer() == null ? WALK_IN : priced.customer().getFullName())
                 .buyerPhone(priced.customer() == null ? null : priced.customer().getPhone())

@@ -55,7 +55,7 @@ class StoreV2ControllerTest {
         when(securityUtils.getCurrentUser()).thenReturn(STAFF);
         mvc = MockMvcBuilders.standaloneSetup(
                         new PosV2Controller(posService, mock(com.lovetee.voucher.service.VoucherService.class),
-                                mock(com.lovetee.pos.service.PosTransferService.class), mock(com.lovetee.pos.service.PosReturnService.class),
+                                mock(com.lovetee.pos.service.PosTransferService.class), mock(com.lovetee.pos.service.PosReturnService.class), mock(com.lovetee.pos.service.PosShiftService.class),
                                 java.util.Optional.empty(), securityUtils),
                         new StoreInvoiceV2Controller(invoiceService, securityUtils),
                         new StoreCustomerV2Controller(customerService, securityUtils),
@@ -64,9 +64,9 @@ class StoreV2ControllerTest {
     }
 
     @Test
-    void posCheckoutWithoutShift() throws Exception {
-        // no shift any more: the endpoints of the former cash-desk shifts are gone
-        mvc.perform(get("/api/v2/pos/shifts/current")).andExpect(status().isNotFound());
+    void posCheckoutCreatesTheInvoice() throws Exception {
+        // the seller has no open shift yet: 204 (the counter shows the "Mở ca" form)
+        mvc.perform(get("/api/v2/pos/shifts/current")).andExpect(status().isNoContent());
 
         InvoiceDetailResponse invoice = new InvoiceDetailResponse();
         invoice.setInvoiceId(55L);

@@ -55,6 +55,7 @@ class PosServiceTest {
     private InvoiceRepository invoiceRepository;
     private InvoiceStatusService statusService;
     private PosService service;
+    private final PosShiftService shiftService = PosShiftTestSupport.openShift();
     private StaffAccessService access;
 
     @BeforeEach
@@ -87,7 +88,7 @@ class PosServiceTest {
         when(shopInvoiceService.toDetail(any(), anyBoolean())).thenReturn(new AdminInvoiceDetailResponse());
         service = new PosService(access, mock(StockQuery.class), mock(ProductRepository.class),
                 variantRepository, mock(ProductMapper.class), customerRepository, voucherService, invoiceRepository, codes,
-                new InvoiceStockService(stock.service), statusService, shopInvoiceService, mock(PosTransferService.class),
+                new InvoiceStockService(stock.service), statusService, shopInvoiceService, mock(PosTransferService.class), shiftService,
                 Clock.fixed(InMemoryStock.NOW.atZone(InMemoryStock.VN).toInstant(), InMemoryStock.VN));
     }
 
@@ -133,7 +134,7 @@ class PosServiceTest {
         assertThat(invoice.getInvoiceStatus()).isEqualTo("completed");
         assertThat(invoice.getPaymentStatus()).isEqualTo("paid");
         assertThat(invoice.getSellerStaffId()).isEqualTo(2);
-        assertThat(invoice.getShiftId()).isNull();
+        assertThat(invoice.getShiftId()).isEqualTo(PosShiftTestSupport.SHIFT_ID);
         assertThat(invoice.getBuyerName()).isEqualTo("Khách Mới");
         assertThat(invoice.getGrandTotal()).isEqualByComparingTo("500000");
         assertThat(invoice.getDetails()).singleElement().satisfies(line -> {
@@ -170,10 +171,21 @@ class PosServiceTest {
     }
 
     @Test
-    void signingInIsEnoughToSellNoShiftIsNeeded() {
+    void theSaleBelongsToTheOpenShift() {
         service.checkout(POS1, order(List.of(item(1, 1)), List.of(pay("cash", 250_000, null))));
-        assertThat(savedInvoice().getShiftId()).isNull();
+        assertThat(savedInvoice().getShiftId()).isEqualTo(PosShiftTestSupport.SHIFT_ID);
         assertThat(stock.quantity(1)).isEqualTo(19);
+    }
+
+    @Test
+    void withoutAnOpenShiftNothingIsSold() {
+        when(shiftService.requireOpenShift(any(), anyString()))
+                .thenThrow(new ConflictException("Chưa mở ca: hãy mở ca trước khi bán hàng"));
+
+        assertThatThrownBy(() -> service.checkout(POS1, order(List.of(item(1, 1)), List.of(pay("cash", 250_000, null)))))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("Chưa mở ca");
+        assertThat(stock.quantity(1)).isEqualTo(20);
+        verify(invoiceRepository, never()).save(any());
     }
 
     @Test

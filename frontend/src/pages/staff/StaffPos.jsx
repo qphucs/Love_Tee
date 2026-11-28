@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  AlertTriangle, Camera, CheckCircle2, ChevronDown, FileText, Lightbulb, Maximize2, RotateCcw, Minimize2,
+  AlertTriangle, Camera, CheckCircle2, ChevronDown, FileText, Lightbulb, LockKeyhole, Maximize2, RotateCcw, Minimize2, Wallet,
   PackageSearch, Plus, Printer, ShoppingCart, Ticket,
   Trash2, UserPlus, UserRound, X,
 } from 'lucide-react';
@@ -23,6 +23,10 @@ import ProductThumb from '../../components/pos/ProductThumb';
 import PosProductPicker from '../../components/pos/PosProductPicker';
 import CameraScanModal from '../../components/pos/CameraScanModal';
 import ReturnModal from '../../components/pos/ReturnModal';
+import { CloseShiftModal, OpenShiftForm, ShiftReportModal } from '../../components/pos/ShiftDialogs';
+import Loading from '../../components/shared/Loading';
+import ErrorState from '../../components/shared/ErrorState';
+import { formatDateTime } from '../../utils/formatDate';
 import { PAY_METHODS } from '../../components/pos/payMethods';
 import { posApi, staffCustomerApi } from '../../services/storeApi';
 import { formatCurrency } from '../../utils/formatCurrency';
@@ -86,7 +90,7 @@ const StaffPos = () => {
   const [tabs, setTabs] = useState(initial.tabs); // the active tab's data lives in cart / customer / voucherCodes
   const [activeId, setActiveId] = useState(initial.activeId);
   const { print: printReceipt, status: printStatus, reset: resetPrint } = useReceiptPrinter();
-  const { setPosCartCount } = useStaffPos();
+  const { setPosCartCount, shift, shiftError, setShift, refreshShift } = useStaffPos();
   const toast = useToast();
   const navigate = useNavigate();
   const confirm = useConfirm();
@@ -440,6 +444,23 @@ const StaffPos = () => {
       ? `, hoàn khách ${formatCurrency(refund)} (${returned.refundMethod === 'cash' ? 'tiền mặt' : 'chuyển khoản'})` : ''}`);
     if (exchangeInvoice) setExchangeReceipt(exchangeInvoice);
     loadProducts();
+    refreshShift(); // a cash refund leaves the drawer
+  };
+
+  // ---- đóng ca: the figures are read again first (sales of other devices, refunds); unpaid tabs block the closing
+  const [closingShift, setClosingShift] = useState(false);
+  const [closedShift, setClosedShift] = useState(null); // report of the shift just closed
+  const unpaidTabs = liveTabs.filter((tab) => tab.cart.length > 0).length;
+  const startClosingShift = async () => {
+    setMenuOpen(false);
+    await refreshShift();
+    setClosingShift(true);
+  };
+  const shiftClosed = (closed) => {
+    setClosingShift(false);
+    setClosedShift(closed);
+    setShift(null);
+    toast.success(`Đã đóng ca #${closed.shiftId}`);
   };
 
   const pay = async (payments) => {
@@ -456,6 +477,7 @@ const StaffPos = () => {
       setReceipt(detail);
       toast.success(`Thanh toán thành công ${detail?.invoice?.invoiceCode || ''}`.trim());
       if (tabs.length > 1) toast.info(`Còn ${tabs.length - 1} đơn đang chờ ở các tab phía trên`);
+      refreshShift(); // the cash of the sale is in the drawer now
       // in the desktop app the receipt goes straight to the thermal printer when "Tự in" is on
       printReceipt(detail, 'paid');
     } catch (err) {
@@ -484,6 +506,18 @@ const StaffPos = () => {
   const card = 'bg-white rounded-2xl border border-gray-100 p-4';
   const menuItem = 'w-full text-left px-3 py-2 text-sm hover:bg-gray-50 inline-flex items-center gap-2';
 
+  // selling needs an open shift: without one the seller counts the drawer and opens it
+  if (shift === undefined) return <Loading text="Đang kiểm tra ca làm việc..." />;
+  if (shiftError && !shift) return <ErrorState title="Không kiểm tra được ca làm việc" message={shiftError} onRetry={refreshShift} />;
+  if (!shift) {
+    return (
+      <>
+        <OpenShiftForm onOpened={(opened) => { setShift(opened); toast.success(`Đã mở ca #${opened.shiftId}`); }} />
+        {closedShift && <ShiftReportModal shift={closedShift} onClose={() => setClosedShift(null)} />}
+      </>
+    );
+  }
+
   return (
     <div className="space-y-4">
       {/* one screen, no page scroll on a computer: header 4rem + main padding 3rem; each column scrolls inside itself */}
@@ -495,6 +529,12 @@ const StaffPos = () => {
                 <FileText className="w-4 h-4" /> Hóa đơn chờ <span className="font-normal text-gray-400">({tabs.length}/{MAX_TABS})</span>
               </h2>
               <div className="flex items-center gap-2">
+                <button type="button" onClick={startClosingShift}
+                  title={`Ca #${shift.shiftId} mở lúc ${formatDateTime(shift.openedAt, { seconds: false })}. Bấm để đếm két và đóng ca`}
+                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 text-sm text-emerald-800 hover:bg-emerald-100 whitespace-nowrap">
+                  <Wallet className="w-4 h-4" /> Ca #{shift.shiftId}
+                  <span className="hidden xl:inline text-emerald-600">· két {formatCurrency(shift.expectedCash)}</span>
+                </button>
                 <div className="relative" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false); }}>
                   <button type="button" onClick={() => setMenuOpen((open) => !open)} aria-expanded={menuOpen} aria-haspopup="menu"
                     className="px-3 py-1.5 rounded-xl border border-gray-200 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 inline-flex items-center gap-1.5">
@@ -508,6 +548,9 @@ const StaffPos = () => {
                       </button>
                       <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setReturning(true); }} className={menuItem}>
                         <RotateCcw className="w-4 h-4" /> Đổi / trả hàng
+                      </button>
+                      <button type="button" role="menuitem" onClick={startClosingShift} className={menuItem}>
+                        <LockKeyhole className="w-4 h-4" /> Đóng ca #{shift.shiftId} (đếm két)
                       </button>
                     </div>
                   )}
@@ -907,6 +950,9 @@ const StaffPos = () => {
       <CameraScanModal open={cameraOpen} onClose={() => setCameraOpen(false)} onCode={scan} />
 
       {returning && <ReturnModal onClose={() => setReturning(false)} onDone={returnDone} />}
+      {closingShift && (
+        <CloseShiftModal shift={shift} unpaidTabs={unpaidTabs} onClose={() => setClosingShift(false)} onClosed={shiftClosed} />
+      )}
       <Modal open={Boolean(exchangeReceipt)} size="sm" title="Đổi hàng xong" onClose={() => setExchangeReceipt(null)}
         footer={(
           <>

@@ -64,6 +64,7 @@ public class PosReturnService {
     private final ProductVariantRepository variantRepository;
     private final PosService posService;
     private final ShopInvoiceService shopInvoiceService;
+    private final PosShiftService shiftService;
     private final Clock clock;
 
     /** The invoice with what can still be given back (by its code, as typed or scanned from the receipt). */
@@ -77,6 +78,8 @@ public class PosReturnService {
 
     public ReturnResult createReturn(AuthenticatedUser user, ReturnRequest request) {
         StaffMember seller = staffAccessService.sellerOf(user);
+        // a cash refund leaves the drawer of the seller's open shift (even for an invoice sold in an earlier shift)
+        Integer shiftId = shiftService.requireOpenShift(seller.staffId(), "đổi / trả hàng").getShiftId();
         // the invoice row is locked: two returns of the same invoice never count the same units twice
         Invoice invoice = invoiceRepository.findForUpdate(request.getInvoiceId())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hoá đơn #" + request.getInvoiceId()));
@@ -100,6 +103,7 @@ public class PosReturnService {
         BigDecimal factor = discountFactor(invoice);
         PosReturn posReturn = PosReturn.builder()
                 .invoiceId(invoice.getInvoiceId().intValue())
+                .shiftId(shiftId)
                 .staffId(seller.staffId())
                 .reason(request.getReason().trim())
                 .createdByAccountId(user.accountId())

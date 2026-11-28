@@ -7,6 +7,11 @@ import com.lovetee.pos.dto.PosDtos.*;
 import com.lovetee.common.exception.ResourceNotFoundException;
 import com.lovetee.pos.service.PosService;
 import com.lovetee.pos.service.PosReturnService;
+import com.lovetee.pos.service.PosShiftService;
+import com.lovetee.pos.dto.PosShiftDtos;
+import com.lovetee.v2.common.V2Page;
+import com.lovetee.v2.common.V2Paging;
+import java.time.LocalDate;
 import com.lovetee.pos.dto.PosReturnDtos;
 import com.lovetee.pos.service.PosTransferService;
 import com.lovetee.pos.service.PosTransferSimulator;
@@ -36,9 +41,56 @@ public class PosV2Controller {
     private final VoucherService voucherService;
     private final PosTransferService posTransferService;
     private final PosReturnService posReturnService;
+    private final PosShiftService posShiftService;
     /** Absent in prod (@Profile("!prod")). */
     private final java.util.Optional<PosTransferSimulator> simulator;
     private final SecurityUtils securityUtils;
+
+    // ---------------------------------------------------------------- shifts (mở ca / đóng ca)
+
+    /** The open shift of the signed-in seller; 204 when there is none. */
+    @Operation(summary = "Ca đang mở của tôi",
+            description = "204 khi chưa mở ca. Tiền mặt phải có = đầu ca + tiền mặt thu − tiền mặt hoàn khách trả hàng.",
+            responses = {@ApiResponse(responseCode = "200", description = "Thành công"), @ApiResponse(responseCode = "204", description = "Chưa mở ca")})
+    @GetMapping("/shifts/current")
+    public ResponseEntity<PosShiftDtos.ShiftView> currentShift() {
+        PosShiftDtos.ShiftView shift = posShiftService.currentShift(securityUtils.getCurrentUser());
+        return shift == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(shift);
+    }
+
+    /** Opens a shift with the cash in the drawer: 201 (409 when one is still open). */
+    @Operation(summary = "Mở ca",
+            description = "201. { initialCash }; đang có ca chưa đóng → 409. Chưa mở ca thì không bán, không đổi / trả được.",
+            responses = {@ApiResponse(responseCode = "201", description = "Đã mở ca")})
+    @PostMapping("/shifts")
+    public ResponseEntity<PosShiftDtos.ShiftView> openShift(@Valid @RequestBody PosShiftDtos.OpenShiftRequest request) {
+        PosShiftDtos.ShiftView shift = posShiftService.openShift(securityUtils.getCurrentUser(), request);
+        return ResponseEntity.created(URI.create(ApiVersion.V2 + "/pos/shifts/current")).body(shift);
+    }
+
+    /** Counted cash and note; the expected cash and the difference are computed by the server. */
+    @Operation(summary = "Đóng ca",
+            description = "{ actualCash, note }; lệch với tiền phải có thì bắt buộc ghi chú (400). Nhân viên đóng ca của mình, "
+                    + "admin đóng được ca bất kỳ đang mở (ca nhân viên quên đóng).")
+    @PostMapping("/shifts/{shiftId}/actions/close")
+    public PosShiftDtos.ShiftView closeShift(@PathVariable Integer shiftId,
+                                             @Valid @RequestBody PosShiftDtos.CloseShiftRequest request) {
+        return posShiftService.closeShift(securityUtils.getCurrentUser(), shiftId, request);
+    }
+
+    /** "Lịch sử ca": the admin sees every seller (staffId filters one), a seller only their own shifts. */
+    @Operation(summary = "Lịch sử ca",
+            description = "Ca mở trong from..to (yyyy-MM-dd), mới nhất trước. Admin xem mọi người (staffId lọc một người), "
+                    + "nhân viên chỉ xem ca của mình.")
+    @GetMapping("/shifts")
+    public V2Page<PosShiftDtos.ShiftView> shiftHistory(@RequestParam(required = false) Integer staffId,
+                                                       @RequestParam(required = false) LocalDate from,
+                                                       @RequestParam(required = false) LocalDate to,
+                                                       @RequestParam(defaultValue = "0") int page,
+                                                       @RequestParam(defaultValue = "10") int size) {
+        V2Paging paging = V2Paging.of(page, size);
+        return V2Page.of(posShiftService.history(securityUtils.getCurrentUser(), staffId, from, to, paging.page(), paging.size()));
+    }
 
     /** Đổi / trả: the counter invoice of the code (typed or scanned from the receipt) and what can still come back. */
     @Operation(summary = "Hoá đơn để đổi / trả",
