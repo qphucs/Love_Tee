@@ -199,3 +199,15 @@ New reservations survive navigation/reloads; remove items or close the waiting s
 
 ## 023: Counter cart expiry
 Run 023_pos_cart_expiry.sql after migration 022. Waiting POS invoices expire 15 minutes after their latest cart update. Expired reservations stop counting toward available stock immediately and a scheduled backend job deletes their held items.
+
+## 024: Lật thẻ nhận voucher
+Run `024_card_flip_minigame.sql` before starting the updated backend (included in the fresh schema).
+The migration only adds `card_flip_plays`, is rerunnable, and creates no promotional vouchers in advance.
+Customers access `/minigame` from the floating gift icon at the bottom right or their voucher wallet.
+Each customer receives one free flip per Vietnam calendar day. Prizes: 10,000đ (60%), 20,000đ (30%),
+50,000đ (10%), all for merchandise subtotals of at least 200,000đ, excluding shipping.
+The server chooses the prize, issues a private single-use voucher valid for seven days, and records the play
+in one transaction. A customer row lock plus a unique customer/date key prevents duplicate awards;
+retries return the existing daily result. History shows the last seven plays.
+API v2: `GET /me/minigame`, `POST /me/minigame/plays` with `{ "cardIndex": 0 }` (0 through 5).
+Existing voucher checkout, ownership, cancellation and expiration rules continue to apply.

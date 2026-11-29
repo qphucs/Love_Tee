@@ -16,6 +16,7 @@ import LoveDay from '../pages/LoveDay';
 import InvoiceDetail from '../pages/InvoiceDetail';
 import Notifications from '../pages/Notifications';
 import MyVouchers from '../pages/MyVouchers';
+import MiniGame from '../pages/MiniGame';
 import Login from '../pages/Login';
 import Register from '../pages/Register';
 import Forbidden from '../pages/Forbidden';
@@ -87,6 +88,7 @@ const routes = createRoutesFromElements(
 
       {/* Shopping: customers and the admin */}
       <Route element={<ProtectedRoute />}>
+        <Route path="minigame" element={<MiniGame />} />
         <Route path="cart" element={<Cart />} />
         <Route path="checkout" element={<Checkout />} />
         {/* old addresses, moved into "Tài khoản của tôi" */}

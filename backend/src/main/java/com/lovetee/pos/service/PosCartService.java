@@ -121,6 +121,6 @@ public class PosCartService {
 
     /** Releases inventory held by counter tabs that have expired, even after the cashier closes the browser. */
     public int expireOverdue() {
-        return jdbc.update("DELETE FROM pos_cart_items WHERE EXISTS (SELECT 1 FROM pos_carts c WHERE c.account_id=pos_cart_items.account_id AND c.cart_id=pos_cart_items.cart_id AND c.paid=0 AND c.expires_at<=SYSUTCDATETIME())");
+        return jdbc.update("DELETE FROM pos_cart_items WHERE EXISTS (SELECT 1 FROM pos_carts c WHERE c.account_id=pos_cart_items.account_id AND c.cart_id=pos_cart_items.cart_id AND c.paid=0 AND c.expires_at<=SYSUTCDATETIME())", Map.of());
     }
 }
