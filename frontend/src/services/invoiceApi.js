@@ -12,6 +12,15 @@ export const invoiceApi = {
 
   /** Only while pending or confirmed. Returns the cancelled invoice. */
   cancelInvoice: (invoiceId, reason) => apiV2.post(`/me/invoices/${invoiceId}/actions/cancel`, { reason }),
+
+  /** Demo: simulate bank transfer QR settlement for an unpaid online invoice. */
+  simulatePayment: (invoiceId) => apiV2.post(`/me/invoices/${invoiceId}/actions/simulate-paid`),
+
+  /** Customer submits a return/refund request for a completed order within return window. */
+  requestReturn: (invoiceId, payload) => apiV2.post(`/me/invoices/${invoiceId}/return-requests`, payload),
+
+  /** Customer cancels a pending return request. */
+  cancelReturnRequest: (invoiceId, requestId) => apiV2.post(`/me/invoices/${invoiceId}/return-requests/${requestId}/cancel`),
 };
 
 export default invoiceApi;

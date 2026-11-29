@@ -38,6 +38,7 @@ import SpendingPage from '../pages/account/SpendingPage';
 import BankAccountsPage from '../pages/account/BankAccountsPage';
 import OrdersPage from '../pages/account/OrdersPage';
 import CouplePage from '../pages/account/CouplePage';
+import PointsMissionsPage from '../pages/account/PointsMissionsPage';
 
 import Dashboard from '../pages/admin/Dashboard';
 import ProductManagement from '../pages/admin/ProductManagement';
@@ -105,6 +106,7 @@ const routes = createRoutesFromElements(
           <Route path="bank-accounts" element={<BankAccountsPage />} />
           <Route path="orders" element={<OrdersPage />} />
           <Route path="orders/:invoiceId" element={<InvoiceDetail />} />
+          <Route path="points" element={<PointsMissionsPage />} />
           <Route path="vouchers" element={<MyVouchers />} />
           <Route path="custom" element={<MyCustomInquiries />} />
           <Route path="custom/:id" element={<CustomInquiryDetail />} />

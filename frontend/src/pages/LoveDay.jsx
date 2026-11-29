@@ -15,6 +15,7 @@ import CoupleSetup from './loveday/CoupleSetup';
 import PendingCouple from './loveday/PendingCouple';
 import ActiveCouple from './loveday/ActiveCouple';
 import ClaimResultModal from './loveday/ClaimResultModal';
+import StreakMilestoneCelebrationModal from './loveday/StreakMilestoneCelebrationModal';
 import PageContainer from '../components/layout/PageContainer';
 
 const Hero = ({ title, subtitle }) => (
@@ -45,6 +46,8 @@ const LoveDay = () => {
   const [claimResult, setClaimResult] = useState(null);
   const [renameOpen, setRenameOpen] = useState(false);
   const [newName, setNewName] = useState('');
+  const [streakBusy, setStreakBusy] = useState(null);
+  const [celebrationMilestone, setCelebrationMilestone] = useState(null);
   const toast = useToast();
   const { guardClose, release } = useUnsavedChanges(renameOpen && newName.trim() !== (couple?.coupleName || ''));
   const closeRename = guardClose(() => setRenameOpen(false));
@@ -97,6 +100,48 @@ const LoveDay = () => {
     await load();
     toast.success(`Hai bạn vừa đạt mốc ${milestone.requiredDays} ngày (${milestone.milestoneName})! Bấm "Nhận quà" để nhận ${milestone.rewardSummary}.`,
       { duration: 8000 });
+  }, [coupleId, load, toast]);
+
+  const handleHeartCheckIn = useCallback(async (note = '') => {
+    if (!coupleId) return;
+    const prevCount = couple?.streak?.count || 0;
+    setStreakBusy('heart');
+    try {
+      const res = await coupleApi.heartCheckIn(coupleId, note);
+      if (res?.couple) {
+        setCouple(res.couple);
+        const newCount = res.state?.count || res.couple?.streak?.count || 0;
+        const reachedMilestone = checkStreakMilestoneReached(newCount, prevCount);
+        if (reachedMilestone) {
+          setCelebrationMilestone(reachedMilestone);
+        }
+      }
+      if (res?.justCompletedToday) {
+        toast.success(`Cả hai đã gửi tim hôm nay! Chuỗi yêu tăng lên ${res.state?.count ?? ''} ngày.`);
+      } else if (res?.alreadyCheckedToday) {
+        toast.info('Hôm nay bạn đã gửi tim cho người ấy rồi.');
+      } else {
+        toast.success('Đã thả tim cho người ấy! Chờ người ấy gửi lại để giữ chuỗi hôm nay.');
+      }
+    } catch {
+      await load();
+    } finally {
+      setStreakBusy(null);
+    }
+  }, [coupleId, couple?.streak?.count, load, toast]);
+
+  const handleReviveStreak = useCallback(async () => {
+    if (!coupleId) return;
+    setStreakBusy('revive');
+    try {
+      const res = await coupleApi.reviveStreak(coupleId);
+      if (res?.couple) setCouple(res.couple);
+      toast.success(`Đã hồi sinh chuỗi ${res?.restoredCount ?? ''} ngày! Còn ${res?.revivesRemaining ?? 0}/5 lượt hồi sinh.`);
+    } catch {
+      await load();
+    } finally {
+      setStreakBusy(null);
+    }
   }, [coupleId, load, toast]);
 
   const rename = async () => {
@@ -156,6 +201,9 @@ const LoveDay = () => {
         ) : status === 'active' ? (
           <ActiveCouple couple={couple} claiming={busy} onClaim={claim} onMilestoneReached={milestoneReached}
             onProfileChanged={load}
+            onHeartCheckIn={handleHeartCheckIn}
+            onReviveStreak={handleReviveStreak}
+            streakBusy={streakBusy}
             onRename={() => { setNewName(couple.coupleName || ''); setRenameOpen(true); }}
             onLeave={leave} />
         ) : status === 'pending' ? (
@@ -184,6 +232,11 @@ const LoveDay = () => {
       </PageContainer>
 
       <ClaimResultModal result={claimResult} onClose={() => setClaimResult(null)} />
+      <StreakMilestoneCelebrationModal
+        milestoneDays={celebrationMilestone}
+        currentStreak={couple?.streak?.count || 0}
+        onClose={() => setCelebrationMilestone(null)}
+      />
 
       <Modal open={renameOpen} title="Đổi tên cặp đôi" size="sm" onClose={closeRename} closeDisabled={busy === 'rename'}
         footer={(

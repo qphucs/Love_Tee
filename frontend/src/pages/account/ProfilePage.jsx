@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Camera, Mail, Phone, Save, Trash2, Undo2 } from 'lucide-react';
+import { Camera, Mail, Phone, Save, Sparkles, Trash2, Undo2, Video } from 'lucide-react';
 import { Button, Card, Skeleton } from '../../components/ui';
 import ErrorState from '../../components/shared/ErrorState';
 import AvatarCropper from '../../components/account/AvatarCropper';
+import CameraCaptureModal from '../../components/account/CameraCaptureModal';
+import AvatarGalleryModal from '../../components/account/AvatarGalleryModal';
 import LoveIdCard from '../../components/account/LoveIdCard';
 import SensitiveChangeModal from '../../components/account/SensitiveChangeModal';
 import useAuth from '../../hooks/useAuth';
@@ -58,6 +60,8 @@ const ProfilePage = () => {
   const [saving, setSaving] = useState(false);
   const [changing, setChanging] = useState(null); // 'email' | 'phone'
   const [cropSource, setCropSource] = useState(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [galleryOpen, setGalleryOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const fileInput = useRef(null);
   const dirty = Boolean(profile) && JSON.stringify(form) !== JSON.stringify(toForm(profile));
@@ -257,8 +261,10 @@ const ProfilePage = () => {
               </button>
             </div>
             <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={pickFile} />
-            <div className="flex gap-2">
-              <Button size="sm" variant="outline" onClick={() => fileInput.current?.click()}>{profile.avatarUrl ? 'Đổi ảnh' : 'Chọn ảnh'}</Button>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Button size="sm" variant="outline" onClick={() => fileInput.current?.click()}>Tải ảnh lên</Button>
+              <Button size="sm" variant="outline" icon={Video} onClick={() => setCameraOpen(true)}>Chụp camera</Button>
+              <Button size="sm" variant="outline" icon={Sparkles} onClick={() => setGalleryOpen(true)}>Avatar AI</Button>
               {profile.avatarUrl && <Button size="sm" variant="ghost" icon={Trash2} onClick={removeAvatar}>Gỡ</Button>}
             </div>
             <p className="text-xs text-warm-500">JPG, PNG hoặc WEBP · tối đa 2MB · tối thiểu 200×200 px. Ảnh được cắt vuông.</p>
@@ -271,6 +277,8 @@ const ProfilePage = () => {
       </div>
 
       <AvatarCropper source={cropSource} busy={uploading} onCancel={() => setCropSource(null)} onDone={uploadCropped} />
+      <CameraCaptureModal open={cameraOpen} onClose={() => setCameraOpen(false)} onCapture={(file) => setCropSource(file)} />
+      <AvatarGalleryModal open={galleryOpen} onClose={() => setGalleryOpen(false)} onSelect={(file) => setCropSource(file)} />
       <SensitiveChangeModal open={changing !== null}
         title={changing === 'email' ? 'Đổi email đăng nhập' : 'Đổi số điện thoại'}
         description={changing === 'email' ? `Email hiện tại: ${profile.emailMasked || 'chưa có'}. Email mới dùng để đăng nhập từ lần sau.`

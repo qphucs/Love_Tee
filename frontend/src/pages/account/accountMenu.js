@@ -1,5 +1,5 @@
 import {
-  BarChart3, Bell, Gift, Heart, KeyRound, LayoutDashboard, Landmark, MapPin, Package, Paintbrush, UserRound, Wallet,
+  Award, BarChart3, Bell, Gift, Heart, KeyRound, LayoutDashboard, Landmark, MapPin, Package, Paintbrush, UserRound, Wallet,
 } from 'lucide-react';
 
 /**
@@ -28,6 +28,7 @@ export const ACCOUNT_MENU = [
     group: 'Mua sắm',
     items: [
       { key: 'orders', label: 'Đơn mua', to: '/me/orders', icon: Package },
+      { key: 'points', label: 'Tích điểm & Nhiệm vụ', to: '/me/points', icon: Award },
       { key: 'vouchers', label: 'Kho voucher', to: '/me/vouchers', icon: Gift },
       { key: 'custom', label: 'Yêu cầu custom', to: '/me/custom', icon: Paintbrush },
     ],

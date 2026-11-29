@@ -6,6 +6,22 @@ import useUnsavedChanges from '../../hooks/useUnsavedChanges';
 import adminWalletApi from '../../services/adminWalletApi';
 import { formatCurrency } from '../../utils/formatCurrency';
 
+const BANK_BINS = {
+  VCB: '970436',
+  VIETCOMBANK: '970436',
+  TCB: '970407',
+  TECHCOMBANK: '970407',
+  MB: '970422',
+  MBBANK: '970422',
+  ACB: '970416',
+  VPB: '970432',
+  VPBANK: '970432',
+  TPB: '970423',
+  TPBANK: '970423',
+  BIDV: '970418',
+  CTG: '970415',
+};
+
 /**
  * Refund of a completed invoice (admin): how the money goes back. "Hoàn vào ví" = everything paid goes to the
  * customer's Ví LoveTee; "Chuyển khoản" = the shop transferred it to a verified account of the customer (bank
@@ -125,6 +141,22 @@ const RefundModal = ({ open, detail, onClose, onSubmit }) => {
                   </select>
                 </label>
               )}
+            {chosen && otherPaid > 0 && (
+              <div className="rounded-xl border border-pink-100 bg-white p-3 flex flex-col sm:flex-row items-center gap-3">
+                <img
+                  src={`https://api.vietqr.io/image/${BANK_BINS[String(chosen.bankCode || chosen.bankName || '').toUpperCase().split(/\s+/)[0]] || '970436'}-${chosen.accountNumber || '000000'}-compact.jpg?amount=${Math.round(otherPaid)}&addInfo=${encodeURIComponent(`HOAN TIEN ${invoice.invoiceCode}`)}&accountName=${encodeURIComponent(chosen.accountHolder || '')}`}
+                  alt={`QR hoàn tiền cho ${chosen.accountHolder}`}
+                  className="w-28 h-28 rounded-lg border border-gray-200 bg-white object-contain shrink-0"
+                />
+                <div className="text-xs space-y-1 min-w-0 flex-1">
+                  <p className="font-semibold text-gray-900">QR chuyển hoàn tiền cho khách</p>
+                  <p><span className="text-gray-500">Ngân hàng:</span> <b>{chosen.bankName}</b></p>
+                  <p><span className="text-gray-500">STK:</span> <b className="font-mono">{chosen.accountNumber || chosen.accountNumberMasked}</b></p>
+                  <p><span className="text-gray-500">Số tiền hoàn:</span> <b className="text-primary-600">{formatCurrency(otherPaid)}</b></p>
+                  <p><span className="text-gray-500">Nội dung:</span> <b className="font-mono">HOAN TIEN {invoice.invoiceCode}</b></p>
+                </div>
+              </div>
+            )}
             <label className="block">
               <span className="block font-medium text-gray-700 mb-1">Mã giao dịch chuyển khoản</span>
               <input value={reference} maxLength={100} onChange={(event) => { setReference(event.target.value); setError(''); }}

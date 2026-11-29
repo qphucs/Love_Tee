@@ -7,12 +7,14 @@ import Loading from '../components/shared/Loading';
 import useToast from '../hooks/useToast';
 import { getCategories, getProducts } from '../services/productApi';
 import { topLevelCategories } from '../utils/categoryTree';
+import FAQSection from '../components/home/FAQSection';
+import NewsletterSignup from '../components/shared/NewsletterSignup';
 
 // Promotional coupons shown on the home page; a click copies the code.
 const PROMO_COUPONS = [
   { code: 'LOVETEE50', tag: 'Khách hàng mới', title: 'Giảm 50.000 ₫', condition: 'Đơn từ 299.000 ₫' },
   { code: 'COUPLE20', tag: 'Hot nhất', title: 'Giảm 20%', condition: 'Tối đa 100.000 ₫' },
-  { code: 'FREESHIP', tag: 'Phổ biến', title: 'Freeship', condition: 'Giảm tối đa bằng phí ship' },
+  { code: 'FREESHIP', tag: 'Phổ biến', title: 'Freeship', condition: 'Đơn từ 499.000 ₫' },
   { code: 'LOVE365', tag: 'Cặp đôi', title: 'Quà 1 năm yêu', condition: 'Giảm 10%, tối đa 100.000 ₫' },
 ];
 
@@ -127,15 +129,6 @@ const Home = () => {
   const [loadingProducts, setLoadingProducts] = useState(true);
   const [productError, setProductError] = useState('');
   const [copiedCode, setCopiedCode] = useState(null);
-  const [pairProducts, setPairProducts] = useState([]); // "Áo cặp giá tốt": products sold as a pair, cheapest first
-
-  useEffect(() => {
-    let cancelled = false;
-    getProducts({ size: FEATURED_COUNT, sort: 'price,asc', collection: 'pair' })
-      .then((data) => { if (!cancelled) setPairProducts(data?.items || []); })
-      .catch(() => { if (!cancelled) setPairProducts([]); });
-    return () => { cancelled = true; };
-  }, []);
 
   useEffect(() => {
     getCategories()
@@ -207,7 +200,7 @@ const Home = () => {
             <p className="font-['Playfair_Display'] text-lg italic text-primary-700">Ưu đãi đặc biệt</p>
             <p className="mt-3 text-[28px] font-bold leading-tight text-primary-800">Giảm đến</p>
             <p className="text-[84px] font-extrabold leading-[0.95] tracking-[-0.03em] text-primary-700">40%</p>
-            <p className="mt-2 text-sm text-primary-800">Freeship theo voucher FREESHIP, giảm tối đa bằng phí ship</p>
+            <p className="mt-2 text-sm text-primary-800">Cho đơn hàng từ 499K</p>
           </div>
           <div className="relative flex items-end justify-between gap-2">
             <Link to="/products" className="inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-btn px-6 text-sm font-semibold text-white shadow-btn hover:bg-btn-hover">
@@ -217,17 +210,6 @@ const Home = () => {
           </div>
         </aside>
       </section>
-
-      {/* Pair collection: shown only when some product is sold as a pair */}
-      {pairProducts.length > 0 && (
-        <section className={`${SIDE} mt-9 flex flex-col gap-4`}>
-          <SectionTitle to="/products?collection=pair" linkText="Xem bộ sưu tập áo cặp">Áo cặp giá tốt</SectionTitle>
-          <p className="-mt-2 text-sm text-warm-500">Mua 2 áo giá cặp, rẻ hơn mua lẻ. Mỗi áo tự chọn size và màu.</p>
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-            {pairProducts.map((product) => <ProductCard key={product.productId} product={product} collection="pair" />)}
-          </div>
-        </section>
-      )}
 
       {/* Vouchers: brown / dark cards, the code at the bottom; a click copies it */}
       <section className={`${SIDE} mt-9 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4`}>
@@ -259,6 +241,16 @@ const Home = () => {
         </div>
         <Link to="/loveday" className="ds-btn ds-btn-p self-start md:self-auto">Tạo hồ sơ cặp đôi</Link>
       </section>
+
+      {/* Newsletter Signup */}
+      <NewsletterSignup
+        variant="card"
+        source="home_newsletter"
+        className={`${SIDE} mt-9`}
+      />
+
+      {/* Frequently Asked Questions (FAQ) */}
+      <FAQSection />
     </div>
   );
 };

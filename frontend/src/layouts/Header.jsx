@@ -15,7 +15,7 @@ import { toDate } from '../utils/formatDate';
 import LogoMark from '../components/ui/LogoMark';
 
 /** Sections of "Tài khoản của tôi" offered in the account menu of the header, in this order. */
-const HEADER_ITEMS = ['overview', 'orders', 'wallet', 'couple', 'vouchers', 'custom', 'notifications']
+const HEADER_ITEMS = ['overview', 'orders', 'points', 'wallet', 'couple', 'vouchers', 'custom', 'notifications']
   .map((key) => ACCOUNT_ITEMS.find((item) => item.key === key)).filter(Boolean);
 
 /** cus1@gmail.com → cu***1@gmail.com (sensitive values are shown masked). */

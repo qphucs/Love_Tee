@@ -76,3 +76,11 @@ export const myOrdersApi = {
   /** "Mua lại" → { addedLines, addedQuantity, skipped: [{ productName, reason }] } */
   reorder: (invoiceId) => data(apiClient.post(`/me/orders/${invoiceId}/reorder`)),
 };
+
+export const myLoyaltyApi = {
+  /** { totalPoints, lifetimeEarned, earnRateVnd, tier, checkedInToday, stats, missions, claimableCount, transactions } */
+  get: () => data(apiClient.get('/me/loyalty')),
+  checkin: () => data(apiClient.post('/me/loyalty/checkin')),
+  claimMission: (missionId) => data(apiClient.post(`/me/loyalty/missions/${missionId}/claim`)),
+};
+

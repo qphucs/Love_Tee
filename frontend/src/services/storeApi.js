@@ -16,6 +16,8 @@ export const storeInvoiceApi = {
   updateStatus: (invoiceId, payload) => apiV2.patch(`/staff/invoices/${invoiceId}`, payload),
   /** The shop received the bank transfer the order waits for: payload { transferReference } (bank reference) → the updated detail */
   confirmPayment: (invoiceId, payload) => apiV2.post(`/staff/invoices/${invoiceId}/payment-confirmation`, payload),
+  /** Staff/Admin approve or reject a customer's return request: payload { action: 'approve'|'reject', refundMethod?, refundTransferReference?, note? } */
+  decideReturnRequest: (invoiceId, requestId, payload) => apiV2.post(`/staff/invoices/${invoiceId}/return-requests/${requestId}/decide`, payload),
 };
 
 export const staffInvoiceApi = storeInvoiceApi;
@@ -41,6 +43,10 @@ export const posApi = {
   simulateTransfer: (transferId) => apiV2.post(`/pos/transfers/${transferId}/actions/simulate-paid`),
   /** order + payments: [{ method, amount, cashGiven, note, transferId }] → invoice detail for the receipt (201) */
   checkout: (order) => apiV2.post('/pos/invoices', order),
+  /** Shift opening & closing */
+  getShift: () => apiV2.get('/pos/shift'),
+  openShift: (payload) => apiV2.post('/pos/shift/open', payload),
+  closeShift: (payload) => apiV2.post('/pos/shift/close', payload),
 };
 
 /**

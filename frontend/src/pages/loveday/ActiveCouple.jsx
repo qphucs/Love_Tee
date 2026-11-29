@@ -4,6 +4,9 @@ import { formatDate, formatDateTime, toDate } from '../../utils/formatDate';
 import { REWARD_ICONS } from '../../utils/loveRewardOptions';
 import useLoveCounter from '../../hooks/useLoveCounter';
 import CoupleProfileEditor from './CoupleProfileEditor';
+import LoveStreakCard from './LoveStreakCard';
+import LoveStreakReminderBanner from './LoveStreakReminderBanner';
+import LoveStreakCalendarDashboard from './LoveStreakCalendarDashboard';
 
 const pad = (value) => String(value).padStart(2, '0');
 
@@ -68,7 +71,18 @@ const TimelineItem = ({ item, onClaim, claiming }) => {
  * Active couple: love-day counter ticking every second (useLoveCounter), progress to the next milestone and the
  * milestone timeline. When the counter reaches the next milestone, onMilestoneReached is called once for it.
  */
-const ActiveCouple = ({ couple, onClaim, claiming, onRename, onLeave, onMilestoneReached, onProfileChanged }) => {
+const ActiveCouple = ({
+  couple,
+  onClaim,
+  claiming,
+  onRename,
+  onLeave,
+  onMilestoneReached,
+  onProfileChanged,
+  onHeartCheckIn,
+  onReviveStreak,
+  streakBusy,
+}) => {
   const next = couple.nextMilestone;
   const toClaim = couple.timeline.filter((item) => item.state === 'achieved').length;
   const counter = useLoveCounter(couple.pairedAt, couple.serverNow);
@@ -88,6 +102,15 @@ const ActiveCouple = ({ couple, onClaim, claiming, onRename, onLeave, onMileston
   return (
     <div className="space-y-6">
       <CoupleProfileEditor couple={couple} onUpdated={onProfileChanged} />
+      <LoveStreakReminderBanner streak={couple.streak} onHeartClick={onHeartCheckIn} />
+      <LoveStreakCard
+        couple={couple}
+        streak={couple.streak}
+        busyAction={streakBusy}
+        onHeartCheckIn={onHeartCheckIn}
+        onReviveStreak={onReviveStreak}
+      />
+      <LoveStreakCalendarDashboard couple={couple} streak={couple.streak} />
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-6 items-start">
       <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-500 via-pinky-300 to-purple-300 p-8 text-white shadow-lg text-center">
         <div className="absolute -top-10 -right-10 w-40 h-40 rounded-full bg-white/10" />

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Loader2, Paintbrush, Printer, X } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Loader2, Paintbrush, Printer, RotateCcw, X, XCircle } from 'lucide-react';
 import Modal from '../ui/Modal';
 import Select from '../ui/Select';
 import useConfirm from '../../hooks/useConfirm';
@@ -21,17 +21,12 @@ import { formatDateTime } from '../../utils/formatDate';
 import { SHOP_CANCEL_REASONS } from '../../utils/cancelReasons';
 import { CHANNEL_LABELS, PAYMENT_METHOD_LABELS, PAYMENT_TX_STATUS } from './invoiceLabels';
 
-/**
- * "Size: M | Màu: Đen" (snapshot of the line) → "Đen · M"; a line bought as a pair ("Áo cặp | Size: M | Màu: Đen")
- * → "Áo cặp · Đen · M"; anything else is shown as it is.
- */
+/** "Size: M | Màu: Đen" (snapshot of the line) → "Đen · M"; anything else is shown as it is. */
 const optionLine = (option) => {
   if (!option) return '—';
-  const pair = option.trim().startsWith('Áo cặp');
   const parts = Object.fromEntries(option.split('|').map((part) => part.split(':').map((text) => text.trim())).filter((pair) => pair.length === 2));
   const shown = [parts['Màu'], parts.Size].filter(Boolean);
-  if (!shown.length) return option;
-  return (pair ? ['Áo cặp', ...shown] : shown).join(' · ');
+  return shown.length ? shown.join(' · ') : option;
 };
 
 export const StatusBadge = ({ status, label }) => {
@@ -67,6 +62,12 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
   const [saving, setSaving] = useState(false);
   const [printing, setPrinting] = useState(false);
   const [refunding, setRefunding] = useState(false);
+  const [approvingReq, setApprovingReq] = useState(null);
+  const [approveMethod, setApproveMethod] = useState('wallet');
+  const [approveRef, setApproveRef] = useState('');
+  const [approveNote, setApproveNote] = useState('');
+  const [approveErr, setApproveErr] = useState('');
+  const [approveBusy, setApproveBusy] = useState(false);
   const confirm = useConfirm();
   const toast = useToast();
   const { guardClose, release } = useUnsavedChanges(Boolean(target) && Boolean(form.note || form.carrierName));
@@ -91,11 +92,11 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
 
   useEffect(() => {
     const handleKey = (event) => {
-      if (event.key === 'Escape' && !target && !printing && !refunding) onClose();
+      if (event.key === 'Escape' && !target && !printing && !refunding && !approvingReq) onClose();
     };
     document.addEventListener('keydown', handleKey);
     return () => document.removeEventListener('keydown', handleKey);
-  }, [onClose, target, printing, refunding]);
+  }, [onClose, target, printing, refunding, approvingReq]);
 
   /** Sends the change; on 409 / 403 (stock shortage, changed meanwhile, no permission) the current state is reloaded. */
   const sendChange = async (body) => {
@@ -238,16 +239,64 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
     }
   };
 
+  const openApproveReturn = (req) => {
+    setApprovingReq(req);
+    setApproveMethod(req.refundMethod || 'wallet');
+    setApproveRef('');
+    setApproveNote('');
+    setApproveErr('');
+  };
+
+  const submitApproveReturn = async () => {
+    if (!approvingReq) return;
+    if (approveMethod === 'bank_transfer' && !approveRef.trim()) {
+      setApproveErr('Vui lòng nhập mã giao dịch chuyển khoản hoàn tiền.');
+      return;
+    }
+    setApproveBusy(true);
+    setApproveErr('');
+    try {
+      const updated = await api.decideReturnRequest(invoiceId, approvingReq.requestId, {
+        action: 'approve',
+        refundMethod: approveMethod,
+        refundTransferReference: approveMethod === 'bank_transfer' ? approveRef.trim() : null,
+        note: approveNote.trim() || null,
+      });
+      setDetail(updated);
+      setApprovingReq(null);
+      onChanged();
+      toast.success(`Đã duyệt yêu cầu trả hàng ${approvingReq.requestCode}`);
+    } catch (err) {
+      setApproveErr(err.message || 'Không duyệt được yêu cầu trả hàng');
+    } finally {
+      setApproveBusy(false);
+    }
+  };
+
+  const rejectReturn = async (req) => {
+    const ok = await confirm({
+      title: `Từ chối yêu cầu ${req.requestCode}?`,
+      message: `Yêu cầu trả ${formatCurrency(req.requestedValue)} từ khách hàng sẽ bị từ chối và giữ nguyên đơn hàng.`,
+      input: { label: 'Lý do từ chối', required: true, requiredMessage: 'Vui lòng nhập lý do từ chối' },
+      confirmText: 'Từ chối yêu cầu',
+      cancelText: 'Đóng',
+      tone: 'danger',
+      onConfirm: async (reasonText) => {
+        const updated = await api.decideReturnRequest(invoiceId, req.requestId, {
+          action: 'reject',
+          note: reasonText.trim(),
+        });
+        setDetail(updated);
+        onChanged();
+      },
+    });
+    if (ok !== false) toast.success(`Đã từ chối yêu cầu ${req.requestCode}`);
+  };
+
   const invoice = detail?.invoice;
   const isPos = invoice?.invoiceChannel === 'pos';
   const customRequestIds = invoice ? [...new Set(invoice.items.map((item) => item.customRequestId).filter(Boolean))] : [];
-  // counter returns (đổi / trả): units given back per invoice line and the value taken off the invoice
-  const returns = detail?.returns || [];
-  const returnedOf = {};
-  returns.forEach((item) => (item.lines || []).forEach((line) => {
-    returnedOf[line.invoiceDetailId] = (returnedOf[line.invoiceDetailId] || 0) + line.quantity;
-  }));
-  const returnedTotal = returns.reduce((sum, item) => sum + Number(item.returnedValue || 0), 0);
+  const pendingReturnRequests = (detail?.returnRequests || []).filter((req) => req.status === 'pending');
 
   return (
     <div className={inline ? '' : 'fixed inset-0 z-40 flex justify-end'}>
@@ -293,6 +342,28 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
                     className="px-4 py-2 rounded-xl text-sm font-semibold bg-amber-600 text-white hover:bg-amber-700">
                     Xác nhận đã nhận tiền
                   </button>
+                </div>
+              )}
+
+              {pendingReturnRequests.length > 0 && (
+                <div className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-900 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="font-semibold flex items-center gap-1.5">
+                      <RotateCcw className="w-4 h-4 text-amber-700" />
+                      Có {pendingReturnRequests.length} yêu cầu trả hàng đang chờ duyệt ({pendingReturnRequests[0].requestCode} · {formatCurrency(pendingReturnRequests[0].requestedValue)})
+                    </p>
+                    <p className="text-xs text-amber-800 mt-0.5">Lý do: {pendingReturnRequests[0].reason}</p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={() => openApproveReturn(pendingReturnRequests[0])}
+                      className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 inline-flex items-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Duyệt &amp; hoàn tiền
+                    </button>
+                    <button type="button" onClick={() => rejectReturn(pendingReturnRequests[0])}
+                      className="px-3.5 py-2 rounded-xl text-xs font-semibold border border-red-200 bg-white text-red-600 hover:bg-red-50 inline-flex items-center gap-1">
+                      <XCircle className="w-3.5 h-3.5" /> Từ chối
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -353,16 +424,7 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
                           {item.customRequestId && <span className="ml-2 text-[11px] font-semibold text-primary-600 bg-primary-50 px-2 py-0.5 rounded-full">Custom</span>}
                         </p>
                         <p className="text-xs text-gray-500 break-words">{optionLine(item.option)} × {item.quantity}</p>
-                        <p className="text-xs text-gray-400">
-                          SKU {item.sku} ·{' '}
-                          {item.originalUnitPrice != null && Number(item.originalUnitPrice) > Number(item.unitPrice) && (
-                            <span className="mr-1 line-through"><MoneyText value={item.originalUnitPrice} /></span>
-                          )}
-                          <MoneyText value={item.unitPrice} /> / cái{item.pairGroupId ? ' (phần của áo trong cặp)' : ''}
-                        </p>
-                        {returnedOf[item.invoiceDetailId] > 0 && (
-                          <p className="text-xs font-semibold text-amber-700">Đã trả {returnedOf[item.invoiceDetailId]}/{item.quantity}</p>
-                        )}
+                        <p className="text-xs text-gray-400">SKU {item.sku} · <MoneyText value={item.unitPrice} /> / cái</p>
                       </div>
                       <MoneyText value={item.lineTotal} className="font-semibold text-gray-900 shrink-0" />
                     </li>
@@ -375,48 +437,6 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
                 ))}
               </section>
 
-              {returns.length > 0 && (
-                <section>
-                  <h3 className="font-semibold text-gray-900 mb-2 flex items-center gap-2">
-                    Đổi / trả
-                    <span className="text-xs font-semibold rounded-full bg-amber-50 text-amber-700 px-2 py-0.5">
-                      {returnedTotal >= Number(invoice.grandTotal) ? 'Đã trả hết' : 'Đã trả 1 phần'}
-                    </span>
-                  </h3>
-                  <ul className="space-y-2 text-sm">
-                    {returns.map((item) => (
-                      <li key={item.returnCode} className="border border-amber-100 bg-amber-50/40 rounded-2xl p-3 space-y-1.5">
-                        <div className="flex justify-between gap-3">
-                          <p className="font-semibold text-gray-900">
-                            <span className="font-mono">{item.returnCode}</span>
-                            <span className="ml-2 font-normal text-gray-500">{formatDateTime(item.createdAt)} · {item.staffName}</span>
-                          </p>
-                          <span className="font-semibold text-gray-900 shrink-0">-<MoneyText value={item.returnedValue} /></span>
-                        </div>
-                        <ul className="text-xs text-gray-600 space-y-0.5">
-                          {(item.lines || []).map((line) => (
-                            <li key={`${item.returnCode}-${line.invoiceDetailId}`} className="flex justify-between gap-3">
-                              <span>{line.productName}{line.option ? ` (${line.option})` : ''} · <span className="font-mono">{line.sku}</span> × {line.quantity}</span>
-                              <MoneyText value={line.returnedValue} />
-                            </li>
-                          ))}
-                        </ul>
-                        <p className="text-xs text-gray-600">
-                          {Number(item.refundAmount) > 0
-                            ? <>Hoàn khách <strong><MoneyText value={item.refundAmount} /></strong> ({PAYMENT_METHOD_LABELS[item.refundMethod] || item.refundMethod})</>
-                            : 'Không hoàn tiền'}
-                          {item.exchangeInvoiceCode && <> · đổi sang hoá đơn <span className="font-mono font-semibold">{item.exchangeInvoiceCode}</span></>}
-                        </p>
-                        {item.reason && <p className="text-xs text-gray-500">Lý do: {item.reason}</p>}
-                      </li>
-                    ))}
-                  </ul>
-                  <dl className="mt-3 ml-auto max-w-xs text-sm space-y-1">
-                    <div className="flex justify-between"><dt className="text-gray-500">Tổng hàng trả</dt><dd>-<MoneyText value={returnedTotal} /></dd></div>
-                    <div className="flex justify-between font-semibold"><dt>Còn lại sau trả</dt><dd><MoneyText value={Math.max(0, Number(invoice.grandTotal) - returnedTotal)} /></dd></div>
-                  </dl>
-                </section>
-              )}
 
               <section>
                 <h3 className="font-semibold text-gray-900 mb-2">Thanh toán</h3>
@@ -425,18 +445,11 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
                   {Number(invoice.customizationFee) > 0 && <div className="flex justify-between"><dt className="text-gray-500">Phí custom</dt><dd><MoneyText value={invoice.customizationFee} /></dd></div>}
                   {Number(invoice.discountAmount) > 0 && (
                     <div className="flex justify-between gap-3 text-green-600">
-                      <dt>Giảm giá{detail.vouchers?.length ? <span className="ml-1 font-mono text-xs">({detail.vouchers.map((voucher) => voucher.label || voucher.code).join(', ')})</span> : null}</dt>
+                      <dt>Giảm giá{detail.vouchers?.length ? <span className="ml-1 font-mono text-xs">({detail.vouchers.map((voucher) => voucher.code).join(', ')})</span> : null}</dt>
                       <dd className="tabular-nums">-<MoneyText value={invoice.discountAmount} /></dd>
                     </div>
                   )}
                   {!isPos && <div className="flex justify-between"><dt className="text-gray-500">Phí ship</dt><dd>{Number(invoice.shippingFee) === 0 ? 'Miễn phí' : <MoneyText value={invoice.shippingFee} />}</dd></div>}
-                  {invoice.shippingDistanceM != null && (
-                    <div className="flex justify-between"><dt className="text-gray-500">Khoảng cách giao</dt>
-                      <dd>{(invoice.shippingDistanceM / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} km
-                        {invoice.shippingDurationS != null && ` · ${Math.max(1, Math.round(invoice.shippingDurationS / 60))} phút`}
-                      </dd>
-                    </div>
-                  )}
                   <div className="flex justify-between pt-2 border-t border-gray-100 text-base"><dt className="font-semibold">Tổng</dt><dd><MoneyText value={invoice.grandTotal} className="font-bold text-primary-600" /></dd></div>
                 </dl>
                 {detail.payments?.length ? (
@@ -457,6 +470,58 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
                   </ul>
                 ) : <p className="text-sm text-gray-500">Chưa có giao dịch.</p>}
               </section>
+
+              {((detail.returnRequests?.length || 0) > 0 || (detail.returns?.length || 0) > 0) && (
+                <section className="space-y-3">
+                  <h3 className="font-semibold text-gray-900">Đổi / trả &amp; hoàn tiền</h3>
+                  {(detail.returnRequests || []).map((req) => (
+                    <div key={req.requestId} className="rounded-2xl border border-gray-200 bg-gray-50 p-3.5 text-sm space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-bold text-gray-900">{req.requestCode}</span>
+                          <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${req.status === 'pending' ? 'bg-amber-100 text-amber-800' : req.status === 'approved' ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-200 text-gray-700'}`}>
+                            {req.statusLabel || req.status}
+                          </span>
+                        </div>
+                        <span className="font-semibold text-primary-600">{formatCurrency(req.requestedValue)}</span>
+                      </div>
+                      <p className="text-xs text-gray-700">Lý do: <strong>{req.reason}</strong> · Hoàn qua {req.refundMethod === 'bank_transfer' ? `Chuyển khoản (${req.bankAccountSummary || 'Đã liên kết'})` : 'Ví LoveTee'}</p>
+                      <ul className="text-xs text-gray-600 space-y-0.5">
+                        {(req.lines || []).map((line) => (
+                          <li key={line.invoiceDetailId}>• {line.productName} ({line.sku}) × {line.quantity} — {formatCurrency(line.returnedValue)}</li>
+                        ))}
+                      </ul>
+                      {req.status === 'pending' && (
+                        <div className="flex gap-2 pt-1">
+                          <button type="button" onClick={() => openApproveReturn(req)}
+                            className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700">
+                            Duyệt &amp; hoàn tiền
+                          </button>
+                          <button type="button" onClick={() => rejectReturn(req)}
+                            className="px-3 py-1.5 rounded-lg border border-red-200 bg-white text-red-600 text-xs font-semibold hover:bg-red-50">
+                            Từ chối
+                          </button>
+                        </div>
+                      )}
+                      {req.decisionNote && <p className="text-xs text-gray-500">Ghi chú xử lý: {req.decisionNote}</p>}
+                    </div>
+                  ))}
+                  {(detail.returns || []).map((ret) => (
+                    <div key={ret.returnId} className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3.5 text-sm space-y-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-mono font-bold text-emerald-900">{ret.returnCode}</span>
+                        <span className="font-semibold text-emerald-700">Hoàn {formatCurrency(ret.refundAmount ?? ret.returnedValue)}</span>
+                      </div>
+                      <p className="text-xs text-emerald-800">
+                        {ret.refundMethod === 'wallet' ? 'Hoàn vào Ví LoveTee' : ret.refundMethod === 'bank_transfer' ? 'Hoàn qua chuyển khoản' : ret.refundMethod === 'cash' ? 'Hoàn tiền mặt' : 'Đổi / trả'}
+                        {ret.transferReference ? ` · Mã GD: ${ret.transferReference}` : ''}
+                        {ret.exchangeInvoiceCode ? ` · Phiếu đổi: ${ret.exchangeInvoiceCode}` : ''}
+                      </p>
+                      <p className="text-xs text-gray-600">Lý do: {ret.reason} · {formatDateTime(ret.createdAt, { seconds: false })}</p>
+                    </div>
+                  ))}
+                </section>
+              )}
 
               <section>
                 <h3 className="font-semibold text-gray-900 mb-3">Lịch sử trạng thái</h3>
@@ -557,6 +622,61 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
         )}>
         {detail && <Receipt detail={detail} />}
         <PrintStatus status={printStatus} />
+      </Modal>
+
+      <Modal
+        open={Boolean(approvingReq)}
+        title={`Duyệt yêu cầu trả hàng ${approvingReq?.requestCode || ''}`}
+        size="sm"
+        onClose={() => !approveBusy && setApprovingReq(null)}
+        closeDisabled={approveBusy}
+        footer={(
+          <>
+            <button type="button" onClick={() => setApprovingReq(null)} disabled={approveBusy}
+              className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Đóng</button>
+            <button type="button" onClick={submitApproveReturn} disabled={approveBusy}
+              className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold inline-flex items-center gap-2 hover:bg-emerald-700 disabled:opacity-50">
+              {approveBusy && <Loader2 className="w-4 h-4 animate-spin" />} Xác nhận duyệt &amp; hoàn tiền
+            </button>
+          </>
+        )}
+      >
+        {approvingReq && (
+          <div className="space-y-3 text-sm">
+            <div className="rounded-xl bg-gray-50 p-3 space-y-1">
+              <p className="flex justify-between"><span className="text-gray-500">Số tiền hoàn</span><strong className="text-primary-600">{formatCurrency(approvingReq.requestedValue)}</strong></p>
+              <p className="text-xs text-gray-600">Lý do khách chọn: {approvingReq.reason}</p>
+              {approvingReq.bankAccountSummary && <p className="text-xs text-gray-600">Tài khoản khách: {approvingReq.bankAccountSummary}</p>}
+            </div>
+            <fieldset className="space-y-1.5">
+              <legend className="font-medium text-gray-700 mb-1">Hình thức hoàn tiền</legend>
+              {[
+                ['wallet', 'Hoàn vào Ví LoveTee (cộng ngay vào số dư)'],
+                ['bank_transfer', 'Chuyển khoản ngân hàng'],
+                ['record', 'Chỉ ghi nhận (đã hoàn ngoài hệ thống)'],
+              ].map(([key, label]) => (
+                <label key={key} className={`flex items-center gap-2.5 rounded-xl border p-2.5 cursor-pointer ${approveMethod === key ? 'border-emerald-500 bg-emerald-50/50' : 'border-gray-200'}`}>
+                  <input type="radio" name="approveReturnMethod" checked={approveMethod === key}
+                    onChange={() => { setApproveMethod(key); setApproveErr(''); }} className="accent-emerald-600" />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </fieldset>
+            {approveMethod === 'bank_transfer' && (
+              <label className="block">
+                <span className="block font-medium text-gray-700 mb-1">Mã giao dịch chuyển khoản hoàn</span>
+                <input value={approveRef} onChange={(e) => { setApproveRef(e.target.value); setApproveErr(''); }}
+                  placeholder="VD: FT26294xxxx" maxLength={80} className="input-field w-full font-mono" />
+              </label>
+            )}
+            <label className="block">
+              <span className="block font-medium text-gray-700 mb-1">Ghi chú (không bắt buộc)</span>
+              <input value={approveNote} onChange={(e) => setApproveNote(e.target.value)}
+                placeholder="Đã kiểm tra hàng hoàn đạt yêu cầu" maxLength={255} className="input-field w-full" />
+            </label>
+            {approveErr && <p role="alert" className="text-xs text-red-600">{approveErr}</p>}
+          </div>
+        )}
       </Modal>
     </div>
   );

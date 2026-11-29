@@ -33,6 +33,12 @@ export const coupleApi = {
   checkMilestones: (coupleId) => apiV2.post(`/couples/${coupleId}/actions/check-milestones`),
   /** { reward, voucher, rewardPoints, sharedPoints, message } */
   claimReward: (rewardId) => apiV2.post(`/couple-rewards/${rewardId}/actions/claim`),
+  /** Daily heart check-in for the TikTok-style relationship streak. */
+  heartCheckIn: (coupleId, note = '') => apiV2.post(`/couples/${coupleId}/actions/heart-checkin`, { note }),
+  /** Spend 1 of 5 love revives to restore a broken streak. */
+  reviveStreak: (coupleId) => apiV2.post(`/couples/${coupleId}/actions/revive-streak`),
+  /** Fetches the Love Quote of the Day (with optional refresh param). */
+  getDailyLoveQuote: (refresh = false) => apiV2.get('/love-quotes/daily', { params: refresh ? { refresh: 'true' } : {} }),
 };
 
 export default coupleApi;

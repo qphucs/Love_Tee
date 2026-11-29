@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { ChevronRight, Package, Paintbrush, RotateCcw, ShoppingBag, Store, Wallet, XCircle } from 'lucide-react';
+import { ChevronRight, Package, Paintbrush, QrCode, RotateCcw, ShoppingBag, Store, Undo2, Wallet, XCircle } from 'lucide-react';
 import { Button, Card, CellStack, EmptyState, Select, Skeleton } from '../../components/ui';
 import ErrorState from '../../components/shared/ErrorState';
 import Pagination from '../../components/shared/Pagination';
@@ -33,9 +33,14 @@ const METHOD_LABEL = { cod: 'Thanh toán khi nhận hàng', bank_transfer: 'Chuy
 const StatusPill = ({ order }) => {
   const status = INVOICE_STATUS[order.invoiceStatus] || INVOICE_STATUS.pending;
   return (
-    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 rounded-full text-xs font-semibold ${status.badge}`}>
-      <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} aria-hidden="true" /> {order.statusLabel}
-    </span>
+    <div className="inline-flex flex-col items-start gap-1">
+      <span className={`inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 rounded-full text-xs font-semibold ${status.badge}`}>
+        <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} aria-hidden="true" /> {order.statusLabel}
+      </span>
+      {order.pendingReturnCount > 0 && (
+        <span className="text-[11px] font-medium text-amber-700">Chờ duyệt trả hàng</span>
+      )}
+    </div>
   );
 };
 
@@ -66,10 +71,16 @@ const PaymentLine = ({ order }) => {
   );
 };
 
-const OrderActions = ({ order, onCancel, onReorder }) => (
+const OrderActions = ({ order, onCancel, onReorder, onNavigate }) => (
   <div className="flex flex-wrap items-center justify-end gap-2" onClick={(event) => event.stopPropagation()}>
+    {order.awaitingTransfer && order.invoiceStatus === 'pending' && order.paymentStatus !== 'paid' && (
+      <Button size="sm" icon={QrCode} onClick={() => onNavigate(`/me/orders/${order.invoiceId}`)}>Thanh toán QR</Button>
+    )}
     {order.canCancel && (
       <Button size="sm" variant="ghost" icon={XCircle} className="text-danger-600 hover:bg-danger-50" onClick={() => onCancel(order)}>Huỷ đơn</Button>
+    )}
+    {order.canRequestReturn && (
+      <Button size="sm" variant="outline" icon={Undo2} onClick={() => onNavigate(`/me/orders/${order.invoiceId}?return=1`)}>Trả hàng</Button>
     )}
     {order.canReorder && (
       <Button size="sm" variant="outline" icon={RotateCcw} onClick={() => onReorder(order)}>Mua lại</Button>
@@ -144,7 +155,7 @@ const OrdersPage = () => {
                   <div className="hidden md:block overflow-x-auto">
                     <table className="w-full text-sm table-fixed">
                       <colgroup>
-                        <col className="w-[18%]" /><col className="w-[34%]" /><col className="w-[16%]" /><col className="w-[13%]" /><col className="w-[19%]" />
+                        <col className="w-[17%]" /><col className="w-[31%]" /><col className="w-[15%]" /><col className="w-[14%]" /><col className="w-[23%]" />
                       </colgroup>
                       <thead className="bg-warm-50 text-warm-500 text-left">
                         <tr>
@@ -174,7 +185,7 @@ const OrdersPage = () => {
                             <td className="px-4 py-3"><StatusPill order={order} /></td>
                             <td className="px-4 py-3">
                               <div className="flex items-center justify-end gap-2">
-                                <OrderActions order={order} onCancel={cancel} onReorder={reorder} />
+                                <OrderActions order={order} onCancel={cancel} onReorder={reorder} onNavigate={navigate} />
                                 <ChevronRight className="w-4 h-4 text-warm-400 shrink-0" aria-hidden="true" />
                               </div>
                             </td>
@@ -201,7 +212,7 @@ const OrdersPage = () => {
                           </div>
                         </Link>
                         <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
-                          <OrderActions order={order} onCancel={cancel} onReorder={reorder} />
+                          <OrderActions order={order} onCancel={cancel} onReorder={reorder} onNavigate={navigate} />
                           <Link to={`/me/orders/${order.invoiceId}`}><Button size="sm" variant="secondary" icon={ChevronRight}>Chi tiết</Button></Link>
                         </div>
                       </li>

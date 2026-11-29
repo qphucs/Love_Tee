@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
-import { ArrowRight, Bell, ChevronRight, Gift, Heart, Lightbulb, Package, Paintbrush, Ticket, Wallet } from 'lucide-react';
+import { ArrowRight, Award, Bell, ChevronRight, Gift, Heart, Lightbulb, Package, Paintbrush, Ticket, Wallet } from 'lucide-react';
 import { Card, Skeleton } from '../../components/ui';
 import ErrorState from '../../components/shared/ErrorState';
 import useAuth from '../../hooks/useAuth';
@@ -64,6 +64,31 @@ const CoupleBlock = ({ couple }) => {
   );
 };
 
+const LoyaltyBlock = ({ loyalty, fallbackPoints = 0 }) => {
+  const points = loyalty?.totalPoints ?? fallbackPoints ?? 0;
+  const claimable = loyalty?.claimableCount ?? 0;
+  return (
+    <Link to="/me/points" className="flex items-center gap-4 rounded-2xl bg-white border border-warm-200/80 p-4 hover:border-primary-200 hover:shadow-sm transition">
+      <span className="w-10 h-10 rounded-xl bg-primary-50 text-primary-600 flex items-center justify-center shrink-0">
+        <Award className="w-5 h-5" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold text-warm-900 tabular-nums">
+          {Number(points).toLocaleString('vi-VN')} điểm tích lũy{loyalty?.tierName ? ` · ${loyalty.tierName}` : ''}
+        </p>
+        <p className="text-sm text-warm-600 truncate">
+          {claimable > 0
+            ? `Có ${claimable} nhiệm vụ đã hoàn thành chờ nhận thưởng`
+            : !loyalty?.checkedInToday
+              ? 'Điểm danh hôm nay để nhận +10 điểm thưởng'
+              : 'Mua đơn hàng mới để tích 1 điểm / 10.000 ₫'}
+        </p>
+      </div>
+      <ChevronRight className="w-4 h-4 text-warm-400 shrink-0" />
+    </Link>
+  );
+};
+
 /** /me — "Tổng quan": greeting, the numbers that matter, latest orders, couple and what to do next. */
 const AccountHome = () => {
   const { user } = useAuth();
@@ -102,7 +127,10 @@ const AccountHome = () => {
             <Tile to="/me/custom" icon={Paintbrush} label="Áo custom" value={data.openCustomInquiries} hint="Yêu cầu chờ xác nhận" />
           </div>
 
-          <CoupleBlock couple={data.couple} />
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            <LoyaltyBlock loyalty={data.loyalty} fallbackPoints={user?.totalPoints} />
+            <CoupleBlock couple={data.couple} />
+          </div>
 
           <Card padding="md">
             <div className="flex items-center justify-between gap-3">

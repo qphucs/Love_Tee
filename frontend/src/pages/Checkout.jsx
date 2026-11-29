@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Truck, CreditCard, Wallet, MapPin, CheckCircle2, AlertCircle, ShoppingBag } from 'lucide-react';
+import { Truck, CreditCard, Wallet, MapPin, CheckCircle2, AlertCircle, ShoppingBag, Loader2, Award } from 'lucide-react';
 import { cartApi } from '../services/cartApi';
 import ProductThumb from '../components/pos/ProductThumb';
 import { invoiceApi } from '../services/invoiceApi';
@@ -9,21 +9,27 @@ import Loading from '../components/shared/Loading';
 import ErrorState from '../components/shared/ErrorState';
 import EmptyState from '../components/shared/EmptyState';
 import useCart from '../hooks/useCart';
+import useAuth from '../hooks/useAuth';
 import useToast from '../hooks/useToast';
+import GoogleLoginButton from '../components/auth/GoogleLoginButton';
 import { CHECK_FIELDS_MESSAGE } from '../services/apiClient';
 import AddressPicker from '../components/account/AddressPicker';
 import WalletPaymentBox from '../components/account/WalletPaymentBox';
+import PaymentQR from '../components/shared/PaymentQR';
 import useConfirm from '../hooks/useConfirm';
 import voucherApi from '../services/voucherApi';
 import VoucherCodeBox from '../components/shared/VoucherCodeBox';
 import VoucherPickerModal from '../components/shared/VoucherPickerModal';
 import { genderTag } from '../utils/genderLabels';
-import { isDiscounted } from '../utils/priceDisplay';
+import { calculateShippingFee, FREESHIP_THRESHOLD, isInnerRegion } from '../utils/shipping';
+import { computeOnlineRemainingToPay } from '../utils/returns';
+import { calculateOrderPoints } from '../utils/loyaltyPoints';
 
 
 const Checkout = () => {
   const location = useLocation();
   const { refreshCart, isSelected } = useCart();
+  const { isAuthenticated, refreshUser } = useAuth();
   const toast = useToast();
   const confirm = useConfirm();
   // Vouchers the customer applied on the cart page (first pricing); the codes applied here are kept in codesRef.
@@ -48,9 +54,14 @@ const Checkout = () => {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [orderData, setOrderData] = useState(null);
+  const [simulatingQr, setSimulatingQr] = useState(false);
 
   // Delivery address chosen from the address book (the default one first); the invoice keeps a snapshot of it.
   const [deliveryAddress, setDeliveryAddress] = useState(null);
+  const deliveryAddressRef = useRef(null);
+  useEffect(() => {
+    deliveryAddressRef.current = deliveryAddress;
+  }, [deliveryAddress]);
   const addressIdRef = useRef(null); // the address the shown totals were computed for
   const [note, setNote] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('cod');
@@ -58,22 +69,31 @@ const Checkout = () => {
   const [walletAmount, setWalletAmount] = useState(0);
   const walletPart = Math.min(walletAmount || 0, grandTotal);
   const restToPay = grandTotal - walletPart;
+  const estimatedPoints = calculateOrderPoints({
+    subtotalAmount: subtotal,
+    discountAmount: discount,
+    shippingFee: shipping,
+    grandTotal,
+  }).points;
 
-  // how the shipping fee was computed: { zone, weightGrams, free, distanceMeters, durationSeconds, source }
+  // how the shipping fee was computed: { zone: "Liên miền", weightGrams, free }
   const [shippingInfo, setShippingInfo] = useState(null);
   const applyPreview = useCallback((preview) => {
-    setSubtotal(Number(preview?.subtotalAmount) || 0);
-    setDiscount(Number(preview?.discountAmount) || 0);
-    setShipping(Number(preview?.shippingFee) || 0);
+    const addr = deliveryAddressRef.current;
+    const sub = Number(preview?.subtotalAmount) || 0;
+    const disc = Number(preview?.discountAmount) || 0;
+    const fee = preview?.shippingFee !== undefined
+      ? Number(preview?.shippingFee)
+      : calculateShippingFee(sub, addr);
+    setSubtotal(sub);
+    setDiscount(disc);
+    setShipping(fee);
     setShippingInfo({
-      zone: preview?.shippingZone,
+      zone: preview?.shippingZone || (isInnerRegion(addr) ? 'Nội tỉnh (TP.HCM)' : 'Ngoại tỉnh / Toàn quốc'),
       weightGrams: preview?.shippingWeightGrams,
-      free: preview?.freeShipping,
-      distanceMeters: preview?.shippingDistanceMeters ?? null,
-      durationSeconds: preview?.shippingDurationSeconds ?? null,
-      source: preview?.shippingSource ?? null,
+      free: fee === 0,
     });
-    setGrandTotal(Number(preview?.grandTotal) || 0);
+    setGrandTotal(Number(preview?.grandTotal) || Math.max(0, sub - disc + fee));
     setAppliedVouchers(preview?.appliedVouchers || []);
     codesRef.current = (preview?.appliedVouchers || []).map((voucher) => voucher.code);
   }, []);
@@ -114,6 +134,38 @@ const Checkout = () => {
       .then(applyPreview)
       .catch((err) => toast.error(err.message));
   }, [addressId, cartItems, applyPreview, toast]);
+
+  const checkoutQrDue = computeOnlineRemainingToPay(orderData);
+  const checkoutOrderId = orderData?.invoiceId;
+  useEffect(() => {
+    if (checkoutOrderId) window.scrollTo(0, 0);
+  }, [checkoutOrderId]);
+  useEffect(() => {
+    if (!checkoutOrderId || checkoutQrDue <= 0) return undefined;
+    const timer = setInterval(() => {
+      invoiceApi.getInvoice(checkoutOrderId)
+        .then((latest) => {
+          if (latest) setOrderData(latest);
+        })
+        .catch(() => {});
+    }, 2500);
+    return () => clearInterval(timer);
+  }, [checkoutOrderId, checkoutQrDue]);
+
+  const handleSimulateOrderQrPaid = async () => {
+    if (!orderData?.invoiceId) return;
+    setSimulatingQr(true);
+    try {
+      const updated = await invoiceApi.simulatePayment(orderData.invoiceId);
+      setOrderData(updated);
+      refreshUser().catch(() => {});
+      toast.success(`Đã xác nhận thanh toán QR cho đơn ${updated.invoiceCode}`);
+    } catch (err) {
+      toast.error(err.message || 'Không giả lập được thanh toán QR');
+    } finally {
+      setSimulatingQr(false);
+    }
+  };
 
   /** Prices the order again with these codes (same preview as the cart page); returns the preview. */
   const previewWith = async (codes) => {
@@ -226,6 +278,9 @@ const Checkout = () => {
       setOrderData(invoice);
       toast.success(`Đặt hàng thành công ${invoice.invoiceCode}`);
       refreshCart(); // the ordered lines leave the cart, the others stay in it
+      if (invoice?.paymentStatus === 'paid') {
+        refreshUser().catch(() => {});
+      }
     } catch (err) {
       setSubmitError(`Không thể tạo đơn hàng: ${err.message}`);
     } finally {
@@ -264,24 +319,62 @@ const Checkout = () => {
   }
 
   if (orderData) {
+    const remainingQr = computeOnlineRemainingToPay(orderData);
+    const qrConfirmed = remainingQr === 0 && ['bank_transfer', 'vnpay'].includes(String(orderData.paymentMethod || '').toLowerCase()) && orderData.paymentStatus === 'paid';
     return (
-      <div className="max-w-xl mx-auto px-4 py-16 text-center">
-        <div className="w-20 h-20 bg-green-100 text-green-600 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-md shadow-green-100">
-          <CheckCircle2 className="w-12 h-12" />
+      <div className="max-w-2xl mx-auto px-4 py-12 text-center">
+        <div className="w-16 h-16 bg-green-100 text-green-600 rounded-2xl flex items-center justify-center mx-auto mb-5 shadow-sm">
+          <CheckCircle2 className="w-9 h-9" />
         </div>
-        <h2 className="text-3xl font-bold text-gray-900 mb-3">Đặt hàng thành công!</h2>
-        <p className="text-gray-500 mb-6">
-          Cảm ơn bạn đã tin tưởng LoveTee. Đơn hàng của bạn đang được xử lý và sẽ sớm được giao đến bạn.
+        <h2 className="text-3xl font-bold text-gray-900 mb-2">
+          {remainingQr > 0 ? 'Đặt hàng thành công · Chờ chuyển khoản QR' : 'Đặt hàng thành công!'}
+        </h2>
+        <p className="text-gray-600 mb-6 text-sm">
+          {remainingQr > 0
+            ? `Quét mã VietQR bên dưới để thanh toán ${formatCurrency(remainingQr)} cho đơn ${orderData.invoiceCode}.`
+            : 'Cảm ơn bạn đã tin tưởng LoveTee. Đơn hàng của bạn đang được xử lý và sẽ sớm được giao đến bạn.'}
         </p>
+
+        {remainingQr > 0 && (
+          <div className="mb-6 text-left space-y-3">
+            <PaymentQR
+              amount={remainingQr}
+              content={orderData.invoiceCode}
+              title={`Thanh toán VietQR đơn ${orderData.invoiceCode}`}
+            />
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              <span className="inline-flex items-center gap-2 font-medium">
+                <Loader2 className="w-4 h-4 animate-spin text-amber-700" />
+                Đang chờ hệ thống xác nhận chuyển khoản...
+              </span>
+              <button
+                type="button"
+                onClick={handleSimulateOrderQrPaid}
+                disabled={simulatingQr}
+                className="px-3.5 py-1.5 rounded-xl border border-dashed border-amber-500 bg-white text-amber-900 text-xs font-semibold hover:bg-amber-100 cursor-pointer disabled:opacity-50"
+              >
+                {simulatingQr ? 'Đang xác nhận...' : 'Giả lập đã chuyển khoản (demo)'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {qrConfirmed && (
+          <div className="mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 flex items-center justify-center gap-2 font-semibold">
+            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+            Đã nhận thanh toán chuyển khoản VietQR ({formatCurrency(orderData.grandTotal)}).
+          </div>
+        )}
+
         <div className="bg-white rounded-2xl border border-gray-100 p-6 text-left mb-8 shadow-sm">
           <div className="flex justify-between border-b border-gray-100 pb-3 mb-3 text-sm">
             <span className="text-gray-500">Mã đơn hàng:</span>
             <span className="font-mono font-bold text-pink-600">{orderData.invoiceCode}</span>
           </div>
           <div className="flex justify-between border-b border-gray-100 pb-3 mb-3 text-sm">
-            <span className="text-gray-500">Trạng thái:</span>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
-              {orderData.invoiceStatus === 'confirmed' ? 'Đã xác nhận' : 'Chờ xác nhận'}
+            <span className="text-gray-500">Trạng thái thanh toán:</span>
+            <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${orderData.paymentStatus === 'paid' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+              {orderData.paymentStatus === 'paid' ? 'Đã thanh toán' : 'Chờ chuyển khoản'}
             </span>
           </div>
           <div className="flex justify-between border-b border-gray-100 pb-3 mb-3 text-sm">
@@ -296,26 +389,36 @@ const Checkout = () => {
             <span className="text-gray-500">Phương thức:</span>
             <span className="font-semibold text-gray-900 text-right">
               {[walletPart > 0 && `Ví LoveTee ${formatCurrency(walletPart)}`,
-                restToPay > 0 && (paymentMethod === 'cod' ? 'Thanh toán khi nhận hàng' : 'Chuyển khoản')].filter(Boolean).join(' + ')}
+                restToPay > 0 && (paymentMethod === 'cod' ? 'Thanh toán khi nhận hàng' : 'Chuyển khoản VietQR')].filter(Boolean).join(' + ')}
             </span>
           </div>
-          <div className="flex justify-between text-base">
+          <div className="flex justify-between text-base pb-3 mb-3 border-b border-gray-100">
             <span className="font-bold text-gray-900">Tổng thanh toán:</span>
             <span className="font-bold text-pink-600">{formatCurrency(orderData.grandTotal)}</span>
           </div>
+          <div className="flex justify-between items-center text-sm">
+            <span className="text-gray-500 inline-flex items-center gap-1.5">
+              <Award className="w-4 h-4 text-pink-600" /> Điểm tích lũy:
+            </span>
+            <span className="font-semibold text-pink-600 tabular-nums">
+              {orderData.paymentStatus === 'paid'
+                ? `+${Number(orderData.pointsEarned ?? estimatedPoints).toLocaleString('vi-VN')} điểm (đã cộng)`
+                : `+${Number(orderData.estimatedPoints ?? estimatedPoints).toLocaleString('vi-VN')} điểm khi thanh toán`}
+            </span>
+          </div>
         </div>
-        <div className="flex gap-4 justify-center">
+        <div className="flex flex-wrap gap-3 justify-center">
           <Link
-            to="/me/orders"
-            className="inline-flex items-center justify-center px-6 py-3.5 bg-pink-600 hover:bg-pink-700 text-white font-semibold rounded-2xl shadow-md transition"
+            to={`/me/orders/${orderData.invoiceId}`}
+            className="inline-flex items-center justify-center px-6 py-3 bg-pink-600 hover:bg-pink-700 text-white font-semibold rounded-2xl shadow-md transition"
           >
-            Xem đơn hàng của tôi
+            Xem chi tiết đơn hàng
           </Link>
           <Link
-            to="/"
-            className="inline-flex items-center justify-center px-6 py-3.5 border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 font-semibold rounded-2xl transition"
+            to="/me/orders"
+            className="inline-flex items-center justify-center px-6 py-3 border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 font-semibold rounded-2xl transition"
           >
-            Tiếp tục mua sắm
+            Đơn mua của tôi
           </Link>
         </div>
       </div>
@@ -350,6 +453,14 @@ const Checkout = () => {
 
       <div className="flex flex-col lg:flex-row gap-8">
         <div className="w-full lg:w-1/2 space-y-6">
+          {!isAuthenticated && (
+            <div className="bg-pink-50 border border-pink-100 rounded-2xl p-6 shadow-xs">
+              <h3 className="text-base font-bold text-gray-900 mb-1">Đăng nhập để thanh toán nhanh hơn</h3>
+              <p className="text-xs text-gray-600 mb-4">Sử dụng tài khoản Google của bạn để lưu lịch sử đơn hàng và tích điểm thành viên LoveTee.</p>
+              <GoogleLoginButton label="Tiếp tục với Google" onSuccess={() => loadCheckoutData()} />
+            </div>
+          )}
+
           {/* Shipping Info */}
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
             <h2 className="text-lg font-bold text-gray-900 mb-6 flex items-center gap-2">
@@ -427,6 +538,9 @@ const Checkout = () => {
               </label>
               </div>
             </div>
+            {paymentMethod === 'bank_transfer' && restToPay > 0 && (
+              <PaymentQR amount={restToPay} content="LOVETEE ORDER" className="mt-6" />
+            )}
           </div>
         </div>
 
@@ -447,20 +561,11 @@ const Checkout = () => {
                         </span>
                       </div>
                       <div className="flex-1 text-sm">
-                        <p className="font-medium text-gray-900 line-clamp-1">
-                          {item.pairGroupId && <span className="mr-1.5 rounded-full bg-btn px-1.5 py-0.5 text-[10px] font-bold text-white align-middle">Áo cặp</span>}
-                          {item.productName}
-                        </p>
+                        <p className="font-medium text-gray-900 line-clamp-1">{item.productName}</p>
                         <p className="text-xs text-gray-400">
                           {[item.color, item.size, genderTag(item.gender)].filter(Boolean).join(' · ')}
-                          {item.pairGroupId && ` · ${item.quantity} cặp, giá cặp ${formatCurrency(item.pairPrice)}`}
                         </p>
                         <p className="font-semibold text-gray-900 mt-1">
-                          {isDiscounted(item.originalUnitPrice, item.unitPrice) && (
-                            <span className="mr-1.5 text-xs font-normal text-gray-400 line-through">
-                              {formatCurrency(Number(item.originalUnitPrice) * item.quantity)}
-                            </span>
-                          )}
                           {formatCurrency(item.lineTotal)}
                         </p>
                       </div>
@@ -492,38 +597,49 @@ const Checkout = () => {
               </div>
               {discount > 0 && (
                 <div className="flex justify-between text-green-600">
-                  <span>Giảm giá{appliedVouchers.length > 0 ? ` (${appliedVouchers.map((v) => v.label || v.code).join(', ')})` : ''}</span>
+                  <span>Giảm giá{appliedVouchers.length > 0 ? ` (${appliedVouchers.map((v) => v.code).join(', ')})` : ''}</span>
                   <span>-{formatCurrency(discount)}</span>
                 </div>
               )}
               <div>
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Phí vận chuyển</span>
-                  <span className="font-medium text-gray-900">
-                    {formatCurrency(shipping)}
+                <div className="flex justify-between items-center">
+                  <div>
+                    <span className="text-gray-500">Phí vận chuyển</span>
+                    <p className="text-[11px] text-gray-400">
+                      {shippingInfo?.zone || (isInnerRegion(deliveryAddress) ? 'Nội tỉnh: 20.000 ₫' : 'Ngoại tỉnh: 30.000 ₫')}
+                    </p>
+                  </div>
+                  <span className={`font-medium ${shipping === 0 ? 'text-green-600 font-semibold' : 'text-gray-900'}`}>
+                    {shipping === 0 ? 'Miễn phí' : formatCurrency(shipping)}
                   </span>
                 </div>
-                {shippingInfo?.zone && (
-                  <p className="text-xs text-gray-400 mt-0.5">
-                    {shippingInfo.free ? 'Miễn phí vận chuyển (voucher)' : (
-                      <>
-                        {shippingInfo.distanceMeters != null
-                          ? `Cách ${(shippingInfo.distanceMeters / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} km${shippingInfo.durationSeconds != null ? ` · ${Math.max(1, Math.round(shippingInfo.durationSeconds / 60))} phút` : ''}`
-                          : shippingInfo.zone}
-                        {' · '}{((shippingInfo.weightGrams || 0) / 1000).toLocaleString('vi-VN')} kg
-                      </>
-                    )}
+                {subtotal >= FREESHIP_THRESHOLD ? (
+                  <p className="text-xs text-green-600 mt-1.5 flex items-center gap-1 font-medium bg-green-50 rounded-lg px-2.5 py-1">
+                    <span>🎉</span> Đã đạt mức Freeship toàn quốc (đơn từ {formatCurrency(FREESHIP_THRESHOLD)})
+                  </p>
+                ) : (
+                  <p className="text-xs text-amber-700 mt-1.5 bg-amber-50 rounded-lg px-2.5 py-1">
+                    Mua thêm <strong>{formatCurrency(FREESHIP_THRESHOLD - subtotal)}</strong> để được <strong>Miễn phí vận chuyển</strong>!
                   </p>
                 )}
               </div>
             </div>
 
-            <div className="flex justify-between items-end mb-4">
+            <div className="flex justify-between items-end mb-3">
               <span className="font-medium text-gray-900">Tổng thanh toán</span>
               <div className="text-right">
                 <div className="text-2xl font-bold text-pink-600">{formatCurrency(grandTotal)}</div>
                 <p className="text-xs text-gray-400 mt-1">(Đã bao gồm VAT)</p>
               </div>
+            </div>
+            <div className="mb-4 flex items-center justify-between gap-2 rounded-xl bg-warm-50 border border-warm-200/70 px-3 py-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 text-warm-700 font-medium">
+                <Award className="w-4 h-4 text-primary-600 shrink-0" />
+                Tích điểm đơn hàng (10.000 ₫ = 1 điểm)
+              </span>
+              <span className="font-bold text-primary-700 tabular-nums shrink-0">
+                +{estimatedPoints.toLocaleString('vi-VN')} điểm
+              </span>
             </div>
             {walletPart > 0 && (
               <div className="mb-8 space-y-2 text-sm rounded-xl bg-pink-50/60 p-3">

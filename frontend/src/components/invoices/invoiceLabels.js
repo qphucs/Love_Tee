@@ -9,6 +9,7 @@ export const PAYMENT_METHOD_LABELS = {
   vnpay: 'VNPay',
   momo: 'MoMo',
   wallet: 'Ví LoveTee',
+  exchange: 'Đổi hàng (giá trị hàng trả)',
 };
 
 export const PAYMENT_TX_STATUS = { pending: 'Chờ thanh toán', success: 'Thành công', failed: 'Thất bại', refunded: 'Đã hoàn' };
