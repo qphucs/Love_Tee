@@ -55,6 +55,7 @@ import Inventory from '../pages/admin/Inventory';
 import Settings from '../pages/admin/Settings';
 import WalletAdmin from '../pages/admin/WalletAdmin';
 import ProductAttributes from '../pages/admin/ProductAttributes';
+import Reviews from '../pages/admin/Reviews';
 
 import StaffPos from '../pages/staff/StaffPos';
 import StaffInvoices from '../pages/staff/StaffInvoices';
@@ -142,6 +143,7 @@ const routes = createRoutesFromElements(
         <Route path=":id/edit" element={<ProductForm />} />
       </Route>
       <Route path="categories" element={<Categories />} />
+      <Route path="reviews" element={<Reviews />} />
       <Route path="wallet" element={<WalletAdmin />} />
       <Route path="invoices" element={<Invoices />} />
       <Route path="invoices/details" element={<Invoices isDetailsView />} />

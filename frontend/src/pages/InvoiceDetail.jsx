@@ -11,6 +11,7 @@ import EmptyState from '../components/shared/EmptyState';
 import MoneyText from '../components/shared/MoneyText';
 import InvoiceTimeline from '../components/shared/InvoiceTimeline';
 import ShipmentTracker from '../components/invoices/ShipmentTracker';
+import MyInvoiceReviews from '../components/reviews/MyInvoiceReviews';
 import { INVOICE_STATUS, PAYMENT_STATUS } from '../utils/invoiceStatus';
 import { formatDateTime } from '../utils/formatDate';
 import { CUSTOMER_CANCEL_REASONS } from '../utils/cancelReasons';
@@ -131,6 +132,7 @@ const InvoiceDetail = () => {
               ))}
             </ul>
           </section>
+          {invoice.invoiceStatus === 'completed' && <MyInvoiceReviews invoiceId={invoiceId} />}
           <section className="bg-white rounded-3xl border border-gray-100 p-6 text-sm">
             <h2 className="font-semibold text-gray-900 mb-2">Giao đến</h2>
             <p className="text-gray-800">{invoice.receiverName} · {invoice.receiverPhone}</p>

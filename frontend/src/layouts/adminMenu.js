@@ -1,14 +1,14 @@
 import {
   TrendingUp, ReceiptText, Paintbrush, Users, UserCheck, Boxes,
   Package, PackageSearch, FolderTree, Palette, Tags, Settings, CalendarHeart,
-  Bell, Images, History,
+  Bell, Images, History, MessageSquareText,
 } from 'lucide-react';
 
 /**
  * Admin menu structured into operational sections:
  * - Doanh thu
  * - Quản lý hóa đơn
- * - Quản lý sản phẩm (Sản phẩm, Danh mục, Size & màu sắc, Quản lý xuất nhập tồn)
+ * - Quản lý sản phẩm (Sản phẩm, Danh mục, Size & màu sắc, Quản lý xuất nhập tồn, Đánh giá sản phẩm)
  * - Quản lý người dùng (Nhân viên, Khách hàng)
  * - Quản lý voucher (Voucher, Love Milestone)
  * - Yêu cầu custom (Yêu cầu custom, Mẫu khách đã làm)
@@ -29,6 +29,7 @@ export const ADMIN_MENU_GROUPS = [
           { name: 'Danh mục', path: '/admin/categories', icon: FolderTree },
           { name: 'Size & màu sắc', path: '/admin/product-attributes', icon: Palette },
           { name: 'Quản lý xuất nhập tồn', path: '/admin/inventory', icon: Boxes },
+          { name: 'Đánh giá sản phẩm', path: '/admin/reviews', icon: MessageSquareText },
         ],
       },
       {
