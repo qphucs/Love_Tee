@@ -18,6 +18,7 @@ import useColorCatalog from '../hooks/useColorCatalog';
 import pendingCartAction from '../utils/pendingCartAction';
 import { GENDER_LABELS } from '../utils/genderLabels';
 import { loginPathFor } from '../routes/routePaths';
+import ProductReviews from '../components/reviews/ProductReviews';
 
 // Titles of the size groups when a product has several genders
 const GROUP_TITLES = { male: 'Áo nam', female: 'Áo nữ', unisex: 'Unisex' };
@@ -389,6 +390,7 @@ const ProductDetail = () => {
           {!isAuthenticated && <p className="text-[13px] text-warm-500">Bạn cần đăng nhập để thêm vào giỏ hàng và đặt mua.</p>}
         </div>
       </div>
+      <ProductReviews productId={product.productId} />
     </div>
   );
 };

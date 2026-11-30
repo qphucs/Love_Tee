@@ -29,12 +29,13 @@ class StaffServiceTest {
     private final SecurityUtils securityUtils = mock(SecurityUtils.class);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
     private StaffService service;
+    private final com.lovetee.pos.repository.PosShiftRepository shiftRepository = mock(com.lovetee.pos.repository.PosShiftRepository.class);
     private StaffProfile pos1;
 
     @BeforeEach
     void setUp() {
         service = new StaffService(staffRepository, accountRepository, encoder,
-                mock(StaffQuery.class), securityUtils, Clock.systemDefaultZone());
+                mock(StaffQuery.class), shiftRepository, securityUtils, Clock.systemDefaultZone());
         when(staffRepository.codeFor(anyInt())).thenCallRealMethod();
         when(accountRepository.save(any(Account.class))).thenAnswer(call -> {
             Account account = call.getArgument(0);

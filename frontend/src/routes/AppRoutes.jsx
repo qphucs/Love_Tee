@@ -55,10 +55,12 @@ import Inventory from '../pages/admin/Inventory';
 import Settings from '../pages/admin/Settings';
 import WalletAdmin from '../pages/admin/WalletAdmin';
 import ProductAttributes from '../pages/admin/ProductAttributes';
+import Reviews from '../pages/admin/Reviews';
 
 import StaffPos from '../pages/staff/StaffPos';
 import StaffInvoices from '../pages/staff/StaffInvoices';
 import StaffCustomers from '../pages/staff/StaffCustomers';
+import ShiftHistory from '../pages/staff/ShiftHistory';
 
 // Data router (createBrowserRouter) so pages can use useBlocker, e.g. the unsaved-changes guard of the custom form.
 // Areas by role (RequireRole sends other roles to their own home): shop "/" (guests, customers, the admin, who also
@@ -125,6 +127,7 @@ const routes = createRoutesFromElements(
       <Route path="pos" element={<StaffPos />} />
       <Route path="invoices" element={<StaffInvoices />} />
       <Route path="customers" element={<StaffCustomers />} />
+      <Route path="shifts" element={<ShiftHistory />} />
       <Route path="*" element={<Navigate to="/staff/pos" replace />} />
       </Route>
     </Route>
@@ -140,6 +143,7 @@ const routes = createRoutesFromElements(
         <Route path=":id/edit" element={<ProductForm />} />
       </Route>
       <Route path="categories" element={<Categories />} />
+      <Route path="reviews" element={<Reviews />} />
       <Route path="wallet" element={<WalletAdmin />} />
       <Route path="invoices" element={<Invoices />} />
       <Route path="invoices/details" element={<Invoices isDetailsView />} />
@@ -148,6 +152,7 @@ const routes = createRoutesFromElements(
       <Route path="notifications" element={<Notifications />} />
       <Route path="customers" element={<Customers />} />
       <Route path="staff" element={<StaffManagement />} />
+      <Route path="shifts" element={<ShiftHistory />} />
       <Route path="product-attributes" element={<ProductAttributes />} />
       <Route path="inventory" element={<Inventory />} />
       <Route path="vouchers" element={<Vouchers />} />

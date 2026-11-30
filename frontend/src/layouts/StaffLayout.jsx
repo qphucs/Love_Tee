@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Heart, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ReceiptText, Settings, Store, Users, X } from 'lucide-react';
+import { Heart, History, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ReceiptText, Settings, Store, Users, X } from 'lucide-react';
+import { posApi } from '../services/storeApi';
 import useAuth from '../hooks/useAuth';
 import useLogout from '../hooks/useLogout';
 import useStoreInfo from '../hooks/useStoreInfo';
@@ -16,12 +17,13 @@ const STAFF_MENU = [
   { name: 'Bán hàng tại quầy', path: '/staff/pos', icon: Store },
   { name: 'Quản lý hóa đơn', path: '/staff/invoices', icon: ReceiptText },
   { name: 'Quản lý khách hàng', path: '/staff/customers', icon: Users },
+  { name: 'Lịch sử ca', path: '/staff/shifts', icon: History },
 ];
 
 /**
- * Layout of the counter (/staff): collapsible sidebar with the 3 areas, header with the staff member, the shop name
- * (/store-info), "Chuyển khu vực" for an admin and sign out. Signing in is enough to sell: there is no cash-desk shift.
- * On phones the sidebar becomes a menu.
+ * Layout of the counter (/staff): collapsible sidebar, header with the staff member, the shop name (/store-info),
+ * "Chuyển khu vực" for an admin and sign out. The open cash-desk shift of the seller (opened and closed with a cash
+ * count on the POS page) is read here and shared with the POS page. On phones the sidebar becomes a menu.
  */
 const StaffLayout = () => {
   const { user, isAdmin } = useAuth();
@@ -40,6 +42,22 @@ const StaffLayout = () => {
     return next;
   });
 
+  const [shift, setShift] = useState(undefined); // undefined = loading, null = no open shift
+  const [shiftError, setShiftError] = useState(null);
+  const refreshShift = useCallback(async () => {
+    try {
+      setShift(await posApi.getCurrentShift());
+      setShiftError(null);
+    } catch (err) {
+      setShift(null);
+      setShiftError(err.message);
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshShift();
+  }, [refreshShift]);
+
   useEffect(() => {
     setMenuOpen(false);
   }, [location.pathname]);
@@ -48,10 +66,12 @@ const StaffLayout = () => {
   const signOut = () => logoutWithConfirm({
     details: [
       posCartCount > 0 && `Giỏ hàng đang bán có ${posCartCount} sản phẩm chưa thanh toán sẽ bị bỏ.`,
+      shift && `Ca #${shift.shiftId} vẫn đang mở (đăng xuất không đóng ca; muốn kết thúc ca hãy bấm "Đóng ca").`,
     ].filter(Boolean),
   });
 
-  const posContext = useMemo(() => ({ setPosCartCount }), []);
+  const posContext = useMemo(() => ({ setPosCartCount, shift, shiftError, setShift, refreshShift }),
+    [shift, shiftError, refreshShift]);
   const current = STAFF_MENU.find((item) => location.pathname.startsWith(item.path));
 
   const sidebar = (
