@@ -113,6 +113,10 @@ const MyVouchers = () => {
     <div>
       <h2 className="text-2xl font-bold text-warm-900">Kho voucher</h2>
       <p className="text-sm text-gray-500 mt-1">Voucher của bạn và voucher dùng chung với người ấy.</p>
+      <Link to="/minigame" className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-warm-900 p-4 text-white">
+        <span><span className="block font-bold">Lật thẻ, nhận voucher đến 50.000đ</span><span className="block text-xs text-warm-300 mt-1">1 lượt miễn phí mỗi ngày · Áp dụng đơn từ 200.000đ</span></span>
+        <span className="shrink-0 text-sm font-semibold">Chơi ngay →</span>
+      </Link>
 
       <div role="tablist" className="mt-6 flex gap-2 overflow-x-auto pb-1">
         {TABS.map((item) => (

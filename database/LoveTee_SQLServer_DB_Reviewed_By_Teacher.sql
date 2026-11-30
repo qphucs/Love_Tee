@@ -1513,3 +1513,21 @@ VALUES (N'Trắng', '#FFFFFF', 1), (N'Đen', '#111827', 2), (N'Hồng', '#FBCFE8
 --    snapshots. If product name, SKU, size, or color changes later, old invoice
 --    details still keep the original sold information.
 -- =====================================================================
+-- v27 (lật thẻ nhận voucher): card_flip_plays, one free flip per customer per Vietnam day; the prize is a private
+--   single-use voucher issued in the same transaction. Upgrade with database/migrations/027_card_flip_minigame.sql.
+USE CouplesClothingDB_Reviewed;
+GO
+IF OBJECT_ID('dbo.card_flip_plays', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.card_flip_plays (
+        play_id BIGINT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+        customer_id INT NOT NULL REFERENCES dbo.customer_profiles(customer_id),
+        played_on DATE NOT NULL,
+        played_at DATETIME2(0) NOT NULL,
+        card_index INT NOT NULL CHECK (card_index BETWEEN 0 AND 5),
+        customer_voucher_id INT NOT NULL REFERENCES dbo.customer_vouchers(customer_voucher_id),
+        CONSTRAINT UQ_card_flip_customer_day UNIQUE (customer_id, played_on),
+        CONSTRAINT UQ_card_flip_reward UNIQUE (customer_voucher_id)
+    );
+END;
+GO

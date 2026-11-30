@@ -16,6 +16,7 @@ import LoveDay from '../pages/LoveDay';
 import InvoiceDetail from '../pages/InvoiceDetail';
 import Notifications from '../pages/Notifications';
 import MyVouchers from '../pages/MyVouchers';
+import MiniGame from '../pages/MiniGame';
 import Login from '../pages/Login';
 import Register from '../pages/Register';
 import Forbidden from '../pages/Forbidden';
@@ -88,6 +89,7 @@ const routes = createRoutesFromElements(
       <Route element={<ProtectedRoute />}>
         <Route path="cart" element={<Cart />} />
         <Route path="checkout" element={<Checkout />} />
+        <Route path="minigame" element={<MiniGame />} />
         {/* old addresses, moved into "Tài khoản của tôi" */}
         <Route path="orders" element={<LegacyRedirect to="/me/orders" />} />
         <Route path="orders/:invoiceId" element={<LegacyRedirect to="/me/orders/:invoiceId" />} />
