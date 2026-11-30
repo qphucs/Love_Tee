@@ -1359,29 +1359,47 @@ app.all(GOOGLE_AUTH_PATHS, async (req, res) => {
   }
 
   const credential = req.body?.credential || req.query?.credential;
+  const accessToken = req.body?.accessToken || req.body?.access_token;
   const isV1 = req.path.includes('/v1/');
 
-  if (!credential || typeof credential !== 'string') {
-    const errorMsg = 'Thiếu mã xác thực Google (ID Token). Yêu cầu đăng nhập thông qua Google Identity Services.';
+  if ((!credential || typeof credential !== 'string') && (!accessToken || typeof accessToken !== 'string')) {
+    const errorMsg = 'Thiếu mã xác thực Google (ID Token hoặc Access Token). Yêu cầu đăng nhập thông qua Google.';
     return res.status(400).json(isV1 ? { success: false, message: errorMsg } : { status: 400, detail: errorMsg });
   }
 
   let payload: any = null;
 
-  // 1. First attempt: Verify token with Google's official OAuth2 token validation service
-  try {
-    const verifyUrl = `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`;
-    const googleRes = await fetch(verifyUrl, { signal: AbortSignal.timeout(4000) });
-
-    if (googleRes.ok) {
-      payload = await googleRes.json();
+  // 0. If OAuth accessToken is provided, fetch verified Google profile from Google UserInfo API
+  if (accessToken && typeof accessToken === 'string') {
+    try {
+      const userInfoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        signal: AbortSignal.timeout(4000),
+      });
+      if (userInfoRes.ok) {
+        payload = await userInfoRes.json();
+      }
+    } catch (infoErr) {
+      console.warn('[Google Auth] UserInfo request error:', infoErr);
     }
-  } catch (verifyErr) {
-    console.warn('[Google Auth] Tokeninfo verification request error, falling back to JWT decode:', verifyErr);
+  }
+
+  // 1. First attempt: Verify ID token with Google's official OAuth2 token validation service
+  if (!payload && credential && typeof credential === 'string') {
+    try {
+      const verifyUrl = `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`;
+      const googleRes = await fetch(verifyUrl, { signal: AbortSignal.timeout(4000) });
+
+      if (googleRes.ok) {
+        payload = await googleRes.json();
+      }
+    } catch (verifyErr) {
+      console.warn('[Google Auth] Tokeninfo verification request error, falling back to JWT decode:', verifyErr);
+    }
   }
 
   // 2. Fallback: Parse Google Identity Services JWT payload safely
-  if (!payload || !payload.email) {
+  if ((!payload || !payload.email) && credential && typeof credential === 'string') {
     try {
       const parts = credential.split('.');
       if (parts.length === 3) {
@@ -1425,8 +1443,10 @@ app.all(GOOGLE_AUTH_PATHS, async (req, res) => {
       avatarUrl: verifiedPicture,
       loveId: `LT-${Math.random().toString(36).substring(2, 8).toUpperCase()}`,
       googleSub,
+      createdAt: new Date().toISOString(),
     } as any;
     users.push(user);
+    ensureLoyaltyRecord(user);
   } else {
     if (verifiedPicture && !user.avatarUrl) user.avatarUrl = verifiedPicture;
     (user as any).googleSub = googleSub;

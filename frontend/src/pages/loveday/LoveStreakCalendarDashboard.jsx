@@ -6,15 +6,10 @@ import {
   Heart,
   HeartCrack,
   RotateCcw,
-  Sparkles,
-  Flame,
   Trophy,
-  MessageCircleHeart,
   Clock,
   CheckCircle2,
-  ListFilter,
   CalendarDays,
-  X,
 } from 'lucide-react';
 import Modal from '../../components/ui/Modal';
 import { formatDateTime } from '../../utils/formatDate';
@@ -34,8 +29,6 @@ const LoveStreakCalendarDashboard = ({ couple, streak }) => {
   const [viewMode, setViewMode] = useState('calendar'); // 'calendar' | 'timeline'
   const [selectedDayKey, setSelectedDayKey] = useState(null);
 
-  if (!couple || !streak) return null;
-
   const isOwner = couple?.isOwner;
   const myProfile = isOwner ? couple?.owner : couple?.partner;
   const partnerProfile = isOwner ? couple?.partner : couple?.owner;
@@ -47,13 +40,30 @@ const LoveStreakCalendarDashboard = ({ couple, streak }) => {
   }, [currentYear, currentMonth, todayKey]);
 
   const monthStats = useMemo(() => {
+    if (!streak) return { totalCheckedDays: 0, brokenDays: 0, revivedDays: 0, perfectMonth: false };
     return getMonthStreakStats(currentYear, currentMonth, streak, myId, partnerId, todayKey);
   }, [currentYear, currentMonth, streak, myId, partnerId, todayKey]);
 
   const selectedDayDetail = useMemo(() => {
-    if (!selectedDayKey) return null;
+    if (!selectedDayKey || !streak) return null;
     return getDayStreakDetail(selectedDayKey, streak, myId, partnerId, todayKey);
   }, [selectedDayKey, streak, myId, partnerId, todayKey]);
+
+  // Recent timeline events (past 30 days)
+  const timelineEvents = useMemo(() => {
+    if (!streak) return [];
+    const events = [];
+    for (let i = 0; i <= 30; i++) {
+      const dayKey = shiftDayKey(todayKey, -i);
+      const detail = getDayStreakDetail(dayKey, streak, myId, partnerId, todayKey);
+      if (detail.bothChecked || detail.oneChecked || detail.isBroken || detail.isRevived || detail.isToday) {
+        events.push(detail);
+      }
+    }
+    return events;
+  }, [todayKey, streak, myId, partnerId]);
+
+  if (!couple || !streak) return null;
 
   const handlePrevMonth = () => {
     if (currentMonth === 0) {
@@ -79,443 +89,315 @@ const LoveStreakCalendarDashboard = ({ couple, streak }) => {
     setCurrentMonth(now.getUTCMonth());
   };
 
-  // Recent timeline events (past 30 days)
-  const timelineEvents = useMemo(() => {
-    const events = [];
-    for (let i = 0; i <= 30; i++) {
-      const dayKey = shiftDayKey(todayKey, -i);
-      const detail = getDayStreakDetail(dayKey, streak, myId, partnerId, todayKey);
-      if (detail.bothChecked || detail.oneChecked || detail.isBroken || detail.isRevived || detail.isToday) {
-        events.push(detail);
-      }
-    }
-    return events;
-  }, [todayKey, streak, myId, partnerId]);
-
   return (
     <section
       className="bg-white rounded-3xl border border-rose-100 p-6 sm:p-7 shadow-xs space-y-6"
       aria-label="Lịch sử và hành trình chuỗi ngày yêu"
     >
       {/* Header and Switchers */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-rose-50">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-            <Calendar className="w-5 h-5 text-rose-500" />
-            Hành trình & Lịch sử chuỗi yêu
+          <div className="flex items-center gap-2 text-rose-600 font-bold text-sm mb-1">
+            <CalendarDays className="w-4 h-4" /> Nhật ký & Lịch sử giữ tim
+          </div>
+          <h2 className="text-xl sm:text-2xl font-extrabold text-gray-900">
+            Hành trình tình yêu của hai bạn
           </h2>
-          <p className="text-xs text-gray-500 mt-0.5">
-            Theo dõi nhật ký thả tim mỗi ngày, những cột mốc đã giữ và các lần hồi sinh tình yêu.
+          <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
+            Xem lại lịch sử check-in, ngày rạn nứt hoặc được hồi sinh trong suốt các tháng.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 self-start sm:self-auto">
-          {/* Calendar / Timeline segmented buttons */}
-          <div className="inline-flex rounded-xl bg-rose-50/70 p-1 border border-rose-100">
-            <button
-              type="button"
-              onClick={() => setViewMode('calendar')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
-                viewMode === 'calendar'
-                  ? 'bg-white text-rose-600 shadow-xs'
-                  : 'text-gray-600 hover:text-gray-900'
-              }`}
-            >
-              <CalendarDays className="w-3.5 h-3.5" /> Lịch tháng
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('timeline')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
-                viewMode === 'timeline'
-                  ? 'bg-white text-rose-600 shadow-xs'
-                  : 'text-gray-600 hover:text-gray-900'
-              }`}
-            >
-              <ListFilter className="w-3.5 h-3.5" /> Dòng thời gian
-            </button>
-          </div>
+        <div className="flex items-center gap-2 bg-rose-50/80 p-1 rounded-2xl border border-rose-100 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => setViewMode('calendar')}
+            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+              viewMode === 'calendar'
+                ? 'bg-rose-600 text-white shadow-sm'
+                : 'text-gray-600 hover:text-rose-600'
+            }`}
+          >
+            Lịch tháng
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('timeline')}
+            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+              viewMode === 'timeline'
+                ? 'bg-rose-600 text-white shadow-sm'
+                : 'text-gray-600 hover:text-rose-600'
+            }`}
+          >
+            Dòng thời gian
+          </button>
         </div>
       </div>
 
-      {/* KPI Metrics Strip */}
+      {/* Monthly Statistics Summary Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="bg-rose-50/50 border border-rose-100 rounded-2xl p-3.5">
-          <p className="text-xs text-gray-500 flex items-center gap-1.5">
-            <Flame className="w-3.5 h-3.5 text-rose-500" /> Chuỗi hiện tại
-          </p>
-          <p className="text-xl font-bold text-gray-900 mt-1">
-            {streak.count} <span className="text-xs font-medium text-gray-500">ngày</span>
-          </p>
+        <div className="p-4 rounded-2xl bg-rose-50/60 border border-rose-100">
+          <div className="flex items-center gap-2 text-rose-600 text-xs font-bold mb-1">
+            <CheckCircle2 className="w-4 h-4" /> Ngày hoàn thành đôi
+          </div>
+          <p className="text-2xl font-black text-gray-900">{monthStats.totalCheckedDays}</p>
+          <p className="text-[11px] text-gray-500 mt-0.5">Tháng {currentMonth + 1}/{currentYear}</p>
         </div>
 
-        <div className="bg-amber-50/50 border border-amber-100 rounded-2xl p-3.5">
-          <p className="text-xs text-gray-500 flex items-center gap-1.5">
-            <Trophy className="w-3.5 h-3.5 text-amber-500" /> Kỷ lục dài nhất
-          </p>
-          <p className="text-xl font-bold text-gray-900 mt-1">
-            {streak.bestCount} <span className="text-xs font-medium text-gray-500">ngày</span>
-          </p>
+        <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-100">
+          <div className="flex items-center gap-2 text-amber-600 text-xs font-bold mb-1">
+            <HeartCrack className="w-4 h-4" /> Ngày đứt chuỗi
+          </div>
+          <p className="text-2xl font-black text-gray-900">{monthStats.brokenDays}</p>
+          <p className="text-[11px] text-gray-500 mt-0.5">Cần chú ý bồi đắp</p>
         </div>
 
-        <div className="bg-emerald-50/50 border border-emerald-100 rounded-2xl p-3.5">
-          <p className="text-xs text-gray-500 flex items-center gap-1.5">
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> Giữ chuỗi tháng này
-          </p>
-          <p className="text-xl font-bold text-emerald-700 mt-1">
-            {monthStats.completedDays}/{monthStats.pastDays}{' '}
-            <span className="text-xs font-medium text-gray-500">({monthStats.completionRate}%)</span>
-          </p>
+        <div className="p-4 rounded-2xl bg-purple-50/60 border border-purple-100">
+          <div className="flex items-center gap-2 text-purple-600 text-xs font-bold mb-1">
+            <RotateCcw className="w-4 h-4" /> Ngày được hồi sinh
+          </div>
+          <p className="text-2xl font-black text-gray-900">{monthStats.revivedDays}</p>
+          <p className="text-[11px] text-gray-500 mt-0.5">Đã dùng tim cứu chuỗi</p>
         </div>
 
-        <div className="bg-purple-50/50 border border-purple-100 rounded-2xl p-3.5">
-          <p className="text-xs text-gray-500 flex items-center gap-1.5">
-            <RotateCcw className="w-3.5 h-3.5 text-purple-500" /> Đã hồi sinh
-          </p>
-          <p className="text-xl font-bold text-purple-700 mt-1">
-            {streak.revivesUsed}/{streak.maxRevives || 5}{' '}
-            <span className="text-xs font-medium text-gray-500">lần</span>
-          </p>
+        <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-100">
+          <div className="flex items-center gap-2 text-emerald-600 text-xs font-bold mb-1">
+            <Trophy className="w-4 h-4" /> Tháng trọn vẹn
+          </div>
+          <p className="text-2xl font-black text-gray-900">{monthStats.perfectMonth ? 'Có 🌟' : 'Chưa'}</p>
+          <p className="text-[11px] text-gray-500 mt-0.5">Duy trì 100%</p>
         </div>
       </div>
 
       {viewMode === 'calendar' ? (
         <div className="space-y-4">
-          {/* Calendar Month Navigation */}
-          <div className="flex items-center justify-between">
+          {/* Calendar Month Controls */}
+          <div className="flex items-center justify-between px-2">
+            <h3 className="text-base font-bold text-gray-800">
+              Tháng {currentMonth + 1} năm {currentYear}
+            </h3>
             <div className="flex items-center gap-2">
-              <h3 className="text-base font-bold text-gray-900">
-                Tháng {currentMonth + 1} / {currentYear}
-              </h3>
               <button
                 type="button"
                 onClick={handleGoToday}
-                className="text-[11px] font-semibold text-rose-600 hover:text-rose-700 hover:underline px-2 py-0.5 rounded-md"
+                className="px-3 py-1.5 text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-xl transition-colors"
               >
-                Về hôm nay
+                Hôm nay
               </button>
-            </div>
-
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={handlePrevMonth}
-                aria-label="Tháng trước"
-                className="p-1.5 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={handleNextMonth}
-                aria-label="Tháng sau"
-                className="p-1.5 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-1 border border-rose-200 rounded-xl p-0.5 bg-white">
+                <button
+                  type="button"
+                  onClick={handlePrevMonth}
+                  aria-label="Tháng trước"
+                  className="p-1.5 hover:bg-rose-50 text-gray-600 rounded-lg transition-colors"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleNextMonth}
+                  aria-label="Tháng sau"
+                  className="p-1.5 hover:bg-rose-50 text-gray-600 rounded-lg transition-colors"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
             </div>
           </div>
 
-          {/* Calendar Grid */}
-          <div className="rounded-2xl border border-gray-100 overflow-hidden shadow-2xs">
-            {/* Days of week header */}
-            <div className="grid grid-cols-7 bg-rose-50/60 border-b border-rose-100 text-center py-2">
-              {DAY_NAMES.map((name) => (
-                <span key={name} className="text-xs font-bold text-rose-800">
-                  {name}
-                </span>
-              ))}
-            </div>
+          {/* Grid Header */}
+          <div className="grid grid-cols-7 gap-1 text-center font-bold text-xs text-gray-400 pb-1">
+            {DAY_NAMES.map((d) => (
+              <div key={d}>{d}</div>
+            ))}
+          </div>
 
-            {/* Calendar Days */}
-            <div className="grid grid-cols-7 divide-x divide-y divide-gray-100 bg-white">
-              {gridCells.map((cell) => {
-                const detail = getDayStreakDetail(
-                  cell.dayKey,
-                  streak,
-                  myId,
-                  partnerId,
-                  todayKey
-                );
-
-                let cellBg = 'hover:bg-rose-50/30';
-                let indicator = null;
-
-                if (!cell.isCurrentMonth) {
-                  cellBg = 'bg-gray-50/40 text-gray-300';
-                } else if (cell.isFuture) {
-                  cellBg = 'text-gray-300';
-                } else if (detail.status === 'completed') {
-                  cellBg = 'bg-rose-50/50 hover:bg-rose-100/60';
-                  indicator = <Heart className="w-3.5 h-3.5 fill-rose-500 text-rose-500" />;
-                } else if (detail.status === 'revived') {
-                  cellBg = 'bg-emerald-50/60 hover:bg-emerald-100/60';
-                  indicator = <RotateCcw className="w-3.5 h-3.5 text-emerald-600" />;
-                } else if (detail.status === 'partial') {
-                  cellBg = 'bg-amber-50/50 hover:bg-amber-100/60';
-                  indicator = <Heart className="w-3.5 h-3.5 text-amber-500" />;
-                } else if (detail.status === 'broken') {
-                  cellBg = 'bg-red-50/70 hover:bg-red-100/70';
-                  indicator = <HeartCrack className="w-3.5 h-3.5 text-red-500" />;
-                }
-
+          {/* Grid Cells */}
+          <div className="grid grid-cols-7 gap-1.5">
+            {gridCells.map((cell) => {
+              if (!cell.isCurrentMonth) {
                 return (
-                  <button
+                  <div
                     key={cell.dayKey}
-                    type="button"
-                    disabled={!cell.isCurrentMonth}
-                    onClick={() => setSelectedDayKey(cell.dayKey)}
-                    className={`relative p-2.5 sm:p-3 min-h-[64px] sm:min-h-[74px] flex flex-col justify-between items-start transition-all text-left group ${cellBg} ${
-                      cell.isToday ? 'ring-2 ring-inset ring-rose-500' : ''
-                    }`}
+                    className="aspect-square rounded-2xl bg-gray-50/50 border border-gray-100 p-1 flex flex-col items-center justify-center text-gray-300 text-xs opacity-40 select-none"
                   >
-                    <div className="w-full flex items-center justify-between">
-                      <span
-                        className={`text-xs font-semibold ${
-                          cell.isToday
-                            ? 'w-5 h-5 rounded-full bg-rose-600 text-white flex items-center justify-center font-bold'
-                            : cell.isCurrentMonth
-                            ? 'text-gray-700'
-                            : 'text-gray-300'
-                        }`}
-                      >
-                        {cell.dayNumber}
-                      </span>
-                      {cell.isToday && (
-                        <span className="text-[10px] font-bold text-rose-600 uppercase tracking-tighter">
-                          Hôm nay
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="w-full flex items-center justify-between mt-1">
-                      <span className="inline-flex items-center">{indicator}</span>
-                      {detail.notes?.length > 0 && (
-                        <span
-                          title={`Có ${detail.notes.length} lời nhắn yêu thương`}
-                          className="w-1.5 h-1.5 rounded-full bg-rose-400"
-                        />
-                      )}
-                    </div>
-                  </button>
+                    <span>{cell.dayNumber}</span>
+                  </div>
                 );
-              })}
-            </div>
+              }
+
+              const detail = getDayStreakDetail(cell.dayKey, streak, myId, partnerId, todayKey);
+
+              let badgeBg = 'bg-white border-gray-200 hover:border-rose-300';
+              let textColor = 'text-gray-700';
+              let icon = null;
+
+              if (detail.isToday) {
+                badgeBg = 'bg-rose-50 border-rose-300 ring-2 ring-rose-400/30';
+                textColor = 'text-rose-900 font-extrabold';
+              }
+
+              if (detail.bothChecked) {
+                badgeBg = 'bg-gradient-to-tr from-rose-500 to-pink-500 border-rose-500 text-white shadow-xs';
+                textColor = 'text-white font-black';
+                icon = <Heart className="w-3 h-3 fill-white text-white" />;
+              } else if (detail.oneChecked) {
+                badgeBg = 'bg-rose-100 border-rose-300';
+                textColor = 'text-rose-800 font-bold';
+                icon = <Heart className="w-3 h-3 text-rose-500" />;
+              } else if (detail.isBroken) {
+                badgeBg = 'bg-amber-50 border-amber-200';
+                textColor = 'text-amber-900';
+                icon = <HeartCrack className="w-3 h-3 text-amber-500" />;
+              } else if (detail.isRevived) {
+                badgeBg = 'bg-purple-50 border-purple-200';
+                textColor = 'text-purple-900';
+                icon = <RotateCcw className="w-3 h-3 text-purple-500" />;
+              }
+
+              return (
+                <button
+                  key={cell.dayKey}
+                  type="button"
+                  onClick={() => setSelectedDayKey(cell.dayKey)}
+                  className={`aspect-square rounded-2xl border p-1.5 flex flex-col items-center justify-between transition-all cursor-pointer group relative ${badgeBg}`}
+                >
+                  <span className={`text-xs ${textColor}`}>{cell.dayNumber}</span>
+                  <div className="flex items-center justify-center my-auto">
+                    {icon || <span className="w-1.5 h-1.5 rounded-full bg-gray-300 group-hover:bg-rose-400" />}
+                  </div>
+                  {detail.myNoteText || detail.partnerNoteText ? (
+                    <span className="absolute bottom-1 right-1 w-1.5 h-1.5 rounded-full bg-rose-600 animate-pulse" title="Có lời nhắn" />
+                  ) : null}
+                </button>
+              );
+            })}
           </div>
 
           {/* Legend */}
-          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-4 pt-2 text-xs text-gray-600">
-            <span className="inline-flex items-center gap-1.5">
-              <Heart className="w-3.5 h-3.5 fill-rose-500 text-rose-500" /> Cả hai cùng gửi
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Heart className="w-3.5 h-3.5 text-amber-500" /> Chỉ 1 người gửi
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <HeartCrack className="w-3.5 h-3.5 text-red-500" /> Đứt chuỗi
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <RotateCcw className="w-3.5 h-3.5 text-emerald-600" /> Đã hồi sinh
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-rose-400" /> Có lời nhắn
-            </span>
+          <div className="flex flex-wrap items-center justify-center gap-4 pt-3 border-t border-rose-100 text-xs text-gray-600">
+            <div className="flex items-center gap-1.5">
+              <span className="w-3 h-3 rounded-full bg-rose-500" />
+              <span>Cả hai check-in</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="w-3 h-3 rounded-full bg-rose-200" />
+              <span>Một người check-in</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="w-3 h-3 rounded-full bg-amber-400" />
+              <span>Đứt chuỗi</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="w-3 h-3 rounded-full bg-purple-400" />
+              <span>Được hồi sinh</span>
+            </div>
           </div>
         </div>
       ) : (
         /* Timeline View */
-        <div className="space-y-3">
-          <p className="text-xs text-gray-500">
-            Nhật ký thả tim và lời nhắn trong 30 ngày gần đây nhất:
-          </p>
-
-          <div className="space-y-2.5 max-h-[460px] overflow-y-auto pr-1">
-            {timelineEvents.map((event) => {
-              const isToday = event.dayKey === todayKey;
-
-              return (
-                <div
-                  key={event.dayKey}
-                  onClick={() => setSelectedDayKey(event.dayKey)}
-                  className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                    event.status === 'completed'
-                      ? 'bg-rose-50/40 border-rose-100 hover:border-rose-300'
-                      : event.status === 'revived'
-                      ? 'bg-emerald-50/40 border-emerald-100 hover:border-emerald-300'
-                      : event.status === 'broken'
-                      ? 'bg-red-50/40 border-red-100 hover:border-red-300'
-                      : 'bg-white border-gray-200 hover:border-gray-300'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-white border border-rose-100 flex items-center justify-center shrink-0 shadow-2xs">
-                      {event.status === 'completed' ? (
-                        <Heart className="w-4 h-4 fill-rose-500 text-rose-500" />
-                      ) : event.status === 'revived' ? (
-                        <RotateCcw className="w-4 h-4 text-emerald-600" />
-                      ) : event.status === 'broken' ? (
-                        <HeartCrack className="w-4 h-4 text-red-500" />
-                      ) : (
-                        <Heart className="w-4 h-4 text-amber-500" />
-                      )}
-                    </div>
-
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-gray-900">{event.dayKey}</span>
-                        {isToday && (
-                          <span className="text-[10px] font-bold text-white bg-rose-600 px-1.5 py-0.5 rounded-full">
-                            Hôm nay
-                          </span>
-                        )}
-                        <span className="text-xs font-semibold text-gray-700">· {event.label}</span>
-                      </div>
-
-                      <div className="text-xs text-gray-500 flex flex-wrap gap-x-3 gap-y-1 mt-0.5">
-                        <span>
-                          {myProfile?.fullName || 'Bạn'}:{' '}
-                          {event.myEntry ? 'Đã gửi tim' : 'Chưa gửi'}
-                        </span>
-                        <span>·</span>
-                        <span>
-                          {partnerProfile?.fullName || 'Người ấy'}:{' '}
-                          {event.partnerEntry ? 'Đã gửi tim' : 'Chưa gửi'}
-                        </span>
-                      </div>
-                    </div>
+        <div className="space-y-3 max-h-[420px] overflow-y-auto pr-1">
+          {timelineEvents.length === 0 ? (
+            <div className="text-center py-12 text-gray-400 text-sm">
+              Chưa có sự kiện nổi bật nào trong 30 ngày qua.
+            </div>
+          ) : (
+            timelineEvents.map((ev) => (
+              <div
+                key={ev.dayKey}
+                className="flex items-start gap-3 p-4 rounded-2xl bg-rose-50/40 border border-rose-100/80"
+              >
+                <div className="p-2 rounded-xl bg-white shadow-xs border border-rose-100 text-rose-600 mt-0.5">
+                  {ev.bothChecked ? (
+                    <Heart className="w-5 h-5 fill-rose-500 text-rose-500" />
+                  ) : ev.isBroken ? (
+                    <HeartCrack className="w-5 h-5 text-amber-500" />
+                  ) : ev.isRevived ? (
+                    <RotateCcw className="w-5 h-5 text-purple-500" />
+                  ) : (
+                    <Clock className="w-5 h-5 text-rose-400" />
+                  )}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-gray-900">{ev.formattedDate}</span>
+                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-white border border-rose-200 text-rose-700 font-semibold">
+                      {ev.statusLabel}
+                    </span>
                   </div>
-
-                  {event.notes?.length > 0 && (
-                    <div className="sm:text-right max-w-sm">
-                      <p className="text-xs italic text-rose-700 truncate">
-                        “{event.notes[0]?.text}”
-                      </p>
-                      {event.notes.length > 1 && (
-                        <p className="text-[11px] text-gray-400">+{event.notes.length - 1} lời nhắn khác</p>
+                  <p className="text-xs text-gray-600 mt-1">
+                    {ev.bothChecked
+                      ? 'Cả hai bạn đã gửi trái tim yêu thương và duy trì chuỗi ngày ngọt ngào.'
+                      : ev.isBroken
+                      ? 'Chuỗi bị gián đoạn do bỏ lỡ check-in trong ngày.'
+                      : ev.isRevived
+                      ? 'Chuỗi ngày đã được cứu sống thành công bằng tim tích lũy.'
+                      : 'Hoạt động trong ngày.'}
+                  </p>
+                  {(ev.myNoteText || ev.partnerNoteText) && (
+                    <div className="mt-2 pt-2 border-t border-rose-100/60 text-[11px] text-gray-700 space-y-1">
+                      {ev.myNoteText && (
+                        <p>
+                          <strong className="text-rose-700">Bạn:</strong> "{ev.myNoteText}"
+                        </p>
+                      )}
+                      {ev.partnerNoteText && (
+                        <p>
+                          <strong className="text-purple-700">Người ấy:</strong> "{ev.partnerNoteText}"
+                        </p>
                       )}
                     </div>
                   )}
                 </div>
-              );
-            })}
-          </div>
+              </div>
+            ))
+          )}
         </div>
       )}
 
       {/* Day Detail Modal */}
-      {selectedDayDetail && (
+      {selectedDayKey && selectedDayDetail && (
         <Modal
-          open={Boolean(selectedDayKey)}
-          size="md"
-          title={`Chi tiết ngày ${selectedDayKey}`}
+          isOpen={!!selectedDayKey}
           onClose={() => setSelectedDayKey(null)}
+          title={`Chi tiết ngày ${selectedDayDetail.formattedDate}`}
         >
           <div className="space-y-4">
-            {/* Status overview banner */}
-            <div
-              className={`p-4 rounded-2xl border flex items-center justify-between ${
-                selectedDayDetail.status === 'completed'
-                  ? 'bg-rose-50/70 border-rose-200 text-rose-900'
-                  : selectedDayDetail.status === 'revived'
-                  ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
-                  : selectedDayDetail.status === 'broken'
-                  ? 'bg-red-50/70 border-red-200 text-red-900'
-                  : 'bg-gray-50 border-gray-200 text-gray-800'
-              }`}
+            <div className="p-4 rounded-2xl bg-rose-50/70 border border-rose-100 flex items-center justify-between">
+              <div>
+                <p className="text-xs text-gray-500">Trạng thái ngày</p>
+                <p className="text-base font-black text-rose-700 mt-0.5">{selectedDayDetail.statusLabel}</p>
+              </div>
+              <div className="p-3 bg-white rounded-2xl shadow-xs border border-rose-200">
+                {selectedDayDetail.bothChecked ? (
+                  <Heart className="w-6 h-6 fill-rose-500 text-rose-500" />
+                ) : selectedDayDetail.isBroken ? (
+                  <HeartCrack className="w-6 h-6 text-amber-500" />
+                ) : (
+                  <Calendar className="w-6 h-6 text-rose-400" />
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <h4 className="text-xs font-bold text-gray-700 uppercase tracking-wider">Lời nhắn trong ngày</h4>
+              <div className="p-3 rounded-2xl bg-gray-50 border border-gray-200 text-xs space-y-2">
+                <p>
+                  <strong className="text-rose-600">Bạn:</strong> {selectedDayDetail.myNoteText || '(Không có lời nhắn)'}
+                </p>
+                <p>
+                  <strong className="text-purple-600">Người ấy:</strong> {selectedDayDetail.partnerNoteText || '(Không có lời nhắn)'}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setSelectedDayKey(null)}
+              className="btn-primary w-full py-3 text-sm font-bold"
             >
-              <div className="flex items-center gap-3">
-                {selectedDayDetail.status === 'completed' ? (
-                  <Heart className="w-6 h-6 fill-rose-500 text-rose-500 shrink-0" />
-                ) : selectedDayDetail.status === 'revived' ? (
-                  <RotateCcw className="w-6 h-6 text-emerald-600 shrink-0" />
-                ) : selectedDayDetail.status === 'broken' ? (
-                  <HeartCrack className="w-6 h-6 text-red-500 shrink-0" />
-                ) : (
-                  <Heart className="w-6 h-6 text-amber-500 shrink-0" />
-                )}
-                <div>
-                  <p className="font-bold text-sm">{selectedDayDetail.label}</p>
-                  <p className="text-xs opacity-80">
-                    {selectedDayDetail.status === 'completed'
-                      ? 'Cả hai bạn đã cùng gửi tim thành công và nối dài chuỗi ngày yêu!'
-                      : selectedDayDetail.status === 'revived'
-                      ? 'Chuỗi ngày yêu đã được khôi phục thành công bằng 1 lượt hồi sinh tình yêu.'
-                      : selectedDayDetail.status === 'broken'
-                      ? 'Chuỗi bị ngắt quãng vì hai bạn chưa hoàn thành gửi tim trong ngày.'
-                      : 'Hoạt động gửi tim trong ngày.'}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Partner 1 & Partner 2 breakdown */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-              <div className="p-3.5 rounded-2xl bg-gray-50/70 border border-gray-200/70 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-gray-700">
-                    {myProfile?.fullName || 'Bạn'}
-                  </span>
-                  <span
-                    className={`text-xs font-semibold ${
-                      selectedDayDetail.myEntry ? 'text-rose-600' : 'text-gray-400'
-                    }`}
-                  >
-                    {selectedDayDetail.myEntry ? 'Đã gửi tim' : 'Chưa gửi'}
-                  </span>
-                </div>
-                {selectedDayDetail.myEntry?.at && (
-                  <p className="text-xs text-gray-500 flex items-center gap-1">
-                    <Clock className="w-3 h-3" />
-                    {formatDateTime(selectedDayDetail.myEntry.at, { seconds: false })}
-                  </p>
-                )}
-                {selectedDayDetail.myEntry?.note ? (
-                  <div className="p-2.5 rounded-xl bg-white border border-rose-100 text-xs italic text-gray-800">
-                    “{selectedDayDetail.myEntry.note}”
-                  </div>
-                ) : (
-                  <p className="text-xs text-gray-400 italic">Không có lời nhắn.</p>
-                )}
-              </div>
-
-              <div className="p-3.5 rounded-2xl bg-gray-50/70 border border-gray-200/70 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-gray-700">
-                    {partnerProfile?.fullName || 'Người ấy'}
-                  </span>
-                  <span
-                    className={`text-xs font-semibold ${
-                      selectedDayDetail.partnerEntry ? 'text-rose-600' : 'text-gray-400'
-                    }`}
-                  >
-                    {selectedDayDetail.partnerEntry ? 'Đã gửi tim' : 'Chưa gửi'}
-                  </span>
-                </div>
-                {selectedDayDetail.partnerEntry?.at && (
-                  <p className="text-xs text-gray-500 flex items-center gap-1">
-                    <Clock className="w-3 h-3" />
-                    {formatDateTime(selectedDayDetail.partnerEntry.at, { seconds: false })}
-                  </p>
-                )}
-                {selectedDayDetail.partnerEntry?.note ? (
-                  <div className="p-2.5 rounded-xl bg-white border border-rose-100 text-xs italic text-gray-800">
-                    “{selectedDayDetail.partnerEntry.note}”
-                  </div>
-                ) : (
-                  <p className="text-xs text-gray-400 italic">Không có lời nhắn.</p>
-                )}
-              </div>
-            </div>
-
-            <div className="flex justify-end pt-2">
-              <button
-                type="button"
-                onClick={() => setSelectedDayKey(null)}
-                className="px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-sm font-semibold text-gray-800 transition-colors"
-              >
-                Đóng
-              </button>
-            </div>
+              Đóng
+            </button>
           </div>
         </Modal>
       )}

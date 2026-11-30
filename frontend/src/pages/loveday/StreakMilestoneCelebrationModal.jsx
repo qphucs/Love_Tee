@@ -1,12 +1,6 @@
 import { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Award, Flame, Gift, Heart, Sparkles, X } from 'lucide-react';
-
-const STREAK_MILESTONES = [7, 30, 50, 100, 365, 500, 1000];
-
-export function checkStreakMilestoneReached(newCount, prevCount = 0) {
-  return STREAK_MILESTONES.find((m) => newCount >= m && prevCount < m) || null;
-}
+import { Award, Gift, Sparkles, X } from 'lucide-react';
 
 /**
  * Celebration Overlay / Modal triggered when streak hits milestone targets (7, 30, 100, etc.)

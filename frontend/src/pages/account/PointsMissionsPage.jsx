@@ -7,6 +7,7 @@ import {
   CalendarCheck2,
   CheckCircle2,
   History,
+  QrCode,
   ShoppingBag,
   Sparkles,
 } from 'lucide-react';
@@ -17,6 +18,7 @@ import useToast from '../../hooks/useToast';
 import { myLoyaltyApi } from '../../services/myAccountApi';
 import formatCurrency from '../../utils/formatCurrency';
 import { formatDateTime } from '../../utils/formatDate';
+import CustomerQrScannerModal from '../../components/account/CustomerQrScannerModal';
 
 const MISSION_GROUPS = [
   { key: 'all', label: 'Tất cả' },
@@ -42,6 +44,13 @@ const PointsMissionsPage = () => {
   const [error, setError] = useState(null);
   const [groupFilter, setGroupFilter] = useState('all');
   const [busyKey, setBusyKey] = useState(null);
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
+
+  const handleScanSuccess = useCallback((code, earned) => {
+    toast.success(`Quét mã quầy ${code} thành công! +${earned} điểm đã cộng vào tài khoản.`);
+    load();
+    refreshUser().catch(() => {});
+  }, [load, refreshUser, toast]);
 
   const load = useCallback(() => {
     setError(null);
@@ -151,7 +160,14 @@ const PointsMissionsPage = () => {
             )}
           </div>
 
-          <div className="shrink-0">
+          <div className="shrink-0 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setIsScannerOpen(true)}
+              className="inline-flex items-center gap-2 h-12 px-5 rounded-xl bg-white/20 text-white font-semibold ring-1 ring-white/40 hover:bg-white/30 transition cursor-pointer"
+            >
+              <QrCode className="w-5 h-5" /> Quét QR tại quầy
+            </button>
             {loyalty ? (
               <button
                 type="button"
@@ -366,6 +382,12 @@ const PointsMissionsPage = () => {
           </ul>
         )}
       </Card>
+
+      <CustomerQrScannerModal
+        isOpen={isScannerOpen}
+        onClose={() => setIsScannerOpen(false)}
+        onScanSuccess={handleScanSuccess}
+      />
     </div>
   );
 };

@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Truck, CreditCard, Wallet, MapPin, CheckCircle2, AlertCircle, ShoppingBag, Loader2, Award } from 'lucide-react';
+import { Truck, CreditCard, Wallet, MapPin, CheckCircle2, AlertCircle, ShoppingBag, Award } from 'lucide-react';
 import { cartApi } from '../services/cartApi';
 import ProductThumb from '../components/pos/ProductThumb';
 import { invoiceApi } from '../services/invoiceApi';
@@ -341,21 +341,10 @@ const Checkout = () => {
               amount={remainingQr}
               content={orderData.invoiceCode}
               title={`Thanh toán VietQR đơn ${orderData.invoiceCode}`}
+              onSimulate={handleSimulateOrderQrPaid}
+              simulating={simulatingQr}
+              simulateLabel="Khách hàng demo chuyển khoản"
             />
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-              <span className="inline-flex items-center gap-2 font-medium">
-                <Loader2 className="w-4 h-4 animate-spin text-amber-700" />
-                Đang chờ hệ thống xác nhận chuyển khoản...
-              </span>
-              <button
-                type="button"
-                onClick={handleSimulateOrderQrPaid}
-                disabled={simulatingQr}
-                className="px-3.5 py-1.5 rounded-xl border border-dashed border-amber-500 bg-white text-amber-900 text-xs font-semibold hover:bg-amber-100 cursor-pointer disabled:opacity-50"
-              >
-                {simulatingQr ? 'Đang xác nhận...' : 'Giả lập đã chuyển khoản (demo)'}
-              </button>
-            </div>
           </div>
         )}
 

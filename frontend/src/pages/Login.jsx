@@ -5,6 +5,7 @@ import useAuth from '../hooks/useAuth';
 import { postLoginRedirect } from '../routes/postLoginRedirect';
 import desktop from '../services/desktop';
 import { ROLES } from '../utils/constants';
+import GoogleLoginButton from '../components/auth/GoogleLoginButton';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -60,6 +61,15 @@ const Login = () => {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleGoogleSuccess = (signedInUser) => {
+    if (inApp && signedInUser?.role === ROLES.CUSTOMER) {
+      logout();
+      setFormError('App LoveTee POS chỉ dành cho nhân viên bán hàng. Hãy đăng nhập bằng tài khoản nhân viên.');
+      return;
+    }
+    navigate(postLoginRedirect(signedInUser, redirect), { replace: true });
   };
 
   const registerLink = redirect ? `/register?redirect=${encodeURIComponent(redirect)}` : '/register';
@@ -136,12 +146,26 @@ const Login = () => {
         </form>
 
         {!inApp && (
-          <p className="mt-8 text-center text-sm text-gray-500">
-            Chưa có tài khoản?{' '}
-            <Link to={registerLink} className="font-semibold text-primary-600 hover:text-primary-700">
-              Đăng ký ngay
-            </Link>
-          </p>
+          <>
+            <div className="my-6 flex items-center gap-3">
+              <div className="h-px flex-1 bg-gray-200" />
+              <span className="text-xs font-medium text-gray-400">Hoặc tiếp tục với</span>
+              <div className="h-px flex-1 bg-gray-200" />
+            </div>
+
+            <GoogleLoginButton
+              label="Đăng nhập với Google"
+              disabled={submitting}
+              onSuccess={handleGoogleSuccess}
+            />
+
+            <p className="mt-7 text-center text-sm text-gray-500">
+              Chưa có tài khoản?{' '}
+              <Link to={registerLink} className="font-semibold text-primary-600 hover:text-primary-700">
+                Đăng ký ngay
+              </Link>
+            </p>
+          </>
         )}
       </div>
     </div>

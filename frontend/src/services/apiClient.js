@@ -48,8 +48,11 @@ function reportError(error, method) {
   else toast.error(error.message);
 }
 
-/** Origin of the backend, e.g. http://localhost:8080, used for uploaded files (/uploads/...). */
-export const API_ORIGIN = new URL(BASE_URL).origin;
+/** Origin of the backend, e.g. http://localhost:8080 or current window origin, used for uploaded files (/uploads/...). */
+export const API_ORIGIN = new URL(
+  BASE_URL,
+  typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000',
+).origin;
 
 /** Turns a stored path such as /uploads/custom-samples/... into a full URL; other URLs are returned as is. */
 export const assetUrl = (path) => (path && path.startsWith('/') ? API_ORIGIN + path : path || null);

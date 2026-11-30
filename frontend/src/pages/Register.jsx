@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { Heart, AlertCircle, Loader2 } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
 import { postLoginRedirect } from '../routes/postLoginRedirect';
+import GoogleLoginButton from '../components/auth/GoogleLoginButton';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_PATTERN = /^0\d{9}$/;
@@ -139,7 +140,19 @@ const Register = () => {
           </button>
         </form>
 
-        <p className="mt-8 text-center text-sm text-gray-500">
+        <div className="my-6 flex items-center gap-3">
+          <div className="h-px flex-1 bg-gray-200" />
+          <span className="text-xs font-medium text-gray-400">Hoặc tiếp tục với</span>
+          <div className="h-px flex-1 bg-gray-200" />
+        </div>
+
+        <GoogleLoginButton
+          label="Đăng ký nhanh với Google"
+          disabled={submitting}
+          onSuccess={(signedInUser) => navigate(postLoginRedirect(signedInUser, redirect), { replace: true })}
+        />
+
+        <p className="mt-7 text-center text-sm text-gray-500">
           Đã có tài khoản?{' '}
           <Link to={loginLink} className="font-semibold text-primary-600 hover:text-primary-700">
             Đăng nhập

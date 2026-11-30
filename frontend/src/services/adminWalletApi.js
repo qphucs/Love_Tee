@@ -32,6 +32,8 @@ export const adminWalletApi = {
   transfers: ({ result, keyword, fromDate, toDate, page = 0, size = 20 } = {}, options) =>
     data(apiClient.get(`/admin/wallet/transfers${query({ result, keyword, fromDate, toDate, page, size })}`, options)),
 
+  createTransfer: (payload) => data(apiClient.post('/admin/wallet/transfers', payload, { silent: true })),
+
   /** { balance, totalTopup, totalWithdrawn, pendingWithdrawalCount, recentTransactions, bankAccounts } */
   customerWallet: (customerId) => data(apiClient.get(`/admin/customers/${customerId}/wallet`)),
   /** amount signed (+ adds, - takes), reason required */

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Copy, Check, QrCode } from 'lucide-react';
+import { Copy, Check, QrCode, Loader2 } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { copyText } from '../../utils/shareText';
 
@@ -10,6 +10,9 @@ const PaymentQR = ({
   accountNumber = '998877665544',
   accountHolder = 'LOVETEE SHOP',
   title = 'Mã QR chuyển khoản VNPay / VietQR',
+  onSimulate = null,
+  simulating = false,
+  simulateLabel = 'Khách hàng demo chuyển khoản',
   className = '',
 }) => {
   const [imgFailed, setImgFailed] = useState(false);
@@ -31,9 +34,22 @@ const PaymentQR = ({
 
   return (
     <div className={`bg-white rounded-3xl border border-pink-200 p-6 shadow-sm ${className}`}>
-      <div className="flex items-center gap-2 mb-4">
-        <QrCode className="w-5 h-5 text-pink-600" />
-        <h3 className="font-bold text-gray-900 text-base">{title}</h3>
+      <div className="flex items-center justify-between gap-3 mb-4">
+        <div className="flex items-center gap-2">
+          <QrCode className="w-5 h-5 text-pink-600" />
+          <h3 className="font-bold text-gray-900 text-base">{title}</h3>
+        </div>
+        {onSimulate && (
+          <button
+            type="button"
+            onClick={onSimulate}
+            disabled={simulating}
+            className="px-3.5 py-1.5 rounded-xl border border-dashed border-pink-400 bg-pink-50/70 text-pink-700 text-xs font-semibold hover:bg-pink-100 transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-xs"
+          >
+            {simulating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+            <span>{simulating ? 'Đang xác nhận...' : simulateLabel}</span>
+          </button>
+        )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-[200px_1fr] gap-6 items-center">

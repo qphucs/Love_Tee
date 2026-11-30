@@ -268,21 +268,10 @@ const InvoiceDetail = () => {
             amount={remainingQr}
             content={invoice.invoiceCode}
             title={`Quét VietQR thanh toán đơn ${invoice.invoiceCode}`}
+            onSimulate={simulateQrPaid}
+            simulating={simulatingQr}
+            simulateLabel="Khách hàng demo chuyển khoản"
           />
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            <span className="inline-flex items-center gap-2 font-medium">
-              <Loader2 className="w-4 h-4 animate-spin text-amber-700" />
-              Đang chờ hệ thống xác nhận chuyển khoản...
-            </span>
-            <button
-              type="button"
-              onClick={simulateQrPaid}
-              disabled={simulatingQr}
-              className="px-3.5 py-1.5 rounded-xl border border-dashed border-amber-500 bg-white text-amber-900 text-xs font-semibold hover:bg-amber-100 cursor-pointer disabled:opacity-50"
-            >
-              {simulatingQr ? 'Đang xác nhận...' : 'Giả lập đã chuyển khoản (demo)'}
-            </button>
-          </div>
         </div>
       )}
 
