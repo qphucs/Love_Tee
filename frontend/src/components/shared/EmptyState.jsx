@@ -4,7 +4,7 @@ import UiEmptyState from '../ui/EmptyState';
 
 /**
  * Trạng thái trống cho trang khách (giỏ, đơn, voucher...): cùng giao diện với components/ui/EmptyState,
- * thêm nút dẫn sang trang khác qua actionText / actionLink.
+ * thêm nút qua actionText + actionLink (dẫn sang trang khác) hoặc onAction (bấm để làm gì đó).
  */
 export const EmptyState = ({
   icon = ShoppingBag,
@@ -12,6 +12,7 @@ export const EmptyState = ({
   description = 'Bạn chưa có sản phẩm nào trong giỏ hàng. Hãy khám phá các mẫu áo đôi của LoveTee nhé!',
   actionText = 'Khám phá sản phẩm ngay',
   actionLink = '/products',
+  onAction,
   className = '',
 }) => (
   <UiEmptyState
@@ -19,7 +20,9 @@ export const EmptyState = ({
     title={title}
     description={description}
     className={`max-w-lg mx-auto bg-white ${className}`}
-    action={actionLink ? <Link to={actionLink} className="btn-primary">{actionText}</Link> : null}
+    action={onAction
+      ? <button type="button" onClick={onAction} className="btn-primary">{actionText}</button>
+      : actionLink ? <Link to={actionLink} className="btn-primary">{actionText}</Link> : null}
   />
 );
 

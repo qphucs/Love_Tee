@@ -1,4 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import PageHero from '../components/layout/PageHero';
+import CheckoutSteps from '../components/layout/CheckoutSteps';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Truck, CreditCard, Wallet, MapPin, CheckCircle2, AlertCircle, ShoppingBag } from 'lucide-react';
 import { cartApi } from '../services/cartApi';
@@ -242,7 +244,7 @@ const Checkout = () => {
 
   if (loading) {
     return (
-      <div className="w-full px-4 sm:px-6 lg:px-10 py-16">
+      <div className="container-page py-16">
         <Loading text="Đang tải thông tin thanh toán..." />
       </div>
     );
@@ -250,7 +252,7 @@ const Checkout = () => {
 
   if (loadError) {
     return (
-      <div className="w-full px-4 sm:px-6 lg:px-10 py-16">
+      <div className="container-page py-16">
         <ErrorState title="Không tải được thông tin thanh toán" message={loadError} onRetry={loadCheckoutData} />
       </div>
     );
@@ -258,7 +260,7 @@ const Checkout = () => {
 
   if (!orderData && cartItems.length === 0) {
     return (
-      <div className="w-full px-4 sm:px-6 lg:px-10 py-16">
+      <div className="container-page py-16">
         <EmptyState
           icon={ShoppingBag}
           title="Chưa có sản phẩm để thanh toán"
@@ -330,37 +332,17 @@ const Checkout = () => {
   }
 
   return (
-    <div className="w-full px-4 sm:px-6 lg:px-10 py-12">
-      {/* Stepper */}
-      <div className="flex items-center justify-center mb-12 max-w-2xl mx-auto">
-        <div className="flex flex-col items-center">
-          <div className="w-10 h-10 rounded-full bg-pink-600 text-white flex items-center justify-center font-bold">
-            <CheckCircle2 className="w-6 h-6" />
-          </div>
-          <span className="text-sm font-medium text-pink-600 mt-2">Giỏ hàng</span>
-        </div>
-        <div className="w-24 h-1 bg-pink-600 mx-2 mt-[-24px]"></div>
-        <div className="flex flex-col items-center">
-          <div className="w-10 h-10 rounded-full bg-pink-600 text-white flex items-center justify-center font-bold shadow-md">
-            2
-          </div>
-          <span className="text-sm font-medium text-pink-600 mt-2">Giao hàng</span>
-        </div>
-        <div className="w-24 h-1 bg-gray-200 mx-2 mt-[-24px]"></div>
-        <div className="flex flex-col items-center">
-          <div className="w-10 h-10 rounded-full bg-gray-200 text-gray-500 flex items-center justify-center font-bold">
-            3
-          </div>
-          <span className="text-sm font-medium text-gray-500 mt-2">Hoàn tất</span>
-        </div>
-      </div>
-
-      <div className="flex flex-col lg:flex-row gap-8">
-        <div className="w-full lg:w-1/2 space-y-6">
+    <div className="w-full">
+      <PageHero eyebrow="Bước 2 / 3" title="Giao hàng & thanh toán" compact>
+        <CheckoutSteps current={1} />
+      </PageHero>
+    <div className="container-page py-10">
+      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <div className="space-y-6">
           {/* Shipping Info */}
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-            <h2 className="text-lg font-bold text-gray-900 mb-6 flex items-center gap-2">
-              <MapPin className="w-5 h-5 text-pink-600" /> Thông tin giao hàng
+          <div className="bg-white rounded-xl border border-warm-200 p-6">
+            <h2 className="mb-5 flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.16em] text-ink">
+              <MapPin className="h-4 w-4 text-primary-600" /> Thông tin giao hàng
             </h2>
 
             <AddressPicker value={deliveryAddress?.addressId} onChange={setDeliveryAddress} />
@@ -370,7 +352,7 @@ const Checkout = () => {
                 <textarea
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-xl focus:outline-none focus:border-pink-500 h-20 resize-none"
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl focus:outline-none focus:border-primary-600 h-20 resize-none"
                   placeholder="Ghi chú về thời gian giao hàng, hướng dẫn chỉ đường..."
                 ></textarea>
               </div>
@@ -378,9 +360,9 @@ const Checkout = () => {
           </div>
 
           {/* Payment Method */}
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-            <h2 className="text-lg font-bold text-gray-900 mb-6 flex items-center gap-2">
-              <CreditCard className="w-5 h-5 text-pink-600" /> Phương thức thanh toán
+          <div className="bg-white rounded-xl border border-warm-200 p-6">
+            <h2 className="mb-5 flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.16em] text-ink">
+              <CreditCard className="h-4 w-4 text-primary-600" /> Phương thức thanh toán
             </h2>
 
             <div className="space-y-3">
@@ -391,8 +373,8 @@ const Checkout = () => {
               <div className={`space-y-3 ${restToPay === 0 && walletPart > 0 ? 'opacity-50 pointer-events-none' : ''}`}>
               <label
                 onClick={() => setPaymentMethod('cod')}
-                className={`flex items-center justify-between p-4 border-2 rounded-xl cursor-pointer transition ${
-                  paymentMethod === 'cod' ? 'border-pink-500 bg-pink-50/50' : 'border-gray-100 hover:border-gray-200'
+                className={`flex items-center justify-between p-4 border rounded-xl cursor-pointer transition-colors ${
+                  paymentMethod === 'cod' ? 'border-primary-600 bg-primary-50' : 'border-warm-200 hover:border-warm-300'
                 }`}
               >
                 <div className="flex items-center gap-3">
@@ -413,8 +395,8 @@ const Checkout = () => {
 
               <label
                 onClick={() => setPaymentMethod('bank_transfer')}
-                className={`flex items-center justify-between p-4 border-2 rounded-xl cursor-pointer transition ${
-                  paymentMethod === 'bank_transfer' ? 'border-pink-500 bg-pink-50/50' : 'border-gray-100 hover:border-gray-200'
+                className={`flex items-center justify-between p-4 border rounded-xl cursor-pointer transition-colors ${
+                  paymentMethod === 'bank_transfer' ? 'border-primary-600 bg-primary-50' : 'border-warm-200 hover:border-warm-300'
                 }`}
               >
                 <div className="flex items-center gap-3">
@@ -438,9 +420,9 @@ const Checkout = () => {
         </div>
 
         {/* Order Summary */}
-        <div className="w-full lg:w-1/2">
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sticky top-24">
-            <h3 className="text-lg font-bold text-gray-900 mb-6">Đơn hàng của bạn</h3>
+        <div>
+          <div className="bg-white rounded-xl border border-warm-200 p-6 sticky top-24">
+            <h3 className="mb-5 text-[12px] font-semibold uppercase tracking-[0.16em] text-ink">Đơn hàng của bạn</h3>
 
             <div className="space-y-4 mb-6 max-h-60 overflow-y-auto pr-1">
               {cartItems.length > 0 ? (
@@ -554,7 +536,7 @@ const Checkout = () => {
             <button
               onClick={handlePlaceOrder}
               disabled={submitting}
-              className="w-full py-4 bg-pink-600 hover:bg-pink-700 text-white font-semibold rounded-2xl shadow-md shadow-pink-200 transition text-lg cursor-pointer disabled:opacity-60"
+              className="pill-red h-12 w-full justify-center pr-6"
             >
               {submitting ? 'Đang tạo đơn hàng...' : 'Đặt hàng ngay'}
             </button>
@@ -577,6 +559,7 @@ const Checkout = () => {
         onPick={applyPicked}
         onClose={() => setPickerOpen(false)}
       />
+    </div>
     </div>
   );
 };

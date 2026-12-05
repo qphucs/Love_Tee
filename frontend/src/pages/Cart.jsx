@@ -12,6 +12,8 @@ import VoucherPickerModal from '../components/shared/VoucherPickerModal';
 import VoucherCodeBox from '../components/shared/VoucherCodeBox';
 import { genderTag } from '../utils/genderLabels';
 import { formatCurrency } from '../utils/formatCurrency';
+import PageHero from '../components/layout/PageHero';
+import CheckoutSteps from '../components/layout/CheckoutSteps';
 import Loading from '../components/shared/Loading';
 import EmptyState from '../components/shared/EmptyState';
 import CartSuggestions from '../components/shared/CartSuggestions';
@@ -343,7 +345,7 @@ const Cart = () => {
 
   if (loading) {
     return (
-      <div className=" w-full px-4 sm:px-6 lg:px-10 py-16">
+      <div className="container-page py-16">
         <Loading text="Đang tải giỏ hàng của bạn..." />
       </div>
     );
@@ -351,13 +353,13 @@ const Cart = () => {
 
   if (error) {
     return (
-      <div className=" w-full px-4 sm:px-6 lg:px-10 py-16 text-center">
-        <div className="bg-red-50 text-red-600 p-6 rounded-2xl max-w-md mx-auto flex flex-col items-center gap-3">
+      <div className="container-page py-16 text-center">
+        <div className="mx-auto flex max-w-md flex-col items-center gap-3 rounded-xl border border-danger-200 bg-danger-50 p-6 text-danger-700">
           <AlertCircle className="w-10 h-10" />
           <p className="font-medium">{error}</p>
           <button
             onClick={fetchCart}
-            className="mt-2 px-6 py-2 bg-red-600 text-white rounded-xl hover:bg-red-700 transition"
+            className="btn-primary mt-2"
           >
             Thử lại
           </button>
@@ -368,7 +370,11 @@ const Cart = () => {
 
   if (!items || items.length === 0) {
     return (
-      <div className=" w-full px-4 sm:px-6 lg:px-10 py-16">
+      <div className="w-full">
+      <PageHero eyebrow="Bước 1 / 3" title="Giỏ hàng của bạn" compact>
+        <CheckoutSteps current={0} />
+      </PageHero>
+      <div className="container-page py-16">
         <EmptyState
           icon={ShoppingBag}
           title="Giỏ hàng của bạn đang trống"
@@ -378,27 +384,17 @@ const Cart = () => {
         />
         <CartSuggestions onAdded={reloadItems} />
       </div>
+      </div>
     );
   }
 
-  const steps = [['1', 'Giỏ hàng'], ['2', 'Giao hàng'], ['3', 'Hoàn tất']];
-
   return (
-    <div className=" w-full text-ink">
-      <div className="flex flex-col items-center gap-[18px] px-4 pt-8 sm:px-6 lg:px-10">
-        <h1 className="text-[26px] sm:text-[30px] font-extrabold tracking-[-0.02em]">Giỏ hàng của bạn</h1>
-        <ol className="flex items-center gap-2 sm:gap-3" aria-label="Các bước đặt hàng">
-          {steps.map(([number, label], index) => (
-            <li key={number} className="flex items-center gap-2 sm:gap-3" aria-current={index === 0 ? 'step' : undefined}>
-              {index > 0 && <span className="h-0.5 w-4 bg-warm-200 sm:w-20" aria-hidden="true" />}
-              <span className={`inline-flex h-[30px] w-[30px] items-center justify-center rounded-lg text-[13px] font-bold ${index === 0 ? 'bg-btn text-white' : 'bg-warm-100 text-warm-600'}`}>{number}</span>
-              <span className={`whitespace-nowrap ${index === 0 ? 'text-[13px] font-bold text-btn' : 'ds-sub'}`}>{label}</span>
-            </li>
-          ))}
-        </ol>
-      </div>
+    <div className="w-full text-ink">
+      <PageHero eyebrow="Bước 1 / 3" title="Giỏ hàng của bạn" compact>
+        <CheckoutSteps current={0} />
+      </PageHero>
 
-      <div className="grid items-start gap-6 px-4 pb-12 pt-6 sm:px-6 lg:grid-cols-2 lg:px-10">
+      <div className="container-page grid items-start gap-8 py-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-4">
           <div className="ds-card px-[22px] py-2">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-warm-100 py-3.5 text-sm">
@@ -479,7 +475,7 @@ const Cart = () => {
         </div>
 
         <aside className="ds-card flex flex-col gap-3.5 p-6 lg:sticky lg:top-24">
-          <h2 className="text-lg font-extrabold">Tóm tắt đơn hàng</h2>
+          <h2 className="text-[12px] font-semibold uppercase tracking-[0.16em]">Tóm tắt đơn hàng</h2>
           <p className="ds-sub -mt-2">Đã chọn {selectedItems.length} sản phẩm</p>
 
           <VoucherCodeBox applied={appliedVouchers} onApply={applyVoucher} onRemove={removeVoucher}
@@ -504,17 +500,17 @@ const Cart = () => {
             </p>
           )}
           {selectedItems.length === 0 ? (
-            <button type="button" disabled className="ds-btn ds-btn-lg ds-btn-s mt-1.5 w-full">Chọn sản phẩm để đặt hàng</button>
+            <button type="button" disabled className="mt-1.5 inline-flex h-12 w-full items-center justify-center rounded-full bg-warm-100 text-[12px] font-semibold uppercase tracking-[0.12em] text-warm-500">Chọn sản phẩm để đặt hàng</button>
           ) : (
             <Link to="/checkout" state={{ voucherCodes: appliedVouchers.map((voucher) => voucher.code) }}
-              className="ds-btn ds-btn-lg ds-btn-p mt-1.5 w-full">
+              className="pill-red mt-1.5 h-12 w-full justify-center pr-6">
               Đặt hàng ({selectedItems.length})
             </Link>
           )}
         </aside>
       </div>
 
-      <div className="px-4 pb-10 sm:px-6 lg:px-10">
+      <div className="container-page pb-16">
         <CartSuggestions onAdded={reloadItems} />
       </div>
 

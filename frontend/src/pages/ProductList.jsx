@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { X, PackageSearch, SlidersHorizontal } from 'lucide-react';
+import PageHero from '../components/layout/PageHero';
 import ProductCard from '../components/ui/ProductCard';
 import ProductFilterSidebar from '../components/products/ProductFilterSidebar';
 import Loading from '../components/shared/Loading';
@@ -163,15 +164,35 @@ const ProductList = () => {
   };
 
   return (
-    <div className=" grid w-full items-start gap-6 px-4 pb-10 pt-6 sm:px-6 lg:grid-cols-[260px_minmax(0,1fr)] lg:px-10">
-      <aside className="hidden lg:block sticky top-24">
+    <div className="w-full">
+      <PageHero
+        eyebrow={isPair ? 'Mua 2 áo giá cặp' : 'Giá từng áo'}
+        title={isPair ? 'Bộ sưu tập áo cặp' : 'Bộ sưu tập áo đơn'}
+        description={isPair ? 'Giá tính theo cặp 2 áo, mỗi áo tự chọn size và màu.' : 'Áo đôi, hoodie, áo khoác và phụ kiện cho hai người.'}
+      >
+        <div className="flex rounded-full border border-cream/30 p-1" role="tablist" aria-label="Bộ sưu tập">
+          {[{ key: 'single', label: 'Áo đơn' }, { key: 'pair', label: 'Áo cặp' }].map((tab) => {
+            const active = (tab.key === 'pair') === isPair;
+            return (
+              <button key={tab.key} type="button" role="tab" aria-selected={active}
+                onClick={() => updateFilters({ collection: tab.key === 'pair' ? 'pair' : '' })}
+                className={`h-9 rounded-full px-5 text-[12px] font-semibold uppercase tracking-[0.12em] transition-colors ${active ? 'bg-cream text-primary-700' : 'text-cream/75 hover:text-cream'}`}>
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      </PageHero>
+
+    <div className="container-page grid items-start gap-10 py-10 lg:grid-cols-[240px_minmax(0,1fr)]">
+      <aside className="sticky top-24 hidden lg:block">
         <ProductFilterSidebar {...sidebarProps} onApplyPrice={applyPrice} />
       </aside>
 
       {mobileFilterOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div className="fixed inset-0 bg-black/40" onClick={() => setMobileFilterOpen(false)} />
-          <div className="relative ml-auto h-full w-full max-w-xs overflow-y-auto bg-warm-50 p-3 sm:max-w-sm">
+          <div className="animate-fade-in fixed inset-0 bg-black/40" onClick={() => setMobileFilterOpen(false)} />
+          <div className="relative ml-auto h-full w-full max-w-xs overflow-y-auto bg-page p-5 sm:max-w-sm">
             <ProductFilterSidebar {...sidebarProps}
               onApplyPrice={(event) => { applyPrice(event); setMobileFilterOpen(false); }}
               onCloseMobile={() => setMobileFilterOpen(false)} />
@@ -179,30 +200,11 @@ const ProductList = () => {
         </div>
       )}
 
-      <main className="flex min-w-0 flex-col gap-4">
-        <div className="flex gap-2" role="tablist" aria-label="Bộ sưu tập">
-          {[{ key: 'single', label: 'Áo đơn', hint: 'Giá từng áo' }, { key: 'pair', label: 'Áo cặp', hint: 'Mua 2 áo giá cặp' }].map((tab) => {
-            const active = (tab.key === 'pair') === isPair;
-            return (
-              <button key={tab.key} type="button" role="tab" aria-selected={active}
-                onClick={() => updateFilters({ collection: tab.key === 'pair' ? 'pair' : '' })}
-                className={`ds-chip h-11 flex-col items-start gap-0 px-5 leading-tight ${active ? 'ds-chip-on' : ''}`}>
-                <span className="text-sm font-bold">{tab.label}</span>
-                <span className="text-[11px] opacity-80">{tab.hint}</span>
-              </button>
-            );
-          })}
-        </div>
-        <div className="ds-card flex flex-col gap-3 px-[22px] py-[18px] sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-extrabold tracking-[-0.02em]">{isPair ? 'Bộ sưu tập áo cặp' : 'Bộ sưu tập áo đơn'}</h1>
-            {result && (
-              <p className="ds-sub mt-1">
-                Hiển thị {result.totalItems} sản phẩm phù hợp
-                {isPair ? ' · giá tính theo cặp 2 áo, mỗi áo tự chọn size và màu' : ' · giá tính theo từng áo'}
-              </p>
-            )}
-          </div>
+      <main className="flex min-w-0 flex-col gap-6">
+        <div className="flex flex-col gap-3 border-b border-warm-200 pb-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-[12px] font-medium uppercase tracking-[0.14em] text-warm-500">
+            {result ? `${result.totalItems} sản phẩm` : 'Đang tải...'}
+          </p>
           <div className="flex items-center gap-2">
             <button type="button" onClick={() => setMobileFilterOpen(true)} className="ds-chip h-10 gap-1.5 px-4 lg:hidden">
               <SlidersHorizontal className="h-4 w-4" aria-hidden="true" /> Bộ lọc{activeCount > 0 && ` (${activeCount})`}
@@ -228,7 +230,7 @@ const ProductList = () => {
                 {chip.label} <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             ))}
-            <button type="button" onClick={clearFilters} className="h-[34px] px-2 text-[13px] font-semibold text-btn">Xóa tất cả</button>
+            <button type="button" onClick={clearFilters} className="link-more ml-1 text-primary-600 hover:text-primary-700">Xóa tất cả</button>
           </div>
         )}
 
@@ -245,13 +247,13 @@ const ProductList = () => {
             onAction={clearFilters}
           />
         ) : (
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:gap-x-6">
             {items.map((product) => <ProductCard key={product.productId} product={product} collection={isPair ? 'pair' : 'single'} />)}
           </div>
         )}
 
         {!loading && !error && result && result.totalItems > 0 && (
-          <nav aria-label="Phân trang" className="ds-card flex flex-col gap-3 px-[18px] py-3.5 text-[13px] text-warm-500 sm:flex-row sm:items-center sm:justify-between">
+          <nav aria-label="Phân trang" className="flex flex-col gap-3 border-t border-warm-200 pt-5 text-[13px] text-warm-500 sm:flex-row sm:items-center sm:justify-between">
             <span>Hiển thị {firstShown}–{lastShown} trong {result.totalItems} sản phẩm</span>
             {totalPages > 1 && (
               <div className="flex flex-wrap gap-1.5">
@@ -271,6 +273,7 @@ const ProductList = () => {
           </nav>
         )}
       </main>
+    </div>
     </div>
   );
 };

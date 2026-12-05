@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import AuthShell from '../components/layout/AuthShell';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
-import { Heart, Mail, Lock, Eye, EyeOff, AlertCircle, Loader2 } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, AlertCircle, Loader2 } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
 import { postLoginRedirect } from '../routes/postLoginRedirect';
 import desktop from '../services/desktop';
@@ -65,17 +66,7 @@ const Login = () => {
   const registerLink = redirect ? `/register?redirect=${encodeURIComponent(redirect)}` : '/register';
 
   return (
-    <div className="min-h-[70vh] flex items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md bg-white rounded-3xl border border-gray-100 shadow-soft p-8 sm:p-10">
-        <div className="text-center mb-8">
-          <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-primary-50 flex items-center justify-center">
-            <Heart className="w-7 h-7 text-primary-500 fill-primary-100" />
-          </div>
-          <h1 className="text-2xl font-bold text-gray-900">{inApp ? 'Đăng nhập LoveTee POS' : 'Đăng nhập LoveTee'}</h1>
-          <p className="text-sm text-gray-500 mt-1">
-            {inApp ? 'Dành cho nhân viên bán hàng' : redirect ? 'Vui lòng đăng nhập để tiếp tục thao tác của bạn' : 'Chào mừng bạn quay trở lại'}
-          </p>
-        </div>
+    <AuthShell eyebrow="Chào mừng" title={inApp ? 'Đăng nhập LoveTee POS' : 'Đăng nhập LoveTee'} description={inApp ? 'Dành cho nhân viên bán hàng' : redirect ? 'Vui lòng đăng nhập để tiếp tục thao tác của bạn' : 'Chào mừng bạn quay trở lại'}>
 
         {formError && (
           <div className="mb-5 flex items-start gap-2 rounded-xl bg-red-50 border border-red-100 px-4 py-3 text-sm text-red-700">
@@ -143,8 +134,7 @@ const Login = () => {
             </Link>
           </p>
         )}
-      </div>
-    </div>
+    </AuthShell>
   );
 };
 

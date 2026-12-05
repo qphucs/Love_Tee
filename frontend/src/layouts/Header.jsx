@@ -132,10 +132,10 @@ const Header = () => {
       </div>
 
       <header className="sticky top-0 z-50 w-full border-b border-cream/15 bg-primary-600 text-cream">
-        <div className="mx-auto flex h-16 w-full max-w-[1280px] items-center gap-3 px-4 sm:px-6 lg:gap-6 lg:px-8">
+        <div className="mx-auto flex h-16 w-full max-w-[1280px] items-center gap-2 px-4 sm:px-6 lg:gap-3 lg:px-8">
           <button type="button" onClick={() => setMobileOpen(true)} aria-label="Mở menu" aria-expanded={mobileOpen}
             aria-controls="mobile-menu"
-            className="md:hidden -ml-2 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-cream/10">
+            className="lg:hidden -ml-2 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-cream/10">
             <Menu className="h-5 w-5" aria-hidden="true" />
           </button>
           <Link to="/" className="flex shrink-0 items-center gap-2.5">
@@ -143,9 +143,9 @@ const Header = () => {
             <span className="font-display text-xl uppercase tracking-[0.08em]">Love Tee</span>
           </Link>
 
-          <nav className="ml-4 hidden items-center text-[12px] font-medium uppercase tracking-[0.14em] whitespace-nowrap md:flex lg:ml-10">
+          <nav className="ml-4 hidden items-center text-[12px] font-medium uppercase tracking-[0.1em] whitespace-nowrap lg:flex xl:ml-6 xl:tracking-[0.12em]">
             {menuLinks.map(({ key, to, href, label, active, children }) => {
-              const cls = `relative inline-flex h-16 items-center gap-1 px-3 transition-colors after:absolute after:inset-x-3 after:bottom-4 after:h-px after:transition-colors ${active ? 'text-cream after:bg-cream' : 'text-cream/70 hover:text-cream after:bg-transparent'}`;
+              const cls = `relative inline-flex h-16 items-center gap-1 px-2 transition-colors after:absolute after:inset-x-2 xl:px-2.5 after:bottom-4 after:h-px after:transition-colors ${active ? 'text-cream after:bg-cream' : 'text-cream/70 hover:text-cream after:bg-transparent'}`;
               if (children) {
                 return (
                   <div key={key} className="group relative">
@@ -168,10 +168,10 @@ const Header = () => {
             })}
           </nav>
 
-          <div className="flex-1" />
+          <div className="min-w-0 flex-1" />
 
           <form onSubmit={handleSearch} role="search"
-            className="hidden h-10 w-[240px] items-center gap-2 rounded-full border border-cream/30 px-4 transition-colors focus-within:border-cream lg:flex">
+            className="mr-1 hidden h-10 w-[220px] items-center gap-2 rounded-full border border-cream/30 px-4 transition-colors focus-within:border-cream xl:flex">
             <Search className="h-4 w-4 shrink-0 text-cream/70" aria-hidden="true" />
             <input
               type="text"
@@ -189,10 +189,6 @@ const Header = () => {
             </Link>
           )}
 
-          <Link to="/loveday" title="Love Day" aria-label="Love Day"
-            className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full text-cream/85 transition-colors hover:bg-cream/10 hover:text-cream sm:inline-flex">
-            <Heart className="h-5 w-5" aria-hidden="true" />
-          </Link>
 
           {(!isAuthenticated || canShop) && (
             <Link
@@ -235,7 +231,7 @@ const Header = () => {
                 aria-label="Tài khoản"
               >
                 <ProfileAvatar name={user?.fullName || user?.email} url={user?.avatarUrl} size={28} />
-                <span className="hidden max-w-[140px] truncate lg:block">{user?.fullName}</span>
+                <span className="hidden max-w-[140px] truncate 2xl:block">{user?.fullName}</span>
                 <ChevronDown className="h-4 w-4 text-cream/70" aria-hidden="true" />
               </button>
 
@@ -280,7 +276,7 @@ const Header = () => {
         </div>
 
         {mobileOpen && (
-          <div className="fixed inset-0 z-[60] md:hidden">
+          <div className="fixed inset-0 z-[60] lg:hidden">
             <div className="animate-fade-in absolute inset-0 bg-black/40" onClick={() => setMobileOpen(false)} aria-hidden="true" />
             <nav id="mobile-menu" aria-label="Menu" className="relative flex h-full w-[86%] max-w-[320px] flex-col gap-6 overflow-y-auto bg-primary-600 p-5 text-cream">
               <div className="flex items-center justify-between">

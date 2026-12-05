@@ -35,23 +35,23 @@ const CartSuggestions = ({ onAdded }) => {
   if (shown.length === 0 && !picking) return null;
 
   return (
-    <section className="mt-14" aria-labelledby="cart-suggestions-title">
-      <div className="flex items-end justify-between gap-4 mb-5">
+    <section className="mt-16 border-t border-warm-200 pt-14" aria-labelledby="cart-suggestions-title">
+      <div className="mb-8 flex items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-bold tracking-[0.2em] uppercase text-primary-600">Gợi ý cho bạn</p>
-          <h2 id="cart-suggestions-title" className="text-2xl font-black text-gray-900 mt-1">Có thể bạn cũng thích</h2>
+          <p className="eyebrow text-primary-600">Gợi ý cho bạn</p>
+          <h2 id="cart-suggestions-title" className="heading-xl mt-3 text-ink">Có thể bạn cũng thích</h2>
         </div>
-        <Link to="/products" className="inline-flex items-center gap-1 text-sm font-semibold text-primary-600 hover:text-primary-700 whitespace-nowrap">
+        <Link to="/products" className="link-more whitespace-nowrap text-ink hover:text-primary-600">
           Xem tất cả <ArrowRight size={14} />
         </Link>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-x-4 gap-y-8">
         {shown.map((product, index) => (
           <div key={product.productId} className={ROW_CLASSES[index] || ''}>
             <ProductCard product={product} />
             <button type="button" onClick={() => setPicking(product)}
-              className="mt-2 w-full py-2 bg-primary-50 hover:bg-primary-600 hover:text-white text-primary-700 text-xs font-bold transition-colors flex items-center justify-center gap-1.5 border border-primary-100">
+              className="mt-3 flex h-9 w-full items-center justify-center gap-1.5 rounded-full border border-warm-300 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink transition-colors hover:border-primary-600 hover:bg-primary-600 hover:text-cream">
               <ShoppingBag size={14} /> Thêm vào giỏ
             </button>
           </div>

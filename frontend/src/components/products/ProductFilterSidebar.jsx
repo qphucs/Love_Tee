@@ -70,16 +70,16 @@ const ProductFilterSidebar = ({
   const categoryRow = (label, selected, onClick, depth = 0) => (
     <button type="button" onClick={onClick} aria-pressed={selected}
       className={`flex h-8 max-md:h-10 w-full items-center gap-2.5 rounded-md text-left text-sm transition-colors hover:text-ink ${depth ? 'pl-4' : ''} ${selected ? 'font-semibold text-ink' : 'text-warm-700'}`}>
-      <span className={`ds-swatch shrink-0 rounded-full ${selected ? 'bg-ink' : 'bg-white'}`} aria-hidden="true" />
+      <span className={`ds-swatch shrink-0 rounded-full ${selected ? 'bg-primary-600' : 'bg-white'}`} aria-hidden="true" />
       <span className="truncate">{label}</span>
     </button>
   );
 
   return (
-    <div className={` ds-card flex flex-col gap-[22px] p-5 ${className}`}>
+    <div className={`flex flex-col gap-5 [&>*+*]:border-t [&>*+*]:border-warm-200 [&>*+*]:pt-5 ${className}`}>
       {(activeCount > 0 || onCloseMobile) && (
         <div className="-mb-2 flex items-center justify-between gap-2">
-          <span className="text-sm font-semibold text-ink">{activeCount > 0 ? `Đang lọc (${activeCount})` : 'Bộ lọc'}</span>
+          <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink">{activeCount > 0 ? `Đang lọc (${activeCount})` : 'Bộ lọc'}</span>
           <div className="flex items-center gap-1">
             {activeCount > 0 && (
               <button type="button" onClick={onClearFilters} className="h-8 px-2 rounded-md text-xs font-semibold text-btn hover:bg-primary-50">
@@ -149,7 +149,7 @@ const ProductFilterSidebar = ({
             <button key={colorName} type="button" onClick={() => handleToggleColor(colorName)} aria-pressed={isSelected}
               title={`Lọc theo màu ${colorName}`}
               className={`flex h-8 max-md:h-10 w-full items-center gap-2.5 rounded-md text-left text-sm transition-colors hover:text-ink ${isSelected ? 'font-semibold text-ink' : 'text-warm-700'}`}>
-              <span className={`ds-swatch shrink-0 ${isSelected ? 'ring-2 ring-btn ring-offset-2' : ''}`}
+              <span className={`ds-swatch shrink-0 ${isSelected ? 'ring-2 ring-primary-600 ring-offset-2' : ''}`}
                 style={{ backgroundColor: col.hexCode || '#CCCCCC' }} aria-hidden="true" />
               <span className="truncate">{colorName}</span>
             </button>
@@ -174,7 +174,7 @@ const ProductFilterSidebar = ({
       <label className="flex cursor-pointer items-start gap-2.5 text-sm text-warm-700">
         <input type="checkbox" checked={filters.allowCustomization === 'true'}
           onChange={(event) => onUpdateFilter({ allowCustomization: event.target.checked ? 'true' : '' })}
-          className="mt-[3px] h-3.5 w-3.5 shrink-0 accent-ink" />
+          className="mt-[3px] h-3.5 w-3.5 shrink-0 accent-primary-600" />
         <span>
           Chỉ áo có thể in / thêu theo yêu cầu
           <span className="ds-sub block">Thiết kế tên, ngày kỷ niệm</span>

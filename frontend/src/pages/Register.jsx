@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import AuthShell from '../components/layout/AuthShell';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
-import { Heart, AlertCircle, Loader2 } from 'lucide-react';
+import { AlertCircle, Loader2 } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
 import { postLoginRedirect } from '../routes/postLoginRedirect';
 
@@ -93,15 +94,7 @@ const Register = () => {
   );
 
   return (
-    <div className="min-h-[70vh] flex items-center justify-center px-4 py-12">
-      <div className="w-full max-w-lg bg-white rounded-3xl border border-gray-100 shadow-soft p-8 sm:p-10">
-        <div className="text-center mb-8">
-          <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-primary-50 flex items-center justify-center">
-            <Heart className="w-7 h-7 text-primary-500 fill-primary-100" />
-          </div>
-          <h1 className="text-2xl font-bold text-gray-900">Tạo tài khoản LoveTee</h1>
-          <p className="text-sm text-gray-500 mt-1">Mua sắm, theo dõi đơn hàng và nhận ưu đãi cặp đôi</p>
-        </div>
+    <AuthShell eyebrow="Thành viên mới" title="Tạo tài khoản" description="Mua sắm, theo dõi đơn hàng và nhận ưu đãi cặp đôi" wide>
 
         {formError && (
           <div className="mb-5 flex items-start gap-2 rounded-xl bg-red-50 border border-red-100 px-4 py-3 text-sm text-red-700">
@@ -145,8 +138,7 @@ const Register = () => {
             Đăng nhập
           </Link>
         </p>
-      </div>
-    </div>
+    </AuthShell>
   );
 };
 

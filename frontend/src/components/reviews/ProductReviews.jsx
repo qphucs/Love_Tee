@@ -37,9 +37,11 @@ const ProductReviews = ({ productId }) => {
   const chooseStar = (star) => { setRating((current) => (current === star ? null : star)); setPage(0); };
 
   return (
-    <section className="mt-10 rounded-xl bg-white border border-warm-100 p-5 sm:p-6" aria-labelledby="product-reviews">
-      <h2 id="product-reviews" className="text-lg font-bold text-warm-900 inline-flex items-center gap-2">
-        <MessageSquareText className="w-5 h-5 text-primary-500" /> Đánh giá sản phẩm
+    <section className="container-page pb-16" aria-labelledby="product-reviews">
+      <div className="border-t border-warm-200 pt-12">
+      <span className="eyebrow text-primary-600">Khách hàng nói gì</span>
+      <h2 id="product-reviews" className="heading-xl mt-3 text-ink inline-flex items-center gap-3">
+        <MessageSquareText className="hidden" aria-hidden="true" /> Đánh giá sản phẩm
       </h2>
 
       {count === 0 ? (
@@ -106,6 +108,7 @@ const ProductReviews = ({ productId }) => {
           </div>
         </div>
       )}
+    </div>
     </section>
   );
 };

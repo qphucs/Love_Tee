@@ -171,7 +171,7 @@ const ProductDetail = () => {
 
   if (loadError) {
     return (
-      <div className="w-full px-4 sm:px-6 lg:px-10 py-16">
+      <div className="container-page py-16">
         {loadError.status === 404 ? (
           <EmptyState
             icon={PackageX}
@@ -225,7 +225,7 @@ const ProductDetail = () => {
 
   return (
     <div className=" w-full text-ink">
-      <nav aria-label="Đường dẫn" className="px-4 pb-4 pt-5 text-[13px] text-warm-500 sm:px-6 lg:px-10">
+      <nav aria-label="Đường dẫn" className="container-page truncate pb-6 pt-6 text-[11px] font-medium uppercase tracking-[0.14em] text-warm-500">
         <Link to="/" className="hover:text-ink">Trang chủ</Link>
         <span className="mx-1.5">/</span>
         <Link to="/products" className="hover:text-ink">Bộ sưu tập</Link>
@@ -236,12 +236,12 @@ const ProductDetail = () => {
           </>
         )}
         <span className="mx-1.5">/</span>
-        <span className="text-ink">{product.productName}</span>
+        <span className="text-primary-600">{product.productName}</span>
       </nav>
 
-      <div className="grid items-start gap-7 px-4 pb-12 sm:px-6 lg:grid-cols-[1.1fr_1fr] lg:px-10">
-        <div className="ds-card flex flex-col gap-3.5 p-4">
-          <div className="aspect-[4/3] overflow-hidden rounded-xl bg-warm-100">
+      <div className="container-page grid items-start gap-10 pb-16 lg:grid-cols-[1.1fr_1fr] lg:gap-14">
+        <div className="flex flex-col gap-3 lg:sticky lg:top-24">
+          <div className="aspect-[4/5] overflow-hidden rounded-xl bg-warm-100">
             {currentImage ? (
               <img src={assetUrl(currentImage)} alt={product.productName} className="h-full w-full object-cover" />
             ) : (
@@ -253,7 +253,7 @@ const ProductDetail = () => {
               {images.map((image, index) => (
                 <button key={image.imageId} type="button" onClick={() => setSelectedImage(index)}
                   aria-label={`Ảnh ${index + 1}`} aria-pressed={index === selectedImage}
-                  className={`h-[76px] w-[76px] overflow-hidden rounded-xl bg-warm-100 ${index === selectedImage ? 'ring-2 ring-btn' : ''}`}>
+                  className={`h-20 w-16 overflow-hidden rounded-lg bg-warm-100 transition-opacity ${index === selectedImage ? 'ring-2 ring-primary-600 ring-offset-2 ring-offset-page' : 'opacity-70 hover:opacity-100'}`}>
                   <img src={assetUrl(image.imageUrl)} alt="" className="h-full w-full object-cover" />
                 </button>
               ))}
@@ -261,14 +261,14 @@ const ProductDetail = () => {
           )}
         </div>
 
-        <div className="flex flex-col gap-[22px]">
-          <div className="ds-card flex flex-col gap-3.5 p-[26px]">
+        <div className="flex flex-col gap-7">
+          <div className="flex flex-col gap-4 border-b border-warm-200 pb-7">
             {product.allowCustomization && (
-              <div className="flex flex-wrap gap-2"><span className="ds-tag px-2.5 py-1">Hỗ trợ in / thêu theo yêu cầu</span></div>
+              <span className="eyebrow text-primary-600">Hỗ trợ in / thêu theo yêu cầu</span>
             )}
-            <h1 className="text-[26px] sm:text-[30px] font-extrabold leading-[1.15] tracking-[-0.02em]">{product.productName}</h1>
+            <h1 className="font-display text-[32px] font-semibold uppercase leading-[1.05] sm:text-[40px]">{product.productName}</h1>
             <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
-              <span className="text-[30px] font-extrabold text-price tabular-nums">
+              <span className="text-[28px] font-semibold text-price tabular-nums">
                 {formatCurrency(price)}{pairMode && <span className="text-base font-bold"> / cặp</span>}
               </span>
               {discountBadge(originalPrice, price) && (
@@ -277,12 +277,12 @@ const ProductDetail = () => {
                   <span className="rounded-full bg-price px-2.5 py-0.5 text-xs font-bold text-white">{discountBadge(originalPrice, price)}</span>
                 </>
               )}
-              <span className={`ds-sub ${!canBuy ? 'font-semibold text-btn' : ''}`}>
+              <span className={`ds-sub w-full ${!canBuy ? 'font-semibold text-primary-600' : ''}`}>
                 {!pairMode && selectedVariant?.sku ? `SKU: ${selectedVariant.sku} · ` : ''}{stockText}
               </span>
             </div>
             {discountText(originalPrice, price) && (
-              <p className="text-sm font-medium text-emerald-700">
+              <p className="text-sm font-medium text-success-700">
                 {pairMode ? `Mua cặp tiết kiệm hơn 2 áo lẻ · ${discountText(originalPrice, price)}` : discountText(originalPrice, price)}
                 {saleEnds && <span className="font-normal text-warm-500"> · {windowText(null, saleEnds).replace('Đến', 'đến')}</span>}
               </p>
@@ -292,7 +292,7 @@ const ProductDetail = () => {
             </p>
           </div>
 
-          <div className="ds-card flex flex-col gap-[22px] p-[26px]">
+          <div className="flex flex-col gap-6">
             {canPair && (
               <div role="radiogroup" aria-label="Cách mua" className="grid grid-cols-2 gap-2.5">
                 {[
@@ -300,7 +300,7 @@ const ProductDetail = () => {
                   { key: 'pair', title: 'Mua cặp', text: `2 áo · ${formatCurrency(pricing.pairPrice)}` },
                 ].map((option) => (
                   <button key={option.key} type="button" role="radio" aria-checked={buyMode === option.key} onClick={() => switchMode(option.key)}
-                    className={`rounded-xl border p-3 text-left transition-colors ${buyMode === option.key ? 'border-btn bg-primary-50' : 'border-warm-200 hover:border-warm-300'}`}>
+                    className={`rounded-xl border p-3 text-left transition-colors ${buyMode === option.key ? 'border-primary-600 bg-primary-50' : 'border-warm-200 bg-white hover:border-warm-300'}`}>
                     <span className="block text-sm font-bold text-ink">{option.title}</span>
                     <span className="block text-xs text-warm-500">{option.text}</span>
                   </button>
@@ -325,7 +325,7 @@ const ProductDetail = () => {
                   {colors.map((color) => (
                     <button key={color} type="button" title={color} aria-label={`Màu ${color}`} aria-pressed={selectedColor === color}
                       onClick={() => handleSelectColor(color)}
-                      className={`h-[30px] w-[30px] rounded-lg shadow-[inset_0_0_0_1px_rgba(17,17,17,.18)] ${selectedColor === color ? 'ring-2 ring-btn ring-offset-2' : ''}`}
+                      className={`h-8 w-8 rounded-full shadow-[inset_0_0_0_1px_rgba(42,20,22,.18)] ${selectedColor === color ? 'ring-2 ring-primary-600 ring-offset-2 ring-offset-page' : ''}`}
                       style={{ backgroundColor: colorSwatch(color) }} />
                   ))}
                 </div>
@@ -349,8 +349,8 @@ const ProductDetail = () => {
                             <button key={variant.variantId} type="button" aria-pressed={selected}
                               aria-label={`Size ${variant.size}${variant.gender && variant.gender !== 'unisex' ? ` ${GENDER_LABELS[variant.gender]}` : ''}${soldOut ? ', hết hàng' : ''}`}
                               onClick={() => { setSelectedVariantId(variant.variantId); setQuantity(1); }}
-                              className={`h-11 min-w-14 rounded-lg px-3 text-sm font-semibold transition-colors ${selected
-                                ? 'bg-ink text-white' : 'bg-fill text-warm-700 hover:bg-warm-100'} ${soldOut ? 'opacity-40 line-through' : ''}`}>
+                              className={`h-11 min-w-14 rounded-lg border px-3 text-sm font-semibold transition-colors ${selected
+                                ? 'border-primary-600 bg-primary-600 text-white' : 'border-warm-300 bg-white text-warm-700 hover:border-primary-400'} ${soldOut ? 'opacity-40 line-through' : ''}`}>
                               {variant.size}
                             </button>
                           );
@@ -364,28 +364,28 @@ const ProductDetail = () => {
 
             <div className="flex items-center justify-between">
               <h2 className="ds-label">{pairMode ? 'Số cặp (1 cặp = 2 áo)' : 'Số lượng'}</h2>
-              <div className="flex items-center gap-3 rounded-xl bg-fill p-1">
+              <div className="flex items-center gap-3 rounded-full border border-warm-300 bg-white p-1">
                 <button type="button" onClick={() => setQuantity((value) => Math.max(1, value - 1))} disabled={quantity <= 1}
-                  aria-label="Giảm số lượng" className="h-10 min-w-10 rounded-lg bg-white text-sm font-semibold disabled:opacity-40">−</button>
+                  aria-label="Giảm số lượng" className="h-9 min-w-9 rounded-full text-sm font-semibold hover:bg-warm-100 disabled:opacity-40">−</button>
                 <span className="min-w-6 text-center font-bold tabular-nums" aria-live="polite">{quantity}</span>
                 <button type="button" onClick={() => setQuantity((value) => Math.min(maxQuantity, value + 1))} disabled={quantity >= maxQuantity}
-                  aria-label="Tăng số lượng" className="h-10 min-w-10 rounded-lg bg-white text-sm font-semibold disabled:opacity-40">+</button>
+                  aria-label="Tăng số lượng" className="h-9 min-w-9 rounded-full text-sm font-semibold hover:bg-warm-100 disabled:opacity-40">+</button>
               </div>
             </div>
           </div>
 
-          <div className="flex gap-2.5">
+          <div className="flex flex-col gap-3 border-t border-warm-200 pt-7 sm:flex-row">
             <button type="button" onClick={() => handleAddToCart(false)} disabled={adding || !canBuy}
-              className="ds-btn ds-btn-lg ds-btn-p flex-1">
+              className="pill-red h-12 flex-1 justify-center pr-6">
               {adding ? 'Đang thêm...' : 'Thêm vào giỏ'}
             </button>
             <button type="button" onClick={() => handleAddToCart(true)} disabled={adding || !canBuy}
-              className="ds-btn ds-btn-lg ds-btn-k flex-1">
+              className="pill-ghost-dark h-12 flex-1 justify-center">
               Mua ngay
             </button>
           </div>
           {product.allowCustomization && (
-            <Link to={`/custom/${product.productId}`} className="ds-btn ds-btn-lg ds-btn-s w-full">Custom mẫu này</Link>
+            <Link to={`/custom/${product.productId}`} className="link-more self-start text-primary-600 hover:text-primary-700">Custom mẫu này</Link>
           )}
           {!isAuthenticated && <p className="text-[13px] text-warm-500">Bạn cần đăng nhập để thêm vào giỏ hàng và đặt mua.</p>}
         </div>
