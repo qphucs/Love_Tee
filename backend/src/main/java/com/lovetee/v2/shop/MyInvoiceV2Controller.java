@@ -5,7 +5,9 @@ import com.lovetee.checkout.dto.CreateInvoiceRequest;
 import com.lovetee.checkout.dto.CreateInvoiceResponse;
 import com.lovetee.checkout.dto.InvoiceDetailResponse;
 import com.lovetee.checkout.entity.InvoiceStatus;
+import com.lovetee.checkout.service.DemoInvoiceTransferSimulator;
 import com.lovetee.checkout.service.InvoiceService;
+import com.lovetee.common.exception.ResourceNotFoundException;
 import com.lovetee.common.response.ApiVersion;
 import com.lovetee.common.util.SecurityUtils;
 import com.lovetee.v2.common.SortParam;
@@ -37,6 +39,7 @@ public class MyInvoiceV2Controller {
 
     private final InvoiceService invoiceService;
     private final SecurityUtils securityUtils;
+    private final java.util.Optional<DemoInvoiceTransferSimulator> simulator;
 
     /** Places an order from the cart: 201 with the new invoice (status pending). */
     @Operation(summary = "Đặt đơn online",
@@ -83,5 +86,15 @@ public class MyInvoiceV2Controller {
     public InvoiceDetailResponse cancel(@PathVariable Long invoiceId, @RequestBody(required = false) CancelInvoiceRequest request) {
         return invoiceService.cancelMyInvoice(securityUtils.getCurrentCustomerId(), securityUtils.getCurrentAccountId(),
                 invoiceId, request);
+    }
+
+    /** Demo only (never in prod): the bank notification SePay would send for this order's transfer. */
+    @Operation(summary = "Giả lập đã chuyển khoản cho đơn (demo)",
+            description = "Chỉ khi app.payment.provider=demo, không có trong môi trường thật: gửi webhook có chữ ký qua đúng luồng webhook, "
+                    + "đơn được ghi nhận đã thanh toán như khi SePay báo về.")
+    @PostMapping("/{invoiceId}/actions/simulate-paid")
+    public InvoiceDetailResponse simulatePaid(@PathVariable Long invoiceId) {
+        return simulator.orElseThrow(() -> new ResourceNotFoundException("Không có chức năng giả lập thanh toán"))
+                .simulatePaid(securityUtils.getCurrentCustomerId(), invoiceId);
     }
 }

@@ -54,7 +54,7 @@ class ShopV2ControllerTest {
                         new CatalogV2Controller(productService, mock(CategoryService.class), mock(MilestoneService.class),
                                 mock(StoreSettingsService.class)),
                         new CartV2Controller(cartService, mock(CheckoutService.class), securityUtils),
-                        new MyInvoiceV2Controller(invoiceService, securityUtils),
+                        new MyInvoiceV2Controller(invoiceService, securityUtils, java.util.Optional.empty()),
                         new CoupleV2Controller(coupleService, coupleProfileService, invitationService,
                                 mock(MilestoneService.class), securityUtils))
                 .setControllerAdvice(new GlobalExceptionHandler()).build();

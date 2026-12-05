@@ -77,7 +77,8 @@ class TopupServiceTest {
                 .customerId(call.getArgument(0)).accountId(((Long) call.getArgument(0)).intValue() + 100).build()));
         service = new TopupService(topupRepository(), eventRepository(), wallet.service, gateways, properties,
                 new DemoMode(properties, new MockEnvironment()), storeSettings, customers, mock(NotificationService.class),
-                mock(com.lovetee.pos.service.PosTransferService.class), clock);
+                mock(com.lovetee.pos.service.PosTransferService.class),
+                mock(com.lovetee.checkout.service.InvoiceTransferService.class), clock);
         webhook = new PaymentWebhookService(gateways, service);
     }
 

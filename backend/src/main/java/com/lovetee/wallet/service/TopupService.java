@@ -1,5 +1,6 @@
 package com.lovetee.wallet.service;
 
+import com.lovetee.checkout.service.InvoiceTransferService;
 import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ConflictException;
 import com.lovetee.common.exception.ResourceNotFoundException;
@@ -65,6 +66,7 @@ public class TopupService {
     private final CustomerProfileRepository customerProfileRepository;
     private final NotificationService notificationService;
     private final PosTransferService posTransferService;
+    private final InvoiceTransferService invoiceTransferService;
     private final Clock clock;
 
     // ---------------------------------------------------------------- customer
@@ -152,6 +154,21 @@ public class TopupService {
                     .receivedAt(now)
                     .build());
             return new WebhookResult(counter.get().result(), false, counter.get().transferCode());
+        }
+        // a transfer naming an online order (INV202612060001) pays that order
+        Optional<InvoiceTransferService.Matched> order = invoiceTransferService.processIncoming(provider, transfer);
+        if (order.isPresent()) {
+            eventRepository.saveAndFlush(PaymentWebhookEvent.builder()
+                    .provider(provider)
+                    .providerTransactionId(transfer.providerTransactionId())
+                    .amount(transfer.amount())
+                    .content(truncate(transfer.content(), 500))
+                    .receivingAccount(truncate(transfer.receivingAccount(), 30))
+                    .transactionTime(transfer.transactionTime())
+                    .result(order.get().result())
+                    .receivedAt(now)
+                    .build());
+            return new WebhookResult(order.get().result(), false, order.get().invoiceCode());
         }
         Optional<WalletTopup> found = codeIn(transfer.content()).flatMap(topupRepository::findByCodeForUpdate);
         String result;

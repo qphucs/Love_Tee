@@ -44,6 +44,8 @@ public class InvoiceDetailResponse {
     private boolean awaitingTransfer;
     /** Until when the goods are kept for that transfer (the order is cancelled after it); null = no limit. */
     private LocalDateTime paymentExpiresAt;
+    /** Account, amount, transfer text and QR while the transfer is awaited; null otherwise. */
+    private TransferInstruction transfer;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private List<InvoiceItemResponse> items;

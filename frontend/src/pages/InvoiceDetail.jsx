@@ -12,9 +12,13 @@ import MoneyText from '../components/shared/MoneyText';
 import InvoiceTimeline from '../components/shared/InvoiceTimeline';
 import ShipmentTracker from '../components/invoices/ShipmentTracker';
 import MyInvoiceReviews from '../components/reviews/MyInvoiceReviews';
+import OrderTransferPanel from '../components/invoices/OrderTransferPanel';
+import formatCurrency from '../utils/formatCurrency';
 import { INVOICE_STATUS, PAYMENT_STATUS } from '../utils/invoiceStatus';
 import { formatDateTime } from '../utils/formatDate';
 import { CUSTOMER_CANCEL_REASONS } from '../utils/cancelReasons';
+
+const TRANSFER_POLL_MS = 5000;
 
 const PAYMENT_METHOD = { cod: 'Khi nhận hàng (COD)', bank_transfer: 'Chuyển khoản', cash: 'Tiền mặt tại quầy', card_pos: 'Quẹt thẻ', vnpay: 'VNPay', momo: 'MoMo' };
 
@@ -43,6 +47,34 @@ const InvoiceDetail = () => {
   useEffect(() => {
     load();
   }, [load]);
+
+  // while the bank transfer is awaited, ask every 5 s: SePay's webhook marks the order paid as soon as the money arrives
+  const awaiting = Boolean(invoice?.awaitingTransfer && invoice?.invoiceStatus === 'pending');
+  useEffect(() => {
+    if (!awaiting) return undefined;
+    const poll = setInterval(() => {
+      invoiceApi.getInvoice(invoiceId, { silent: true })
+        .then((fresh) => {
+          setInvoice(fresh);
+          if (!fresh.awaitingTransfer && fresh.invoiceStatus !== 'cancelled') {
+            toast.success(`Đã nhận thanh toán đơn ${fresh.invoiceCode}. Cảm ơn bạn!`);
+          }
+        })
+        .catch(() => {});
+    }, TRANSFER_POLL_MS);
+    return () => clearInterval(poll);
+  }, [awaiting, invoiceId, toast]);
+
+  const simulateTransfer = () => confirm({
+    title: 'Giả lập đã chuyển khoản?',
+    message: `Chế độ demo: hệ thống gửi một giao dịch ${formatCurrency(invoice.transfer.amount)} với nội dung ${invoice.transfer.content} qua đúng luồng webhook.`,
+    confirmText: 'Giả lập chuyển khoản',
+    onConfirm: async () => {
+      const fresh = await invoiceApi.simulateTransfer(invoiceId);
+      setInvoice(fresh);
+      if (!fresh.awaitingTransfer) toast.success(`Đã nhận thanh toán đơn ${fresh.invoiceCode}`);
+    },
+  });
 
   const cancel = async () => {
     let cancelled = null;
@@ -103,13 +135,8 @@ const InvoiceDetail = () => {
         </div>
       </div>
 
-      {invoice.awaitingTransfer && invoice.invoiceStatus === 'pending' && (
-        <p className="mb-6 rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800">
-          Cửa hàng đang chờ khoản chuyển khoản của bạn.
-          {invoice.paymentExpiresAt
-            ? ` Hàng được giữ đến ${formatDateTime(invoice.paymentExpiresAt)}, quá giờ này đơn sẽ tự hủy.`
-            : ''}
-        </p>
+      {awaiting && (
+        <OrderTransferPanel transfer={invoice.transfer} expiresAt={invoice.paymentExpiresAt} onSimulate={simulateTransfer} className="mb-6" />
       )}
 
       {/* Shipment tracking step-progress bar */}

@@ -53,6 +53,7 @@ public class InvoiceService {
     private final MyAddressService myAddressService;
     private final InvoiceWalletPayments walletPayments;
     private final CartLinePricing linePricing;
+    private final InvoiceTransferService invoiceTransferService;
 
     /**
      * Online orders accept cash on delivery or bank transfer, with or without a part from Ví LoveTee, or the wallet
@@ -307,6 +308,7 @@ public class InvoiceService {
                 .note(inv.getNote())
                 .awaitingTransfer(InvoiceWalletPayments.waitsForTransfer(inv))
                 .paymentExpiresAt(inv.getPaymentExpiresAt())
+                .transfer(invoiceTransferService.instructionFor(inv))
                 .createdAt(inv.getCreatedAt())
                 .updatedAt(inv.getUpdatedAt())
                 .items(itemResponses)

@@ -8,10 +8,14 @@ export const invoiceApi = {
   /** params: status, page (zero-based), size. Returns { items, page, size, totalItems, totalPages }, newest first. */
   getMyInvoices: (params) => apiV2.get('/me/invoices', { params }),
 
-  getInvoice: (invoiceId) => apiV2.get(`/me/invoices/${invoiceId}`),
+  /** options.silent: no error toast (used by the polling while a bank transfer is awaited). */
+  getInvoice: (invoiceId, { silent = false } = {}) => apiV2.get(`/me/invoices/${invoiceId}`, { silent }),
 
   /** Only while pending or confirmed. Returns the cancelled invoice. */
   cancelInvoice: (invoiceId, reason) => apiV2.post(`/me/invoices/${invoiceId}/actions/cancel`, { reason }),
+
+  /** Demo only (invoice.transfer.canSimulate): the bank notification of this order's transfer. Returns the invoice. */
+  simulateTransfer: (invoiceId) => apiV2.post(`/me/invoices/${invoiceId}/actions/simulate-paid`),
 };
 
 export default invoiceApi;

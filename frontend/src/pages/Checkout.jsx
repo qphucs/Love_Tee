@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Truck, CreditCard, Wallet, MapPin, CheckCircle2, AlertCircle, ShoppingBag } from 'lucide-react';
 import { cartApi } from '../services/cartApi';
 import ProductThumb from '../components/pos/ProductThumb';
@@ -23,6 +23,7 @@ import { isDiscounted } from '../utils/priceDisplay';
 
 const Checkout = () => {
   const location = useLocation();
+  const navigate = useNavigate();
   const { refreshCart, isSelected } = useCart();
   const toast = useToast();
   const confirm = useConfirm();
@@ -223,9 +224,15 @@ const Checkout = () => {
         note: note.trim() || null,
         voucherCodes: appliedVouchers.map((voucher) => voucher.code),
       });
+      refreshCart(); // the ordered lines leave the cart, the others stay in it
+      if (restToPay > 0 && paymentMethod === 'bank_transfer') {
+        // straight to the order page: SePay QR, account, amount, transfer text; it confirms itself when the money arrives
+        toast.success(`Đặt hàng thành công ${invoice.invoiceCode}. Quét mã QR để thanh toán.`);
+        navigate(`/me/orders/${invoice.invoiceId}`, { replace: true });
+        return;
+      }
       setOrderData(invoice);
       toast.success(`Đặt hàng thành công ${invoice.invoiceCode}`);
-      refreshCart(); // the ordered lines leave the cart, the others stay in it
     } catch (err) {
       setSubmitError(`Không thể tạo đơn hàng: ${err.message}`);
     } finally {
@@ -420,7 +427,7 @@ const Checkout = () => {
                   />
                   <div>
                     <p className="font-semibold text-gray-900">Chuyển khoản ngân hàng</p>
-                    <p className="text-xs text-gray-500">Quét mã QR qua ngân hàng hoặc ví điện tử</p>
+                    <p className="text-xs text-gray-500">Quét mã QR sau khi đặt, tiền về là đơn tự xác nhận</p>
                   </div>
                 </div>
                 <Wallet className="w-6 h-6 text-gray-500" />

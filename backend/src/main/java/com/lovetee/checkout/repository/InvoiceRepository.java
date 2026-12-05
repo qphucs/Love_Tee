@@ -26,6 +26,11 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long>, JpaSpec
     @Query("SELECT i FROM Invoice i WHERE i.invoiceId = :invoiceId")
     Optional<Invoice> findForUpdate(@Param("invoiceId") Long invoiceId);
 
+    /** Same lock, by invoice code: the payment webhook finds the order named in the transfer text. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT i FROM Invoice i WHERE i.invoiceCode = :code")
+    Optional<Invoice> findByCodeForUpdate(@Param("code") String code);
+
     /** Online orders still waiting for their transfer whose payment time is over (see PaymentExpiryService). */
     @Query("""
             SELECT i.invoiceId FROM Invoice i

@@ -51,12 +51,12 @@ public class SepayPaymentGateway implements PaymentGateway {
         return apiKey() != null;
     }
 
-    /** Same bank transfer as the demo (the account linked with SePay); the QR is the standard VietQR image. */
+    /** Transfer to the account linked with SePay; the QR is drawn by SePay (qr.sepay.vn). */
     @Override
     public TopupInstruction createTopupInstruction(WalletTopup topup, StoreBankAccount account) {
         return new TopupInstruction(account.bankCode(), account.bankName(), account.accountNumber(), account.accountHolder(),
                 topup.getAmount(), topup.getTopupCode(),
-                VietQrLinks.imageUrl(bankCatalog, account, topup.getAmount(), topup.getTopupCode()), topup.getExpiresAt());
+                VietQrLinks.sepayImageUrl(bankCatalog, account, topup.getAmount(), topup.getTopupCode()), topup.getExpiresAt());
     }
 
     /** "Authorization: Apikey <key>", compared in constant time; the scheme word is case-insensitive. */

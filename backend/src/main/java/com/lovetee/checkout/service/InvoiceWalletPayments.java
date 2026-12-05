@@ -117,6 +117,11 @@ public class InvoiceWalletPayments {
                 .anyMatch(transaction -> TRANSFER_METHODS.contains(transaction.getPaymentMethod()) && "pending".equals(transaction.getStatus()));
     }
 
+    /** Amount the customer still has to transfer (pending transfer payments; 0 when none). */
+    public static BigDecimal awaitedTransfer(Invoice invoice) {
+        return sum(invoice, transaction -> TRANSFER_METHODS.contains(transaction.getPaymentMethod()) && "pending".equals(transaction.getStatus()));
+    }
+
     /**
      * The shop has received the awaited transfer (checked against the bank statement by a staff member): the pending
      * transfer payments become successful with the bank reference, the invoice becomes paid and keeps its goods without
