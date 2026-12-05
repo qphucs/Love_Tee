@@ -524,8 +524,8 @@ const StaffPos = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:h-[calc(100dvh-7rem)]">
         <section className="lg:col-span-7 xl:col-span-8 flex flex-col gap-4 min-h-0">
           <div className={card}>
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <h2 className="text-sm font-semibold text-primary-700 inline-flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h2 className="text-sm font-semibold text-primary-700 inline-flex items-center gap-2 whitespace-nowrap">
                 <FileText className="w-4 h-4" /> Hóa đơn chờ <span className="font-normal text-gray-400">({tabs.length}/{MAX_TABS})</span>
               </h2>
               <div className="flex items-center gap-2">
@@ -537,8 +537,8 @@ const StaffPos = () => {
                 </button>
                 <div className="relative" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false); }}>
                   <button type="button" onClick={() => setMenuOpen((open) => !open)} aria-expanded={menuOpen} aria-haspopup="menu"
-                    className="px-3 py-1.5 rounded-xl border border-gray-200 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 inline-flex items-center gap-1.5">
-                    <span className="relative flex w-2 h-2"><span className="absolute inset-0 rounded-full bg-red-500 animate-ping opacity-60" /><span className="relative w-2 h-2 rounded-full bg-red-500" /></span>
+                    className="px-3 py-1.5 rounded-xl border border-gray-200 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <span className="relative flex w-2 h-2"><span className="relative w-2 h-2 rounded-full bg-red-500" /></span>
                     Thao tác <ChevronDown className="w-4 h-4 text-gray-400" />
                   </button>
                   {menuOpen && (
@@ -556,7 +556,7 @@ const StaffPos = () => {
                   )}
                 </div>
                 <button type="button" onClick={addTab} title="Đơn mới cho khách tiếp theo; đơn đang bán vẫn giữ"
-                  className="btn-primary px-3 py-1.5 text-sm inline-flex items-center gap-1.5"><Plus className="w-4 h-4" /> Tạo hóa đơn mới</button>
+                  className="btn-primary px-3 py-1.5 text-sm inline-flex items-center gap-1.5 whitespace-nowrap"><Plus className="w-4 h-4" /> <span className="sm:hidden">Đơn mới</span><span className="hidden sm:inline">Tạo hóa đơn mới</span></button>
               </div>
             </div>
             <div className="flex gap-3 overflow-x-auto pb-1" role="tablist" aria-label="Các đơn đang bán">
@@ -702,8 +702,8 @@ const StaffPos = () => {
         <section className="lg:col-span-5 xl:col-span-4 min-h-0 flex flex-col gap-3">
           <div className="flex-1 min-h-0 overflow-y-auto space-y-3 lg:pr-1">
           <div className={card}>
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <h2 className="text-sm font-semibold text-primary-700 inline-flex items-center gap-2"><UserRound className="w-4 h-4" /> Khách hàng</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h2 className="text-sm font-semibold text-primary-700 inline-flex items-center gap-2 whitespace-nowrap"><UserRound className="w-4 h-4" /> Khách hàng</h2>
               <button type="button" onClick={() => setCreatingCustomer(true)}
                 className="px-2.5 py-1 rounded-lg bg-primary-50 text-primary-700 text-xs font-semibold hover:bg-primary-100 inline-flex items-center gap-1">
                 <UserPlus className="w-3.5 h-3.5" /> Thêm khách hàng
@@ -797,8 +797,8 @@ const StaffPos = () => {
           </div>
 
           <div className={card}>
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <h2 className="text-sm font-semibold text-primary-700 inline-flex items-center gap-2"><Ticket className="w-4 h-4" /> Voucher</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h2 className="text-sm font-semibold text-primary-700 inline-flex items-center gap-2 whitespace-nowrap"><Ticket className="w-4 h-4" /> Voucher</h2>
               {customer && cart.length > 0 && <span className="text-[11px] font-medium rounded-full bg-amber-50 text-amber-700 px-2 py-0.5">Tự động đề xuất</span>}
             </div>
             <div className="relative space-y-2">

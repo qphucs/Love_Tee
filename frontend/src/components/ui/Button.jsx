@@ -38,7 +38,7 @@ export const Button = forwardRef(({
       disabled={isDisabled}
       onClick={isDisabled ? undefined : onClick}
       className={`
-        relative inline-flex items-center justify-center font-medium select-none
+        relative inline-flex items-center justify-center whitespace-nowrap font-medium select-none
         transition-colors focus-visible:outline-none focus-visible:ring-2
         disabled:opacity-50 disabled:pointer-events-none disabled:
         ${VARIANTS[variant] || VARIANTS.primary}

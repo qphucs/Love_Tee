@@ -25,7 +25,7 @@ const TABS = [
 
 const SIZE_NAME = /^[A-Za-z0-9][A-Za-z0-9 ./+-]{0,9}$/;
 const HEX = /^#[0-9A-Fa-f]{6}$/;
-const DEFAULT_HEX = '#E11D48';
+const DEFAULT_HEX = '#790B13';
 
 /**
  * "Size & màu sắc" of Quản lý sản phẩm: the lists the product form chooses from. Entries are never deleted, only turned
@@ -93,7 +93,7 @@ const ProductAttributes = () => {
       if (isColors && name.length > 50) return setFormError('Tên màu tối đa 50 ký tự.');
       if (rows.some((row) => row !== entry && nameOf(row).toLowerCase() === name.toLowerCase())) return setFormError(`${isColors ? 'Màu' : 'Size'} "${name}" đã có trong danh sách.`);
     }
-    if (isColors && !HEX.test(form.hexCode)) return setFormError('Mã màu phải có dạng #RRGGBB, ví dụ #E11D48.');
+    if (isColors && !HEX.test(form.hexCode)) return setFormError('Mã màu phải có dạng #RRGGBB, ví dụ #790B13.');
     if (order !== null && (!Number.isInteger(order) || order < 0)) return setFormError('Thứ tự phải là số nguyên không âm.');
 
     setSaving(true);
@@ -295,7 +295,7 @@ const ProductAttributes = () => {
                     onChange={(event) => updateForm('hexCode', event.target.value.toUpperCase())}
                     className="h-10 w-14 p-1 bg-white border border-gray-200 rounded-lg cursor-pointer" />
                   <input value={editing.form.hexCode} maxLength={7} aria-label="Mã màu" onChange={(event) => updateForm('hexCode', event.target.value)}
-                    className={`${inputClass} font-mono`} placeholder="#E11D48" />
+                    className={`${inputClass} font-mono`} placeholder="#790B13" />
                 </div>
                 <span className="text-xs text-gray-400">Khách thấy ô màu này ở trang sản phẩm.</span>
               </div>

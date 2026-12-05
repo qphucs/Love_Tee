@@ -290,7 +290,7 @@ const Vouchers = () => {
         ))}
       </div>
 
-      <div className="bg-white rounded-2xl border border-gray-100 p-4 grid grid-cols-1 md:grid-cols-3 xl:grid-cols-6 gap-3 text-sm">
+      <div className="bg-white rounded-2xl border border-gray-100 p-4 grid grid-cols-1 md:grid-cols-3 xl:grid-cols-7 gap-3 text-sm">
         <SearchBox {...voucherList.search} className="md:col-span-3 xl:col-span-2" placeholder="Tìm theo mã, tên voucher…" ariaLabel="Tìm voucher" />
         <select value={params.discountType} onChange={(event) => setParams({ discountType: event.target.value })} aria-label="Loại giảm" className="px-3 py-2 border border-gray-200 rounded-xl bg-white">
           <option value="">Tất cả loại giảm</option>
@@ -307,7 +307,7 @@ const Vouchers = () => {
           <option value="true">Mã công khai</option>
           <option value="false">Cấp riêng</option>
         </select>
-        <div className="flex gap-2">
+        <div className="flex gap-2 md:col-span-3 xl:col-span-2">
           <select value={params.isActive} onChange={(event) => setParams({ isActive: event.target.value })} aria-label="Trạng thái" className="flex-1 px-3 py-2 border border-gray-200 rounded-xl bg-white">
             <option value="">Bật & tắt</option>
             <option value="true">Đang bật</option>
@@ -322,7 +322,7 @@ const Vouchers = () => {
               className="px-2 rounded-xl border border-gray-200 text-gray-500 hover:text-primary-600"><RotateCcw className="w-4 h-4" /></button>
           )}
         </div>
-        <div className="md:col-span-3 xl:col-span-6">
+        <div className="md:col-span-3 xl:col-span-7">
           {/* voucher whose validity period overlaps the range (not only the ones created then) */}
           <DateRangeFilter from={params.from} to={params.to} onChange={setParams} label="Hiệu lực trong khoảng" />
         </div>

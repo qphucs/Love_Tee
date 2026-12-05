@@ -12,8 +12,8 @@ Table.displayName = 'Table';
 export const TableHeader = forwardRef(({ children, className = '', sticky = false, ...props }, ref) => (
   <thead
     ref={ref}
-    className={`bg-warm-50/80 border-b border-warm-200 text-xs font-semibold uppercase tracking-wider text-warm-600 ${
-      sticky ? 'sticky top-0 z-10 backdrop-blur-xs' : ''
+    className={`bg-warm-50 border-b border-warm-200 text-[11px] font-semibold uppercase tracking-[0.1em] text-warm-600 ${
+      sticky ? 'sticky top-0 z-10' : ''
     } ${className}`}
     {...props}
   >
