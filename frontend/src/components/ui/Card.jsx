@@ -26,9 +26,9 @@ export const Card = forwardRef(({
     <div
       ref={ref}
       className={`
-        rounded-[20px] transition-all duration-200 ease-out overflow-hidden
+        rounded-xl transition-all duration-200 ease-out overflow-hidden
         ${variants[variant] || variants.default}
-        ${hoverable ? 'hover:-translate-y-1 hover:shadow-md cursor-pointer' : ''}
+        ${hoverable ? ' hover:shadow-md cursor-pointer' : ''}
         ${paddings[padding] || ''}
         ${className}
       `}

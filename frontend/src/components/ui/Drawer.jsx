@@ -125,7 +125,7 @@ export const Drawer = ({
                   type="button"
                   onClick={onClose}
                   disabled={closeDisabled}
-                  className="p-1 rounded-[8px] text-warm-400 hover:text-warm-700 hover:bg-warm-100 transition-colors disabled:opacity-40 cursor-pointer shrink-0 -mr-1"
+                  className="p-1 rounded-md text-warm-400 hover:text-warm-700 hover:bg-warm-100 transition-colors disabled:opacity-40 cursor-pointer shrink-0 -mr-1"
                   aria-label="Đóng"
                 >
                   <X className="w-5 h-5" />

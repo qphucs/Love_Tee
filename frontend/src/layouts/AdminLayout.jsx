@@ -49,7 +49,7 @@ const AdminLayout = () => {
   };
 
   return (
-    <div className="theme-rose flex h-screen bg-warm-50 overflow-hidden font-sans">
+    <div className="flex h-screen bg-warm-50 overflow-hidden font-sans">
       {/* Mobile Backdrop */}
       {isMobileOpen && (
         <div

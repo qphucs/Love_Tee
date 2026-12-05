@@ -18,7 +18,7 @@ export const EmptyState = ({
       {actionLink && (
         <Link
           to={actionLink}
-          className="inline-flex items-center justify-center px-8 py-3.5 bg-pink-600 hover:bg-pink-700 text-white font-semibold rounded-2xl shadow-md shadow-pink-200 transition-all duration-200 hover:-translate-y-0.5"
+          className="inline-flex items-center justify-center px-8 py-3.5 bg-pink-600 hover:bg-pink-700 text-white font-semibold rounded-2xl shadow-md shadow-pink-200 transition-all duration-200"
         >
           {actionText}
         </Link>

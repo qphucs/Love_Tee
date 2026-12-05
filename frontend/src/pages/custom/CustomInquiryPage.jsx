@@ -43,14 +43,14 @@ const emptyForm = (user) => ({
 /** Pill used by every quick choice. */
 const Chip = ({ active, onClick, children, ...props }) => (
   <button type="button" onClick={onClick} aria-pressed={active}
-    className={`min-h-10 px-4 rounded-full text-sm font-semibold transition-all duration-200 ease-pop ${active
+    className={`min-h-10 px-4 rounded-full text-sm font-semibold transition-all duration-200 ${active
       ? 'bg-ink text-white' : 'bg-warm-100 text-warm-700 hover:bg-warm-200'}`} {...props}>
     {children}
   </button>
 );
 
 const Section = ({ number, title, hint, children }) => (
-  <section className="bg-white rounded-[22px] shadow-soft p-5 sm:p-6">
+  <section className="bg-white rounded-xl shadow-soft p-5 sm:p-6">
     <div className="flex items-start gap-3 mb-4">
       <span className="w-8 h-8 rounded-full bg-primary-600 text-white text-sm font-extrabold flex items-center justify-center shrink-0">{number}</span>
       <div>
@@ -225,7 +225,7 @@ const CustomInquiryPage = () => {
   if (result) {
     return (
       <div className="max-w-xl mx-auto px-4 py-16 text-center">
-        <div className="w-20 h-20 bg-success-50 text-success-600 rounded-[22px] flex items-center justify-center mx-auto mb-6">
+        <div className="w-20 h-20 bg-success-50 text-success-600 rounded-xl flex items-center justify-center mx-auto mb-6">
           <CheckCircle2 className="w-11 h-11" />
         </div>
         <h1 className="text-2xl font-extrabold text-ink mb-2">Đã gửi yêu cầu custom</h1>
@@ -253,14 +253,14 @@ const CustomInquiryPage = () => {
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 mb-8">
         <ol className="lg:col-span-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
           {STEPS.map((step, index) => (
-            <li key={step.title} className="bg-white rounded-[18px] shadow-soft p-4">
+            <li key={step.title} className="bg-white rounded-xl shadow-soft p-4">
               <span className="text-xs font-extrabold text-primary-600">Bước {index + 1}</span>
               <p className="font-bold text-ink mt-1">{step.title}</p>
               <p className="text-xs text-warm-500 mt-1">{step.text}</p>
             </li>
           ))}
         </ol>
-        <div className="lg:col-span-2 bg-ink text-white rounded-[18px] p-5">
+        <div className="lg:col-span-2 bg-ink text-white rounded-xl p-5">
           <p className="text-xs font-bold uppercase tracking-widest text-primary-300 mb-3">Giá tham khảo</p>
           <ul className="space-y-1.5 text-sm">
             {PRICE_GUIDE.map((item) => (
@@ -282,12 +282,12 @@ const CustomInquiryPage = () => {
             {samples.map((item) => {
               const chosen = sample?.sampleId === item.sampleId;
               return (
-                <div key={item.sampleId} className={`min-w-0 bg-white rounded-[18px] shadow-soft overflow-hidden ${chosen ? 'ring-2 ring-primary-600' : ''}`}>
+                <div key={item.sampleId} className={`min-w-0 bg-white rounded-xl shadow-soft overflow-hidden ${chosen ? 'ring-2 ring-primary-600' : ''}`}>
                   <img src={assetUrl(item.imageUrl)} alt={item.title} loading="lazy" className="w-full aspect-square object-cover" />
                   <div className="p-3">
                     <p className="text-sm font-semibold text-ink line-clamp-2 min-h-10">{item.title}</p>
                     <button type="button" onClick={() => chooseSample(item)}
-                      className={`mt-2 w-full min-h-10 rounded-[12px] text-xs font-bold ${chosen ? 'bg-primary-600 text-white' : 'bg-warm-100 text-ink hover:bg-warm-200'}`}>
+                      className={`mt-2 w-full min-h-10 rounded-lg text-xs font-bold ${chosen ? 'bg-primary-600 text-white' : 'bg-warm-100 text-ink hover:bg-warm-200'}`}>
                       {chosen ? 'Đã chọn mẫu này' : 'Tôi muốn giống mẫu này'}
                     </button>
                   </div>
@@ -301,7 +301,7 @@ const CustomInquiryPage = () => {
       {/* ------------------------------------------------------------ form */}
       <div ref={formRef} className="scroll-mt-28">
         {initializing ? <Loading text="Đang kiểm tra đăng nhập..." /> : !isAuthenticated || !canShop ? (
-          <div className="bg-white rounded-[22px] shadow-soft p-8 text-center">
+          <div className="bg-white rounded-xl shadow-soft p-8 text-center">
             <Lock className="w-8 h-8 text-primary-600 mx-auto mb-3" />
             <h2 className="text-xl font-extrabold text-ink">Đăng nhập để gửi yêu cầu custom</h2>
             <p className="text-sm text-warm-500 mt-1 mb-5">Đăng nhập giúp bạn nhận thông báo khi shop tiếp nhận và xem lại yêu cầu đã gửi.</p>
@@ -311,13 +311,13 @@ const CustomInquiryPage = () => {
         ) : (
           <form onSubmit={submit} noValidate className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start pb-24 lg:pb-0">
             {submitError && (
-              <div role="alert" className="lg:col-span-2 rounded-[14px] bg-danger-50 text-danger-700 text-sm p-4">{submitError}</div>
+              <div role="alert" className="lg:col-span-2 rounded-xl bg-danger-50 text-danger-700 text-sm p-4">{submitError}</div>
             )}
 
             <Section number={1} title="Ảnh tham khảo" hint={`Tối đa ${maxImages} ảnh · JPG, PNG, WEBP, HEIC · mỗi ảnh đến ${maxImageMb}MB · không bắt buộc`}>
               <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
                 {images.map((image, index) => (
-                  <div key={image.id} className="relative aspect-square rounded-[12px] overflow-hidden bg-warm-100">
+                  <div key={image.id} className="relative aspect-square rounded-lg overflow-hidden bg-warm-100">
                     {image.drawable ? <img src={image.url} alt={`Ảnh ${index + 1}`} className="w-full h-full object-cover" /> : (
                       <div className="w-full h-full flex flex-col items-center justify-center text-xs text-warm-600 p-2 text-center">
                         <ImagePlus className="w-5 h-5 mb-1" /><span className="truncate w-full">{image.file.name}</span>
@@ -332,7 +332,7 @@ const CustomInquiryPage = () => {
                 ))}
                 {images.length < maxImages && (
                   <button type="button" onClick={() => fileInput.current?.click()}
-                    className="aspect-square rounded-[12px] border-2 border-dashed border-warm-300 text-warm-600 flex flex-col items-center justify-center gap-1 text-xs font-semibold hover:bg-warm-50">
+                    className="aspect-square rounded-lg border-2 border-dashed border-warm-300 text-warm-600 flex flex-col items-center justify-center gap-1 text-xs font-semibold hover:bg-warm-50">
                     <ImagePlus className="w-6 h-6" /> Thêm ảnh
                     <span className="text-warm-400 font-normal">{images.length}/{maxImages}</span>
                   </button>
@@ -414,8 +414,8 @@ const CustomInquiryPage = () => {
                   helperText="Để shop báo bạn có kịp không" />
 
                 {sample && (
-                  <div className="flex items-center gap-3 rounded-[14px] bg-primary-50 p-2.5">
-                    <img src={assetUrl(sample.imageUrl)} alt="" className="w-12 h-12 rounded-[10px] object-cover" />
+                  <div className="flex items-center gap-3 rounded-xl bg-primary-50 p-2.5">
+                    <img src={assetUrl(sample.imageUrl)} alt="" className="w-12 h-12 rounded-lg object-cover" />
                     <p className="text-sm flex-1 min-w-0"><span className="text-warm-600">Muốn giống mẫu: </span><span className="font-semibold text-ink">{sample.title}</span></p>
                     <button type="button" onClick={() => setSample(null)} aria-label="Bỏ mẫu đã chọn" className="w-9 h-9 rounded-full hover:bg-white flex items-center justify-center">
                       <X className="w-4 h-4" />
@@ -457,7 +457,7 @@ const CustomInquiryPage = () => {
             <div className="lg:col-span-2 fixed lg:static inset-x-0 bottom-0 z-40 bg-white/95 lg:bg-transparent backdrop-blur lg:backdrop-blur-none border-t border-warm-200 lg:border-0 p-3 lg:p-0">
               <div className="flex items-center gap-3">
                 <a href={zaloLink(hotline)} target="_blank" rel="noreferrer" aria-label="Nhắn Zalo cho shop"
-                  className="lg:hidden w-12 h-12 shrink-0 rounded-[14px] bg-warm-100 flex items-center justify-center text-ink">
+                  className="lg:hidden w-12 h-12 shrink-0 rounded-xl bg-warm-100 flex items-center justify-center text-ink">
                   <MessageCircle className="w-5 h-5" />
                 </a>
                 <Button type="submit" size="lg" loading={submitting} icon={Send} className="flex-1 lg:flex-none lg:min-w-[260px]">
@@ -470,14 +470,14 @@ const CustomInquiryPage = () => {
       </div>
 
       {/* ------------------------------------------------------------ help */}
-      <div className="mt-8 rounded-[18px] bg-warm-100 p-5 flex flex-col sm:flex-row sm:items-center gap-3">
+      <div className="mt-8 rounded-xl bg-warm-100 p-5 flex flex-col sm:flex-row sm:items-center gap-3">
         <Sparkles className="w-6 h-6 text-primary-600 shrink-0" />
         <p className="text-sm text-warm-700 flex-1">Cần tư vấn nhanh? Gọi hoặc nhắn Zalo cho LoveTee.</p>
         <div className="flex gap-2">
-          <a href={telLink(hotline)} className="inline-flex items-center gap-2 h-10 px-4 rounded-[14px] bg-white text-sm font-bold text-ink">
+          <a href={telLink(hotline)} className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-white text-sm font-bold text-ink">
             <Phone className="w-4 h-4" /> {formatPhone(hotline)}
           </a>
-          <a href={zaloLink(hotline)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 h-10 px-4 rounded-[14px] bg-white text-sm font-bold text-ink">
+          <a href={zaloLink(hotline)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-white text-sm font-bold text-ink">
             <MessageCircle className="w-4 h-4" /> Zalo
           </a>
         </div>

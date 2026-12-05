@@ -34,7 +34,7 @@ const fileName = (code, index, contentType) => `${code}-anh-${index + 1}.${(cont
 const Thumb = ({ image, index, code, load, onOpen }) => {
   const { url, loading, failed } = usePrivateImage(load);
   const [undrawable, setUndrawable] = useState(false);
-  const box = 'relative aspect-square rounded-[12px] overflow-hidden bg-warm-100 flex items-center justify-center';
+  const box = 'relative aspect-square rounded-lg overflow-hidden bg-warm-100 flex items-center justify-center';
 
   if (loading) return <div className={box}><Loader2 className="w-5 h-5 animate-spin text-warm-400" /></div>;
   if (failed) return <div className={`${box} text-warm-400`} title="Không tải được ảnh"><ImageOff className="w-5 h-5" /></div>;
@@ -49,7 +49,7 @@ const Thumb = ({ image, index, code, load, onOpen }) => {
   return (
     <button type="button" onClick={() => onOpen({ url, index, image })} className={`${box} group`} aria-label={`Xem ảnh ${index + 1}`}>
       <img src={url} alt={`Ảnh tham khảo ${index + 1}`} onError={() => setUndrawable(true)}
-        className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-105" />
+        className="w-full h-full object-cover transition-transform duration-200" />
     </button>
   );
 };
@@ -71,11 +71,11 @@ const InquiryImages = ({ inquiry, loadImage, columns = 'grid-cols-3 sm:grid-cols
         title={open ? `Ảnh ${open.index + 1}/${inquiry.images.length} · ${inquiry.inquiryCode}` : ''}
         footer={open && (
           <a href={open.url} download={fileName(inquiry.inquiryCode, open.index, open.image.contentType)}
-            className="inline-flex items-center gap-2 h-10 px-4 rounded-[14px] bg-warm-100 text-sm font-semibold hover:bg-warm-200">
+            className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-warm-100 text-sm font-semibold hover:bg-warm-200">
             <Download className="w-4 h-4" /> Tải ảnh gốc ({formatFileSize(open.image.fileSize)})
           </a>
         )}>
-        {open && <img src={open.url} alt={`Ảnh tham khảo ${open.index + 1}`} className="w-full max-h-[70vh] object-contain rounded-[12px]" />}
+        {open && <img src={open.url} alt={`Ảnh tham khảo ${open.index + 1}`} className="w-full max-h-[70vh] object-contain rounded-lg" />}
       </Modal>
     </>
   );

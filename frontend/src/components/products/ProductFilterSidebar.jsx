@@ -69,26 +69,26 @@ const ProductFilterSidebar = ({
 
   const categoryRow = (label, selected, onClick, depth = 0) => (
     <button type="button" onClick={onClick} aria-pressed={selected}
-      className={`flex h-8 max-md:h-10 w-full items-center gap-2.5 rounded-[8px] text-left text-sm transition-colors hover:text-ink ${depth ? 'pl-4' : ''} ${selected ? 'font-semibold text-ink' : 'text-warm-700'}`}>
+      className={`flex h-8 max-md:h-10 w-full items-center gap-2.5 rounded-md text-left text-sm transition-colors hover:text-ink ${depth ? 'pl-4' : ''} ${selected ? 'font-semibold text-ink' : 'text-warm-700'}`}>
       <span className={`ds-swatch shrink-0 rounded-full ${selected ? 'bg-ink' : 'bg-white'}`} aria-hidden="true" />
       <span className="truncate">{label}</span>
     </button>
   );
 
   return (
-    <div className={`round-ui ds-card flex flex-col gap-[22px] p-5 ${className}`}>
+    <div className={` ds-card flex flex-col gap-[22px] p-5 ${className}`}>
       {(activeCount > 0 || onCloseMobile) && (
         <div className="-mb-2 flex items-center justify-between gap-2">
           <span className="text-sm font-semibold text-ink">{activeCount > 0 ? `Đang lọc (${activeCount})` : 'Bộ lọc'}</span>
           <div className="flex items-center gap-1">
             {activeCount > 0 && (
-              <button type="button" onClick={onClearFilters} className="h-8 px-2 rounded-[8px] text-xs font-semibold text-btn hover:bg-primary-50">
+              <button type="button" onClick={onClearFilters} className="h-8 px-2 rounded-md text-xs font-semibold text-btn hover:bg-primary-50">
                 Xóa lọc
               </button>
             )}
             {onCloseMobile && (
               <button type="button" onClick={onCloseMobile} aria-label="Đóng bộ lọc"
-                className="lg:hidden inline-flex h-10 w-10 items-center justify-center rounded-[12px] text-warm-500 hover:bg-fill">
+                className="lg:hidden inline-flex h-10 w-10 items-center justify-center rounded-lg text-warm-500 hover:bg-fill">
                 <X className="h-5 w-5" />
               </button>
             )}
@@ -148,7 +148,7 @@ const ProductFilterSidebar = ({
           return (
             <button key={colorName} type="button" onClick={() => handleToggleColor(colorName)} aria-pressed={isSelected}
               title={`Lọc theo màu ${colorName}`}
-              className={`flex h-8 max-md:h-10 w-full items-center gap-2.5 rounded-[8px] text-left text-sm transition-colors hover:text-ink ${isSelected ? 'font-semibold text-ink' : 'text-warm-700'}`}>
+              className={`flex h-8 max-md:h-10 w-full items-center gap-2.5 rounded-md text-left text-sm transition-colors hover:text-ink ${isSelected ? 'font-semibold text-ink' : 'text-warm-700'}`}>
               <span className={`ds-swatch shrink-0 ${isSelected ? 'ring-2 ring-btn ring-offset-2' : ''}`}
                 style={{ backgroundColor: col.hexCode || '#CCCCCC' }} aria-hidden="true" />
               <span className="truncate">{colorName}</span>

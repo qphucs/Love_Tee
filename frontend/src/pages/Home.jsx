@@ -61,7 +61,7 @@ const Hero = () => {
 
   return (
     <section aria-roledescription="carousel" aria-label="Banner"
-      className={`${SIDE} relative mt-1 overflow-hidden rounded-[22px] bg-gradient-to-r from-[#eee1d4] via-[#e2d0bf] to-[#d6bfab] shadow-card [container-type:inline-size]`}>
+      className={`${SIDE} relative mt-1 overflow-hidden rounded-xl bg-gradient-to-r from-[#eee1d4] via-[#e2d0bf] to-[#d6bfab] shadow-card [container-type:inline-size]`}>
       <div className="flex flex-col lg:block lg:aspect-[1288/322]">
         {/* copy */}
         <div className="relative z-10 flex flex-col justify-center gap-[1.4cqw] px-6 pb-4 pt-8 sm:px-10 lg:absolute lg:inset-y-0 lg:left-0 lg:w-[52%] lg:gap-[0.8cqw] lg:p-0 lg:pl-[13cqw]">
@@ -162,11 +162,11 @@ const Home = () => {
   const topCategories = topLevelCategories(categories);
 
   return (
-    <div className="round-ui w-full pb-10 text-ink">
+    <div className=" w-full pb-10 text-ink">
       <Hero />
 
       {/* Category strip */}
-      <nav aria-label="Danh mục" className={`${SIDE} mt-4 flex items-stretch gap-0 overflow-x-auto rounded-[16px] bg-[#f4ebe1] p-1.5 shadow-card`}>
+      <nav aria-label="Danh mục" className={`${SIDE} mt-4 flex items-stretch gap-0 overflow-x-auto rounded-xl bg-[#f4ebe1] p-1.5 shadow-card`}>
         {topCategories.slice(0, STRIP_COUNT).map((category, i) => (
           <Link key={category.categoryId} to={`/products?categoryId=${category.categoryId}`}
             className={`flex min-w-[96px] flex-1 flex-col items-center justify-center gap-1.5 px-3 py-3 text-[13px] text-ink transition-colors hover:text-btn ${i ? 'relative before:absolute before:left-0 before:top-1/4 before:h-1/2 before:w-px before:bg-warm-300' : ''}`}>
@@ -175,7 +175,7 @@ const Home = () => {
           </Link>
         ))}
         <Link to="/products"
-          className="ml-1 flex min-w-[130px] flex-1 flex-col items-center justify-center gap-1 rounded-[12px] bg-btn px-3 py-3 text-center text-[13px] font-medium leading-tight text-white hover:bg-btn-hover">
+          className="ml-1 flex min-w-[130px] flex-1 flex-col items-center justify-center gap-1 rounded-lg bg-btn px-3 py-3 text-center text-[13px] font-medium leading-tight text-white hover:bg-btn-hover">
           <Gift className="h-7 w-7" aria-hidden="true" />
           Khuyến mãi<br />Hot <ArrowRight className="inline h-3 w-3" aria-hidden="true" />
         </Link>
@@ -200,7 +200,7 @@ const Home = () => {
           )}
         </div>
 
-        <aside id="uu-dai" className="relative flex min-h-[340px] flex-col justify-between overflow-hidden rounded-[18px] bg-gradient-to-br from-[#f6ede3] to-[#e6d3c1] p-7 shadow-card">
+        <aside id="uu-dai" className="relative flex min-h-[340px] flex-col justify-between overflow-hidden rounded-xl bg-gradient-to-br from-[#f6ede3] to-[#e6d3c1] p-7 shadow-card">
           <Heart className="absolute right-8 top-8 h-12 w-12 fill-primary-200 text-primary-200" aria-hidden="true" />
           <Heart className="absolute right-[18%] top-[52%] h-5 w-5 text-primary-600" aria-hidden="true" />
           <div className="relative">
@@ -234,7 +234,7 @@ const Home = () => {
         {PROMO_COUPONS.map((coupon, index) => (
           <button key={coupon.code} type="button" onClick={() => handleCopyCoupon(coupon.code)}
             aria-label={`Sao chép mã ${coupon.code}`}
-            className={`flex min-h-[150px] flex-col gap-1.5 rounded-[18px] p-[18px] text-left text-white transition-opacity hover:opacity-95 ${index % 2 ? 'bg-primary-500' : 'bg-btn'}`}>
+            className={`flex min-h-[150px] flex-col gap-1.5 rounded-xl p-[18px] text-left text-white transition-opacity hover:opacity-95 ${index % 2 ? 'bg-primary-500' : 'bg-btn'}`}>
             <span className="text-xs opacity-80">{coupon.tag}</span>
             <span className="text-[26px] font-extrabold leading-tight">{coupon.title}</span>
             <span className="text-[13px] opacity-85">{coupon.condition}</span>

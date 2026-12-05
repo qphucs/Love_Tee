@@ -42,7 +42,7 @@ const MenuLink = ({ item, tooltipGroup, isCollapsed, nested = false }) => {
         }`
       }
     >
-      <Icon size={isCollapsed ? 20 : small ? 16 : 18} className="shrink-0 transition-transform group-hover:scale-110" />
+      <Icon size={isCollapsed ? 20 : small ? 16 : 18} className="shrink-0 transition-transform" />
 
       {!isCollapsed && <span className="truncate flex-1">{name}</span>}
 
@@ -82,7 +82,7 @@ const MenuDropdown = ({ item, groupName, isCollapsed, open, onToggle }) => {
           containsCurrent ? 'text-primary-600 font-semibold' : 'text-gray-600 hover:bg-warm-50 hover:text-primary-600'
         }`}
       >
-        <Icon size={18} className="shrink-0 transition-transform group-hover:scale-110" />
+        <Icon size={18} className="shrink-0 transition-transform" />
         <span className="truncate flex-1 text-left">{name}</span>
         <ChevronDown size={16} className={`shrink-0 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
@@ -126,7 +126,7 @@ const AdminSidebar = ({ onClose, isCollapsed, onToggleCollapse }) => {
         <div className={`flex items-center gap-2.5 min-w-0 ${isCollapsed ? 'justify-center' : ''}`}>
           <div className="relative group shrink-0">
             <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-primary-50 to-primary-100 flex items-center justify-center border border-warm-200 shadow-xs">
-              <Heart className="w-5 h-5 text-primary-500 fill-primary-400/30 group-hover:scale-110 transition-transform duration-300" />
+              <Heart className="w-5 h-5 text-primary-500 fill-primary-400/30 transition-transform duration-300" />
             </div>
             {isCollapsed && (
               <span className="absolute -bottom-1 -right-1 w-3.5 h-3.5 bg-primary-500 border-2 border-white rounded-full flex items-center justify-center">

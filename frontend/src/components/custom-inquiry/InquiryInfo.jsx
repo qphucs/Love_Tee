@@ -29,9 +29,9 @@ const InquiryInfo = ({ inquiry }) => (
     </div>
 
     {inquiry.sampleTitle && (
-      <div className="flex items-center gap-3 rounded-[14px] bg-warm-50 p-2.5">
+      <div className="flex items-center gap-3 rounded-xl bg-warm-50 p-2.5">
         {inquiry.sampleImageUrl && (
-          <img src={assetUrl(inquiry.sampleImageUrl)} alt="" className="w-14 h-14 rounded-[10px] object-cover" />
+          <img src={assetUrl(inquiry.sampleImageUrl)} alt="" className="w-14 h-14 rounded-lg object-cover" />
         )}
         <div className="text-sm">
           <p className="text-warm-500">Muốn giống mẫu</p>

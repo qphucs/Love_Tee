@@ -126,7 +126,7 @@ const Header = () => {
   return (
     <>
       {/* Top bar */}
-      <div className="round-ui bg-btn text-[13px] text-white">
+      <div className=" bg-btn text-[13px] text-white">
         <div className="flex h-9 w-full items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
           <div className="flex min-w-0 items-center gap-4">
             <span className="hidden items-center gap-2 whitespace-nowrap md:inline-flex">
@@ -151,11 +151,11 @@ const Header = () => {
         </div>
       </div>
 
-      <header className="round-ui sticky top-0 z-50 w-full bg-warm-50/95 backdrop-blur">
+      <header className=" sticky top-0 z-50 w-full bg-warm-50/95 backdrop-blur">
         <div className="w-full px-4 sm:px-6 lg:px-10 py-3 flex items-center gap-3 sm:gap-4 lg:gap-6">
           <button type="button" onClick={() => setMobileOpen(true)} aria-label="Mở menu" aria-expanded={mobileOpen}
             aria-controls="mobile-menu"
-            className="md:hidden -ml-1.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] text-ink hover:bg-fill">
+            className="md:hidden -ml-1.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-ink hover:bg-fill">
             <Menu className="h-5 w-5" aria-hidden="true" />
           </button>
           <Link to="/" className="flex items-center gap-3 shrink-0 text-btn">
@@ -176,7 +176,7 @@ const Header = () => {
                       {label} <ChevronDown className="h-4 w-4" aria-hidden="true" />
                     </Link>
                     <div className="invisible absolute left-0 top-full z-50 min-w-[190px] pt-2 opacity-0 transition group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
-                      <div className="rounded-[14px] bg-white py-2 shadow-card">
+                      <div className="rounded-xl bg-white py-2 shadow-card">
                         {children.map((child) => (
                           <Link key={child.to} to={child.to} className="block px-4 py-2.5 text-sm hover:bg-fill">{child.label}</Link>
                         ))}
@@ -238,7 +238,7 @@ const Header = () => {
               <button
                 type="button"
                 onClick={() => setMenuOpen((open) => !open)}
-                className="flex items-center gap-1.5 h-10 px-2 rounded-[12px] text-sm font-semibold text-ink hover:bg-fill transition-colors"
+                className="flex items-center gap-1.5 h-10 px-2 rounded-lg text-sm font-semibold text-ink hover:bg-fill transition-colors"
                 aria-haspopup="menu"
                 aria-expanded={menuOpen}
                 aria-label="Tài khoản"
@@ -253,7 +253,7 @@ const Header = () => {
                 <motion.div role="menu" initial={reduceMotion ? false : { opacity: 0, y: -6, scale: 0.98 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }} exit={reduceMotion ? undefined : { opacity: 0, y: -4 }}
                   transition={{ duration: 0.14 }}
-                  className="absolute right-0 mt-3 w-72 bg-white rounded-[18px] shadow-card py-2 z-50 origin-top-right">
+                  className="absolute right-0 mt-3 w-72 bg-white rounded-xl shadow-card py-2 z-50 origin-top-right">
                   <div className="px-4 py-3 border-b border-warm-100 flex items-center gap-3">
                     <ProfileAvatar name={user?.fullName || user?.email} url={user?.avatarUrl} size={40} />
                     <div className="min-w-0">
@@ -301,7 +301,7 @@ const Header = () => {
                   <LogoMark className="h-7 w-9 text-btn" /> Love Tee
                 </Link>
                 <button type="button" onClick={() => setMobileOpen(false)} aria-label="Đóng menu"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-[12px] text-warm-500 hover:bg-fill hover:text-ink">
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-warm-500 hover:bg-fill hover:text-ink">
                   <X className="h-5 w-5" aria-hidden="true" />
                 </button>
               </div>

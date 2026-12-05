@@ -116,7 +116,7 @@ const InquiryPanel = ({ id, onClose, onProcessed }) => {
         </button>
       </div>
 
-      <div className="rounded-[14px] bg-warm-50 p-4 space-y-1.5">
+      <div className="rounded-xl bg-warm-50 p-4 space-y-1.5">
         <p className="font-semibold text-ink">{inquiry.contactName}</p>
         <ContactLine icon={Phone} label="Điện thoại" phone={inquiry.contactPhone} href={telLink(inquiry.contactPhone)} />
         <ContactLine icon={MessageCircle} label="Zalo" phone={inquiry.zaloPhone} href={zaloLink(inquiry.zaloPhone)} external />
@@ -135,7 +135,7 @@ const InquiryPanel = ({ id, onClose, onProcessed }) => {
           <Button variant="danger-outline" icon={XCircle} onClick={cancel}>Hủy yêu cầu</Button>
         </div>
       ) : (
-        <div className={`rounded-[14px] p-4 text-sm ${inquiry.status === 'accepted' ? 'bg-success-50 text-success-800' : 'bg-danger-50 text-danger-800'}`}>
+        <div className={`rounded-xl p-4 text-sm ${inquiry.status === 'accepted' ? 'bg-success-50 text-success-800' : 'bg-danger-50 text-danger-800'}`}>
           <p className="font-semibold">
             {inquiry.status === 'accepted' ? 'Đã tiếp nhận' : 'Đã hủy'} bởi {inquiry.processedByName || 'quản trị viên'} lúc {formatDateTime(inquiry.processedAt, { seconds: false })}
           </p>

@@ -201,7 +201,7 @@ const ProductAttributes = () => {
                     <td className="px-4 py-3 font-medium text-gray-900">
                       <span className="inline-flex items-center gap-3">
                         {isColors && (
-                          <span className="w-6 h-6 rounded-full border border-gray-200 shrink-0 keep-round" style={{ backgroundColor: entry.hexCode }} aria-hidden="true" />
+                          <span className="w-6 h-6 rounded-full border border-gray-200 shrink-0" style={{ backgroundColor: entry.hexCode }} aria-hidden="true" />
                         )}
                         {entry.name}
                       </span>
@@ -251,7 +251,7 @@ const ProductAttributes = () => {
             <DetailGrid rows={[
               ['ID', <span key="id" className="font-mono">{idOf(selected)}</span>],
               [isColors ? 'Tên màu' : 'Tên size', selected.name],
-              isColors && ['Mã màu', <span key="hex" className="inline-flex items-center gap-2 font-mono"><span className="w-5 h-5 rounded-full border border-gray-200 keep-round" style={{ backgroundColor: selected.hexCode }} aria-hidden="true" />{selected.hexCode}</span>],
+              isColors && ['Mã màu', <span key="hex" className="inline-flex items-center gap-2 font-mono"><span className="w-5 h-5 rounded-full border border-gray-200" style={{ backgroundColor: selected.hexCode }} aria-hidden="true" />{selected.hexCode}</span>],
               ['Thứ tự hiển thị', selected.displayOrder],
               ['Biến thể đang bán', selected.variantCount > 0 ? selected.variantCount : '—'],
             ]} />

@@ -11,8 +11,8 @@ export const Skeleton = ({
   const roundings = {
     none: 'rounded-none',
     sm: 'rounded-[6px]',
-    md: 'rounded-[10px]',
-    lg: 'rounded-[16px]',
+    md: 'rounded-lg',
+    lg: 'rounded-xl',
     full: 'rounded-full',
   };
 
@@ -59,7 +59,7 @@ export const Skeleton = ({
 };
 
 export const SkeletonCard = ({ className = '' }) => (
-  <div className={`bg-white rounded-[20px] border border-warm-200/80 p-5 space-y-4 shadow-xs ${className}`}>
+  <div className={`bg-white rounded-xl border border-warm-200/80 p-5 space-y-4 shadow-xs ${className}`}>
     <Skeleton variant="rect" height="180px" rounded="lg" />
     <Skeleton variant="text" lines={2} />
     <div className="flex items-center justify-between pt-2">

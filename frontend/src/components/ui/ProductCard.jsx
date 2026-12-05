@@ -66,7 +66,7 @@ const ProductCard = ({ product, collection }) => {
   const badge = badgeOf(product, outOfStock);
 
   return (
-    <article className="round-ui group relative flex h-full flex-col overflow-hidden rounded-[14px] bg-white shadow-card">
+    <article className=" group relative flex h-full flex-col overflow-hidden rounded-xl bg-white shadow-card">
       <div className="relative">
         <Link to={detailPath} className="block aspect-[4/3.7] bg-warm-100" tabIndex={-1} aria-hidden="true">
           {product.thumbnailUrl ? (

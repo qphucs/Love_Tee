@@ -162,14 +162,14 @@ const WithdrawalsTab = ({ onChanged }) => {
                 {(w.status === 'pending' || w.status === 'approved') && (
                   <div className="flex flex-wrap gap-2">
                     {w.status === 'pending' && (
-                      <button type="button" onClick={() => approve(w)} className="px-3 py-2 rounded-[12px] bg-primary-600 text-white text-xs font-semibold hover:bg-primary-700 inline-flex items-center gap-1">
+                      <button type="button" onClick={() => approve(w)} className="px-3 py-2 rounded-lg bg-primary-600 text-white text-xs font-semibold hover:bg-primary-700 inline-flex items-center gap-1">
                         <CheckCircle2 className="w-3.5 h-3.5" /> Duyệt
                       </button>
                     )}
-                    <button type="button" onClick={() => complete(w)} className="px-3 py-2 rounded-[12px] bg-white shadow-xs text-emerald-700 text-xs font-semibold hover:bg-emerald-50 inline-flex items-center gap-1">
+                    <button type="button" onClick={() => complete(w)} className="px-3 py-2 rounded-lg bg-white shadow-xs text-emerald-700 text-xs font-semibold hover:bg-emerald-50 inline-flex items-center gap-1">
                       <Send className="w-3.5 h-3.5" /> Đã chuyển
                     </button>
-                    <button type="button" onClick={() => reject(w)} className="px-3 py-2 rounded-[12px] bg-white shadow-xs text-red-600 text-xs font-semibold hover:bg-red-50 inline-flex items-center gap-1">
+                    <button type="button" onClick={() => reject(w)} className="px-3 py-2 rounded-lg bg-white shadow-xs text-red-600 text-xs font-semibold hover:bg-red-50 inline-flex items-center gap-1">
                       <XCircle className="w-3.5 h-3.5" /> Từ chối
                     </button>
                   </div>
@@ -251,10 +251,10 @@ const TopupsTab = ({ onChanged }) => {
                 ]} />
                 {topup.status === 'mismatch' && (
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" onClick={() => resolve(topup, 'credit')} className="px-3 py-2 rounded-[12px] bg-primary-600 text-white text-xs font-semibold hover:bg-primary-700">
+                    <button type="button" onClick={() => resolve(topup, 'credit')} className="px-3 py-2 rounded-lg bg-primary-600 text-white text-xs font-semibold hover:bg-primary-700">
                       Cộng số thực nhận
                     </button>
-                    <button type="button" onClick={() => resolve(topup, 'close')} className="px-3 py-2 rounded-[12px] bg-white shadow-xs text-red-600 text-xs font-semibold hover:bg-red-50">
+                    <button type="button" onClick={() => resolve(topup, 'close')} className="px-3 py-2 rounded-lg bg-white shadow-xs text-red-600 text-xs font-semibold hover:bg-red-50">
                       Đã hoàn lại cho khách
                     </button>
                   </div>

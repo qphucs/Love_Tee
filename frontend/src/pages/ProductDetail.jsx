@@ -224,7 +224,7 @@ const ProductDetail = () => {
     : !selectedVariant ? 'Sản phẩm chưa có phân loại để bán' : stock > 0 ? `Còn ${stock} sản phẩm` : 'Hết hàng';
 
   return (
-    <div className="round-ui w-full text-ink">
+    <div className=" w-full text-ink">
       <nav aria-label="Đường dẫn" className="px-4 pb-4 pt-5 text-[13px] text-warm-500 sm:px-6 lg:px-10">
         <Link to="/" className="hover:text-ink">Trang chủ</Link>
         <span className="mx-1.5">/</span>
@@ -241,7 +241,7 @@ const ProductDetail = () => {
 
       <div className="grid items-start gap-7 px-4 pb-12 sm:px-6 lg:grid-cols-[1.1fr_1fr] lg:px-10">
         <div className="ds-card flex flex-col gap-3.5 p-4">
-          <div className="aspect-[4/3] overflow-hidden rounded-[14px] bg-warm-100">
+          <div className="aspect-[4/3] overflow-hidden rounded-xl bg-warm-100">
             {currentImage ? (
               <img src={assetUrl(currentImage)} alt={product.productName} className="h-full w-full object-cover" />
             ) : (
@@ -253,7 +253,7 @@ const ProductDetail = () => {
               {images.map((image, index) => (
                 <button key={image.imageId} type="button" onClick={() => setSelectedImage(index)}
                   aria-label={`Ảnh ${index + 1}`} aria-pressed={index === selectedImage}
-                  className={`h-[76px] w-[76px] overflow-hidden rounded-[14px] bg-warm-100 ${index === selectedImage ? 'ring-2 ring-btn' : ''}`}>
+                  className={`h-[76px] w-[76px] overflow-hidden rounded-xl bg-warm-100 ${index === selectedImage ? 'ring-2 ring-btn' : ''}`}>
                   <img src={assetUrl(image.imageUrl)} alt="" className="h-full w-full object-cover" />
                 </button>
               ))}
@@ -300,7 +300,7 @@ const ProductDetail = () => {
                   { key: 'pair', title: 'Mua cặp', text: `2 áo · ${formatCurrency(pricing.pairPrice)}` },
                 ].map((option) => (
                   <button key={option.key} type="button" role="radio" aria-checked={buyMode === option.key} onClick={() => switchMode(option.key)}
-                    className={`rounded-[14px] border p-3 text-left transition-colors ${buyMode === option.key ? 'border-btn bg-primary-50' : 'border-warm-200 hover:border-warm-300'}`}>
+                    className={`rounded-xl border p-3 text-left transition-colors ${buyMode === option.key ? 'border-btn bg-primary-50' : 'border-warm-200 hover:border-warm-300'}`}>
                     <span className="block text-sm font-bold text-ink">{option.title}</span>
                     <span className="block text-xs text-warm-500">{option.text}</span>
                   </button>
@@ -325,7 +325,7 @@ const ProductDetail = () => {
                   {colors.map((color) => (
                     <button key={color} type="button" title={color} aria-label={`Màu ${color}`} aria-pressed={selectedColor === color}
                       onClick={() => handleSelectColor(color)}
-                      className={`h-[30px] w-[30px] rounded-[10px] shadow-[inset_0_0_0_1px_rgba(17,17,17,.18)] ${selectedColor === color ? 'ring-2 ring-btn ring-offset-2' : ''}`}
+                      className={`h-[30px] w-[30px] rounded-lg shadow-[inset_0_0_0_1px_rgba(17,17,17,.18)] ${selectedColor === color ? 'ring-2 ring-btn ring-offset-2' : ''}`}
                       style={{ backgroundColor: colorSwatch(color) }} />
                   ))}
                 </div>
@@ -349,7 +349,7 @@ const ProductDetail = () => {
                             <button key={variant.variantId} type="button" aria-pressed={selected}
                               aria-label={`Size ${variant.size}${variant.gender && variant.gender !== 'unisex' ? ` ${GENDER_LABELS[variant.gender]}` : ''}${soldOut ? ', hết hàng' : ''}`}
                               onClick={() => { setSelectedVariantId(variant.variantId); setQuantity(1); }}
-                              className={`h-11 min-w-14 rounded-[12px] px-3 text-sm font-semibold transition-colors ${selected
+                              className={`h-11 min-w-14 rounded-lg px-3 text-sm font-semibold transition-colors ${selected
                                 ? 'bg-ink text-white' : 'bg-fill text-warm-700 hover:bg-warm-100'} ${soldOut ? 'opacity-40 line-through' : ''}`}>
                               {variant.size}
                             </button>
@@ -364,12 +364,12 @@ const ProductDetail = () => {
 
             <div className="flex items-center justify-between">
               <h2 className="ds-label">{pairMode ? 'Số cặp (1 cặp = 2 áo)' : 'Số lượng'}</h2>
-              <div className="flex items-center gap-3 rounded-[14px] bg-fill p-1">
+              <div className="flex items-center gap-3 rounded-xl bg-fill p-1">
                 <button type="button" onClick={() => setQuantity((value) => Math.max(1, value - 1))} disabled={quantity <= 1}
-                  aria-label="Giảm số lượng" className="h-10 min-w-10 rounded-[12px] bg-white text-sm font-semibold disabled:opacity-40">−</button>
+                  aria-label="Giảm số lượng" className="h-10 min-w-10 rounded-lg bg-white text-sm font-semibold disabled:opacity-40">−</button>
                 <span className="min-w-6 text-center font-bold tabular-nums" aria-live="polite">{quantity}</span>
                 <button type="button" onClick={() => setQuantity((value) => Math.min(maxQuantity, value + 1))} disabled={quantity >= maxQuantity}
-                  aria-label="Tăng số lượng" className="h-10 min-w-10 rounded-[12px] bg-white text-sm font-semibold disabled:opacity-40">+</button>
+                  aria-label="Tăng số lượng" className="h-10 min-w-10 rounded-lg bg-white text-sm font-semibold disabled:opacity-40">+</button>
               </div>
             </div>
           </div>

@@ -44,7 +44,7 @@ export const Select = forwardRef(({
           aria-invalid={Boolean(error)}
           aria-describedby={error ? errorId : helperText ? helperId : undefined}
           className={`
-            w-full appearance-none bg-white border rounded-[8px] transition-all duration-150 ease-out
+            w-full appearance-none bg-white border rounded-md transition-all duration-150 ease-out
             text-warm-900 outline-none cursor-pointer
             focus-visible:ring-2 focus-visible:ring-offset-0
             disabled:bg-warm-50 disabled:text-warm-400 disabled:cursor-not-allowed

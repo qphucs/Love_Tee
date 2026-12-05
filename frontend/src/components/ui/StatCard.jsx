@@ -24,7 +24,7 @@ export const StatCard = ({
         </div>
 
         {Icon && (
-          <div className={`w-11 h-11 rounded-[12px] flex items-center justify-center shrink-0 ${iconColor}`}>
+          <div className={`w-11 h-11 rounded-lg flex items-center justify-center shrink-0 ${iconColor}`}>
             <Icon className="w-5 h-5 stroke-[2]" aria-hidden="true" />
           </div>
         )}

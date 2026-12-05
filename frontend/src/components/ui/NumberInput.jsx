@@ -239,11 +239,11 @@ export const QuantityStepper = ({ value, onCommit, min = 1, max, disabled, size 
   const soft = variant === 'soft';
   const box = size === 'sm' ? 'h-8' : 'h-9';
   const button = soft
-    ? 'round-ui min-w-[30px] h-[30px] max-md:min-w-10 max-md:h-10 rounded-[9px] bg-white flex items-center justify-center text-ink font-bold disabled:opacity-40'
+    ? ' min-w-[30px] h-[30px] max-md:min-w-10 max-md:h-10 rounded-md bg-white flex items-center justify-center text-ink font-bold disabled:opacity-40'
     : `w-8 ${box} flex items-center justify-center text-gray-500 hover:text-primary-600 hover:bg-gray-50 disabled:opacity-40 disabled:hover:bg-transparent`;
   return (
     <div className="inline-flex flex-col">
-      <div className={soft ? 'round-ui inline-flex items-center gap-2 rounded-[12px] bg-fill p-[3px]' : 'inline-flex items-center border border-gray-200 rounded-lg bg-white overflow-hidden'}>
+      <div className={soft ? ' inline-flex items-center gap-2 rounded-lg bg-fill p-[3px]' : 'inline-flex items-center border border-gray-200 rounded-lg bg-white overflow-hidden'}>
         <button type="button" className={button} aria-label={`Giảm ${label.toLowerCase()}`}
           disabled={disabled || draft == null || draft <= min} onClick={() => schedule(Math.max(min, (draft ?? min) - 1))}>
           <Minus className="w-3.5 h-3.5" />

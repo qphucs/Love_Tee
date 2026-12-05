@@ -48,7 +48,7 @@ export const Textarea = forwardRef(({
         aria-invalid={Boolean(error)}
         aria-describedby={error ? errorId : helperText ? helperId : undefined}
         className={`
-          w-full bg-white border rounded-[8px] p-3 text-sm transition-all duration-150 ease-out
+          w-full bg-white border rounded-md p-3 text-sm transition-all duration-150 ease-out
           placeholder:text-warm-400 text-warm-900 outline-none
           focus-visible:ring-2 focus-visible:ring-offset-0
           disabled:bg-warm-50 disabled:text-warm-400 disabled:cursor-not-allowed

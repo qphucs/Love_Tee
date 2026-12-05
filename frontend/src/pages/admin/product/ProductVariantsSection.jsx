@@ -216,15 +216,15 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
                         <div className="flex flex-wrap gap-2">
                           <button type="button" disabled={!variant.isActive}
                             onClick={() => document.getElementById(priceInputId(variant))?.focus()}
-                            className="inline-flex items-center gap-1.5 rounded-[12px] bg-white px-3 py-2 text-xs font-semibold text-warm-800 shadow-xs hover:bg-warm-100 disabled:opacity-40">
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-warm-800 shadow-xs hover:bg-warm-100 disabled:opacity-40">
                             <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Sửa giá riêng
                           </button>
                           <button type="button" disabled={!canImport || !variant.isActive} onClick={() => setImporting(true)}
-                            className="inline-flex items-center gap-1.5 rounded-[12px] bg-white px-3 py-2 text-xs font-semibold text-warm-800 shadow-xs hover:bg-warm-100 disabled:opacity-40">
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-warm-800 shadow-xs hover:bg-warm-100 disabled:opacity-40">
                             <PackagePlus className="h-3.5 w-3.5" aria-hidden="true" /> Nhập thêm hàng
                           </button>
                           <button type="button" onClick={() => onShowHistory(variant.variantId)}
-                            className="inline-flex items-center gap-1.5 rounded-[12px] bg-white px-3 py-2 text-xs font-semibold text-warm-800 shadow-xs hover:bg-warm-100">
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-warm-800 shadow-xs hover:bg-warm-100">
                             <History className="h-3.5 w-3.5" aria-hidden="true" /> Xem lịch sử kho
                           </button>
                         </div>
@@ -232,7 +232,7 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
                     )}>
                     <td className="px-3 py-3">
                       <div className="flex min-w-0 items-center gap-2.5">
-                        <span className="h-4 w-4 shrink-0 rounded-full border border-gray-300 keep-round" style={{ backgroundColor: colorSwatch(variant.color) }} aria-hidden="true" />
+                        <span className="h-4 w-4 shrink-0 rounded-full border border-gray-300" style={{ backgroundColor: colorSwatch(variant.color) }} aria-hidden="true" />
                         <CellStack
                           primary={(
                             <span className="font-medium">
@@ -304,7 +304,7 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
                   <button key={color.colorId} type="button" aria-pressed={sameText(adding.form.color, color.name)}
                     onClick={() => updateForm({ color: color.name, sizes: [] })}
                     className={chipClass(sameText(adding.form.color, color.name))}>
-                    <span className="w-3.5 h-3.5 rounded-full border border-gray-300 keep-round" style={{ backgroundColor: color.hexCode }} aria-hidden="true" />
+                    <span className="w-3.5 h-3.5 rounded-full border border-gray-300" style={{ backgroundColor: color.hexCode }} aria-hidden="true" />
                     {color.name}
                   </button>
                 ))}

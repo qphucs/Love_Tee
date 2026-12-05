@@ -243,7 +243,7 @@ const CouplesTab = () => {
                       <td className="px-2 py-3 text-right">
                         <button type="button" aria-label={`Mở chi tiết cặp đôi ${couple.coupleName || couple.coupleId}`}
                           onClick={(event) => { event.stopPropagation(); setSelected(couple.coupleId); }}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] text-warm-400 hover:bg-warm-100 hover:text-warm-900">
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-warm-400 hover:bg-warm-100 hover:text-warm-900">
                           <ChevronRight className="h-4 w-4" aria-hidden="true" />
                         </button>
                       </td>

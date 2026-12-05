@@ -163,7 +163,7 @@ const ProductList = () => {
   };
 
   return (
-    <div className="round-ui grid w-full items-start gap-6 px-4 pb-10 pt-6 sm:px-6 lg:grid-cols-[260px_minmax(0,1fr)] lg:px-10">
+    <div className=" grid w-full items-start gap-6 px-4 pb-10 pt-6 sm:px-6 lg:grid-cols-[260px_minmax(0,1fr)] lg:px-10">
       <aside className="hidden lg:block sticky top-24">
         <ProductFilterSidebar {...sidebarProps} onApplyPrice={applyPrice} />
       </aside>

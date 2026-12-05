@@ -1,7 +1,7 @@
 import { forwardRef } from 'react';
 
 export const Table = forwardRef(({ children, className = '', containerClassName = '', ...props }, ref) => (
-  <div className={`w-full overflow-x-auto rounded-[12px] border border-warm-200/80 bg-white shadow-xs ${containerClassName}`}>
+  <div className={`w-full overflow-x-auto rounded-lg border border-warm-200/80 bg-white shadow-xs ${containerClassName}`}>
     <table ref={ref} className={`w-full text-left text-sm text-warm-800 border-collapse ${className}`} {...props}>
       {children}
     </table>

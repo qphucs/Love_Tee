@@ -32,7 +32,7 @@ export const Badge = forwardRef(({
   const roundedClasses = {
     full: 'rounded-full',
     sm: 'rounded-[6px]',
-    md: 'rounded-[8px]',
+    md: 'rounded-md',
   };
 
   const dotColors = {

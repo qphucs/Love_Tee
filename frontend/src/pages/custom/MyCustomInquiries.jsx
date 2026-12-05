@@ -35,7 +35,7 @@ const MyCustomInquiries = () => {
               <ul className="divide-y divide-warm-100">
                 {items.map((item) => (
                   <li key={item.inquiryId}>
-                    <Link to={`/me/custom/${item.inquiryId}`} className="flex items-center gap-3 py-3 px-1 hover:bg-warm-50 rounded-[12px]">
+                    <Link to={`/me/custom/${item.inquiryId}`} className="flex items-center gap-3 py-3 px-1 hover:bg-warm-50 rounded-lg">
                       <div className="flex-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono font-semibold text-ink">{item.inquiryCode}</span>

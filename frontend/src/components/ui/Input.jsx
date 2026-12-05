@@ -54,7 +54,7 @@ export const Input = forwardRef(({
           aria-invalid={Boolean(error)}
           aria-describedby={error ? errorId : helperText ? helperId : undefined}
           className={`
-            w-full bg-white border rounded-[8px] transition-all duration-150 ease-out
+            w-full bg-white border rounded-md transition-all duration-150 ease-out
             placeholder:text-warm-400 text-warm-900 outline-none
             focus-visible:ring-2 focus-visible:ring-offset-0
             disabled:bg-warm-50 disabled:text-warm-400 disabled:cursor-not-allowed

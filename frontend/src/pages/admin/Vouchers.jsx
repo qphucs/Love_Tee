@@ -164,11 +164,11 @@ const VoucherDrawer = ({ voucherId, onClose, onEdit, onToggle, inline = false })
       footer={voucher && (
         <>
           <button type="button" onClick={() => onEdit(voucher)}
-            className="inline-flex items-center gap-1.5 rounded-[14px] bg-warm-100 px-4 py-2 text-sm font-medium hover:bg-warm-200">
+            className="inline-flex items-center gap-1.5 rounded-xl bg-warm-100 px-4 py-2 text-sm font-medium hover:bg-warm-200">
             <Pencil className="w-4 h-4" /> Sửa voucher
           </button>
           <button type="button" onClick={async () => { if (await onToggle(voucher)) setReloadKey((key) => key + 1); }}
-            className={`inline-flex items-center gap-1.5 rounded-[14px] px-4 py-2 text-sm font-medium ${voucher.isActive ? 'bg-red-50 text-red-600 hover:bg-red-100' : 'bg-warm-900 text-white hover:bg-black'}`}>
+            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-medium ${voucher.isActive ? 'bg-red-50 text-red-600 hover:bg-red-100' : 'bg-warm-900 text-white hover:bg-black'}`}>
             <Power className="w-4 h-4" /> {voucher.isActive ? 'Tắt voucher' : 'Bật voucher'}
           </button>
         </>
@@ -391,7 +391,7 @@ const Vouchers = () => {
                       <td className="px-2 py-3 text-right">
                         <button type="button" aria-label={`Mở chi tiết ${voucher.code}`}
                           onClick={(event) => { event.stopPropagation(); setViewing(voucher.voucherId); }}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] text-warm-400 hover:bg-warm-100 hover:text-warm-900">
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-warm-400 hover:bg-warm-100 hover:text-warm-900">
                           <ChevronRight className="h-4 w-4" aria-hidden="true" />
                         </button>
                       </td>

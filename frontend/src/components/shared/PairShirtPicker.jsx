@@ -1,6 +1,6 @@
 import colorSwatch from '../../utils/colorSwatch';
 
-const sizeChip = (on) => `h-11 min-w-14 rounded-[12px] px-3 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 disabled:line-through ${on
+const sizeChip = (on) => `h-11 min-w-14 rounded-lg px-3 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 disabled:line-through ${on
   ? 'bg-ink text-white' : 'bg-fill text-warm-700 hover:bg-warm-100'}`;
 
 /**
@@ -20,7 +20,7 @@ const PairShirtPicker = ({ title, variants, color, variantId, onChange }) => {
   };
 
   return (
-    <div className="flex flex-col gap-3 rounded-[14px] border border-warm-200 p-4">
+    <div className="flex flex-col gap-3 rounded-xl border border-warm-200 p-4">
       <p className="font-bold text-ink">{title}</p>
       <div>
         <p className="ds-label mb-2">Màu sắc · {color || 'chưa chọn'}</p>
@@ -28,7 +28,7 @@ const PairShirtPicker = ({ title, variants, color, variantId, onChange }) => {
           {colors.map((name) => (
             <button key={name} type="button" title={name} aria-label={`${title} màu ${name}`} aria-pressed={name === color}
               disabled={!inStock(name)} onClick={() => pickColor(name)}
-              className={`h-[30px] w-[30px] rounded-[10px] shadow-[inset_0_0_0_1px_rgba(17,17,17,.18)] disabled:cursor-not-allowed disabled:opacity-30 ${name === color ? 'ring-2 ring-btn ring-offset-2' : ''}`}
+              className={`h-[30px] w-[30px] rounded-lg shadow-[inset_0_0_0_1px_rgba(17,17,17,.18)] disabled:cursor-not-allowed disabled:opacity-30 ${name === color ? 'ring-2 ring-btn ring-offset-2' : ''}`}
               style={{ backgroundColor: colorSwatch(name) }} />
           ))}
         </div>

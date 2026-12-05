@@ -79,7 +79,7 @@ export const Pagination = ({
           type="button"
           disabled={page === 0}
           onClick={() => onPageChange(page - 1)}
-          className="h-8 px-2.5 rounded-[8px] border border-warm-200 bg-white text-warm-700 hover:bg-warm-50 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center transition-colors shadow-xs"
+          className="h-8 px-2.5 rounded-md border border-warm-200 bg-white text-warm-700 hover:bg-warm-50 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center transition-colors shadow-xs"
           aria-label="Trang trước"
         >
           <ChevronLeft className="w-4 h-4" />
@@ -100,7 +100,7 @@ export const Pagination = ({
               key={item}
               type="button"
               onClick={() => onPageChange(item)}
-              className={`min-w-8 h-8 px-2 rounded-[8px] text-xs font-medium tabular-nums transition-all ${
+              className={`min-w-8 h-8 px-2 rounded-md text-xs font-medium tabular-nums transition-all ${
                 active
                   ? 'bg-primary-600 text-white shadow-xs font-semibold'
                   : 'text-warm-700 hover:bg-warm-100/70 border border-transparent'
@@ -117,7 +117,7 @@ export const Pagination = ({
           type="button"
           disabled={page >= pageCount - 1}
           onClick={() => onPageChange(page + 1)}
-          className="h-8 px-2.5 rounded-[8px] border border-warm-200 bg-white text-warm-700 hover:bg-warm-50 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center transition-colors shadow-xs"
+          className="h-8 px-2.5 rounded-md border border-warm-200 bg-white text-warm-700 hover:bg-warm-50 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center transition-colors shadow-xs"
           aria-label="Trang sau"
         >
           <span className="hidden sm:inline mr-0.5 text-xs font-medium">Sau</span>

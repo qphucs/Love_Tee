@@ -513,7 +513,7 @@ const ProductFormContent = () => {
                       <button key={color} type="button" onClick={() => toggleColor(color)}
                         aria-pressed={selectedColors.includes(color)}
                         className={`h-10 px-3 rounded-xl border text-sm inline-flex items-center gap-2 ${selectedColors.includes(color) ? 'border-primary-500 bg-primary-50 text-primary-600' : 'border-gray-200 text-gray-600'}`}>
-                        <span className="w-4 h-4 rounded-full border border-gray-300 keep-round" style={{ backgroundColor: hexCode }} aria-hidden="true" />
+                        <span className="w-4 h-4 rounded-full border border-gray-300" style={{ backgroundColor: hexCode }} aria-hidden="true" />
                         {color}
                       </button>
                     ))}

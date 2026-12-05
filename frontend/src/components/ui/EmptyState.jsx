@@ -11,7 +11,7 @@ export const EmptyState = ({
     <div
       className={`
         flex flex-col items-center justify-center text-center p-8 sm:p-12
-        rounded-[20px] border border-dashed border-warm-200 bg-warm-50/50
+        rounded-xl border border-dashed border-warm-200 bg-warm-50/50
         ${className}
       `}
     >

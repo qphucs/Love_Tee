@@ -148,7 +148,7 @@ const ProductImagesSection = ({ product, onChanged, onNotice }) => {
           {colorRows.map((row) => (
             <div key={row.name} className="flex flex-wrap items-center gap-3 border border-gray-100 rounded-xl p-3">
               <p className="w-28 flex items-center gap-2 font-semibold text-sm text-gray-900">
-                <span className="w-4 h-4 rounded-full border border-gray-300 keep-round shrink-0" style={{ backgroundColor: row.hexCode }} aria-hidden="true" />
+                <span className="w-4 h-4 rounded-full border border-gray-300 shrink-0" style={{ backgroundColor: row.hexCode }} aria-hidden="true" />
                 {row.name}
               </p>
               {row.images.map((image) => (

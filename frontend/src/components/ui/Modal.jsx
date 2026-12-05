@@ -106,7 +106,7 @@ export const Modal = ({
             animate="animate"
             exit="exit"
             className={`
-              relative bg-white rounded-[20px] shadow-lg border border-warm-200/80
+              relative bg-white rounded-xl shadow-lg border border-warm-200/80
               w-full ${widths[size] || widths.md} max-h-[92vh] flex flex-col outline-none z-10 my-auto
             `}
           >
@@ -126,7 +126,7 @@ export const Modal = ({
                 type="button"
                 onClick={onClose}
                 disabled={closeDisabled}
-                className="p-1 rounded-[8px] text-warm-400 hover:text-warm-700 hover:bg-warm-100 transition-colors disabled:opacity-40 cursor-pointer shrink-0 -mr-1"
+                className="p-1 rounded-md text-warm-400 hover:text-warm-700 hover:bg-warm-100 transition-colors disabled:opacity-40 cursor-pointer shrink-0 -mr-1"
                 aria-label="Đóng"
               >
                 <X className="w-5 h-5" />

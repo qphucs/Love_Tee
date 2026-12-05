@@ -21,7 +21,7 @@ export const Tabs = ({
       role="tablist"
       className={`
         flex items-center gap-1 overflow-x-auto no-scrollbar select-none
-        ${variant === 'underline' ? 'border-b border-warm-200' : 'bg-warm-100/70 p-1 rounded-[12px]'}
+        ${variant === 'underline' ? 'border-b border-warm-200' : 'bg-warm-100/70 p-1 rounded-lg'}
         ${className}
       `}
     >
@@ -79,7 +79,7 @@ export const Tabs = ({
             disabled={tab.disabled}
             onClick={() => !tab.disabled && onChange?.(tab.id)}
             className={`
-              relative z-10 inline-flex items-center gap-2 font-medium rounded-[8px] transition-colors duration-150 ease-out
+              relative z-10 inline-flex items-center gap-2 font-medium rounded-md transition-colors duration-150 ease-out
               ${sizes[size] || sizes.md}
               ${isActive ? 'text-warm-900 font-semibold' : 'text-warm-600 hover:text-warm-900'}
               ${tab.disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}
@@ -88,7 +88,7 @@ export const Tabs = ({
             {isActive && (
               <motion.div
                 layoutId={`tab-pill-${layoutId}`}
-                className="absolute inset-0 bg-white rounded-[8px] shadow-xs -z-10"
+                className="absolute inset-0 bg-white rounded-md shadow-xs -z-10"
                 transition={{ type: 'spring', stiffness: 450, damping: 35 }}
               />
             )}

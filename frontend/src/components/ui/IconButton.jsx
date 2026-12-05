@@ -11,9 +11,9 @@ const VARIANTS = {
 
 const SIZES = {
   xs: 'w-7 h-7 rounded-[6px]',
-  sm: 'w-8 h-8 rounded-[8px]',
-  md: 'w-10 h-10 rounded-[10px]',
-  lg: 'w-12 h-12 rounded-[12px]',
+  sm: 'w-8 h-8 rounded-md',
+  md: 'w-10 h-10 rounded-lg',
+  lg: 'w-12 h-12 rounded-lg',
 };
 
 const ICON_SIZES = {
@@ -48,8 +48,7 @@ export const IconButton = forwardRef(({
       title={title || ariaLabel}
       className={`
         relative inline-flex items-center justify-center shrink-0 select-none
-        transition-all duration-150 ease-out focus-visible:outline-none focus-visible:ring-2
-        active:scale-95 disabled:opacity-50 disabled:pointer-events-none disabled:active:scale-100
+        transition-all duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50 disabled:pointer-events-none disabled:
         ${VARIANTS[variant] || VARIANTS.ghost}
         ${SIZES[size] || SIZES.md}
         ${className}

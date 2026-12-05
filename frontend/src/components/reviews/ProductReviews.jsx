@@ -37,7 +37,7 @@ const ProductReviews = ({ productId }) => {
   const chooseStar = (star) => { setRating((current) => (current === star ? null : star)); setPage(0); };
 
   return (
-    <section className="mt-10 rounded-[16px] bg-white border border-warm-100 p-5 sm:p-6" aria-labelledby="product-reviews">
+    <section className="mt-10 rounded-xl bg-white border border-warm-100 p-5 sm:p-6" aria-labelledby="product-reviews">
       <h2 id="product-reviews" className="text-lg font-bold text-warm-900 inline-flex items-center gap-2">
         <MessageSquareText className="w-5 h-5 text-primary-500" /> Đánh giá sản phẩm
       </h2>

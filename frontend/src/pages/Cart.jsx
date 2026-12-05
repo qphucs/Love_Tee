@@ -36,7 +36,7 @@ const PairCartRow = ({ lines, selected, selectable, updating, quantitySync, onTo
         aria-label={`Chọn cặp ${first.productName} để thanh toán`} />
       <div className="flex shrink-0 -space-x-4">
         {lines.map((line) => (
-          <span key={line.cartItemId} className="h-16 w-16 overflow-hidden rounded-[14px] bg-warm-100 ring-2 ring-white sm:h-[70px] sm:w-[70px]">
+          <span key={line.cartItemId} className="h-16 w-16 overflow-hidden rounded-xl bg-warm-100 ring-2 ring-white sm:h-[70px] sm:w-[70px]">
             <ProductThumb url={line.imageUrl} name={line.productName} className="h-full w-full" />
           </span>
         ))}
@@ -343,7 +343,7 @@ const Cart = () => {
 
   if (loading) {
     return (
-      <div className="round-ui w-full px-4 sm:px-6 lg:px-10 py-16">
+      <div className=" w-full px-4 sm:px-6 lg:px-10 py-16">
         <Loading text="Đang tải giỏ hàng của bạn..." />
       </div>
     );
@@ -351,7 +351,7 @@ const Cart = () => {
 
   if (error) {
     return (
-      <div className="round-ui w-full px-4 sm:px-6 lg:px-10 py-16 text-center">
+      <div className=" w-full px-4 sm:px-6 lg:px-10 py-16 text-center">
         <div className="bg-red-50 text-red-600 p-6 rounded-2xl max-w-md mx-auto flex flex-col items-center gap-3">
           <AlertCircle className="w-10 h-10" />
           <p className="font-medium">{error}</p>
@@ -368,7 +368,7 @@ const Cart = () => {
 
   if (!items || items.length === 0) {
     return (
-      <div className="round-ui w-full px-4 sm:px-6 lg:px-10 py-16">
+      <div className=" w-full px-4 sm:px-6 lg:px-10 py-16">
         <EmptyState
           icon={ShoppingBag}
           title="Giỏ hàng của bạn đang trống"
@@ -384,14 +384,14 @@ const Cart = () => {
   const steps = [['1', 'Giỏ hàng'], ['2', 'Giao hàng'], ['3', 'Hoàn tất']];
 
   return (
-    <div className="round-ui w-full text-ink">
+    <div className=" w-full text-ink">
       <div className="flex flex-col items-center gap-[18px] px-4 pt-8 sm:px-6 lg:px-10">
         <h1 className="text-[26px] sm:text-[30px] font-extrabold tracking-[-0.02em]">Giỏ hàng của bạn</h1>
         <ol className="flex items-center gap-2 sm:gap-3" aria-label="Các bước đặt hàng">
           {steps.map(([number, label], index) => (
             <li key={number} className="flex items-center gap-2 sm:gap-3" aria-current={index === 0 ? 'step' : undefined}>
               {index > 0 && <span className="h-0.5 w-4 bg-warm-200 sm:w-20" aria-hidden="true" />}
-              <span className={`inline-flex h-[30px] w-[30px] items-center justify-center rounded-[10px] text-[13px] font-bold ${index === 0 ? 'bg-btn text-white' : 'bg-warm-100 text-warm-600'}`}>{number}</span>
+              <span className={`inline-flex h-[30px] w-[30px] items-center justify-center rounded-lg text-[13px] font-bold ${index === 0 ? 'bg-btn text-white' : 'bg-warm-100 text-warm-600'}`}>{number}</span>
               <span className={`whitespace-nowrap ${index === 0 ? 'text-[13px] font-bold text-btn' : 'ds-sub'}`}>{label}</span>
             </li>
           ))}
@@ -435,7 +435,7 @@ const Cart = () => {
                 <button type="button" onClick={() => setEditing(item)} disabled={!item.productId}
                   title={item.productId ? 'Xem chi tiết, đổi màu / size / số lượng' : undefined}
                   aria-label={`Xem chi tiết ${item.productName || 'sản phẩm'}`}
-                  className="h-16 w-16 shrink-0 overflow-hidden rounded-[14px] bg-warm-100 sm:h-[76px] sm:w-[76px] enabled:cursor-pointer">
+                  className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-warm-100 sm:h-[76px] sm:w-[76px] enabled:cursor-pointer">
                   <ProductThumb url={item.imageUrl} name={item.productName} className="h-full w-full" />
                 </button>
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -498,7 +498,7 @@ const Cart = () => {
           <p className="ds-sub -mt-2 text-right">Đã bao gồm VAT</p>
 
           {unavailableCount > 0 && (
-            <p className="flex gap-2 rounded-[14px] bg-primary-50 p-3 text-[13px] text-primary-700">
+            <p className="flex gap-2 rounded-xl bg-primary-50 p-3 text-[13px] text-primary-700">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               {unavailableCount} sản phẩm không đặt được (ngừng bán, hết hàng hoặc vượt số lượng còn lại) nên không chọn được. Hãy xoá hoặc giảm số lượng nếu muốn mua.
             </p>

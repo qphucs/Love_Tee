@@ -250,7 +250,7 @@ const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged, onOpenCu
       badge={customer && <CustomerStatus status={customer.status} />}
       footer={customer && (
         <>
-          <button type="button" onClick={() => setEditing(true)} className="px-4 py-2 rounded-[14px] bg-warm-100 text-sm font-medium inline-flex items-center gap-1.5 hover:bg-warm-200">
+          <button type="button" onClick={() => setEditing(true)} className="px-4 py-2 rounded-xl bg-warm-100 text-sm font-medium inline-flex items-center gap-1.5 hover:bg-warm-200">
             <Pencil className="w-4 h-4" /> {isAdmin ? 'Sửa thông tin' : 'Sửa tên / SĐT'}
           </button>
           {isAdmin && customer.adminAccount && (
@@ -260,7 +260,7 @@ const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged, onOpenCu
           )}
           {isAdmin && !customer.adminAccount && (
             <button type="button" onClick={toggleLock}
-              className={`px-4 py-2 rounded-[14px] text-sm font-medium inline-flex items-center gap-1.5 ${blocked ? 'bg-warm-900 text-white hover:bg-black' : 'bg-red-50 text-red-600 hover:bg-red-100'}`}>
+              className={`px-4 py-2 rounded-xl text-sm font-medium inline-flex items-center gap-1.5 ${blocked ? 'bg-warm-900 text-white hover:bg-black' : 'bg-red-50 text-red-600 hover:bg-red-100'}`}>
               {blocked ? <Unlock className="w-4 h-4" /> : <Lock className="w-4 h-4" />} {blocked ? 'Mở khóa' : 'Khóa'}
             </button>
           )}
@@ -484,7 +484,7 @@ const CustomerBoard = ({ api, isAdmin = false }) => {
                       <td className="px-2 py-3 text-right">
                         <button type="button" aria-label={`Mở chi tiết ${customer.customerCode}`}
                           onClick={(event) => { event.stopPropagation(); setSelected(customer.customerId); }}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] text-warm-400 hover:bg-warm-100 hover:text-warm-900">
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-warm-400 hover:bg-warm-100 hover:text-warm-900">
                           <ChevronRight className="h-4 w-4" aria-hidden="true" />
                         </button>
                       </td>

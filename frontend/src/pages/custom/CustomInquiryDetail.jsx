@@ -12,10 +12,10 @@ import { formatDateTime } from '../../utils/formatDate';
 
 const HotlineLinks = ({ hotline }) => (
   <span className="inline-flex flex-wrap gap-2 mt-3">
-    <a href={telLink(hotline)} className="inline-flex items-center gap-1.5 h-10 px-3 rounded-[12px] bg-white text-sm font-bold text-ink">
+    <a href={telLink(hotline)} className="inline-flex items-center gap-1.5 h-10 px-3 rounded-lg bg-white text-sm font-bold text-ink">
       <Phone className="w-4 h-4" /> {formatPhone(hotline)}
     </a>
-    <a href={zaloLink(hotline)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 h-10 px-3 rounded-[12px] bg-white text-sm font-bold text-ink">
+    <a href={zaloLink(hotline)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 h-10 px-3 rounded-lg bg-white text-sm font-bold text-ink">
       <MessageCircle className="w-4 h-4" /> Zalo
     </a>
   </span>
@@ -25,7 +25,7 @@ const HotlineLinks = ({ hotline }) => (
 const StatusPanel = ({ inquiry, hotline }) => {
   if (inquiry.status === 'accepted') {
     return (
-      <div className="rounded-[18px] bg-success-50 p-5 text-success-800">
+      <div className="rounded-xl bg-success-50 p-5 text-success-800">
         <p className="font-bold flex items-center gap-2"><CheckCircle2 className="w-5 h-5" /> Yêu cầu đã được tiếp nhận</p>
         <p className="text-sm mt-2">
           Cảm ơn bạn đã tin chọn LoveTee! Chúng tôi sẽ liên hệ với bạn qua số {formatPhone(inquiry.contactPhone)} (gọi điện hoặc Zalo)
@@ -38,7 +38,7 @@ const StatusPanel = ({ inquiry, hotline }) => {
   }
   if (inquiry.status === 'cancelled') {
     return (
-      <div className="rounded-[18px] bg-danger-50 p-5 text-danger-800">
+      <div className="rounded-xl bg-danger-50 p-5 text-danger-800">
         <p className="font-bold flex items-center gap-2"><XCircle className="w-5 h-5" /> Yêu cầu chưa thể thực hiện</p>
         <p className="text-sm mt-2"><span className="font-semibold">Lý do:</span> {inquiry.cancelReason}</p>
         <p className="text-sm mt-1">Nếu cần trao đổi thêm, bạn vui lòng liên hệ hotline/Zalo {formatPhone(hotline)}.</p>
@@ -47,7 +47,7 @@ const StatusPanel = ({ inquiry, hotline }) => {
     );
   }
   return (
-    <div className="rounded-[18px] bg-warning-50 p-5 text-warning-800">
+    <div className="rounded-xl bg-warning-50 p-5 text-warning-800">
       <p className="font-bold flex items-center gap-2"><Clock className="w-5 h-5" /> Đang chờ shop xác nhận</p>
       <p className="text-sm mt-2">
         {inquiry.overdue

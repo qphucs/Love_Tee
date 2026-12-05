@@ -532,7 +532,7 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
               onChange={(event) => { setForm((current) => ({ ...current, carrierName: event.target.value })); setFormError(''); }} />
             <div>
               <span className="block text-xs font-semibold text-warm-700 mb-1.5">Mã vận đơn</span>
-              <p className="h-10 flex items-center px-3.5 text-sm bg-gray-50 border border-gray-200 text-gray-500 rounded-[8px]">
+              <p className="h-10 flex items-center px-3.5 text-sm bg-gray-50 border border-gray-200 text-gray-500 rounded-md">
                 Tự động tạo khi xác nhận
               </p>
             </div>
