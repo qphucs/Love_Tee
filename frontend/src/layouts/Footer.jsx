@@ -1,72 +1,79 @@
 import { Link } from 'react-router-dom';
-import { Heart, Globe, Camera, MessageCircle, MapPin, Phone, Mail } from 'lucide-react';
+import { Globe, Camera, MessageCircle, MapPin, Phone, Mail, ArrowRight } from 'lucide-react';
 import useStoreInfo from '../hooks/useStoreInfo';
+import LogoMark from '../components/ui/LogoMark';
 
 const SUPPORT_LINKS = ['Hướng dẫn mua hàng', 'Chính sách đổi trả', 'Chính sách vận chuyển', 'Câu hỏi thường gặp'];
 const ABOUT_LINKS = ['Giới thiệu thương hiệu', 'Liên hệ', 'Điều khoản sử dụng', 'Chính sách bảo mật'];
 
-const SocialLinks = () => (
-  <div className="flex gap-3">
-    {[Globe, Camera, MessageCircle].map((Icon, index) => (
-      <a key={index} href="#" aria-label="Mạng xã hội" className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-white hover:bg-primary-600 transition-colors">
-        <Icon className="w-4 h-4" />
-      </a>
-    ))}
-  </div>
+const ColumnTitle = ({ children }) => (
+  <h4 className="mb-5 text-[11px] font-semibold uppercase tracking-[0.18em] text-cream">{children}</h4>
 );
 
-/** Footer of the shop: dark, 4 columns; the contact block is the shop information (/store-info, edited in the admin settings). */
+const LinkList = ({ items }) => (
+  <ul className="space-y-3 text-sm">
+    {items.map((label) => (
+      <li key={label}><a href="#" className="text-cream/65 transition-colors hover:text-cream">{label}</a></li>
+    ))}
+  </ul>
+);
+
+/** Footer of the shop: deep wine, 4 columns, thin cream lines; the contact block is the shop information (/store-info). */
 const Footer = () => {
   const shop = useStoreInfo();
   return (
-    <footer id="footer" className="bg-warm-900 text-warm-300 pt-12 pb-6">
-      <div className="w-full px-4 sm:px-6 lg:px-10">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 mb-10">
-          <div className="space-y-4">
-            <Link to="/" className="flex items-center gap-2">
-              <Heart className="w-9 h-9 text-primary-500" strokeWidth={1.75} />
-              <span>
-                <span className="text-2xl font-black text-white block leading-none">LoveTee</span>
-                <span className="text-[9px] uppercase font-semibold tracking-[0.18em] text-warm-400 block mt-1">Wear love. Share love.</span>
-              </span>
+    <footer id="footer" className="bg-primary-800 text-cream/70">
+      <div className="mx-auto w-full max-w-[1280px] px-4 pt-14 pb-8 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 gap-10 border-b border-cream/15 pb-12 md:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr_1.3fr]">
+          <div className="space-y-5">
+            <Link to="/" className="flex items-center gap-2.5 text-cream">
+              <LogoMark className="h-7 w-9" />
+              <span className="font-display text-xl uppercase tracking-[0.08em]">Love Tee</span>
             </Link>
-            <address className="not-italic text-sm space-y-1.5">
-              <p className="font-semibold text-white">{shop.storeName}</p>
-              {shop.address && <p className="flex gap-2"><MapPin className="w-4 h-4 mt-0.5 shrink-0 text-primary-500" />{shop.address}</p>}
-              {shop.phone && <p className="flex gap-2"><Phone className="w-4 h-4 mt-0.5 shrink-0 text-primary-500" /><a href={`tel:${shop.phone}`} className="hover:text-white">{shop.phone}</a></p>}
-              {shop.email && <p className="flex gap-2"><Mail className="w-4 h-4 mt-0.5 shrink-0 text-primary-500" /><a href={`mailto:${shop.email}`} className="hover:text-white break-all">{shop.email}</a></p>}
+            <address className="space-y-2 text-sm not-italic">
+              <p className="font-medium text-cream">{shop.storeName}</p>
+              {shop.address && <p className="flex gap-2.5"><MapPin className="mt-0.5 h-4 w-4 shrink-0" />{shop.address}</p>}
+              {shop.phone && <p className="flex gap-2.5"><Phone className="mt-0.5 h-4 w-4 shrink-0" /><a href={`tel:${shop.phone}`} className="hover:text-cream">{shop.phone}</a></p>}
+              {shop.email && <p className="flex gap-2.5"><Mail className="mt-0.5 h-4 w-4 shrink-0" /><a href={`mailto:${shop.email}`} className="break-all hover:text-cream">{shop.email}</a></p>}
             </address>
-            <SocialLinks />
+            <div className="flex gap-2">
+              {[Globe, Camera, MessageCircle].map((Icon, index) => (
+                <a key={index} href="#" aria-label="Mạng xã hội"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-cream/25 text-cream/80 transition-colors hover:border-cream hover:text-cream">
+                  <Icon className="h-4 w-4" />
+                </a>
+              ))}
+            </div>
           </div>
 
           <div>
-            <h4 className="font-bold text-white mb-4 text-sm">Hỗ trợ khách hàng</h4>
-            <ul className="space-y-2.5 text-sm">
-              {SUPPORT_LINKS.map((label) => <li key={label}><a href="#" className="hover:text-white transition-colors">{label}</a></li>)}
-            </ul>
+            <ColumnTitle>Hỗ trợ khách hàng</ColumnTitle>
+            <LinkList items={SUPPORT_LINKS} />
           </div>
 
           <div>
-            <h4 className="font-bold text-white mb-4 text-sm">Về LoveTee</h4>
-            <ul className="space-y-2.5 text-sm">
-              {ABOUT_LINKS.map((label) => <li key={label}><a href="#" className="hover:text-white transition-colors">{label}</a></li>)}
-            </ul>
+            <ColumnTitle>Về LoveTee</ColumnTitle>
+            <LinkList items={ABOUT_LINKS} />
           </div>
 
           <div>
-            <h4 className="font-bold text-white mb-4 text-sm">Đăng ký nhận ưu đãi</h4>
-            <form className="flex gap-2" onSubmit={(event) => event.preventDefault()}>
-              <input type="email" placeholder="Nhập email của bạn..." aria-label="Email nhận ưu đãi"
-                className="flex-1 min-w-0 rounded-full bg-white/10 border border-white/10 px-4 py-2 text-sm text-white placeholder:text-warm-400 focus:outline-none focus:border-primary-500" />
-              <button type="submit" className="rounded-full bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold px-5 transition-colors">Đăng ký</button>
+            <ColumnTitle>Nhận ưu đãi</ColumnTitle>
+            <p className="mb-4 text-sm">Nhận voucher 10% cho đơn hàng đầu tiên của bạn.</p>
+            <form className="flex h-11 items-center rounded-full border border-cream/30 pl-4 pr-1 transition-colors focus-within:border-cream"
+              onSubmit={(event) => event.preventDefault()}>
+              <input type="email" placeholder="Email của bạn" aria-label="Email nhận ưu đãi"
+                className="min-w-0 flex-1 bg-transparent text-sm text-cream placeholder:text-cream/45 focus:outline-none" />
+              <button type="submit" aria-label="Đăng ký"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-cream text-primary-700 transition-colors hover:bg-white">
+                <ArrowRight className="h-4 w-4" />
+              </button>
             </form>
-            <p className="text-xs text-warm-400 mt-3">Nhận ngay voucher 10% cho đơn hàng đầu tiên của bạn.</p>
           </div>
         </div>
 
-        <div className="border-t border-white/10 pt-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-warm-400">
-          <p>© {new Date().getFullYear()} {shop.storeName}. All rights reserved.</p>
-          <p className="flex items-center gap-1.5">Thời trang cặp đôi • Lan tỏa yêu thương <Heart className="w-3.5 h-3.5 text-primary-500 fill-primary-500" /></p>
+        <div className="flex flex-col items-center justify-between gap-2 pt-6 text-[11px] uppercase tracking-[0.14em] text-cream/50 sm:flex-row">
+          <p>© {new Date().getFullYear()} {shop.storeName}</p>
+          <p>Wear together · Feel closer</p>
         </div>
       </div>
     </footer>

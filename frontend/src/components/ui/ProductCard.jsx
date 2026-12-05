@@ -30,8 +30,8 @@ const useWished = (productId) => {
 const badgeOf = (product, outOfStock) => {
   if (outOfStock) return { text: 'Hết hàng', className: 'bg-ink' };
   const created = product.createdAt ? new Date(product.createdAt).getTime() : NaN;
-  if (Number.isFinite(created) && Date.now() - created < NEW_DAYS * 86400000) return { text: 'Mới', className: 'bg-btn' };
-  if (product.allowCustomization) return { text: 'Custom được', className: 'bg-warm-500' };
+  if (Number.isFinite(created) && Date.now() - created < NEW_DAYS * 86400000) return { text: 'Mới', className: 'bg-primary-600' };
+  if (product.allowCustomization) return { text: 'Custom được', className: 'bg-ink' };
   return null;
 };
 
@@ -66,11 +66,11 @@ const ProductCard = ({ product, collection }) => {
   const badge = badgeOf(product, outOfStock);
 
   return (
-    <article className=" group relative flex h-full flex-col overflow-hidden rounded-xl bg-white shadow-card">
+    <article className="group relative flex h-full flex-col">
       <div className="relative">
-        <Link to={detailPath} className="block aspect-[4/3.7] bg-warm-100" tabIndex={-1} aria-hidden="true">
+        <Link to={detailPath} className="block aspect-[4/5] overflow-hidden rounded-lg bg-warm-100" tabIndex={-1} aria-hidden="true">
           {product.thumbnailUrl ? (
-            <img src={assetUrl(product.thumbnailUrl)} alt="" loading="lazy" className="h-full w-full object-cover" />
+            <img src={assetUrl(product.thumbnailUrl)} alt="" loading="lazy" className="h-full w-full object-cover transition-opacity duration-200 group-hover:opacity-90" />
           ) : (
             <span className="flex h-full w-full items-center justify-center text-warm-300">
               <ImageOff className="h-10 w-10" />
@@ -78,26 +78,26 @@ const ProductCard = ({ product, collection }) => {
           )}
         </Link>
         <span className="absolute left-3 top-3 flex flex-col items-start gap-1">
-          {badge && <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold text-white ${badge.className}`}>{badge.text}</span>}
-          {discount && !outOfStock && <span className="rounded-full bg-price px-2.5 py-0.5 text-xs font-semibold text-white">{discount}</span>}
-          {collection === 'pair' && <span className="rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-semibold text-ink">Áo cặp</span>}
+          {badge && <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-white ${badge.className}`}>{badge.text}</span>}
+          {discount && !outOfStock && <span className="rounded-full bg-price px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-white">{discount}</span>}
+          {collection === 'pair' && <span className="rounded-full bg-white px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-ink">Áo cặp</span>}
         </span>
         <button type="button" onClick={toggleWished} aria-pressed={wished} aria-label={wished ? 'Bỏ yêu thích' : 'Yêu thích'}
-          className="absolute right-3 top-3 inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-ink transition-colors hover:text-btn">
+          className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-full bg-white text-ink transition-colors hover:text-primary-600">
           <Heart className={`h-4 w-4 ${wished ? 'fill-btn text-btn' : ''}`} aria-hidden="true" />
         </button>
       </div>
 
-      <div className="flex flex-1 flex-col gap-1 px-3.5 pb-3.5 pt-3">
-        <h3 className="text-sm font-semibold leading-snug text-ink line-clamp-1">
-          <Link to={detailPath} className="hover:text-btn transition-colors">{product.productName}</Link>
+      <div className="flex flex-1 flex-col gap-1.5 pt-3">
+        <h3 className="text-sm font-medium leading-snug text-ink line-clamp-2">
+          <Link to={detailPath} className="transition-colors hover:text-primary-600">{product.productName}</Link>
         </h3>
         <div className="mt-auto flex items-center justify-between gap-2">
           <span className="flex flex-col">
             {discount && (
               <span className="text-xs text-warm-400 line-through tabular-nums">{formatCurrency(prices.original)}</span>
             )}
-            <span className="text-[15px] font-bold text-price tabular-nums">
+            <span className="text-[15px] font-semibold text-price tabular-nums">
               {formatCurrency(prices.min)}
               {prices.max != null && ` – ${formatCurrency(prices.max)}`}
               {prices.suffix && <span className="text-xs font-semibold">{prices.suffix}</span>}

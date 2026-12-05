@@ -46,7 +46,7 @@ const MainLayout = () => {
   }
 
   return (
-    <div className="min-h-screen flex flex-col font-sans bg-warm-50/40 w-full overflow-x-clip">
+    <div className="min-h-screen flex flex-col font-sans bg-page w-full overflow-x-clip">
       <UnsavedChangesGuard />
       <Header />
       <main className="flex-grow w-full">

@@ -309,6 +309,20 @@
   .ds-tag-dark { @apply inline-block px-2 py-0.5 rounded-md bg-primary-600 text-white text-[11px] font-bold; }
   .ds-tag-soft { @apply inline-block px-2 py-0.5 rounded-full bg-cream text-warm-700 text-xs font-semibold; }
   .ds-input { @apply h-10 w-full rounded-lg border border-warm-300 bg-white px-3.5 text-sm text-ink placeholder:text-warm-400 transition-colors focus:outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-100; }
+  /* Kiểu "editorial" theo ảnh mẫu: nhãn nhỏ in hoa có gạch, nút viên thuốc kèm mũi tên tròn */
+  .container-page { @apply mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-8; }
+  .eyebrow { @apply inline-flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.2em] before:h-px before:w-8 before:bg-current; }
+  .heading-xl { @apply font-display text-[32px] font-semibold uppercase leading-[1.05] tracking-[0.01em] sm:text-[40px]; }
+  .pill { @apply inline-flex h-11 items-center gap-3 whitespace-nowrap rounded-full text-[12px] font-semibold uppercase tracking-[0.12em] transition-colors disabled:opacity-50 disabled:pointer-events-none; }
+  .pill-arrow { @apply inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full; }
+  .pill-red { @apply inline-flex h-11 items-center gap-3 whitespace-nowrap rounded-full text-[12px] font-semibold uppercase tracking-[0.12em] transition-colors disabled:opacity-50 disabled:pointer-events-none bg-primary-600 pl-6 pr-1.5 text-cream hover:bg-primary-700; }
+  .pill-red .pill-arrow { @apply bg-cream text-primary-700; }
+  .pill-cream { @apply inline-flex h-11 items-center gap-3 whitespace-nowrap rounded-full text-[12px] font-semibold uppercase tracking-[0.12em] transition-colors disabled:opacity-50 disabled:pointer-events-none bg-cream pl-6 pr-1.5 text-primary-700 hover:bg-white; }
+  .pill-cream .pill-arrow { @apply bg-primary-600 text-cream; }
+  .pill-ghost-light { @apply inline-flex h-11 items-center gap-3 whitespace-nowrap rounded-full text-[12px] font-semibold uppercase tracking-[0.12em] transition-colors disabled:opacity-50 disabled:pointer-events-none border border-cream/40 px-6 text-cream hover:border-cream hover:bg-cream/10; }
+  .pill-ghost-dark { @apply inline-flex h-11 items-center gap-3 whitespace-nowrap rounded-full text-[12px] font-semibold uppercase tracking-[0.12em] transition-colors disabled:opacity-50 disabled:pointer-events-none border border-ink/25 px-6 text-ink hover:border-primary-600 hover:text-primary-700; }
+  .link-more { @apply inline-flex items-center gap-2 border-b border-current pb-1 text-[11px] font-semibold uppercase tracking-[0.16em] transition-colors; }
+
   .ds-swatch { @apply inline-block w-3.5 h-3.5 rounded-sm shadow-[inset_0_0_0_1px_rgba(42,20,22,.18)]; }
 }
 
