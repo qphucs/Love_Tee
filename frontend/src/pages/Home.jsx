@@ -19,7 +19,7 @@ const PROMO_COUPONS = [
 const FEATURED_COUNT = 4;
 const STRIP_COUNT = 8;
 
-/** Banner slides: big two-line title, one photo in the circle. */
+/** Banner slides: big two-line title, one photo in a portrait frame. */
 const SLIDES = [
   { eyebrow: 'Bộ sưu tập mới', title: ['Áo đôi', 'Love Tee'], subtitle: 'Cùng nhau, mặc đẹp hơn.', photo: '/hero/couple-tee.jpg' },
   { eyebrow: 'Thu đông', title: ['Hoodie đôi', 'Ấm cả mùa'], subtitle: 'Mềm, dày dặn, mặc cặp cho đã.', photo: '/hero/couple-hoodie.jpg' },
@@ -75,10 +75,10 @@ const Hero = () => {
           </div>
         </div>
 
-        {/* photo in the circle */}
-        <div className="relative mx-auto w-full max-w-[300px] sm:max-w-[380px] lg:max-w-[420px]">
-          <div className="absolute inset-[-6%] rounded-full border border-cream/15" aria-hidden="true" />
-          <div className="relative aspect-square overflow-hidden rounded-full bg-primary-700">
+        {/* photo: portrait frame with a thin offset line */}
+        <div className="relative mx-auto w-full max-w-[340px] sm:max-w-[400px] lg:max-w-none">
+          <div className="absolute inset-0 translate-x-3 translate-y-3 rounded-xl border border-cream/25" aria-hidden="true" />
+          <div className="relative aspect-[4/5] overflow-hidden rounded-xl bg-primary-700 lg:aspect-[5/6]">
             <img key={slide.photo} src={slide.photo} alt={`${slide.title.join(' ')} LoveTee`}
               className="animate-fade-in h-full w-full object-cover" />
           </div>
