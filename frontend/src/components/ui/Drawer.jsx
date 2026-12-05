@@ -1,7 +1,5 @@
 import { useEffect, useId, useRef } from 'react';
 import { X } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { drawerRight, drawerLeft, modalPreset } from '../../utils/motion';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -75,36 +73,27 @@ export const Drawer = ({
     };
   }, [open]);
 
-  const animationVariant = position === 'left' ? drawerLeft : drawerRight;
 
   return (
-    <AnimatePresence>
+    <>
       {open && (
         <div className="fixed inset-0 z-[60] flex overflow-hidden">
           {/* Backdrop */}
-          <motion.div
-            variants={modalPreset.backdrop}
-            initial="initial"
-            animate="animate"
-            exit="exit"
-            className="fixed inset-0 bg-neutral-900/40 backdrop-blur-xs"
+          <div
+            className="animate-fade-in fixed inset-0 bg-neutral-900/40"
             onClick={closeDisabled ? undefined : onClose}
             aria-hidden="true"
           />
 
           {/* Drawer container */}
           <div className={`fixed inset-y-0 ${position === 'left' ? 'left-0' : 'right-0'} max-w-full flex z-10`}>
-            <motion.div
+            <div
               ref={drawerRef}
               role="dialog"
               aria-modal="true"
               aria-labelledby={titleId}
               aria-describedby={description ? descId : undefined}
-              variants={animationVariant}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-              className={`
+              className={`animate-fade-in 
                 w-screen ${sizes[size] || sizes.md} bg-white shadow-2xl flex flex-col h-full
                 border-${position === 'left' ? 'r' : 'l'} border-warm-200/80 outline-none
               `}
@@ -143,11 +132,11 @@ export const Drawer = ({
                   {footer}
                 </div>
               )}
-            </motion.div>
+            </div>
           </div>
         </div>
       )}
-    </AnimatePresence>
+    </>
   );
 };
 

@@ -1,6 +1,3 @@
-import { useId } from 'react';
-import { motion } from 'framer-motion';
-
 export const Tabs = ({
   tabs = [], // [{ id, label, icon: Icon, count, disabled }]
   activeId,
@@ -9,7 +6,6 @@ export const Tabs = ({
   size = 'md', // 'sm' | 'md'
   className = '',
 }) => {
-  const layoutId = useId();
 
   const sizes = {
     sm: 'text-xs py-1.5 px-3',
@@ -59,11 +55,7 @@ export const Tabs = ({
               )}
 
               {isActive && (
-                <motion.div
-                  layoutId={`tab-underline-${layoutId}`}
-                  className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary-600 rounded-full"
-                  transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                />
+                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary-600 rounded-full" />
               )}
             </button>
           );
@@ -86,11 +78,7 @@ export const Tabs = ({
             `}
           >
             {isActive && (
-              <motion.div
-                layoutId={`tab-pill-${layoutId}`}
-                className="absolute inset-0 bg-white rounded-md shadow-xs -z-10"
-                transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-              />
+              <div className="absolute inset-0 bg-white rounded-md shadow-xs -z-10" />
             )}
             {Icon && <Icon className="w-4 h-4 shrink-0" />}
             <span>{tab.label}</span>

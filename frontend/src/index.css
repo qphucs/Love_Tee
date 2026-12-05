@@ -230,8 +230,8 @@
     letter-spacing: -0.01em;
   }
 
-  /* Tiêu đề lớn dùng Oswald; h3 trở xuống giữ Be Vietnam Pro cho dễ đọc trong bảng / thẻ */
-  h1, h2, .font-display, .font-serif {
+  /* Tiêu đề trang (h1) dùng Oswald; h2 trở xuống giữ Be Vietnam Pro cho dễ đọc trong thẻ, bảng, hộp thoại */
+  h1, .font-display, .font-serif {
     font-family: var(--font-display);
     font-weight: 600;
     letter-spacing: 0.005em;

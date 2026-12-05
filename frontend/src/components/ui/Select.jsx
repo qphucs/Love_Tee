@@ -1,6 +1,5 @@
 import { forwardRef, useId } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
 
 export const Select = forwardRef(({
   label,
@@ -80,26 +79,22 @@ export const Select = forwardRef(({
         </span>
       </div>
 
-      <AnimatePresence mode="wait">
+      <>
         {error ? (
-          <motion.p
+          <p
             key="err"
             id={errorId}
             role="alert"
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.15 }}
-            className="mt-1.5 text-xs text-danger-600 font-medium"
+            className="animate-fade-in mt-1.5 text-xs text-danger-600 font-medium"
           >
             {error}
-          </motion.p>
+          </p>
         ) : helperText ? (
           <p id={helperId} className="mt-1.5 text-xs text-warm-500">
             {helperText}
           </p>
         ) : null}
-      </AnimatePresence>
+      </>
     </div>
   );
 });

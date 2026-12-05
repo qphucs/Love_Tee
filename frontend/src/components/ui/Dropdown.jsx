@@ -1,5 +1,4 @@
 import { useState, useRef, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 
 export const Dropdown = ({
   trigger,
@@ -36,15 +35,11 @@ export const Dropdown = ({
         {typeof trigger === 'function' ? trigger({ open }) : trigger}
       </div>
 
-      <AnimatePresence>
+      <>
         {open && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: -4 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: -4 }}
-            transition={{ duration: 0.15, ease: 'easeOut' }}
+          <div
             onClick={() => setOpen(false)}
-            className={`
+            className={`animate-fade-in 
               absolute z-40 mt-1.5 w-56 rounded-lg bg-white p-1.5 shadow-lg border border-warm-200/80
               focus:outline-none origin-top-${align}
               ${align === 'right' ? 'right-0' : 'left-0'}
@@ -52,9 +47,9 @@ export const Dropdown = ({
             `}
           >
             {children}
-          </motion.div>
+          </div>
         )}
-      </AnimatePresence>
+      </>
     </div>
   );
 };

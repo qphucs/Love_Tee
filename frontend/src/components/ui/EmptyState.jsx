@@ -11,11 +11,11 @@ export const EmptyState = ({
     <div
       className={`
         flex flex-col items-center justify-center text-center p-8 sm:p-12
-        rounded-xl border border-dashed border-warm-200 bg-warm-50/50
+        rounded-xl border border-dashed border-warm-300 bg-warm-50
         ${className}
       `}
     >
-      <div className="w-14 h-14 rounded-2xl bg-white border border-warm-200/80 shadow-xs flex items-center justify-center text-warm-400 mb-4 shrink-0">
+      <div className="w-14 h-14 rounded-full bg-primary-50 flex items-center justify-center text-primary-600 mb-4 shrink-0">
         <Icon className="w-7 h-7 stroke-[1.5]" aria-hidden="true" />
       </div>
 

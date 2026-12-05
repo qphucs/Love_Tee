@@ -1,5 +1,4 @@
 import { useState, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 
 export const Tooltip = ({
   content,
@@ -39,26 +38,22 @@ export const Tooltip = ({
     >
       {children}
 
-      <AnimatePresence>
+      <>
         {visible && (
-          <motion.div
+          <div
             role="tooltip"
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.95 }}
-            transition={{ duration: 0.12 }}
-            className={`
+            className={`animate-fade-in 
               absolute z-50 pointer-events-none whitespace-nowrap
-              px-2.5 py-1 text-xs font-medium text-white bg-neutral-900/90 backdrop-blur-xs
+              px-2.5 py-1 text-xs font-medium text-white bg-neutral-900/90 
               rounded-[6px] shadow-sm select-none
               ${positions[position] || positions.top}
               ${className}
             `}
           >
             {content}
-          </motion.div>
+          </div>
         )}
-      </AnimatePresence>
+      </>
     </div>
   );
 };

@@ -1,12 +1,10 @@
 import { useEffect, useId, useRef } from 'react';
 import { X } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { modalPreset } from '../../utils/motion';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
- * Accessible Modal with framer-motion spring transitions, focus trap, Escape key handling,
+ * Accessible Modal (CSS fade), focus trap, Escape key handling,
  * and overflow lock.
  */
 export const Modal = ({
@@ -79,33 +77,25 @@ export const Modal = ({
   }, [open]);
 
   return (
-    <AnimatePresence>
+    <>
       {open && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
           {/* Backdrop */}
-          <motion.div
-            variants={modalPreset.backdrop}
-            initial="initial"
-            animate="animate"
-            exit="exit"
-            className="fixed inset-0 bg-neutral-900/40 backdrop-blur-xs"
+          <div
+            className="animate-fade-in fixed inset-0 bg-neutral-900/40"
             onClick={closeDisabled ? undefined : onClose}
             aria-hidden="true"
           />
 
           {/* Dialog Container */}
-          <motion.div
+          <div
             ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
             aria-describedby={description ? descId : undefined}
             tabIndex={-1}
-            variants={modalPreset.dialog}
-            initial="initial"
-            animate="animate"
-            exit="exit"
-            className={`
+            className={`animate-fade-in 
               relative bg-white rounded-xl shadow-lg border border-warm-200/80
               w-full ${widths[size] || widths.md} max-h-[92vh] flex flex-col outline-none z-10 my-auto
             `}
@@ -140,14 +130,14 @@ export const Modal = ({
 
             {/* Footer */}
             {footer && (
-              <div className="px-6 py-4 border-t border-warm-100 flex flex-wrap items-center justify-end gap-3 bg-warm-50/50 rounded-b-[20px]">
+              <div className="px-6 py-4 border-t border-warm-100 flex flex-wrap items-center justify-end gap-3 bg-warm-50/50 rounded-b-xl">
                 {footer}
               </div>
             )}
-          </motion.div>
+          </div>
         </div>
       )}
-    </AnimatePresence>
+    </>
   );
 };
 

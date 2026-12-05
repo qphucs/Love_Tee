@@ -1,5 +1,4 @@
 import { forwardRef, useId } from 'react';
-import { motion } from 'framer-motion';
 
 export const Switch = forwardRef(({
   label,
@@ -45,12 +44,10 @@ export const Switch = forwardRef(({
         `}
         {...props}
       >
-        <motion.span
-          layout
-          transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-          animate={{ x: checked ? currentDim.travel : 0 }}
+        <span
+          style={{ transform: `translateX(${checked ? currentDim.travel : 0}px)` }}
           className={`
-            pointer-events-none block rounded-full bg-white shadow-xs
+            pointer-events-none block rounded-full bg-white shadow-xs transition-transform duration-150 ease-out
             ${currentDim.thumb}
           `}
         />

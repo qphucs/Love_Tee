@@ -16,17 +16,17 @@ export const Card = forwardRef(({
   };
 
   const variants = {
-    default: 'bg-white border border-warm-200/80 shadow-xs',
+    default: 'bg-white border border-warm-200 shadow-card',
     flat: 'bg-warm-50/70 border border-warm-200/60',
     elevated: 'bg-white border border-warm-200/60 shadow-md',
-    glass: 'bg-white/80 backdrop-blur-md border border-white/60 shadow-sm',
+    glass: 'bg-white border border-warm-200 shadow-sm',
   };
 
   return (
     <div
       ref={ref}
       className={`
-        rounded-xl transition-all duration-200 ease-out overflow-hidden
+        rounded-xl transition-shadow overflow-hidden
         ${variants[variant] || variants.default}
         ${hoverable ? ' hover:shadow-md cursor-pointer' : ''}
         ${paddings[padding] || ''}
