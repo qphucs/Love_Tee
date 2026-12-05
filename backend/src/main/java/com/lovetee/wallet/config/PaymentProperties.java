@@ -4,8 +4,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
  * app.payment.*: which payment provider reports incoming transfers (top-ups of Ví LoveTee).
- * provider = demo (default; a signed fake webhook, "Giả lập đã chuyển khoản" button outside prod) or sepay (skeleton,
- * keys from environment variables only).
+ * provider = demo (default; a signed fake webhook, "Giả lập đã chuyển khoản" button outside prod) or sepay (webhook with
+ * "Authorization: Apikey ...", keys from environment variables only).
  */
 @ConfigurationProperties(prefix = "app.payment")
 public record PaymentProperties(String provider, Integer topupExpiryMinutes, Demo demo, Sepay sepay) {

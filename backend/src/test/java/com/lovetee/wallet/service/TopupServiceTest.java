@@ -49,6 +49,7 @@ class TopupServiceTest {
 
     private static final StoreBankAccount SHOP = new StoreBankAccount("VCB", "Vietcombank", "0123456789", "LOVETEE SHOP");
     private static final String SECRET = "test-secret";
+    private static final String SEPAY_KEY = "test-sepay-key";
 
     private MutableClock clock;
     private InMemoryWallet wallet;
@@ -63,10 +64,12 @@ class TopupServiceTest {
     void setUp() {
         clock = new MutableClock(InMemoryWallet.NOW, InMemoryWallet.VN);
         wallet = new InMemoryWallet(clock).open(1L, 0).open(2L, 0);
-        PaymentProperties properties = new PaymentProperties("demo", 30, new PaymentProperties.Demo(SECRET), null);
+        PaymentProperties properties = new PaymentProperties("demo", 30, new PaymentProperties.Demo(SECRET),
+                new PaymentProperties.Sepay(SEPAY_KEY, SHOP.accountNumber()));
         BankCatalog catalog = new BankCatalog(new ObjectMapper());
         demoGateway = new DemoPaymentGateway(properties, catalog, new ObjectMapper());
-        PaymentGateways gateways = new PaymentGateways(List.of(demoGateway, new SepayPaymentGateway(properties, catalog)), properties);
+        PaymentGateways gateways = new PaymentGateways(List.of(demoGateway,
+                new SepayPaymentGateway(properties, catalog, new ObjectMapper())), properties);
         storeSettings = mock(StoreSettingsService.class);
         when(storeSettings.receivingAccount()).thenReturn(Optional.of(SHOP));
         CustomerProfileRepository customers = mock(CustomerProfileRepository.class);
@@ -233,9 +236,73 @@ class TopupServiceTest {
     }
 
     @Test
-    void sepayAnswers501UntilItIsIntegratedAndUnknownProvidersAre404() {
-        assertThatThrownBy(() -> webhook.handle("sepay", new HttpHeaders(), "{}")).isInstanceOf(NotImplementedException.class);
+    void aSepayTransferWithTheApiKeyCreditsTheWalletOnceAndARetryCreditsNothing() {
+        TopupView topup = service.create(1L, BigDecimal.valueOf(150_000));
+        String body = sepayBody(92704, "in", 150_000, "MBVCB.123 " + topup.topupCode() + " chuyen tien");
+        HttpHeaders headers = new HttpHeaders();
+        headers.set(HttpHeaders.AUTHORIZATION, "Apikey " + SEPAY_KEY);
+
+        WebhookResult first = webhook.handle("sepay", headers, body);
+        WebhookResult retry = webhook.handle("sepay", headers, body);
+
+        assertThat(first.result()).isEqualTo("matched");
+        assertThat(retry.duplicate()).isTrue();
+        assertThat(wallet.balance(1L)).isEqualByComparingTo("150000");
+        assertThat(events).singleElement().satisfies(event -> {
+            assertThat(event.getProvider()).isEqualTo("sepay");
+            assertThat(event.getProviderTransactionId()).isEqualTo("92704");
+            assertThat(event.getTransactionTime()).isEqualTo(LocalDateTime.of(2026, 12, 6, 11, 8, 33));
+        });
+    }
+
+    @Test
+    void aSepayCallWithoutTheRightApiKeyIsRefusedBeforeAnythingIsRecorded() {
+        TopupView topup = service.create(1L, BigDecimal.valueOf(100_000));
+        String body = sepayBody(1, "in", 100_000, topup.topupCode());
+        for (String auth : new String[] {null, "Apikey wrong-key", "Bearer " + SEPAY_KEY, SEPAY_KEY, "Apikey"}) {
+            HttpHeaders headers = new HttpHeaders();
+            if (auth != null) {
+                headers.set(HttpHeaders.AUTHORIZATION, auth);
+            }
+            assertThatThrownBy(() -> webhook.handle("sepay", headers, body)).isInstanceOf(UnauthorizedException.class);
+        }
+        assertThat(events).isEmpty();
+        assertThat(wallet.balance(1L)).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void sepayRefusesMoneyGoingOutOrToAnotherAccount() {
+        TopupView topup = service.create(1L, BigDecimal.valueOf(100_000));
+        HttpHeaders headers = new HttpHeaders();
+        headers.set(HttpHeaders.AUTHORIZATION, "apikey " + SEPAY_KEY);
+
+        assertThatThrownBy(() -> webhook.handle("sepay", headers, sepayBody(2, "out", 100_000, topup.topupCode())))
+                .isInstanceOf(BadRequestException.class);
+        String otherAccount = sepayBody(3, "in", 100_000, topup.topupCode()).replace(SHOP.accountNumber(), "999999999");
+        assertThatThrownBy(() -> webhook.handle("sepay", headers, otherAccount)).isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> webhook.handle("sepay", headers, "not json")).isInstanceOf(BadRequestException.class);
+        assertThat(events).isEmpty();
+        assertThat(wallet.balance(1L)).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void sepayWithoutAnApiKeyAnswers501AndUnknownProvidersAre404() {
+        PaymentProperties noKey = new PaymentProperties("sepay", 30, null, null);
+        BankCatalog catalog = new BankCatalog(new ObjectMapper());
+        PaymentWebhookService unconfigured = new PaymentWebhookService(new PaymentGateways(List.of(
+                new DemoPaymentGateway(noKey, catalog, new ObjectMapper()),
+                new SepayPaymentGateway(noKey, catalog, new ObjectMapper())), noKey), service);
+
+        assertThatThrownBy(() -> unconfigured.handle("sepay", new HttpHeaders(), "{}")).isInstanceOf(NotImplementedException.class);
         assertThatThrownBy(() -> webhook.handle("paypal", new HttpHeaders(), "{}")).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    /** The JSON SePay posts (docs.sepay.vn/tich-hop-webhooks.html). */
+    private static String sepayBody(long id, String type, long amount, String content) {
+        return "{\"id\":" + id + ",\"gateway\":\"MBBank\",\"transactionDate\":\"2026-12-06 11:08:33\","
+                + "\"accountNumber\":\"" + SHOP.accountNumber() + "\",\"subAccount\":\"\",\"code\":null,"
+                + "\"content\":\"" + content + "\",\"transferType\":\"" + type + "\",\"description\":\"\","
+                + "\"transferAmount\":" + amount + ",\"accumulated\":0,\"referenceCode\":\"FT26340000001\"}";
     }
 
     @Test

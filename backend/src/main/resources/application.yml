@@ -77,7 +77,7 @@ springdoc:
   default-produces-media-type: application/json
 
 # Ví LoveTee: who reports incoming transfers (top-ups). demo = signed fake webhook ("Giả lập đã chuyển khoản" outside
-# prod); sepay = skeleton until the SePay integration is written (its webhook answers 501). Keys only from the environment.
+# prod); sepay = SePay webhook "Authorization: Apikey <SEPAY_API_KEY>" (no key = 501). Keys only from the environment.
 app:
   payment:
     provider: ${PAYMENT_PROVIDER:demo}
