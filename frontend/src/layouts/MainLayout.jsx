@@ -24,7 +24,7 @@ const MainLayout = () => {
   // LoveTee POS app: no shop menu, cart or footer around the sign-in page
   if (desktop.available) {
     return (
-      <div className="min-h-screen flex flex-col font-sans bg-lavender-50">
+      <div className="min-h-screen flex flex-col font-sans bg-page">
         <UnsavedChangesGuard />
         <header className="h-14 bg-white border-b border-gray-100 flex items-center justify-between px-6">
           <span className="flex items-center gap-2 text-lg font-bold text-primary-600">

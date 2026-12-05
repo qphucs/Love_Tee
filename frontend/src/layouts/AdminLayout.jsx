@@ -49,18 +49,18 @@ const AdminLayout = () => {
   };
 
   return (
-    <div className="flex h-screen bg-warm-50 overflow-hidden font-sans">
+    <div className="flex h-screen bg-page overflow-hidden font-sans">
       {/* Mobile Backdrop */}
       {isMobileOpen && (
         <div
-          className="fixed inset-0 bg-gray-900/40 backdrop-blur-xs z-30 lg:hidden transition-opacity"
+          className="animate-fade-in fixed inset-0 bg-gray-900/40 z-30 lg:hidden"
           onClick={() => setIsMobileOpen(false)}
         />
       )}
 
       {/* Sidebar for Desktop & Mobile */}
       <div
-        className={`fixed inset-y-0 left-0 z-40 transform transition-all duration-300 ease-in-out lg:relative lg:translate-x-0 ${isMobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+        className={`fixed inset-y-0 left-0 z-40 transform transition-transform duration-200 ease-out lg:relative lg:translate-x-0 ${isMobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
           } ${isCollapsed ? 'lg:w-20' : 'lg:w-64'}`}
       >
         <AdminSidebar
@@ -72,7 +72,7 @@ const AdminLayout = () => {
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col overflow-hidden w-full min-w-0">
-        <header className="h-16 bg-white border-b border-warm-200/70 flex items-center justify-between gap-3 px-4 sm:px-8 z-10 shrink-0">
+        <header className="h-16 bg-white border-b border-warm-200 flex items-center justify-between gap-3 px-4 sm:px-8 z-10 shrink-0">
           <div className="flex items-center gap-3">
             {/* Mobile Menu Button */}
             <button
@@ -101,7 +101,7 @@ const AdminLayout = () => {
             <form onSubmit={searchProducts} role="search" className="relative hidden md:block w-[26rem] max-w-[40vw]">
               <input type="search" value={query} onChange={(event) => setQuery(event.target.value)}
                 placeholder="Tìm kiếm sản phẩm, mã sản phẩm, danh mục..." aria-label="Tìm sản phẩm"
-                className="w-full h-10 rounded-xl border border-warm-200 bg-white pl-4 pr-10 text-sm placeholder:text-warm-400 focus:outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-100" />
+                className="w-full h-10 rounded-full border border-warm-200 bg-warm-50 pl-4 pr-10 text-sm placeholder:text-warm-400 focus:outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-100" />
               <button type="submit" aria-label="Tìm" className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-warm-500 hover:text-primary-600">
                 <Search className="w-4 h-4" />
               </button>
@@ -112,7 +112,7 @@ const AdminLayout = () => {
             <NotificationBell />
             <AreaSwitcher current="admin" />
             <div className="hidden sm:flex items-center gap-2.5 pl-3 border-l border-warm-200">
-              <span className="w-9 h-9 rounded-full bg-primary-400 text-white flex items-center justify-center font-bold text-sm">
+              <span className="w-9 h-9 rounded-full bg-primary-600 text-cream flex items-center justify-center font-bold text-sm">
                 {(user?.fullName || user?.email || '?').charAt(0).toUpperCase()}
               </span>
               <span className="leading-tight text-left">
@@ -123,7 +123,7 @@ const AdminLayout = () => {
           </div>
         </header>
 
-        <main className="flex-1 overflow-x-hidden overflow-y-auto bg-warm-50 p-4 sm:p-6 lg:p-8">
+        <main className="flex-1 overflow-x-hidden overflow-y-auto bg-page p-4 sm:p-6 lg:p-8">
           <UnsavedChangesGuard />
           <Outlet />
         </main>

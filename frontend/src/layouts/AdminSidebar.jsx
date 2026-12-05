@@ -1,6 +1,7 @@
+import LogoMark from '../components/ui/LogoMark';
 import { useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { Heart, X, LogOut, ChevronLeft, ChevronRight, ChevronDown, Sparkles } from 'lucide-react';
+import { X, LogOut, ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
 import useLogout from '../hooks/useLogout';
 import { ROLE_LABELS } from '../utils/constants';
@@ -27,7 +28,7 @@ const MenuLink = ({ item, tooltipGroup, isCollapsed, nested = false }) => {
       end={end}
       title={isCollapsed ? `${tooltipGroup}: ${name}` : undefined}
       className={({ isActive }) =>
-        `flex items-center rounded-xl transition-all duration-200 group relative ${
+        `flex items-center rounded-lg transition-colors group relative ${
           isCollapsed
             ? 'justify-center w-12 h-12 mx-auto'
             : nested
@@ -37,8 +38,8 @@ const MenuLink = ({ item, tooltipGroup, isCollapsed, nested = false }) => {
             : 'px-3.5 py-2.5 gap-3 text-sm'
         } ${
           isActive
-            ? 'bg-primary-50 text-primary-600 font-semibold'
-            : 'text-gray-600 hover:bg-warm-50 hover:text-primary-600'
+            ? `bg-primary-50 text-primary-700 font-semibold ${isCollapsed ? '' : 'before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-primary-600'}`
+            : 'text-gray-600 hover:bg-warm-50 hover:text-primary-700'
         }`
       }
     >
@@ -78,8 +79,8 @@ const MenuDropdown = ({ item, groupName, isCollapsed, open, onToggle }) => {
         onClick={onToggle}
         aria-expanded={open}
         aria-controls={panelId}
-        className={`w-full flex items-center px-3.5 py-2.5 gap-3 text-sm rounded-xl transition-all duration-200 group ${
-          containsCurrent ? 'text-primary-600 font-semibold' : 'text-gray-600 hover:bg-warm-50 hover:text-primary-600'
+        className={`w-full flex items-center px-3.5 py-2.5 gap-3 text-sm rounded-lg transition-colors group ${
+          containsCurrent ? 'text-primary-700 font-semibold' : 'text-gray-600 hover:bg-warm-50 hover:text-primary-700'
         }`}
       >
         <Icon size={18} className="shrink-0 transition-transform" />
@@ -117,7 +118,7 @@ const AdminSidebar = ({ onClose, isCollapsed, onToggleCollapse }) => {
 
   return (
     <aside
-      className={`bg-white border-r border-warm-200 flex flex-col h-full shrink-0 transition-all duration-300 ease-in-out relative ${
+      className={`bg-white border-r border-warm-200 flex flex-col h-full shrink-0 transition-[width] duration-200 ease-out relative ${
         isCollapsed ? 'w-20' : 'w-64'
       }`}
     >
@@ -126,13 +127,8 @@ const AdminSidebar = ({ onClose, isCollapsed, onToggleCollapse }) => {
         <div className={`flex items-center gap-2.5 min-w-0 ${isCollapsed ? 'justify-center' : ''}`}>
           <div className="relative group shrink-0">
             <div className="w-10 h-10 rounded-lg bg-primary-600 text-cream flex items-center justify-center">
-              <Heart className="w-5 h-5 text-primary-500 fill-primary-400/30 transition-transform duration-300" />
+              <LogoMark className="h-5 w-6" />
             </div>
-            {isCollapsed && (
-              <span className="absolute -bottom-1 -right-1 w-3.5 h-3.5 bg-primary-500 border-2 border-white rounded-full flex items-center justify-center">
-                <Sparkles className="w-2 h-2 text-white" />
-              </span>
-            )}
           </div>
 
           {!isCollapsed && (
@@ -140,7 +136,7 @@ const AdminSidebar = ({ onClose, isCollapsed, onToggleCollapse }) => {
               <span className="font-display text-xl font-semibold uppercase tracking-[0.06em] text-ink block leading-tight">
                 LoveTee
               </span>
-              <span className="text-[10px] uppercase font-bold tracking-widest text-warm-400 block -mt-0.5">
+              <span className="text-[10px] uppercase font-semibold tracking-[0.16em] text-warm-400 block">
                 Thời Trang Cặp Đôi
               </span>
             </div>
@@ -180,7 +176,7 @@ const AdminSidebar = ({ onClose, isCollapsed, onToggleCollapse }) => {
             {/* Group Label */}
             {grp.group && (
               !isCollapsed ? (
-                <div className="px-3 pt-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-warm-400 flex items-center justify-between">
+                <div className="px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-warm-400 flex items-center justify-between">
                   <span>{grp.group}</span>
                 </div>
               ) : (
@@ -207,7 +203,7 @@ const AdminSidebar = ({ onClose, isCollapsed, onToggleCollapse }) => {
             <button
               type="button"
               onClick={onToggleCollapse}
-              className={`w-full flex items-center justify-center gap-2 p-2 rounded-xl text-xs font-medium text-warm-500 hover:text-primary-700 hover:bg-warm-100 transition-all ${
+              className={`w-full flex items-center justify-center gap-2 p-2 rounded-lg text-xs font-medium text-warm-500 hover:text-primary-700 hover:bg-warm-100 transition-colors ${
                 isCollapsed ? 'px-2' : 'px-3'
               }`}
               title={isCollapsed ? 'Mở rộng thanh menu' : 'Thu gọn thanh menu'}
@@ -228,7 +224,7 @@ const AdminSidebar = ({ onClose, isCollapsed, onToggleCollapse }) => {
 
         {/* User Profile Card */}
         <div
-          className={`flex items-center rounded-2xl bg-white border border-warm-200 shadow-none ${
+          className={`flex items-center rounded-lg bg-warm-50 border border-warm-200 ${
             isCollapsed ? 'justify-center p-2' : 'gap-3 p-2.5'
           }`}
         >
@@ -242,7 +238,7 @@ const AdminSidebar = ({ onClose, isCollapsed, onToggleCollapse }) => {
           {!isCollapsed && (
             <div className="flex-1 min-w-0">
               <p className="text-xs font-bold text-gray-900 truncate leading-snug">{user?.fullName}</p>
-              <p className="text-[11px] text-rose-500 font-medium truncate leading-tight">
+              <p className="text-[11px] text-primary-600 font-medium truncate leading-tight">
                 {ROLE_LABELS[user?.role] || user?.role}
               </p>
             </div>

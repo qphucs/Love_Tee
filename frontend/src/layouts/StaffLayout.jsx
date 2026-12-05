@@ -1,6 +1,7 @@
+import LogoMark from '../components/ui/LogoMark';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Heart, History, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ReceiptText, Settings, Store, Users, X } from 'lucide-react';
+import { History, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ReceiptText, Settings, Store, Users, X } from 'lucide-react';
 import { posApi } from '../services/storeApi';
 import useAuth from '../hooks/useAuth';
 import useLogout from '../hooks/useLogout';
@@ -75,12 +76,12 @@ const StaffLayout = () => {
   const current = STAFF_MENU.find((item) => location.pathname.startsWith(item.path));
 
   const sidebar = (
-    <aside className={`flex flex-col h-full bg-white border-r border-gray-100 shadow-lg lg:shadow-none transition-all duration-300 ${collapsed ? 'lg:w-20' : 'lg:w-64'} w-64`}>
+    <aside className={`flex flex-col h-full bg-white border-r border-warm-200 shadow-lg lg:shadow-none transition-[width] duration-200 ${collapsed ? 'lg:w-20' : 'lg:w-64'} w-64`}>
       {/* Logo */}
-      <div className={`p-5 flex items-center border-b border-gray-50 ${collapsed ? 'lg:justify-center lg:px-3' : 'gap-3'}`}>
-        <Heart className="w-8 h-8 text-primary-500 fill-primary-100 shrink-0" />
+      <div className={`p-5 flex items-center border-b border-warm-200 ${collapsed ? 'lg:justify-center lg:px-3' : 'gap-3'}`}>
+        <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-600 text-cream"><LogoMark className="h-5 w-6" /></span>
         <div className={`flex-1 min-w-0 ${collapsed ? 'lg:hidden' : ''}`}>
-          <span className="font-display text-xl font-semibold uppercase tracking-[0.06em] text-primary-600">LoveTee</span>
+          <span className="font-display text-xl font-semibold uppercase tracking-[0.06em] text-ink">LoveTee</span>
           <p className="text-[11px] text-gray-400 -mt-0.5 truncate" title={storeInfo.storeName}>Khu bán hàng · {storeInfo.storeName}</p>
         </div>
         <button type="button" className="lg:hidden text-gray-400 hover:text-gray-600 ml-auto" onClick={() => setMenuOpen(false)} aria-label="Đóng menu">
@@ -92,8 +93,8 @@ const StaffLayout = () => {
       <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1">
         {STAFF_MENU.map(({ name, path, icon: Icon }) => (
           <NavLink key={path} to={path} title={collapsed ? name : undefined}
-            className={({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-2.5 transition-all ${collapsed ? 'lg:justify-center lg:px-0' : ''} ${isActive
-              ? 'bg-primary-50 text-primary-600 font-medium' : 'text-gray-500 hover:bg-gray-50 hover:text-gray-900'}`}>
+            className={({ isActive }) => `relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${collapsed ? 'lg:justify-center lg:px-0' : ''} ${isActive
+              ? `bg-primary-50 text-primary-700 font-semibold ${collapsed ? '' : 'before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-primary-600'}` : 'text-gray-600 hover:bg-warm-50 hover:text-primary-700'}`}>
             <Icon size={20} className="shrink-0" />
             <span className={`truncate ${collapsed ? 'lg:hidden' : ''}`}>{name}</span>
           </NavLink>
@@ -101,9 +102,9 @@ const StaffLayout = () => {
       </nav>
 
       {/* Footer: user info + sign out */}
-      <div className="p-3 border-t border-gray-50 space-y-2">
+      <div className="p-3 border-t border-warm-200 space-y-2">
         <div className={`flex items-center gap-3 px-2 py-2 ${collapsed ? 'lg:flex-col lg:px-0' : ''}`}>
-          <div className="w-9 h-9 rounded-full bg-primary-100 flex items-center justify-center text-primary-600 font-bold shrink-0 text-sm">
+          <div className="w-9 h-9 rounded-full bg-primary-600 flex items-center justify-center text-cream font-semibold shrink-0 text-sm">
             {(user?.fullName || user?.email || '?').charAt(0).toUpperCase()}
           </div>
           <div className={`flex-1 min-w-0 ${collapsed ? 'lg:hidden' : ''}`}>
@@ -119,18 +120,18 @@ const StaffLayout = () => {
   );
 
   return (
-    <div className="flex h-screen bg-gray-50 overflow-hidden font-sans">
+    <div className="flex h-screen bg-page overflow-hidden font-sans">
       {/* Mobile backdrop */}
-      {menuOpen && <div className="fixed inset-0 bg-gray-900/50 z-20 lg:hidden" onClick={() => setMenuOpen(false)} />}
+      {menuOpen && <div className="animate-fade-in fixed inset-0 bg-gray-900/40 z-20 lg:hidden" onClick={() => setMenuOpen(false)} />}
 
       {/* Sidebar — fixed on mobile (slide in), relative on desktop */}
-      <div className={`fixed inset-y-0 left-0 z-30 transform transition-transform duration-300 lg:relative lg:translate-x-0 ${menuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+      <div className={`fixed inset-y-0 left-0 z-30 transform transition-transform duration-200 lg:relative lg:translate-x-0 ${menuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
         {sidebar}
       </div>
 
       {/* Main */}
       <div className="flex-1 flex flex-col overflow-hidden w-full">
-        <header className="h-16 bg-white border-b border-gray-100 flex items-center justify-between gap-3 px-4 sm:px-6 shrink-0">
+        <header className="h-16 bg-white border-b border-warm-200 flex items-center justify-between gap-3 px-4 sm:px-6 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             {/* Mobile hamburger */}
             <button type="button" className="p-2 -ml-2 text-gray-500 hover:text-primary-500 lg:hidden" onClick={() => setMenuOpen(true)} aria-label="Mở menu">
@@ -163,13 +164,13 @@ const StaffLayout = () => {
                 <Settings className="w-4 h-4" />
               </button>
             )}
-            <button type="button" onClick={signOut} className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-gray-200 text-gray-600 hover:text-red-600 hover:border-red-200">
+            <button type="button" onClick={signOut} className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-warm-300 text-gray-600 hover:text-primary-700 hover:border-primary-300">
               <LogOut className="w-4 h-4" /> Đăng xuất
             </button>
           </div>
         </header>
 
-        <main className="flex-1 overflow-x-hidden overflow-y-auto bg-gray-50 p-4 sm:p-6">
+        <main className="flex-1 overflow-x-hidden overflow-y-auto bg-page p-4 sm:p-6">
           <StaffPosContext.Provider value={posContext}>
             <UnsavedChangesGuard />
             <Outlet />
