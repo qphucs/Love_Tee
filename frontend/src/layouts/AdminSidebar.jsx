@@ -125,7 +125,7 @@ const AdminSidebar = ({ onClose, isCollapsed, onToggleCollapse }) => {
       <div className={`p-4 border-b border-warm-200 flex items-center ${isCollapsed ? 'justify-center' : 'justify-between'}`}>
         <div className={`flex items-center gap-2.5 min-w-0 ${isCollapsed ? 'justify-center' : ''}`}>
           <div className="relative group shrink-0">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-primary-50 to-primary-100 flex items-center justify-center border border-warm-200 shadow-xs">
+            <div className="w-10 h-10 rounded-lg bg-primary-600 text-cream flex items-center justify-center">
               <Heart className="w-5 h-5 text-primary-500 fill-primary-400/30 transition-transform duration-300" />
             </div>
             {isCollapsed && (
@@ -137,7 +137,7 @@ const AdminSidebar = ({ onClose, isCollapsed, onToggleCollapse }) => {
 
           {!isCollapsed && (
             <div className="min-w-0">
-              <span className="text-xl font-extrabold bg-gradient-to-r from-primary-600 via-rose-500 to-pinky-400 bg-clip-text text-transparent block leading-tight">
+              <span className="font-display text-xl font-semibold uppercase tracking-[0.06em] text-ink block leading-tight">
                 LoveTee
               </span>
               <span className="text-[10px] uppercase font-bold tracking-widest text-warm-400 block -mt-0.5">
@@ -200,7 +200,7 @@ const AdminSidebar = ({ onClose, isCollapsed, onToggleCollapse }) => {
       </nav>
 
       {/* Sidebar Footer with Collapse Button & User Profile */}
-      <div className="p-3 border-t border-warm-200 bg-gradient-to-b from-white to-warm-50">
+      <div className="p-3 border-t border-warm-200 bg-white">
         {/* Toggle Expand/Collapse for desktop */}
         {onToggleCollapse && (
           <div className="hidden lg:flex mb-2 justify-center">
@@ -233,7 +233,7 @@ const AdminSidebar = ({ onClose, isCollapsed, onToggleCollapse }) => {
           }`}
         >
           <div
-            className="w-9 h-9 rounded-xl bg-gradient-to-tr from-primary-500 to-rose-400 flex items-center justify-center text-white font-bold shrink-0 shadow-xs text-sm"
+            className="w-9 h-9 rounded-full bg-primary-600 flex items-center justify-center text-cream font-semibold shrink-0 text-sm"
             title={`${user?.fullName} (${ROLE_LABELS[user?.role] || user?.role})`}
           >
             {(user?.fullName || user?.email || '?').charAt(0).toUpperCase()}

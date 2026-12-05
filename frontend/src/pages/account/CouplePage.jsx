@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion, useReducedMotion } from 'framer-motion';
 import { CalendarHeart, Gift, Heart, Sparkles, Ticket } from 'lucide-react';
 import { Card, Skeleton } from '../../components/ui';
 import ErrorState from '../../components/shared/ErrorState';
@@ -21,12 +20,11 @@ const STATE_TEXT = {
 
 /** Active couple: who, how many days, next milestone and the editable profile. */
 const ActiveSummary = ({ couple, userId }) => {
-  const reduceMotion = useReducedMotion();
   const partner = couple.owner?.customerId === userId ? couple.partner : couple.owner;
   const next = couple.nextMilestone;
   return (
-    <motion.section initial={reduceMotion ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-      className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-50 via-white to-pinky-50 border border-primary-100 p-6 sm:p-8">
+    <section
+      className="animate-fade-in relative overflow-hidden rounded-xl border border-warm-200 bg-cream p-6 sm:p-8">
       <Heart className="absolute -right-6 -top-6 w-36 h-36 text-primary-100 fill-primary-50" aria-hidden="true" />
       <p className="relative text-sm font-semibold text-primary-700">“{couple.coupleName}”</p>
       <p className="relative mt-1 text-warm-700">Bạn và <strong className="text-warm-900">{partner?.fullName || 'người ấy'}</strong></p>
@@ -61,7 +59,7 @@ const ActiveSummary = ({ couple, userId }) => {
         </Link>
       </div>
       <p className="relative mt-3 text-xs text-warm-500">Nhận quà cột mốc, đổi tên cặp đôi hoặc rời cặp đôi ở trang Love Day.</p>
-    </motion.section>
+    </section>
   );
 };
 

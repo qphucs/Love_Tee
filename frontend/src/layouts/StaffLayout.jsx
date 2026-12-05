@@ -80,7 +80,7 @@ const StaffLayout = () => {
       <div className={`p-5 flex items-center border-b border-gray-50 ${collapsed ? 'lg:justify-center lg:px-3' : 'gap-3'}`}>
         <Heart className="w-8 h-8 text-primary-500 fill-primary-100 shrink-0" />
         <div className={`flex-1 min-w-0 ${collapsed ? 'lg:hidden' : ''}`}>
-          <span className="text-xl font-bold bg-gradient-to-r from-primary-600 to-pinky-300 bg-clip-text text-transparent">LoveTee</span>
+          <span className="font-display text-xl font-semibold uppercase tracking-[0.06em] text-primary-600">LoveTee</span>
           <p className="text-[11px] text-gray-400 -mt-0.5 truncate" title={storeInfo.storeName}>Khu bán hàng · {storeInfo.storeName}</p>
         </div>
         <button type="button" className="lg:hidden text-gray-400 hover:text-gray-600 ml-auto" onClick={() => setMenuOpen(false)} aria-label="Đóng menu">

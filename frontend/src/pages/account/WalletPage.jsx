@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowDownLeft, ArrowUpRight, BarChart3, ChevronRight, Clock, History, Landmark, Wallet } from 'lucide-react';
 import { Button, Card, EmptyState, Skeleton } from '../../components/ui';
 import ErrorState from '../../components/shared/ErrorState';
@@ -10,7 +9,6 @@ import { walletApi } from '../../services/walletApi';
 
 /** /me/wallet — balance, the two main actions, what is waiting, and the latest movements. */
 const WalletPage = () => {
-  const reduceMotion = useReducedMotion();
   const [wallet, setWallet] = useState(null);
   const [recent, setRecent] = useState(null);
   const [error, setError] = useState(null);
@@ -38,8 +36,8 @@ const WalletPage = () => {
         <p className="text-sm text-warm-600 mt-1">Nạp tiền một lần, thanh toán đơn áo đôi trong một chạm; rút về tài khoản ngân hàng của bạn bất cứ lúc nào.</p>
       </header>
 
-      <motion.section initial={reduceMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-        className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-600 via-primary-500 to-primary-400 text-white p-6 sm:p-8 shadow-lg shadow-primary-200/60">
+      <section
+        className="animate-fade-in relative overflow-hidden rounded-xl bg-primary-600 text-cream p-6 sm:p-8/60">
         <Wallet className="absolute -right-6 -bottom-6 w-40 h-40 text-white/10" aria-hidden="true" />
         <p className="text-sm font-medium text-white/85">Số dư khả dụng</p>
         {wallet ? (
@@ -58,7 +56,7 @@ const WalletPage = () => {
             <ArrowUpRight className="w-5 h-5" /> Rút tiền
           </Link>
         </div>
-      </motion.section>
+      </section>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {[

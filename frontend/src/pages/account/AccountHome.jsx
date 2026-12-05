@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Bell, ChevronRight, Gift, Heart, Lightbulb, Package, Paintbrush, Ticket, Wallet } from 'lucide-react';
 import { Card, Skeleton } from '../../components/ui';
 import ErrorState from '../../components/shared/ErrorState';
@@ -38,7 +37,7 @@ const Tile = ({ to, icon: Icon, label, value, hint }) => (
 const CoupleBlock = ({ couple }) => {
   if (couple.state === 'active') {
     return (
-      <Link to="/me/couple" className="flex items-center gap-4 rounded-2xl bg-gradient-to-br from-primary-50 to-pinky-50 border border-primary-100 p-4 hover:shadow-sm transition">
+      <Link to="/me/couple" className="flex items-center gap-4 rounded-xl border border-warm-200 bg-cream p-4 transition-colors hover:border-primary-300">
         <Heart className="w-10 h-10 text-primary-500 fill-primary-200 shrink-0" />
         <div className="min-w-0 flex-1">
           <p className="font-semibold text-warm-900 truncate">{couple.coupleName} · {couple.loveDays} ngày bên nhau</p>
@@ -67,7 +66,6 @@ const CoupleBlock = ({ couple }) => {
 /** /me — "Tổng quan": greeting, the numbers that matter, latest orders, couple and what to do next. */
 const AccountHome = () => {
   const { user } = useAuth();
-  const reduceMotion = useReducedMotion();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
 
@@ -92,7 +90,7 @@ const AccountHome = () => {
       {error ? <ErrorState title="Không tải được tổng quan" message={error.message} onRetry={load} /> : !data ? (
         <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">{[0, 1, 2, 3].map((key) => <Card key={key} padding="sm"><Skeleton height="64px" /></Card>)}</div>
       ) : (
-        <motion.div initial={reduceMotion ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
+        <div className="animate-fade-in space-y-5">
           <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
             <Tile to="/me/wallet" icon={Wallet} label="Ví LoveTee" value={formatCurrency(data.wallet.balance)}
               hint={data.wallet.pendingWithdrawals ? `${data.wallet.pendingWithdrawals} yêu cầu rút đang chờ` : 'Nạp, rút, thanh toán'} />
@@ -157,7 +155,7 @@ const AccountHome = () => {
               </ul>
             </Card>
           )}
-        </motion.div>
+        </div>
       )}
     </div>
   );

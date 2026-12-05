@@ -160,7 +160,7 @@ const ChatBot = () => {
   if (!open) {
     return (
       <button type="button" onClick={() => setOpen(true)} aria-label="Mở trợ lý mua hàng"
-        className="fixed bottom-[5.5rem] right-7 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-tr from-primary-600 to-rose-500 text-white shadow-lg shadow-primary-500/30 hover:shadow-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2">
+        className="fixed bottom-[5.5rem] right-7 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-primary-600 text-cream shadow-md hover:bg-primary-700 hover:shadow-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2">
         <MessageCircle className="h-6 w-6" />
       </button>
     );
@@ -169,7 +169,7 @@ const ChatBot = () => {
   return (
     <section role="dialog" aria-label="Trợ lý mua hàng LoveTee"
       className="fixed z-50 inset-x-2 bottom-2 top-16 sm:inset-auto sm:bottom-[5.5rem] sm:right-7 sm:w-[360px] sm:h-[520px] flex flex-col overflow-hidden rounded-2xl bg-white shadow-2xl border border-warm-100">
-      <header className="flex items-center gap-2 px-4 py-3 bg-gradient-to-tr from-primary-600 to-rose-500 text-white">
+      <header className="flex items-center gap-2 px-4 py-3 bg-primary-600 text-cream">
         <Bot className="h-5 w-5" />
         <div className="flex-1">
           <p className="font-semibold leading-tight">Trợ lý LoveTee</p>

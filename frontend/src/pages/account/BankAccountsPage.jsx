@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
 import { FlaskConical, Landmark, Plus, ShieldCheck, Star, Trash2 } from 'lucide-react';
 import { Button, Card, EmptyState, Skeleton } from '../../components/ui';
 import ErrorState from '../../components/shared/ErrorState';
@@ -16,7 +15,6 @@ const MAX_ACCOUNTS = 5;
 /** /me/bank-accounts — accounts that receive withdrawals and refunds by transfer. Numbers are only shown ****6789. */
 const BankAccountsPage = () => {
   const { user } = useAuth();
-  const reduceMotion = useReducedMotion();
   const confirm = useConfirm();
   const toast = useToast();
   const [accounts, setAccounts] = useState(null);
@@ -103,10 +101,9 @@ const BankAccountsPage = () => {
               action={<Button icon={Plus} onClick={() => setAdding(true)}>Liên kết tài khoản đầu tiên</Button>} />
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {accounts.map((account, index) => (
-                <motion.div key={account.bankAccountId} initial={reduceMotion ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: Math.min(index, 6) * 0.04 }}
-                  className={`rounded-2xl border bg-white p-4 flex flex-col gap-3 ${account.isDefault ? 'border-primary-300 ring-1 ring-primary-200' : 'border-warm-200/80'}`}>
+              {accounts.map((account) => (
+                <div key={account.bankAccountId}
+                  className={`animate-fade-in rounded-2xl border bg-white p-4 flex flex-col gap-3 ${account.isDefault ? 'border-primary-300 ring-1 ring-primary-200' : 'border-warm-200/80'}`}>
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="w-10 h-10 rounded-xl bg-warm-100 text-warm-700 flex items-center justify-center"><Landmark className="w-5 h-5" /></span>
                     <span className="font-semibold text-warm-900">{account.bankName}</span>
@@ -136,7 +133,7 @@ const BankAccountsPage = () => {
                     <Button size="sm" variant="ghost" icon={Trash2} className="text-danger-600 hover:bg-danger-50 ml-auto" onClick={() => startRemove(account)}
                       aria-label={`Gỡ tài khoản ${account.bankName} ${account.accountNumberMasked}`}>Gỡ</Button>
                   </div>
-                </motion.div>
+                </div>
               ))}
             </div>
           )}

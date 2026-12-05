@@ -6,16 +6,15 @@ const Forbidden = ({ message }) => {
   const { isAdmin, isStaff, isCustomer } = useAuth();
 
   return (
-    <div className="min-h-[60vh] flex items-center justify-center px-4 py-16">
-      <div className="text-center max-w-md bg-white rounded-3xl border border-gray-100 shadow-sm p-10">
-        <div className="w-16 h-16 mx-auto mb-5 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
-          <ShieldAlert className="w-8 h-8" />
-        </div>
-        <h1 className="text-2xl font-bold text-gray-900 mb-2">Bạn không có quyền truy cập</h1>
-        <p className="text-gray-500 text-sm mb-8">
+    <div className="container-page flex min-h-[60vh] items-center py-20">
+      <div className="flex max-w-xl flex-col gap-5">
+        <span className="eyebrow text-primary-600"><ShieldAlert className="hidden" aria-hidden="true" />Lỗi 403</span>
+        <p className="font-display text-[120px] font-bold leading-none text-primary-600 sm:text-[160px]">403</p>
+        <h1 className="font-display text-3xl font-semibold uppercase text-ink">Bạn không có quyền truy cập</h1>
+        <p className="text-sm text-warm-500">
           {message || 'Tài khoản của bạn không được phép mở trang này.'}
         </p>
-        <div className="flex flex-col sm:flex-row gap-3 justify-center">
+        <div className="flex flex-col gap-3 sm:flex-row">
           <Link to="/" className="btn-secondary">Về trang chủ</Link>
           {isAdmin && <Link to="/admin" className="btn-primary">Vào trang quản trị</Link>}
           {isStaff && <Link to="/staff/pos" className="btn-primary">Vào khu bán hàng</Link>}

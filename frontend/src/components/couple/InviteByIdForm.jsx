@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Heart, Loader2, Search, Send, UserRound } from 'lucide-react';
 import { Button } from '../ui';
 import { assetUrl } from '../../services/apiClient';
@@ -27,7 +26,6 @@ const localToday = () => {
 };
 
 const InviteByIdForm = ({ onInvite, defaultName = '', defaultDate = localToday(), busy = false, submitText = 'Gửi lời mời', compact = false }) => {
-  const reduceMotion = useReducedMotion();
   const confirm = useConfirm();
   const [coupleName, setCoupleName] = useState(defaultName);
   const [loveId, setLoveId] = useState('');
@@ -123,11 +121,10 @@ const InviteByIdForm = ({ onInvite, defaultName = '', defaultDate = localToday()
           : <p id="inviteLoveIdHint" className="text-xs text-warm-500 mt-1">Người ấy xem ID ở Tài khoản của tôi &gt; Hồ sơ couple.</p>}
       </div>
 
-      <AnimatePresence>
+      <>
         {preview && (
-          <motion.div key={preview.loveId} initial={reduceMotion ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
-            exit={reduceMotion ? undefined : { opacity: 0 }}
-            className={`${compact ? '' : 'sm:col-span-2'} flex items-center gap-3 rounded-2xl border border-primary-200 bg-primary-50/60 p-3`}>
+          <div key={preview.loveId}
+            className={`animate-fade-in ${compact ? '' : 'sm:col-span-2'} flex items-center gap-3 rounded-2xl border border-primary-200 bg-primary-50/60 p-3`}>
             {preview.avatarUrl ? (
               <img src={assetUrl(preview.avatarUrl)} alt="" className="w-11 h-11 rounded-full object-cover" />
             ) : (
@@ -138,9 +135,9 @@ const InviteByIdForm = ({ onInvite, defaultName = '', defaultDate = localToday()
               <p className="text-xs font-mono text-warm-600">{preview.loveId}</p>
             </div>
             <Heart className="w-5 h-5 text-primary-500 fill-primary-200" aria-hidden="true" />
-          </motion.div>
+          </div>
         )}
-      </AnimatePresence>
+      </>
 
       <div className={`${compact ? '' : 'sm:col-span-2'} flex flex-col sm:flex-row sm:items-center gap-3`}>
         <Button type="submit" size="lg" icon={busy ? Loader2 : Send} disabled={busy || checking}

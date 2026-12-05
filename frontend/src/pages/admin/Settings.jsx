@@ -1,7 +1,5 @@
-import { useState } from 'react';
 import { Store, Truck, CreditCard, Bell, UserCircle } from 'lucide-react';
 import StoreSettingsSection from './StoreSettingsSection';
-import { MoneyInput } from '../../components/ui/NumberInput';
 
 const Settings = () => {
   return (

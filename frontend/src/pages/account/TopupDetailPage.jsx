@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { AlertTriangle, ArrowLeft, CheckCircle2, Clock, Copy, FlaskConical, Loader2, XCircle } from 'lucide-react';
 import { Button, Card, Skeleton } from '../../components/ui';
 import ErrorState from '../../components/shared/ErrorState';
@@ -38,7 +37,6 @@ const CopyRow = ({ label, value, display, mono = false, strong = false }) => (
  */
 const TopupDetailPage = () => {
   const { topupId } = useParams();
-  const reduceMotion = useReducedMotion();
   const confirm = useConfirm();
   const toast = useToast();
   const [topup, setTopup] = useState(null);
@@ -111,10 +109,10 @@ const TopupDetailPage = () => {
         <TopupBadge topup={topup} />
       </header>
 
-      <AnimatePresence mode="wait">
+      <>
         {topup.status === 'completed' ? (
-          <motion.div key="done" initial={reduceMotion ? false : { opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }}
-            className="rounded-3xl bg-success-50 border border-success-200 p-8 text-center">
+          <div key="done"
+            className="animate-fade-in rounded-3xl bg-success-50 border border-success-200 p-8 text-center">
             <CheckCircle2 className="w-14 h-14 text-success-600 mx-auto" />
             <p className="mt-3 text-2xl font-bold text-warm-900">Đã cộng {formatCurrency(topup.amount)} vào ví</p>
             <p className="mt-1 text-sm text-warm-600">
@@ -124,30 +122,30 @@ const TopupDetailPage = () => {
               <Link to="/products"><Button size="lg">Mua sắm ngay</Button></Link>
               <Link to="/me/wallet"><Button size="lg" variant="outline">Về ví</Button></Link>
             </div>
-          </motion.div>
+          </div>
         ) : topup.status === 'mismatch' ? (
-          <motion.div key="mismatch" initial={reduceMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }}
-            className="rounded-2xl bg-amber-50 border border-amber-200 p-5 flex gap-3">
+          <div key="mismatch"
+            className="animate-fade-in rounded-2xl bg-amber-50 border border-amber-200 p-5 flex gap-3">
             <AlertTriangle className="w-6 h-6 text-amber-600 shrink-0" />
             <div className="text-sm text-amber-900">
               <p className="font-semibold">Số tiền nhận được ({formatCurrency(topup.receivedAmount)}) khác lệnh nạp ({formatCurrency(topup.amount)})</p>
               <p className="mt-1">Ví chưa được cộng. Shop sẽ kiểm tra và liên hệ bạn để xử lý; bạn không cần chuyển thêm.</p>
             </div>
-          </motion.div>
+          </div>
         ) : !waiting ? (
-          <motion.div key="closed" initial={reduceMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }}
-            className="rounded-2xl bg-warm-50 border border-warm-200 p-5 flex gap-3">
+          <div key="closed"
+            className="animate-fade-in rounded-2xl bg-warm-50 border border-warm-200 p-5 flex gap-3">
             <XCircle className="w-6 h-6 text-warm-500 shrink-0" />
             <div className="text-sm text-warm-700">
               <p className="font-semibold">{topup.status === 'expired' ? 'Lệnh nạp đã hết hạn' : 'Lệnh nạp đã huỷ'}</p>
               <p className="mt-1">Nếu bạn đã chuyển khoản đúng nội dung, tiền vẫn được cộng vào ví khi về tới shop.</p>
               <Link to="/me/wallet/topup" className="inline-block mt-3"><Button size="sm">Tạo lệnh nạp mới</Button></Link>
             </div>
-          </motion.div>
+          </div>
         ) : (
-          <motion.div key="pay" initial={reduceMotion ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
+          <div key="pay" className="animate-fade-in space-y-4">
             <div className="flex items-center gap-3 rounded-2xl bg-primary-50 border border-primary-100 p-4" role="status" aria-live="polite">
-              <Loader2 className={`w-5 h-5 text-primary-600 shrink-0 ${reduceMotion ? '' : 'animate-spin'}`} />
+              <Loader2 className={`w-5 h-5 text-primary-600 shrink-0 animate-spin`} />
               <p className="flex-1 text-sm text-warm-800">Đang chờ tiền về… trang tự cập nhật, bạn không cần tải lại.</p>
               {left && <span className="inline-flex items-center gap-1 font-mono font-semibold text-primary-700"><Clock className="w-4 h-4" />{left}</span>}
             </div>
@@ -195,9 +193,9 @@ const TopupDetailPage = () => {
               )}
               <Button variant="ghost" className="text-danger-600 hover:bg-danger-50" onClick={cancel}>Huỷ lệnh nạp</Button>
             </div>
-          </motion.div>
+          </div>
         )}
-      </AnimatePresence>
+      </>
 
       <p className="text-xs text-warm-500">Tạo lúc {formatDateTime(topup.createdAt, { seconds: false })} · hạn {formatDateTime(topup.expiresAt, { seconds: false })}</p>
     </div>

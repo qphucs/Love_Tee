@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import { Gift, Heart, Loader2 } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
 import coupleApi from '../services/coupleApi';
@@ -16,20 +15,10 @@ import PendingCouple from './loveday/PendingCouple';
 import ActiveCouple from './loveday/ActiveCouple';
 import ClaimResultModal from './loveday/ClaimResultModal';
 import PageContainer from '../components/layout/PageContainer';
+import PageHero from '../components/layout/PageHero';
 
 const Hero = ({ title, subtitle }) => (
-  <div className="relative bg-gradient-to-b from-pinky-100 to-lavender-50 pt-14 pb-10 overflow-hidden">
-    <div className="absolute top-10 left-10 w-32 h-32 bg-primary-200 rounded-full blur-3xl opacity-30" />
-    <div className="absolute top-20 right-20 w-48 h-48 bg-purple-200 rounded-full blur-3xl opacity-30" />
-    <PageContainer className="relative text-center">
-      <motion.div animate={{ scale: [1, 1.15, 1] }} transition={{ repeat: Infinity, duration: 2 }}
-        className="mx-auto w-16 h-16 bg-white rounded-full shadow-lg flex items-center justify-center mb-5">
-        <Heart className="w-8 h-8 text-primary-500 fill-primary-500" />
-      </motion.div>
-      <h1 className="text-3xl sm:text-4xl font-bold text-gray-900">{title}</h1>
-      <p className="mt-3 text-gray-600 max-w-3xl mx-auto">{subtitle}</p>
-    </PageContainer>
-  </div>
+  <PageHero eyebrow="Love Day" title={title} description={subtitle} />
 );
 
 /** /loveday — invitations, love-day counter and milestone rewards (Love Day). */
@@ -125,17 +114,17 @@ const LoveDay = () => {
 
   if (!isAuthenticated || !canShop) {
     return (
-      <div className="bg-lavender-50 min-h-screen pb-16">
+      <div className="min-h-screen pb-16">
         <Hero title="Love Day - Đếm ngày yêu, nhận quà cột mốc"
           subtitle="Tạo hồ sơ cặp đôi cùng người ấy, LoveTee đếm từng ngày bên nhau và tặng voucher, điểm thưởng ở mỗi cột mốc." />
-        <PageContainer className="space-y-6">
+        <PageContainer className="space-y-6 pt-10">
           {error ? <ErrorState title="Không tải được cột mốc" message={error.message} onRetry={load} /> : <MilestoneList milestones={milestones} columns="sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" />}
           <div className="text-center">
             {isAuthenticated ? (
               <p className="text-sm text-gray-500">Love Day dành cho tài khoản khách hàng.</p>
             ) : (
-              <Link to="/login?redirect=%2Floveday" className="btn-primary px-8 py-3 inline-flex items-center gap-2">
-                <Heart className="w-4 h-4" /> Đăng nhập để bắt đầu
+              <Link to="/login?redirect=%2Floveday" className="pill-red">
+                Đăng nhập để bắt đầu <span className="pill-arrow"><Heart className="h-4 w-4" /></span>
               </Link>
             )}
           </div>
@@ -146,11 +135,11 @@ const LoveDay = () => {
 
   const status = couple?.status;
   return (
-    <div className="bg-lavender-50 min-h-screen pb-16">
-      {status !== 'active' && (
-        <Hero title="Love Day" subtitle="Mời người ấy ghép đôi để bắt đầu đếm ngày yêu và nhận quà ở mỗi cột mốc." />
-      )}
-      <PageContainer className={`space-y-6 ${status === 'active' ? 'pt-10' : ''}`}>
+    <div className="min-h-screen pb-16">
+      <Hero title="Love Day" subtitle={status === 'active'
+        ? 'Đếm từng ngày bên nhau, nhận quà ở mỗi cột mốc.'
+        : 'Mời người ấy ghép đôi để bắt đầu đếm ngày yêu và nhận quà ở mỗi cột mốc.'} />
+      <PageContainer className="space-y-6 pt-10">
         {error ? (
           <ErrorState title="Không tải được Love Day" message={error.message} onRetry={load} />
         ) : status === 'active' ? (

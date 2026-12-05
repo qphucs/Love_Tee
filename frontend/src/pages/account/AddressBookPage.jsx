@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
 import { AlertTriangle, Briefcase, Home, MapPin, Pencil, Plus, Star, Tag, Trash2 } from 'lucide-react';
 import { Button, Card, EmptyState, Skeleton } from '../../components/ui';
 import ErrorState from '../../components/shared/ErrorState';
@@ -13,13 +12,11 @@ const MAX_ADDRESSES = 20;
 const LABEL_ICONS = { home: Home, office: Briefcase, other: Tag };
 
 /** One address card: label, "Mặc định", recipient, masked phone, full address, actions. */
-const AddressCard = ({ address, onEdit, onDefault, onDelete, index }) => {
-  const reduceMotion = useReducedMotion();
+const AddressCard = ({ address, onEdit, onDefault, onDelete }) => {
   const Icon = LABEL_ICONS[address.label] || Tag;
   return (
-    <motion.div initial={reduceMotion ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: Math.min(index, 6) * 0.04 }}
-      className={`relative rounded-2xl border bg-white p-4 flex flex-col gap-3 ${address.isDefault ? 'border-primary-300 ring-1 ring-primary-200' : 'border-warm-200/80'}`}>
+    <div
+      className={`animate-fade-in relative rounded-2xl border bg-white p-4 flex flex-col gap-3 ${address.isDefault ? 'border-primary-300 ring-1 ring-primary-200' : 'border-warm-200/80'}`}>
       <div className="flex items-center gap-2 flex-wrap">
         <span className="inline-flex items-center gap-1 text-xs font-semibold text-warm-700 bg-warm-100 rounded-full px-2.5 py-1">
           <Icon className="w-3.5 h-3.5" /> {address.labelText}
@@ -49,7 +46,7 @@ const AddressCard = ({ address, onEdit, onDefault, onDelete, index }) => {
         <Button size="sm" variant="ghost" icon={Trash2} className="text-danger-600 hover:bg-danger-50 ml-auto" onClick={() => onDelete(address)}
           aria-label={`Xoá địa chỉ ${address.labelText}`}>Xoá</Button>
       </div>
-    </motion.div>
+    </div>
   );
 };
 
@@ -127,8 +124,8 @@ const AddressBookPage = () => {
         ) : (
           <>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {addresses.map((address, index) => (
-                <AddressCard key={address.addressId} index={index} address={address}
+              {addresses.map((address) => (
+                <AddressCard key={address.addressId} address={address}
                   onEdit={(item) => setEditing({ address: item })} onDefault={setDefault} onDelete={remove} />
               ))}
             </div>

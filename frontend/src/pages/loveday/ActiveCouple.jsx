@@ -89,7 +89,7 @@ const ActiveCouple = ({ couple, onClaim, claiming, onRename, onLeave, onMileston
     <div className="space-y-6">
       <CoupleProfileEditor couple={couple} onUpdated={onProfileChanged} />
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-6 items-start">
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-500 via-pinky-300 to-purple-300 p-8 text-white shadow-lg text-center">
+      <section className="relative overflow-hidden rounded-xl bg-primary-600 bg-[radial-gradient(circle_at_50%_0%,var(--color-primary-500)_0%,transparent_60%)] p-8 text-cream text-center">
         <div className="absolute -top-10 -right-10 w-40 h-40 rounded-full bg-white/10" />
         <div className="absolute -bottom-12 -left-8 w-44 h-44 rounded-full bg-white/10" />
         <div className="relative">
@@ -132,7 +132,7 @@ const ActiveCouple = ({ couple, onClaim, claiming, onRename, onLeave, onMileston
           </div>
           <div className="h-3 rounded-full bg-pinky-100 overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={100}
             aria-valuenow={next.progressPercent} aria-label="Tiến độ tới cột mốc tiếp theo">
-            <div className="h-full rounded-full bg-gradient-to-r from-primary-400 to-primary-600" style={{ width: `${next.progressPercent}%` }} />
+            <div className="h-full rounded-full bg-primary-600" style={{ width: `${next.progressPercent}%` }} />
           </div>
           <p className="text-sm text-gray-600 mt-2">
             Còn <strong>{daysLeft}</strong> ngày để nhận {next.rewardSummary}

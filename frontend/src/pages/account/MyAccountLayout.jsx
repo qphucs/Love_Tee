@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Copy, Heart } from 'lucide-react';
 import useAuth from '../../hooks/useAuth';
 import { coupleApi } from '../../services/coupleApi';
 import { assetUrl } from '../../services/apiClient';
 import { copyText } from '../../utils/shareText';
 import { ACCOUNT_MENU, currentAccountItem } from './accountMenu';
+import PageHero from '../../components/layout/PageHero';
 import PageContainer from '../../components/layout/PageContainer';
 
 /** Profile picture or the initials of the name. */
@@ -15,7 +15,7 @@ export const ProfileAvatar = ({ name, url, size = 56, className = '' }) => {
   return url ? (
     <img src={assetUrl(url)} alt="" className={`rounded-full object-cover bg-warm-100 ${className}`} style={{ width: size, height: size }} />
   ) : (
-    <span className={`rounded-full bg-gradient-to-br from-primary-400 to-pinky-300 text-white font-bold flex items-center justify-center ${className}`}
+    <span className={`rounded-full bg-primary-600 text-cream font-bold flex items-center justify-center ${className}`}
       style={{ width: size, height: size, fontSize: size * 0.36 }} aria-hidden="true">{initials}</span>
   );
 };
@@ -55,12 +55,8 @@ const MenuLink = ({ item, active }) => {
   }
   return (
     <NavLink to={item.to} end={item.end}
-      className={`relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-[15px] transition-colors ${
-        active ? 'text-primary-700 font-semibold' : 'text-warm-700 hover:text-warm-900 hover:bg-warm-50'}`}>
-      {active && (
-        <motion.span layoutId="account-menu-indicator" className="absolute inset-0 rounded-xl bg-primary-50 border border-primary-100"
-          transition={{ type: 'spring', stiffness: 500, damping: 40 }} aria-hidden="true" />
-      )}
+      className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${
+        active ? 'bg-primary-50 font-semibold text-primary-700 before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-primary-600' : 'text-warm-700 hover:bg-warm-50 hover:text-ink'}`}>
       <Icon className="relative w-[18px] h-[18px]" aria-hidden="true" />
       <span className="relative flex-1">{item.label}</span>
     </NavLink>
@@ -71,7 +67,7 @@ const Menu = ({ current }) => (
   <nav aria-label="Tài khoản của tôi" className="p-2 space-y-4">
     {ACCOUNT_MENU.map((section) => (
       <div key={section.group || 'other'}>
-        {section.group && <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-warm-400">{section.group}</p>}
+        {section.group && <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-warm-400">{section.group}</p>}
         <div className="space-y-0.5">
           {section.items.map((item) => <MenuLink key={item.key} item={item} active={current?.key === item.key} />)}
         </div>
@@ -83,11 +79,11 @@ const Menu = ({ current }) => (
 /** Phones: /me is a list of cards; each entry opens its own page with "back". */
 const MobileMenu = ({ user, loveDays }) => (
   <div className="space-y-4 lg:hidden">
-    <div className="bg-white rounded-2xl border border-warm-200/80"><UserCard user={user} loveDays={loveDays} /></div>
+    <div className="bg-white rounded-xl border border-warm-200"><UserCard user={user} loveDays={loveDays} /></div>
     {ACCOUNT_MENU.map((section) => (
       <div key={section.group || 'other'}>
         {section.group && <p className="px-1 pb-1.5 text-xs font-semibold uppercase tracking-wider text-warm-500">{section.group}</p>}
-        <div className="bg-white rounded-2xl border border-warm-200/80 divide-y divide-warm-100 overflow-hidden">
+        <div className="bg-white rounded-xl border border-warm-200 divide-y divide-warm-100 overflow-hidden">
           {section.items.map((item) => {
             const Icon = item.icon;
             const body = (
@@ -109,13 +105,11 @@ const MobileMenu = ({ user, loveDays }) => (
 );
 
 /**
- * /me — "Tài khoản của tôi". Desktop: user card and grouped menu on the left, the chosen section on the right (fades and
- * slides in, respecting prefers-reduced-motion). Phones: /me is the menu; a section page has a "back" link.
+ * /me — "Tài khoản của tôi". Desktop: user card and grouped menu on the left, the chosen section on the right (fades in). Phones: /me is the menu; a section page has a "back" link.
  */
 const MyAccountLayout = () => {
   const { user } = useAuth();
   const location = useLocation();
-  const reduceMotion = useReducedMotion();
   const [loveDays, setLoveDays] = useState(null);
   const current = currentAccountItem(location.pathname);
   const atRoot = location.pathname === '/me' || location.pathname === '/me/';
@@ -129,11 +123,11 @@ const MyAccountLayout = () => {
   }, []);
 
   return (
-    <div className="bg-warm-50/60 min-h-[70vh]">
-      <PageContainer className="py-6 sm:py-10">
-        <h1 className="sr-only">Tài khoản của tôi</h1>
-        <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] gap-6 items-start">
-          <aside className="hidden lg:block sticky top-24 bg-white rounded-2xl border border-warm-200/80 shadow-xs">
+    <div className="min-h-[70vh]">
+      <PageHero eyebrow={current?.label || 'Tài khoản'} title="Tài khoản của tôi" compact />
+      <PageContainer className="py-8 sm:py-10">
+        <div className="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] gap-8 items-start">
+          <aside className="hidden lg:block sticky top-24 rounded-xl border border-warm-200 bg-white">
             <UserCard user={user} loveDays={loveDays} />
             <div className="border-t border-warm-100" />
             <Menu current={current} />
@@ -146,16 +140,9 @@ const MyAccountLayout = () => {
                 <ChevronLeft className="w-4 h-4" /> Tài khoản của tôi
               </Link>
             )}
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div key={location.pathname}
-                initial={reduceMotion ? false : { opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={reduceMotion ? undefined : { opacity: 0, y: -4 }}
-                transition={{ duration: 0.18, ease: 'easeOut' }}
-                className={atRoot ? 'hidden lg:block' : ''}>
-                <Outlet />
-              </motion.div>
-            </AnimatePresence>
+            <div key={location.pathname} className={`animate-fade-in ${atRoot ? 'hidden lg:block' : ''}`}>
+              <Outlet />
+            </div>
           </main>
         </div>
       </PageContainer>

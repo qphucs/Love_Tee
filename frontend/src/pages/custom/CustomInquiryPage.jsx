@@ -12,6 +12,7 @@ import { assetUrl, CHECK_FIELDS_MESSAGE } from '../../services/apiClient';
 import { customInquiryApi, buildInquiryForm } from '../../services/customInquiryApi';
 import { getProductById } from '../../services/productApi';
 import { loginPathFor } from '../../routes/routePaths';
+import PageHero from '../../components/layout/PageHero';
 import PageContainer from '../../components/layout/PageContainer';
 import {
   COLOR_OPTIONS, DEFAULT_HOTLINE, PRICE_GUIDE, QUANTITY_OPTIONS, SIZE_OPTIONS, STEPS, STYLE_OPTIONS,
@@ -242,13 +243,10 @@ const CustomInquiryPage = () => {
   }
 
   return (
-    <PageContainer className="py-8 sm:py-10">
-      {/* ------------------------------------------------------------ intro */}
-      <header className="mb-8">
-        <p className="text-xs font-bold uppercase tracking-widest text-primary-600 mb-2">Áo custom LoveTee</p>
-        <h1 className="text-3xl sm:text-4xl font-extrabold text-ink">Thiết kế áo đôi theo ý bạn</h1>
-        <p className="text-warm-600 mt-2 max-w-2xl">Gửi ý tưởng và ảnh tham khảo, LoveTee sẽ gọi tư vấn và báo giá cho bạn. Không cần biết thiết kế.</p>
-      </header>
+    <>
+    <PageHero eyebrow="Áo custom LoveTee" title="Thiết kế áo đôi theo ý bạn"
+      description="Gửi ý tưởng và ảnh tham khảo, LoveTee sẽ gọi tư vấn và báo giá cho bạn. Không cần biết thiết kế." />
+    <PageContainer className="py-10">
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 mb-8">
         <ol className="lg:col-span-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -483,6 +481,7 @@ const CustomInquiryPage = () => {
         </div>
       </div>
     </PageContainer>
+    </>
   );
 };
 

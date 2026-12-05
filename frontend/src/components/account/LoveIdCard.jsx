@@ -50,7 +50,7 @@ const LoveIdCard = ({ loveId, changesLeftToday = 0, onChanged, compact = false }
   };
 
   return (
-    <div className={`rounded-2xl border border-primary-100 bg-gradient-to-br from-primary-50 via-white to-pinky-50 ${compact ? 'p-4' : 'p-5'}`}>
+    <div className={`rounded-2xl border border-warm-200 bg-cream ${compact ? 'p-4' : 'p-5'}`}>
       <div className="flex items-center gap-2 text-sm font-semibold text-primary-700">
         <Heart className="w-4 h-4 fill-primary-200" aria-hidden="true" /> ID LoveTee của bạn
       </div>

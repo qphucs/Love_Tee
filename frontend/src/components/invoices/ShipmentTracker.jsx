@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { motion } from 'framer-motion';
 import { Check, CheckCircle2, Copy, CheckCheck, Package, Truck, AlertTriangle } from 'lucide-react';
 import { resolveShipmentProgress } from '../../utils/shipmentStatus';
 
@@ -94,11 +93,9 @@ const ShipmentTracker = ({ invoice, className = '' }) => {
           {/* Background Track Line */}
           <div className="absolute left-8 right-8 top-5 hidden md:block h-1.5 bg-gray-100 -translate-y-1/2 rounded-full overflow-hidden">
             {/* Filled Progress Indicator */}
-            <motion.div
-              initial={{ width: 0 }}
-              animate={{ width: `${progress.progressPercent}%` }}
-              transition={{ duration: 0.8, ease: 'easeOut' }}
-              className="h-full bg-gradient-to-r from-primary-500 to-emerald-500 rounded-full"
+            <div
+              style={{ width: `${progress.progressPercent}%` }}
+              className="h-full rounded-full bg-primary-600 transition-[width] duration-500 ease-out"
             />
           </div>
 
@@ -118,7 +115,7 @@ const ShipmentTracker = ({ invoice, className = '' }) => {
                         isCompleted
                           ? 'bg-emerald-500 text-white shadow-md shadow-emerald-500/25'
                           : isActive
-                          ? 'bg-primary-600 text-white shadow-lg shadow-primary-500/30 ring-4 ring-primary-100'
+                          ? 'bg-primary-600 text-white ring-4 ring-primary-100'
                           : 'bg-gray-100 text-gray-400 border border-gray-200'
                       }`}
                     >
