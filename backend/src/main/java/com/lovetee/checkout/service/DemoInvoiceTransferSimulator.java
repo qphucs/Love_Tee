@@ -16,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -43,6 +44,8 @@ public class DemoInvoiceTransferSimulator {
     private final ObjectMapper objectMapper;
     private final Clock clock;
 
+    /** Transactional: reading the invoice's payment lines (lazy collection) needs an open session. */
+    @Transactional
     public InvoiceDetailResponse simulatePaid(Long customerId, Long invoiceId) {
         if (!demoMode.topupSimulationAllowed()) {
             throw new ResourceNotFoundException("Không có chức năng giả lập thanh toán");
