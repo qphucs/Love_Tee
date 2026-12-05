@@ -19,7 +19,7 @@ const PROMO_COUPONS = [
 const FEATURED_COUNT = 4;
 const STRIP_COUNT = 8;
 
-/** Banner slides: big two-line title, one photo in a portrait frame. */
+/** Banner slides: big two-line title, one photo shown whole. */
 const SLIDES = [
   { eyebrow: 'Bộ sưu tập mới', title: ['Áo đôi', 'Love Tee'], subtitle: 'Cùng nhau, mặc đẹp hơn.', photo: '/hero/couple-tee.jpg' },
   { eyebrow: 'Thu đông', title: ['Hoodie đôi', 'Ấm cả mùa'], subtitle: 'Mềm, dày dặn, mặc cặp cho đã.', photo: '/hero/couple-hoodie.jpg' },
@@ -59,11 +59,11 @@ const Hero = () => {
   return (
     <section aria-roledescription="carousel" aria-label="Banner"
       className="relative overflow-hidden bg-primary-600 bg-[radial-gradient(circle_at_62%_45%,var(--color-primary-500)_0%,transparent_50%)] text-cream">
-      <div className="container-page grid items-center gap-10 py-12 lg:min-h-[560px] lg:grid-cols-[1.15fr_1fr_240px] lg:gap-8 lg:py-16">
+      <div className="container-page grid items-center gap-10 py-12 lg:grid-cols-[1fr_1.2fr] lg:gap-14 lg:py-16">
         {/* copy */}
         <div key={index} className="animate-fade-in flex flex-col gap-6">
           <span className="eyebrow text-cream/70">{slide.eyebrow}</span>
-          <h1 className="font-display text-[56px] font-bold uppercase leading-[0.92] tracking-[0.005em] sm:text-[80px] xl:text-[104px]">
+          <h1 className="font-display text-[56px] font-bold uppercase leading-[0.92] tracking-[0.005em] sm:text-[80px] xl:text-[96px]">
             {slide.title[0]}<br />{slide.title[1]}
           </h1>
           <p className="max-w-sm text-lg italic leading-snug text-cream/85">{slide.subtitle}</p>
@@ -75,19 +75,21 @@ const Hero = () => {
           </div>
         </div>
 
-        {/* photo: portrait frame with a thin offset line */}
-        <div className="relative mx-auto w-full max-w-[340px] sm:max-w-[400px] lg:max-w-none">
+        {/* photo: the whole picture (3:2, same shape as the photos) with a thin offset line */}
+        <div className="relative">
           <div className="absolute inset-0 translate-x-3 translate-y-3 rounded-xl border border-cream/25" aria-hidden="true" />
-          <div className="relative aspect-[4/5] overflow-hidden rounded-xl bg-primary-700 lg:aspect-[5/6]">
+          <div className="relative aspect-[3/2] overflow-hidden rounded-xl bg-white">
             <img key={slide.photo} src={slide.photo} alt={`${slide.title.join(' ')} LoveTee`}
               className="animate-fade-in h-full w-full object-cover" />
           </div>
         </div>
+      </div>
 
-        {/* perks */}
-        <ul className="flex flex-col border-t border-cream/15 max-lg:hidden">
-          {PERKS.map(({ icon: Icon, text }) => (
-            <li key={text} className="flex items-center gap-4 border-b border-cream/15 py-5">
+      {/* perks */}
+      <div className="container-page">
+        <ul className="grid border-y border-cream/15 sm:grid-cols-3">
+          {PERKS.map(({ icon: Icon, text }, i) => (
+            <li key={text} className={`flex items-center gap-4 py-5 sm:px-6 ${i ? 'border-cream/15 max-sm:border-t sm:border-l' : 'sm:pl-0'}`}>
               <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-cream/30">
                 <Icon className="h-4 w-4" aria-hidden="true" />
               </span>
@@ -98,7 +100,7 @@ const Hero = () => {
       </div>
 
       {/* slide controls */}
-      <div className="container-page flex items-center justify-between gap-4 pb-8">
+      <div className="container-page flex items-center justify-between gap-4 py-6">
         <div className="flex items-center gap-4">
           <span className="font-display text-sm tracking-[0.1em] text-cream/70 tabular-nums">
             {String(index + 1).padStart(2, '0')} / {String(SLIDES.length).padStart(2, '0')}
