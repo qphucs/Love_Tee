@@ -47,17 +47,6 @@ public class Product {
     @Column(name = "price_base", nullable = false, precision = 15, scale = 2)
     private BigDecimal priceBase;
 
-    /** Sale price of one shirt bought on its own (NULL = no discount); under priceBase. See ProductPricing. */
-    @Column(name = "sale_price", precision = 15, scale = 2)
-    private BigDecimal salePrice;
-
-    /** Optional window of salePrice (NULL = no limit), Vietnam time. */
-    @Column(name = "sale_starts_at")
-    private LocalDateTime saleStartsAt;
-
-    @Column(name = "sale_ends_at")
-    private LocalDateTime saleEndsAt;
-
     /** Also sold as a pair: 2 shirts of this product, each with its own size and colour ("Áo cặp" collection). */
     @Column(name = "allow_pair", nullable = false)
     @Builder.Default

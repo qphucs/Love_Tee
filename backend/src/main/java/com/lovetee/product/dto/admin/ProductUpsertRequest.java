@@ -37,14 +37,6 @@ public class ProductUpsertRequest {
     @Digits(integer = 13, fraction = 2, message = "Giá bán không hợp lệ")
     private BigDecimal priceBase;
 
-    /** Sale price of one shirt bought on its own (null = no discount); under priceBase. */
-    @Digits(integer = 13, fraction = 2, message = "Giá giảm áo đơn không hợp lệ")
-    private BigDecimal salePrice;
-
-    /** Optional window of salePrice (null = no limit), Vietnam time. */
-    private LocalDateTime saleStartsAt;
-    private LocalDateTime saleEndsAt;
-
     /** Also sold as a pair ("Mở bán áo cặp"); null on update = unchanged. */
     private Boolean allowPair;
 

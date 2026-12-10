@@ -44,7 +44,9 @@ class CartPairTest {
     private final ProductVariantRepository variants = mock(ProductVariantRepository.class);
     private final ProductMapper mapper = mock(ProductMapper.class);
     private final CartService service = new CartService(repository, variants, mapper,
-            new CartLinePricing(new ProductPricing(Clock.systemDefaultZone())));
+            new CartLinePricing(new ProductPricing(Clock.systemDefaultZone(), productId -> java.util.Optional.of(
+                    new com.lovetee.product.service.PromotionLookup.RunningPromotion(1, "KM000001", "Sale", 10,
+                            java.time.LocalDateTime.now().plusDays(1))))));
     private final List<CartItem> cart = new ArrayList<>();
     private final AtomicLong ids = new AtomicLong(10);
     private Product product;
@@ -55,7 +57,7 @@ class CartPairTest {
     void setUp() {
         Category category = Category.builder().categoryId(1).categoryName("Áo").isActive(true).build();
         product = Product.builder().productId(1L).productName("Áo đôi").priceBase(new BigDecimal("250000"))
-                .salePrice(new BigDecimal("200000")).allowPair(true).pairPrice(new BigDecimal("450000"))
+                .allowPair(true).pairPrice(new BigDecimal("450000"))
                 .isActive(true).category(category).build();
         black = ProductVariant.builder().variantId(100L).product(product).size("M").color("Đen").sku("A").isActive(true).build();
         white = ProductVariant.builder().variantId(101L).product(product).size("S").color("Trắng").sku("B").isActive(true).build();
@@ -103,7 +105,7 @@ class CartPairTest {
     void twoSingleShirtsStayAtTheSinglePrice() {
         service.addItem(CUSTOMER, AddToCartRequest.builder().variantId(100L).quantity(2).build());
         CartResponse response = service.getCart(CUSTOMER);
-        assertThat(response.getSubtotalAmount()).isEqualByComparingTo("400000"); // 2 x sale 200.000
+        assertThat(response.getSubtotalAmount()).isEqualByComparingTo("450000"); // 2 x campaign -10% 225.000
         assertThat(response.getItems().get(0).getOriginalUnitPrice()).isEqualByComparingTo("250000");
     }
 
@@ -114,7 +116,7 @@ class CartPairTest {
         service.addItem(CUSTOMER, AddToCartRequest.builder().variantId(100L).quantity(1).build());
         assertThat(cart).hasSize(3);
         assertThat(cart.stream().filter(line -> line.getPairGroupId() != null)).allSatisfy(line -> assertThat(line.getQuantity()).isEqualTo(2));
-        assertThat(service.getCart(CUSTOMER).getSubtotalAmount()).isEqualByComparingTo("1100000"); // 2 pairs + 1 single
+        assertThat(service.getCart(CUSTOMER).getSubtotalAmount()).isEqualByComparingTo("1125000"); // 2 pairs + 1 single
     }
 
     @Test

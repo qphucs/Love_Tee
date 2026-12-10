@@ -78,6 +78,7 @@ public class PosService {
     private final ShopInvoiceService shopInvoiceService;
     private final PosTransferService posTransferService;
     private final PosShiftService shiftService;
+    private final ProductPricing productPricing;
     private final Clock clock;
 
     // ---------------------------------------------------------------- catalogue
@@ -91,7 +92,7 @@ public class PosService {
                 .collect(Collectors.groupingBy(StockRow::productId, LinkedHashMap::new, Collectors.toList()));
         Map<Long, Product> products = productRepository.findAllById(byProduct.keySet()).stream()
                 .collect(Collectors.toMap(Product::getProductId, Function.identity()));
-        ProductPricing pricing = new ProductPricing(clock);
+        ProductPricing pricing = productPricing;
         Map<Long, ProductVariant> entities = variantRepository.findAllById(
                         rows.stream().map(row -> row.variantId().longValue()).toList()).stream()
                 .collect(Collectors.toMap(ProductVariant::getVariantId, Function.identity()));
@@ -120,7 +121,7 @@ public class PosService {
         if (code == null || code.isBlank()) {
             throw new BadRequestException("Vui lòng nhập mã SKU");
         }
-        ProductPricing pricing = new ProductPricing(clock);
+        ProductPricing pricing = productPricing;
         return stockQuery.findByCode(code)
                 .map(row -> toVariant(row, variantRepository.findById(row.variantId().longValue()).orElse(null), pricing))
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm có mã \"" + code.trim() + "\""));
@@ -217,7 +218,7 @@ public class PosService {
         if (quantities.isEmpty() && pairs.isEmpty()) {
             throw new BadRequestException("Giỏ hàng đang trống");
         }
-        ProductPricing pricing = new ProductPricing(clock);
+        ProductPricing pricing = productPricing;
         List<QuoteLine> lines = new ArrayList<>();
         List<InvoiceDetail> details = new ArrayList<>();
         // units of each variant in the whole cart (single shirts and pairs), for the reserved-stock warnings

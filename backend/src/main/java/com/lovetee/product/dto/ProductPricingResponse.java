@@ -23,14 +23,21 @@ public class ProductPricingResponse {
     /** Single shirt: price range now (sale price when the sale is on). */
     private BigDecimal minPrice;
     private BigDecimal maxPrice;
-    /** The single sale applies now. */
+    /** A sale campaign ("Chương trình giảm giá") applies now. */
     private Boolean saleActive;
-    /** Percentage off of the single sale (0 when no sale applies). */
+    /** Percentage off of the single shirt at the shared price (0 when no campaign applies). */
     private Integer discountPercent;
-    /** Settings of the single sale (also when it does not apply now, e.g. not started yet). */
+    /** Single shirt at the shared price with the campaign applied (null when no campaign applies). */
     private BigDecimal salePrice;
+    /** Not used any more (campaigns have their own window); kept for older clients. */
     private LocalDateTime saleStartsAt;
+    /** End of the running campaign (excluded). */
     private LocalDateTime saleEndsAt;
+    /** The running campaign: id, code KM000001, name and percentage off (null when none). */
+    private Integer promotionId;
+    private String promotionCode;
+    private String promotionName;
+    private Integer promotionPercent;
 
     /** The product is also sold as a pair (2 shirts, each with its own size and colour). */
     private Boolean allowPair;

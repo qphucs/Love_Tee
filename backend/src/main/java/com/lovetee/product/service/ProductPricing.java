@@ -2,23 +2,27 @@ package com.lovetee.product.service;
 
 import com.lovetee.product.entity.Product;
 import com.lovetee.product.entity.ProductVariant;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 /**
  * The one place that decides what a shirt or a pair costs right now (shop, cart, checkout, invoice, POS).
  * <ul>
  *   <li>Original price of a shirt: the variant's own price, else the product's shared price ({@link
  *       ProductVariant#getEffectivePrice()}).</li>
- *   <li>Single sale ("Giá giảm áo đơn"): products.sale_price replaces the shared price while its window is open; a
- *       variant with its own price gets the same percentage off, rounded to 1.000 ₫.</li>
+ *   <li>Sale campaign ("Chương trình giảm giá", {@link PromotionLookup}): while a campaign runs for the product, a
+ *       shirt costs its original price x (100 - percent) / 100, rounded to 1.000 ₫. This is the price before
+ *       vouchers.</li>
  *   <li>Pair ("Áo cặp", only when the product allows pairs): original = the two original prices. products.pair_price is
  *       the price of a pair of two shirts at the shared price while its window is open; a pair with a variant at its
- *       own price gets the same percentage off, rounded to 1.000 ₫. No pair sale = the pair costs its original price.
+ *       own price gets the same percentage off, rounded to 1.000 ₫. A running campaign takes its percentage off the
+ *       original pair too; the pair costs the lower of the two, so it is never dearer than two shirts on sale.
  *       The pair price is split between the two shirts in proportion to their original prices (the halves always add
  *       up to the pair price), so returning one shirt refunds its own share.</li>
  * </ul>
@@ -32,9 +36,17 @@ public class ProductPricing {
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
 
     private final Clock clock;
+    private final PromotionLookup promotions;
 
+    /** Prices without any sale campaign (tests). */
     public ProductPricing(Clock clock) {
+        this(clock, PromotionLookup.NONE);
+    }
+
+    @Autowired
+    public ProductPricing(Clock clock, PromotionLookup promotions) {
         this.clock = clock;
+        this.promotions = promotions;
     }
 
     /** Price of one shirt bought on its own. */
@@ -74,11 +86,15 @@ public class ProductPricing {
         return LocalDateTime.now(clock);
     }
 
-    /** The single sale of the product applies now. */
+    /** The sale campaign running now for the product, if any. */
+    public Optional<PromotionLookup.RunningPromotion> promotionOf(Product product) {
+        return product == null || product.getProductId() == null ? Optional.empty()
+                : promotions.runningFor(product.getProductId());
+    }
+
+    /** A sale campaign applies to the product now. */
     public boolean saleActive(Product product) {
-        return product != null && positive(product.getSalePrice()) && positive(product.getPriceBase())
-                && product.getSalePrice().compareTo(product.getPriceBase()) < 0
-                && open(product.getSaleStartsAt(), product.getSaleEndsAt());
+        return promotionOf(product).isPresent();
     }
 
     /** The pair sale of the product applies now (the product must allow pairs). */
@@ -92,14 +108,11 @@ public class ProductPricing {
     /** Price of one shirt bought on its own, now. */
     public Price single(ProductVariant variant) {
         BigDecimal original = money(variant.getEffectivePrice());
-        Product product = variant.getProduct();
-        if (!saleActive(product)) {
+        Optional<PromotionLookup.RunningPromotion> promotion = promotionOf(variant.getProduct());
+        if (promotion.isEmpty()) {
             return new Price(original, original);
         }
-        BigDecimal sale = usesSharedPrice(variant)
-                ? money(product.getSalePrice())
-                : sameShare(original, product.getSalePrice(), product.getPriceBase());
-        return new Price(original, cap(sale, original));
+        return new Price(original, cap(afterPercent(original, promotion.get().percent()), original));
     }
 
     /** Price of one pair made of these two shirts (they may be the same variant), now. */
@@ -116,6 +129,10 @@ public class ProductPricing {
                     : sameShare(original, product.getPairPrice(), sharedPair);
             price = cap(price, original);
         }
+        Optional<PromotionLookup.RunningPromotion> promotion = promotionOf(product);
+        if (promotion.isPresent()) {
+            price = price.min(cap(afterPercent(original, promotion.get().percent()), original));
+        }
         BigDecimal firstShare = original.signum() == 0
                 ? price.divide(BigDecimal.TWO, 0, RoundingMode.DOWN)
                 : price.multiply(firstOriginal).divide(original, 0, RoundingMode.HALF_UP);
@@ -128,6 +145,11 @@ public class ProductPricing {
             return 0;
         }
         return original.subtract(price).multiply(HUNDRED).divide(original, 0, RoundingMode.HALF_UP).intValue();
+    }
+
+    /** original x (100 - percent) / 100, rounded to 1.000 ₫. */
+    public static BigDecimal afterPercent(BigDecimal original, int percent) {
+        return sameShare(original, BigDecimal.valueOf(100L - percent), HUNDRED);
     }
 
     private boolean open(LocalDateTime startsAt, LocalDateTime endsAt) {

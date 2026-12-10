@@ -385,21 +385,11 @@ public class AdminProductService {
     }
 
     /**
-     * Sale prices of a create / update. Single sale: under the shared price, optional window. Pair: allowPair (null =
-     * unchanged on update), pair sale price under 2 x the shared price, optional window. A window needs its price and
-     * an end after its start.
+     * Pair prices of a create / update: allowPair (null = unchanged on update), pair sale price under 2 x the shared
+     * price, optional window (end after start). The single sale is set by a sale campaign ("Chương trình giảm giá").
      */
     private void applyPrices(Product product, ProductUpsertRequest request) {
         BigDecimal base = product.getPriceBase();
-        BigDecimal sale = request.getSalePrice();
-        if (sale != null && (sale.signum() <= 0 || sale.compareTo(base) >= 0)) {
-            throw new BadRequestException("Giá giảm áo đơn phải lớn hơn 0 và nhỏ hơn giá bán " + MoneyFormat.vnd(base));
-        }
-        checkWindow(sale, request.getSaleStartsAt(), request.getSaleEndsAt(), "giá giảm áo đơn");
-        product.setSalePrice(sale);
-        product.setSaleStartsAt(sale == null ? null : request.getSaleStartsAt());
-        product.setSaleEndsAt(sale == null ? null : request.getSaleEndsAt());
-
         if (request.getAllowPair() != null) {
             product.setAllowPair(request.getAllowPair());
         }

@@ -21,6 +21,8 @@ import com.lovetee.product.entity.ProductVariant;
 import com.lovetee.product.repository.ProductRepository;
 import com.lovetee.product.repository.ProductVariantRepository;
 import com.lovetee.product.service.ProductMapper;
+import com.lovetee.product.service.ProductPricing;
+import com.lovetee.product.service.PromotionLookup;
 import com.lovetee.security.AuthenticatedUser;
 import com.lovetee.staff.StaffAccessService;
 import com.lovetee.staff.StaffAccessService.StaffMember;
@@ -43,6 +45,8 @@ import static org.mockito.Mockito.*;
 
 /** Selling at the counter: one transaction that takes the stock (with ledger rows) and checks the payments. */
 class PosServiceTest {
+
+    private static final Clock CLOCK = Clock.fixed(InMemoryStock.NOW.atZone(InMemoryStock.VN).toInstant(), InMemoryStock.VN);
 
     private static final AuthenticatedUser POS1 = new AuthenticatedUser(5, "pos1@lovetee.com", "staff", null);
     /** The admin sells too: every admin has a staff profile (here staff 9) and a customer profile (40). */
@@ -89,7 +93,10 @@ class PosServiceTest {
         service = new PosService(access, mock(StockQuery.class), mock(ProductRepository.class),
                 variantRepository, mock(ProductMapper.class), customerRepository, voucherService, invoiceRepository, codes,
                 new InvoiceStockService(stock.service), statusService, shopInvoiceService, mock(PosTransferService.class), shiftService,
-                Clock.fixed(InMemoryStock.NOW.atZone(InMemoryStock.VN).toInstant(), InMemoryStock.VN));
+                new ProductPricing(CLOCK, productId -> productId == 2L
+                        ? Optional.of(new PromotionLookup.RunningPromotion(1, "KM000001", "Sale", 20, InMemoryStock.NOW.plusDays(1)))
+                        : Optional.empty()),
+                CLOCK);
     }
 
     private static OrderItem item(int variantId, int quantity) {
@@ -270,8 +277,8 @@ class PosServiceTest {
     @Test
     void aPairAtTheCounterIsTwoLinesAtThePairPriceAndASaleAppliesToSingles() {
         Product pairShirt = Product.builder().productId(2L).productName("Áo Cặp").isActive(true)
-                .priceBase(BigDecimal.valueOf(250_000)).salePrice(BigDecimal.valueOf(200_000))
-                .allowPair(true).pairPrice(BigDecimal.valueOf(450_000)).build();
+                .priceBase(BigDecimal.valueOf(250_000))
+                .allowPair(true).pairPrice(BigDecimal.valueOf(380_000)).build();
         when(variantRepository.findById(anyLong())).thenAnswer(call -> Optional.of(ProductVariant.builder()
                 .variantId(call.getArgument(0)).sku("AC-" + call.getArgument(0)).size("M").color("Black").isActive(true)
                 .product(pairShirt).build()));
@@ -285,9 +292,9 @@ class PosServiceTest {
         Quote quote = service.quote(POS1, request);
 
         assertThat(quote.lines()).hasSize(3);
-        assertThat(quote.subtotal()).isEqualByComparingTo("650000"); // single on sale 200.000 + pair 450.000
+        assertThat(quote.subtotal()).isEqualByComparingTo("580000"); // single -20% 200.000 + pair 380.000
         assertThat(quote.lines().stream().filter(line -> "pair-1".equals(line.pairKey())))
-                .hasSize(2).allSatisfy(line -> assertThat(line.pairPrice()).isEqualByComparingTo("450000"));
+                .hasSize(2).allSatisfy(line -> assertThat(line.pairPrice()).isEqualByComparingTo("380000"));
         assertThat(quote.lines().get(0).originalUnitPrice()).isEqualByComparingTo("250000");
     }
 

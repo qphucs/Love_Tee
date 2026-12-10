@@ -4,8 +4,11 @@ import com.lovetee.common.search.KeywordSearch;
 import com.lovetee.product.dto.ProductSearchCriteria;
 import com.lovetee.product.entity.Product;
 import com.lovetee.product.entity.ProductVariant;
+import com.lovetee.promotion.entity.Promotion;
 import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
@@ -57,7 +60,7 @@ public final class ProductSpecifications {
                 predicates.add(cb.isTrue(root.get("allowPair")));
             }
             // price filter and sort on the price shown now (sale applied; per pair in the pair collection)
-            Expression<BigDecimal> shownPrice = shownPrice(root, cb, criteria);
+            Expression<BigDecimal> shownPrice = shownPrice(root, query, cb, criteria);
             if (criteria.getMinPrice() != null) {
                 predicates.add(cb.greaterThanOrEqualTo(shownPrice, criteria.getMinPrice()));
             }
@@ -97,24 +100,42 @@ public final class ProductSpecifications {
     }
 
     /**
-     * Price shown now at the shared price (same rule as ProductPricing): the single sale price while its window is
-     * open, else the shared price; in the pair collection the pair sale price while its window is open, else 2 x the
-     * shared price.
+     * Price shown now at the shared price (same rule as ProductPricing): the shared price less the percentage of the
+     * sale campaign running for the product; in the pair collection the lower of the pair sale price (while its window
+     * is open) and 2 x the shared price less that percentage. Used to filter and sort (not rounded to 1.000 ₫).
      */
-    private static Expression<BigDecimal> shownPrice(Root<Product> root, CriteriaBuilder cb, ProductSearchCriteria criteria) {
+    private static Expression<BigDecimal> shownPrice(Root<Product> root, CriteriaQuery<?> query, CriteriaBuilder cb,
+                                                     ProductSearchCriteria criteria) {
         LocalDateTime now = criteria.getNow() != null ? criteria.getNow() : LocalDateTime.now();
         Expression<BigDecimal> base = root.get("priceBase");
+        Expression<Integer> percent = cb.coalesce(runningPercent(root, query, cb, now), 0);
+        Expression<Number> keep = cb.quot(cb.diff(cb.literal(100), percent), cb.literal(100.0));
         if (isPairCollection(criteria)) {
+            Expression<BigDecimal> twoShirts = cb.prod(base, BigDecimal.TWO);
+            Expression<BigDecimal> campaignPair = cb.toBigDecimal(cb.prod(twoShirts, keep));
             Expression<BigDecimal> pairPrice = root.get("pairPrice");
             Predicate active = cb.and(cb.isNotNull(pairPrice), cb.greaterThan(pairPrice, BigDecimal.ZERO),
-                    cb.lessThan(pairPrice, cb.prod(base, BigDecimal.TWO)),
+                    cb.lessThan(pairPrice, twoShirts),
                     open(root, cb, "pairSaleStartsAt", "pairSaleEndsAt", now));
-            return cb.<BigDecimal>selectCase().when(active, pairPrice).otherwise(cb.prod(base, BigDecimal.TWO));
+            return cb.<BigDecimal>selectCase()
+                    .when(cb.and(active, cb.lessThan(pairPrice, campaignPair)), pairPrice)
+                    .otherwise(campaignPair);
         }
-        Expression<BigDecimal> salePrice = root.get("salePrice");
-        Predicate active = cb.and(cb.isNotNull(salePrice), cb.greaterThan(salePrice, BigDecimal.ZERO),
-                cb.lessThan(salePrice, base), open(root, cb, "saleStartsAt", "saleEndsAt", now));
-        return cb.<BigDecimal>selectCase().when(active, salePrice).otherwise(base);
+        return cb.toBigDecimal(cb.prod(base, keep));
+    }
+
+    /** Biggest percentage of the enabled campaigns running at now for the product (NULL when none). */
+    private static Subquery<Integer> runningPercent(Root<Product> root, CriteriaQuery<?> query, CriteriaBuilder cb,
+                                                    LocalDateTime now) {
+        Subquery<Integer> subquery = query.subquery(Integer.class);
+        Root<Promotion> promotion = subquery.from(Promotion.class);
+        Join<Promotion, Long> productId = promotion.join("productIds");
+        subquery.select(cb.max(promotion.get("discountPercent")))
+                .where(cb.equal(productId, root.get("productId")),
+                        cb.isTrue(promotion.get("isActive")),
+                        cb.lessThanOrEqualTo(promotion.get("startsAt"), now),
+                        cb.greaterThan(promotion.get("endsAt"), now));
+        return subquery;
     }
 
     private static Predicate open(Root<Product> root, CriteriaBuilder cb, String startField, String endField, LocalDateTime now) {
