@@ -351,6 +351,7 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
                         <p className="font-medium text-gray-900">
                           {item.productName}
                           {item.customRequestId && <span className="ml-2 text-[11px] font-semibold text-primary-600 bg-primary-50 px-2 py-0.5 rounded-full">Custom</span>}
+                          {item.gift && <span className="ml-2 text-[11px] font-semibold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full">Quà tặng · 0 ₫</span>}
                         </p>
                         <p className="text-xs text-gray-500 break-words">{optionLine(item.option)} × {item.quantity}</p>
                         <p className="text-xs text-gray-400">

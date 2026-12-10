@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Check, Copy, Heart, Ticket, TimerReset } from 'lucide-react';
+import { Check, Copy, Gift, Heart, Percent, Ticket, TimerReset, Truck } from 'lucide-react';
 import voucherApi from '../services/voucherApi';
 import Loading from '../components/shared/Loading';
 import ErrorState from '../components/shared/ErrorState';
@@ -8,6 +8,16 @@ import EmptyState from '../components/shared/EmptyState';
 import Pagination, { PAGE_SIZES } from '../components/shared/Pagination';
 import { formatDate, formatDateTime } from '../utils/formatDate';
 import toast from '../components/feedback/toastStore';
+import { VOUCHER_GROUPS, groupOfType } from '../utils/loveRewardOptions';
+
+const GROUP_ICONS = { discount: Percent, shipping: Truck, gift: Gift };
+/** Left block of a card by group (wine × cream). */
+const GROUP_BLOCK = {
+  discount: 'bg-primary-600 text-white',
+  shipping: 'bg-sky-700 text-white',
+  gift: 'bg-amber-600 text-white',
+};
+const CHANNEL_TEXT = { online: 'Chỉ mua online', pos: 'Chỉ tại cửa hàng' };
 
 const TABS = [
   { key: 'available', label: 'Có thể dùng' },
@@ -25,6 +35,9 @@ const VoucherCard = ({ voucher, tab }) => {
   const [copied, setCopied] = useState(false);
   const muted = tab !== 'available';
   const urgent = tab === 'available' && voucher.daysLeft != null && voucher.daysLeft <= 3;
+  const group = voucher.group || groupOfType(voucher.discountType);
+  const Icon = voucher.sharedWithCouple ? Heart : GROUP_ICONS[group] || Ticket;
+  const groupInfo = VOUCHER_GROUPS.find((item) => item.value === group);
 
   const copy = async () => {
     try {
@@ -38,17 +51,22 @@ const VoucherCard = ({ voucher, tab }) => {
   };
 
   return (
-    <article className={`flex rounded-2xl border bg-white overflow-hidden ${muted ? 'border-gray-100 opacity-70' : 'border-pink-100 shadow-sm'}`}>
-      <div className={`w-24 sm:w-28 shrink-0 flex flex-col items-center justify-center gap-1 p-3 text-center ${muted ? 'bg-gray-100 text-gray-500' : 'bg-pink-500 text-white'}`}>
-        {voucher.sharedWithCouple ? <Heart className="w-6 h-6" /> : <Ticket className="w-6 h-6" />}
-        <span className="text-[11px] font-semibold leading-tight">{voucher.sharedWithCouple ? 'Voucher cặp đôi' : 'Voucher'}</span>
+    <article className={`flex rounded-2xl border bg-white overflow-hidden ${muted ? 'border-gray-100 opacity-70' : 'border-warm-200 shadow-sm'}`}>
+      <div className={`w-24 sm:w-28 shrink-0 flex flex-col items-center justify-center gap-1 p-3 text-center ${muted ? 'bg-gray-100 text-gray-500' : GROUP_BLOCK[group]}`}>
+        {voucher.gift?.imageUrl
+          ? <img src={voucher.gift.imageUrl} alt="" className="h-12 w-12 rounded-lg object-cover ring-2 ring-white/70" />
+          : <Icon className="w-6 h-6" />}
+        <span className="text-[11px] font-semibold leading-tight">{groupInfo?.short || 'Voucher'}</span>
+        {voucher.sharedWithCouple && <span className="text-[10px] leading-tight opacity-90">Dùng chung cặp đôi</span>}
       </div>
       <div className="flex-1 min-w-0 p-4">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono font-bold text-gray-900">{voucher.label || voucher.code}</span>
           {voucher.source === 'milestone' && voucher.milestoneName && (
-            <span className="text-[11px] px-2 py-0.5 rounded-full bg-pink-50 text-pink-700">Quà cột mốc {voucher.milestoneName}</span>
+            <span className="text-[11px] px-2 py-0.5 rounded-full bg-primary-50 text-primary-700">Quà cột mốc {voucher.milestoneName}</span>
           )}
+          {CHANNEL_TEXT[voucher.channel] && <span className="text-[11px] px-2 py-0.5 rounded-full bg-sky-50 text-sky-700">{CHANNEL_TEXT[voucher.channel]}</span>}
+          {voucher.firstOrderOnly && <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-50 text-amber-800">Đơn đầu tiên</span>}
           {voucher.source === 'public' && <span className="text-[11px] px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">Mã công khai</span>}
         </div>
         <p className="mt-1 font-semibold text-gray-900">{voucher.summary}</p>
@@ -64,11 +82,13 @@ const VoucherCard = ({ voucher, tab }) => {
         </div>
       </div>
       {tab === 'available' && (
-        <div className="flex flex-col justify-center gap-2 p-3 border-l border-dashed border-pink-100">
-          <button type="button" onClick={copy} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-pink-50 text-pink-700 text-xs font-semibold hover:bg-pink-100">
+        <div className="flex flex-col justify-center gap-2 p-3 border-l border-dashed border-warm-200">
+          <button type="button" onClick={copy} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary-50 text-primary-700 text-xs font-semibold hover:bg-primary-100">
             {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />} {copied ? 'Đã chép' : 'Sao chép'}
           </button>
-          <Link to="/products" className="text-center text-xs font-semibold text-gray-600 hover:text-pink-600">Dùng ngay</Link>
+          {voucher.channel === 'pos'
+            ? <span className="text-center text-xs text-gray-500">Đưa mã khi<br />mua tại quầy</span>
+            : <Link to="/products" className="text-center text-xs font-semibold text-gray-600 hover:text-primary-600">Dùng ngay</Link>}
         </div>
       )}
     </article>
@@ -81,6 +101,7 @@ const MyVouchers = () => {
   const tab = TABS.some((item) => item.key === searchParams.get('tab')) ? searchParams.get('tab') : 'available';
   const page = Math.max(0, (Number(searchParams.get('page')) || 1) - 1);
   const size = PAGE_SIZES.includes(Number(searchParams.get('size'))) ? Number(searchParams.get('size')) : 10;
+  const group = VOUCHER_GROUPS.some((item) => item.value === searchParams.get('group')) ? searchParams.get('group') : '';
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -89,13 +110,13 @@ const MyVouchers = () => {
     setLoading(true);
     setError(null);
     try {
-      setResult(await voucherApi.getMine(tab, page, size));
+      setResult(await voucherApi.getMine(tab, page, size, group));
     } catch (err) {
       setError(err);
     } finally {
       setLoading(false);
     }
-  }, [tab, page, size]);
+  }, [tab, page, size, group]);
 
   // page and size stay in the URL (F5 keeps the page); a new tab starts at page 1
   const goTo = (changes) => setSearchParams((current) => {
@@ -121,18 +142,30 @@ const MyVouchers = () => {
       <div role="tablist" className="mt-6 flex gap-2 overflow-x-auto pb-1">
         {TABS.map((item) => (
           <button key={item.key} type="button" role="tab" aria-selected={tab === item.key}
-            onClick={() => setSearchParams(item.key === 'available' ? {} : { tab: item.key })}
-            className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap ${tab === item.key ? 'bg-pink-600 text-white' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
+            onClick={() => setSearchParams({ ...(item.key === 'available' ? {} : { tab: item.key }), ...(group ? { group } : {}) })}
+            className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap ${tab === item.key ? 'bg-primary-600 text-white' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
             {item.label}
           </button>
         ))}
+      </div>
+      <div className="mt-3 flex gap-2 overflow-x-auto pb-1" aria-label="Loại voucher">
+        {[{ value: '', short: 'Tất cả loại' }, ...VOUCHER_GROUPS].map((item) => {
+          const ChipIcon = GROUP_ICONS[item.value];
+          const active = group === item.value;
+          return (
+            <button key={item.value || 'all'} type="button" aria-pressed={active} onClick={() => goTo({ group: item.value, page: '' })}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border ${active ? 'border-primary-600 bg-primary-50 text-primary-700' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'}`}>
+              {ChipIcon && <ChipIcon className="w-3.5 h-3.5" aria-hidden="true" />} {item.short}
+            </button>
+          );
+        })}
       </div>
 
       <div className="mt-6">
         {loading ? <Loading text="Đang tải voucher..." /> : error ? (
           <ErrorState title="Không tải được voucher" message={error.message} onRetry={load} />
         ) : !result || vouchers.length === 0 ? (
-          <EmptyState icon={Ticket} title="Chưa có voucher" description={EMPTY_TEXT[tab]}
+          <EmptyState icon={Ticket} title="Chưa có voucher" description={group ? 'Không có voucher nào thuộc loại này.' : EMPTY_TEXT[tab]}
             actionText={tab === 'available' ? 'Đến Love Day' : undefined} actionLink={tab === 'available' ? '/loveday' : undefined} />
         ) : (
           <>

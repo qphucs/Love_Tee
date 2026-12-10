@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  AlertTriangle, Camera, CheckCircle2, ChevronDown, FileText, Lightbulb, LockKeyhole, Maximize2, RotateCcw, Minimize2, Wallet,
+  AlertTriangle, Camera, CheckCircle2, ChevronDown, FileText, Gift, Lightbulb, LockKeyhole, Maximize2, RotateCcw, Minimize2, Wallet,
   PackageSearch, Plus, Printer, ShoppingCart, Ticket,
   Trash2, UserPlus, UserRound, X,
 } from 'lucide-react';
@@ -31,6 +31,7 @@ import { PAY_METHODS } from '../../components/pos/payMethods';
 import { posApi, staffCustomerApi } from '../../services/storeApi';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { useStaffPos } from '../../layouts/staffPosContext';
+import { GROUP_TONES, VOUCHER_GROUPS, groupOfType } from '../../utils/loveRewardOptions';
 
 /** "SKU (M / Đen): tồn 6, đang giữ 6, bán 1 sẽ còn 5" (a quote warning of the backend). */
 const reservedText = (warning) => `${warning.sku} (${warning.size} / ${warning.color}): đơn online đang chờ ${warning.reserved} cái, tồn ${warning.stock}, bán ${warning.quantity} sẽ còn ${warning.stock - warning.quantity}`;
@@ -419,11 +420,18 @@ const StaffPos = () => {
     toast.info(`Đã tự áp ${best.code}: giảm nhiều nhất cho khách này (-${formatCurrency(best.discountAmount)})`);
   }, [customerId, voucherOptionsFor, autoVoucherFor, voucherCodes.length, cart.length, voucherOptions, toast]);
 
-  // one discount voucher per order (free-shipping ones do not exist at the counter): picking another one replaces it
+  // one voucher of each group per order (discount, gift; free shipping does not exist at the counter): picking another
+  // voucher of a group replaces the one of that group
+  const groupOfCode = (code) => {
+    const option = voucherOptions.find((item) => item.code === code);
+    return option ? option.group || groupOfType(option.discountType) : 'discount';
+  };
   const chooseVoucher = (code) => {
     setVoucherOpen(false);
-    setVoucherCodes([code]);
+    const group = groupOfCode(code);
+    setVoucherCodes((current) => [...current.filter((item) => groupOfCode(item) !== group), code]);
   };
+  const removeVoucher = (code) => setVoucherCodes((current) => current.filter((item) => item !== code));
   const usableVouchers = voucherOptions.filter((option) => option.eligible && !voucherCodes.includes(option.code)).length;
 
   /** After a payment: the paid tab is closed, the next waiting one (or a new empty one) is shown. */
@@ -809,7 +817,7 @@ const StaffPos = () => {
                 return refused ? (
                   <div key={code} className="text-xs px-3 py-2 rounded-xl bg-red-50 text-red-700 flex justify-between items-center gap-2">
                     <span className="min-w-0"><strong className="font-mono">{code}</strong> · {refused.message}</span>
-                    <button type="button" onClick={() => setVoucherCodes([])} aria-label={`Gỡ ${code}`} className="p-0.5 rounded hover:bg-black/5"><X className="w-3.5 h-3.5" /></button>
+                    <button type="button" onClick={() => removeVoucher(code)} aria-label={`Gỡ ${code}`} className="p-0.5 rounded hover:bg-black/5"><X className="w-3.5 h-3.5" /></button>
                   </div>
                 ) : (
                   <div key={code} className="rounded-xl border border-green-200 bg-green-50 px-3 py-2.5 text-sm text-green-900">
@@ -818,28 +826,39 @@ const StaffPos = () => {
                         Đang áp dụng voucher{option?.recommended ? ' tốt nhất' : ''}</p>
                       <span className="inline-flex gap-1 shrink-0">
                         <button type="button" onClick={() => setVoucherOpen((open) => !open)} className="px-2 py-0.5 rounded-md text-xs font-semibold text-green-800 hover:bg-green-100">Đổi</button>
-                        <button type="button" onClick={() => setVoucherCodes([])} aria-label={`Gỡ ${code}`} className="p-0.5 rounded hover:bg-green-100"><X className="w-3.5 h-3.5" /></button>
+                        <button type="button" onClick={() => removeVoucher(code)} aria-label={`Gỡ ${code}`} className="p-0.5 rounded hover:bg-green-100"><X className="w-3.5 h-3.5" /></button>
                       </span>
                     </div>
                     <div className="mt-1 flex items-center justify-between gap-2">
                       <span className="font-mono font-semibold">{code}</span>
                       {option?.summary && <span className="text-[11px] rounded-md bg-white/70 border border-green-200 px-1.5 py-0.5 truncate">{option.summary}</span>}
                     </div>
-                    <div className="mt-1 flex justify-between text-xs">
-                      <span className="text-green-700">Giá trị giảm</span>
-                      <strong>{applied ? `-${formatCurrency(applied.discountAmount)}` : 'đang tính...'}</strong>
-                    </div>
+                    {applied?.discountType === 'gift' ? (() => {
+                      const gift = quote?.gifts?.find((item) => item.voucherCode === code);
+                      return (
+                        <div className="mt-1.5 flex items-center gap-2 rounded-lg bg-white/80 border border-amber-200 px-2 py-1.5 text-xs text-amber-900">
+                          {gift?.imageUrl ? <img src={gift.imageUrl} alt="" className="h-8 w-8 rounded object-cover" /> : <Gift className="h-4 w-4" aria-hidden="true" />}
+                          <span className="flex-1 min-w-0">Lấy quà đưa khách: <b>{gift?.name || 'quà tặng'}</b> × {gift?.quantity ?? 1}{gift?.sku ? <span className="font-mono text-[10px] text-amber-700"> · {gift.sku}</span> : null}</span>
+                          <strong>0 ₫</strong>
+                        </div>
+                      );
+                    })() : (
+                      <div className="mt-1 flex justify-between text-xs">
+                        <span className="text-green-700">Giá trị giảm</span>
+                        <strong>{applied ? `-${formatCurrency(applied.discountAmount)}` : 'đang tính...'}</strong>
+                      </div>
+                    )}
                   </div>
                 );
               })}
-              {!voucherCodes.length && (
+              {(!voucherCodes.length || usableVouchers > 0) && (
                 <button type="button" onClick={() => setVoucherOpen((open) => !open)}
                   aria-expanded={voucherOpen} aria-haspopup="listbox"
                   className="w-full input-field py-2 pl-9 pr-8 text-left text-sm relative">
                   <Ticket className="w-4 h-4 text-primary-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   {!customer ? `Voucher (${voucherOptions.length}) · chọn khách để áp dụng`
                     : !cart.length ? 'Thêm sản phẩm để áp dụng voucher'
-                      : usableVouchers > 0 ? `Chọn voucher (${usableVouchers} dùng được)` : 'Không có voucher dùng được'}
+                      : usableVouchers > 0 ? `${voucherCodes.length ? 'Thêm / đổi voucher' : 'Chọn voucher'} (${usableVouchers} dùng được)` : 'Không có voucher dùng được'}
                   <ChevronDown className="w-4 h-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2" />
                 </button>
               )}
@@ -849,12 +868,17 @@ const StaffPos = () => {
                   {voucherOptions.length === 0 && <li className="px-3 py-2 text-sm text-gray-500">Không có voucher nào đang chạy.</li>}
                   {[...voucherOptions].sort((a, b) => Number(b.eligible) - Number(a.eligible)).map((option) => {
                     const chosen = voucherCodes.includes(option.code);
+                    const optionGroup = option.group || groupOfType(option.discountType);
+                    const replaces = voucherCodes.some((code) => groupOfCode(code) === optionGroup);
                     return (
                       <li key={option.code}>
                         <button type="button" role="option" aria-selected={chosen} disabled={!option.eligible || chosen}
                           onClick={() => chooseVoucher(option.code)}
                           className="w-full text-left px-3 py-2 hover:bg-gray-50 disabled:hover:bg-white disabled:cursor-not-allowed flex justify-between gap-3">
                           <span className={`min-w-0 ${option.eligible ? '' : 'opacity-50'}`}>
+                            <span className={`mr-1.5 inline-flex rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${GROUP_TONES[optionGroup]}`}>
+                              {VOUCHER_GROUPS.find((item) => item.value === optionGroup)?.short}
+                            </span>
                             <span className="font-mono font-semibold text-sm">{option.code}</span>
                             {option.recommended && option.eligible && <span className="ml-1.5 text-[10px] font-semibold text-primary-600">Giảm nhiều nhất</span>}
                             <span className="block text-xs text-gray-500 truncate">{option.title || option.summary}</span>
@@ -863,7 +887,7 @@ const StaffPos = () => {
                             {chosen ? <span className="text-gray-400">Đang dùng</span>
                               : option.eligible ? (
                                 <span className="font-semibold text-green-600">
-                                  {voucherCodes.length ? 'Đổi sang · ' : ''}-{formatCurrency(option.discountAmount)}
+                                  {replaces ? 'Đổi sang · ' : ''}{optionGroup === 'gift' ? 'Quà 0 ₫' : `-${formatCurrency(option.discountAmount)}`}
                                 </span>
                               )
                                 : <span className="text-gray-400">{option.reason}</span>}

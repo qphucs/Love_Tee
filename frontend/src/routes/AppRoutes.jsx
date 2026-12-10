@@ -52,6 +52,7 @@ import Customers from '../pages/admin/Customers';
 import StaffManagement from '../pages/admin/StaffManagement';
 import Vouchers from '../pages/admin/Vouchers';
 import Promotions from '../pages/admin/Promotions';
+import Gifts from '../pages/admin/Gifts';
 import LoveMilestone from '../pages/admin/LoveMilestone';
 import Inventory from '../pages/admin/Inventory';
 import Settings from '../pages/admin/Settings';
@@ -160,6 +161,7 @@ const routes = createRoutesFromElements(
       <Route path="inventory" element={<Inventory />} />
       <Route path="vouchers" element={<Vouchers />} />
       <Route path="promotions" element={<Promotions />} />
+      <Route path="gifts" element={<Gifts />} />
       <Route path="milestones" element={<LoveMilestone />} />
       <Route path="settings" element={<Settings />} />
       <Route path="*" element={<NotFound />} />

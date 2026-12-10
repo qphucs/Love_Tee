@@ -5,7 +5,8 @@ export const voucherApi = {
    * Wallet (API v2): own vouchers and those of the couple. status: available | used | expired (empty = all).
    * Returns { items, page, size, totalItems, totalPages }.
    */
-  getMine: (status, page = 0, size = 10) => apiV2.get('/me/vouchers', { params: { status, page, size } }),
+  /** group: discount | shipping | gift (empty = all) */
+  getMine: (status, page = 0, size = 10, group) => apiV2.get('/me/vouchers', { params: { status, page, size, group: group || undefined } }),
   /**
    * Voucher picker of the cart checkout (API v2): own, couple and public vouchers with the discount for the current
    * cart or the reason they cannot be used (eligible / reason / discountAmount / recommended), best first.

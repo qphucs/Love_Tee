@@ -84,7 +84,7 @@ const SkuPicker = ({ onPick, excluded }) => {
                   className="w-full text-left px-3 py-2 hover:bg-gray-50 disabled:opacity-40 flex justify-between gap-3">
                   <span className="min-w-0">
                     <span className="font-mono text-xs"><Highlight text={row.sku} keyword={searched} /></span>
-                    <span className="block text-gray-600 truncate"><Highlight text={row.productName} keyword={searched} /> · {row.size}/{row.color}{row.active ? '' : ' · ngừng KD'}</span>
+                    <span className="block text-gray-600 truncate"><Highlight text={row.productName} keyword={searched} /> · {row.size}/{row.color}{row.gift ? ' · quà tặng' : ''}{row.active ? '' : ' · ngừng KD'}</span>
                   </span>
                   <span className="shrink-0 text-gray-500">Tồn {row.stock}</span>
                 </button>

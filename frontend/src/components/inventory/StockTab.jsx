@@ -109,6 +109,7 @@ const StockTab = ({ isAdmin, reloadKey, onNewDocument, onHistory }) => {
                   <tr key={row.variantId} onClick={() => setSelected(row)} className={`cursor-pointer hover:bg-gray-50 ${row.active ? '' : 'opacity-60'}`}>
                     <td className="px-4 py-3">
                       <p className="font-medium text-gray-900"><Highlight text={row.productName} keyword={keyword} /></p>
+                      {row.gift && <span className="inline-block mt-0.5 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">Quà tặng</span>}
                       {!row.active && <p className="text-[11px] text-gray-500">Ngừng kinh doanh</p>}
                     </td>
                     <td className="px-4 py-3">{row.size}</td>

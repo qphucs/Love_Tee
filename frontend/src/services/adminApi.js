@@ -123,7 +123,8 @@ export const adminPromotionApi = {
 
 export const adminVoucherApi = {
   /**
-   * params: keyword, isActive, discountType, isPublic, isCoupleOnly, state (running|upcoming|expired),
+   * params: keyword, isActive, group (discount|shipping|gift), discountType, channel (all|online|pos), firstOrderOnly,
+   * isPublic, isCoupleOnly, state (running|upcoming|expired),
    * sort (code|startDate|endDate|usedCount,asc|desc), page, size -> PageResponse with issuedCount, activeCount, linkedMilestones
    */
   search: (params, options) => data(apiClient.get('/admin/vouchers', { params, ...options })),
@@ -131,11 +132,23 @@ export const adminVoucherApi = {
   get: (voucherId) => data(apiClient.get(`/admin/vouchers/${voucherId}`)),
   /** Invoices that used the voucher (paged). */
   getInvoices: (voucherId, params) => data(apiClient.get(`/admin/vouchers/${voucherId}/invoices`, { params })),
-  /** { total, running, expiringSoon, totalUsed } */
+  /** { total, running, expiringSoon, totalUsed, discountCount, shippingCount, giftCount } */
   getStats: () => data(apiClient.get('/admin/vouchers/stats')),
   create: (payload) => data(apiClient.post('/admin/vouchers', payload)),
   update: (voucherId, payload) => data(apiClient.put(`/admin/vouchers/${voucherId}`, payload)),
   setStatus: (voucherId, isActive) => data(apiClient.put(`/admin/vouchers/${voucherId}/status`, { isActive })),
+};
+
+/** "Quà tặng": items of the gift vouchers (one SKU at 0 ₫, stocked with the receipts). */
+export const adminGiftApi = {
+  /** Paged: params keyword, status (active|inactive), page, size */
+  list: (params, options) => data(apiClient.get('/admin/gifts', { params, ...options })),
+  /** Gifts switched on (voucher form). */
+  options: () => data(apiClient.get('/admin/gifts/options')),
+  get: (productId) => data(apiClient.get(`/admin/gifts/${productId}`)),
+  create: (payload) => data(apiClient.post('/admin/gifts', payload)),
+  update: (productId, payload) => data(apiClient.put(`/admin/gifts/${productId}`, payload)),
+  setStatus: (productId, isActive) => data(apiClient.put(`/admin/gifts/${productId}/status`, { isActive })),
 };
 
 export const adminMilestoneApi = {
@@ -164,4 +177,4 @@ export const adminCoupleApi = {
   greet: (coupleId, payload) => data(apiClient.post(`/admin/couples/${coupleId}/greetings`, payload)),
 };
 
-export default { adminUploadApi, adminProductApi, adminCategoryApi, adminAttributeApi, adminInvoiceApi, adminStoreSettingsApi, adminDashboardApi, adminVoucherApi, adminMilestoneApi, adminCoupleApi };
+export default { adminUploadApi, adminProductApi, adminCategoryApi, adminAttributeApi, adminInvoiceApi, adminStoreSettingsApi, adminDashboardApi, adminVoucherApi, adminGiftApi, adminMilestoneApi, adminCoupleApi };

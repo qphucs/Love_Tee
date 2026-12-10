@@ -22,17 +22,36 @@ import NoResults from '../../components/shared/NoResults';
 import usePaged from '../../hooks/usePaged';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDate, formatDateTime } from '../../utils/formatDate';
-import { DISCOUNT_TYPES } from '../../utils/loveRewardOptions';
+import { GROUP_TONES, VOUCHER_GROUPS } from '../../utils/loveRewardOptions';
 import CreateVoucherModal from './CreateVoucherModal';
 
-const FILTER_DEFAULTS = { discountType: '', isPublic: '', isActive: '', state: '', couple: '', sort: '', from: '', to: '' };
+const FILTER_DEFAULTS = { group: '', channel: '', condition: '', isPublic: '', isActive: '', state: '', sort: '', from: '', to: '' };
+
+const CHANNEL_SHORT = { online: 'Chỉ online', pos: 'Chỉ tại quầy' };
+
+/** Group badge: "Giảm giá" / "Miễn phí ship" / "Quà tặng". */
+const GroupBadge = ({ voucher }) => {
+  const group = VOUCHER_GROUPS.find((item) => item.value === voucher.group);
+  return (
+    <span className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${GROUP_TONES[voucher.group] || 'bg-gray-100 text-gray-600'}`}>
+      {group?.short || voucher.groupLabel}
+    </span>
+  );
+};
+
+/** Conditions that narrow who can use it: "Chỉ online · Đơn đầu tiên · Cặp đôi". */
+const conditionText = (voucher) => [
+  CHANNEL_SHORT[voucher.channel],
+  voucher.firstOrderOnly && 'Đơn đầu tiên',
+  voucher.isCoupleOnly && 'Cặp đôi',
+].filter(Boolean).join(' · ');
 
 const valueText = (voucher) => {
   switch (voucher.discountType) {
     case 'percent': return `${Number(voucher.discountValue)}%`;
     case 'fixed': return formatCurrency(voucher.discountValue);
-    case 'free_shipping': return 'Ship';
-    default: return 'Quà';
+    case 'free_shipping': return Number(voucher.maxDiscountAmount) > 0 ? `Ship ≤ ${formatCurrency(voucher.maxDiscountAmount)}` : 'Freeship';
+    default: return voucher.gift ? `${voucher.gift.name}${voucher.gift.quantity > 1 ? ` × ${voucher.gift.quantity}` : ''}` : 'Quà';
   }
 };
 
@@ -57,7 +76,7 @@ const StatePill = ({ voucher }) => {
 
 /** "Tối đa 50.000 ₫ · Đơn từ 300.000 ₫" (only the limits the voucher has). */
 const limitsText = (voucher) => [
-  Number(voucher.maxDiscountAmount) > 0 && `Tối đa ${formatCurrency(voucher.maxDiscountAmount)}`,
+  voucher.discountType === 'percent' && Number(voucher.maxDiscountAmount) > 0 && `Tối đa ${formatCurrency(voucher.maxDiscountAmount)}`,
   Number(voucher.minInvoiceValue) > 0 && `Đơn từ ${formatCurrency(voucher.minInvoiceValue)}`,
 ].filter(Boolean).join(' · ') || 'Mọi đơn hàng';
 
@@ -179,10 +198,13 @@ const VoucherDrawer = ({ voucherId, onClose, onEdit, onToggle, inline = false })
           <section>
           <h3 className="font-semibold text-gray-900 mb-2">Điều kiện</h3>
           <DetailGrid rows={[
+            ['Nhóm', voucher.groupLabel],
             ['Ưu đãi', `${voucher.discountTypeLabel} · ${valueText(voucher)}`],
+            voucher.gift && ['Quà tặng', `${voucher.gift.name} × ${voucher.gift.quantity} · còn ${voucher.gift.available} có thể tặng`],
             ['Giới hạn', limitsText(voucher)],
             ['Khách thấy', voucher.summary],
-            ['Phạm vi', `${voucher.isPublic ? 'Mã công khai' : 'Cấp riêng'}${voucher.isCoupleOnly ? ' · chỉ cặp đôi' : ''}`],
+            ['Phạm vi', `${voucher.isPublic ? 'Mã công khai' : 'Cấp riêng'}${voucher.isCoupleOnly ? ' · chỉ cặp đôi' : ''}${voucher.firstOrderOnly ? ' · chỉ đơn đầu tiên' : ''}`],
+            ['Kênh', voucher.channelLabel],
             ['Thời gian', `${formatDateTime(voucher.startDate, { seconds: false })} → ${formatDateTime(voucher.endDate, { seconds: false })}`],
             voucher.linkedMilestones.length > 0 && ['Quà cột mốc', voucher.linkedMilestones.map((milestone) => milestone.milestoneName).join(', ')],
             voucher.locked && ['Khoá sửa', voucher.lockedReason],
@@ -216,8 +238,11 @@ const Vouchers = () => {
   const wide = useWideScreen();
   const voucherList = useListQuery({
     defaults: FILTER_DEFAULTS,
-    fetcher: ({ couple, from, to, ...query }, options) => adminVoucherApi.search({
-      ...query, isCoupleOnly: couple || undefined, ...dateRangeParams(from, to),
+    fetcher: ({ condition, from, to, ...query }, options) => adminVoucherApi.search({
+      ...query,
+      isCoupleOnly: condition === 'couple' || undefined,
+      firstOrderOnly: condition === 'first' || undefined,
+      ...dateRangeParams(from, to),
     }, options),
   });
   const { params, setParams, setPage, setSize, result: list, loading, error, keyword, reload } = voucherList;
@@ -260,7 +285,10 @@ const Vouchers = () => {
   };
 
   const cards = [
-    { label: 'Tổng voucher', value: stats?.total, tone: 'text-gray-900' },
+    {
+      label: 'Tổng voucher', value: stats?.total, tone: 'text-gray-900',
+      note: stats && `${stats.discountCount} giảm giá · ${stats.shippingCount} freeship · ${stats.giftCount} quà`,
+    },
     { label: 'Đang chạy', value: stats?.running, tone: 'text-green-600' },
     { label: 'Sắp hết hạn (≤ 7 ngày)', value: stats?.expiringSoon, tone: 'text-amber-600' },
     { label: 'Lượt đã dùng', value: stats?.totalUsed, tone: 'text-primary-600' },
@@ -274,9 +302,9 @@ const Vouchers = () => {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold text-gray-900">Voucher & ưu đãi</h2>
-          <p className="text-sm text-gray-500 mt-1">Mã công khai, voucher cặp đôi và quà cột mốc. Voucher không bị xóa, chỉ bật/tắt; mã không đổi sau khi tạo.</p>
+          <p className="text-sm text-gray-500 mt-1">3 nhóm: giảm giá đơn hàng, miễn phí vận chuyển, quà tặng. Mỗi đơn dùng tối đa một voucher mỗi nhóm. Voucher không bị xóa, chỉ bật/tắt; mã không đổi sau khi tạo.</p>
         </div>
-        <button type="button" onClick={() => setEditing({ voucher: null })} className="btn-primary px-4 py-2.5 text-sm inline-flex items-center gap-2 self-start">
+        <button type="button" onClick={() => setEditing({ voucher: null })} className="btn-primary px-4 py-2.5 text-sm inline-flex items-center gap-2 self-start whitespace-nowrap shrink-0">
           <Plus className="w-4 h-4" /> Tạo voucher
         </button>
       </div>
@@ -286,15 +314,33 @@ const Vouchers = () => {
           <div key={card.label} className="bg-white rounded-2xl border border-gray-100 p-4">
             <p className="text-xs text-gray-500">{card.label}</p>
             <p className={`mt-1 text-2xl font-bold ${card.tone}`}>{card.value ?? '—'}</p>
+            {card.note && <p className="mt-0.5 text-xs text-gray-500">{card.note}</p>}
           </div>
         ))}
       </div>
 
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Nhóm voucher">
+        {[{ value: '', label: 'Tất cả', count: stats?.total }, ...VOUCHER_GROUPS.map((group) => ({
+          ...group, count: stats?.[{ discount: 'discountCount', shipping: 'shippingCount', gift: 'giftCount' }[group.value]],
+        }))].map((group) => {
+          const active = params.group === group.value;
+          return (
+            <button key={group.value || 'all'} type="button" role="tab" aria-selected={active} onClick={() => setParams({ group: group.value })}
+              className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium ${active ? 'border-primary-600 bg-primary-600 text-white' : 'border-gray-200 bg-white text-gray-700 hover:border-primary-300'}`}>
+              {group.label}
+              {group.count != null && <span className={`rounded-full px-1.5 text-xs tabular-nums ${active ? 'bg-white/20' : 'bg-gray-100 text-gray-500'}`}>{group.count}</span>}
+            </button>
+          );
+        })}
+      </div>
+
       <div className="bg-white rounded-2xl border border-gray-100 p-4 grid grid-cols-1 md:grid-cols-3 xl:grid-cols-7 gap-3 text-sm">
         <SearchBox {...voucherList.search} className="md:col-span-3 xl:col-span-2" placeholder="Tìm theo mã, tên voucher…" ariaLabel="Tìm voucher" />
-        <select value={params.discountType} onChange={(event) => setParams({ discountType: event.target.value })} aria-label="Loại giảm" className="px-3 py-2 border border-gray-200 rounded-xl bg-white">
-          <option value="">Tất cả loại giảm</option>
-          {DISCOUNT_TYPES.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
+        <select value={params.channel} onChange={(event) => setParams({ channel: event.target.value })} aria-label="Kênh áp dụng" className="px-3 py-2 border border-gray-200 rounded-xl bg-white">
+          <option value="">Mọi kênh</option>
+          <option value="online">Dùng được online</option>
+          <option value="pos">Dùng được tại quầy</option>
+          <option value="all">Chỉ voucher dùng cả hai kênh</option>
         </select>
         <select value={params.state} onChange={(event) => setParams({ state: event.target.value })} aria-label="Thời gian" className="px-3 py-2 border border-gray-200 rounded-xl bg-white">
           <option value="">Tất cả thời gian</option>
@@ -313,9 +359,10 @@ const Vouchers = () => {
             <option value="true">Đang bật</option>
             <option value="false">Đã tắt</option>
           </select>
-          <select value={params.couple} onChange={(event) => setParams({ couple: event.target.value })} aria-label="Cặp đôi" className="flex-1 px-3 py-2 border border-gray-200 rounded-xl bg-white">
-            <option value="">Tất cả khách</option>
-            <option value="true">Chỉ cặp đôi</option>
+          <select value={params.condition} onChange={(event) => setParams({ condition: event.target.value })} aria-label="Điều kiện khách" className="flex-1 px-3 py-2 border border-gray-200 rounded-xl bg-white">
+            <option value="">Mọi khách</option>
+            <option value="couple">Chỉ cặp đôi</option>
+            <option value="first">Chỉ đơn đầu tiên</option>
           </select>
           {hasFilters && (
             <button type="button" title="Xóa bộ lọc" aria-label="Xóa bộ lọc" onClick={() => setParams({ ...FILTER_DEFAULTS, keyword: '', sort: params.sort })}
@@ -376,12 +423,14 @@ const Vouchers = () => {
                           secondary={(
                             <>
                               <Highlight text={voucher.title} keyword={keyword} />
-                              {voucher.isCoupleOnly && <span className="text-primary-600"> · Cặp đôi</span>}
+                              {conditionText(voucher) && <span className="text-primary-600"> · {conditionText(voucher)}</span>}
                             </>
                           )} />
                       </td>
                       <td className="px-4 py-3">
-                        <CellStack primary={<span className="font-semibold tabular-nums">{valueText(voucher)}</span>} secondary={limitsText(voucher)} />
+                        <CellStack
+                          primary={<span className="flex min-w-0 items-center gap-1.5"><GroupBadge voucher={voucher} /><span className="truncate font-semibold tabular-nums">{valueText(voucher)}</span></span>}
+                          secondary={limitsText(voucher)} />
                       </td>
                       <td className="px-4 py-3"><UsageCell voucher={voucher} /></td>
                       <td className="px-4 py-3">
