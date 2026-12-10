@@ -102,13 +102,16 @@ Backend la lop chan that (SecurityConfig + kiem tra pham vi cua hang trong servi
   hai lần cũng được); số lượng tính theo cặp (4 áo = 2 cặp, giá = 2 × giá cặp). Shop: `/products` (Áo đơn), `/products?collection=pair`.
 - **Giá gốc đơn** = giá bán chung (`price_base`, không phải giá vốn); biến thể có giá riêng giữ giá riêng. **Giá gốc cặp** tự suy ra
   = giá gốc 2 áo (2 × giá bán đơn khi cả hai dùng giá chung).
-- **Giá giảm áo đơn** (`sale_price`) và **giá giảm áo cặp** (`pair_price`) nhập riêng, không phải voucher; mỗi giá có thể bật thời
-  hạn (từ – đến, ngoài khoảng đó tự về giá gốc), tắt thời hạn thì áp đến khi admin xoá. Biến thể có giá riêng được giảm cùng %
-  (làm tròn 1.000 ₫). Admin thấy % và số tiền giảm; khách thấy giá gốc gạch và giá đã giảm (chưa tính voucher).
+- **Chương trình giảm giá** (admin → Khuyến mãi & voucher → Chương trình giảm giá, mã `KM000001`): tên, % giảm (1–90), thời gian
+  bắt đầu – kết thúc và danh sách sản phẩm. Trong thời gian đó giá áo = giá gốc × (100 − %) / 100, làm tròn 1.000 ₫ (biến thể giá
+  riêng giảm cùng %). Đây là giá **trước voucher**. Mỗi sản phẩm chỉ ở 1 chương trình đang bật tại một thời điểm. Đang diễn ra:
+  không đổi % và ngày bắt đầu; đã kết thúc: chỉ xem; chỉ xoá được chương trình chưa bắt đầu (còn lại thì tắt).
+- **Giá giảm áo cặp** (`pair_price`) vẫn nhập trong form sản phẩm, có thể đặt thời hạn. Khi có chương trình, giá cặp lấy mức rẻ hơn
+  giữa giá giảm áo cặp và giá gốc cặp sau giảm %, nên cặp không bao giờ đắt hơn 2 áo lẻ đang giảm. Khách thấy giá gốc gạch và giá đã giảm.
 - Giá cặp chia cho 2 dòng theo tỷ lệ giá gốc, tổng đúng bằng giá cặp: trả 1 áo của cặp tại quầy hoàn đúng phần của áo đó.
 - Voucher và đơn tối thiểu tính trên tạm tính **sau** giá giảm / giá cặp. Voucher bên khách hiện dạng
   `MÃ - Giảm 10%` / `MÃ - Giảm 50.000 ₫`.
-- Một chỗ tính giá cho shop, giỏ, hoá đơn và quầy: `ProductPricing` (backend). DB cũ: chạy `database/migrations/026_pair_and_sale_price.sql`.
+- Một chỗ tính giá cho shop, giỏ, hoá đơn và quầy: `ProductPricing` (backend). DB cũ: chạy `database/migrations/026_pair_and_sale_price.sql`, `027_card_flip_minigame.sql`, `028_promotions.sql` (chuyển `sale_price` cũ thành chương trình).
 
 ## Run frontend
 

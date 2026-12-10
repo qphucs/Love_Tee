@@ -1,7 +1,7 @@
 import {
   TrendingUp, ReceiptText, Paintbrush, Users, UserCheck, Boxes,
   Package, PackageSearch, FolderTree, Palette, Tags, Settings, CalendarHeart,
-  Bell, Images, History, MessageSquareText,
+  Bell, Images, History, MessageSquareText, Percent,
 } from 'lucide-react';
 
 /**
@@ -10,7 +10,7 @@ import {
  * - Quản lý hóa đơn
  * - Quản lý sản phẩm (Sản phẩm, Danh mục, Size & màu sắc, Quản lý xuất nhập tồn, Đánh giá sản phẩm)
  * - Quản lý người dùng (Nhân viên, Khách hàng)
- * - Quản lý voucher (Voucher, Love Milestone)
+ * - Khuyến mãi & voucher (Voucher, Chương trình giảm giá, Love Milestone)
  * - Yêu cầu custom (Yêu cầu custom, Mẫu khách đã làm)
  * - Cài đặt (Cài đặt hệ thống, Thông báo)
  */
@@ -43,11 +43,12 @@ export const ADMIN_MENU_GROUPS = [
         ],
       },
       {
-        name: 'Quản lý voucher',
+        name: 'Khuyến mãi & voucher',
         id: 'voucher-menu',
         icon: Tags,
         children: [
           { name: 'Voucher', path: '/admin/vouchers', icon: Tags },
+          { name: 'Chương trình giảm giá', path: '/admin/promotions', icon: Percent },
           { name: 'Love Milestone', path: '/admin/milestones', icon: CalendarHeart },
         ],
       },

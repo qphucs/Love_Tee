@@ -105,6 +105,22 @@ export const adminDashboardApi = {
 };
 
 // Love Day (admin).
+/**
+ * "Chương trình giảm giá": percentage off a set of products during a window (price before vouchers).
+ * state: upcoming | running | ended | off.
+ */
+export const adminPromotionApi = {
+  search: (params, options) => data(apiClient.get('/admin/promotions', { params, ...options })),
+  /** The campaign with its products (originalPrice → salePrice). */
+  get: (promotionId) => data(apiClient.get(`/admin/promotions/${promotionId}`)),
+  /** Campaigns not ended yet that hold the product. */
+  ofProduct: (productId) => data(apiClient.get(`/admin/promotions/by-product/${productId}`, { silent: true })),
+  create: (payload) => data(apiClient.post('/admin/promotions', payload)),
+  update: (promotionId, payload) => data(apiClient.put(`/admin/promotions/${promotionId}`, payload)),
+  setStatus: (promotionId, isActive) => data(apiClient.put(`/admin/promotions/${promotionId}/status`, { isActive })),
+  remove: (promotionId) => data(apiClient.delete(`/admin/promotions/${promotionId}`)),
+};
+
 export const adminVoucherApi = {
   /**
    * params: keyword, isActive, discountType, isPublic, isCoupleOnly, state (running|upcoming|expired),

@@ -284,6 +284,7 @@ const ProductDetail = () => {
             {discountText(originalPrice, price) && (
               <p className="text-sm font-medium text-success-700">
                 {pairMode ? `Mua cặp tiết kiệm hơn 2 áo lẻ · ${discountText(originalPrice, price)}` : discountText(originalPrice, price)}
+                {!pairMode && pricing.promotionName && <span> · {pricing.promotionName}</span>}
                 {saleEnds && <span className="font-normal text-warm-500"> · {windowText(null, saleEnds).replace('Đến', 'đến')}</span>}
               </p>
             )}
