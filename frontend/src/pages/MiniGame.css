@@ -1,19 +1,71 @@
-.flip-card { position: relative; aspect-ratio: 3 / 4; perspective: 900px; border: 0; padding: 0; border-radius: 16px; background: transparent; cursor: pointer; }
-.flip-card-inner { display: block; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform 200ms ease; }
-.flip-card.is-revealed .flip-card-inner { transform: rotateY(180deg); }
-.flip-card-front, .flip-card-back { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 16px; backface-visibility: hidden; overflow: hidden; }
-.flip-card-front { background: var(--color-warm-900); color: white; box-shadow: 0 4px 12px #11111112; }
-.flip-card-front::before { content: ''; position: absolute; inset: 9px; border: 1px solid #ffffff25; border-radius: 10px; }
-.flip-card-front::after { content: ''; position: absolute; width: 130%; height: 1px; background: #ffffff10; transform: rotate(-40deg); }
-.flip-card-number { position: absolute; top: 17px; left: 18px; font-size: 10px; color: #ffffff70; }
-.flip-card-heart { width: 38%; height: auto; margin-bottom: 14px; color: var(--color-primary-500); }
-.flip-card-back { transform: rotateY(180deg); color: white; background: var(--color-primary-600); }
-.flip-card:not(:disabled):hover { transform: translateY(-2px); }
-.flip-card:not(:disabled):active { transform: translateY(1px); }
-.flip-card:focus-visible { outline: 3px solid var(--color-primary-600); outline-offset: 4px; }
-.flip-card:disabled { cursor: default; }
-.flip-card:disabled:not(.is-revealed) .flip-card-front { background: var(--color-warm-700); }
+/* Máy gắp gấu: glass + rail + claw (cable and head) + chute + 6 bears + control panel. */
+.claw-machine { border-radius: 24px; padding: 12px; background: linear-gradient(180deg, var(--color-primary-600), var(--color-primary-800, #5a0810)); box-shadow: inset 0 0 0 3px #ffffff1f; outline: none; }
+.claw-machine:focus-visible { outline: 3px solid var(--color-primary-600); outline-offset: 4px; }
+.claw-glass { position: relative; aspect-ratio: 16 / 10; border-radius: 16px; overflow: hidden;
+  background: radial-gradient(120% 80% at 50% 0%, #fff7ec 0%, #ffe8cc 70%, #f6d6b0 100%);
+  box-shadow: inset 0 0 0 2px #ffffff80, inset 0 -18px 30px #c98b6b33; }
+.claw-glass::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(115deg, #ffffff55 0%, transparent 28%, transparent 70%, #ffffff22 100%); }
+.claw-rail { position: absolute; top: 0; left: 0; right: 0; height: 12px; background: var(--color-warm-900); box-shadow: 0 2px 0 #00000022; }
+
+.claw { position: absolute; top: 6px; bottom: 0; width: 64px; transform: translateX(-50%); z-index: 3;
+  display: flex; flex-direction: column; align-items: center; transition: left 320ms ease; pointer-events: none; }
+.claw.phase-carry { transition: left 700ms ease-in-out; }
+.claw-cable { width: 3px; height: 10%; background: #3a2a22; transition: height 800ms ease-in-out; }
+.claw.phase-drop .claw-cable, .claw.phase-close .claw-cable { height: 55%; }
+.claw.phase-lift .claw-cable, .claw.phase-carry .claw-cable, .claw.phase-release .claw-cable { height: 10%; transition-duration: 900ms; }
+.claw.phase-slip .claw-cable { height: 10%; transition-duration: 1000ms; }
+
+.claw-head { position: relative; width: 64px; height: 46px; }
+.claw-head::before { content: ''; position: absolute; top: 0; left: 50%; width: 30px; height: 14px; transform: translateX(-50%);
+  border-radius: 8px 8px 4px 4px; background: #b9b2aa; box-shadow: inset 0 -3px 0 #8d867e; }
+.claw-arm { position: absolute; top: 10px; width: 5px; height: 32px; border-radius: 4px; background: #9c958e; transform-origin: top center; transition: transform 260ms ease; }
+.claw-arm::after { content: ''; position: absolute; bottom: -2px; width: 12px; height: 5px; border-radius: 3px; background: #9c958e; }
+.claw-arm-left { left: 18px; transform: rotate(28deg); }
+.claw-arm-left::after { left: 0; }
+.claw-arm-right { right: 18px; transform: rotate(-28deg); }
+.claw-arm-right::after { right: 0; }
+.claw.phase-close .claw-arm-left, .claw.phase-lift .claw-arm-left, .claw.phase-carry .claw-arm-left, .claw.phase-slip .claw-arm-left { transform: rotate(10deg); }
+.claw.phase-close .claw-arm-right, .claw.phase-lift .claw-arm-right, .claw.phase-carry .claw-arm-right, .claw.phase-slip .claw-arm-right { transform: rotate(-10deg); }
+.claw.phase-release .claw-arm-left { transform: rotate(38deg); }
+.claw.phase-release .claw-arm-right { transform: rotate(-38deg); }
+
+.claw-bear { position: absolute; top: 26px; left: 50%; width: 54px; height: 54px; transform: translateX(-50%); z-index: -1; }
+.claw-bear.is-slipping { animation: claw-slip 1000ms ease-in forwards; }
+.claw-bear.is-falling { animation: claw-fall 560ms ease-in forwards; }
+@keyframes claw-slip {
+  0%, 40% { transform: translate(-50%, 0) rotate(0); opacity: 1; }
+  100% { transform: translate(-50%, 260%) rotate(25deg); opacity: 0; }
+}
+@keyframes claw-fall {
+  0% { transform: translate(-50%, 0); opacity: 1; }
+  100% { transform: translate(-50%, 320%) scale(0.8); opacity: 0; }
+}
+
+.claw-chute { position: absolute; left: 1.5%; bottom: 0; width: 14%; height: 30%; z-index: 4;
+  display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px;
+  border-radius: 10px 10px 0 0; background: linear-gradient(180deg, #ffffff66, var(--color-primary-600) 30%);
+  border: 2px solid #ffffff88; border-bottom: 0; }
+.claw-chute span { font-size: 10px; font-weight: 800; letter-spacing: 0.12em; color: var(--color-cream); }
+
+.claw-bears { position: absolute; left: 18%; right: 2%; bottom: 4%; display: grid; grid-template-columns: repeat(6, 1fr); align-items: end; z-index: 2; }
+.claw-slot { border: 0; padding: 0 2px; background: transparent; cursor: pointer; border-radius: 12px; }
+.claw-slot:disabled { cursor: default; }
+.claw-slot.is-target { background: radial-gradient(closest-side, #790b1322, transparent); }
+.claw-floor-bear { display: block; width: 100%; height: auto; transition: opacity 200ms ease, transform 200ms ease; }
+.claw-slot:not(:disabled):hover .claw-floor-bear { transform: translateY(-3px); }
+.claw-floor-bear.is-taken { opacity: 0; }
+
+.claw-panel { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 14px 4px 4px; }
+.claw-btn { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 9999px; border: 0;
+  background: var(--color-cream); color: var(--color-primary-700, #790B13); box-shadow: 0 3px 0 #00000033; cursor: pointer; }
+.claw-grab { min-width: 140px; height: 52px; padding: 0 24px; border-radius: 9999px; border: 0; font-weight: 800; font-size: 16px; letter-spacing: 0.06em;
+  text-transform: uppercase; background: #ffd166; color: #5a0810; box-shadow: 0 4px 0 #b8860b; cursor: pointer; }
+.claw-btn:not(:disabled):active, .claw-grab:not(:disabled):active { transform: translateY(2px); box-shadow: 0 1px 0 #00000033; }
+.claw-btn:disabled, .claw-grab:disabled { opacity: 0.55; cursor: default; }
+.claw-btn:focus-visible, .claw-grab:focus-visible { outline: 3px solid var(--color-cream); outline-offset: 3px; }
+
 @media (prefers-reduced-motion: reduce) {
-  .flip-card-inner { transition: none; }
-  .flip-card:not(:disabled):hover, .flip-card:not(:disabled):active { transform: none; }
+  .claw, .claw-cable, .claw-arm, .claw-floor-bear { transition: none !important; }
+  .claw-bear.is-slipping, .claw-bear.is-falling { animation: none; opacity: 0; }
 }

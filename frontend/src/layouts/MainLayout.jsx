@@ -58,9 +58,9 @@ const MainLayout = () => {
       {location.pathname !== '/minigame' && (
         <Link
           to="/minigame"
-          aria-label="Lật thẻ nhận quà"
-          title="Lật thẻ nhận quà"
-          className={`fixed right-4 sm:right-6 z-40 flex h-12 w-12 rounded-full items-center justify-center bg-primary-600 text-white shadow-lg hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary-600 ${location.pathname.startsWith('/custom') ? 'bottom-[calc(6rem+env(safe-area-inset-bottom))] lg:bottom-6' : 'bottom-[calc(1.5rem+env(safe-area-inset-bottom))]'}`}
+          aria-label="Gắp gấu nhận quà"
+          title="Gắp gấu nhận quà"
+          className={`fixed left-4 sm:left-7 z-40 flex h-12 w-12 rounded-full items-center justify-center bg-primary-600 text-white shadow-lg hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary-600 ${location.pathname.startsWith('/custom') ? 'bottom-[calc(6rem+env(safe-area-inset-bottom))] lg:bottom-6' : 'bottom-[calc(1.75rem+env(safe-area-inset-bottom))]'}`}
         >
           <Gift size={23} strokeWidth={1.8} aria-hidden="true" />
         </Link>
