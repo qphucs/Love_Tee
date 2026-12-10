@@ -1570,3 +1570,56 @@ BEGIN
     CREATE INDEX IX_promotion_products_product ON dbo.promotion_products(product_id);
 END;
 GO
+
+-- =====================================================================
+-- v29: voucher groups (discount / free shipping / gift), channel, first order only, gift items (products.is_gift).
+-- Same as migrations/029_voucher_groups_and_gifts.sql.
+-- =====================================================================
+IF COL_LENGTH('dbo.products', 'is_gift') IS NULL
+    ALTER TABLE dbo.products ADD is_gift BIT NOT NULL CONSTRAINT DF_products_is_gift DEFAULT 0;
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_products_is_gift' AND object_id = OBJECT_ID('dbo.products'))
+    CREATE INDEX IX_products_is_gift ON dbo.products (is_gift, is_active);
+GO
+-- gift items need a category (products.category_id NOT NULL): a hidden one, never shown in the shop
+IF NOT EXISTS (SELECT 1 FROM dbo.categories WHERE slug = 'qua-tang-he-thong')
+    INSERT INTO dbo.categories (category_name, slug, parent_id, is_active, image_url, created_at, updated_at)
+    VALUES (N'Quà tặng (hệ thống)', 'qua-tang-he-thong', NULL, 0, NULL, SYSDATETIME(), SYSDATETIME());
+GO
+
+IF COL_LENGTH('dbo.vouchers', 'channel') IS NULL
+    ALTER TABLE dbo.vouchers ADD channel VARCHAR(10) NOT NULL CONSTRAINT DF_vouchers_channel DEFAULT 'all';
+GO
+IF COL_LENGTH('dbo.vouchers', 'first_order_only') IS NULL
+    ALTER TABLE dbo.vouchers ADD first_order_only BIT NOT NULL CONSTRAINT DF_vouchers_first_order_only DEFAULT 0;
+GO
+IF COL_LENGTH('dbo.vouchers', 'gift_variant_id') IS NULL
+    ALTER TABLE dbo.vouchers ADD gift_variant_id INT NULL
+        CONSTRAINT FK_vouchers_gift_variant FOREIGN KEY REFERENCES dbo.product_variants (variant_id);
+GO
+IF COL_LENGTH('dbo.vouchers', 'gift_quantity') IS NULL
+    ALTER TABLE dbo.vouchers ADD gift_quantity INT NULL;
+GO
+UPDATE dbo.vouchers SET channel = 'online' WHERE discount_type = 'free_shipping' AND channel <> 'online';
+UPDATE dbo.vouchers SET discount_value = 0 WHERE discount_type IN ('free_shipping', 'gift') AND discount_value <> 0;
+UPDATE dbo.vouchers SET is_active = 0 WHERE discount_type = 'gift' AND (gift_variant_id IS NULL OR gift_quantity IS NULL);
+GO
+IF OBJECT_ID('dbo.CK_vouchers_channel', 'C') IS NULL
+    ALTER TABLE dbo.vouchers ADD CONSTRAINT CK_vouchers_channel CHECK (channel IN ('all', 'online', 'pos'));
+GO
+IF OBJECT_ID('dbo.CK_vouchers_free_shipping_online', 'C') IS NULL
+    ALTER TABLE dbo.vouchers ADD CONSTRAINT CK_vouchers_free_shipping_online
+        CHECK (discount_type <> 'free_shipping' OR channel = 'online');
+GO
+IF OBJECT_ID('dbo.CK_vouchers_gift_quantity', 'C') IS NULL
+    ALTER TABLE dbo.vouchers ADD CONSTRAINT CK_vouchers_gift_quantity
+        CHECK (gift_quantity IS NULL OR gift_quantity BETWEEN 1 AND 5);
+GO
+IF OBJECT_ID('dbo.CK_vouchers_gift_columns', 'C') IS NULL
+    ALTER TABLE dbo.vouchers ADD CONSTRAINT CK_vouchers_gift_columns
+        CHECK ((discount_type = 'gift' AND ((gift_variant_id IS NOT NULL AND gift_quantity IS NOT NULL) OR is_active = 0))
+            OR (discount_type <> 'gift' AND gift_variant_id IS NULL AND gift_quantity IS NULL));
+GO
+IF COL_LENGTH('dbo.invoice_details', 'is_gift') IS NULL
+    ALTER TABLE dbo.invoice_details ADD is_gift BIT NOT NULL CONSTRAINT DF_invoice_details_is_gift DEFAULT 0;
+GO
