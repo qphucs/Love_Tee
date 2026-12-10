@@ -1531,3 +1531,42 @@ BEGIN
     );
 END;
 GO
+
+-- v28 (chương trình giảm giá): promotions (code KM + 6 digits, one percentage off 1-90, window [starts_at, ends_at),
+--   on/off) and promotion_products. The price before vouchers = original x (100 - percent) / 100 rounded to 1.000 d.
+--   products.sale_price / sale_starts_at / sale_ends_at are retired (kept, always NULL).
+--   Upgrade with database/migrations/028_promotions.sql.
+IF OBJECT_ID('dbo.promotions', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.promotions (
+        promotion_id INT IDENTITY(1,1) NOT NULL,
+        promotion_code AS ('KM' + RIGHT('000000' + CAST(promotion_id AS VARCHAR(10)), 6)) PERSISTED,
+        promotion_name NVARCHAR(200) NOT NULL,
+        discount_percent INT NOT NULL,
+        starts_at DATETIME2(0) NOT NULL,
+        ends_at DATETIME2(0) NOT NULL,
+        is_active BIT NOT NULL CONSTRAINT DF_promotions_is_active DEFAULT 1,
+        created_at DATETIME2(0) NOT NULL CONSTRAINT DF_promotions_created_at DEFAULT SYSDATETIME(),
+        updated_at DATETIME2(0) NULL,
+        created_by_account_id INT NULL,
+        CONSTRAINT PK_promotions PRIMARY KEY (promotion_id),
+        CONSTRAINT CK_promotions_percent CHECK (discount_percent BETWEEN 1 AND 90),
+        CONSTRAINT CK_promotions_window CHECK (ends_at > starts_at),
+        CONSTRAINT FK_promotions_created_by FOREIGN KEY (created_by_account_id) REFERENCES dbo.accounts(account_id)
+    );
+    CREATE UNIQUE INDEX UX_promotions_code ON dbo.promotions(promotion_code);
+    CREATE INDEX IX_promotions_window ON dbo.promotions(is_active, starts_at, ends_at);
+END;
+GO
+IF OBJECT_ID('dbo.promotion_products', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.promotion_products (
+        promotion_id INT NOT NULL,
+        product_id INT NOT NULL,
+        CONSTRAINT PK_promotion_products PRIMARY KEY (promotion_id, product_id),
+        CONSTRAINT FK_promotion_products_promotion FOREIGN KEY (promotion_id) REFERENCES dbo.promotions(promotion_id) ON DELETE CASCADE,
+        CONSTRAINT FK_promotion_products_product FOREIGN KEY (product_id) REFERENCES dbo.products(product_id)
+    );
+    CREATE INDEX IX_promotion_products_product ON dbo.promotion_products(product_id);
+END;
+GO
