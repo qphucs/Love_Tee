@@ -8,7 +8,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "card_flip_plays", uniqueConstraints = @UniqueConstraint(columnNames = {"customer_id", "played_on"}))
+@Table(name = "card_flip_plays", uniqueConstraints = @UniqueConstraint(columnNames = {"customer_id", "played_on", "play_no"}))
 @Getter
 @Setter
 public class CardFlipPlay {
@@ -23,9 +23,17 @@ public class CardFlipPlay {
     private LocalDate playedOn;
     @Column(name = "played_at", nullable = false)
     private LocalDateTime playedAt;
+    /** Claw position 0-5 chosen by the customer (display only, the server draws the prize). */
     @Column(name = "card_index", nullable = false)
     private Integer cardIndex;
-    @OneToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "customer_voucher_id", nullable = false, unique = true)
+    /** 1-3: the n-th play of the customer that Vietnam day. */
+    @Column(name = "play_no", nullable = false)
+    private Integer playNo;
+    /** voucher | gift | miss. */
+    @Column(name = "prize_type", nullable = false, length = 10)
+    private String prizeType;
+    /** The private voucher won; null for a miss. */
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "customer_voucher_id")
     private CustomerVoucher reward;
 }

@@ -1,13 +1,17 @@
 package com.lovetee.minigame;
 
 import com.lovetee.common.exception.BadRequestException;
+import com.lovetee.common.exception.ConflictException;
 import com.lovetee.common.exception.ResourceNotFoundException;
 import com.lovetee.config.ClockConfig;
 import com.lovetee.customer.repository.CustomerProfileRepository;
+import com.lovetee.product.repository.ProductVariantRepository;
 import com.lovetee.voucher.entity.CustomerVoucher;
 import com.lovetee.voucher.entity.Voucher;
+import com.lovetee.voucher.entity.VoucherChannel;
 import com.lovetee.voucher.repository.CustomerVoucherRepository;
 import com.lovetee.voucher.repository.VoucherRepository;
+import com.lovetee.voucher.service.VoucherGifts;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,95 +21,195 @@ import java.security.SecureRandom;
 import java.time.*;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
+import java.util.random.RandomGenerator;
 
+/**
+ * Mini game "Gắp gấu" (claw machine). Three free plays per customer per Vietnam calendar day. The server draws the
+ * prize: a miss, a private money-off voucher, or a private gift voucher (one gift item handed over with the next
+ * order, stock checked by the gift voucher rules). Prizes land in the customer's voucher wallet.
+ * Table card_flip_plays is kept from the earlier card flip game.
+ */
 @Service
 @RequiredArgsConstructor
 @Transactional
 public class CardFlipService {
-    private static final SecureRandom RANDOM = new SecureRandom();
-    private static final BigDecimal MIN_ORDER = BigDecimal.valueOf(200_000);
-    private static final List<Prize> PRIZES = List.of(new Prize(10_000, 60), new Prize(20_000, 30), new Prize(50_000, 10));
+    public static final int DAILY_PLAYS = 3;
+    public static final int VALID_DAYS = 7;
+    static final BigDecimal MIN_ORDER = BigDecimal.valueOf(200_000);
+    static final int FALLBACK_AMOUNT = 10_000;
+    static final List<Prize> PRIZES = List.of(
+            new Prize(PrizeType.MISS, null, 30, "Gắp trượt"),
+            new Prize(PrizeType.VOUCHER, 10_000, 30, "Voucher giảm 10K"),
+            new Prize(PrizeType.VOUCHER, 20_000, 15, "Voucher giảm 20K"),
+            new Prize(PrizeType.VOUCHER, 50_000, 5, "Voucher giảm 50K"),
+            new Prize(PrizeType.GIFT, null, 20, "Quà tặng"));
+
     private final CardFlipPlayRepository plays;
     private final CustomerProfileRepository customers;
     private final VoucherRepository vouchers;
     private final CustomerVoucherRepository wallet;
+    private final ProductVariantRepository variants;
+    private final VoucherGifts gifts;
     private final Clock clock;
+    /** Replaced in tests. */
+    RandomGenerator random = new SecureRandom();
 
-    public record Prize(int amount, int chancePercent) {}
-    public record Result(Long playId, int cardIndex, String code, BigDecimal amount, BigDecimal minOrder,
-                         LocalDateTime playedAt, LocalDateTime expiresAt) {}
-    public record State(boolean playedToday, LocalDateTime nextPlayAt, Result todayResult,
+    public enum PrizeType {
+        MISS, VOUCHER, GIFT;
+
+        public String code() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+
+        static PrizeType of(String code) {
+            return code == null ? VOUCHER : valueOf(code.toUpperCase(Locale.ROOT));
+        }
+    }
+
+    public record Prize(PrizeType type, Integer amount, int chancePercent, String label) {}
+
+    /** amount: money-off vouchers only; gift*: gift vouchers only; code null for a miss. */
+    public record Result(Long playId, int playNo, int position, String prizeType, String code, BigDecimal amount,
+                         BigDecimal minOrder, String giftName, String giftImageUrl, LocalDateTime playedAt,
+                         LocalDateTime expiresAt) {}
+
+    public record State(int dailyPlays, int playsLeft, LocalDateTime nextPlayAt, List<Result> todayResults,
                         List<Result> recentResults, List<Prize> prizes, BigDecimal minOrder, int validDays) {}
 
     @Transactional(readOnly = true)
     public State state(Integer customerId) {
         LocalDate today = now().toLocalDate();
-        Result result = plays.findByCustomerIdAndPlayedOn(customerId, today).map(this::result).orElse(null);
-        return new State(result != null, today.plusDays(1).atStartOfDay(), result,
-                plays.findTop7ByCustomerIdOrderByPlayedOnDesc(customerId).stream().map(this::result).toList(),
-                PRIZES, MIN_ORDER, 7);
+        List<Result> todays = plays.findByCustomerIdAndPlayedOnOrderByPlayNo(customerId, today).stream()
+                .map(this::result).toList();
+        return new State(DAILY_PLAYS, Math.max(0, DAILY_PLAYS - todays.size()), today.plusDays(1).atStartOfDay(),
+                todays, plays.findTop9ByCustomerIdOrderByPlayedAtDescPlayIdDesc(customerId).stream().map(this::result).toList(),
+                PRIZES, MIN_ORDER, VALID_DAYS);
     }
 
-    /** Customer row lock and DB unique key enforce one award per Vietnam calendar day across tabs/servers.
-     * Retrying a completed request returns the same award, even if a different card was selected. */
-    public Result play(Integer customerId, Integer cardIndex) {
-        if (cardIndex == null || cardIndex < 0 || cardIndex > 5) {
-            throw new BadRequestException("Vui lòng chọn một trong 6 thẻ.");
+    /** The customer row lock and the unique key (customer, day, play_no) keep it to three plays a day across tabs. */
+    public Result play(Integer customerId, Integer position) {
+        if (position == null || position < 0 || position > 5) {
+            throw new BadRequestException("Vui lòng chọn vị trí gắp từ 1 đến 6.");
         }
         customers.findForUpdate(customerId.longValue())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khách hàng."));
         LocalDateTime now = now();
-        var existing = plays.findByCustomerIdAndPlayedOn(customerId, now.toLocalDate());
-        if (existing.isPresent()) return result(existing.get());
+        long played = plays.countByCustomerIdAndPlayedOn(customerId, now.toLocalDate());
+        if (played >= DAILY_PLAYS) {
+            throw new ConflictException("Bạn đã dùng hết " + DAILY_PLAYS + " lượt gắp hôm nay, quay lại vào ngày mai nhé.");
+        }
 
-        int amount = prizeForRoll(RANDOM.nextInt(100));
-        LocalDateTime expiresAt = now.plusDays(7);
-        // Each winning code is private, belongs to this customer and can be redeemed only once.
-        Voucher voucher = new Voucher();
-        voucher.setCode("FLIP-" + UUID.randomUUID().toString().replace("-", "").substring(0, 24).toUpperCase(java.util.Locale.ROOT));
-        voucher.setTitle("Quà lật thẻ LoveTee - giảm " + amount + "đ");
+        Prize prize = prizeForRoll(random.nextInt(100));
+        CardFlipPlay play = new CardFlipPlay();
+        play.setCustomerId(customerId);
+        play.setPlayedOn(now.toLocalDate());
+        play.setPlayedAt(now);
+        play.setCardIndex(position);
+        play.setPlayNo((int) played + 1);
+
+        switch (prize.type()) {
+            case MISS -> play.setPrizeType(PrizeType.MISS.code());
+            case VOUCHER -> {
+                play.setPrizeType(PrizeType.VOUCHER.code());
+                play.setReward(issue(customerId, moneyOff(prize.amount(), now), now));
+            }
+            case GIFT -> {
+                Integer giftVariant = pickGift();
+                if (giftVariant == null) {
+                    // No gift in stock: the customer still gets a prize instead of an empty gift.
+                    play.setPrizeType(PrizeType.VOUCHER.code());
+                    play.setReward(issue(customerId, moneyOff(FALLBACK_AMOUNT, now), now));
+                } else {
+                    play.setPrizeType(PrizeType.GIFT.code());
+                    play.setReward(issue(customerId, giftVoucher(giftVariant, now), now));
+                }
+            }
+        }
+        return result(plays.save(play));
+    }
+
+    static Prize prizeForRoll(int roll) {
+        if (roll < 0 || roll >= 100) throw new IllegalArgumentException("Roll outside 0..99");
+        int cumulative = 0;
+        for (Prize prize : PRIZES) {
+            cumulative += prize.chancePercent();
+            if (roll < cumulative) return prize;
+        }
+        throw new IllegalStateException("Prize probabilities must total 100");
+    }
+
+    /** A random gift item that is switched on and has at least one unit not promised to pending orders. */
+    private Integer pickGift() {
+        List<Integer> inStock = variants.findActiveGiftVariantIds().stream()
+                .filter(id -> gifts.ofVariant(id, 1).map(gift -> gift.active() && gift.available() >= 1).orElse(false))
+                .toList();
+        return inStock.isEmpty() ? null : inStock.get(random.nextInt(inStock.size()));
+    }
+
+    private Voucher moneyOff(int amount, LocalDateTime now) {
+        Voucher voucher = base(now);
+        voucher.setTitle("Gắp gấu LoveTee - giảm " + amount / 1000 + "K");
         voucher.setDiscountType("fixed");
         voucher.setDiscountValue(BigDecimal.valueOf(amount));
         voucher.setMinInvoiceValue(MIN_ORDER);
+        return voucher;
+    }
+
+    private Voucher giftVoucher(Integer variantId, LocalDateTime now) {
+        Voucher voucher = base(now);
+        String name = gifts.ofVariant(variantId, 1).map(VoucherGifts.Gift::name).orElse("quà tặng");
+        voucher.setTitle("Gắp gấu LoveTee - quà " + name);
+        voucher.setDiscountType("gift");
+        voucher.setDiscountValue(BigDecimal.ZERO);
+        voucher.setMinInvoiceValue(BigDecimal.ZERO);
+        voucher.setGiftVariantId(variantId);
+        voucher.setGiftQuantity(1);
+        return voucher;
+    }
+
+    /** Private, single use, online and in store, valid 7 days. */
+    private Voucher base(LocalDateTime now) {
+        Voucher voucher = new Voucher();
+        voucher.setCode("GAP-" + UUID.randomUUID().toString().replace("-", "").substring(0, 20).toUpperCase(Locale.ROOT));
         voucher.setUsageLimit(1);
         voucher.setIsPublic(false);
+        voucher.setChannel(VoucherChannel.ALL.getCode());
         voucher.setStartDate(now);
-        voucher.setEndDate(expiresAt);
-        vouchers.save(voucher);
+        voucher.setEndDate(now.plusDays(VALID_DAYS));
+        return voucher;
+    }
 
+    private CustomerVoucher issue(Integer customerId, Voucher voucher, LocalDateTime now) {
+        vouchers.save(voucher);
         CustomerVoucher reward = new CustomerVoucher();
         reward.setCustomerId(customerId);
         reward.setVoucher(voucher);
         reward.setStatus("available");
         reward.setAssignedAt(now);
-        reward.setExpiresAt(expiresAt);
-        wallet.save(reward);
-
-        CardFlipPlay play = new CardFlipPlay();
-        play.setCustomerId(customerId);
-        play.setPlayedOn(now.toLocalDate());
-        play.setPlayedAt(now);
-        play.setCardIndex(cardIndex);
-        play.setReward(reward);
-        return result(plays.save(play));
-    }
-
-    static int prizeForRoll(int roll) {
-        if (roll < 0 || roll >= 100) throw new IllegalArgumentException("Roll outside 0..99");
-        int cumulative = 0;
-        for (Prize prize : PRIZES) {
-            cumulative += prize.chancePercent();
-            if (roll < cumulative) return prize.amount();
-        }
-        throw new IllegalStateException("Prize probabilities must total 100");
+        reward.setExpiresAt(voucher.getEndDate());
+        return wallet.save(reward);
     }
 
     private Result result(CardFlipPlay play) {
+        PrizeType type = PrizeType.of(play.getPrizeType());
+        int playNo = play.getPlayNo() == null ? 1 : play.getPlayNo();
         CustomerVoucher reward = play.getReward();
+        if (type == PrizeType.MISS || reward == null) {
+            return new Result(play.getPlayId(), playNo, play.getCardIndex(), PrizeType.MISS.code(), null, null, null,
+                    null, null, play.getPlayedAt(), null);
+        }
         Voucher voucher = reward.getVoucher();
-        return new Result(play.getPlayId(), play.getCardIndex(), voucher.getCode(), voucher.getDiscountValue(),
-                voucher.getMinInvoiceValue(), play.getPlayedAt(), reward.getExpiresAt());
+        if (type == PrizeType.GIFT) {
+            var gift = gifts.of(voucher).orElse(null);
+            return new Result(play.getPlayId(), playNo, play.getCardIndex(), type.code(), voucher.getCode(), null,
+                    voucher.getMinInvoiceValue(), gift == null ? "Quà tặng" : gift.name(),
+                    gift == null ? null : gift.imageUrl(), play.getPlayedAt(), reward.getExpiresAt());
+        }
+        return new Result(play.getPlayId(), playNo, play.getCardIndex(), type.code(), voucher.getCode(),
+                voucher.getDiscountValue(), voucher.getMinInvoiceValue(), null, null, play.getPlayedAt(),
+                reward.getExpiresAt());
     }
 
     private LocalDateTime now() {

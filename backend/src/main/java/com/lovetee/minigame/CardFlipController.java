@@ -21,15 +21,17 @@ public class CardFlipController {
 
     public record PlayRequest(@NotNull @Min(0) @Max(5) Integer cardIndex) {}
 
-    @Operation(summary = "Trạng thái lật thẻ",
-            description = "Khách đã lật hôm nay chưa, kết quả hôm nay và 7 lượt gần nhất.")
+    @Operation(summary = "Trạng thái gắp gấu",
+            description = "Số lượt còn hôm nay (3 lượt/ngày theo giờ Việt Nam), kết quả hôm nay, 9 lượt gần nhất và bảng giải.")
     @GetMapping
     public CardFlipService.State state() {
         return game.state(security.getCurrentCustomerId().intValue());
     }
 
-    @Operation(summary = "Lật thẻ nhận voucher",
-            description = "Mỗi khách 1 lượt miễn phí mỗi ngày (theo giờ Việt Nam). Máy chủ chọn giải, cấp voucher riêng dùng 1 lần, hạn 7 ngày.")
+    @Operation(summary = "Gắp gấu",
+            description = "cardIndex là vị trí càng gắp 0-5 (chỉ để hiển thị). Mỗi khách 3 lượt miễn phí mỗi ngày (giờ Việt Nam), hết lượt trả 409. "
+                    + "Máy chủ chọn giải: trượt, voucher giảm tiền (đơn từ 200.000đ) hoặc voucher quà tặng (1 quà kèm đơn tiếp theo). "
+                    + "Voucher riêng dùng 1 lần, hạn 7 ngày, lưu vào kho voucher.")
     @PostMapping("/plays")
     public CardFlipService.Result play(@Valid @RequestBody PlayRequest request) {
         return game.play(security.getCurrentCustomerId().intValue(), request.cardIndex());

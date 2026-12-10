@@ -14,6 +14,13 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
 
     boolean existsBySku(String sku);
 
+    /** Variants of the gift items that are switched on (stock is checked by the caller). */
+    @Query(value = """
+            SELECT v.variant_id FROM product_variants v JOIN products p ON p.product_id = v.product_id
+            WHERE p.is_gift = 1 AND p.is_active = 1 AND p.deleted_at IS NULL AND v.is_active = 1
+            """, nativeQuery = true)
+    List<Integer> findActiveGiftVariantIds();
+
     boolean existsBySkuAndVariantIdNot(String sku, Long variantId);
 
     boolean existsByColorIgnoreCase(String color);
