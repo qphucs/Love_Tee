@@ -17,6 +17,8 @@ import com.lovetee.customer.repository.CustomerProfileRepository;
 import com.lovetee.shipping.DeliveryDistanceService;
 import com.lovetee.shipping.DeliveryRoute;
 import com.lovetee.voucher.dto.response.AvailableVoucherResponse;
+import com.lovetee.voucher.dto.response.VoucherGiftResponse;
+import com.lovetee.voucher.entity.VoucherChannel;
 import com.lovetee.voucher.service.VoucherApplication;
 import com.lovetee.voucher.service.VoucherService;
 import lombok.RequiredArgsConstructor;
@@ -92,7 +94,7 @@ public class CheckoutService {
         BigDecimal shippingFee = shipping.fee();
 
         VoucherApplication vouchers = voucherService.applyCodes(customerId.intValue(),
-                request != null ? request.getVoucherCodes() : null, subtotal, shippingFee, false);
+                request != null ? request.getVoucherCodes() : null, subtotal, shippingFee, false, VoucherChannel.ONLINE);
         List<AppliedVoucherResponse> appliedVouchers = toResponses(vouchers);
         BigDecimal discountAmount = vouchers.totalDiscount();
 
@@ -136,12 +138,9 @@ public class CheckoutService {
     public List<AvailableVoucherResponse> voucherOptions(Long customerId, java.util.Collection<Long> cartItemIds) {
         CartResponse cart = cartService.getCart(customerId, cartItemIds);
         BigDecimal subtotal = cart.getSubtotalAmount() != null ? cart.getSubtotalAmount() : BigDecimal.ZERO;
-        return voucherOptions(customerId, subtotal);
-    }
-
-    /** Vouchers for an order of the given goods subtotal (cart or custom request). */
-    public List<AvailableVoucherResponse> voucherOptions(Long customerId, BigDecimal subtotal) {
-        return voucherService.checkoutOptions(customerId.intValue(), subtotal, shippingFeePolicy.quote(subtotal, null, 0).fee());
+        // no address chosen yet in the picker: zone estimate with the real weight of the ticked lines
+        ShippingQuote shipping = shippingQuote(customerId, null, null, cartService.selectItems(customerId, cartItemIds), subtotal);
+        return voucherService.checkoutOptions(customerId.intValue(), subtotal, shipping.fee(), VoucherChannel.ONLINE);
     }
 
     /**
@@ -150,19 +149,28 @@ public class CheckoutService {
      */
     public List<AppliedVoucherResponse> applyVouchers(Long customerId, List<String> codes, BigDecimal subtotal,
                                                       BigDecimal shippingFee, boolean strict) {
-        return toResponses(voucherService.applyCodes(customerId.intValue(), codes, subtotal, shippingFee, strict));
+        return toResponses(voucherService.applyCodes(customerId.intValue(), codes, subtotal, shippingFee, strict,
+                VoucherChannel.ONLINE));
     }
 
-    private static List<AppliedVoucherResponse> toResponses(VoucherApplication vouchers) {
+    private List<AppliedVoucherResponse> toResponses(VoucherApplication vouchers) {
         return vouchers.applied().stream()
-                .map(applied -> AppliedVoucherResponse.builder()
+                .map(applied -> {
+                    VoucherGiftResponse gift = applied.hasGift() ? voucherService.giftOfVariant(applied.giftVariantId(),
+                            applied.giftQuantity()) : null;
+                    return AppliedVoucherResponse.builder()
                         .voucherId(applied.voucherId())
                         .customerVoucherId(applied.customerVoucherId())
                         .code(applied.code())
                         .discountType(applied.discountType())
                         .discountAmount(applied.discountAmount())
                         .label(applied.label())
-                        .build())
+                        .giftVariantId(applied.giftVariantId())
+                        .giftQuantity(applied.giftQuantity())
+                        .giftName(gift == null ? null : gift.name())
+                        .giftImageUrl(gift == null ? null : gift.imageUrl())
+                        .build();
+                })
                 .toList();
     }
 }

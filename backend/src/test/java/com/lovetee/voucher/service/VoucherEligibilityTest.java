@@ -165,4 +165,52 @@ class VoucherEligibilityTest {
         CustomerVoucher sooner = record(8, ME, null, "available", NOW.plusDays(2));
         assertThat(check(voucher(false, false), 600_000, null, false, later, sooner).customerVoucher()).isSameAs(sooner);
     }
+
+    // ------------------------------------------------------------------ channel, first order, gift stock
+
+    private static Result checkOrder(Voucher voucher, long shipping, VoucherEligibility.Order order) {
+        return VoucherEligibility.evaluate(new Input(voucher, NOW, BigDecimal.valueOf(600_000), BigDecimal.valueOf(shipping),
+                ME, null, false, List.of(), order));
+    }
+
+    @Test
+    void aCounterOnlyVoucherIsRefusedOnlineAndTheOtherWayRound() {
+        Voucher counter = voucher(true, false);
+        counter.setChannel("pos");
+        Result online = checkOrder(counter, 30_000, new VoucherEligibility.Order(com.lovetee.voucher.entity.VoucherChannel.ONLINE, false, null));
+        assertThat(online.reason()).isEqualTo(Reason.WRONG_CHANNEL);
+        assertThat(online.message()).contains("cửa hàng");
+        assertThat(checkOrder(counter, 0, new VoucherEligibility.Order(com.lovetee.voucher.entity.VoucherChannel.POS, false, null)).valid()).isTrue();
+
+        Voucher web = voucher(true, false);
+        web.setChannel("online");
+        assertThat(checkOrder(web, 0, new VoucherEligibility.Order(com.lovetee.voucher.entity.VoucherChannel.POS, false, null)).reason())
+                .isEqualTo(Reason.WRONG_CHANNEL);
+        // no channel given (consume): not checked again
+        assertThat(checkOrder(web, 0, VoucherEligibility.Order.ANY).valid()).isTrue();
+    }
+
+    @Test
+    void aFirstOrderVoucherNeedsACustomerWithoutOrders() {
+        Voucher welcome = voucher(true, false);
+        welcome.setFirstOrderOnly(true);
+        assertThat(checkOrder(welcome, 30_000, new VoucherEligibility.Order(null, true, null)).reason())
+                .isEqualTo(Reason.NOT_FIRST_ORDER);
+        assertThat(checkOrder(welcome, 30_000, new VoucherEligibility.Order(null, false, null)).valid()).isTrue();
+    }
+
+    @Test
+    void aGiftVoucherNeedsTheGiftInStock() {
+        Voucher gift = voucher(true, false);
+        gift.setDiscountType("gift");
+        gift.setDiscountValue(BigDecimal.ZERO);
+        gift.setMaxDiscountAmount(null);
+        gift.setGiftVariantId(99);
+        gift.setGiftQuantity(2);
+        Result out = checkOrder(gift, 30_000, new VoucherEligibility.Order(null, false, 1));
+        assertThat(out.reason()).isEqualTo(Reason.GIFT_OUT_OF_STOCK);
+        Result ok = checkOrder(gift, 30_000, new VoucherEligibility.Order(null, false, 2));
+        assertThat(ok.valid()).isTrue();
+        assertThat(ok.discountAmount()).isEqualByComparingTo("0");
+    }
 }

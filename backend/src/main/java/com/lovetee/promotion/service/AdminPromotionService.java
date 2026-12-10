@@ -203,7 +203,7 @@ public class AdminPromotionService {
             throw fieldError("productIds", "Vui lòng chọn ít nhất một sản phẩm");
         }
         Map<Long, Product> found = productRepository.findAllById(ids).stream()
-                .filter(product -> product.getDeletedAt() == null)
+                .filter(product -> product.getDeletedAt() == null && !Boolean.TRUE.equals(product.getIsGift()))
                 .collect(Collectors.toMap(Product::getProductId, Function.identity()));
         List<Long> missing = ids.stream().filter(id -> !found.containsKey(id)).toList();
         if (!missing.isEmpty()) {

@@ -114,7 +114,7 @@ public class CustomerQuery {
                 FROM invoice_details d
                 JOIN invoices i ON i.invoice_id = d.invoice_id
                 JOIN product_variants v ON v.variant_id = d.variant_id
-                WHERE i.customer_id = :customerId AND i.invoice_status NOT IN ('cancelled', 'refunded')
+                WHERE i.customer_id = :customerId AND i.invoice_status NOT IN ('cancelled', 'refunded') AND d.is_gift = 0
                 GROUP BY v.size
                 ORDER BY SUM(d.quantity) DESC, v.size
                 """, new MapSqlParameterSource("customerId", customerId),

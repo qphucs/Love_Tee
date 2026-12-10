@@ -141,6 +141,8 @@ public class InvoiceService {
                 .note(request.getNote())
                 .build();
         details.forEach(invoice::addDetail);
+        // gift vouchers: their gift at 0 ₫, part of the stock check below
+        voucherService.giftLines(appliedOf(totals)).forEach(invoice::addDetail);
         walletPayments.addPayments(invoice, customerId, request.getWalletAmount(), request.getPaymentMethod());
 
         // Locks the stock rows, then every line must fit in what can still be sold (409 otherwise); the lock is held
@@ -191,10 +193,15 @@ public class InvoiceService {
      */
     private void recordVoucherUsage(Long customerId, Invoice invoice, InvoiceTotals totals) {
         voucherService.consume(customerId.intValue(), invoice.getInvoiceId().intValue(), totals.subtotalAmount(),
-                totals.shippingFee(), totals.appliedVouchers().stream()
-                        .map(applied -> new AppliedVoucher(applied.getVoucherId(), applied.getCustomerVoucherId(),
-                                applied.getCode(), applied.getDiscountType(), applied.getDiscountAmount(), applied.getLabel()))
-                        .toList());
+                totals.shippingFee(), appliedOf(totals));
+    }
+
+    private static List<AppliedVoucher> appliedOf(InvoiceTotals totals) {
+        return totals.appliedVouchers().stream()
+                .map(applied -> new AppliedVoucher(applied.getVoucherId(), applied.getCustomerVoucherId(),
+                        applied.getCode(), applied.getDiscountType(), applied.getDiscountAmount(), applied.getLabel(),
+                        applied.getGiftVariantId(), applied.getGiftQuantity()))
+                .toList();
     }
 
     private void validateDeliveryInfo(String receiverName, String receiverPhone, String receiverFullAddress,
@@ -266,6 +273,7 @@ public class InvoiceService {
                         .pairGroupId(d.getPairGroupId())
                         .customRequestId(d.getCustomRequestId())
                         .customRequestItemId(d.getCustomRequestItemId())
+                        .gift(d.gift())
                         .build());
             }
         }

@@ -44,7 +44,7 @@ public class AdminProductQuery {
                 JOIN inventories i ON i.variant_id = v.variant_id
                 WHERE v.product_id = p.product_id AND v.is_active = 1
             ) s
-            WHERE p.deleted_at IS NULL
+            WHERE p.deleted_at IS NULL AND p.is_gift = 0
             """;
 
     private static final String SALES_FROM = """

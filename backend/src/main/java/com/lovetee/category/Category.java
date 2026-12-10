@@ -28,6 +28,13 @@ public class Category {
 
     private String slug;
 
+    /** Hidden category of the gift items (migration 029): never listed, never chosen for a product. */
+    public static final String GIFT_SLUG = "qua-tang-he-thong";
+
+    public boolean isGiftCategory() {
+        return GIFT_SLUG.equals(slug);
+    }
+
     @Column(name = "parent_id")
     private Integer parentId;
 

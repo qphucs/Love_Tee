@@ -17,6 +17,10 @@ import com.lovetee.voucher.dto.response.AdminVoucherResponse;
 import com.lovetee.voucher.dto.response.AdminVoucherStatsResponse;
 import com.lovetee.voucher.dto.response.VoucherLinkedMilestoneResponse;
 import com.lovetee.voucher.entity.Voucher;
+import com.lovetee.product.entity.ProductVariant;
+import com.lovetee.product.repository.ProductVariantRepository;
+import com.lovetee.voucher.dto.response.VoucherGiftResponse;
+import com.lovetee.voucher.entity.VoucherChannel;
 import com.lovetee.voucher.entity.VoucherDiscountType;
 import com.lovetee.voucher.repository.CustomerVoucherRepository;
 import com.lovetee.voucher.repository.VoucherRepository;
@@ -61,6 +65,8 @@ public class AdminVoucherService {
     private final CustomerVoucherRepository customerVoucherRepository;
     private final MilestoneRepository milestoneRepository;
     private final VoucherUsageQuery usageQuery;
+    private final VoucherService voucherService;
+    private final ProductVariantRepository variantRepository;
     private final Clock clock;
 
     /** Per-voucher numbers shown in the admin table. */
@@ -69,13 +75,33 @@ public class AdminVoucherService {
     }
 
     /**
-     * state: running (on, started, not ended) | upcoming (not started) | expired (ended); sort: code | startDate |
-     * endDate | usedCount | id with ,asc / ,desc.
+     * group: discount | shipping | gift; channel: all | online | pos (a voucher of channel "all" is listed for online
+     * and pos too); state: running (on, started, not ended) | upcoming (not started) | expired (ended); sort: code |
+     * startDate | endDate | usedCount | id with ,asc / ,desc.
      */
     @Transactional(readOnly = true)
     public PageResponse<AdminVoucherResponse> search(String keyword, Boolean isActive, String discountType,
                                                      Boolean isPublic, Boolean isCoupleOnly, String state, String sort,
                                                      LocalDate fromDate, LocalDate toDate, int page, int size) {
+        return search(keyword, isActive, discountType, null, null, null, isPublic, isCoupleOnly, state, sort,
+                fromDate, toDate, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<AdminVoucherResponse> search(String keyword, Boolean isActive, String discountType, String group,
+                                                     String channel, Boolean firstOrderOnly, Boolean isPublic,
+                                                     Boolean isCoupleOnly, String state, String sort,
+                                                     LocalDate fromDate, LocalDate toDate, int page, int size) {
+        VoucherDiscountType.Group wantedGroup = null;
+        if (group != null && !group.isBlank()) {
+            wantedGroup = VoucherDiscountType.Group.fromCode(group.trim().toLowerCase(Locale.ROOT))
+                    .orElseThrow(() -> new BadRequestException("Nhóm voucher không hợp lệ: " + group));
+        }
+        String wantedChannel = channel == null || channel.isBlank() ? null : channel.trim().toLowerCase(Locale.ROOT);
+        if (wantedChannel != null && !VoucherChannel.isValid(wantedChannel)) {
+            throw new BadRequestException("Kênh áp dụng không hợp lệ: " + channel);
+        }
+        VoucherDiscountType.Group groupFilter = wantedGroup;
         DateRanges.requireOrdered(fromDate, toDate);
         LocalDateTime now = now();
         Specification<Voucher> spec = (root, query, cb) -> {
@@ -88,6 +114,17 @@ public class AdminVoucherService {
             }
             if (discountType != null && !discountType.isBlank()) {
                 predicates.add(cb.equal(root.get("discountType"), discountType.trim()));
+            }
+            if (groupFilter != null) {
+                predicates.add(root.get("discountType").in(groupFilter.typeCodes()));
+            }
+            if (wantedChannel != null) {
+                predicates.add(VoucherChannel.ALL.getCode().equals(wantedChannel)
+                        ? cb.equal(root.get("channel"), wantedChannel)
+                        : root.get("channel").in(wantedChannel, VoucherChannel.ALL.getCode()));
+            }
+            if (firstOrderOnly != null) {
+                predicates.add(cb.equal(root.get("firstOrderOnly"), firstOrderOnly));
             }
             if (isPublic != null) {
                 predicates.add(cb.equal(root.get("isPublic"), isPublic));
@@ -126,7 +163,10 @@ public class AdminVoucherService {
         return new AdminVoucherStatsResponse(voucherRepository.count(),
                 voucherRepository.countByIsActiveTrueAndStartDateLessThanEqualAndEndDateGreaterThanEqual(now, now),
                 voucherRepository.countByIsActiveTrueAndEndDateBetween(now, now.plusDays(EXPIRING_SOON_DAYS)),
-                voucherRepository.sumUsedCount());
+                voucherRepository.sumUsedCount(),
+                voucherRepository.countByDiscountTypeIn(VoucherDiscountType.Group.DISCOUNT.typeCodes()),
+                voucherRepository.countByDiscountTypeIn(VoucherDiscountType.Group.SHIPPING.typeCodes()),
+                voucherRepository.countByDiscountTypeIn(VoucherDiscountType.Group.GIFT.typeCodes()));
     }
 
     /** The voucher with its usage: records issued, invoices in effect and the money they saved. */
@@ -150,6 +190,7 @@ public class AdminVoucherService {
         boolean generated = request.getCode() == null || request.getCode().isBlank();
         String code = generated ? null : VoucherService.normalize(request.getCode());
         validate(request, code, null);
+        validateGift(request);
         if (code != null && voucherRepository.existsByCode(code)) {
             throw new ConflictException("Mã voucher " + code + " đã tồn tại");
         }
@@ -157,7 +198,8 @@ public class AdminVoucherService {
         // vouchers.code is NOT NULL UNIQUE: a placeholder until the id is known (generated code VC + id)
         voucher.setCode(generated ? "TMP" + UUID.randomUUID().toString().replace("-", "").substring(0, 20) : code);
         voucher.setDiscountType(request.getDiscountType());
-        voucher.setDiscountValue(request.getDiscountValue());
+        voucher.setDiscountValue(discountValueOf(request));
+        applyConditions(voucher, request);
         voucher.setIsCoupleOnly(Boolean.TRUE.equals(request.getIsCoupleOnly()));
         voucher.setStartDate(request.getStartDate());
         voucher.setUsedCount(0);
@@ -188,6 +230,7 @@ public class AdminVoucherService {
                     List.of(new FieldErrorResponse("code", "Không sửa được mã voucher sau khi tạo")));
         }
         validate(request, null, voucher);
+        validateGift(request);
 
         if (isLocked(voucher)) {
             List<String> changed = lockedChanges(voucher, request);
@@ -198,7 +241,8 @@ public class AdminVoucherService {
             voucher.setUsageLimit(request.getUsageLimit() == null ? 0 : request.getUsageLimit());
         } else {
             voucher.setDiscountType(request.getDiscountType());
-            voucher.setDiscountValue(request.getDiscountValue());
+            voucher.setDiscountValue(discountValueOf(request));
+            applyConditions(voucher, request);
             voucher.setIsCoupleOnly(Boolean.TRUE.equals(request.getIsCoupleOnly()));
             voucher.setStartDate(request.getStartDate());
             voucher.setTitle(request.getTitle().trim());
@@ -223,8 +267,18 @@ public class AdminVoucherService {
         if (!Objects.equals(request.getDiscountType(), voucher.getDiscountType())) {
             changed.add("loại giảm");
         }
-        if (!sameAmount(request.getDiscountValue(), voucher.getDiscountValue())) {
+        if (!sameAmount(discountValueOf(request), voucher.getDiscountValue())) {
             changed.add("giá trị giảm");
+        }
+        if (!Objects.equals(channelOf(request), voucher.getChannel())) {
+            changed.add("kênh áp dụng");
+        }
+        if (Boolean.TRUE.equals(request.getFirstOrderOnly()) != Boolean.TRUE.equals(voucher.getFirstOrderOnly())) {
+            changed.add("chỉ đơn đầu tiên");
+        }
+        if (!Objects.equals(giftVariantOf(request), voucher.getGiftVariantId())
+                || !Objects.equals(giftQuantityOf(request), voucher.getGiftQuantity())) {
+            changed.add("quà tặng");
         }
         if (!sameAmount(request.getMinInvoiceValue() == null ? BigDecimal.ZERO : request.getMinInvoiceValue(), voucher.getMinInvoiceValue())) {
             changed.add("giá trị đơn tối thiểu");
@@ -262,6 +316,64 @@ public class AdminVoucherService {
         VoucherDiscountType type = VoucherDiscountType.fromCode(request.getDiscountType());
         return type == VoucherDiscountType.PERCENT || type == VoucherDiscountType.FREE_SHIPPING
                 ? request.getMaxDiscountAmount() : null;
+    }
+
+    /** percent / fixed: the value typed; free shipping and gift: 0 (not used). */
+    private static BigDecimal discountValueOf(VoucherUpsertRequest request) {
+        if (!VoucherDiscountType.isValid(request.getDiscountType())
+                || !VoucherDiscountType.fromCode(request.getDiscountType()).reducesGoods()) {
+            return BigDecimal.ZERO;
+        }
+        return request.getDiscountValue();
+    }
+
+    /** Free shipping only exists online; otherwise the channel chosen (default all). */
+    private static String channelOf(VoucherUpsertRequest request) {
+        if (VoucherDiscountType.FREE_SHIPPING.getCode().equals(request.getDiscountType())) {
+            return VoucherChannel.ONLINE.getCode();
+        }
+        return request.getChannel() == null || request.getChannel().isBlank() ? VoucherChannel.ALL.getCode()
+                : request.getChannel().trim().toLowerCase(Locale.ROOT);
+    }
+
+    private static Integer giftVariantOf(VoucherUpsertRequest request) {
+        return VoucherDiscountType.GIFT.getCode().equals(request.getDiscountType()) ? request.getGiftVariantId() : null;
+    }
+
+    private static Integer giftQuantityOf(VoucherUpsertRequest request) {
+        if (!VoucherDiscountType.GIFT.getCode().equals(request.getDiscountType())) {
+            return null;
+        }
+        return request.getGiftQuantity() == null ? 1 : request.getGiftQuantity();
+    }
+
+    private static void applyConditions(Voucher voucher, VoucherUpsertRequest request) {
+        voucher.setChannel(channelOf(request));
+        voucher.setFirstOrderOnly(Boolean.TRUE.equals(request.getFirstOrderOnly()));
+        voucher.setGiftVariantId(giftVariantOf(request));
+        voucher.setGiftQuantity(giftQuantityOf(request));
+    }
+
+    /** A gift voucher hands over a gift item ("Quà tặng") that exists and is switched on. */
+    private void validateGift(VoucherUpsertRequest request) {
+        if (!VoucherDiscountType.GIFT.getCode().equals(request.getDiscountType())) {
+            return;
+        }
+        String message = null;
+        if (request.getGiftVariantId() == null) {
+            message = "Vui lòng chọn quà tặng";
+        } else {
+            ProductVariant variant = variantRepository.findById(request.getGiftVariantId().longValue()).orElse(null);
+            if (variant == null || !Boolean.TRUE.equals(variant.getProduct().getIsGift())
+                    || variant.getProduct().getDeletedAt() != null) {
+                message = "Quà tặng không tồn tại";
+            } else if (!Boolean.TRUE.equals(variant.getIsActive()) || !Boolean.TRUE.equals(variant.getProduct().getIsActive())) {
+                message = "Quà tặng " + variant.getProduct().getProductName() + " đang tắt";
+            }
+        }
+        if (message != null) {
+            throw new BadRequestException(message, List.of(new FieldErrorResponse("giftVariantId", message)));
+        }
     }
 
     private static boolean sameAmount(BigDecimal first, BigDecimal second) {
@@ -325,7 +437,10 @@ public class AdminVoucherService {
             errors.add(new FieldErrorResponse("discountType", "Loại giảm giá không hợp lệ"));
         } else {
             BigDecimal value = request.getDiscountValue();
-            switch (VoucherDiscountType.fromCode(request.getDiscountType())) {
+            VoucherDiscountType type = VoucherDiscountType.fromCode(request.getDiscountType());
+            if (type.reducesGoods() && value == null) {
+                errors.add(new FieldErrorResponse("discountValue", "Vui lòng nhập giá trị giảm"));
+            } else switch (type) {
                 case PERCENT -> {
                     if (value.compareTo(BigDecimal.ONE) < 0 || value.compareTo(HUNDRED) > 0) {
                         errors.add(new FieldErrorResponse("discountValue", "Phần trăm giảm phải từ 1 đến 100"));
@@ -334,15 +449,19 @@ public class AdminVoucherService {
                         errors.add(new FieldErrorResponse("maxDiscountAmount", "Voucher giảm theo % cần mức giảm tối đa"));
                     }
                 }
-                case FIXED, FREE_SHIPPING -> {
+                case FIXED -> {
                     if (value.signum() <= 0) {
                         errors.add(new FieldErrorResponse("discountValue", "Giá trị giảm phải lớn hơn 0"));
                     }
                 }
-                case GIFT -> {
-                    // value is not used for gifts
+                case FREE_SHIPPING, GIFT -> {
+                    // no value: free shipping covers the fee up to its cap, a gift hands over its item
                 }
             }
+        }
+        if (request.getChannel() != null && !request.getChannel().isBlank()
+                && !VoucherChannel.isValid(request.getChannel().trim().toLowerCase(Locale.ROOT))) {
+            errors.add(new FieldErrorResponse("channel", "Kênh áp dụng không hợp lệ"));
         }
         if (request.getStartDate() != null && request.getEndDate() != null
                 && !request.getEndDate().isAfter(request.getStartDate())) {
@@ -370,8 +489,10 @@ public class AdminVoucherService {
                 milestonesOf(List.of(voucher)).getOrDefault(voucher.getVoucherId(), List.of()));
     }
 
-    private static AdminVoucherResponse toResponse(Voucher voucher, Usage usage,
-                                                   List<VoucherLinkedMilestoneResponse> milestones) {
+    private AdminVoucherResponse toResponse(Voucher voucher, Usage usage,
+                                            List<VoucherLinkedMilestoneResponse> milestones) {
+        VoucherGiftResponse gift = voucherService.giftOf(voucher);
+        VoucherDiscountType.Group group = voucher.discountTypeEnum().group();
         boolean locked = (voucher.getUsedCount() != null && voucher.getUsedCount() > 0) || usage.records() > 0;
         return new AdminVoucherResponse(voucher.getVoucherId(), voucher.getCode(), voucher.getTitle(),
                 voucher.getDiscountType(), VoucherDiscountType.isValid(voucher.getDiscountType())
@@ -379,8 +500,17 @@ public class AdminVoucherService {
                 voucher.getDiscountValue(), voucher.getMinInvoiceValue(), voucher.getMaxDiscountAmount(),
                 voucher.getUsageLimit(), voucher.getUsedCount(), voucher.getIsCoupleOnly(), voucher.getIsPublic(),
                 voucher.getStartDate(), voucher.getEndDate(), voucher.getIsActive(),
-                VoucherDiscountCalculator.customerText(voucher), usage.issued(), usage.active(), milestones, locked,
-                locked ? LOCKED_REASON : null);
+                gift == null ? VoucherDiscountCalculator.customerText(voucher)
+                        : VoucherDiscountCalculator.describe(voucher, gift.name()) + customerSuffix(voucher), usage.issued(), usage.active(), milestones,
+                locked, locked ? LOCKED_REASON : null, group.getCode(), group.getLabel(), voucher.getChannel(),
+                voucher.channelEnum().getLabel(), voucher.getFirstOrderOnly(), gift);
+    }
+
+    /** " cho đơn từ 300.000 ₫" / " cho tất cả đơn hàng" (same wording as VoucherDiscountCalculator.customerText). */
+    private static String customerSuffix(Voucher voucher) {
+        String text = VoucherDiscountCalculator.customerText(voucher);
+        String head = VoucherDiscountCalculator.describe(voucher);
+        return text.startsWith(head) ? text.substring(head.length()) : "";
     }
 
     private Map<Integer, Usage> usageOf(List<Voucher> vouchers) {

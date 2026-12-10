@@ -23,4 +23,6 @@ public class InvoiceItemResponse {
     /** Filled for lines of a custom request. */
     private Long customRequestId;
     private Long customRequestItemId;
+    /** Gift of a gift voucher (0 ₫). */
+    private boolean gift;
 }

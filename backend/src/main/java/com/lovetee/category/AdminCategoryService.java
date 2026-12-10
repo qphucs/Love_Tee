@@ -58,6 +58,7 @@ public class AdminCategoryService {
                         cb.asc(root.get("categoryName")));
             }
             List<Predicate> predicates = new ArrayList<>();
+            predicates.add(cb.notEqual(root.get("slug"), Category.GIFT_SLUG));
             if (keyword != null && !keyword.isBlank()) {
                 predicates.add(KeywordSearch.anyContains(cb, keyword,
                         root.get("categoryCode"), root.get("categoryName"), root.get("slug")));
@@ -86,6 +87,7 @@ public class AdminCategoryService {
     public List<CategoryResponse> options() {
         Context context = context();
         return context.all().values().stream()
+                .filter(category -> !category.isGiftCategory())
                 .sorted(Comparator.comparing(Category::getCategoryName, String.CASE_INSENSITIVE_ORDER))
                 .map(context::toResponse)
                 .toList();
@@ -277,6 +279,7 @@ public class AdminCategoryService {
 
     private Category findCategory(Integer categoryId) {
         return categoryRepository.findById(categoryId)
+                .filter(category -> !category.isGiftCategory())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy danh mục"));
     }
 

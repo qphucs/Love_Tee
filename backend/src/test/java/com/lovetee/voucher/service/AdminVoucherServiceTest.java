@@ -33,13 +33,15 @@ class AdminVoucherServiceTest {
     private final VoucherRepository voucherRepository = mock(VoucherRepository.class);
     private final CustomerVoucherRepository customerVoucherRepository = mock(CustomerVoucherRepository.class);
     private final MilestoneRepository milestoneRepository = mock(MilestoneRepository.class);
+    private final com.lovetee.product.repository.ProductVariantRepository variantRepository =
+            mock(com.lovetee.product.repository.ProductVariantRepository.class);
     private AdminVoucherService service;
     private Voucher used;
 
     @BeforeEach
     void setUp() {
         service = new AdminVoucherService(voucherRepository, customerVoucherRepository, milestoneRepository,
-                mock(VoucherUsageQuery.class), Clock.fixed(NOW.atZone(VN).toInstant(), VN));
+                mock(VoucherUsageQuery.class), mock(VoucherService.class), variantRepository, Clock.fixed(NOW.atZone(VN).toInstant(), VN));
         when(voucherRepository.saveAndFlush(any(Voucher.class))).thenAnswer(call -> {
             Voucher voucher = call.getArgument(0);
             if (voucher.getVoucherId() == null) {
@@ -133,6 +135,61 @@ class AdminVoucherServiceTest {
         VoucherUpsertRequest request = copyOf(used);
         request.setTitle("Tên mới");
         assertThatThrownBy(() -> service.update(7, request)).isInstanceOf(ConflictException.class).hasMessageContaining("tên voucher");
+    }
+
+    @Test
+    void aGiftVoucherNeedsAGiftItemSwitchedOn() {
+        VoucherUpsertRequest request = request(null);
+        request.setDiscountType("gift");
+        request.setDiscountValue(null);
+        assertThatThrownBy(() -> service.create(request)).isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("chọn quà");
+
+        request.setGiftVariantId(5);
+        com.lovetee.product.entity.Product shirt = com.lovetee.product.entity.Product.builder().productId(1L)
+                .productName("Áo").isGift(false).isActive(true).build();
+        when(variantRepository.findById(5L)).thenReturn(Optional.of(com.lovetee.product.entity.ProductVariant.builder()
+                .variantId(5L).isActive(true).product(shirt).build()));
+        assertThatThrownBy(() -> service.create(request)).isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("không tồn tại");
+
+        shirt.setIsGift(true);
+        AdminVoucherResponse created = service.create(request);
+        assertThat(created.group()).isEqualTo("gift");
+        assertThat(created.discountValue()).isEqualByComparingTo("0");
+        assertThat(created.maxDiscountAmount()).isNull();
+    }
+
+    @Test
+    void aFreeShippingVoucherIsOnlineOnlyAndHasNoValue() {
+        VoucherUpsertRequest request = request(null);
+        request.setDiscountType("free_shipping");
+        request.setDiscountValue(null);
+        request.setMaxDiscountAmount(new BigDecimal("30000"));
+        request.setChannel("pos");
+        AdminVoucherResponse created = service.create(request);
+        assertThat(created.channel()).isEqualTo("online");
+        assertThat(created.group()).isEqualTo("shipping");
+        assertThat(created.discountValue()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void aFixedVoucherStillNeedsItsAmount() {
+        VoucherUpsertRequest request = request(null);
+        request.setDiscountType("fixed");
+        request.setDiscountValue(null);
+        request.setMaxDiscountAmount(null);
+        assertThatThrownBy(() -> service.create(request)).isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("giá trị giảm");
+    }
+
+    @Test
+    void theChannelAndFirstOrderAreLockedOnceUsed() {
+        VoucherUpsertRequest request = copyOf(used);
+        request.setChannel("pos");
+        request.setFirstOrderOnly(true);
+        assertThatThrownBy(() -> service.update(7, request)).isInstanceOf(ConflictException.class)
+                .hasMessageContaining("kênh áp dụng").hasMessageContaining("chỉ đơn đầu tiên");
     }
 
     private static VoucherUpsertRequest request(String code) {

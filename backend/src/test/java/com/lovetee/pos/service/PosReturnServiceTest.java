@@ -90,7 +90,7 @@ class PosReturnServiceTest {
         ShopInvoiceService shopInvoiceService = mock(ShopInvoiceService.class);
         when(shopInvoiceService.toDetail(any(), anyBoolean())).thenReturn(new AdminInvoiceDetailResponse());
         service = new PosReturnService(invoiceRepository, returnRepository, access, mock(StaffProfileRepository.class),
-                stock.service, variantRepository, posService, shopInvoiceService, PosShiftTestSupport.openShift(),
+                stock.service, variantRepository, mock(com.lovetee.voucher.repository.InvoiceVoucherRepository.class), posService, shopInvoiceService, PosShiftTestSupport.openShift(),
                 Clock.fixed(NOW.atZone(InMemoryStock.VN).toInstant(), InMemoryStock.VN));
     }
 

@@ -27,6 +27,8 @@ import com.lovetee.product.service.ProductPricing;
 import com.lovetee.security.AuthenticatedUser;
 import com.lovetee.staff.StaffAccessService;
 import com.lovetee.staff.StaffAccessService.StaffMember;
+import com.lovetee.voucher.dto.response.VoucherGiftResponse;
+import com.lovetee.voucher.entity.VoucherChannel;
 import com.lovetee.voucher.service.AppliedVoucher;
 import com.lovetee.voucher.service.VoucherApplication;
 import com.lovetee.voucher.service.VoucherService;
@@ -182,6 +184,8 @@ public class PosService {
                 .completedAt(now)
                 .build();
         priced.details().forEach(invoice::addDetail);
+        // gift vouchers: their gift at 0 ₫ leaves the stock with the sale (the whole sale fails when it is short)
+        voucherService.giftLines(priced.applied()).forEach(invoice::addDetail);
         payments.forEach(payment -> {
             payment.setPaidAt(now);
             invoice.addTransaction(payment);
@@ -279,7 +283,13 @@ public class PosService {
             throw new BadRequestException("Chọn khách hàng (theo số điện thoại) để áp dụng voucher");
         }
         VoucherApplication vouchers = codes.isEmpty() ? new VoucherApplication(List.of(), List.of())
-                : voucherService.applyCodes(customer.getCustomerId().intValue(), codes, subtotal, BigDecimal.ZERO, strict);
+                : voucherService.applyCodes(customer.getCustomerId().intValue(), codes, subtotal, BigDecimal.ZERO, strict,
+                        VoucherChannel.POS);
+        List<QuoteGift> gifts = vouchers.applied().stream().filter(AppliedVoucher::hasGift).map(applied -> {
+            VoucherGiftResponse gift = voucherService.giftOfVariant(applied.giftVariantId(), applied.giftQuantity());
+            return new QuoteGift(applied.code(), applied.giftVariantId(), gift == null ? null : gift.sku(),
+                    gift == null ? null : gift.name(), gift == null ? null : gift.imageUrl(), applied.giftQuantity());
+        }).toList();
         BigDecimal discount = vouchers.totalDiscount().min(subtotal);
         Quote quote = new Quote(lines, subtotal, discount, subtotal.subtract(discount),
                 vouchers.applied().stream().map(applied -> new QuoteVoucher(applied.code(), applied.discountType(),
@@ -287,7 +297,7 @@ public class PosService {
                 vouchers.rejected().stream().map(rejected -> new QuoteRejected(rejected.code(), rejected.message())).toList(),
                 customer == null ? null : customer.getCustomerId(),
                 customer == null ? WALK_IN : customer.getFullName(),
-                customer == null ? null : customer.getPhone(), warnings);
+                customer == null ? null : customer.getPhone(), warnings, gifts);
         return new Priced(quote, details, vouchers.applied(), customer);
     }
 

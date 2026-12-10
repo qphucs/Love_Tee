@@ -46,4 +46,11 @@ public interface VoucherRepository extends JpaRepository<Voucher, Integer>, JpaS
 
     @Query("SELECT COALESCE(SUM(v.usedCount), 0) FROM Voucher v")
     long sumUsedCount();
+
+    long countByDiscountTypeIn(java.util.Collection<String> discountTypes);
+
+    /** Gift vouchers on now or later that hand over this gift variant (a gift item in use cannot be switched off). */
+    @Query("select v from Voucher v where v.giftVariantId in :variantIds and v.isActive = true and v.endDate > :now")
+    List<Voucher> findActiveWithGift(@Param("variantIds") java.util.Collection<Integer> variantIds,
+                                     @Param("now") LocalDateTime now);
 }

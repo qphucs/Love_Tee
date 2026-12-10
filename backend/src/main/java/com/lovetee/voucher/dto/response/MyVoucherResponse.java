@@ -29,5 +29,13 @@ public record MyVoucherResponse(
         LocalDateTime usedAt,
         Long daysLeft,
         /** "LOVE10 - Giảm 10%", "SALE50 - Giảm 50.000 ₫". */
-        String label) {
+        String label,
+        /** discount | shipping | gift and its label. */
+        String group,
+        String groupLabel,
+        /** all | online | pos */
+        String channel,
+        Boolean firstOrderOnly,
+        /** Gift vouchers only. */
+        VoucherGiftResponse gift) {
 }

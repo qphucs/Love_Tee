@@ -52,7 +52,8 @@ class VoucherServiceTest {
         service = new VoucherService(voucherRepository, customerVoucherRepository, invoiceVoucherRepository,
                 coupleRepository, mock(MilestoneRepository.class), mock(CustomerProfileRepository.class),
                 mock(NotificationService.class), mock(NotificationRepository.class), mock(EntityManager.class),
-                Clock.fixed(NOW.atZone(VN).toInstant(), VN));
+                mock(com.lovetee.checkout.repository.InvoiceRepository.class), mock(VoucherGifts.class),
+                mock(com.lovetee.product.repository.ProductVariantRepository.class), Clock.fixed(NOW.atZone(VN).toInstant(), VN));
     }
 
     private static Voucher voucher(int id, boolean isPublic, LocalDateTime endDate) {

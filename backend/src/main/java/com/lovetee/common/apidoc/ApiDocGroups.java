@@ -57,6 +57,8 @@ public final class ApiDocGroups {
     public static final String ADMIN_STAFF_DESC = "Mã NV tự sinh, tạo kèm tài khoản vai trò staff. Nghỉ việc khoá tài khoản.";
     public static final String ADMIN_VOUCHER = "Voucher";
     public static final String ADMIN_VOUCHER_DESC = "Mã do admin đặt hoặc tự sinh VC000001. Voucher đã dùng / đã cấp chỉ được gia hạn, tăng giới hạn, bật / tắt.";
+    public static final String ADMIN_GIFT = "Quà tặng";
+    public static final String ADMIN_GIFT_DESC = "Quà của voucher quà tặng: 1 SKU giá 0 ₫, nhập kho bằng phiếu nhập, giữ / trừ / hoàn kho theo hoá đơn. Không bán riêng (shop, giỏ, quầy, chương trình giảm giá đều bỏ qua).";
     public static final String ADMIN_PROMOTION = "Chương trình giảm giá";
     public static final String ADMIN_PROMOTION_DESC = "Mã KM000001 tự sinh. Giảm 1–90% giá gốc của các sản phẩm được chọn trong thời gian áp dụng, tính trước voucher. Mỗi sản phẩm chỉ ở một chương trình đang bật tại một thời điểm.";
     public static final String ADMIN_LOVE = "Love Milestone & cặp đôi";
@@ -88,6 +90,7 @@ public final class ApiDocGroups {
             new Group(ADMIN_STAFF, ADMIN_STAFF_DESC, "admin"),
             new Group(ADMIN_VOUCHER, ADMIN_VOUCHER_DESC, "admin"),
             new Group(ADMIN_PROMOTION, ADMIN_PROMOTION_DESC, "admin"),
+            new Group(ADMIN_GIFT, ADMIN_GIFT_DESC, "admin"),
             new Group(ADMIN_LOVE, ADMIN_LOVE_DESC, "admin"),
             new Group(ADMIN_CUSTOM, ADMIN_CUSTOM_DESC, "admin"),
             new Group(ADMIN_WALLET, ADMIN_WALLET_DESC, "admin"),

@@ -659,7 +659,8 @@ public class AdminProductService {
 
     private Product findProduct(Long productId) {
         return productRepository.findById(productId)
-                .filter(product -> product.getDeletedAt() == null)
+                // gift items are edited on the "Quà tặng" page
+                .filter(product -> product.getDeletedAt() == null && !Boolean.TRUE.equals(product.getIsGift()))
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm"));
     }
 
@@ -672,11 +673,13 @@ public class AdminProductService {
 
     private ProductVariant findVariant(Long variantId) {
         return variantRepository.findById(variantId)
+                .filter(variant -> !Boolean.TRUE.equals(variant.getProduct().getIsGift()))
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy biến thể"));
     }
 
     private Category findCategory(Integer categoryId) {
         return categoryRepository.findById(categoryId)
+                .filter(category -> !category.isGiftCategory())
                 .orElseThrow(() -> new BadRequestException("Danh mục không tồn tại"));
     }
 

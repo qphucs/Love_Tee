@@ -229,7 +229,7 @@ public class ShopInvoiceService {
                 .customerName(name)
                 .customerPhone(phone)
                 .customerCode(invoice.getCustomerId() == null ? null : customerCodes.get(invoice.getCustomerId()))
-                .itemCount(invoice.getDetails().stream().mapToInt(detail -> detail.getQuantity()).sum())
+                .itemCount(invoice.getDetails().stream().filter(detail -> !detail.gift()).mapToInt(detail -> detail.getQuantity()).sum())
                 .hasCustomItems(invoice.getDetails().stream().anyMatch(detail -> detail.getCustomRequestId() != null))
                 .grandTotal(invoice.getGrandTotal())
                 .invoiceStatus(invoice.getInvoiceStatus())

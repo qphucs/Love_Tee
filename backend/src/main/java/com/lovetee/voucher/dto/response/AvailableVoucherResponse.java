@@ -1,5 +1,7 @@
 package com.lovetee.voucher.dto.response;
 
+import com.lovetee.voucher.entity.VoucherDiscountType;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
@@ -29,7 +31,33 @@ public record AvailableVoucherResponse(
         BigDecimal minInvoiceValue,
         BigDecimal discountIfReached,
         /** "LOVE10 - Giảm 10%", "SALE50 - Giảm 50.000 ₫" (code and value, shown to the customer). */
-        String label) {
+        String label,
+        /** discount | shipping | gift and its label ("Giảm giá đơn hàng", "Miễn phí vận chuyển", "Quà tặng"). */
+        String group,
+        String groupLabel,
+        /** all | online | pos */
+        String channel,
+        Boolean firstOrderOnly,
+        /** Gift vouchers only. */
+        VoucherGiftResponse gift) {
+
+    public AvailableVoucherResponse(Integer voucherId, Integer customerVoucherId, String code, String title,
+                                    String discountType, String summary, String conditions, Boolean isCoupleOnly,
+                                    String source, String milestoneName, LocalDateTime expiresAt, boolean eligible,
+                                    String reason, BigDecimal discountAmount, boolean recommended,
+                                    BigDecimal minInvoiceValue, BigDecimal discountIfReached, String label) {
+        this(voucherId, customerVoucherId, code, title, discountType, summary, conditions, isCoupleOnly, source,
+                milestoneName, expiresAt, eligible, reason, discountAmount, recommended, minInvoiceValue,
+                discountIfReached, label, VoucherDiscountType.fromCode(discountType).group().getCode(),
+                VoucherDiscountType.fromCode(discountType).group().getLabel(), null, null, null);
+    }
+
+    /** The same option, no longer usable for the given reason. */
+    public AvailableVoucherResponse notUsable(String why) {
+        return new AvailableVoucherResponse(voucherId, customerVoucherId, code, title, discountType, summary, conditions,
+                isCoupleOnly, source, milestoneName, expiresAt, false, why, BigDecimal.ZERO, false, null, null, label,
+                group, groupLabel, channel, firstOrderOnly, gift);
+    }
 
     public AvailableVoucherResponse(Integer voucherId, Integer customerVoucherId, String code, String title,
                                     String discountType, String summary, String conditions, Boolean isCoupleOnly,

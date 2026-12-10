@@ -21,7 +21,7 @@ public class VoucherUpsertRequest {
     @NotBlank(message = "Vui lòng chọn loại giảm giá")
     private String discountType;
 
-    @NotNull(message = "Vui lòng nhập giá trị giảm")
+    /** percent: 1-100; fixed: amount in dong. Not used (stored as 0) for free shipping and gift vouchers. */
     @DecimalMin(value = "0", message = "Giá trị giảm không được âm")
     @Digits(integer = 13, fraction = 0, message = "Giá trị giảm phải là số nguyên")
     private BigDecimal discountValue;
@@ -48,4 +48,17 @@ public class VoucherUpsertRequest {
     private LocalDateTime endDate;
 
     private Boolean isActive;
+
+    /** all | online | pos (null = all). Free-shipping vouchers are always online. */
+    private String channel;
+
+    /** Only for a customer without any order yet. */
+    private Boolean firstOrderOnly;
+
+    /** Gift vouchers: a variant of a gift item ("Quà tặng") and how many come with an order (1-5, null = 1). */
+    private Integer giftVariantId;
+
+    @Min(value = 1, message = "Số lượng quà từ 1 đến 5")
+    @Max(value = 5, message = "Số lượng quà từ 1 đến 5")
+    private Integer giftQuantity;
 }

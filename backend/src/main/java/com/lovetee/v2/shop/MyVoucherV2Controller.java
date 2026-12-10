@@ -30,13 +30,14 @@ public class MyVoucherV2Controller {
      * expired; empty = all, newest first.
      */
     @Operation(summary = "Ví voucher của tôi",
-            description = "Phân trang; status: available | used | expired. v1: GET /me/vouchers")
+            description = "Phân trang; status: available | used | expired; group: discount | shipping | gift. v1: GET /me/vouchers")
     @GetMapping("/me/vouchers")
     public V2Page<MyVoucherResponse> wallet(@RequestParam(required = false) String status,
+                                            @RequestParam(required = false) String group,
                                             @RequestParam(defaultValue = "0") int page,
                                             @RequestParam(defaultValue = "10") int size) {
         V2Paging paging = V2Paging.of(page, size);
-        return V2Page.slice(voucherService.getMyVouchers(securityUtils.getCurrentCustomerId().intValue(), status), paging);
+        return V2Page.slice(voucherService.getMyVouchers(securityUtils.getCurrentCustomerId().intValue(), status, group), paging);
     }
 
     /** Whether a code can be used for an order of this amount and the discount it gives (nothing is saved). */

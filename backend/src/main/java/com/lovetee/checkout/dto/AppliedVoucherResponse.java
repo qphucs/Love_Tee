@@ -16,4 +16,9 @@ public class AppliedVoucherResponse {
     private BigDecimal discountAmount;
     /** "LOVE10 - Giảm 10%", "SALE50 - Giảm 50.000 ₫" (code and value of the voucher). */
     private String label;
+    /** Gift vouchers: the gift variant, its name and how many are handed over with the order (0 ₫ line). */
+    private Integer giftVariantId;
+    private Integer giftQuantity;
+    private String giftName;
+    private String giftImageUrl;
 }

@@ -30,10 +30,16 @@ public class StockQuery {
     public enum Filter { ALL, LOW, OUT }
 
     /** Search of the stock list. categoryIds: a category and its sub-categories (null = all). */
-    public record Criteria(String keyword, Filter filter, Collection<Integer> categoryIds, String sort, boolean activeOnly) {
+    public record Criteria(String keyword, Filter filter, Collection<Integer> categoryIds, String sort, boolean activeOnly,
+                           boolean excludeGifts) {
 
+        public Criteria(String keyword, Filter filter, Collection<Integer> categoryIds, String sort, boolean activeOnly) {
+            this(keyword, filter, categoryIds, sort, activeOnly, false);
+        }
+
+        /** What the counter sells: switched on, gift items left out (they only leave with a gift voucher). */
         public static Criteria pos(String keyword) {
-            return new Criteria(keyword, Filter.ALL, null, null, true);
+            return new Criteria(keyword, Filter.ALL, null, null, true, true);
         }
     }
 
@@ -53,7 +59,7 @@ public class StockQuery {
             SELECT v.variant_id, p.product_id, p.product_code, p.product_name, v.sku, v.size, v.color,
                    COALESCE(v.price_override, p.price_base) AS price, COALESCE(i.stock_quantity, 0) AS stock,
                    COALESCE(r.reserved, 0) AS reserved, i.shelf_location,
-                   v.is_active AS variant_active, p.is_active AS product_active
+                   v.is_active AS variant_active, p.is_active AS product_active, p.is_gift
             """;
 
     /** sort key (field,direction) -> ORDER BY. Unknown keys fall back to the product name; none = newest first. */
@@ -68,7 +74,7 @@ public class StockQuery {
             rs.getString("sku"), rs.getString("size"), rs.getString("color"),
             rs.getBigDecimal("price"), rs.getInt("stock"), rs.getInt("reserved"),
             Math.max(0, rs.getInt("stock") - rs.getInt("reserved")), rs.getString("shelf_location"),
-            rs.getBoolean("variant_active") && rs.getBoolean("product_active"));
+            rs.getBoolean("variant_active") && rs.getBoolean("product_active"), rs.getBoolean("is_gift"));
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -97,7 +103,7 @@ public class StockQuery {
     /** Exact SKU (scanner), sellable only. */
     public Optional<StockRow> findByCode(String code) {
         String sql = COLUMNS + FROM + """
-                  AND v.is_active = 1 AND p.is_active = 1
+                  AND v.is_active = 1 AND p.is_active = 1 AND p.is_gift = 0
                   AND UPPER(v.sku) = :code
                 """;
         MapSqlParameterSource params = new MapSqlParameterSource("code", code.trim().toUpperCase(Locale.ROOT));
@@ -114,6 +120,9 @@ public class StockQuery {
         StringBuilder where = new StringBuilder();
         if (criteria.activeOnly()) {
             where.append("  AND v.is_active = 1 AND p.is_active = 1\n");
+        }
+        if (criteria.excludeGifts()) {
+            where.append("  AND p.is_gift = 0\n");
         }
         if (criteria.keyword() != null && !criteria.keyword().isBlank()) {
             where.append("  AND ").append(KeywordSearch.sqlAnyContains("keyword", "p.product_code", "v.sku", "p.product_name"))

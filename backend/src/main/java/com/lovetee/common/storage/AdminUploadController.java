@@ -28,12 +28,12 @@ public class AdminUploadController {
 
     static final int MAX_MB = 5;
     static final int MIN_PX = 200;
-    private static final Set<String> FOLDERS = Set.of("categories", "products", "custom-samples");
+    private static final Set<String> FOLDERS = Set.of("categories", "products", "gifts", "custom-samples");
 
     private final StorageService storageService;
 
     @Operation(summary = "Tải ảnh lên",
-            description = "multipart: file (ảnh thật, kiểm tra nội dung) + folder (categories | products | custom-samples). Trả đường dẫn /uploads/... để lưu vào image_url.")
+            description = "multipart: file (ảnh thật, kiểm tra nội dung) + folder (categories | products | gifts | custom-samples). Trả đường dẫn /uploads/... để lưu vào image_url.")
     @PostMapping(value = "/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<Map<String, String>> uploadImage(@RequestParam("file") MultipartFile file,
                                                         @RequestParam(defaultValue = "products") String folder) throws IOException {

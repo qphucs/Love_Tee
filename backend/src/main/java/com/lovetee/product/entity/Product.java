@@ -66,6 +66,11 @@ public class Product {
     @Builder.Default
     private Boolean allowCustomization = false;
 
+    /** 1 = gift item ("Quà tặng") handed over by a gift voucher: 0 ₫, never sold, one default variant. */
+    @Column(name = "is_gift", nullable = false)
+    @Builder.Default
+    private Boolean isGift = false;
+
     @Column(name = "is_active", nullable = false)
     @Builder.Default
     private Boolean isActive = true;

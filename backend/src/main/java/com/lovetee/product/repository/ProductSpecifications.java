@@ -35,6 +35,8 @@ public final class ProductSpecifications {
             List<Predicate> predicates = new ArrayList<>();
             // Soft-deleted rows (deleted_at set) are never listed.
             predicates.add(cb.isNull(root.get("deletedAt")));
+            // gift items (voucher gifts, 0 ₫) are managed on their own page and never sold
+            predicates.add(cb.isFalse(root.get("isGift")));
 
             if (shopView) {
                 predicates.add(cb.isTrue(root.get("isActive")));

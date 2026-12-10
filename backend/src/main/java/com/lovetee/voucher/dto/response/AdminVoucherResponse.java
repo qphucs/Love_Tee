@@ -30,5 +30,14 @@ public record AdminVoucherResponse(
         long activeCount,
         List<VoucherLinkedMilestoneResponse> linkedMilestones,
         boolean locked,
-        String lockedReason) {
+        String lockedReason,
+        /** discount | shipping | gift and its label. */
+        String group,
+        String groupLabel,
+        /** all | online | pos and its label. */
+        String channel,
+        String channelLabel,
+        Boolean firstOrderOnly,
+        /** Gift vouchers only. */
+        VoucherGiftResponse gift) {
 }

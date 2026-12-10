@@ -17,6 +17,7 @@ public class CategoryService {
     /** Categories shown on the shop: active ones only. */
     public List<CategoryResponse> getActiveCategories() {
         return categoryRepository.findByIsActiveTrueOrderByCategoryNameAsc().stream()
+                .filter(category -> !category.isGiftCategory())
                 .map(CategoryResponse::from)
                 .toList();
     }

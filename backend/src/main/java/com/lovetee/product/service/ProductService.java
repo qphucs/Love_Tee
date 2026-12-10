@@ -51,6 +51,7 @@ public class ProductService {
     public ProductDetailResponse getProduct(Long productId) {
         Product product = productRepository.findById(productId)
                 .filter(found -> Boolean.TRUE.equals(found.getIsActive()) && found.getDeletedAt() == null
+                        && !Boolean.TRUE.equals(found.getIsGift())
                         && found.getCategory() != null && Boolean.TRUE.equals(found.getCategory().getIsActive()))
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm"));
         return productMapper.toDetail(product, true);

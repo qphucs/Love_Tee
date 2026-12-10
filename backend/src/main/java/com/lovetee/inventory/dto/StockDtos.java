@@ -22,7 +22,15 @@ public final class StockDtos {
      */
     public record StockRow(Integer variantId, Long productId, String productCode, String productName, String sku,
                            String size, String color, BigDecimal price, int stock, int reserved,
-                           int available, String shelfLocation, boolean active) {
+                           int available, String shelfLocation, boolean active, boolean gift) {
+
+        /** gift = a gift item of the gift vouchers (shown as "Quà tặng"). */
+        public StockRow(Integer variantId, Long productId, String productCode, String productName, String sku,
+                        String size, String color, BigDecimal price, int stock, int reserved,
+                        int available, String shelfLocation, boolean active) {
+            this(variantId, productId, productCode, productName, sku, size, color, price, stock, reserved, available,
+                    shelfLocation, active, false);
+        }
     }
 
     /** Counts of the whole catalogue (not only the current page) for the filter chips. */

@@ -56,7 +56,8 @@ class PosReturnDefectiveTest {
     void setUp() {
         Clock clock = Clock.fixed(Instant.parse("2026-11-02T08:00:00Z"), ZONE);
         service = new PosReturnService(invoiceRepository, returnRepository, staffAccessService,
-                mock(StaffProfileRepository.class), inventoryService, variantRepository, mock(PosService.class),
+                mock(StaffProfileRepository.class), inventoryService, variantRepository,
+                mock(com.lovetee.voucher.repository.InvoiceVoucherRepository.class), mock(PosService.class),
                 mock(ShopInvoiceService.class), openShift(), clock);
         when(staffAccessService.sellerOf(STAFF)).thenReturn(new StaffMember(20, "staff", 5, "Lê Thu Ngân"));
         when(returnRepository.saveAndFlush(any(PosReturn.class))).thenAnswer(call -> call.getArgument(0));

@@ -215,7 +215,7 @@ class PosServiceTest {
 
     @Test
     void walkInCustomerIsKhachLe() {
-        when(voucherService.applyCodes(any(), any(), any(), any(), anyBoolean())).thenReturn(new VoucherApplication(List.of(), List.of()));
+        when(voucherService.applyCodes(any(), any(), any(), any(), anyBoolean(), any())).thenReturn(new VoucherApplication(List.of(), List.of()));
         service.checkout(POS1, order(List.of(item(1, 1)), List.of(pay("bank_transfer", 250_000, null))));
         assertThat(savedInvoice().getBuyerName()).isEqualTo("Khách lẻ");
         assertThat(savedInvoice().getCustomerId()).isNull();

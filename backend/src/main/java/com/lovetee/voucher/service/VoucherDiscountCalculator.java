@@ -48,13 +48,20 @@ public final class VoucherDiscountCalculator {
 
     /** "Giảm 10% tối đa 100.000 ₫", "Giảm 50.000 ₫", "Miễn phí vận chuyển tối đa 30.000 ₫", "Quà tặng kèm đơn hàng". */
     public static String describe(Voucher voucher) {
+        return describe(voucher, null);
+    }
+
+    /** As {@link #describe(Voucher)}; a gift voucher names its gift: "Tặng Móc khoá đôi × 2". */
+    public static String describe(Voucher voucher, String giftName) {
         BigDecimal max = voucher.getMaxDiscountAmount();
         String maxText = max != null && max.signum() > 0 ? " tối đa " + MoneyFormat.vnd(max) : "";
         return switch (voucher.discountTypeEnum()) {
             case PERCENT -> "Giảm " + valueOf(voucher).stripTrailingZeros().toPlainString() + "%" + maxText;
             case FIXED -> "Giảm " + MoneyFormat.vnd(valueOf(voucher));
             case FREE_SHIPPING -> "Miễn phí vận chuyển" + maxText;
-            case GIFT -> "Quà tặng kèm đơn hàng";
+            case GIFT -> giftName == null || giftName.isBlank() ? "Quà tặng kèm đơn hàng"
+                    : "Tặng " + giftName + (voucher.getGiftQuantity() != null && voucher.getGiftQuantity() > 1
+                        ? " × " + voucher.getGiftQuantity() : "");
         };
     }
 

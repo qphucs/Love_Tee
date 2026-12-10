@@ -19,6 +19,8 @@ public interface CategoryRepository extends JpaRepository<Category, Integer>, Jp
 
     boolean existsBySlug(String slug);
 
+    java.util.Optional<Category> findBySlug(String slug);
+
     boolean existsBySlugAndCategoryIdNot(String slug, Integer categoryId);
 
     boolean existsByCategoryNameIgnoreCase(String categoryName);

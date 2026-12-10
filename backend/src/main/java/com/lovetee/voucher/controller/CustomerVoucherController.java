@@ -30,12 +30,13 @@ public class CustomerVoucherController {
 
     /** status: available | used | expired (empty = all). Own vouchers and those of the active couple. Paged. */
     @Operation(summary = "Ví voucher của tôi",
-            description = "status: available | used | expired (trống = tất cả). Gồm voucher của mình và của cặp đôi đang hoạt động. Phân trang.")
+            description = "status: available | used | expired (trống = tất cả); group: discount | shipping | gift. Gồm voucher của mình và của cặp đôi đang hoạt động. Phân trang.")
     @GetMapping("/me/vouchers")
     public ApiResponse<PageResponse<MyVoucherResponse>> getMyVouchers(@RequestParam(required = false) String status,
+                                                                      @RequestParam(required = false) String group,
                                                                       @RequestParam(defaultValue = "0") int page,
                                                                       @RequestParam(defaultValue = "10") int size) {
-        return ApiResponse.success(PageResponse.slice(voucherService.getMyVouchers(currentCustomerId(), status), page, size));
+        return ApiResponse.success(PageResponse.slice(voucherService.getMyVouchers(currentCustomerId(), status, group), page, size));
     }
 
     @Operation(summary = "Kiểm tra mã voucher",

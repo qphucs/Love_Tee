@@ -21,6 +21,11 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long>, JpaSpec
 
     Optional<Invoice> findByInvoiceCode(String invoiceCode);
 
+    /** Invoices of the customer that count as an order (not cancelled / refunded), other than excludeId. */
+    @Query("SELECT COUNT(i) FROM Invoice i WHERE i.customerId = :customerId "
+            + "AND i.invoiceStatus NOT IN ('cancelled', 'refunded') AND (:excludeId IS NULL OR i.invoiceId <> :excludeId)")
+    long countOrdersOfCustomer(@Param("customerId") Long customerId, @Param("excludeId") Long excludeId);
+
     /** The invoice row locked until the transaction ends, so two status changes cannot run at once. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT i FROM Invoice i WHERE i.invoiceId = :invoiceId")

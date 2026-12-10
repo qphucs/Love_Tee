@@ -138,9 +138,14 @@ public final class PosDtos {
     public record QuoteRejected(String code, String message) {
     }
 
+    /** Gift handed over with the sale (gift voucher): 0 ₫, its stock leaves with the sale. */
+    public record QuoteGift(String voucherCode, Integer variantId, String sku, String name, String imageUrl, int quantity) {
+    }
+
     /** Prices and vouchers computed by the backend (the counter never sends prices). */
     public record Quote(List<QuoteLine> lines, BigDecimal subtotal, BigDecimal discount, BigDecimal total,
                         List<QuoteVoucher> appliedVouchers, List<QuoteRejected> rejectedVouchers, Long customerId,
-                        String customerName, String customerPhone, List<ReservedWarning> reservedWarnings) {
+                        String customerName, String customerPhone, List<ReservedWarning> reservedWarnings,
+                        List<QuoteGift> gifts) {
     }
 }

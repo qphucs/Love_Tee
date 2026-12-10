@@ -28,12 +28,15 @@ public class AdminVoucherController {
     private final AdminVoucherService adminVoucherService;
 
     @Operation(summary = "Danh sách voucher",
-            description = "Lọc loại giảm, công khai, bật / tắt, chỉ cặp đôi, state: running | upcoming | expired; sort: code | startDate | endDate | usedCount.")
+            description = "Lọc nhóm (group: discount | shipping | gift), loại giảm, kênh (channel: all | online | pos; online / pos gồm cả voucher dùng mọi kênh), chỉ đơn đầu tiên, công khai, bật / tắt, chỉ cặp đôi, state: running | upcoming | expired; sort: code | startDate | endDate | usedCount.")
     @GetMapping
     public ApiResponse<PageResponse<AdminVoucherResponse>> getVouchers(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Boolean isActive,
             @RequestParam(required = false) String discountType,
+            @RequestParam(required = false) String group,
+            @RequestParam(required = false) String channel,
+            @RequestParam(required = false) Boolean firstOrderOnly,
             @RequestParam(required = false) Boolean isPublic,
             @RequestParam(required = false) Boolean isCoupleOnly,
             @RequestParam(required = false) String state,
@@ -42,8 +45,8 @@ public class AdminVoucherController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
-        return ApiResponse.success(adminVoucherService.search(keyword, isActive, discountType, isPublic, isCoupleOnly,
-                state, sort, fromDate, toDate, page, size));
+        return ApiResponse.success(adminVoucherService.search(keyword, isActive, discountType, group, channel,
+                firstOrderOnly, isPublic, isCoupleOnly, state, sort, fromDate, toDate, page, size));
     }
 
     @Operation(summary = "Số liệu voucher",
@@ -71,7 +74,7 @@ public class AdminVoucherController {
     }
 
     @Operation(summary = "Tạo voucher",
-            description = "code để trống thì tự sinh VC000001. Giảm %: 1–100 và bắt buộc mức giảm tối đa. endDate sau startDate.")
+            description = "code để trống thì tự sinh VC000001. Giảm %: 1–100 và bắt buộc mức giảm tối đa. Giảm tiền: discountValue > 0. Miễn phí ship: chỉ maxDiscountAmount (trống = toàn bộ), kênh luôn online. Quà tặng: giftVariantId (quà đang bật) + giftQuantity 1–5. channel: all | online | pos; firstOrderOnly. endDate sau startDate.")
     @PostMapping
     public ApiResponse<AdminVoucherResponse> createVoucher(@Valid @RequestBody VoucherUpsertRequest request) {
         AdminVoucherResponse voucher = adminVoucherService.create(request);

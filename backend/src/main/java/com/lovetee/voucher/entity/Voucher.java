@@ -57,6 +57,25 @@ public class Voucher {
     @Column(name = "is_public", nullable = false)
     private Boolean isPublic = false;
 
+    /** Where it can be used: all | online | pos (free shipping: online). See VoucherChannel. */
+    @Column(name = "channel", nullable = false, length = 10)
+    private String channel = VoucherChannel.ALL.getCode();
+
+    /** 1 = only for a customer without any invoice (cancelled / refunded ones not counted). */
+    @Column(name = "first_order_only", nullable = false)
+    private Boolean firstOrderOnly = false;
+
+    /** Gift vouchers: the gift item variant handed over with the order and how many (1-5). */
+    @Column(name = "gift_variant_id")
+    private Integer giftVariantId;
+
+    @Column(name = "gift_quantity")
+    private Integer giftQuantity;
+
+    public VoucherChannel channelEnum() {
+        return VoucherChannel.fromCode(channel);
+    }
+
     public VoucherDiscountType discountTypeEnum() {
         return VoucherDiscountType.fromCode(discountType);
     }

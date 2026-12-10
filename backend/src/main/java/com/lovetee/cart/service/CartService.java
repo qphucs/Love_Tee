@@ -293,6 +293,7 @@ public class CartService {
                 && variant.getProduct() != null
                 && Boolean.TRUE.equals(variant.getProduct().getIsActive())
                 && variant.getProduct().getDeletedAt() == null
+                && !Boolean.TRUE.equals(variant.getProduct().getIsGift())
                 && variant.getProduct().getCategory() != null
                 && Boolean.TRUE.equals(variant.getProduct().getCategory().getIsActive());
     }

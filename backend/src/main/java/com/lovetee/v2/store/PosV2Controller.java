@@ -137,24 +137,21 @@ public class PosV2Controller {
             description = "Mảng: mọi voucher đang chạy của Quản lý voucher. customerId = khách đang bán (bỏ trống = khách lẻ: "
                     + "chưa áp dụng được, voucher gắn với khách); subtotal = tạm tính của giỏ. Mỗi voucher có eligible, "
                     + "discountAmount hoặc reason (lý do chưa dùng được), recommended = giảm nhiều nhất. Voucher miễn phí "
-                    + "vận chuyển có trong danh sách nhưng không dùng được ở quầy.")
+                    + "vận chuyển và voucher chỉ online không có trong danh sách.")
     @GetMapping("/vouchers")
     public List<AvailableVoucherResponse> vouchers(@RequestParam(required = false) Integer customerId,
                                                    @RequestParam(defaultValue = "0") BigDecimal subtotal) {
+        // channel pos: online-only vouchers (free shipping among them) are left out
         List<AvailableVoucherResponse> forCustomer = customerId == null ? List.of()
-                : voucherService.checkoutOptions(customerId, subtotal.max(BigDecimal.ZERO), BigDecimal.ZERO);
+                : voucherService.checkoutOptions(customerId, subtotal.max(BigDecimal.ZERO), BigDecimal.ZERO,
+                        com.lovetee.voucher.entity.VoucherChannel.POS);
         java.util.Set<String> listed = new java.util.HashSet<>();
         List<AvailableVoucherResponse> options = new java.util.ArrayList<>();
         forCustomer.forEach(option -> { listed.add(option.code()); options.add(option); });
         voucherService.runningOptions(customerId != null).stream()
                 .filter(option -> !listed.contains(option.code()))
                 .forEach(options::add);
-        // no shipping at the counter: a free-shipping voucher is listed, never usable here
-        return options.stream().map(option -> !"free_shipping".equals(option.discountType()) ? option
-                : new AvailableVoucherResponse(option.voucherId(), option.customerVoucherId(), option.code(), option.title(),
-                        option.discountType(), option.summary(), option.conditions(), option.isCoupleOnly(), option.source(),
-                        option.milestoneName(), option.expiresAt(), false, "Không áp dụng tại quầy (không có phí vận chuyển)",
-                        BigDecimal.ZERO, false, null, null, option.label())).toList();
+        return options;
     }
 
     /** QR bank transfer: a request of the exact amount, shown as a VietQR of the shop account (transfer text = its code). */

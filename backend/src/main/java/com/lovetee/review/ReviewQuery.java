@@ -99,7 +99,7 @@ public class ReviewQuery {
                 JOIN product_variants pv ON pv.variant_id = d.variant_id
                 JOIN products p ON p.product_id = pv.product_id
                 LEFT JOIN reviews r ON r.invoice_id = d.invoice_id AND r.product_id = p.product_id AND r.customer_id = :customerId
-                WHERE d.invoice_id = :invoiceId
+                WHERE d.invoice_id = :invoiceId AND d.is_gift = 0
                 GROUP BY p.product_id
                 ORDER BY MIN(d.invoice_detail_id)
                 """, new MapSqlParameterSource("invoiceId", invoiceId).addValue("customerId", customerId),
@@ -115,7 +115,7 @@ public class ReviewQuery {
     public boolean invoiceHasProduct(int invoiceId, int productId) {
         Integer found = jdbc.queryForObject("""
                 SELECT COUNT(*) FROM invoice_details d JOIN product_variants pv ON pv.variant_id = d.variant_id
-                WHERE d.invoice_id = :invoiceId AND pv.product_id = :productId
+                WHERE d.invoice_id = :invoiceId AND pv.product_id = :productId AND d.is_gift = 0
                 """, new MapSqlParameterSource("invoiceId", invoiceId).addValue("productId", productId), Integer.class);
         return found != null && found > 0;
     }

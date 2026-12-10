@@ -61,4 +61,13 @@ public class InvoiceDetail {
     /** Shared by the two lines of a pair bought together; null = sold on its own. */
     @Column(name = "pair_group_id", length = 36)
     private String pairGroupId;
+
+    /** Gift line added by a gift voucher (unit price 0). */
+    @Column(name = "is_gift", nullable = false)
+    @Builder.Default
+    private Boolean isGift = false;
+
+    public boolean gift() {
+        return Boolean.TRUE.equals(isGift);
+    }
 }

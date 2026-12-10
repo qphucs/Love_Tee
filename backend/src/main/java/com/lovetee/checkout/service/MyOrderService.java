@@ -118,7 +118,7 @@ public class MyOrderService {
                 SELECT d.variant_id, d.custom_request_id, d.product_name_snapshot, d.option_snapshot, d.quantity,
                        d.pair_group_id
                 FROM invoice_details d JOIN invoices i ON i.invoice_id = d.invoice_id
-                WHERE d.invoice_id = :invoiceId AND i.customer_id = :customerId
+                WHERE d.invoice_id = :invoiceId AND i.customer_id = :customerId AND d.is_gift = 0
                 ORDER BY d.invoice_detail_id
                 """, new MapSqlParameterSource("invoiceId", invoiceId).addValue("customerId", customerId));
         if (rows.isEmpty()) {

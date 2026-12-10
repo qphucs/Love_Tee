@@ -22,6 +22,12 @@ import com.lovetee.voucher.entity.CustomerVoucherStatus;
 import com.lovetee.voucher.entity.InvoiceVoucher;
 import com.lovetee.voucher.entity.Voucher;
 import com.lovetee.voucher.entity.VoucherDiscountType;
+import com.lovetee.checkout.entity.InvoiceDetail;
+import com.lovetee.checkout.repository.InvoiceRepository;
+import com.lovetee.product.entity.ProductVariant;
+import com.lovetee.product.repository.ProductVariantRepository;
+import com.lovetee.voucher.dto.response.VoucherGiftResponse;
+import com.lovetee.voucher.entity.VoucherChannel;
 import com.lovetee.voucher.repository.CustomerVoucherRepository;
 import com.lovetee.voucher.repository.InvoiceVoucherRepository;
 import com.lovetee.voucher.repository.VoucherRepository;
@@ -68,6 +74,9 @@ public class VoucherService {
     private final NotificationService notificationService;
     private final NotificationRepository notificationRepository;
     private final EntityManager entityManager;
+    private final InvoiceRepository invoiceRepository;
+    private final VoucherGifts voucherGifts;
+    private final ProductVariantRepository variantRepository;
     private final Clock clock;
 
     /** Active couple of a customer as seen by the voucher rules. */
@@ -82,7 +91,8 @@ public class VoucherService {
         String code = normalize(request.getCode());
         Voucher voucher = voucherRepository.findByCode(code).orElse(null);
         VoucherEligibility.Result result = evaluate(voucher, customerId, coupleOf(customerId),
-                request.getSubtotalAmount(), request.getShippingFee(), now());
+                request.getSubtotalAmount(), request.getShippingFee(), now(),
+                orderContext(voucher, VoucherChannel.ONLINE, hasPriorOrder(customerId, null)));
         if (!result.valid()) {
             return new VoucherValidateResponse(false, result.message(), voucher == null ? null : voucher.getVoucherId(),
                     null, code, voucher == null ? null : voucher.getDiscountType(), null, BigDecimal.ZERO, code);
@@ -90,16 +100,17 @@ public class VoucherService {
         CustomerVoucher record = result.customerVoucher();
         return new VoucherValidateResponse(true, result.message(), voucher.getVoucherId(),
                 record == null ? null : record.getCustomerVoucherId(), voucher.getCode(), voucher.getDiscountType(),
-                VoucherDiscountCalculator.describe(voucher), result.discountAmount(), VoucherDiscountCalculator.label(voucher));
+                describe(voucher), result.discountAmount(), VoucherDiscountCalculator.label(voucher));
     }
 
     /**
-     * Checks the codes typed for an order. At most one percent/fixed, one free-shipping and one gift voucher.
-     * strict (invoice creation): the first refused code throws 400; otherwise refused codes are returned with reasons.
+     * Checks the codes typed for an order of the channel (online | pos). At most one voucher of each group: one
+     * discount (percent / fixed), one free-shipping and one gift voucher. strict (invoice creation): the first refused
+     * code throws 400; otherwise refused codes are returned with reasons. A gift voucher carries its gift line.
      */
     @Transactional(readOnly = true)
     public VoucherApplication applyCodes(Integer customerId, List<String> codes, BigDecimal subtotal,
-                                         BigDecimal shippingFee, boolean strict) {
+                                         BigDecimal shippingFee, boolean strict, VoucherChannel channel) {
         List<AppliedVoucher> applied = new ArrayList<>();
         List<RejectedVoucher> rejected = new ArrayList<>();
         if (codes == null || codes.isEmpty()) {
@@ -108,31 +119,30 @@ public class VoucherService {
         CoupleContext couple = coupleOf(customerId);
         LocalDateTime now = now();
         Set<String> seen = new HashSet<>();
-        Set<String> usedKinds = new HashSet<>();
+        Set<VoucherDiscountType.Group> usedGroups = new HashSet<>();
+        boolean priorOrder = hasPriorOrder(customerId, null);
         for (String raw : codes) {
             String code = normalize(raw);
             if (code.isEmpty() || !seen.add(code)) {
                 continue;
             }
             Voucher voucher = voucherRepository.findByCode(code).orElse(null);
-            VoucherEligibility.Result result = evaluate(voucher, customerId, couple, subtotal, shippingFee, now);
+            VoucherEligibility.Result result = evaluate(voucher, customerId, couple, subtotal, shippingFee, now,
+                    orderContext(voucher, channel, priorOrder));
             if (!result.valid()) {
                 rejected.add(new RejectedVoucher(code, result.message()));
                 continue;
             }
-            VoucherDiscountType type = voucher.discountTypeEnum();
-            String kind = type.reducesGoods() ? "goods" : type.getCode();
-            if (!usedKinds.add(kind)) {
-                rejected.add(new RejectedVoucher(code, switch (type) {
-                    case PERCENT, FIXED -> "Mỗi đơn chỉ dùng một voucher giảm theo % hoặc số tiền";
-                    case FREE_SHIPPING -> "Mỗi đơn chỉ dùng một voucher miễn phí vận chuyển";
-                    case GIFT -> "Mỗi đơn chỉ dùng một voucher quà tặng";
-                }));
+            VoucherDiscountType.Group group = voucher.discountTypeEnum().group();
+            if (!usedGroups.add(group)) {
+                rejected.add(new RejectedVoucher(code, "Mỗi đơn chỉ dùng một voucher " + group.getLabel().toLowerCase(Locale.ROOT)));
                 continue;
             }
             CustomerVoucher record = result.customerVoucher();
+            boolean gift = voucher.discountTypeEnum() == VoucherDiscountType.GIFT;
             applied.add(new AppliedVoucher(voucher.getVoucherId(), record == null ? null : record.getCustomerVoucherId(),
-                    voucher.getCode(), voucher.getDiscountType(), result.discountAmount(), VoucherDiscountCalculator.label(voucher)));
+                    voucher.getCode(), voucher.getDiscountType(), result.discountAmount(), VoucherDiscountCalculator.label(voucher),
+                    gift ? voucher.getGiftVariantId() : null, gift ? giftQuantity(voucher) : null));
         }
         if (strict && !rejected.isEmpty()) {
             RejectedVoucher first = rejected.get(0);
@@ -167,8 +177,12 @@ public class VoucherService {
                     voucher.getVoucherId());
             owned.forEach(entityManager::refresh);
 
+            // channel and gift stock were checked when the codes were applied (the gift line is in the invoice and
+            // its stock is locked by the invoice creation); the first order is checked again, the new invoice excluded
             VoucherEligibility.Result result = VoucherEligibility.evaluate(new VoucherEligibility.Input(voucher, now,
-                    subtotal, shippingFee, customerId, couple.coupleId(), couple.hasPartner(), owned));
+                    subtotal, shippingFee, customerId, couple.coupleId(), couple.hasPartner(), owned,
+                    new VoucherEligibility.Order(null, Boolean.TRUE.equals(voucher.getFirstOrderOnly())
+                            && hasPriorOrder(customerId, invoiceId), null)));
             if (!result.valid()) {
                 throw new ConflictException("Voucher " + voucher.getCode() + ": " + result.message());
             }
@@ -267,7 +281,11 @@ public class VoucherService {
                                                Integer milestoneId, String unavailableMessage) {
         LocalDateTime now = now();
         Voucher voucher = voucherId == null ? null : voucherRepository.findById(voucherId).orElse(null);
-        if (voucher == null || !Boolean.TRUE.equals(voucher.getIsActive()) || !voucher.getEndDate().isAfter(now)) {
+        int limit = voucher == null || voucher.getUsageLimit() == null ? 0 : voucher.getUsageLimit();
+        int used = voucher == null || voucher.getUsedCount() == null ? 0 : voucher.getUsedCount();
+        if (voucher == null || !Boolean.TRUE.equals(voucher.getIsActive()) || !voucher.getEndDate().isAfter(now)
+                || (voucher.getStartDate() != null && voucher.getStartDate().isAfter(now))
+                || (limit > 0 && used >= limit)) {
             throw new ConflictException(unavailableMessage);
         }
         LocalDateTime expiresAt = now.plusDays(MILESTONE_VOUCHER_VALID_DAYS);
@@ -289,6 +307,19 @@ public class VoucherService {
 
     /** status: available | used | expired, empty = all. Own vouchers and those of the active couple. */
     @Transactional(readOnly = true)
+    /** The wallet narrowed to one group (discount | shipping | gift); empty = all. */
+    public List<MyVoucherResponse> getMyVouchers(Integer customerId, String status, String group) {
+        List<MyVoucherResponse> all = getMyVouchers(customerId, status);
+        if (group == null || group.isBlank()) {
+            return all;
+        }
+        String wanted = group.trim().toLowerCase(Locale.ROOT);
+        if (VoucherDiscountType.Group.fromCode(wanted).isEmpty()) {
+            throw new BadRequestException("Nhóm voucher không hợp lệ: " + group);
+        }
+        return all.stream().filter(voucher -> wanted.equals(voucher.group())).toList();
+    }
+
     public List<MyVoucherResponse> getMyVouchers(Integer customerId, String status) {
         String filter = status == null ? "" : status.trim().toLowerCase(Locale.ROOT);
         if (!filter.isEmpty() && !List.of("available", "used", "expired").contains(filter)) {
@@ -317,8 +348,10 @@ public class VoucherService {
      * biggest discount of each kind (one percent/fixed and one free-shipping voucher per order).
      */
     @Transactional(readOnly = true)
-    public List<AvailableVoucherResponse> checkoutOptions(Integer customerId, BigDecimal subtotal, BigDecimal shippingFee) {
+    public List<AvailableVoucherResponse> checkoutOptions(Integer customerId, BigDecimal subtotal, BigDecimal shippingFee,
+                                                          VoucherChannel channel) {
         LocalDateTime now = now();
+        boolean priorOrder = hasPriorOrder(customerId, null);
         CoupleContext couple = coupleOf(customerId);
         List<CustomerVoucher> mine = customerVoucherRepository.findMine(customerId, couple.coupleId());
         Map<Integer, String> milestoneNames = milestoneNames(mine);
@@ -339,8 +372,9 @@ public class VoucherService {
         List<VoucherOption> options = new ArrayList<>();
         for (Voucher voucher : candidates.values()) {
             List<CustomerVoucher> owned = ownedByVoucher.getOrDefault(voucher.getVoucherId(), List.of());
+            VoucherEligibility.Order order = orderContext(voucher, channel, priorOrder);
             VoucherEligibility.Result result = VoucherEligibility.evaluate(new VoucherEligibility.Input(voucher, now,
-                    subtotal, shippingFee, customerId, couple.coupleId(), couple.hasPartner(), owned));
+                    subtotal, shippingFee, customerId, couple.coupleId(), couple.hasPartner(), owned, order));
             boolean expiredOwn = result.reason().isExpired() && !owned.isEmpty();
             if (!result.valid() && !result.reason().isOrderCondition() && !expiredOwn) {
                 continue;
@@ -354,7 +388,8 @@ public class VoucherService {
             BigDecimal reachDiscount = null;
             if (result.reason() == VoucherEligibility.Reason.MIN_VALUE) {
                 VoucherEligibility.Result atMin = VoucherEligibility.evaluate(new VoucherEligibility.Input(voucher, now,
-                        voucher.getMinInvoiceValue(), shippingFee, customerId, couple.coupleId(), couple.hasPartner(), owned));
+                        voucher.getMinInvoiceValue(), shippingFee, customerId, couple.coupleId(), couple.hasPartner(), owned,
+                        order));
                 if (atMin.valid()) {
                     reachMin = voucher.getMinInvoiceValue();
                     reachDiscount = atMin.discountAmount();
@@ -367,6 +402,12 @@ public class VoucherService {
         Set<VoucherOption> recommended = new HashSet<>();
         bestOf(options, VoucherDiscountType::reducesGoods).ifPresent(recommended::add);
         bestOf(options, type -> type == VoucherDiscountType.FREE_SHIPPING).ifPresent(recommended::add);
+        // a gift takes nothing off: the usable gift voucher expiring first is suggested
+        options.stream().filter(VoucherOption::eligible)
+                .filter(option -> option.voucher().discountTypeEnum() == VoucherDiscountType.GIFT)
+                .min(Comparator.comparing((VoucherOption option) -> option.record() == null ? null : option.record().getExpiresAt(),
+                        Comparator.nullsLast(Comparator.naturalOrder())))
+                .ifPresent(recommended::add);
 
         return options.stream()
                 .sorted(Comparator.comparing(VoucherOption::eligible).reversed()
@@ -376,15 +417,18 @@ public class VoucherService {
                 .map(option -> {
                     Voucher voucher = option.voucher();
                     CustomerVoucher record = option.record();
+                    VoucherGiftResponse gift = giftOf(voucher);
+                    VoucherDiscountType.Group group = voucher.discountTypeEnum().group();
                     return new AvailableVoucherResponse(voucher.getVoucherId(),
                             record == null ? null : record.getCustomerVoucherId(), voucher.getCode(), voucher.getTitle(),
-                            voucher.getDiscountType(), VoucherDiscountCalculator.describe(voucher),
+                            voucher.getDiscountType(), describe(voucher, gift),
                             VoucherDiscountCalculator.conditions(voucher), voucher.getIsCoupleOnly(),
                             record == null ? "public" : record.source(),
                             record == null ? null : milestoneName(milestoneNames, record),
                             record == null ? null : record.getExpiresAt(),
                             option.eligible(), option.reason(), option.discount(), recommended.contains(option),
-                            option.minInvoiceValue(), option.discountIfReached(), VoucherDiscountCalculator.label(voucher));
+                            option.minInvoiceValue(), option.discountIfReached(), VoucherDiscountCalculator.label(voucher),
+                            group.getCode(), group.getLabel(), voucher.getChannel(), voucher.getFirstOrderOnly(), gift);
                 })
                 .toList();
     }
@@ -397,14 +441,22 @@ public class VoucherService {
     @Transactional(readOnly = true)
     public List<AvailableVoucherResponse> runningOptions(boolean customerChosen) {
         return voucherRepository.findRunning(now()).stream()
+                .filter(voucher -> voucher.channelEnum().allows(VoucherChannel.POS))
                 .map(voucher -> {
                     boolean isPublic = Boolean.TRUE.equals(voucher.getIsPublic());
+                    // a chosen customer who cannot use a public voucher: first order already made, or used it before
                     String reason = !isPublic ? "Chỉ dùng được khi khách được cấp (cặp đôi đạt cột mốc)"
-                            : customerChosen ? "Khách đã dùng mã này" : "Chọn khách hàng để áp dụng";
+                            : !customerChosen ? "Chọn khách hàng để áp dụng"
+                            : Boolean.TRUE.equals(voucher.getFirstOrderOnly()) ? "Chỉ dành cho đơn hàng đầu tiên của khách"
+                            : "Khách đã dùng mã này";
+                    VoucherGiftResponse gift = giftOf(voucher);
+                    VoucherDiscountType.Group group = voucher.discountTypeEnum().group();
                     return new AvailableVoucherResponse(voucher.getVoucherId(), null, voucher.getCode(),
-                            voucher.getTitle(), voucher.getDiscountType(), VoucherDiscountCalculator.describe(voucher),
+                            voucher.getTitle(), voucher.getDiscountType(), describe(voucher, gift),
                             VoucherDiscountCalculator.conditions(voucher), voucher.getIsCoupleOnly(),
-                            isPublic ? "public" : "private", null, null, false, reason, BigDecimal.ZERO, false, null, null, VoucherDiscountCalculator.label(voucher));
+                            isPublic ? "public" : "private", null, null, false, reason, BigDecimal.ZERO, false, null, null,
+                            VoucherDiscountCalculator.label(voucher), group.getCode(), group.getLabel(), voucher.getChannel(),
+                            voucher.getFirstOrderOnly(), gift);
                 })
                 .toList();
     }
@@ -457,7 +509,7 @@ public class VoucherService {
                         });
             }
             Voucher voucher = record.getVoucher();
-            String content = VoucherDiscountCalculator.describe(voucher) + " - hết hạn ngày "
+            String content = describe(voucher) + " - hết hạn ngày "
                     + record.getExpiresAt().format(DATE) + ". Dùng ngay kẻo lỡ!";
             for (CustomerProfile profile : customerProfileRepository.findAllById(customerIds)) {
                 notificationService.notify(profile.getAccountId(), NotificationType.SYSTEM,
@@ -472,11 +524,81 @@ public class VoucherService {
     // ------------------------------------------------------------------ helpers
 
     private VoucherEligibility.Result evaluate(Voucher voucher, Integer customerId, CoupleContext couple,
-                                               BigDecimal subtotal, BigDecimal shippingFee, LocalDateTime now) {
+                                               BigDecimal subtotal, BigDecimal shippingFee, LocalDateTime now,
+                                               VoucherEligibility.Order order) {
         List<CustomerVoucher> owned = voucher == null ? List.of()
                 : customerVoucherRepository.findOwnedOfVoucher(customerId, couple.coupleId(), voucher.getVoucherId());
         return VoucherEligibility.evaluate(new VoucherEligibility.Input(voucher, now, subtotal, shippingFee, customerId,
-                couple.coupleId(), couple.hasPartner(), owned));
+                couple.coupleId(), couple.hasPartner(), owned, order));
+    }
+
+    /** Channel of the order, first order and the units of the voucher's gift that can still be promised. */
+    private VoucherEligibility.Order orderContext(Voucher voucher, VoucherChannel channel, boolean priorOrder) {
+        return new VoucherEligibility.Order(channel, priorOrder, voucherGifts.available(voucher));
+    }
+
+    /** The customer already has an order (not cancelled / refunded), other than excludeInvoiceId. */
+    private boolean hasPriorOrder(Integer customerId, Integer excludeInvoiceId) {
+        return customerId != null && invoiceRepository.countOrdersOfCustomer(customerId.longValue(),
+                excludeInvoiceId == null ? null : excludeInvoiceId.longValue()) > 0;
+    }
+
+    private static int giftQuantity(Voucher voucher) {
+        return voucher.getGiftQuantity() == null ? 1 : voucher.getGiftQuantity();
+    }
+
+    /** The gift of a gift voucher (null for the others). */
+    public VoucherGiftResponse giftOf(Voucher voucher) {
+        return voucherGifts.of(voucher).map(gift -> new VoucherGiftResponse(gift.variantId(), gift.productId(),
+                gift.name(), gift.sku(), gift.imageUrl(), gift.quantity(), gift.available())).orElse(null);
+    }
+
+    /**
+     * The gift lines of the applied gift vouchers: the gift item at 0 ₫ ("Quà tặng" lines), added to the invoice before
+     * its stock is checked, so its stock follows the invoice (held while pending, taken when confirmed or sold,
+     * put back when cancelled).
+     */
+    public List<InvoiceDetail> giftLines(List<AppliedVoucher> applied) {
+        List<InvoiceDetail> lines = new ArrayList<>();
+        for (AppliedVoucher voucher : applied == null ? List.<AppliedVoucher>of() : applied) {
+            if (!voucher.hasGift()) {
+                continue;
+            }
+            ProductVariant variant = variantRepository.findById(voucher.giftVariantId().longValue())
+                    .orElseThrow(() -> new ConflictException("Quà tặng của voucher " + voucher.code() + " không còn tồn tại"));
+            lines.add(InvoiceDetail.builder()
+                    .variant(variant)
+                    .productNameSnapshot(truncate("Quà tặng: " + variant.getProduct().getProductName(), 200))
+                    .skuSnapshot(variant.getSku())
+                    .optionSnapshot("Quà tặng từ voucher " + voucher.code())
+                    .quantity(voucher.giftQuantity())
+                    .unitPrice(BigDecimal.ZERO)
+                    .originalUnitPrice(BigDecimal.ZERO)
+                    .lineTotal(BigDecimal.ZERO)
+                    .isGift(true)
+                    .build());
+        }
+        return lines;
+    }
+
+    private static String truncate(String value, int max) {
+        return value.length() <= max ? value : value.substring(0, max);
+    }
+
+    /** A gift variant as shown with an applied voucher (null when the variant no longer exists). */
+    public VoucherGiftResponse giftOfVariant(Integer variantId, int quantity) {
+        return variantId == null ? null : voucherGifts.ofVariant(variantId, quantity).map(gift -> new VoucherGiftResponse(
+                gift.variantId(), gift.productId(), gift.name(), gift.sku(), gift.imageUrl(), gift.quantity(),
+                gift.available())).orElse(null);
+    }
+
+    /** What the customer sees, a gift voucher naming its gift. */
+    public String describe(Voucher voucher) {
+        return describe(voucher, giftOf(voucher));
+    }
+
+    private static String describe(Voucher voucher, VoucherGiftResponse gift) {
+        return VoucherDiscountCalculator.describe(voucher, gift == null ? null : gift.name());
     }
 
     private CoupleContext coupleOf(Integer customerId) {
@@ -507,19 +629,22 @@ public class VoucherService {
         return record.getStatus();
     }
 
-    private static MyVoucherResponse toMyVoucher(CustomerVoucher record, String status,
+    private MyVoucherResponse toMyVoucher(CustomerVoucher record, String status,
                                                  Map<Integer, String> milestoneNames, LocalDateTime now) {
         Voucher voucher = record.getVoucher();
         Long daysLeft = CustomerVoucherStatus.AVAILABLE.is(status) && record.getExpiresAt() != null
                 ? ChronoUnit.DAYS.between(now.toLocalDate(), record.getExpiresAt().toLocalDate())
                 : null;
+        VoucherGiftResponse gift = giftOf(voucher);
+        VoucherDiscountType.Group group = voucher.discountTypeEnum().group();
         return new MyVoucherResponse(record.getCustomerVoucherId(), voucher.getVoucherId(), voucher.getCode(),
                 voucher.getTitle(), voucher.getDiscountType(), voucher.getDiscountValue(),
                 voucher.getMaxDiscountAmount(), voucher.getMinInvoiceValue(),
-                VoucherDiscountCalculator.describe(voucher), VoucherDiscountCalculator.conditions(voucher),
+                describe(voucher, gift), VoucherDiscountCalculator.conditions(voucher),
                 voucher.getIsCoupleOnly(), record.getCoupleId() != null, record.source(),
                 milestoneName(milestoneNames, record), status, record.getAssignedAt(), record.getExpiresAt(),
-                record.getUsedAt(), daysLeft, VoucherDiscountCalculator.label(voucher));
+                record.getUsedAt(), daysLeft, VoucherDiscountCalculator.label(voucher), group.getCode(), group.getLabel(),
+                voucher.getChannel(), voucher.getFirstOrderOnly(), gift);
     }
 
     /** Voucher codes are upper case without surrounding spaces. */

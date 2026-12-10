@@ -154,6 +154,7 @@ public class DashboardQuery {
                 JOIN product_variants v ON v.variant_id = d.variant_id
                 JOIN products p ON p.product_id = v.product_id
                 WHERE\s""" + PAID + """
+                  AND p.is_gift = 0
                   AND i.completed_at >= :from AND i.completed_at < :to
                 """ + CHANNEL + """
                 GROUP BY p.product_id, p.product_code, p.product_name

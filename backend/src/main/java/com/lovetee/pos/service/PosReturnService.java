@@ -17,6 +17,9 @@ import com.lovetee.pos.entity.PosReturn;
 import com.lovetee.pos.entity.PosReturnLine;
 import com.lovetee.pos.repository.PosReturnRepository;
 import com.lovetee.product.repository.ProductVariantRepository;
+import com.lovetee.voucher.entity.InvoiceVoucher;
+import com.lovetee.voucher.entity.Voucher;
+import com.lovetee.voucher.repository.InvoiceVoucherRepository;
 import com.lovetee.security.AuthenticatedUser;
 import com.lovetee.staff.StaffAccessService;
 import com.lovetee.staff.StaffAccessService.StaffMember;
@@ -62,6 +65,7 @@ public class PosReturnService {
     private final StaffProfileRepository staffProfileRepository;
     private final InventoryService inventoryService;
     private final ProductVariantRepository variantRepository;
+    private final InvoiceVoucherRepository invoiceVoucherRepository;
     private final PosService posService;
     private final ShopInvoiceService shopInvoiceService;
     private final PosShiftService shiftService;
@@ -140,6 +144,7 @@ public class PosReturnService {
         if (posReturn.getLines().isEmpty()) {
             throw new BadRequestException("Chọn ít nhất một món khách trả");
         }
+        requireGiftsBack(invoice, returned, asked);
         BigDecimal alreadyReturned = alreadyReturned(invoice);
         if (everything) {
             // the last units: whatever is left of the invoice, so the returns add up to its total exactly
@@ -199,6 +204,49 @@ public class PosReturnService {
                 exchange == null ? "-" : exchange.getInvoiceCode());
         return new ReturnResult(returnView(saved, invoice, Map.of(seller.staffId(), seller.staffName())),
                 exchange == null ? null : shopInvoiceService.toDetail(exchange, seller.isAdmin()));
+    }
+
+    /**
+     * A gift came with the sale because the goods reached the gift voucher's minimum: when the goods kept after this
+     * return fall below it (or nothing is kept), the gift has to come back too (all its units still with the customer).
+     */
+    private void requireGiftsBack(Invoice invoice, Map<Long, Integer> returned, Map<Long, Integer> asked) {
+        List<InvoiceDetail> gifts = invoice.getDetails().stream().filter(InvoiceDetail::gift).toList();
+        if (gifts.isEmpty()) {
+            return;
+        }
+        BigDecimal kept = BigDecimal.ZERO;
+        for (InvoiceDetail detail : invoice.getDetails()) {
+            if (detail.gift()) {
+                continue;
+            }
+            int left = detail.getQuantity() - returned.getOrDefault(detail.getInvoiceDetailId(), 0)
+                    - asked.getOrDefault(detail.getInvoiceDetailId(), 0);
+            kept = kept.add(detail.getUnitPrice().multiply(BigDecimal.valueOf(Math.max(0, left))));
+        }
+        Map<Integer, Voucher> giftVouchers = new HashMap<>();
+        for (InvoiceVoucher used : invoiceVoucherRepository.findByInvoiceId(invoice.getInvoiceId().intValue())) {
+            Voucher voucher = used.getVoucher();
+            if (voucher != null && voucher.getGiftVariantId() != null) {
+                giftVouchers.put(voucher.getGiftVariantId(), voucher);
+            }
+        }
+        for (InvoiceDetail gift : gifts) {
+            int left = gift.getQuantity() - returned.getOrDefault(gift.getInvoiceDetailId(), 0);
+            int back = asked.getOrDefault(gift.getInvoiceDetailId(), 0);
+            if (gift.getVariant() == null || left == 0 || back == left) {
+                continue;
+            }
+            Voucher voucher = giftVouchers.get(gift.getVariant().getVariantId().intValue());
+            BigDecimal minimum = voucher == null || voucher.getMinInvoiceValue() == null ? BigDecimal.ZERO
+                    : voucher.getMinInvoiceValue();
+            if (kept.signum() == 0 || kept.compareTo(minimum) < 0) {
+                throw new ConflictException(String.format(
+                        "Hàng khách giữ lại còn %s, dưới mức %s để được quà của voucher %s: cần trả kèm %d %s",
+                        MoneyFormat.vnd(kept), MoneyFormat.vnd(minimum), voucher == null ? "quà tặng" : voucher.getCode(),
+                        left, gift.getProductNameSnapshot()));
+            }
+        }
     }
 
     /** The returns of an invoice (shown in its detail and on the return screen). */
