@@ -1623,3 +1623,40 @@ GO
 IF COL_LENGTH('dbo.invoice_details', 'is_gift') IS NULL
     ALTER TABLE dbo.invoice_details ADD is_gift BIT NOT NULL CONSTRAINT DF_invoice_details_is_gift DEFAULT 0;
 GO
+
+-- v30 (gắp gấu): card_flip_plays gets play_no (3 free plays per customer per Vietnam day) and prize_type
+--   (voucher | gift | miss, a miss has no voucher). Upgrade with database/migrations/030_claw_machine.sql.
+IF COL_LENGTH('dbo.card_flip_plays', 'play_no') IS NULL
+    ALTER TABLE dbo.card_flip_plays ADD play_no TINYINT NOT NULL CONSTRAINT DF_card_flip_play_no DEFAULT 1;
+GO
+IF COL_LENGTH('dbo.card_flip_plays', 'prize_type') IS NULL
+    ALTER TABLE dbo.card_flip_plays ADD prize_type VARCHAR(10) NOT NULL CONSTRAINT DF_card_flip_prize_type DEFAULT 'voucher';
+GO
+IF OBJECT_ID('dbo.CK_card_flip_play_no', 'C') IS NULL
+    ALTER TABLE dbo.card_flip_plays ADD CONSTRAINT CK_card_flip_play_no CHECK (play_no BETWEEN 1 AND 3);
+GO
+IF OBJECT_ID('dbo.CK_card_flip_prize_type', 'C') IS NULL
+    ALTER TABLE dbo.card_flip_plays ADD CONSTRAINT CK_card_flip_prize_type CHECK (prize_type IN ('voucher', 'gift', 'miss'));
+GO
+
+IF OBJECT_ID('dbo.UQ_card_flip_customer_day', 'UQ') IS NOT NULL
+    ALTER TABLE dbo.card_flip_plays DROP CONSTRAINT UQ_card_flip_customer_day;
+GO
+IF OBJECT_ID('dbo.UQ_card_flip_customer_day_play', 'UQ') IS NULL
+    ALTER TABLE dbo.card_flip_plays ADD CONSTRAINT UQ_card_flip_customer_day_play UNIQUE (customer_id, played_on, play_no);
+GO
+
+IF OBJECT_ID('dbo.UQ_card_flip_reward', 'UQ') IS NOT NULL
+    ALTER TABLE dbo.card_flip_plays DROP CONSTRAINT UQ_card_flip_reward;
+GO
+IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.card_flip_plays')
+           AND name = 'customer_voucher_id' AND is_nullable = 0)
+    ALTER TABLE dbo.card_flip_plays ALTER COLUMN customer_voucher_id INT NULL;
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_card_flip_reward' AND object_id = OBJECT_ID('dbo.card_flip_plays'))
+    CREATE UNIQUE INDEX UX_card_flip_reward ON dbo.card_flip_plays (customer_voucher_id) WHERE customer_voucher_id IS NOT NULL;
+GO
+IF OBJECT_ID('dbo.CK_card_flip_reward', 'C') IS NULL
+    ALTER TABLE dbo.card_flip_plays ADD CONSTRAINT CK_card_flip_reward
+        CHECK ((prize_type = 'miss' AND customer_voucher_id IS NULL) OR (prize_type <> 'miss' AND customer_voucher_id IS NOT NULL));
+GO
