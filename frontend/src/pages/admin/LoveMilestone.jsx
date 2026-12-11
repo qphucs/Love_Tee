@@ -69,7 +69,7 @@ const MilestonesTab = () => {
 
   const milestones = list?.items || [];
   return (
-    <>
+    <div className="list-body space-y-5">
       <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col lg:flex-row lg:flex-wrap gap-3 text-sm">
         <SearchBox {...milestoneList.search} className="flex-1" placeholder="Tìm theo mã, tên cột mốc…" ariaLabel="Tìm cột mốc" />
         <select value={params.rewardType} onChange={(event) => setParams({ rewardType: event.target.value })} aria-label="Loại phần thưởng" className="px-3 py-2 border border-gray-200 rounded-xl bg-white">
@@ -93,6 +93,7 @@ const MilestonesTab = () => {
         </button>
       </div>
 
+      <div className="list-card"><div className="list-scroll">
       {loading && !list ? <Loading text="Đang tải cột mốc..." /> : error ? (
         <ErrorState title="Không tải được cột mốc" message={error.message} onRetry={() => load()} />
       ) : milestones.length === 0 ? (
@@ -145,6 +146,7 @@ const MilestonesTab = () => {
           })}
         </ol>
       )}
+      </div></div>
       {list && !error && (
         <div className="bg-white rounded-2xl border border-gray-100">
           <Pagination page={list.page} size={list.size} totalItems={list.totalItems} totalPages={list.totalPages} onPageChange={setPage} onSizeChange={setSize} className="border-t-0" />
@@ -163,7 +165,7 @@ const MilestonesTab = () => {
           load();
         }}
       />
-    </>
+    </div>
   );
 };
 
@@ -179,7 +181,7 @@ const CouplesTab = () => {
 
   const items = list?.items || [];
   return (
-    <>
+    <div className="list-body space-y-5">
       <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col sm:flex-row sm:flex-wrap gap-3 text-sm">
         <SearchBox {...coupleList.search} className="flex-1" placeholder="Tìm theo tên cặp đôi, tên / SĐT / mã khách…" ariaLabel="Tìm cặp đôi" />
         <select value={params.status} onChange={(event) => setParams({ status: event.target.value })} aria-label="Trạng thái cặp đôi" className="px-3 py-2 border border-gray-200 rounded-xl bg-white">
@@ -188,13 +190,13 @@ const CouplesTab = () => {
         </select>
         <DateRangeFilter from={params.from} to={params.to} onChange={setParams} label="Ngày tạo cặp đôi" />
       </div>
-      <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
+      <div className="list-card bg-white rounded-2xl border border-gray-100 overflow-hidden">
         {loading && !list ? <Loading text="Đang tải cặp đôi..." /> : error ? (
           <div className="p-4"><ErrorState title="Không tải được cặp đôi" message={error.message} onRetry={load} /></div>
         ) : items.length === 0 ? (
           <NoResults keyword={keyword} emptyText="Không có cặp đôi nào" icon={HeartCrack} onClear={coupleList.search.onClear} />
         ) : (
-          <div className={loading ? 'opacity-60' : ''}>
+          <div className={`list-fill ${loading ? 'opacity-60' : ''}`}>
             <ul className="md:hidden space-y-2 p-3 bg-warm-50/60">
               {items.map((couple) => (
                 <li key={couple.coupleId}>
@@ -207,7 +209,7 @@ const CouplesTab = () => {
                 </li>
               ))}
             </ul>
-            <div className="hidden md:block overflow-x-auto">
+            <div className="list-scroll hidden md:block overflow-x-auto">
             <table className="w-full table-fixed text-sm min-w-[680px]">
               <colgroup><col className="w-[38%]" /><col className="w-[20%]" /><col className="w-[18%]" /><col className="w-[18%]" /><col className="w-12" /></colgroup>
               <thead className="bg-gray-50 text-gray-500 text-left">
@@ -258,7 +260,7 @@ const CouplesTab = () => {
         {list && !error && <Pagination page={list.page} size={list.size} totalItems={list.totalItems} totalPages={list.totalPages} onPageChange={setPage} onSizeChange={setSize} />}
       </div>
       {selected && <CoupleDrawer key={selected} coupleId={selected} onClose={() => setSelected(null)} />}
-    </>
+    </div>
   );
 };
 
@@ -268,7 +270,7 @@ const LoveMilestone = () => {
   const tab = ['couples', 'anniversaries', 'gifts'].includes(searchParams.get('tab')) ? searchParams.get('tab') : 'milestones';
 
   return (
-    <div className="space-y-5">
+    <div className="list-page space-y-5">
       <div>
         <h2 className="text-xl font-bold text-gray-900">Love Milestone</h2>
         <p className="text-sm text-gray-500 mt-1">Quà tặng theo số ngày yêu. Ngày yêu tính từ lúc hai người ghép đôi (đến từng giây), không ai chỉnh sửa được. Mã cột mốc tự sinh; cột mốc không xoá, chỉ bật/tắt.</p>

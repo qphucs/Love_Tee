@@ -43,7 +43,7 @@ const Drawer = ({ open, title, subtitle, badge, onClose, children, actions, foot
   if (inline) {
     return (
       <aside role="region" aria-label={label}
-        className="sticky top-4 flex max-h-[calc(100vh-2rem)] w-full flex-col overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
+        className="sticky top-4 flex max-h-[calc(100vh-2rem)] lg:max-h-full w-full flex-col overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
         <div className="flex-1 overflow-y-auto">
           {header}
           <div className="p-6 space-y-6">{children}</div>
@@ -66,16 +66,32 @@ const Drawer = ({ open, title, subtitle, badge, onClose, children, actions, foot
   );
 };
 
-/** "Label: value" rows of a detail panel. */
-export const DetailGrid = ({ rows }) => (
-  <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
-    {rows.filter(Boolean).map(([label, value]) => (
-      <div key={label} className="min-w-0">
-        <dt className="text-gray-500">{label}</dt>
-        <dd className="font-medium text-gray-900 break-words">{value ?? '—'}</dd>
-      </div>
-    ))}
-  </dl>
-);
+/** "Label: value" rows of a detail panel; oneLine puts every field on one wrapping line. */
+export const DetailGrid = ({ rows, oneLine = false }) => {
+  const items = rows.filter(Boolean);
+  if (oneLine) {
+    return (
+      <dl className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
+        {items.map(([label, value], index) => (
+          <div key={label} className="inline-flex min-w-0 items-baseline gap-1">
+            <dt className="whitespace-nowrap text-gray-500">{label}:</dt>
+            <dd className="font-medium text-gray-900 break-words">{value ?? '—'}</dd>
+            {index < items.length - 1 && <span className="text-gray-300" aria-hidden="true">·</span>}
+          </div>
+        ))}
+      </dl>
+    );
+  }
+  return (
+    <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
+      {items.map(([label, value]) => (
+        <div key={label} className="min-w-0">
+          <dt className="text-gray-500">{label}</dt>
+          <dd className="font-medium text-gray-900 break-words">{value ?? '—'}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+};
 
 export default Drawer;

@@ -435,3 +435,17 @@
   -webkit-appearance: none;
   appearance: none;
 }
+
+/* Trang danh sách của admin / nhân viên (≥1024px): khung ngoài đứng yên, chỉ các dòng trong bảng cuộn.
+   list-page > (list-body) > list-card > (list-fill) > list-scroll */
+@layer components {
+  @media (min-width: 1024px) {
+    .list-page { display: flex; flex-direction: column; }
+    .list-page:has(.list-card) { height: 100%; }
+    .list-body { flex: 1 1 0%; min-height: 28rem; display: flex; flex-direction: column; }
+    .list-card { flex: 1 1 0%; min-height: 22rem; display: flex; flex-direction: column; }
+    .list-fill { flex: 1 1 0%; min-height: 0; display: flex; flex-direction: column; }
+    .list-scroll { flex: 1 1 0%; min-height: 0; overflow-y: auto; }
+    .list-scroll thead { position: sticky; top: 0; z-index: 10; }
+  }
+}

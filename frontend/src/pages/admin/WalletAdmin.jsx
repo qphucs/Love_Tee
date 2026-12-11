@@ -57,17 +57,17 @@ const DateCell = ({ value }) => (
  * Every table has 4 columns + the chevron that opens the row (codes, notes, who handled it, the actions).
  */
 const ListFrame = ({ list, emptyText, head, rows, children }) => (
-  <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
+  <div className="list-card bg-white rounded-2xl border border-gray-100 overflow-hidden">
     {list.loading && !list.result ? <Loading text="Đang tải..." /> : list.error ? (
       <div className="p-4"><ErrorState title="Không tải được danh sách" message={list.error.message} onRetry={list.reload} /></div>
     ) : list.result.items.length === 0 ? (
       <NoResults keyword={list.keyword} emptyText={emptyText} onClear={list.search.onClear} />
     ) : (
-      <div className={list.loading ? 'opacity-60' : ''}>
+      <div className={`list-fill ${list.loading ? 'opacity-60' : ''}`}>
         <div className="flex justify-end px-4 py-2">
           <ExpandAllButton allOpen={rows.allOpen} onClick={rows.toggleAll} />
         </div>
-        <div className="overflow-x-auto [contain:paint]">
+        <div className="list-scroll overflow-x-auto [contain:paint]">
           <table className="w-full table-fixed text-sm min-w-[600px]">
             <colgroup><col className="w-[36%]" /><col className="w-[20%]" /><col className="w-[22%]" /><col className="w-[16%]" /><col className="w-12" /></colgroup>
             <thead className="bg-gray-50 text-gray-500 text-left"><tr>{head}<th className="px-2 py-3"><span className="sr-only">Mở rộng</span></th></tr></thead>
@@ -123,7 +123,7 @@ const WithdrawalsTab = ({ onChanged }) => {
   });
 
   return (
-    <div className="space-y-4">
+    <div className="list-body space-y-4">
       <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col md:flex-row md:flex-wrap gap-3">
         <SearchBox {...list.search} className="flex-1" placeholder="Tìm theo mã LTRUT…" ariaLabel="Tìm yêu cầu rút" />
         <select value={list.params.status} onChange={(event) => list.setParams({ status: event.target.value })} aria-label="Trạng thái" className={selectClass}>
@@ -217,7 +217,7 @@ const TopupsTab = ({ onChanged }) => {
   });
 
   return (
-    <div className="space-y-4">
+    <div className="list-body space-y-4">
       <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col md:flex-row md:flex-wrap gap-3">
         <SearchBox {...list.search} className="flex-1" placeholder="Tìm theo mã LTNAP…" ariaLabel="Tìm lệnh nạp" />
         <select value={list.params.status} onChange={(event) => list.setParams({ status: event.target.value })} aria-label="Trạng thái" className={selectClass}>
@@ -290,7 +290,7 @@ const TransfersTab = () => {
   });
   const rows = useOpenRows(list.result?.items || [], (event) => event.eventId);
   return (
-    <div className="space-y-4">
+    <div className="list-body space-y-4">
       <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col md:flex-row gap-3 md:items-center">
         <SearchBox {...list.search} className="flex-1" placeholder="Tìm theo mã giao dịch ngân hàng, nội dung CK…" ariaLabel="Tìm giao dịch chuyển khoản" />
         <DateRangeFilter from={list.params.from} to={list.params.to} onChange={list.setParams} label="Ngày nhận" />
@@ -358,7 +358,7 @@ const WalletAdmin = () => {
   ] : [];
 
   return (
-    <div className="space-y-5">
+    <div className="list-page space-y-5">
       <div>
         <h2 className="text-xl font-bold text-gray-900">Ví & giao dịch</h2>
         <p className="text-sm text-gray-500 mt-1">

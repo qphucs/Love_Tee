@@ -139,7 +139,7 @@ const DocumentsTab = ({ kind = 'import', isAdmin, reloadKey, onNewDocument }) =>
   const buttons = config.buttons.filter((button) => isAdmin || !button.adminOnly);
   const items = result?.items || [];
   return (
-    <div className="space-y-4">
+    <div className="list-body space-y-4">
       {(buttons.length > 0 || config.staffNote) && (
         <div className="flex flex-wrap items-center gap-2">
           {buttons.map(({ type, label, icon: Icon, tone }) => (
@@ -168,13 +168,13 @@ const DocumentsTab = ({ kind = 'import', isAdmin, reloadKey, onNewDocument }) =>
         </label>
       </div>
 
-      <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
+      <div className="list-card bg-white rounded-2xl border border-gray-100 overflow-hidden">
         {loading && !result ? <Loading text="Đang tải phiếu xuất nhập..." /> : error ? (
           <div className="p-4"><ErrorState title="Không tải được phiếu xuất nhập" message={error.message} onRetry={load} /></div>
         ) : items.length === 0 ? (
           <NoResults keyword={keyword} emptyText={config.empty} icon={FileSearch} onClear={documentList.search.onClear} />
         ) : (
-          <div className={loading ? 'opacity-60' : ''}>
+          <div className={`list-fill ${loading ? 'opacity-60' : ''}`}>
             <ul className="md:hidden space-y-2 p-3 bg-warm-50/60">
               {items.map((document) => (
                 <li key={document.documentId}>
@@ -187,7 +187,7 @@ const DocumentsTab = ({ kind = 'import', isAdmin, reloadKey, onNewDocument }) =>
                 </li>
               ))}
             </ul>
-            <div className="hidden md:block overflow-x-auto">
+            <div className="list-scroll hidden md:block overflow-x-auto">
             <table className="w-full table-fixed text-sm min-w-[720px]">
               <colgroup>
                 <col className="w-[32%]" /><col className="w-[14%]" /><col className="w-[16%]" /><col className="w-[18%]" /><col className="w-[14%]" /><col className="w-12" />

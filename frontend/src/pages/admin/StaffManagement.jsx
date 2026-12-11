@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  Users, UserCheck, UserX, UserPlus, Download, Upload, Plus, Edit3, Lock, Unlock, KeyRound, ArrowLeft, X,
-  FileSpreadsheet, Loader2, UserSearch,
+  Plus, Edit3, Eye, Lock, Unlock, KeyRound,
+  Loader2, UserSearch,
 } from 'lucide-react';
 import staffApi from '../../services/staffApi';
+import { posApi } from '../../services/storeApi';
 import { ROLE_LABELS } from '../../utils/constants';
 import Modal from '../../components/ui/Modal';
 import { DetailGrid } from '../../components/admin/Drawer';
@@ -27,18 +28,19 @@ import { formatDateTime } from '../../utils/formatDate';
 
 const PHONE = /^0\d{9}$/;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-const EMPTY = { fullName: '', email: '', phone: '', positionName: 'Nhân viên bán hàng', password: '', confirmPassword: '' };
-const selectClass = 'bg-white border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-200';
+const EMPTY = { fullName: '', email: '', phone: '', positionName: 'Nhân viên', password: '', confirmPassword: '' };
+const POSITION_OPTIONS = ['Nhân viên', 'Quản lý'];
+/** Old free-text titles (or an admin profile) fall back to one of the two allowed positions. */
+const normalizePosition = (value) => (value === 'Quản lý' || value === 'Quản trị viên' ? 'Quản lý' : 'Nhân viên');
 // Spring sort fields of the staff list
 const SORT_FIELDS = { code: 'staffCode', name: 'fullName', createdAt: 'createdAt' };
 
 /** URL filters → parameters of GET /admin/staff. */
-const toApiQuery = ({ keyword, status, position, from, to, sort, page, size }) => {
+const toApiQuery = ({ keyword, status, from, to, sort, page, size }) => {
   const [field, direction] = (sort || '').split(',');
   return {
     keyword: keyword || undefined,
     status: status === '' || status === undefined ? undefined : status === 'active',
-    position: position || undefined,
     ...dateRangeParams(from, to), // fromDate / toDate: ngày tạo hồ sơ
     sort: SORT_FIELDS[field] ? `${SORT_FIELDS[field]},${direction || 'asc'}` : 'staffId,desc',
     page,
@@ -47,9 +49,9 @@ const toApiQuery = ({ keyword, status, position, from, to, sort, page, size }) =
 };
 
 /** Add (account role staff, password) or edit (name, phone, position; the email is fixed). */
-const StaffFormModal = ({ staff, positions, onClose, onSaved }) => {
+const StaffFormModal = ({ staff, onClose, onSaved }) => {
   const [initial] = useState(() => (staff
-    ? { ...EMPTY, fullName: staff.fullName, email: staff.email || '', phone: staff.phone || '', positionName: staff.positionName || '' }
+    ? { ...EMPTY, fullName: staff.fullName, email: staff.email || '', phone: staff.phone || '', positionName: normalizePosition(staff.positionName) }
     : EMPTY));
   const [form, setForm] = useState(initial);
   const [errors, setErrors] = useState({});
@@ -92,7 +94,7 @@ const StaffFormModal = ({ staff, positions, onClose, onSaved }) => {
   };
 
   return (
-    <Modal open size="md" onClose={close} closeDisabled={saving} title={staff ? `Sửa nhân viên ${staff.staffCode}` : 'Thêm nhân viên mới'}
+    <Modal open size="sm" onClose={close} closeDisabled={saving} title={staff ? `Sửa nhân viên ${staff.staffCode}` : 'Thêm nhân viên mới'}
       footer={(
         <>
           <button type="button" onClick={close} disabled={saving} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Hủy</button>
@@ -115,8 +117,9 @@ const StaffFormModal = ({ staff, positions, onClose, onSaved }) => {
           <input value={form.phone} inputMode="tel" maxLength={10} onChange={(event) => set('phone')({ target: { value: event.target.value.replace(/\D/g, '') } })} className="input-field py-2 mt-1 font-mono" />
           {errors.phone && <span className="text-xs text-red-600">{errors.phone}</span>}</label>
         <label className="block"><span className="text-gray-700">Chức vụ</span>
-          <input value={form.positionName} list="staff-positions" maxLength={100} onChange={set('positionName')} className="input-field py-2 mt-1" />
-          <datalist id="staff-positions">{positions.map((position) => <option key={position} value={position} />)}</datalist></label>
+          <select value={form.positionName} onChange={set('positionName')} className="input-field py-2 mt-1">
+            {POSITION_OPTIONS.map((position) => <option key={position} value={position}>{position}</option>)}
+          </select></label>
         {!staff && (
           <>
             <label className="block"><span className="text-gray-700">Mật khẩu *</span>
@@ -177,109 +180,150 @@ const ResetPasswordModal = ({ staff, onClose, onDone }) => {
   );
 };
 
-/** Detail: information and POS sales. */
-const StaffDrawer = ({ staffId, onClose, onEdit, onReset, onToggle }) => {
+/** Minutes worked in a shift: closed → opened..closed, open → opened..now. */
+const shiftMinutes = (shift) => {
+  const start = new Date(shift.openedAt).getTime();
+  const end = shift.open || !shift.closedAt ? Date.now() : new Date(shift.closedAt).getTime();
+  return Math.max(0, Math.round((end - start) / 60000));
+};
+
+/** 1250 → "20 giờ 50 phút"; 1500 → "1 ngày 1 giờ". */
+const formatDuration = (minutes) => {
+  if (!minutes) return '0 phút';
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  const mins = minutes % 60;
+  return [days && `${days} ngày`, hours && `${hours} giờ`, mins && `${mins} phút`].filter(Boolean).join(' ') || '0 phút';
+};
+
+/** Detail window: information, POS sales and work shifts. */
+const StaffDetailModal = ({ staffId, onClose, onEdit, onReset, onToggle }) => {
   const [detail, setDetail] = useState(null);
   const [error, setError] = useState(null);
+  const [shifts, setShifts] = useState(null);
+  const [shiftsError, setShiftsError] = useState(null);
   useEffect(() => {
     let cancelled = false;
     staffApi.getStaffById(staffId).then((response) => { if (!cancelled) setDetail(response.data); }).catch((err) => { if (!cancelled) setError(err); });
     return () => { cancelled = true; };
   }, [staffId]);
-  const staff = detail?.staff;
-  // Escape goes back to the list (unless a form or a confirmation is open)
+  // Every shift of the staff member (100 per page, the API maximum) so the total working time is complete.
   useEffect(() => {
-    const onKey = (event) => {
-      if (event.key === 'Escape' && !document.querySelector('[role="dialog"], [role="alertdialog"]')) onClose();
+    let cancelled = false;
+    const loadShifts = async () => {
+      try {
+        const first = await posApi.getShifts({ staffId, page: 0, size: 100 });
+        const morePages = Math.min(Math.max((first.totalPages || 1) - 1, 0), 19);
+        const rest = await Promise.all(Array.from({ length: morePages }, (_, index) => posApi.getShifts({ staffId, page: index + 1, size: 100 })));
+        if (cancelled) return;
+        setShifts([...(first.items || []), ...rest.flatMap((pageResult) => pageResult.items || [])]);
+      } catch (err) {
+        if (!cancelled) setShiftsError(err);
+      }
     };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
+    loadShifts();
+    return () => { cancelled = true; };
+  }, [staffId]);
+  const staff = detail?.staff;
   return (
-    <section aria-label="Chi tiết nhân viên" className="bg-white rounded-2xl border border-gray-100 shadow-sm">
-      <div className="border-b border-gray-100 px-6 py-4 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <button type="button" onClick={onClose}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 -ml-2 rounded-lg text-sm font-medium text-gray-600 hover:text-primary-600 hover:bg-gray-50 whitespace-nowrap">
-            <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Quay lại danh sách
+    <Modal open size="lg" onClose={onClose} title={staff ? `${staff.staffCode} · ${staff.fullName}` : 'Chi tiết nhân viên'}
+      footer={staff && (
+        <>
+          <button type="button" onClick={() => onEdit(staff)} className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-semibold hover:bg-primary-700 inline-flex items-center gap-1.5"><Edit3 className="w-4 h-4" /> Sửa</button>
+          <button type="button" onClick={() => onReset(staff)} className="px-4 py-2 rounded-xl border border-gray-200 text-sm font-semibold text-gray-700 hover:bg-gray-50 inline-flex items-center gap-1.5"><KeyRound className="w-4 h-4" /> Đặt lại mật khẩu</button>
+          <button type="button" onClick={() => onToggle(staff)}
+            className={`px-4 py-2 rounded-xl border text-sm font-semibold inline-flex items-center gap-1.5 ${staff.isActive
+              ? 'border-red-200 text-red-600 hover:bg-red-50' : 'border-green-200 text-green-700 hover:bg-green-50'}`}>
+            {staff.isActive ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />} {staff.isActive ? 'Chuyển nghỉ việc' : 'Làm việc lại'}
           </button>
-          <h2 className="text-lg font-bold text-gray-900 truncate">{staff ? `${staff.staffCode} · ${staff.fullName}` : 'Nhân viên'}</h2>
-          {staff && <StatusBadge active={staff.isActive} activeText="Đang làm" inactiveText="Nghỉ việc" />}
-        </div>
-        <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100" aria-label="Đóng"><X className="w-5 h-5" /></button>
-      </div>
-      <div className="p-6 space-y-6">
-        {staff && (
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => onEdit(staff)} className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-semibold hover:bg-primary-700 inline-flex items-center gap-1.5"><Edit3 className="w-4 h-4" /> Sửa</button>
-            <button type="button" onClick={() => onReset(staff)} className="px-4 py-2 rounded-xl border border-gray-200 text-sm font-semibold text-gray-700 hover:bg-gray-50 inline-flex items-center gap-1.5"><KeyRound className="w-4 h-4" /> Đặt lại mật khẩu</button>
-            <button type="button" onClick={() => onToggle(staff)}
-              className={`px-4 py-2 rounded-xl border text-sm font-semibold inline-flex items-center gap-1.5 ${staff.isActive
-                ? 'border-red-200 text-red-600 hover:bg-red-50' : 'border-green-200 text-green-700 hover:bg-green-50'}`}>
-              {staff.isActive ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />} {staff.isActive ? 'Chuyển nghỉ việc' : 'Làm việc lại'}
-            </button>
-          </div>
-        )}
+        </>
+      )}>
+      <div className="space-y-6">
+        {staff && <div><StatusBadge active={staff.isActive} activeText="Đang làm" inactiveText="Nghỉ việc" /></div>}
         {error ? <ErrorState title="Không tải được nhân viên" message={error.message} /> : !detail ? <Loading text="Đang tải..." /> : (
           <div className="space-y-6 text-sm">
             <DetailGrid rows={[
-              ['Mã nhân viên', <span key="code" className="font-mono">{staff.staffCode}</span>],
+              ['Mã NV', <span key="code" className="font-mono">{staff.staffCode}</span>],
               ['Vai trò', ROLE_LABELS[staff.role] || staff.role],
-              ['Email đăng nhập', staff.email],
-              ['Số điện thoại', staff.phone],
-              ['Chức vụ', staff.positionName],
+              ['Email', staff.email],
+              ['SĐT', staff.phone || '—'],
+              ['Chức vụ', normalizePosition(staff.positionName)],
               ['Tài khoản', staff.accountStatus === 'active' ? 'Đăng nhập được' : 'Đã khoá'],
               ['Ngày tạo', formatDateTime(staff.createdAt, { seconds: false })],
-            ]} />
+            ]} oneLine />
             <section className="grid grid-cols-2 gap-3">
               <div className="rounded-xl bg-gray-50 p-3"><p className="text-gray-500">Doanh số tại quầy (tháng này)</p><MoneyText value={detail.sales.monthRevenue} className="text-lg font-bold text-gray-900" /><p className="text-xs text-gray-500">{detail.sales.monthInvoiceCount} hoá đơn</p></div>
               <div className="rounded-xl bg-gray-50 p-3"><p className="text-gray-500">Doanh số tại quầy (tất cả)</p><MoneyText value={detail.sales.revenue} className="text-lg font-bold text-gray-900" /><p className="text-xs text-gray-500">{detail.sales.invoiceCount} hoá đơn</p></div>
             </section>
+
+            <section>
+              <h3 className="font-semibold text-gray-900 mb-2">Ca làm việc</h3>
+              {shiftsError ? <p className="text-red-600">Không tải được ca làm việc: {shiftsError.message}</p>
+                : !shifts ? <p className="text-gray-500">Đang tải ca làm việc...</p> : (
+                  <>
+                    <div className="mb-3 rounded-xl bg-gray-50 p-3">
+                      <p className="text-gray-500">Tổng thời gian làm việc</p>
+                      <p className="text-lg font-bold text-gray-900">{formatDuration(shifts.reduce((total, shift) => total + shiftMinutes(shift), 0))}</p>
+                      <p className="text-xs text-gray-500">{shifts.length} ca{shifts.some((shift) => shift.open) ? ' · đang có ca mở' : ''}</p>
+                    </div>
+                    {shifts.length === 0 ? <p className="text-gray-500">Chưa có ca làm việc.</p> : (
+                      <div className="max-h-72 overflow-y-auto rounded-xl border border-gray-100">
+                        <table className="w-full text-xs whitespace-nowrap">
+                          <thead className="bg-gray-50 text-gray-500 text-left sticky top-0">
+                            <tr>
+                              <th className="px-3 py-2 font-medium">Ca</th>
+                              <th className="px-3 py-2 font-medium">Thời gian</th>
+                              <th className="px-3 py-2 font-medium text-right">Thời lượng</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-gray-100">
+                            {shifts.map((shift) => (
+                              <tr key={shift.shiftId}>
+                                <td className="px-3 py-2 font-mono text-gray-600">#{shift.shiftId}</td>
+                                <td className="px-3 py-2">
+                                  {formatDateTime(shift.openedAt, { seconds: false })}
+                                  <span className="block text-gray-500">
+                                    {shift.open ? <span className="font-semibold text-emerald-600">Đang mở</span> : `→ ${formatDateTime(shift.closedAt, { seconds: false })}`}
+                                  </span>
+                                </td>
+                                <td className="px-3 py-2 text-right tabular-nums">{formatDuration(shiftMinutes(shift))}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </>
+                )}
+            </section>
           </div>
         )}
       </div>
-    </section>
+    </Modal>
   );
 };
 
 /**
- * Staff management: KPIs, search (code, name, phone, email), filters, sort, server paging kept in the URL, Excel
- * import / export. Creating a staff member creates their account (role staff); "nghỉ việc" locks
+ * Staff management: KPIs, search (code, name, phone, email), filters, sort, server paging kept in the URL.
+ * Creating a staff member creates their account (role staff); "nghỉ việc" locks
  * the account. Codes are generated; the sign-in email never changes; the admin can reset a password.
  */
 const StaffManagement = () => {
   const list = useListQuery({
-    defaults: { status: '', position: '', sort: '', from: '', to: '' },
+    defaults: { status: '', sort: '', from: '', to: '' },
     fetcher: async (query, options) => (await staffApi.getStaffList(toApiQuery(query), options)).data,
   });
   const { params, setParams, setPage, setSize, result, loading, error, keyword, reload: load } = list;
   const toast = useToast();
   const confirm = useConfirm();
-  const [statistics, setStatistics] = useState(null);
-  const [positions, setPositions] = useState([]);
   const [form, setForm] = useState(null); // { staff? }
   const [viewing, setViewing] = useState(null);
   const [detailVersion, setDetailVersion] = useState(0); // bumped after a change made from the detail, so it loads again
   const [resetting, setResetting] = useState(null);
-  const [importOpen, setImportOpen] = useState(false);
-  const [importFile, setImportFile] = useState(null);
-  const [importResult, setImportResult] = useState(null);
-  const [importing, setImporting] = useState(false);
-
-
-  const loadMeta = useCallback(() => {
-    staffApi.getStatistics().then((response) => setStatistics(response.data)).catch(() => setStatistics(null));
-    staffApi.getPositions().then((response) => setPositions(response.data || [])).catch(() => setPositions([]));
-  }, []);
-
-  useEffect(() => {
-    loadMeta();
-  }, [loadMeta]);
 
   const refresh = (message) => {
     toast.success(message);
     load();
-    loadMeta();
   };
 
   const toggleStaff = async (staff) => {
@@ -299,109 +343,77 @@ const StaffManagement = () => {
     refresh(staff.isActive ? `${staff.staffCode} đã nghỉ việc, tài khoản bị khoá` : `${staff.staffCode} làm việc lại, tài khoản đã mở`);
   };
 
-  const runImport = async () => {
-    if (!importFile) return;
-    setImporting(true);
-    setImportResult(null);
-    try {
-      const response = await staffApi.importExcel(importFile);
-      setImportResult(response.data);
-      if (response.data.successCount > 0) refresh(`Đã nhập ${response.data.successCount} nhân viên.`);
-    } catch (err) {
-      setImportResult({ error: err.message });
-    } finally {
-      setImporting(false);
-    }
-  };
-
-  const exportExcel = async () => {
-    try {
-      const { keyword: exportKeyword, status, position, fromDate, toDate } = toApiQuery(params);
-      await staffApi.exportExcel({ keyword: exportKeyword, status, position, fromDate, toDate });
-      toast.success('Đã xuất danh sách nhân viên ra Excel');
-    } catch {
-      // apiClient already showed the error
-    }
-  };
-
-  const kpis = [
-    { title: 'Tổng nhân viên', value: statistics?.totalStaff, icon: <Users className="w-6 h-6 text-blue-500" />, bg: 'bg-blue-50' },
-    { title: 'Đang làm', value: statistics?.activeStaff, icon: <UserCheck className="w-6 h-6 text-green-500" />, bg: 'bg-green-50' },
-    { title: 'Nghỉ việc', value: statistics?.inactiveStaff, icon: <UserX className="w-6 h-6 text-gray-500" />, bg: 'bg-gray-100' },
-    { title: 'Mới tháng này', value: statistics?.newThisMonth, icon: <UserPlus className="w-6 h-6 text-pink-500" />, bg: 'bg-pink-50' },
-  ];
   const items = result?.items || [];
 
   return (
-    <div className="space-y-6">
+    <div className="list-page space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h2 className="text-xl font-bold text-gray-900">Quản lý Nhân viên</h2>
-          <p className="text-sm text-gray-500 mt-1">Mã nhân viên tự sinh; nghỉ việc thì khoá tài khoản (không xoá).</p>
+          <h2 className="text-2xl font-bold text-gray-900">Quản lý Nhân viên</h2>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
-          <button type="button" onClick={() => { setImportFile(null); setImportResult(null); setImportOpen(true); }}
-            className="px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-xl text-sm font-medium flex items-center gap-2 hover:bg-gray-50 shadow-sm">
-            <Upload className="w-4 h-4 text-gray-500" /> Nhập Excel
-          </button>
-          <button type="button" onClick={exportExcel} className="px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-xl text-sm font-medium flex items-center gap-2 hover:bg-gray-50 shadow-sm">
-            <Download className="w-4 h-4 text-gray-500" /> Xuất Excel
-          </button>
           <button type="button" onClick={() => setForm({})} className="px-4 py-2 bg-primary-600 text-white rounded-xl text-sm font-semibold flex items-center gap-2 hover:bg-primary-700 shadow-sm">
             <Plus className="w-4 h-4" /> Thêm nhân viên mới
           </button>
         </div>
       </div>
 
-      {!viewing && (
-      <>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {kpis.map((kpi) => (
-          <div key={kpi.title} className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 flex items-center justify-between">
-            <div><p className="text-sm font-medium text-gray-500 mb-1">{kpi.title}</p><h3 className="text-2xl font-bold text-gray-900">{kpi.value ?? '—'}</h3></div>
-            <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${kpi.bg}`}>{kpi.icon}</div>
-          </div>
-        ))}
-      </div>
-
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 flex flex-col xl:flex-row gap-3">
-        <SearchBox {...list.search} className="flex-1" placeholder="Tìm theo mã, họ tên, SĐT, email, cửa hàng…" ariaLabel="Tìm nhân viên" />
+        <SearchBox {...list.search} className="w-full xl:w-72" placeholder="Tìm theo mã, họ tên, SĐT, email…" ariaLabel="Tìm nhân viên" />
         <div className="flex flex-wrap gap-2">
-          <select value={params.status} onChange={(event) => setParams({ status: event.target.value })} className={selectClass} aria-label="Trạng thái">
-            <option value="">Tất cả trạng thái</option><option value="active">Đang làm</option><option value="inactive">Nghỉ việc</option>
-          </select>
-          <select value={params.position} onChange={(event) => setParams({ position: event.target.value })} className={selectClass} aria-label="Chức vụ">
-            <option value="">Tất cả chức vụ</option>{positions.map((position) => <option key={position} value={position}>{position}</option>)}
-          </select>
+          <div className="inline-flex rounded-xl border border-gray-200 bg-white p-0.5" role="group" aria-label="Trạng thái">
+            {[{ value: '', label: 'Tất cả' }, { value: 'active', label: 'Đang làm' }, { value: 'inactive', label: 'Nghỉ việc' }].map((option) => {
+              const active = params.status === option.value;
+              return (
+                <button key={option.value || 'all'} type="button" aria-pressed={active} onClick={() => setParams({ status: option.value })}
+                  className={`px-3 py-1.5 rounded-[10px] text-sm font-medium whitespace-nowrap ${active ? 'bg-primary-600 text-white' : 'text-gray-600 hover:bg-gray-50'}`}>
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
           <DateRangeFilter from={params.from} to={params.to} onChange={setParams} label="Ngày tạo" />
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+      <div className="list-card bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
         {loading && !result ? <Loading text="Đang tải nhân viên..." /> : error ? (
           <div className="p-4"><ErrorState title="Không tải được nhân viên" message={error.message} onRetry={load} /></div>
         ) : items.length === 0 ? (
           <NoResults keyword={keyword} emptyText="Không có nhân viên phù hợp" icon={UserSearch} onClear={list.search.onClear} />
         ) : (
-          <div className={`overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
+          <div className={`list-scroll overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
             <table className="w-full text-left text-sm whitespace-nowrap">
               <thead className="bg-gray-50 text-gray-500">
                 <tr>
+                  <th className="px-4 py-3 font-medium w-16">STT</th>
                   <SortHeader field="name" label="Họ tên" sort={params.sort} onSort={(sort) => setParams({ sort })} />
-                  <th className="px-4 py-3 font-medium">Liên hệ</th>
-                  <th className="px-4 py-3 font-medium">Chức vụ / vai trò</th>
+                  <th className="px-4 py-3 font-medium">SĐT</th>
+                  <th className="px-4 py-3 font-medium">Email</th>
+                  <th className="px-4 py-3 font-medium">Chức vụ</th>
                   <th className="px-4 py-3 font-medium">Trạng thái</th>
                   <SortHeader field="createdAt" label="Ngày tạo" sort={params.sort} onSort={(sort) => setParams({ sort })} first="desc" />
+                  <th className="px-4 py-3 font-medium text-right">Chức năng</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {items.map((staff) => (
-                  <tr key={staff.staffId} onClick={() => setViewing(staff.staffId)} className={`cursor-pointer hover:bg-gray-50 ${staff.isActive ? '' : 'bg-gray-50/60'}`}>
-                    <td className="px-4 py-3"><button type="button" onClick={(event) => { event.stopPropagation(); setViewing(staff.staffId); }} className="font-medium text-gray-900 hover:text-primary-600"><Highlight text={staff.fullName} keyword={keyword} /></button></td>
-                    <td className="px-4 py-3 text-xs text-gray-600"><p><Highlight text={staff.email} keyword={keyword} /></p><p className="font-mono">{staff.phone ? <Highlight text={staff.phone} keyword={keyword} /> : '—'}</p></td>
-                    <td className="px-4 py-3 text-xs"><p>{staff.positionName || '—'}</p><p className="text-gray-500">{ROLE_LABELS[staff.role] || staff.role}</p></td>
+                {items.map((staff, index) => (
+                  <tr key={staff.staffId} className={`hover:bg-gray-50 ${staff.isActive ? '' : 'bg-gray-50/60'}`}>
+                    <td className="px-4 py-3 text-gray-500 tabular-nums">{result.page * result.size + index + 1}</td>
+                    <td className="px-4 py-3 font-medium text-gray-900"><Highlight text={staff.fullName} keyword={keyword} /></td>
+                    <td className="px-4 py-3 text-xs text-gray-600 font-mono">{staff.phone ? <Highlight text={staff.phone} keyword={keyword} /> : '—'}</td>
+                    <td className="px-4 py-3 text-xs text-gray-600"><Highlight text={staff.email} keyword={keyword} /></td>
+                    <td className="px-4 py-3 text-xs">{staff.positionName || '—'}</td>
                     <td className="px-4 py-3"><StatusBadge active={staff.isActive} activeText="Đang làm" inactiveText="Nghỉ việc" /></td>
                     <td className="px-4 py-3 text-xs text-gray-500">{formatDateTime(staff.createdAt, { seconds: false })}</td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center justify-end">
+                        <button type="button" onClick={() => setViewing(staff.staffId)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-700 hover:border-primary-300 hover:text-primary-600">
+                          <Eye className="w-3.5 h-3.5" /> Chi tiết
+                        </button>
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -410,48 +422,18 @@ const StaffManagement = () => {
         )}
         {result && !error && <Pagination page={result.page} size={result.size} totalItems={result.totalItems} totalPages={result.totalPages} onPageChange={setPage} onSizeChange={setSize} />}
       </div>
-      </>
-      )}
 
       {form && (
-        <StaffFormModal staff={form.staff} positions={positions} onClose={() => setForm(null)}
+        <StaffFormModal staff={form.staff} onClose={() => setForm(null)}
           onSaved={(message) => { setForm(null); refresh(message); }} />
       )}
       {resetting && <ResetPasswordModal staff={resetting} onClose={() => setResetting(null)} onDone={(message) => { setResetting(null); toast.success(message); }} />}
       {viewing && (
-        <StaffDrawer key={`${viewing}-${detailVersion}`} staffId={viewing} onClose={() => setViewing(null)}
-          onEdit={(staff) => setForm({ staff })} onReset={(staff) => setResetting(staff)}
+        <StaffDetailModal key={`${viewing}-${detailVersion}`} staffId={viewing} onClose={() => setViewing(null)}
+          onEdit={(staff) => { setViewing(null); setForm({ staff }); }}
+          onReset={(staff) => { setViewing(null); setResetting(staff); }}
           onToggle={async (staff) => { await toggleStaff(staff); setDetailVersion((version) => version + 1); }} />
       )}
-
-      <Modal open={importOpen} size="md" onClose={() => setImportOpen(false)} closeDisabled={importing} title="Nhập nhân viên từ Excel"
-        footer={(
-          <>
-            <button type="button" onClick={() => setImportOpen(false)} disabled={importing} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Đóng</button>
-            <button type="button" onClick={runImport} disabled={importing || !importFile} className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-medium inline-flex items-center gap-2 disabled:opacity-60">
-              {importing && <Loader2 className="w-4 h-4 animate-spin" />} Nhập
-            </button>
-          </>
-        )}>
-        <div className="space-y-3 text-sm">
-          <p className="text-gray-600">File .xlsx theo mẫu: họ tên, email, SĐT, chức vụ, mật khẩu. Mã nhân viên tự sinh.</p>
-          <button type="button" onClick={() => staffApi.downloadTemplate().catch((err) => setImportResult({ error: err.message }))} className="text-primary-600 inline-flex items-center gap-1 hover:underline">
-            <FileSpreadsheet className="w-4 h-4" /> Tải file mẫu (.xlsx)
-          </button>
-          <input type="file" accept=".xlsx" onChange={(event) => { setImportFile(event.target.files?.[0] || null); setImportResult(null); }} className="block w-full text-sm" />
-          {importResult?.error && <p className="text-red-600">{importResult.error}</p>}
-          {importResult && !importResult.error && (
-            <div className="rounded-xl bg-gray-50 p-3">
-              <p>Tổng {importResult.totalRows} dòng: <strong className="text-emerald-600">{importResult.successCount} thành công</strong>, <strong className="text-red-600">{importResult.failureCount} lỗi</strong>.</p>
-              {importResult.errors?.length > 0 && (
-                <ul className="mt-2 max-h-40 overflow-y-auto text-xs text-red-600 space-y-0.5">
-                  {importResult.errors.map((item, index) => <li key={index}>Dòng {item.rowNumber} · {item.field}: {item.reason}</li>)}
-                </ul>
-              )}
-            </div>
-          )}
-        </div>
-      </Modal>
     </div>
   );
 };

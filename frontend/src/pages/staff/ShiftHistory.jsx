@@ -27,7 +27,7 @@ const ShiftHistory = () => {
   const items = list?.items || [];
 
   return (
-    <div className="space-y-5">
+    <div className="list-page space-y-5">
       <div>
         <h2 className="text-xl font-bold text-gray-900 inline-flex items-center gap-2"><History className="w-5 h-5 text-primary-500" /> Lịch sử ca</h2>
         <p className="text-sm text-gray-500 mt-1">Mỗi ca: tiền đầu ca, tiền mặt thu, tiền phải có, tiền đếm được khi chốt ca. Ca lệch tiền tô đỏ, bấm vào để xem và in phiếu chốt ca.
@@ -41,11 +41,11 @@ const ShiftHistory = () => {
         <input type="date" value={params.to} min={params.from || undefined} onChange={(event) => setParams({ to: event.target.value })}
           aria-label="Đến ngày" className="px-2 py-2 border border-gray-200 rounded-xl" />
       </div>
-      <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
+      <div className="list-card bg-white rounded-2xl border border-gray-100 overflow-hidden">
         {loading && !list ? <Loading text="Đang tải lịch sử ca..." /> : error ? (
           <div className="p-4"><ErrorState title="Không tải được lịch sử ca" message={error.message} onRetry={reload} /></div>
         ) : items.length === 0 ? <p className="py-12 text-center text-sm text-gray-500">Chưa có ca nào.</p> : (
-          <div className={`overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
+          <div className={`list-scroll overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
             <table className="w-full text-sm min-w-[900px]">
               <thead className="bg-gray-50 text-gray-500 text-left">
                 <tr>

@@ -150,7 +150,7 @@ const Gifts = () => {
   );
 
   return (
-    <div className="space-y-5">
+    <div className="list-page space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold text-gray-900">Quà tặng</h2>
@@ -176,13 +176,13 @@ const Gifts = () => {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
+      <div className="list-card bg-white rounded-2xl border border-gray-100 overflow-hidden">
         {loading && !list ? <Loading text="Đang tải quà tặng..." /> : error ? (
           <div className="p-4"><ErrorState title="Không tải được quà tặng" message={error.message} onRetry={reload} /></div>
         ) : items.length === 0 ? (
           <NoResults keyword={keyword} emptyText={hasFilters ? 'Không có quà nào khớp bộ lọc' : 'Chưa có quà tặng nào'} icon={Gift} onClear={giftList.search.onClear} />
         ) : (
-          <div className={loading ? 'opacity-60' : ''}>
+          <div className={`list-fill ${loading ? 'opacity-60' : ''}`}>
             <ul className="md:hidden space-y-2 p-3 bg-warm-50/60">
               {items.map((gift) => (
                 <li key={gift.productId}>
@@ -192,7 +192,7 @@ const Gifts = () => {
                 </li>
               ))}
             </ul>
-            <div className="hidden md:block overflow-x-auto">
+            <div className="list-scroll hidden md:block overflow-x-auto">
               <table className="w-full min-w-[860px] text-sm">
                 <thead className="bg-gray-50 text-gray-500 text-left">
                   <tr>

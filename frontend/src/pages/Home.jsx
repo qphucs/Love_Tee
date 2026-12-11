@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Check, ChevronLeft, ChevronRight, Copy, Gift, Heart, Ruler, Shirt } from 'lucide-react';
+import { ArrowRight, Check, Copy, Gift, Heart, Ruler, Shirt } from 'lucide-react';
 import ProductCard from '../components/ui/ProductCard';
 import CategoryIcon from '../components/ui/CategoryIcon';
 import Loading from '../components/shared/Loading';
+import HeroLoveCounter from '../components/home/HeroLoveCounter';
 import useToast from '../hooks/useToast';
 import { getCategories, getProducts } from '../services/productApi';
 import { topLevelCategories } from '../utils/categoryTree';
@@ -19,12 +20,8 @@ const PROMO_COUPONS = [
 const FEATURED_COUNT = 4;
 const STRIP_COUNT = 8;
 
-/** Banner slides: big two-line title, one photo shown whole. */
-const SLIDES = [
-  { eyebrow: 'Bộ sưu tập mới', title: ['Áo đôi', 'Love Tee'], subtitle: 'Cùng nhau, mặc đẹp hơn.', photo: '/hero/couple-tee.jpg' },
-  { eyebrow: 'Thu đông', title: ['Hoodie đôi', 'Ấm cả mùa'], subtitle: 'Mềm, dày dặn, mặc cặp cho đã.', photo: '/hero/couple-hoodie.jpg' },
-  { eyebrow: 'Phụ kiện', title: ['Nón đôi', 'Có nhau'], subtitle: 'Đi đâu cũng thành một cặp.', photo: '/hero/couple-cap.jpg' },
-];
+/** Banner copy: big two-line title beside the love-day counter. */
+const BANNER = { eyebrow: 'Bộ sưu tập mới', title: ['Áo đôi', 'Love Tee'], subtitle: 'Cùng nhau, mặc đẹp hơn.' };
 
 /** What LoveTee offers, listed on the right of the banner. */
 const PERKS = [
@@ -52,21 +49,17 @@ const SectionHeading = ({ eyebrow, title, to, linkText = 'Xem tất cả', light
 );
 
 const Hero = () => {
-  const [index, setIndex] = useState(0);
-  const slide = SLIDES[index];
-  const go = (step) => setIndex((current) => (current + step + SLIDES.length) % SLIDES.length);
-
   return (
-    <section aria-roledescription="carousel" aria-label="Banner"
+    <section aria-label="Banner"
       className="relative overflow-hidden bg-primary-600 bg-[radial-gradient(circle_at_62%_45%,var(--color-primary-500)_0%,transparent_50%)] text-cream">
       <div className="container-page grid items-center gap-10 py-12 lg:grid-cols-[1fr_1.2fr] lg:gap-14 lg:py-16">
         {/* copy */}
-        <div key={index} className="animate-fade-in flex flex-col gap-6">
-          <span className="eyebrow text-cream/70">{slide.eyebrow}</span>
+        <div className="animate-fade-in flex flex-col gap-6">
+          <span className="eyebrow text-cream/70">{BANNER.eyebrow}</span>
           <h1 className="font-display text-[56px] font-bold uppercase leading-[0.92] tracking-[0.005em] sm:text-[80px] xl:text-[96px]">
-            {slide.title[0]}<br />{slide.title[1]}
+            {BANNER.title[0]}<br />{BANNER.title[1]}
           </h1>
-          <p className="max-w-sm text-lg italic leading-snug text-cream/85">{slide.subtitle}</p>
+          <p className="max-w-sm text-lg italic leading-snug text-cream/85">{BANNER.subtitle}</p>
           <div className="flex flex-wrap items-center gap-3">
             <Link to="/products" className="pill-cream">
               Khám phá bộ sưu tập <span className="pill-arrow"><ArrowRight className="h-4 w-4" aria-hidden="true" /></span>
@@ -75,18 +68,11 @@ const Hero = () => {
           </div>
         </div>
 
-        {/* photo: the whole picture (3:2, same shape as the photos) with a thin offset line */}
-        <div className="relative">
-          <div className="absolute inset-0 translate-x-3 translate-y-3 rounded-xl border border-cream/25" aria-hidden="true" />
-          <div className="relative aspect-[3/2] overflow-hidden rounded-xl bg-white">
-            <img key={slide.photo} src={slide.photo} alt={`${slide.title.join(' ')} LoveTee`}
-              className="animate-fade-in h-full w-full object-cover" />
-          </div>
-        </div>
+        <HeroLoveCounter />
       </div>
 
       {/* perks */}
-      <div className="container-page">
+      <div className="container-page pb-8">
         <ul className="grid border-y border-cream/15 sm:grid-cols-3">
           {PERKS.map(({ icon: Icon, text }, i) => (
             <li key={text} className={`flex items-center gap-4 py-5 sm:px-6 ${i ? 'border-cream/15 max-sm:border-t sm:border-l' : 'sm:pl-0'}`}>
@@ -99,32 +85,6 @@ const Hero = () => {
         </ul>
       </div>
 
-      {/* slide controls */}
-      <div className="container-page flex items-center justify-between gap-4 py-6">
-        <div className="flex items-center gap-4">
-          <span className="font-display text-sm tracking-[0.1em] text-cream/70 tabular-nums">
-            {String(index + 1).padStart(2, '0')} / {String(SLIDES.length).padStart(2, '0')}
-          </span>
-          <div className="flex gap-2">
-            {SLIDES.map((item, dot) => (
-              <button key={item.photo} type="button" onClick={() => setIndex(dot)} aria-label={`Banner ${dot + 1}`} aria-current={dot === index}
-                className="flex h-6 items-center">
-                <span className={`block h-px transition-all duration-200 ${dot === index ? 'w-10 bg-cream' : 'w-5 bg-cream/35'}`} />
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="flex gap-2">
-          <button type="button" onClick={() => go(-1)} aria-label="Banner trước"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-cream/30 transition-colors hover:border-cream hover:bg-cream/10">
-            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-          </button>
-          <button type="button" onClick={() => go(1)} aria-label="Banner sau"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-cream/30 transition-colors hover:border-cream hover:bg-cream/10">
-            <ChevronRight className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
-      </div>
     </section>
   );
 };

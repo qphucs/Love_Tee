@@ -387,7 +387,7 @@ const CustomerBoard = ({ api, isAdmin = false }) => {
   const items = list?.items || [];
   const onSort = (sort) => setParams({ sort });
   return (
-    <div className="space-y-5">
+    <div className="list-page space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold text-gray-900">Khách hàng</h2>
@@ -416,14 +416,14 @@ const CustomerBoard = ({ api, isAdmin = false }) => {
         </select>
         <DateRangeFilter from={params.from} to={params.to} onChange={setParams} label="Ngày đăng ký" />
       </div>
-      <div className={selected && wide ? 'grid grid-cols-[minmax(0,1fr)_minmax(360px,28rem)] items-start gap-5' : ''}>
-      <div className="min-w-0 bg-white rounded-2xl border border-gray-100 overflow-hidden">
+      <div className={`list-body ${selected && wide ? 'grid grid-rows-[minmax(0,1fr)] grid-cols-[minmax(0,1fr)_minmax(360px,28rem)] items-start gap-5' : ''}`}>
+      <div className="list-card self-stretch min-w-0 bg-white rounded-2xl border border-gray-100 overflow-hidden">
         {loading && !list ? <Loading text="Đang tải khách hàng..." /> : error ? (
           <div className="p-4"><ErrorState title="Không tải được khách hàng" message={error.message} onRetry={() => load()} /></div>
         ) : items.length === 0 ? (
           <NoResults keyword={keyword} emptyText="Không có khách hàng nào" icon={UserSearch} onClear={customerList.search.onClear} />
         ) : (
-          <div className={loading ? 'opacity-60' : ''}>
+          <div className={`list-fill ${loading ? 'opacity-60' : ''}`}>
             <ul className="md:hidden space-y-2 p-3 bg-warm-50/60">
               {items.map((customer) => (
                 <li key={customer.customerId}>
@@ -435,26 +435,29 @@ const CustomerBoard = ({ api, isAdmin = false }) => {
                 </li>
               ))}
             </ul>
-            <div className="hidden md:block overflow-x-auto">
-            <table className="w-full text-sm table-fixed min-w-[700px]">
-              <colgroup>
-                <col className="w-[40%]" /><col className="w-[20%]" /><col className="w-[20%]" /><col className="w-[16%]" /><col className="w-12" />
-              </colgroup>
-              <thead className="bg-gray-50 text-gray-500 text-left">
+            <div className="list-scroll hidden md:block overflow-x-auto">
+            <table className="w-full text-sm min-w-[1040px]">
+              <thead className="bg-gray-50 text-gray-500 text-left whitespace-nowrap">
                 <tr>
+                  <th className="px-4 py-3 font-medium">STT</th>
                   <SortHeader field="name" label="Khách hàng" sort={params.sort} onSort={onSort} />
-                  <th className="px-4 py-3 font-medium">Số điện thoại</th>
+                  <th className="px-4 py-3 font-medium">SĐT</th>
+                  <th className="px-4 py-3 font-medium">Email</th>
+                  <SortHeader field="orders" label="Số đơn" sort={params.sort} onSort={onSort} first="desc" align="right" />
                   <SortHeader field="spent" label="Chi tiêu" sort={params.sort} onSort={onSort} first="desc" align="right" />
+                  <SortHeader field="points" label="Điểm" sort={params.sort} onSort={onSort} first="desc" align="right" />
                   <th className="px-4 py-3 font-medium">Trạng thái</th>
+                  <SortHeader field="createdAt" label="Ngày đăng ký" sort={params.sort} onSort={onSort} first="desc" />
                   <th className="px-2 py-3"><span className="sr-only">Mở chi tiết</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
-                {items.map((customer) => {
+                {items.map((customer, index) => {
                   const open = customer.customerId === selected;
                   return (
                     <tr key={customer.customerId} onClick={() => setSelected(customer.customerId)}
                       className={`cursor-pointer ${open ? 'bg-primary-50' : 'hover:bg-gray-50'}`}>
+                      <td className="px-4 py-3 text-gray-500 tabular-nums">{list.page * list.size + index + 1}</td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3 min-w-0">
                           <Avatar name={customer.fullName} />
@@ -468,19 +471,22 @@ const CustomerBoard = ({ api, isAdmin = false }) => {
                                 )}
                               </span>
                             )}
-                            secondary={customerType(customer)} />
+                            secondary={<><span className="font-mono">{customer.customerCode}</span> · {customerType(customer)}</>} />
                         </div>
                       </td>
-                      <td className="px-4 py-3">
-                        <CellStack
-                          primary={customer.phone ? <span className="font-mono"><Highlight text={customer.phone} keyword={keyword} /></span> : '—'}
-                          secondary={customer.email ? <Highlight text={customer.email} keyword={keyword} /> : null} />
+                      <td className="px-4 py-3 font-mono whitespace-nowrap">
+                        {customer.phone ? <Highlight text={customer.phone} keyword={keyword} /> : <span className="text-warm-400">—</span>}
                       </td>
-                      <td className="px-4 py-3">
-                        <CellStack align="right" primary={<MoneyText value={customer.totalSpent} className="font-semibold" />}
-                          secondary={`${formatNumber(customer.orderCount ?? 0)} đơn`} />
+                      <td className="px-4 py-3 text-gray-600">
+                        {customer.email
+                          ? <span className="block max-w-[220px] truncate" title={customer.email}><Highlight text={customer.email} keyword={keyword} /></span>
+                          : <span className="text-warm-400">—</span>}
                       </td>
+                      <td className="px-4 py-3 text-right tabular-nums">{formatNumber(customer.orderCount ?? 0)}</td>
+                      <td className="px-4 py-3 text-right"><MoneyText value={customer.totalSpent} className="font-semibold" /></td>
+                      <td className="px-4 py-3 text-right tabular-nums font-semibold text-primary-600">{formatNumber(customer.totalPoints ?? 0)}</td>
                       <td className="px-4 py-3"><CustomerStatus status={customer.status} /></td>
+                      <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{formatDateTime(customer.createdAt, { seconds: false })}</td>
                       <td className="px-2 py-3 text-right">
                         <button type="button" aria-label={`Mở chi tiết ${customer.customerCode}`}
                           onClick={(event) => { event.stopPropagation(); setSelected(customer.customerId); }}

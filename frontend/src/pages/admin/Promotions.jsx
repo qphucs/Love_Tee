@@ -299,7 +299,7 @@ const Promotions = () => {
   );
 
   return (
-    <div className="space-y-5">
+    <div className="list-page space-y-5">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
           <h2 className="text-xl font-bold text-gray-900">Chương trình giảm giá</h2>
@@ -327,13 +327,13 @@ const Promotions = () => {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white">
+      <div className="list-card overflow-hidden rounded-2xl border border-gray-100 bg-white">
         {loading && !list ? <Loading text="Đang tải chương trình..." /> : error ? (
           <div className="p-4"><ErrorState title="Không tải được chương trình" message={error.message} onRetry={reload} /></div>
         ) : items.length === 0 ? (
           <NoResults keyword={keyword} emptyText={`Chưa có chương trình nào${hasFilters ? ' khớp bộ lọc' : ''}`} icon={Percent} onClear={promotionList.search.onClear} />
         ) : (
-          <div className={loading ? 'opacity-60' : ''}>
+          <div className={`list-fill ${loading ? 'opacity-60' : ''}`}>
             <ul className="space-y-2 bg-warm-50/60 p-3 md:hidden">
               {items.map((promotion) => (
                 <li key={promotion.promotionId}>
@@ -344,7 +344,7 @@ const Promotions = () => {
                 </li>
               ))}
             </ul>
-            <div className="hidden overflow-x-auto md:block">
+            <div className="list-scroll hidden overflow-x-auto md:block">
               <table className="w-full min-w-[820px] text-sm">
                 <thead className="bg-gray-50 text-left text-gray-500">
                   <tr>

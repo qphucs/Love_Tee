@@ -48,11 +48,11 @@ const MovementTable = ({ rows, showProduct = false, onOpenDocument, keyword = ''
   const columns = showProduct ? 5 : 4;
 
   return (
-    <div>
+    <div className="list-fill">
       <div className="flex justify-end px-3 py-2">
         <ExpandAllButton allOpen={allOpen} onClick={() => setOpen(allOpen ? new Set() : new Set(rows.map((row) => row.movementId)))} />
       </div>
-      <div className="overflow-x-auto [contain:paint]">
+      <div className="list-scroll overflow-x-auto [contain:paint]">
         <table className={`w-full table-fixed text-sm ${showProduct ? 'min-w-[640px]' : 'min-w-[420px]'}`}>
           <colgroup>
             <col className={showProduct ? 'w-[20%]' : 'w-[36%]'} />

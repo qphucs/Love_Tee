@@ -21,7 +21,6 @@ import ProductImportModal from './product/ProductImportModal';
 import ProductPricingFields from './product/ProductPricingFields';
 import { toInputDateTime } from '../../utils/priceDisplay';
 import { ProductSalesSection, ProductStockHistorySection } from './product/ProductHistorySections';
-import { formatDateTime } from '../../utils/formatDate';
 import { toCategoryTree, categoryOptionLabel } from '../../utils/categoryTree';
 import formatCurrency from '../../utils/formatCurrency';
 import { DEFAULT_GENDER, inputClass, marginOf, toNumberOrNull } from './product/productFormOptions';
@@ -48,6 +47,9 @@ const TABS = [
   { key: 'sales', label: 'Lịch sử bán' },
   { key: 'stock', label: 'Lịch sử xuất nhập' },
 ];
+
+/** Compact inputs of the product information block (the rest of the admin keeps inputClass). */
+const compactInput = 'w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-200 transition-all focus:bg-white';
 
 const costsOf = (variants) => (variants || []).filter((variant) => variant.isActive && variant.costPrice != null).map((variant) => Number(variant.costPrice));
 
@@ -369,18 +371,9 @@ const ProductFormContent = () => {
         </button>
         <div className="flex-1 min-w-0">
           <h2 className="text-xl font-bold text-gray-900 flex flex-wrap items-center gap-3">
-            {isEdit && <span className="font-mono text-base text-gray-500">{product?.productCode}</span>}
             <span className="truncate">{isEdit ? product?.productName : 'Thêm sản phẩm mới'}</span>
             {isEdit && <StatusBadge active={product?.isActive} activeText="Đang kinh doanh" inactiveText="Ngừng kinh doanh" />}
           </h2>
-          <div className="text-sm text-gray-500 mt-1">
-            <Link to="/admin/products" className="hover:text-primary-600">Sản phẩm</Link>
-            <span className="mx-1">/</span>
-            <span className="text-gray-900">{isEdit ? 'Chi tiết sản phẩm' : 'Thêm sản phẩm'}</span>
-            {isEdit && (
-              <span className="ml-3 text-xs">Tạo {formatDateTime(product?.createdAt, { seconds: false })} · Cập nhật {formatDateTime(product?.updatedAt, { seconds: false })}</span>
-            )}
-          </div>
         </div>
         {isEdit && (
           <Link to={`/products/${product?.productId}`} target="_blank" rel="noreferrer"
@@ -401,44 +394,91 @@ const ProductFormContent = () => {
         ))}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-6">
-          <form id="product-info-form" onSubmit={handleSubmit} noValidate className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-5">
-            <h3 className="text-lg font-semibold text-gray-900">Thông tin cơ bản</h3>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              <div className="md:col-span-2">
-                <label htmlFor="productName" className="block text-sm font-medium text-gray-700 mb-1.5">Tên sản phẩm <span className="text-red-500">*</span></label>
-                <input id="productName" name="productName" value={info.productName} maxLength={200} onChange={changeInfo} className={inputClass} placeholder="VD: Áo thun đôi Forever" />
+      <div className="space-y-6">
+        <form id="product-info-form" onSubmit={handleSubmit} noValidate className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-lg font-semibold text-gray-900">Thông tin sản phẩm</h3>
+            <button type="submit" disabled={saving || Boolean(nameConflict) || importUneven}
+              className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-semibold flex items-center gap-2 hover:bg-primary-700 disabled:opacity-60">
+              {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+              {isEdit ? 'Lưu thông tin' : 'Tạo sản phẩm'}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 lg:gap-6">
+            {/* Cột trái: thông tin cơ bản */}
+            <div className="lg:col-span-3 space-y-4">
+              <div>
+                <label htmlFor="productName" className="block text-sm font-medium text-gray-700 mb-1">Tên sản phẩm <span className="text-red-500">*</span></label>
+                <input id="productName" name="productName" value={info.productName} maxLength={200} onChange={changeInfo} className={compactInput} placeholder="VD: Áo thun đôi Forever" />
                 {(fieldErrors.productName || nameConflict) && <p role="alert" className="text-xs text-red-500 mt-1">{fieldErrors.productName || nameConflict}</p>}
               </div>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <div>
-                <label htmlFor="categoryId" className="block text-sm font-medium text-gray-700 mb-1.5">Danh mục <span className="text-red-500">*</span></label>
-                <select id="categoryId" name="categoryId" value={info.categoryId} onChange={changeInfo} className={inputClass}>
-                  <option value="">-- Chọn danh mục --</option>
-                  {toCategoryTree(categories).map((category) => (
-                    <option key={category.categoryId} value={category.categoryId} disabled={!category.isActive && String(category.categoryId) !== info.categoryId}>
-                      {categoryOptionLabel(category)}{category.isActive ? '' : ' (ngừng)'}
-                    </option>
-                  ))}
-                </select>
-                {fieldErrors.categoryId && <p className="text-xs text-red-500 mt-1">{fieldErrors.categoryId}</p>}
-                {categories.length === 0 && (
-                  <p className="text-xs text-amber-600 mt-1">Chưa có danh mục. <Link to="/admin/categories" className="underline">Tạo danh mục</Link></p>
-                )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="categoryId" className="block text-sm font-medium text-gray-700 mb-1">Danh mục <span className="text-red-500">*</span></label>
+                  <select id="categoryId" name="categoryId" value={info.categoryId} onChange={changeInfo} className={compactInput}>
+                    <option value="">-- Chọn danh mục --</option>
+                    {toCategoryTree(categories).map((category) => (
+                      <option key={category.categoryId} value={category.categoryId} disabled={!category.isActive && String(category.categoryId) !== info.categoryId}>
+                        {categoryOptionLabel(category)}{category.isActive ? '' : ' (ngừng)'}
+                      </option>
+                    ))}
+                  </select>
+                  {fieldErrors.categoryId && <p className="text-xs text-red-500 mt-1">{fieldErrors.categoryId}</p>}
+                  {categories.length === 0 && (
+                    <p className="text-xs text-amber-600 mt-1">Chưa có danh mục. <Link to="/admin/categories" className="underline">Tạo danh mục</Link></p>
+                  )}
+                </div>
+                <div>
+                  <label htmlFor="slug" className="block text-sm font-medium text-gray-700 mb-1">Slug (đường dẫn)</label>
+                  <input id="slug" name="slug" value={info.slug} maxLength={200} onChange={changeInfo} className={compactInput}
+                    placeholder={slugify(info.productName) || 'Để trống để tự tạo từ tên'} />
+                  {fieldErrors.slug && <p className="text-xs text-red-500 mt-1">{fieldErrors.slug}</p>}
+                </div>
               </div>
               <div>
-                <label htmlFor="slug" className="block text-sm font-medium text-gray-700 mb-1.5">Slug (đường dẫn)</label>
-                <input id="slug" name="slug" value={info.slug} maxLength={200} onChange={changeInfo} className={inputClass}
-                  placeholder={slugify(info.productName) || 'Để trống để tự tạo từ tên'} />
-                {fieldErrors.slug && <p className="text-xs text-red-500 mt-1">{fieldErrors.slug}</p>}
+                <label htmlFor="description" className="block text-sm font-medium text-gray-700 mb-1">Mô tả</label>
+                <textarea id="description" name="description" rows={4} value={info.description} onChange={changeInfo} className={`${compactInput} resize-y`} />
               </div>
             </div>
-            <div>
-              <label htmlFor="description" className="block text-sm font-medium text-gray-700 mb-1.5">Mô tả</label>
-              <textarea id="description" name="description" rows={4} value={info.description} onChange={changeInfo} className={`${inputClass} resize-y`} />
+
+            {/* Cột phải: giá & tuỳ chọn */}
+            <div className="lg:col-span-2 lg:border-l lg:border-gray-100 lg:pl-6 space-y-3">
+              <h4 className="text-sm font-semibold text-gray-900">Giá & tuỳ chọn</h4>
+              {!isEdit && (
+                <div>
+                  <label htmlFor="purchasePrice" className="block text-sm font-medium text-gray-700 mb-1">Giá gốc (₫)</label>
+                  <MoneyInput id="purchasePrice" value={purchasePrice} min={0} label="Giá gốc" className={compactInput} placeholder="200.000" onValueChange={setPurchasePrice} />
+                </div>
+              )}
+              <div>
+                <div className="flex items-baseline justify-between gap-2 mb-1">
+                  <label htmlFor="priceBase" className="text-sm font-medium text-gray-700">Giá bán chung (₫) <span className="text-red-500">*</span></label>
+                  {isEdit && <span className="text-xs text-gray-500">Giá vốn: <strong className="text-gray-700">{costRange(product?.variants) || 'Chưa nhập kho'}</strong></span>}
+                </div>
+                <MoneyInput id="priceBase" value={info.priceBase} min={0} allowEmpty={false} label="Giá bán" className={compactInput} placeholder="250.000"
+                  error={fieldErrors.priceBase}
+                  onValueChange={(value) => { setInfo((previous) => ({ ...previous, priceBase: value })); setFieldErrors((previous) => ({ ...previous, priceBase: undefined })); }} />
+                <PriceMargin price={info.priceBase} variants={isEdit ? product?.variants : null} cost={purchasePrice} />
+                {isEdit && (() => {
+                  // a general price no variant uses: tell where to change it
+                  const shared = product?.variants?.filter((variant) => variant.priceOverride == null).length || 0;
+                  if (!product?.variants?.length || shared > 0) return null;
+                  return <p className="mt-1 text-xs text-amber-700">Tất cả biến thể đều có giá riêng; sửa giá ở bảng biến thể bên dưới.</p>;
+                })()}
+              </div>
+              <ProductPricingFields info={info} errors={fieldErrors} productId={product?.productId}
+                onChange={(patch) => {
+                  setInfo((previous) => ({ ...previous, ...patch }));
+                  setFieldErrors((previous) => ({ ...previous, pairPrice: undefined, pairWindow: undefined }));
+                }} />
+              <label className="flex items-center gap-2.5 text-sm text-gray-700">
+                <input type="checkbox" name="allowCustomization" checked={info.allowCustomization} onChange={changeInfo} className="rounded text-primary-500" />
+                Cho phép in/thêu theo yêu cầu (custom)
+              </label>
             </div>
+          </div>
+            {!isEdit && <p className="text-xs text-gray-500">Lưu sản phẩm, biến thể và phiếu nhập kho trong cùng một lần. Chưa nhập kho thì sản phẩm có số lượng 0.</p>}
           </form>
 
           {isEdit ? (
@@ -634,64 +674,6 @@ const ProductFormContent = () => {
               </div>
             </>
           )}
-        </div>
-
-        <div className="space-y-6">
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-5 lg:sticky lg:top-4">
-            <h3 className="text-lg font-semibold text-gray-900">Giá & tuỳ chọn</h3>
-            {isEdit ? (
-              <p className="flex justify-between gap-3 rounded-xl bg-gray-50 px-3.5 py-3 text-sm">
-                <span className="text-gray-600">Giá vốn (từ phiếu nhập)</span>
-                <strong>{costRange(product?.variants) || 'Chưa nhập kho'}</strong>
-              </p>
-            ) : (
-              <div>
-                <label htmlFor="purchasePrice" className="block text-sm font-medium text-gray-700 mb-1.5">Giá gốc / giá nhập (₫)</label>
-                <MoneyInput id="purchasePrice" value={purchasePrice} min={0} label="Giá gốc" className={inputClass} placeholder="200.000" onValueChange={setPurchasePrice} />
-                <p className="mt-1.5 text-xs text-gray-500">Ghi vào phiếu nhập kho đầu tiên</p>
-              </div>
-            )}
-            <div>
-              <label htmlFor="priceBase" className="block text-sm font-medium text-gray-700 mb-1.5">Giá bán chung (₫) <span className="text-red-500">*</span></label>
-              <MoneyInput id="priceBase" value={info.priceBase} min={0} allowEmpty={false} label="Giá bán" className={inputClass} placeholder="250.000"
-                error={fieldErrors.priceBase}
-                onValueChange={(value) => { setInfo((previous) => ({ ...previous, priceBase: value })); setFieldErrors((previous) => ({ ...previous, priceBase: undefined })); }} />
-              <PriceMargin price={info.priceBase} variants={isEdit ? product?.variants : null} cost={purchasePrice} />
-              {isEdit && product?.variants?.length > 0 && (() => {
-                // which variants actually sell at this price: those without their own price (giá riêng)
-                const shared = product.variants.filter((variant) => variant.priceOverride == null).length;
-                return (
-                  <p className={`mt-1.5 text-xs ${shared === 0 ? 'text-amber-700' : 'text-gray-500'}`}>
-                    {shared === 0
-                      ? 'Đang không áp dụng: tất cả biến thể đều có giá riêng. Sửa giá ở bảng biến thể bên dưới.'
-                      : `Áp dụng cho ${shared}/${product.variants.length} biến thể không có giá riêng.`}
-                  </p>
-                );
-              })()}
-            </div>
-            <ProductPricingFields info={info} errors={fieldErrors} productId={product?.productId}
-              onChange={(patch) => {
-                setInfo((previous) => ({ ...previous, ...patch }));
-                setFieldErrors((previous) => ({ ...previous, pairPrice: undefined, pairWindow: undefined }));
-              }} />
-            <label className="flex items-center gap-3 text-sm text-gray-700">
-              <input type="checkbox" name="allowCustomization" checked={info.allowCustomization} onChange={changeInfo} className="rounded text-primary-500" />
-              Cho phép in/thêu theo yêu cầu (custom)
-            </label>
-            {isEdit && (
-              <div className="rounded-xl bg-gray-50 p-3 text-sm space-y-1">
-                <p className="flex justify-between"><span className="text-gray-500">Tổng số lượng (biến thể đang bán)</span><strong>{product?.totalStock}</strong></p>
-                <p className="flex justify-between"><span className="text-gray-500">Số biến thể</span><strong>{product?.variants?.length || 0}</strong></p>
-              </div>
-            )}
-            <button type="submit" form="product-info-form" disabled={saving || Boolean(nameConflict) || importUneven}
-              className="w-full py-3 rounded-xl bg-primary-600 text-white font-medium flex items-center justify-center gap-2 hover:bg-primary-700 disabled:opacity-60">
-              {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-              {isEdit ? 'Lưu thông tin' : 'Tạo sản phẩm'}
-            </button>
-            {!isEdit && <p className="text-xs text-gray-500">Lưu sản phẩm, các biến thể và phiếu nhập kho trong cùng một lần. Chưa nhập kho thì sản phẩm có số lượng 0.</p>}
-          </div>
-        </div>
       </div>
     </div>
   );

@@ -34,7 +34,7 @@ const HistoryTab = ({ reloadKey }) => {
 
   const items = result?.items || [];
   return (
-    <div className="space-y-4">
+    <div className="list-body space-y-4">
       <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col xl:flex-row gap-3 xl:items-center">
         <SearchBox {...movementList.search} className="flex-1" placeholder="Tìm theo SKU, mã SP, tên, mã phiếu, mã hoá đơn…" ariaLabel="Tìm trong lịch sử xuất nhập" />
         <select value={params.type} onChange={(event) => setParams({ type: event.target.value })} aria-label="Loại biến động" className="px-3 py-2 border border-gray-200 rounded-xl bg-white text-sm">
@@ -53,13 +53,13 @@ const HistoryTab = ({ reloadKey }) => {
         </label>
       </div>
 
-      <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
+      <div className="list-card bg-white rounded-2xl border border-gray-100 overflow-hidden">
         {loading && !result ? <Loading text="Đang tải lịch sử xuất nhập..." /> : error ? (
           <div className="p-4"><ErrorState title="Không tải được lịch sử xuất nhập" message={error.message} onRetry={load} /></div>
         ) : items.length === 0 ? (
           <NoResults keyword={keyword} emptyText="Không có biến động nào khớp bộ lọc" icon={History} onClear={movementList.search.onClear} />
         ) : (
-          <div className={loading ? 'opacity-60' : ''}>
+          <div className={`list-fill ${loading ? 'opacity-60' : ''}`}>
             <MovementTable rows={items} showProduct onOpenDocument={setOpenDocument} keyword={keyword} />
           </div>
         )}

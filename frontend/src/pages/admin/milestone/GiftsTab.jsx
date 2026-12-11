@@ -54,7 +54,8 @@ const GiftsTab = ({ canEdit }) => {
   if (error) return <ErrorState title="Không tải được quà cần trao" message={error.message} onRetry={load} />;
 
   return (
-    <>
+    <div className="list-body">
+      <div className="list-card"><div className="list-scroll">
       {gifts.length === 0 ? (
         <p className="text-center text-sm text-gray-500 py-16 bg-white rounded-2xl border border-gray-100">Không có quà nào đang chờ trao.</p>
       ) : (
@@ -79,8 +80,9 @@ const GiftsTab = ({ canEdit }) => {
           ))}
         </ul>
       )}
+      </div></div>
       <Pagination {...pagination} className="mt-3 bg-white rounded-2xl border border-gray-100" />
-    </>
+    </div>
   );
 };
 

@@ -44,7 +44,7 @@ const Reviews = () => {
 
   const select = 'px-3 py-2 border border-gray-200 rounded-xl text-sm bg-white';
   return (
-    <div className="space-y-5">
+    <div className="list-page space-y-5">
       <div>
         <h2 className="text-xl font-bold text-gray-900 inline-flex items-center gap-2"><MessageSquareText className="w-5 h-5 text-primary-500" /> Đánh giá sản phẩm</h2>
         <p className="text-sm text-gray-500 mt-1">Chỉ khách đã mua (đơn hoàn thành) mới đánh giá được. Đánh giá bị ẩn không hiện trên trang sản phẩm và không tính vào điểm trung bình.</p>
@@ -61,11 +61,11 @@ const Reviews = () => {
           <option value="false">Đã ẩn</option>
         </select>
       </div>
-      <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
+      <div className="list-card bg-white rounded-2xl border border-gray-100 overflow-hidden">
         {loading && !result ? <Loading text="Đang tải đánh giá..." /> : error ? (
           <div className="p-4"><ErrorState title="Không tải được đánh giá" message={error.message} onRetry={reload} /></div>
         ) : items.length === 0 ? <p className="py-12 text-center text-sm text-gray-500">Chưa có đánh giá nào.</p> : (
-          <ul className={`divide-y divide-gray-50 ${loading ? 'opacity-60' : ''}`}>
+          <ul className={`list-scroll divide-y divide-gray-50 ${loading ? 'opacity-60' : ''}`}>
             {items.map((review) => (
               <li key={review.reviewId} className={`p-4 flex flex-col sm:flex-row sm:items-start gap-3 ${review.visible ? '' : 'bg-gray-50'}`}>
                 <div className="flex-1 min-w-0 text-sm">

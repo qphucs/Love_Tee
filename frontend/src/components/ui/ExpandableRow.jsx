@@ -38,11 +38,11 @@ export const DetailFigures = ({ items }) => (
 );
 
 /** "Mở rộng tất cả / Thu gọn tất cả" above a table of expandable rows. */
-export const ExpandAllButton = ({ allOpen, onClick, disabled = false }) => (
+export const ExpandAllButton = ({ allOpen, onClick, disabled = false, labels = ['Mở rộng tất cả', 'Thu gọn tất cả'] }) => (
   <button type="button" onClick={onClick} disabled={disabled}
     className="inline-flex items-center gap-1.5 rounded-lg bg-warm-100 px-3 py-1.5 text-xs font-semibold text-warm-700 hover:bg-warm-200 disabled:opacity-50">
     {allOpen ? <ChevronsDownUp className="h-3.5 w-3.5" aria-hidden="true" /> : <ChevronsUpDown className="h-3.5 w-3.5" aria-hidden="true" />}
-    {allOpen ? 'Thu gọn tất cả' : 'Mở rộng tất cả'}
+    {allOpen ? labels[1] : labels[0]}
   </button>
 );
 

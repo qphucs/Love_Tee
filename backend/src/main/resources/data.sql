@@ -62,9 +62,10 @@ WHERE c.love_id IS NULL AND NOT EXISTS (SELECT 1 FROM customer_profiles x WHERE 
 -- Voucher: LOVE10 / FREESHIP là mã công khai; LOVE100/365/500/1000 chỉ có được khi nhận quà cột mốc (dành cho cặp đôi).
 IF COL_LENGTH('dbo.vouchers', 'is_public') IS NOT NULL EXEC(N'
 INSERT INTO vouchers (code, title, discount_type, discount_value, min_invoice_value, max_discount_amount,
-                      usage_limit, used_count, is_couple_only, start_date, end_date, is_active, is_public)
+                      usage_limit, used_count, is_couple_only, start_date, end_date, is_active, is_public, channel)
 SELECT v.code, v.title, v.discount_type, v.discount_value, v.min_value, v.max_discount, v.usage_limit, 0,
-       v.couple_only, ''2023-01-01'', ''2027-12-31 23:59:59'', 1, v.is_public
+       v.couple_only, ''2023-01-01'', ''2027-12-31 23:59:59'', 1, v.is_public,
+       CASE WHEN v.discount_type = ''free_shipping'' THEN ''online'' ELSE ''all'' END
 FROM (VALUES
     (''LOVE10'',   N''Giảm 10% đơn từ 500k'',         ''percent'',       10,    500000, 100000, 100, 0, 1),
     (''FREESHIP'', N''Freeship 30k'',                 ''free_shipping'', 30000, 200000, 30000,  500, 0, 1),

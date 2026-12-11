@@ -58,7 +58,7 @@ const ProductCampaigns = ({ productId, base }) => {
       ) : campaigns == null ? (
         <p className="text-xs text-gray-400">Đang tải…</p>
       ) : campaigns.length === 0 ? (
-        <p className="text-xs text-gray-500">Sản phẩm chưa thuộc chương trình nào: đang bán giá gốc.</p>
+        <p className="text-xs text-gray-500">Chưa có chương trình giảm giá.</p>
       ) : (
         <ul className="space-y-1.5">
           {campaigns.map((campaign) => (
@@ -72,7 +72,6 @@ const ProductCampaigns = ({ productId, base }) => {
           ))}
         </ul>
       )}
-      <p className="text-xs text-gray-500">Giá sau chương trình là giá trước voucher. Biến thể có giá riêng giảm cùng %.</p>
     </div>
   );
 };
@@ -82,7 +81,7 @@ const ProductPricingFields = ({ info, errors, onChange, productId }) => {
   const pairOriginal = base != null ? base * 2 : null;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <ProductCampaigns productId={productId} base={base} />
 
       <div className="rounded-xl border border-gray-100 p-3 space-y-2">
@@ -118,7 +117,6 @@ const ProductPricingFields = ({ info, errors, onChange, productId }) => {
               <WindowFields prefix="pair" enabled={info.pairWindow} startsAt={info.pairStartsAt} endsAt={info.pairEndsAt}
                 errors={errors} onChange={onChange} />
             )}
-            <p className="text-xs text-gray-500">1 cặp = 2 áo của sản phẩm này, mỗi áo khách tự chọn size và màu. Mua 4 áo = 2 cặp. Khi có chương trình giảm giá, cặp lấy mức rẻ hơn giữa giá này và giá cặp sau giảm %.</p>
           </>
         )}
       </div>

@@ -107,7 +107,7 @@ const AnniversaryTab = () => {
   useEffect(() => { load(); }, [load]);
 
   return (
-    <>
+    <div className="list-body space-y-5">
       <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-wrap items-center gap-2 text-sm">
         <span className="text-gray-600 mr-1">Sắp tới trong</span>
         {RANGES.map((range) => (
@@ -118,7 +118,8 @@ const AnniversaryTab = () => {
         ))}
         {items && <span className="ml-auto text-gray-500">{items.length} cặp · {items.filter((item) => !item.greetedAt).length} chưa chúc</span>}
       </div>
-      <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
+      <div className="list-card bg-white rounded-2xl border border-gray-100 overflow-hidden">
+        <div className="list-scroll">
         {error ? <div className="p-4"><ErrorState title="Không tải được lịch kỷ niệm" message={error.message} onRetry={load} /></div>
           : !items ? <Loading text="Đang tải lịch kỷ niệm..." />
             : items.length === 0 ? (
@@ -156,9 +157,10 @@ const AnniversaryTab = () => {
                 ))}
               </ul>
             )}
+        </div>
       </div>
       {greeting && <GreetModal item={greeting} onClose={() => setGreeting(null)} onSent={() => { setGreeting(null); load(); }} />}
-    </>
+    </div>
   );
 };
 

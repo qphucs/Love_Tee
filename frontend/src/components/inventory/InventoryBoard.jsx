@@ -72,7 +72,7 @@ const InventoryBoard = ({ isAdmin = false }) => {
   const openHistory = (row) => update({ tab: 'history', hisKeyword: row.sku, hisPage: '' });
 
   return (
-    <div className="space-y-5">
+    <div className="list-page space-y-5">
       <div>
         <h2 className="text-xl font-bold text-gray-900">Quản lý xuất nhập tồn</h2>
         <p className="text-sm text-gray-500 mt-1">

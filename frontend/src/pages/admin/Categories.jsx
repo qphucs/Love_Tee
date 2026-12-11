@@ -217,7 +217,7 @@ const Categories = () => {
   const items = result?.items || [];
 
   return (
-    <div className="space-y-6">
+    <div className="list-page space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h2 className="text-xl font-bold text-gray-900">Danh mục sản phẩm</h2>
@@ -243,13 +243,13 @@ const Categories = () => {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+      <div className="list-card bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
         {loading && !result ? <Loading text="Đang tải danh mục..." /> : error ? (
           <div className="p-4"><ErrorState title="Không tải được danh mục" message={error.message} onRetry={load} /></div>
         ) : items.length === 0 ? (
           <NoResults keyword={keyword} emptyText="Không có danh mục phù hợp" icon={FolderTree} onClear={list.search.onClear} />
         ) : (
-          <div className={`overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
+          <div className={`list-scroll overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
             <table className="w-full table-fixed text-left text-base">
               {/* four columns of the same width, every cell starts at the same left edge as its header */}
               <colgroup><col className="w-1/4" /><col className="w-1/4" /><col className="w-1/4" /><col className="w-1/4" /></colgroup>

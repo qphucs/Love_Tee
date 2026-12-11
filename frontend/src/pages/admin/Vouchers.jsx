@@ -284,21 +284,12 @@ const Vouchers = () => {
     return true;
   };
 
-  const cards = [
-    {
-      label: 'Tổng voucher', value: stats?.total, tone: 'text-gray-900',
-      note: stats && `${stats.discountCount} giảm giá · ${stats.shippingCount} freeship · ${stats.giftCount} quà`,
-    },
-    { label: 'Đang chạy', value: stats?.running, tone: 'text-green-600' },
-    { label: 'Sắp hết hạn (≤ 7 ngày)', value: stats?.expiringSoon, tone: 'text-amber-600' },
-    { label: 'Lượt đã dùng', value: stats?.totalUsed, tone: 'text-primary-600' },
-  ];
   const items = list?.items || [];
   const hasFilters = Object.entries(params).some(([key, value]) => key !== 'sort' && value);
   const onSort = (sort) => setParams({ sort });
 
   return (
-    <div className="space-y-5">
+    <div className="list-page space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold text-gray-900">Voucher & ưu đãi</h2>
@@ -307,16 +298,6 @@ const Vouchers = () => {
         <button type="button" onClick={() => setEditing({ voucher: null })} className="btn-primary px-4 py-2.5 text-sm inline-flex items-center gap-2 self-start whitespace-nowrap shrink-0">
           <Plus className="w-4 h-4" /> Tạo voucher
         </button>
-      </div>
-
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {cards.map((card) => (
-          <div key={card.label} className="bg-white rounded-2xl border border-gray-100 p-4">
-            <p className="text-xs text-gray-500">{card.label}</p>
-            <p className={`mt-1 text-2xl font-bold ${card.tone}`}>{card.value ?? '—'}</p>
-            {card.note && <p className="mt-0.5 text-xs text-gray-500">{card.note}</p>}
-          </div>
-        ))}
       </div>
 
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Nhóm voucher">
@@ -334,8 +315,8 @@ const Vouchers = () => {
         })}
       </div>
 
-      <div className="bg-white rounded-2xl border border-gray-100 p-4 grid grid-cols-1 md:grid-cols-3 xl:grid-cols-7 gap-3 text-sm">
-        <SearchBox {...voucherList.search} className="md:col-span-3 xl:col-span-2" placeholder="Tìm theo mã, tên voucher…" ariaLabel="Tìm voucher" />
+      <div className="bg-white rounded-2xl border border-gray-100 p-3 flex flex-wrap items-center gap-2 text-sm">
+        <SearchBox {...voucherList.search} className="min-w-[200px] flex-1" placeholder="Tìm theo mã, tên voucher…" ariaLabel="Tìm voucher" />
         <select value={params.channel} onChange={(event) => setParams({ channel: event.target.value })} aria-label="Kênh áp dụng" className="px-3 py-2 border border-gray-200 rounded-xl bg-white">
           <option value="">Mọi kênh</option>
           <option value="online">Dùng được online</option>
@@ -353,13 +334,13 @@ const Vouchers = () => {
           <option value="true">Mã công khai</option>
           <option value="false">Cấp riêng</option>
         </select>
-        <div className="flex gap-2 md:col-span-3 xl:col-span-2">
-          <select value={params.isActive} onChange={(event) => setParams({ isActive: event.target.value })} aria-label="Trạng thái" className="flex-1 px-3 py-2 border border-gray-200 rounded-xl bg-white">
+        <div className="flex gap-2">
+          <select value={params.isActive} onChange={(event) => setParams({ isActive: event.target.value })} aria-label="Trạng thái" className="px-3 py-2 border border-gray-200 rounded-xl bg-white">
             <option value="">Bật & tắt</option>
             <option value="true">Đang bật</option>
             <option value="false">Đã tắt</option>
           </select>
-          <select value={params.condition} onChange={(event) => setParams({ condition: event.target.value })} aria-label="Điều kiện khách" className="flex-1 px-3 py-2 border border-gray-200 rounded-xl bg-white">
+          <select value={params.condition} onChange={(event) => setParams({ condition: event.target.value })} aria-label="Điều kiện khách" className="px-3 py-2 border border-gray-200 rounded-xl bg-white">
             <option value="">Mọi khách</option>
             <option value="couple">Chỉ cặp đôi</option>
             <option value="first">Chỉ đơn đầu tiên</option>
@@ -369,20 +350,18 @@ const Vouchers = () => {
               className="px-2 rounded-xl border border-gray-200 text-gray-500 hover:text-primary-600"><RotateCcw className="w-4 h-4" /></button>
           )}
         </div>
-        <div className="md:col-span-3 xl:col-span-7">
-          {/* voucher whose validity period overlaps the range (not only the ones created then) */}
-          <DateRangeFilter from={params.from} to={params.to} onChange={setParams} label="Hiệu lực trong khoảng" />
-        </div>
+        {/* voucher whose validity period overlaps the range (not only the ones created then) */}
+        <DateRangeFilter from={params.from} to={params.to} onChange={setParams} label="Hiệu lực trong khoảng" className="shrink-0" />
       </div>
 
-      <div className={viewing && wide ? 'grid grid-cols-[minmax(0,1fr)_minmax(360px,28rem)] items-start gap-5' : ''}>
-      <div className="min-w-0 bg-white rounded-2xl border border-gray-100 overflow-hidden">
+      <div className={`list-body ${viewing && wide ? 'grid grid-rows-[minmax(0,1fr)] grid-cols-[minmax(0,1fr)_minmax(360px,28rem)] items-start gap-5' : ''}`}>
+      <div className="list-card self-stretch min-w-0 bg-white rounded-2xl border border-gray-100 overflow-hidden">
         {loading && !list ? <Loading text="Đang tải voucher..." /> : error ? (
           <div className="p-4"><ErrorState title="Không tải được voucher" message={error.message} onRetry={() => load()} /></div>
         ) : items.length === 0 ? (
           <NoResults keyword={keyword} emptyText={`Không có voucher nào${hasFilters ? ' khớp bộ lọc' : ''}`} icon={Ticket} onClear={voucherList.search.onClear} />
         ) : (
-          <div className={loading ? 'opacity-60' : ''}>
+          <div className={`list-fill ${loading ? 'opacity-60' : ''}`}>
             <ul className="md:hidden space-y-2 p-3 bg-warm-50/60">
               {items.map((voucher) => (
                 <li key={voucher.voucherId}>
@@ -395,7 +374,7 @@ const Vouchers = () => {
                 </li>
               ))}
             </ul>
-            <div className="hidden md:block overflow-x-auto">
+            <div className="list-scroll hidden md:block overflow-x-auto">
             <table className="w-full min-w-[820px] table-fixed text-sm">
               <colgroup>
                 <col className="w-[28%]" /><col className="w-[22%]" /><col className="w-[18%]" /><col className="w-[15%]" /><col className="w-[13%]" /><col className="w-12" />

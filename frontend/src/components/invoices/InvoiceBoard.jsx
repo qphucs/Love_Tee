@@ -117,7 +117,7 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
   }, [isDetailsView, selectedId, items, selectInvoice]);
 
   return (
-    <div className="space-y-5">
+    <div className="list-page space-y-5">
       <div>
         <h2 className="text-xl font-bold text-gray-900">{title}</h2>
         <p className="text-sm text-gray-500 mt-1">{description}</p>
@@ -163,14 +163,14 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
         )}
       </div>
 
-      <div className={selectedId && wide ? 'grid grid-cols-[minmax(0,1fr)_minmax(440px,36rem)] gap-5 items-start' : ''}>
-      <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden min-w-0">
+      <div className={`list-body ${selectedId && wide ? 'grid grid-rows-[minmax(0,1fr)] grid-cols-[minmax(0,1fr)_minmax(440px,36rem)] gap-5 items-start' : ''}`}>
+      <div className="list-card self-stretch bg-white rounded-2xl border border-gray-100 overflow-hidden min-w-0">
         {loading && !list ? <Loading text="Đang tải hóa đơn..." /> : error ? (
           <div className="p-4"><ErrorState title="Không tải được hóa đơn" message={error.message} onRetry={() => load()} /></div>
         ) : items.length === 0 ? (
           <NoResults keyword={keyword} emptyText={`Không có hóa đơn nào${hasFilters ? ' khớp bộ lọc' : ''}`} icon={ReceiptText} onClear={invoiceList.search.onClear} />
         ) : (
-          <div className={loading ? 'opacity-60' : ''}>
+          <div className={`list-fill ${loading ? 'opacity-60' : ''}`}>
             {/* phones: one card per invoice */}
             <ul className="md:hidden space-y-2 p-3 bg-warm-50/60">
               {items.map((row) => (
@@ -184,7 +184,7 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
                 </li>
               ))}
             </ul>
-            <div className="hidden md:block overflow-x-auto">
+            <div className="list-scroll hidden md:block overflow-x-auto">
             <table className="w-full text-sm table-fixed min-w-[760px]">
               <colgroup>
                 <col className="w-[24%]" /><col className="w-[24%]" /><col className="w-[18%]" /><col className="w-[16%]" /><col className="w-[14%]" /><col className="w-12" />

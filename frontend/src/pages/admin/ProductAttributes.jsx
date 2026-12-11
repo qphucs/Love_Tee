@@ -142,7 +142,7 @@ const ProductAttributes = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="list-page space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h2 className="text-xl font-bold text-gray-900">Size & màu sắc</h2>
@@ -175,7 +175,7 @@ const ProductAttributes = () => {
 
       <SearchBox {...search.search} className="max-w-md" placeholder={`Tìm ${noun} theo tên${isColors ? ' hoặc mã màu (#…)' : ''}…`} ariaLabel={`Tìm ${noun}`} />
 
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+      <div className="list-card bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
         {loading && rows.length === 0 ? <Loading text="Đang tải danh sách..." /> : error ? (
           <div className="p-4"><ErrorState title="Không tải được danh sách" message={error.message} onRetry={reload} /></div>
         ) : rows.length === 0 ? (
@@ -183,7 +183,7 @@ const ProductAttributes = () => {
         ) : visibleRows.length === 0 ? (
           <NoResults keyword={search.keyword} emptyText={`Không có ${noun} nào khớp tìm kiếm`} onClear={search.search.onClear} />
         ) : (
-          <div className="overflow-x-auto">
+          <div className="list-scroll overflow-x-auto">
             <table className="w-full text-left text-sm whitespace-nowrap">
               <thead className="bg-gray-50 text-gray-500">
                 <tr>

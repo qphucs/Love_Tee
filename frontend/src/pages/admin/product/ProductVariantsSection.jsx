@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, History, PackagePlus, Loader2, Info, Pencil } from 'lucide-react';
+import { Plus, History, PackagePlus, Loader2, Pencil } from 'lucide-react';
 import { adminProductApi } from '../../../services/adminApi';
 import { inventoryApi } from '../../../services/storeApi';
 import formatCurrency from '../../../utils/formatCurrency';
+import { percentOff } from '../../../utils/priceDisplay';
 import { CellStack, DetailFigures, ExpandableRow, ExpandAllButton, Switch } from '../../../components/ui';
 import Modal from '../../../components/ui/Modal';
 import { MoneyInput } from '../../../components/ui/NumberInput';
@@ -24,7 +25,6 @@ const EMPTY_VARIANT = { color: '', sizes: [], priceOverride: null };
 const sameText = (a, b) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase();
 const chipClass = (on) => `inline-flex items-center justify-center gap-2 min-w-12 h-10 px-3.5 rounded-lg border text-sm ${on ? 'border-primary-600 bg-primary-50 text-primary-700 font-semibold' : 'border-gray-200 bg-white text-gray-700 hover:border-primary-300'}`;
 
-const RESERVED_HELP = 'Đang giữ cho các đơn online chờ xác nhận. Hàng chỉ bị trừ khi đơn được xác nhận.';
 const AVAILABLE_HELP = 'Có thể bán = Số lượng − Đang giữ: số khách còn đặt online được.';
 const LOW_STOCK = 3;
 const availableOf = (variant) => variant.availableQuantity ?? variant.stockQuantity;
@@ -148,7 +148,6 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
         <div className="flex-1 min-w-[16rem]">
           <h3 className="text-lg font-semibold text-gray-900">Biến thể & số lượng</h3>
-          <p className="text-xs text-gray-500">SKU tự sinh, không sửa được. Giá bán sửa trực tiếp ở từng dòng; để trống = theo giá chung.</p>
         </div>
         <button type="button" onClick={() => setImporting(true)} disabled={!canImport}
           title={canImport ? 'Lập phiếu nhập hàng' : 'Sản phẩm chưa có biến thể đang bán'}
@@ -168,29 +167,27 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
         </p>
       ) : (
         <>
-        <div className="mb-2 flex items-center justify-between gap-3 text-xs text-warm-500">
-          <span className="inline-flex items-center gap-1" title={`${AVAILABLE_HELP} ${RESERVED_HELP}`}>
-            <Info className="h-3.5 w-3.5" aria-hidden="true" /> Có thể bán = tồn − đang giữ cho đơn online chờ xác nhận
-          </span>
-          <ExpandAllButton allOpen={allOpen}
+        <div className="mb-2 flex items-center justify-end gap-3 text-xs text-warm-500">
+          <ExpandAllButton allOpen={allOpen} labels={['Chi tiết', 'Thu gọn']}
             onClick={() => setOpen(allOpen ? new Set() : new Set(variants.map((variant) => variant.variantId)))} />
         </div>
         <div className="overflow-x-auto [contain:paint] rounded-xl border border-gray-100">
-          <table className="w-full min-w-[620px] table-fixed text-sm text-left">
+          <table className="w-full min-w-[680px] table-fixed text-sm text-left">
             <colgroup>
-              <col className="w-[36%]" /><col className="w-[24%]" /><col className="w-[22%]" /><col className="w-[12%]" /><col className="w-12" />
+              <col className="w-12" /><col className="w-[34%]" /><col className="w-[26%]" /><col className="w-[18%]" /><col className="w-[12%]" /><col className="w-12" />
             </colgroup>
             <thead className="bg-gray-50 text-gray-500 whitespace-nowrap">
               <tr>
+                <th className="px-3 py-3 font-medium">STT</th>
                 <th className="px-3 py-3 font-medium">Biến thể</th>
                 <th className="px-3 py-3 font-medium">Giá bán</th>
                 <th className="px-3 py-3 font-medium text-right" title={AVAILABLE_HELP}>Có thể bán</th>
                 <th className="px-3 py-3 font-medium">Đang bán</th>
-                <th className="px-2 py-3"><span className="sr-only">Mở rộng</span></th>
+                <th className="px-2 py-3"><span className="sr-only">Chi tiết</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {variants.map((variant) => {
+              {variants.map((variant, index) => {
                 const typing = prices[variant.variantId] !== undefined;
                 const override = typing ? prices[variant.variantId] : overrideOf(variant);
                 const price = override ?? priceBase;
@@ -201,8 +198,10 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
                 const availableNote = available <= 0
                   ? <span className="font-semibold text-red-600">Hết hàng</span>
                   : available <= LOW_STOCK ? <span className="font-semibold text-amber-600">Sắp hết</span> : null;
+                // price = what the shop charges now (sale applied); originalPrice = price override or the base price
+                const saleOff = percentOff(variant.originalPrice, variant.price);
                 return (
-                  <ExpandableRow key={variant.variantId} colSpan={5} expanded={open.has(variant.variantId)}
+                  <ExpandableRow key={variant.variantId} colSpan={6} expanded={open.has(variant.variantId)}
                     onToggle={() => toggleRow(variant.variantId)} label={variant.sku}
                     className={variant.isActive ? '' : 'opacity-70'}
                     detail={(
@@ -211,7 +210,7 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
                           ['Giá vốn', variant.costPrice == null ? 'Chưa nhập kho' : formatCurrency(variant.costPrice)],
                           ['Lãi / cái', margin == null ? '—' : <span key="margin" className={margin.loss ? 'text-red-600' : 'text-green-600'}>{margin.text}</span>],
                           ['Tồn thực tế', variant.stockQuantity ?? 0],
-                          ['Đang giữ', variant.reservedQuantity > 0 ? variant.reservedQuantity : 0],
+                          ['Đang giữ', variant.reservedQuantity ?? 0],
                         ]} />
                         <div className="flex flex-wrap gap-2">
                           <button type="button" disabled={!variant.isActive}
@@ -230,6 +229,7 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
                         </div>
                       </div>
                     )}>
+                    <td className="px-3 py-3 text-warm-500 tabular-nums">{index + 1}</td>
                     <td className="px-3 py-3">
                       <div className="flex min-w-0 items-center gap-2.5">
                         <span className="h-4 w-4 shrink-0 rounded-full border border-gray-300" style={{ backgroundColor: colorSwatch(variant.color) }} aria-hidden="true" />
@@ -249,12 +249,17 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
                         onValueChange={(value) => setPrices((current) => ({ ...current, [variant.variantId]: value }))}
                         onBlur={() => savePrice(variant)} onEnter={(event) => event.target.blur()}
                         className="w-full max-w-36 px-2 py-1.5 border border-gray-200 rounded-lg font-semibold tabular-nums" />
-                      <span className="mt-0.5 block text-xs text-warm-500">{override == null ? 'Theo giá chung' : 'Giá riêng'}</span>
+                      {override != null && <span className="mt-0.5 block text-xs text-warm-500">Giá riêng</span>}
+                      {saleOff > 0 && (
+                        <span className="mt-0.5 block text-xs font-medium text-primary-700">
+                          Đang bán {formatCurrency(variant.price)} (−{saleOff}%)
+                        </span>
+                      )}
                     </td>
                     <td className="px-3 py-3">
                       <CellStack align="right"
                         primary={<span className={`font-semibold ${available <= 0 ? 'text-red-600' : ''}`}>{available}</span>}
-                        secondary={<>{availableNote}{availableNote && ' · '}Tồn {variant.stockQuantity ?? 0} · giữ {variant.reservedQuantity ?? 0}</>} />
+                        secondary={<>{availableNote}{availableNote && variant.reservedQuantity > 0 && ' · '}{variant.reservedQuantity > 0 && `Giữ ${variant.reservedQuantity}`}</>} />
                     </td>
                     <td className="px-3 py-3">
                       <Switch checked={Boolean(variant.isActive)} size="sm" disabled={!variant.isActive && !productActive}

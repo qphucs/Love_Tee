@@ -67,7 +67,7 @@ const StockTab = ({ isAdmin, reloadKey, onNewDocument, onHistory }) => {
   const onSort = (sort) => setParams({ sort });
 
   return (
-    <div className="space-y-4">
+    <div className="list-body space-y-4">
       {!current && (
       <>
       <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col lg:flex-row gap-3 lg:items-center">
@@ -87,13 +87,13 @@ const StockTab = ({ isAdmin, reloadKey, onNewDocument, onHistory }) => {
         <SearchBox {...stockList.search} className="flex-1" placeholder="Tìm theo tên, mã, SKU…" ariaLabel="Tìm sản phẩm" />
       </div>
 
-      <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
+      <div className="list-card bg-white rounded-2xl border border-gray-100 overflow-hidden">
         {loading && !data ? <Loading text="Đang tải số tồn..." /> : error ? (
           <div className="p-4"><ErrorState title="Không tải được số tồn" message={error.message} onRetry={load} /></div>
         ) : rows.length === 0 ? (
           <NoResults keyword={keyword} emptyText="Không có sản phẩm nào khớp bộ lọc" icon={PackageSearch} onClear={stockList.search.onClear} />
         ) : (
-          <div className={`overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
+          <div className={`list-scroll overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
             <table className="w-full text-sm min-w-[760px]">
               <thead className="bg-gray-50 text-gray-500 text-left">
                 <tr>

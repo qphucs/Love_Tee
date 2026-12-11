@@ -250,7 +250,7 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
   const returnedTotal = returns.reduce((sum, item) => sum + Number(item.returnedValue || 0), 0);
 
   return (
-    <div className={inline ? '' : 'fixed inset-0 z-40 flex justify-end'}>
+    <div className={inline ? 'min-h-0 h-full' : 'fixed inset-0 z-40 flex justify-end'}>
       {!inline && <div className="absolute inset-0 bg-gray-900/40" onClick={onClose} />}
       {/* page: the detail replaces the list (with "Quay lại danh sách"); inline: it stays beside the list (sticky panel);
           otherwise a drawer over the page */}
@@ -258,7 +258,7 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
         className={page
           ? 'bg-white rounded-2xl border border-gray-100 shadow-sm'
           : inline
-            ? 'sticky top-4 max-h-[calc(100vh-2rem)] bg-white rounded-2xl border border-gray-100 shadow-sm overflow-y-auto'
+            ? 'sticky top-4 max-h-[calc(100vh-2rem)] lg:max-h-full bg-white rounded-2xl border border-gray-100 shadow-sm overflow-y-auto'
             : 'relative w-full max-w-2xl h-full bg-white shadow-xl overflow-y-auto'}>
         <div className={`${page ? 'relative' : 'sticky top-0'} bg-white border-b border-gray-100 px-6 py-4 flex items-center justify-between z-10`}>
           <div className="flex items-center gap-3 min-w-0">
