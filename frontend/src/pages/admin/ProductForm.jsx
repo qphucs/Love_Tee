@@ -43,7 +43,6 @@ const pricingInfo = (pricing) => ({
 
 const TABS = [
   { key: 'variants', label: 'Biến thể & số lượng' },
-  { key: 'images', label: 'Hình ảnh' },
   { key: 'sales', label: 'Lịch sử bán' },
   { key: 'stock', label: 'Lịch sử xuất nhập' },
 ];
@@ -80,7 +79,7 @@ const MarginCell = ({ price, cost }) => {
 
 /**
  * /admin/products/add creates a product, its variants (size × colour), images and, when wanted, the first stock receipt in one request;
- * /admin/products/:id/edit is the product page: information, variants with the stock of each store, images,
+ * /admin/products/:id/edit is the product page: information, images, variants with the stock of each store,
  * recent sales and the stock history of every SKU. The product code and the SKUs are generated.
  */
 const ProductFormContent = () => {
@@ -481,6 +480,8 @@ const ProductFormContent = () => {
             {!isEdit && <p className="text-xs text-gray-500">Lưu sản phẩm, biến thể và phiếu nhập kho trong cùng một lần. Chưa nhập kho thì sản phẩm có số lượng 0.</p>}
           </form>
 
+          {isEdit && <ProductImagesSection product={product} onChanged={reloadProduct} onNotice={notify} />}
+
           {isEdit ? (
             <>
               <div className="flex gap-1 overflow-x-auto border-b border-gray-200" role="tablist">
@@ -494,9 +495,6 @@ const ProductFormContent = () => {
               {tab === 'variants' && (
                 <ProductVariantsSection product={product} onChanged={reloadProduct}
                   onShowHistory={(variantId) => setTab('stock', { sku: String(variantId) })} />
-              )}
-              {tab === 'images' && (
-                <ProductImagesSection product={product} onChanged={reloadProduct} onNotice={notify} />
               )}
               {tab === 'sales' && (
                 <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
