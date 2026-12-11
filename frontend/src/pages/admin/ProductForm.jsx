@@ -17,6 +17,7 @@ import { CHECK_FIELDS_MESSAGE } from '../../services/apiClient';
 import { slugify } from '../../utils/searchText';
 import ProductVariantsSection from './product/ProductVariantsSection';
 import ProductImagesSection from './product/ProductImagesSection';
+import colorSwatch from '../../utils/colorSwatch';
 import ProductImportModal from './product/ProductImportModal';
 import ProductPricingFields from './product/ProductPricingFields';
 import { toInputDateTime } from '../../utils/priceDisplay';
@@ -649,26 +650,58 @@ const ProductFormContent = () => {
                   </div>
                 )}
                 <h4 className="font-semibold text-sm text-gray-900 pt-2">Ảnh theo màu <span className="font-normal text-gray-500">(theo các màu đã chọn ở trên)</span></h4>
-                {newColors.length === 0 && <p className="text-sm text-gray-500">Chọn size và màu để thêm ảnh theo màu.</p>}
-                {newColors.map((color) => (
-                  <div key={color} className="flex flex-wrap items-center gap-3 border border-gray-100 rounded-xl p-3">
-                    <p className="w-24 font-semibold text-sm text-gray-900">{color}</p>
-                    {(colorImageUrls[color] || []).map((url) => (
-                      <div key={url} className="relative w-20 h-20 rounded-lg overflow-hidden border border-gray-100">
-                        <img src={assetUrl(url)} alt={`Ảnh màu ${color}`} className="w-full h-full object-cover bg-gray-100" />
-                        <button type="button" onClick={() => setColorImageUrls((current) => ({ ...current, [color]: current[color].filter((item) => item !== url) }))}
-                          className="absolute top-1 right-1 p-1 rounded-lg bg-white/90 text-gray-600 hover:text-red-600" aria-label={`Bỏ ảnh màu ${color}`}>
-                          <Trash2 className="w-3 h-3" />
-                        </button>
-                      </div>
-                    ))}
-                    <button type="button" disabled={uploading} onClick={() => chooseFile(color)}
-                      className="px-3 py-2 rounded-xl border border-dashed border-gray-300 text-gray-700 text-xs font-medium inline-flex items-center gap-1 hover:border-primary-300 disabled:opacity-50">
-                      <ImagePlus className="w-3.5 h-3.5" /> Thêm ảnh
-                    </button>
-                    <span className="text-xs text-gray-500">Dùng cho mọi size màu {color}</span>
+                {newColors.length === 0 ? (
+                  <p className="text-sm text-gray-500 border border-dashed border-gray-200 rounded-xl py-6 text-center">Chọn size và màu để thêm ảnh theo màu.</p>
+                ) : (
+                  <div className="overflow-x-auto rounded-xl border border-gray-100">
+                    <table className="w-full min-w-[560px] table-fixed text-sm text-left">
+                      <colgroup><col className="w-12" /><col className="w-[30%]" /><col /></colgroup>
+                      <thead className="bg-gray-50 text-gray-500 whitespace-nowrap">
+                        <tr>
+                          <th className="px-3 py-3 font-medium">STT</th>
+                          <th className="px-3 py-3 font-medium">Màu</th>
+                          <th className="px-3 py-3 font-medium">Ảnh</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100">
+                        {newColors.map((color, index) => {
+                          const urls = colorImageUrls[color] || [];
+                          return (
+                            <tr key={color} className="align-middle">
+                              <td className="px-3 py-3 text-warm-500 tabular-nums">{index + 1}</td>
+                              <td className="px-3 py-3">
+                                <div className="flex items-center gap-2.5">
+                                  <span className="h-4 w-4 shrink-0 rounded-full border border-gray-300" style={{ backgroundColor: colorSwatch(color) }} aria-hidden="true" />
+                                  <div className="min-w-0">
+                                    <p className="font-medium text-gray-900">{color}</p>
+                                    <p className="text-xs text-gray-500">{urls.length ? `${urls.length} ảnh` : 'Chưa có ảnh, khách sẽ thấy ảnh chính'}</p>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="px-3 py-3">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  {urls.map((url) => (
+                                    <div key={url} className="relative w-28 h-28 rounded-xl overflow-hidden border border-gray-100">
+                                      <img src={assetUrl(url)} alt={`Ảnh màu ${color}`} className="w-full h-full object-cover bg-gray-100" />
+                                      <button type="button" onClick={() => setColorImageUrls((current) => ({ ...current, [color]: current[color].filter((item) => item !== url) }))}
+                                        className="absolute top-1 right-1 p-1 rounded-lg bg-white/90 text-gray-600 hover:text-red-600" aria-label={`Bỏ ảnh màu ${color}`}>
+                                        <Trash2 className="w-3 h-3" />
+                                      </button>
+                                    </div>
+                                  ))}
+                                  <button type="button" disabled={uploading} onClick={() => chooseFile(color)} title={`Thêm ảnh màu ${color}`}
+                                    className="w-28 h-28 rounded-xl border border-dashed border-gray-300 text-gray-600 text-xs flex flex-col items-center justify-center gap-1 hover:border-primary-300 disabled:opacity-50">
+                                    <ImagePlus className="w-4 h-4" /> Thêm ảnh
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
                   </div>
-                ))}
+                )}
               </div>
             </>
           )}

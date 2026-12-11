@@ -143,26 +143,53 @@ const ProductImagesSection = ({ product, onChanged, onNotice }) => {
 
       <section>
         <h4 className="font-semibold text-gray-900 mb-3">Ảnh theo màu</h4>
-        {colorRows.length === 0 && <p className="text-sm text-gray-500">Sản phẩm chưa có biến thể, chưa có màu nào.</p>}
-        <div className="space-y-3">
-          {colorRows.map((row) => (
-            <div key={row.name} className="flex flex-wrap items-center gap-3 border border-gray-100 rounded-xl p-3">
-              <p className="w-28 flex items-center gap-2 font-semibold text-sm text-gray-900">
-                <span className="w-4 h-4 rounded-full border border-gray-300 shrink-0" style={{ backgroundColor: row.hexCode }} aria-hidden="true" />
-                {row.name}
-              </p>
-              {row.images.map((image) => (
-                <ImageTile key={image.imageId} small image={image} busy={busyId === image.imageId} onToggle={() => toggleActive(image)} />
-              ))}
-              {row.images.length === 0 && <span className="text-sm text-gray-500">Chưa có ảnh, khách sẽ thấy ảnh chính</span>}
-              <button type="button" disabled={adding || row.colorId == null} onClick={() => chooseFile(row.colorId)}
-                title={row.colorId == null ? 'Màu này chưa có trong "Size & màu sắc"' : `Thêm ảnh màu ${row.name}`}
-                className="w-28 h-28 rounded-xl border border-dashed border-gray-300 text-gray-600 text-xs flex flex-col items-center justify-center gap-1 hover:border-primary-300 disabled:opacity-50">
-                <ImagePlus className="w-4 h-4" /> Thêm ảnh
-              </button>
-            </div>
-          ))}
-        </div>
+        {colorRows.length === 0 ? (
+          <p className="text-sm text-gray-500 border border-dashed border-gray-200 rounded-xl py-6 text-center">Sản phẩm chưa có biến thể, chưa có màu nào.</p>
+        ) : (
+          <div className="overflow-x-auto rounded-xl border border-gray-100">
+            <table className="w-full min-w-[560px] table-fixed text-sm text-left">
+              <colgroup><col className="w-12" /><col className="w-[30%]" /><col /></colgroup>
+              <thead className="bg-gray-50 text-gray-500 whitespace-nowrap">
+                <tr>
+                  <th className="px-3 py-3 font-medium">STT</th>
+                  <th className="px-3 py-3 font-medium">Màu</th>
+                  <th className="px-3 py-3 font-medium">Ảnh</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {colorRows.map((row, index) => {
+                  const shown = row.images.filter((image) => image.isActive).length;
+                  return (
+                    <tr key={row.name} className="align-middle">
+                      <td className="px-3 py-3 text-warm-500 tabular-nums">{index + 1}</td>
+                      <td className="px-3 py-3">
+                        <div className="flex items-center gap-2.5">
+                          <span className="h-4 w-4 shrink-0 rounded-full border border-gray-300" style={{ backgroundColor: row.hexCode }} aria-hidden="true" />
+                          <div className="min-w-0">
+                            <p className="font-medium text-gray-900">{row.name}</p>
+                            <p className="text-xs text-gray-500">{shown ? `${shown} ảnh` : 'Chưa có ảnh, khách sẽ thấy ảnh chính'}</p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-3 py-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {row.images.map((image) => (
+                            <ImageTile key={image.imageId} small image={image} busy={busyId === image.imageId} onToggle={() => toggleActive(image)} />
+                          ))}
+                          <button type="button" disabled={adding || row.colorId == null} onClick={() => chooseFile(row.colorId)}
+                            title={row.colorId == null ? 'Màu này chưa có trong "Size & màu sắc"' : `Thêm ảnh màu ${row.name}`}
+                            className="w-28 h-28 rounded-xl border border-dashed border-gray-300 text-gray-600 text-xs flex flex-col items-center justify-center gap-1 hover:border-primary-300 disabled:opacity-50">
+                            <ImagePlus className="w-4 h-4" /> Thêm ảnh
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
     </div>
   );
