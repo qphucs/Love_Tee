@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, History, PackagePlus, Loader2, Pencil } from 'lucide-react';
+import { Plus, History, PackagePlus, Loader2, Pencil, Eye } from 'lucide-react';
 import { adminProductApi } from '../../../services/adminApi';
 import { inventoryApi } from '../../../services/storeApi';
 import formatCurrency from '../../../utils/formatCurrency';
 import { percentOff } from '../../../utils/priceDisplay';
-import { CellStack, DetailFigures, ExpandableRow, ExpandAllButton, Switch } from '../../../components/ui';
+import { CellStack, DetailFigures, Switch } from '../../../components/ui';
 import Modal from '../../../components/ui/Modal';
 import { MoneyInput } from '../../../components/ui/NumberInput';
 import useAttributeOptions from '../../../hooks/useAttributeOptions';
@@ -45,19 +45,47 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
   const [formError, setFormError] = useState('');
   const [importing, setImporting] = useState(false);
   const [prices, setPrices] = useState({}); // variantId → price being typed
-  const [open, setOpen] = useState(() => new Set()); // opened rows (several at once)
-  const toggleRow = (id) => setOpen((current) => {
-    const next = new Set(current);
-    if (next.has(id)) next.delete(id); else next.add(id);
-    return next;
-  });
-  const allOpen = variants.length > 0 && variants.every((variant) => open.has(variant.variantId));
+  const [viewingId, setViewingId] = useState(null); // variant shown in the detail window (eye icon)
+  const viewing = variants.find((variant) => variant.variantId === viewingId) || null;
   const toast = useToast();
   const confirm = useConfirm();
   const changeStatus = useProductStatusChange();
   const attributes = useAttributeOptions(); // sizes and colours to choose from ("Size & màu sắc")
   const { guardClose, release } = useUnsavedChanges(isDirty(adding?.form, adding?.initial));
   const closeForm = guardClose(() => setAdding(null));
+
+  /** Detail window of one variant (eye icon): cost, margin, stock and actions. Each action closes the window first. */
+  const closeAnd = (action) => () => { setViewingId(null); action(); };
+  const detailOf = (variant) => {
+    const typed = prices[variant.variantId];
+    const override = typed !== undefined ? typed : overrideOf(variant);
+    const margin = variant.costPrice == null ? null : marginOf(override ?? priceBase, variant.costPrice);
+    return (
+      <div className="space-y-4">
+        <DetailFigures items={[
+          ['Giá vốn', variant.costPrice == null ? 'Chưa nhập kho' : formatCurrency(variant.costPrice)],
+          ['Lãi / cái', margin == null ? '—' : <span key="margin" className={margin.loss ? 'text-red-600' : 'text-green-600'}>{margin.text}</span>],
+          ['Tồn thực tế', variant.stockQuantity ?? 0],
+          ['Đang giữ', variant.reservedQuantity ?? 0],
+        ]} />
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={!variant.isActive}
+            onClick={closeAnd(() => setTimeout(() => document.getElementById(priceInputId(variant))?.focus(), 0))}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-warm-100 px-3 py-2 text-xs font-semibold text-warm-800 hover:bg-warm-200 disabled:opacity-40">
+            <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Sửa giá riêng
+          </button>
+          <button type="button" disabled={!canImport || !variant.isActive} onClick={closeAnd(() => setImporting(true))}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-warm-100 px-3 py-2 text-xs font-semibold text-warm-800 hover:bg-warm-200 disabled:opacity-40">
+            <PackagePlus className="h-3.5 w-3.5" aria-hidden="true" /> Nhập thêm hàng
+          </button>
+          <button type="button" onClick={closeAnd(() => onShowHistory(variant.variantId))}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-warm-100 px-3 py-2 text-xs font-semibold text-warm-800 hover:bg-warm-200">
+            <History className="h-3.5 w-3.5" aria-hidden="true" /> Xem lịch sử kho
+          </button>
+        </div>
+      </div>
+    );
+  };
 
   const openForm = () => {
     setFormError('');
@@ -167,10 +195,6 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
         </p>
       ) : (
         <>
-        <div className="mb-2 flex items-center justify-end gap-3 text-xs text-warm-500">
-          <ExpandAllButton allOpen={allOpen} labels={['Chi tiết', 'Thu gọn']}
-            onClick={() => setOpen(allOpen ? new Set() : new Set(variants.map((variant) => variant.variantId)))} />
-        </div>
         <div className="overflow-x-auto [contain:paint] rounded-xl border border-gray-100">
           <table className="w-full min-w-[680px] table-fixed text-sm text-left">
             <colgroup>
@@ -190,8 +214,6 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
               {variants.map((variant, index) => {
                 const typing = prices[variant.variantId] !== undefined;
                 const override = typing ? prices[variant.variantId] : overrideOf(variant);
-                const price = override ?? priceBase;
-                const margin = variant.costPrice == null ? null : marginOf(price, variant.costPrice);
                 const available = availableOf(variant);
                 const label = `${variant.color} · ${variant.size}`;
                 const gender = variant.gender && variant.gender !== DEFAULT_GENDER ? (GENDER_LABELS[variant.gender] || variant.gender) : null;
@@ -201,34 +223,7 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
                 // price = what the shop charges now (sale applied); originalPrice = price override or the base price
                 const saleOff = percentOff(variant.originalPrice, variant.price);
                 return (
-                  <ExpandableRow key={variant.variantId} colSpan={6} expanded={open.has(variant.variantId)}
-                    onToggle={() => toggleRow(variant.variantId)} label={variant.sku}
-                    className={variant.isActive ? '' : 'opacity-70'}
-                    detail={(
-                      <div className="space-y-3">
-                        <DetailFigures items={[
-                          ['Giá vốn', variant.costPrice == null ? 'Chưa nhập kho' : formatCurrency(variant.costPrice)],
-                          ['Lãi / cái', margin == null ? '—' : <span key="margin" className={margin.loss ? 'text-red-600' : 'text-green-600'}>{margin.text}</span>],
-                          ['Tồn thực tế', variant.stockQuantity ?? 0],
-                          ['Đang giữ', variant.reservedQuantity ?? 0],
-                        ]} />
-                        <div className="flex flex-wrap gap-2">
-                          <button type="button" disabled={!variant.isActive}
-                            onClick={() => document.getElementById(priceInputId(variant))?.focus()}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-warm-800 shadow-xs hover:bg-warm-100 disabled:opacity-40">
-                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Sửa giá riêng
-                          </button>
-                          <button type="button" disabled={!canImport || !variant.isActive} onClick={() => setImporting(true)}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-warm-800 shadow-xs hover:bg-warm-100 disabled:opacity-40">
-                            <PackagePlus className="h-3.5 w-3.5" aria-hidden="true" /> Nhập thêm hàng
-                          </button>
-                          <button type="button" onClick={() => onShowHistory(variant.variantId)}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-warm-800 shadow-xs hover:bg-warm-100">
-                            <History className="h-3.5 w-3.5" aria-hidden="true" /> Xem lịch sử kho
-                          </button>
-                        </div>
-                      </div>
-                    )}>
+                  <tr key={variant.variantId} className={`transition-colors hover:bg-warm-50/70 ${variant.isActive ? '' : 'opacity-70'}`}>
                     <td className="px-3 py-3 text-warm-500 tabular-nums">{index + 1}</td>
                     <td className="px-3 py-3">
                       <div className="flex min-w-0 items-center gap-2.5">
@@ -267,7 +262,14 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
                         aria-label={variant.isActive ? `Ngừng kinh doanh ${variant.sku}` : `Mở bán lại ${variant.sku}`}
                         title={!variant.isActive && !productActive ? 'Sản phẩm đang ngừng kinh doanh' : undefined} />
                     </td>
-                  </ExpandableRow>
+                    <td className="w-12 px-2 py-3 text-right">
+                      <button type="button" onClick={() => setViewingId(variant.variantId)} title="Xem chi tiết"
+                        aria-label={`Xem chi tiết ${variant.sku}`}
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-warm-500 hover:bg-warm-100 hover:text-warm-900">
+                        <Eye className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </td>
+                  </tr>
                 );
               })}
             </tbody>
@@ -282,6 +284,15 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
             key: variant.variantId, sku: variant.sku, label: `${variant.size} / ${variant.color}${genderSuffix(variant.gender)}`, stock: variant.stockQuantity,
           }))} />
       )}
+
+      <Modal open={Boolean(viewing)} size="md" onClose={() => setViewingId(null)}
+        title={viewing ? `${viewing.color} · ${viewing.size}` : 'Biến thể'}
+        description={viewing ? viewing.sku : undefined}
+        footer={(
+          <button type="button" onClick={() => setViewingId(null)} className="px-4 py-2 rounded-xl border border-gray-200 text-sm text-gray-600">Đóng</button>
+        )}>
+        {viewing && detailOf(viewing)}
+      </Modal>
 
       <Modal open={Boolean(adding)} size="md" onClose={closeForm} closeDisabled={saving} title="Thêm biến thể"
         footer={(
