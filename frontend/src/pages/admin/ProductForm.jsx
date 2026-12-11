@@ -16,7 +16,7 @@ import useUnsavedChanges, { isDirty } from '../../hooks/useUnsavedChanges';
 import { CHECK_FIELDS_MESSAGE } from '../../services/apiClient';
 import { slugify } from '../../utils/searchText';
 import ProductVariantsSection from './product/ProductVariantsSection';
-import ProductImagesSection from './product/ProductImagesSection';
+import { MainImagesPanel, MainImagesWindow } from './product/ProductImagesSection';
 import colorSwatch from '../../utils/colorSwatch';
 import ProductImportModal from './product/ProductImportModal';
 import ProductPricingFields from './product/ProductPricingFields';
@@ -93,6 +93,7 @@ const ProductFormContent = () => {
 
   const [categories, setCategories] = useState([]);
   const [product, setProduct] = useState(null);
+  const [imagesOpen, setImagesOpen] = useState(false); // "Ảnh chính" window
   const [info, setInfo] = useState(EMPTY_INFO);
   const [savedInfo, setSavedInfo] = useState(EMPTY_INFO); // what the server has: the form is "dirty" when it differs
   const [fieldErrors, setFieldErrors] = useState({});
@@ -408,6 +409,8 @@ const ProductFormContent = () => {
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 lg:gap-6">
             {/* Cột trái: thông tin cơ bản */}
             <div className="lg:col-span-3 space-y-4">
+              <div className="flex gap-4">
+              <div className="min-w-0 flex-1 space-y-4">
               <div>
                 <label htmlFor="productName" className="block text-sm font-medium text-gray-700 mb-1">Tên sản phẩm <span className="text-red-500">*</span></label>
                 <input id="productName" name="productName" value={info.productName} maxLength={200} onChange={changeInfo} className={compactInput} placeholder="VD: Áo thun đôi Forever" />
@@ -435,6 +438,9 @@ const ProductFormContent = () => {
                     placeholder={slugify(info.productName) || 'Để trống để tự tạo từ tên'} />
                   {fieldErrors.slug && <p className="text-xs text-red-500 mt-1">{fieldErrors.slug}</p>}
                 </div>
+              </div>
+              </div>
+              {isEdit && <MainImagesPanel images={product?.images} onOpen={() => setImagesOpen(true)} />}
               </div>
               <div>
                 <label htmlFor="description" className="block text-sm font-medium text-gray-700 mb-1">Mô tả</label>
@@ -481,7 +487,7 @@ const ProductFormContent = () => {
             {!isEdit && <p className="text-xs text-gray-500">Lưu sản phẩm, biến thể và phiếu nhập kho trong cùng một lần. Chưa nhập kho thì sản phẩm có số lượng 0.</p>}
           </form>
 
-          {isEdit && <ProductImagesSection product={product} onChanged={reloadProduct} onNotice={notify} />}
+          {isEdit && <MainImagesWindow open={imagesOpen} onClose={() => setImagesOpen(false)} product={product} onChanged={reloadProduct} onNotice={notify} />}
 
           {isEdit ? (
             <>

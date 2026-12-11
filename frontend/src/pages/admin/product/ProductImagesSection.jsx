@@ -3,6 +3,7 @@ import { Star, EyeOff, Eye, Plus, Loader2, ImageOff, ImagePlus } from 'lucide-re
 import { adminProductApi, adminUploadApi } from '../../../services/adminApi';
 import { assetUrl } from '../../../services/apiClient';
 import { inputClass } from './productFormOptions';
+import { DetailWindow } from '../../../components/ui';
 
 /** One image: "removing" sets isActive = false, it stays in the database and can be restored. */
 export const ImageTile = ({ image, busy, onThumbnail, onToggle, small }) => (
@@ -25,11 +26,37 @@ export const ImageTile = ({ image, busy, onThumbnail, onToggle, small }) => (
 );
 
 /**
+ * Small box beside the name / slug fields of "Thông tin sản phẩm": the cover image and how many main images there are.
+ * It sits inside the product form, so it holds no form of its own; clicking opens MainImagesWindow (rendered outside the form).
+ */
+export const MainImagesPanel = ({ images = [], onOpen }) => {
+  const shown = images.filter((image) => image.isActive);
+  const cover = shown.find((image) => image.isThumbnail) || shown[0];
+  return (
+    <div className="w-36 shrink-0">
+      <p className="block text-sm font-medium text-gray-700 mb-1">Ảnh chính</p>
+      <button type="button" onClick={onOpen} title="Quản lý ảnh chính" aria-label={cover ? `Quản lý ảnh chính (${shown.length} ảnh)` : 'Thêm ảnh chính'}
+        className={`group relative block h-[104px] w-full overflow-hidden rounded-xl bg-gray-50 ${cover ? 'border border-gray-200' : 'border border-dashed border-gray-300 hover:border-primary-400'}`}>
+        {cover ? (
+          <>
+            <img src={assetUrl(cover.imageUrl)} alt="Ảnh đại diện" className="h-full w-full object-cover" />
+            <span className="absolute bottom-1.5 right-1.5 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-semibold text-white">{shown.length} ảnh</span>
+            <span className="absolute inset-0 flex items-center justify-center bg-black/40 text-xs font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">Quản lý ảnh</span>
+          </>
+        ) : (
+          <span className="flex h-full flex-col items-center justify-center gap-1 text-xs text-gray-500"><ImagePlus className="h-5 w-5" />Thêm ảnh chính</span>
+        )}
+      </button>
+    </div>
+  );
+};
+
+/**
  * Main images of an existing product: shown in lists and when the chosen colour has no image of its own (colour images are
  * managed next to the variant names, see ColorImages). Upload: JPG / PNG / WEBP, 5MB.
  */
-const ProductImagesSection = ({ product, onChanged, onNotice }) => {
-  const { productId, images = [] } = product;
+export const MainImagesWindow = ({ open, onClose, product, onChanged, onNotice }) => {
+  const { productId, images = [] } = product || {};
   const [imageUrl, setImageUrl] = useState('');
   const [busyId, setBusyId] = useState(null);
   const [adding, setAdding] = useState(false);
@@ -91,22 +118,17 @@ const ProductImagesSection = ({ product, onChanged, onNotice }) => {
   };
 
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-6">
-      <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(event) => uploadFile(event.target.files?.[0])} />
-      <div>
-        <h3 className="text-lg font-semibold text-gray-900 mb-1">Hình ảnh</h3>
-        <p className="text-xs text-gray-500">Ảnh chính hiện ở danh sách và khi màu khách chọn chưa có ảnh. Ảnh theo màu gắn ở ô ảnh cạnh tên biến thể bên dưới, dùng chung cho mọi size cùng màu. Ảnh bị gỡ chỉ ẩn khỏi cửa hàng, có thể khôi phục lại.</p>
-      </div>
-
-      <section>
-        <h4 className="font-semibold text-gray-900 mb-3">Ảnh chính</h4>
+    <DetailWindow open={open} onClose={onClose} title="Ảnh chính"
+      description="Hiện ở danh sách và khi màu khách chọn chưa có ảnh. Ảnh bị gỡ chỉ ẩn khỏi cửa hàng, có thể khôi phục lại.">
+      <div className="space-y-4">
+        <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(event) => uploadFile(event.target.files?.[0])} />
         {images.length === 0 ? (
-          <div className="py-8 text-center text-sm text-gray-500 border border-dashed border-gray-200 rounded-xl mb-4">
+          <div className="py-8 text-center text-sm text-gray-500 border border-dashed border-gray-200 rounded-xl">
             <ImageOff className="w-8 h-8 mx-auto mb-2 text-gray-300" />
             Sản phẩm chưa có ảnh chính.
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             {images.map((image) => (
               <ImageTile key={image.imageId} image={image} busy={busyId === image.imageId} onToggle={() => toggleActive(image)}
                 onThumbnail={() => run(image.imageId, () => adminProductApi.updateImage(image.imageId, { isThumbnail: true }), 'Đã đặt ảnh đại diện.')} />
@@ -115,18 +137,16 @@ const ProductImagesSection = ({ product, onChanged, onNotice }) => {
         )}
         <form onSubmit={handleAdd} className="flex flex-col sm:flex-row gap-2">
           <button type="button" disabled={adding} onClick={chooseFile}
-            className="shrink-0 px-4 py-2 rounded-xl border border-gray-200 text-gray-700 text-sm font-medium flex items-center gap-1 hover:bg-gray-50 disabled:opacity-50">
-            <ImagePlus className="w-4 h-4" /> Tải ảnh chính
+            className="shrink-0 px-4 py-2 rounded-xl border border-gray-200 text-gray-700 text-sm font-medium inline-flex items-center justify-center gap-1 hover:bg-gray-50 disabled:opacity-50">
+            {adding ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImagePlus className="w-4 h-4" />} Tải ảnh
           </button>
-          <input type="url" value={imageUrl} onChange={(event) => setImageUrl(event.target.value)} placeholder="hoặc dán đường dẫn https://..." className={inputClass} />
+          <input type="url" value={imageUrl} onChange={(event) => setImageUrl(event.target.value)} placeholder="hoặc dán đường dẫn https://..." aria-label="Đường dẫn ảnh chính" className={inputClass} />
           <button type="submit" disabled={adding || !imageUrl.trim()}
-            className="shrink-0 px-4 py-2 rounded-xl bg-gray-900 text-white text-sm font-medium flex items-center justify-center gap-1 disabled:opacity-50">
-            {adding ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} Thêm ảnh
+            className="shrink-0 px-4 py-2 rounded-xl bg-gray-900 text-white text-sm font-medium inline-flex items-center justify-center gap-1 disabled:opacity-50">
+            <Plus className="w-4 h-4" /> Thêm
           </button>
         </form>
-      </section>
-    </div>
+      </div>
+    </DetailWindow>
   );
 };
-
-export default ProductImagesSection;
