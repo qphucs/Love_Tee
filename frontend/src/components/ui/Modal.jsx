@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -76,7 +77,9 @@ export const Modal = ({
     };
   }, [open]);
 
-  return (
+  // rendered into <body> so it covers the whole screen (sidebar included) whatever stacking context or paint
+  // containment the page that opens it has
+  return createPortal(
     <>
       {open && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
@@ -137,7 +140,8 @@ export const Modal = ({
           </div>
         </div>
       )}
-    </>
+    </>,
+    document.body,
   );
 };
 
