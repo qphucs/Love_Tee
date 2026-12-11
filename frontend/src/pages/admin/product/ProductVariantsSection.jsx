@@ -18,6 +18,7 @@ import { CHECK_FIELDS_MESSAGE } from '../../../services/apiClient';
 import colorSwatch from '../../../utils/colorSwatch';
 import useColorCatalog from '../../../hooks/useColorCatalog';
 import ProductImportModal from './ProductImportModal';
+import { ColorImagesWindow, ColorThumb } from './ColorImages';
 import { DEFAULT_GENDER, GENDER_LABELS, genderSuffix, inputClass, marginOf } from './productFormOptions';
 
 // priceOverride is a number (null = empty)
@@ -47,6 +48,8 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
   const [prices, setPrices] = useState({}); // variantId → price being typed
   const [viewingId, setViewingId] = useState(null); // variant shown in the detail window (eye icon)
   const viewing = variants.find((variant) => variant.variantId === viewingId) || null;
+  const [colorWindow, setColorWindow] = useState(null); // colour whose images are open
+  const colorImagesOf = (color) => (product.colorImages || []).find((item) => sameText(item.color, color))?.images || [];
   const toast = useToast();
   const confirm = useConfirm();
   const changeStatus = useProductStatusChange();
@@ -227,7 +230,8 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
                     <td className="px-3 py-3 text-warm-500 tabular-nums">{index + 1}</td>
                     <td className="px-3 py-3">
                       <div className="flex min-w-0 items-center gap-2.5">
-                        <span className="h-4 w-4 shrink-0 rounded-full border border-gray-300" style={{ backgroundColor: colorSwatch(variant.color) }} aria-hidden="true" />
+                        <ColorThumb color={variant.color} swatch={colorSwatch(variant.color)} images={colorImagesOf(variant.color)}
+                          onClick={() => setColorWindow(variant.color)} />
                         <CellStack
                           primary={(
                             <span className="font-medium">
@@ -278,6 +282,11 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
             key: variant.variantId, sku: variant.sku, label: `${variant.size} / ${variant.color}${genderSuffix(variant.gender)}`, stock: variant.stockQuantity,
           }))} />
       )}
+
+      <ColorImagesWindow productId={productId} color={colorWindow}
+        colorId={attributes.colors.find((item) => sameText(item.name, colorWindow))?.colorId}
+        images={colorWindow ? colorImagesOf(colorWindow) : []} onClose={() => setColorWindow(null)} onChanged={onChanged}
+        onNotice={({ type, text }) => (type === 'error' ? toast.error(text) : toast.success(text))} />
 
       <DetailWindow open={Boolean(viewing)} onClose={() => setViewingId(null)}
         title={viewing ? `${viewing.color} · ${viewing.size}` : 'Biến thể'}
