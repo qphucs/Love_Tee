@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Plus, ImageOff, PackageSearch, Tag, ChevronDown, Edit3, Eye } from 'lucide-react';
+import { Plus, ImageOff, PackageSearch, Tag, ChevronDown, Edit3, Eye, FolderTree, Palette } from 'lucide-react';
 import { adminCategoryApi, adminProductApi } from '../../services/adminApi';
 import { assetUrl } from '../../services/apiClient';
 import Loading from '../../components/shared/Loading';
@@ -85,9 +85,17 @@ const ProductManagement = () => {
             <h2 className="text-3xl font-bold text-gray-900 leading-tight">Quản lý sản phẩm</h2>
           </div>
         </div>
-        <Link to="/admin/products/add" className="btn-primary !rounded-xl inline-flex items-center gap-2 shrink-0">
-          <Plus className="w-4 h-4" /> Thêm sản phẩm
-        </Link>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Link to="/admin/categories" className="inline-flex items-center gap-2 rounded-xl border border-warm-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:border-primary-300 hover:text-primary-600">
+            <FolderTree className="w-4 h-4" /> Danh mục
+          </Link>
+          <Link to="/admin/product-attributes" className="inline-flex items-center gap-2 rounded-xl border border-warm-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:border-primary-300 hover:text-primary-600">
+            <Palette className="w-4 h-4" /> Size & màu sắc
+          </Link>
+          <Link to="/admin/products/add" className="btn-primary !rounded-xl inline-flex items-center gap-2">
+            <Plus className="w-4 h-4" /> Thêm sản phẩm
+          </Link>
+        </div>
       </div>
 
       <div className="bg-white rounded-2xl border border-warm-200/70 p-4 flex flex-wrap items-end gap-3">

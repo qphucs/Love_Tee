@@ -8,7 +8,7 @@ import {
  * Admin menu structured into operational sections:
  * - Doanh thu
  * - Quản lý hóa đơn
- * - Quản lý sản phẩm (Sản phẩm, Danh mục, Size & màu sắc, Quản lý xuất nhập tồn, Đánh giá sản phẩm)
+ * - Quản lý sản phẩm (Sản phẩm, Quản lý xuất nhập tồn, Đánh giá sản phẩm). Danh mục và Size & màu sắc mở từ trang Sản phẩm.
  * - Quản lý người dùng (Nhân viên, Khách hàng)
  * - Khuyến mãi & voucher (Voucher, Quà tặng, Chương trình giảm giá, Love Milestone)
  * - Yêu cầu custom (Yêu cầu custom, Mẫu khách đã làm)
@@ -26,8 +26,6 @@ export const ADMIN_MENU_GROUPS = [
         icon: Package,
         children: [
           { name: 'Sản phẩm', path: '/admin/products', icon: PackageSearch },
-          { name: 'Danh mục', path: '/admin/categories', icon: FolderTree },
-          { name: 'Size & màu sắc', path: '/admin/product-attributes', icon: Palette },
           { name: 'Quản lý xuất nhập tồn', path: '/admin/inventory', icon: Boxes },
           { name: 'Đánh giá sản phẩm', path: '/admin/reviews', icon: MessageSquareText },
         ],
@@ -85,6 +83,8 @@ const EXTRA_TITLES = {
   '/admin/invoices/details': 'Hóa đơn chi tiết',
   '/admin/notifications': 'Thông báo hệ thống',
   '/admin/wallet': 'Ví & giao dịch',
+  '/admin/categories': 'Danh mục',
+  '/admin/product-attributes': 'Size & màu sắc',
 };
 
 /** Title of the current admin page, taken from the longest matching menu path. */
