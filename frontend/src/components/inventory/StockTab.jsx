@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, History, Info, PackageMinus, PackagePlus, PackageSearch, X } from 'lucide-react';
+import { History, Info, PackageMinus, PackagePlus, PackageSearch } from 'lucide-react';
 import { DetailGrid } from '../admin/Drawer';
 import Loading from '../shared/Loading';
 import ErrorState from '../shared/ErrorState';
@@ -12,6 +12,8 @@ import SearchBox from '../shared/SearchBox';
 import Highlight from '../shared/Highlight';
 import NoResults from '../shared/NoResults';
 import { toCategoryTree, categoryOptionLabel } from '../../utils/categoryTree';
+import { formatCurrency } from '../../utils/formatCurrency';
+import { DetailWindow, ViewDetailCell } from '../ui';
 
 const FILTERS = [
   { key: 'all', label: 'Tất cả', count: 'total' },
@@ -32,9 +34,9 @@ const HelpHeader = ({ label, help }) => (
 );
 
 /**
- * "Số tồn" of the one shop: product code, SKU, name, size, color, stock on hand, held for pending online orders,
- * what can still be sold, shelf. Filters "Sắp hết" / "Hết hàng" (on hand) and category; row actions open a one-line
- * stock document (receipt, disposal for the admin) or the history.
+ * "Số tồn" of the one shop. The table keeps what is read at a glance (STT, name + SKU, size, colour, on hand, can sell
+ * with "Giữ N" under it); product code, price, shelf and status sit in the eye window, with its actions (receipt,
+ * disposal for the admin, history). Filters "Sắp hết" / "Hết hàng" (on hand) and category.
  */
 const StockTab = ({ isAdmin, reloadKey, onNewDocument, onHistory }) => {
   const stockList = useListQuery({
@@ -44,7 +46,7 @@ const StockTab = ({ isAdmin, reloadKey, onNewDocument, onHistory }) => {
   });
   const { params, setParams, setPage, setSize, result: data, loading, error, keyword, reload: load } = stockList;
   const [categories, setCategories] = useState([]);
-  const [selected, setSelected] = useState(null); // the SKU whose detail replaces the list
+  const [selected, setSelected] = useState(null); // the SKU whose detail window is open
 
   useEffect(() => {
     getCategories().then(setCategories).catch(() => setCategories([]));
@@ -55,21 +57,12 @@ const StockTab = ({ isAdmin, reloadKey, onNewDocument, onHistory }) => {
   // the row as the last list answered (after a receipt the stock changed), else the one that was opened
   const current = selected ? rows.find((row) => row.variantId === selected.variantId) || selected : null;
 
-  // Escape goes back to the list (unless a form or a confirmation is open)
-  useEffect(() => {
-    if (!selected) return undefined;
-    const onKey = (event) => {
-      if (event.key === 'Escape' && !document.querySelector('[role="dialog"], [role="alertdialog"]')) setSelected(null);
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [selected]);
+  // close the window, then open the form / history
+  const closeAnd = (action) => () => { setSelected(null); action(); };
   const onSort = (sort) => setParams({ sort });
 
   return (
     <div className="list-body space-y-4">
-      {!current && (
-      <>
       <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col lg:flex-row gap-3 lg:items-center">
         <div className="flex gap-2 overflow-x-auto">
           {FILTERS.map((item) => (
@@ -97,25 +90,33 @@ const StockTab = ({ isAdmin, reloadKey, onNewDocument, onHistory }) => {
             <table className="w-full text-sm min-w-[760px]">
               <thead className="bg-gray-50 text-gray-500 text-left">
                 <tr>
+                  <th className="px-4 py-3 font-medium w-14">STT</th>
                   <SortHeader field="name" label="Tên sản phẩm" sort={params.sort} onSort={onSort} />
                   <th className="px-4 py-3 font-medium">Size</th>
                   <th className="px-4 py-3 font-medium">Màu</th>
                   <SortHeader field="stock" label="Số tồn" sort={params.sort} onSort={onSort} align="right" />
                   <HelpHeader label="Có thể bán" help={AVAILABLE_HELP} />
+                  <th className="w-12 px-2 py-3"><span className="sr-only">Chi tiết</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
-                {rows.map((row) => (
-                  <tr key={row.variantId} onClick={() => setSelected(row)} className={`cursor-pointer hover:bg-gray-50 ${row.active ? '' : 'opacity-60'}`}>
+                {rows.map((row, index) => (
+                  <tr key={row.variantId} className={`hover:bg-gray-50 ${row.active ? '' : 'opacity-60'}`}>
+                    <td className="px-4 py-3 text-gray-500 tabular-nums">{data.page * data.size + index + 1}</td>
                     <td className="px-4 py-3">
                       <p className="font-medium text-gray-900"><Highlight text={row.productName} keyword={keyword} /></p>
+                      <p className="font-mono text-[11px] text-gray-500"><Highlight text={row.sku} keyword={keyword} /></p>
                       {row.gift && <span className="inline-block mt-0.5 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">Quà tặng</span>}
                       {!row.active && <p className="text-[11px] text-gray-500">Ngừng kinh doanh</p>}
                     </td>
                     <td className="px-4 py-3">{row.size}</td>
                     <td className="px-4 py-3">{row.color}</td>
                     <td className="px-4 py-3 text-right"><span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${stockClass(row.stock)}`}>{row.stock}</span></td>
-                    <td className="px-4 py-3 text-right font-semibold text-gray-900">{row.available}</td>
+                    <td className="px-4 py-3 text-right">
+                      <p className="font-semibold text-gray-900">{row.available}</p>
+                      {row.reserved > 0 && <p className="text-[11px] text-gray-500">Giữ {row.reserved}</p>}
+                    </td>
+                    <ViewDetailCell label={row.sku} onClick={() => setSelected(row)} />
                   </tr>
                 ))}
               </tbody>
@@ -127,35 +128,23 @@ const StockTab = ({ isAdmin, reloadKey, onNewDocument, onHistory }) => {
             onPageChange={setPage} onSizeChange={setSize} />
         )}
       </div>
-      </>
-      )}
 
-      {current && (
-        <section aria-label="Chi tiết SKU" className="bg-white rounded-2xl border border-gray-100 shadow-sm">
-          <div className="border-b border-gray-100 px-6 py-4 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <button type="button" onClick={() => setSelected(null)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 -ml-2 rounded-lg text-sm font-medium text-gray-600 hover:text-primary-600 hover:bg-gray-50 whitespace-nowrap">
-                <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Quay lại danh sách
-              </button>
-              <h2 className="text-lg font-bold text-gray-900 truncate">{current.productName} · {current.size} / {current.color}</h2>
-              <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${stockClass(current.stock)}`}>Tồn {current.stock}</span>
-            </div>
-            <button type="button" onClick={() => setSelected(null)} className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100" aria-label="Đóng"><X className="w-5 h-5" /></button>
-          </div>
-          <div className="p-6 space-y-6">
+      <DetailWindow open={Boolean(current)} onClose={() => setSelected(null)}
+        title={current ? `${current.productName} · ${current.size} / ${current.color}` : ''} description={current?.sku}>
+        {current && (
+          <div className="space-y-5">
             <div className="flex flex-wrap gap-2">
-              <button type="button" disabled={!current.active} onClick={() => onNewDocument('import', [current])} title={current.active ? 'Nhập hàng' : 'Ngừng kinh doanh: không nhập được'}
+              <button type="button" disabled={!current.active} onClick={closeAnd(() => onNewDocument('import', [current]))} title={current.active ? 'Nhập hàng' : 'Ngừng kinh doanh: không nhập được'}
                 className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 inline-flex items-center gap-1.5 disabled:opacity-40">
                 <PackagePlus className="w-4 h-4" /> Nhập hàng
               </button>
               {isAdmin && (
-                <button type="button" disabled={current.stock === 0} onClick={() => onNewDocument('dispose', [current])}
+                <button type="button" disabled={current.stock === 0} onClick={closeAnd(() => onNewDocument('dispose', [current]))}
                   className="px-4 py-2 rounded-xl border border-red-200 text-red-600 text-sm font-semibold hover:bg-red-50 inline-flex items-center gap-1.5 disabled:opacity-40">
                   <PackageMinus className="w-4 h-4" /> Xuất huỷ
                 </button>
               )}
-              <button type="button" onClick={() => onHistory(current)}
+              <button type="button" onClick={closeAnd(() => onHistory(current))}
                 className="px-4 py-2 rounded-xl border border-gray-200 text-gray-700 text-sm font-semibold hover:bg-gray-50 inline-flex items-center gap-1.5">
                 <History className="w-4 h-4" /> Lịch sử
               </button>
@@ -163,8 +152,8 @@ const StockTab = ({ isAdmin, reloadKey, onNewDocument, onHistory }) => {
             <DetailGrid rows={[
               ['ID (SKU)', <span key="sku" className="font-mono">{current.sku}</span>],
               ['ID sản phẩm', <span key="code" className="font-mono">{current.productCode}</span>],
-              ['Tên sản phẩm', current.productName],
               ['Size / màu', `${current.size} / ${current.color}`],
+              ['Giá bán', current.price != null ? formatCurrency(current.price) : '—'],
               ['Số tồn', current.stock],
               ['Đang giữ cho đơn online', current.reserved],
               ['Có thể bán', current.available],
@@ -173,8 +162,8 @@ const StockTab = ({ isAdmin, reloadKey, onNewDocument, onHistory }) => {
             ]} />
             <p className="text-xs text-gray-500">{AVAILABLE_HELP}</p>
           </div>
-        </section>
-      )}
+        )}
+      </DetailWindow>
     </div>
   );
 };
