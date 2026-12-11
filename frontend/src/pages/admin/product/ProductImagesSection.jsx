@@ -33,14 +33,13 @@ export const MainImagesPanel = ({ images = [], onOpen }) => {
   const shown = images.filter((image) => image.isActive);
   const cover = shown.find((image) => image.isThumbnail) || shown[0];
   return (
-    <div className="w-36 shrink-0">
+    <div className="w-28 shrink-0">
       <p className="block text-sm font-medium text-gray-700 mb-1">Ảnh chính</p>
       <button type="button" onClick={onOpen} title="Quản lý ảnh chính" aria-label={cover ? `Quản lý ảnh chính (${shown.length} ảnh)` : 'Thêm ảnh chính'}
-        className={`group relative block h-[104px] w-full overflow-hidden rounded-xl bg-gray-50 ${cover ? 'border border-gray-200' : 'border border-dashed border-gray-300 hover:border-primary-400'}`}>
+        className={`group relative block aspect-square w-full overflow-hidden rounded-xl bg-gray-50 ${cover ? 'border border-gray-200' : 'border border-dashed border-gray-300 hover:border-primary-400'}`}>
         {cover ? (
           <>
-            <img src={assetUrl(cover.imageUrl)} alt="Ảnh đại diện" className="h-full w-full object-contain p-1" />
-            <span className="absolute bottom-1.5 right-1.5 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-semibold text-white">{shown.length} ảnh</span>
+            <img src={assetUrl(cover.imageUrl)} alt="Ảnh đại diện" className="h-full w-full object-cover" />
             <span className="absolute inset-0 flex items-center justify-center bg-black/40 text-xs font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">Quản lý ảnh</span>
           </>
         ) : (
