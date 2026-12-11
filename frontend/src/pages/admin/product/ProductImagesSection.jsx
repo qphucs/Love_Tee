@@ -39,7 +39,7 @@ export const MainImagesPanel = ({ images = [], onOpen }) => {
         className={`group relative block h-[104px] w-full overflow-hidden rounded-xl bg-gray-50 ${cover ? 'border border-gray-200' : 'border border-dashed border-gray-300 hover:border-primary-400'}`}>
         {cover ? (
           <>
-            <img src={assetUrl(cover.imageUrl)} alt="Ảnh đại diện" className="h-full w-full object-cover" />
+            <img src={assetUrl(cover.imageUrl)} alt="Ảnh đại diện" className="h-full w-full object-contain p-1" />
             <span className="absolute bottom-1.5 right-1.5 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-semibold text-white">{shown.length} ảnh</span>
             <span className="absolute inset-0 flex items-center justify-center bg-black/40 text-xs font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">Quản lý ảnh</span>
           </>
