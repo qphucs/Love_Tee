@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import Highlight from '../shared/Highlight';
 import ProductThumb from '../pos/ProductThumb';
-import { CellStack, DetailFigures, ExpandableRow, ExpandAllButton } from '../ui';
+import { CellStack, DetailFigures, DetailWindow, ViewDetailCell } from '../ui';
 import { formatDate, formatDateTime } from '../../utils/formatDate';
 
 /** Labels of stock_movements.type. */
@@ -34,86 +34,87 @@ export const MovementTypeBadge = ({ type, label }) => (
 
 /**
  * Rows of the stock history (MovementRow of the API): Thời gian | Sản phẩm (showProduct, history of several products) |
- * Thay đổi | Còn lại, each row opens the document, the person, the stock before → after and the reason.
- * onOpenDocument(documentId) makes the document code clickable.
+ * Thay đổi | Còn lại. The eye icon opens the window with the document, the person, the stock before → after and the reason.
+ * onOpenDocument(documentId) opens the document from that window.
  */
 const MovementTable = ({ rows, showProduct = false, onOpenDocument, keyword = '' }) => {
-  const [open, setOpen] = useState(() => new Set());
-  const toggle = (id) => setOpen((current) => {
-    const next = new Set(current);
-    if (next.has(id)) next.delete(id); else next.add(id);
-    return next;
-  });
-  const allOpen = rows.length > 0 && rows.every((row) => open.has(row.movementId));
-  const columns = showProduct ? 5 : 4;
+  const [viewingId, setViewingId] = useState(null);
+  const viewing = rows.find((row) => row.movementId === viewingId) || null;
+
+  const detailOf = (row) => {
+    const docLink = row.documentCode
+      ? (onOpenDocument
+        ? <button type="button" onClick={() => { setViewingId(null); onOpenDocument(row.documentId); }} className="font-mono text-primary-600 hover:underline">{row.documentCode}</button>
+        : <span className="font-mono">{row.documentCode}</span>)
+      : null;
+    const invoice = row.invoiceCode ? <span className="block font-mono text-xs text-warm-500">{row.invoiceCode}</span> : null;
+    return (
+      <DetailFigures items={[
+        ['Chứng từ', docLink || invoice ? <span key="docs">{docLink}{invoice}</span> : '—'],
+        ['Người thực hiện', row.createdByName || '—'],
+        ['Tồn trước → sau', `${row.qtyAfter - row.changeQty} → ${row.qtyAfter}`],
+        ['Lý do', row.reason || '—'],
+      ]} />
+    );
+  };
 
   return (
-    <div className="list-fill">
-      <div className="flex justify-end px-3 py-2">
-        <ExpandAllButton allOpen={allOpen} onClick={() => setOpen(allOpen ? new Set() : new Set(rows.map((row) => row.movementId)))} />
-      </div>
-      <div className="list-scroll overflow-x-auto [contain:paint]">
-        <table className={`w-full table-fixed text-sm ${showProduct ? 'min-w-[640px]' : 'min-w-[420px]'}`}>
-          <colgroup>
-            <col className={showProduct ? 'w-[20%]' : 'w-[36%]'} />
-            {showProduct && <col className="w-[44%]" />}
-            <col className={showProduct ? 'w-[18%]' : 'w-[32%]'} />
-            <col className={showProduct ? 'w-[12%]' : 'w-[22%]'} />
-            <col className="w-12" />
-          </colgroup>
-          <thead className="bg-gray-50 text-gray-500 text-left">
-            <tr>
-              <th className="px-3 py-2 font-medium">Thời gian</th>
-              {showProduct && <th className="px-3 py-2 font-medium">Sản phẩm</th>}
-              <th className="px-3 py-2 font-medium text-right">Thay đổi</th>
-              <th className="px-3 py-2 font-medium text-right">Còn lại</th>
-              <th className="px-2 py-2"><span className="sr-only">Mở rộng</span></th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-50">
-            {rows.map((row) => {
-              const [day, time] = [formatDate(row.createdAt), formatDateTime(row.createdAt).split(' ')[1]];
-              const docLink = row.documentCode
-                ? (onOpenDocument
-                  ? <button key="doc" type="button" onClick={() => onOpenDocument(row.documentId)} className="font-mono text-primary-600 hover:underline"><Highlight text={row.documentCode} keyword={keyword} /></button>
-                  : <span key="doc" className="font-mono">{row.documentCode}</span>)
-                : null;
-              const invoice = row.invoiceCode ? <span key="inv" className="block font-mono text-xs text-warm-500"><Highlight text={row.invoiceCode} keyword={keyword} /></span> : null;
-              return (
-                <ExpandableRow key={row.movementId} colSpan={columns} expanded={open.has(row.movementId)}
-                  onToggle={() => toggle(row.movementId)} label={`biến động ${row.sku || ''} ${day} ${time || ''}`.trim()}
-                  detail={(
-                    <DetailFigures items={[
-                      ['Chứng từ', docLink || invoice ? <span key="docs">{docLink}{invoice}</span> : '—'],
-                      ['Người thực hiện', row.createdByName || '—'],
-                      ['Tồn trước → sau', `${row.qtyAfter - row.changeQty} → ${row.qtyAfter}`],
-                      ['Lý do', row.reason || '—'],
-                    ]} />
-                  )}>
-                  <td className="px-3 py-2.5"><CellStack primary={day} secondary={time} /></td>
-                  {showProduct && (
+    <>
+      <div className="list-fill">
+        <div className="list-scroll overflow-x-auto [contain:paint]">
+          <table className={`w-full table-fixed text-sm ${showProduct ? 'min-w-[640px]' : 'min-w-[420px]'}`}>
+            <colgroup>
+              <col className={showProduct ? 'w-[20%]' : 'w-[36%]'} />
+              {showProduct && <col className="w-[44%]" />}
+              <col className={showProduct ? 'w-[18%]' : 'w-[32%]'} />
+              <col className={showProduct ? 'w-[12%]' : 'w-[22%]'} />
+              <col className="w-12" />
+            </colgroup>
+            <thead className="bg-gray-50 text-gray-500 text-left">
+              <tr>
+                <th className="px-3 py-2 font-medium">Thời gian</th>
+                {showProduct && <th className="px-3 py-2 font-medium">Sản phẩm</th>}
+                <th className="px-3 py-2 font-medium text-right">Thay đổi</th>
+                <th className="px-3 py-2 font-medium text-right">Còn lại</th>
+                <th className="px-2 py-2"><span className="sr-only">Chi tiết</span></th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-50">
+              {rows.map((row) => {
+                const [day, time] = [formatDate(row.createdAt), formatDateTime(row.createdAt).split(' ')[1]];
+                return (
+                  <tr key={row.movementId} className="transition-colors hover:bg-warm-50/70">
+                    <td className="px-3 py-2.5"><CellStack primary={day} secondary={time} /></td>
+                    {showProduct && (
+                      <td className="px-3 py-2.5">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <ProductThumb url={row.imageUrl} name={row.productName} className="h-9 w-9 shrink-0" />
+                          <CellStack
+                            primary={<Highlight text={row.productName} keyword={keyword} />}
+                            secondary={<>{[row.color, row.size].filter(Boolean).join(' · ')} · <span className="font-mono"><Highlight text={row.sku} keyword={keyword} /></span></>} />
+                        </div>
+                      </td>
+                    )}
                     <td className="px-3 py-2.5">
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <ProductThumb url={row.imageUrl} name={row.productName} className="h-9 w-9 shrink-0" />
-                        <CellStack
-                          primary={<Highlight text={row.productName} keyword={keyword} />}
-                          secondary={<>{[row.color, row.size].filter(Boolean).join(' · ')} · <span className="font-mono"><Highlight text={row.sku} keyword={keyword} /></span></>} />
-                      </div>
+                      <CellStack align="right"
+                        primary={<span className={`font-semibold ${row.changeQty > 0 ? 'text-emerald-600' : 'text-red-600'}`}>{row.changeQty > 0 ? '+' : '−'}{Math.abs(row.changeQty)}</span>}
+                        secondary={row.typeLabel} />
                     </td>
-                  )}
-                  <td className="px-3 py-2.5">
-                    <CellStack align="right"
-                      primary={<span className={`font-semibold ${row.changeQty > 0 ? 'text-emerald-600' : 'text-red-600'}`}>{row.changeQty > 0 ? '+' : '−'}{Math.abs(row.changeQty)}</span>}
-                      secondary={row.typeLabel} />
-                  </td>
-                  <td className="px-3 py-2.5 text-right tabular-nums font-medium text-warm-900">{row.qtyAfter}</td>
-                </ExpandableRow>
-              );
-            })}
-          </tbody>
-        </table>
+                    <td className="px-3 py-2.5 text-right tabular-nums font-medium text-warm-900">{row.qtyAfter}</td>
+                    <ViewDetailCell label={`${row.sku || ''} ${day}`.trim()} onClick={() => setViewingId(row.movementId)} />
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </div>
-    </div>
+      <DetailWindow open={Boolean(viewing)} onClose={() => setViewingId(null)}
+        title={viewing?.typeLabel || 'Biến động kho'}
+        description={viewing ? [viewing.sku, formatDateTime(viewing.createdAt)].filter(Boolean).join(' · ') : undefined}>
+        {viewing && detailOf(viewing)}
+      </DetailWindow>
+    </>
   );
 };
 

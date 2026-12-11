@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, History, PackagePlus, Loader2, Pencil, Eye } from 'lucide-react';
+import { Plus, History, PackagePlus, Loader2, Pencil } from 'lucide-react';
 import { adminProductApi } from '../../../services/adminApi';
 import { inventoryApi } from '../../../services/storeApi';
 import formatCurrency from '../../../utils/formatCurrency';
 import { percentOff } from '../../../utils/priceDisplay';
-import { CellStack, DetailFigures, Switch } from '../../../components/ui';
+import { CellStack, DetailFigures, DetailWindow, Switch, ViewDetailCell } from '../../../components/ui';
 import Modal from '../../../components/ui/Modal';
 import { MoneyInput } from '../../../components/ui/NumberInput';
 import useAttributeOptions from '../../../hooks/useAttributeOptions';
@@ -262,13 +262,7 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
                         aria-label={variant.isActive ? `Ngừng kinh doanh ${variant.sku}` : `Mở bán lại ${variant.sku}`}
                         title={!variant.isActive && !productActive ? 'Sản phẩm đang ngừng kinh doanh' : undefined} />
                     </td>
-                    <td className="w-12 px-2 py-3 text-right">
-                      <button type="button" onClick={() => setViewingId(variant.variantId)} title="Xem chi tiết"
-                        aria-label={`Xem chi tiết ${variant.sku}`}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-warm-500 hover:bg-warm-100 hover:text-warm-900">
-                        <Eye className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    </td>
+                    <ViewDetailCell label={variant.sku} onClick={() => setViewingId(variant.variantId)} />
                   </tr>
                 );
               })}
@@ -285,14 +279,11 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
           }))} />
       )}
 
-      <Modal open={Boolean(viewing)} size="md" onClose={() => setViewingId(null)}
+      <DetailWindow open={Boolean(viewing)} onClose={() => setViewingId(null)}
         title={viewing ? `${viewing.color} · ${viewing.size}` : 'Biến thể'}
-        description={viewing ? viewing.sku : undefined}
-        footer={(
-          <button type="button" onClick={() => setViewingId(null)} className="px-4 py-2 rounded-xl border border-gray-200 text-sm text-gray-600">Đóng</button>
-        )}>
+        description={viewing ? viewing.sku : undefined}>
         {viewing && detailOf(viewing)}
-      </Modal>
+      </DetailWindow>
 
       <Modal open={Boolean(adding)} size="md" onClose={closeForm} closeDisabled={saving} title="Thêm biến thể"
         footer={(

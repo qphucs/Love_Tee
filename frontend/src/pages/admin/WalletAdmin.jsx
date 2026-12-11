@@ -16,7 +16,7 @@ import useToast from '../../hooks/useToast';
 import adminWalletApi from '../../services/adminWalletApi';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDate, formatDateTime } from '../../utils/formatDate';
-import { CellStack, DetailFigures, ExpandableRow, ExpandAllButton } from '../../components/ui';
+import { CellStack, DetailFigures, DetailWindow, ViewDetailCell } from '../../components/ui';
 import { copyText } from '../../utils/shareText';
 
 const TABS = [
@@ -36,27 +36,15 @@ const selectClass = 'px-3 py-2 border border-gray-200 rounded-xl bg-white text-s
 const th = 'px-4 py-3 font-medium';
 
 /** Opened rows of one table (several at once). */
-const useOpenRows = (items, keyOf) => {
-  const [open, setOpen] = useState(() => new Set());
-  const toggle = (key) => setOpen((current) => {
-    const next = new Set(current);
-    if (next.has(key)) next.delete(key); else next.add(key);
-    return next;
-  });
-  const allOpen = items.length > 0 && items.every((item) => open.has(keyOf(item)));
-  const toggleAll = () => setOpen(allOpen ? new Set() : new Set(items.map(keyOf)));
-  return { isOpen: (item) => open.has(keyOf(item)), toggle: (item) => toggle(keyOf(item)), allOpen, toggleAll };
-};
-
 const DateCell = ({ value }) => (
   <CellStack primary={value ? formatDate(value) : '—'} secondary={value ? formatDateTime(value, { seconds: false }).split(' ')[1] : null} />
 );
 
 /**
  * Table frame shared by the three tabs: loading, error, empty, dimmed while the next page loads, pagination.
- * Every table has 4 columns + the chevron that opens the row (codes, notes, who handled it, the actions).
+ * Every table has 4 columns + the eye icon that opens the row's details in a window.
  */
-const ListFrame = ({ list, emptyText, head, rows, children }) => (
+const ListFrame = ({ list, emptyText, head, children }) => (
   <div className="list-card bg-white rounded-2xl border border-gray-100 overflow-hidden">
     {list.loading && !list.result ? <Loading text="Đang tải..." /> : list.error ? (
       <div className="p-4"><ErrorState title="Không tải được danh sách" message={list.error.message} onRetry={list.reload} /></div>
@@ -64,9 +52,6 @@ const ListFrame = ({ list, emptyText, head, rows, children }) => (
       <NoResults keyword={list.keyword} emptyText={emptyText} onClear={list.search.onClear} />
     ) : (
       <div className={`list-fill ${list.loading ? 'opacity-60' : ''}`}>
-        <div className="flex justify-end px-4 py-2">
-          <ExpandAllButton allOpen={rows.allOpen} onClick={rows.toggleAll} />
-        </div>
         <div className="list-scroll overflow-x-auto [contain:paint]">
           <table className="w-full table-fixed text-sm min-w-[600px]">
             <colgroup><col className="w-[36%]" /><col className="w-[20%]" /><col className="w-[22%]" /><col className="w-[16%]" /><col className="w-12" /></colgroup>
@@ -96,7 +81,9 @@ const WithdrawalsTab = ({ onChanged }) => {
     list.reload();
     onChanged();
   };
-  const rows = useOpenRows(list.result?.items || [], (w) => w.withdrawalId);
+  const [viewingId, setViewingId] = useState(null); // request shown in the detail window (eye icon)
+  const viewing = list.result?.items.find((w) => w.withdrawalId === viewingId) || null;
+  const closeAnd = (action) => () => { setViewingId(null); action(); };
 
   const approve = (w) => confirm({
     title: `Duyệt yêu cầu rút ${w.withdrawalCode}?`,
@@ -122,28 +109,8 @@ const WithdrawalsTab = ({ onChanged }) => {
     onConfirm: async (reason) => { await adminWalletApi.reject(w.withdrawalId, reason); done(`Đã từ chối ${w.withdrawalCode}, tiền đã về ví khách`); },
   });
 
-  return (
-    <div className="list-body space-y-4">
-      <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col md:flex-row md:flex-wrap gap-3">
-        <SearchBox {...list.search} className="flex-1" placeholder="Tìm theo mã LTRUT…" ariaLabel="Tìm yêu cầu rút" />
-        <select value={list.params.status} onChange={(event) => list.setParams({ status: event.target.value })} aria-label="Trạng thái" className={selectClass}>
-          <option value="">Tất cả trạng thái</option>
-          <option value="pending">Chờ duyệt</option>
-          <option value="approved">Đã duyệt – chờ chuyển</option>
-          <option value="completed">Đã chuyển</option>
-          <option value="rejected">Từ chối</option>
-          <option value="cancelled">Khách huỷ</option>
-        </select>
-        <DateRangeFilter from={list.params.from} to={list.params.to} onChange={list.setParams} label="Ngày tạo yêu cầu" />
-      </div>
-      <ListFrame list={list} rows={rows} emptyText="Không có yêu cầu rút nào" head={(
-        <>
-          <th className={th}>Khách</th><th className={`${th} text-right`}>Số tiền</th><th className={th}>Trạng thái</th><th className={th}>Thời gian</th>
-        </>
-      )}>
-        {list.result?.items.map((w) => (
-          <ExpandableRow key={w.withdrawalId} colSpan={5} expanded={rows.isOpen(w)} onToggle={() => rows.toggle(w)} label={w.withdrawalCode}
-            detail={(
+  const detailOf = (w) => (
+
               <div className="space-y-3">
                 <DetailFigures items={[
                   ['Mã yêu cầu', <span key="code" className="font-mono">{w.withdrawalCode}</span>],
@@ -162,27 +129,54 @@ const WithdrawalsTab = ({ onChanged }) => {
                 {(w.status === 'pending' || w.status === 'approved') && (
                   <div className="flex flex-wrap gap-2">
                     {w.status === 'pending' && (
-                      <button type="button" onClick={() => approve(w)} className="px-3 py-2 rounded-lg bg-primary-600 text-white text-xs font-semibold hover:bg-primary-700 inline-flex items-center gap-1">
+                      <button type="button" onClick={closeAnd(() => approve(w))} className="px-3 py-2 rounded-lg bg-primary-600 text-white text-xs font-semibold hover:bg-primary-700 inline-flex items-center gap-1">
                         <CheckCircle2 className="w-3.5 h-3.5" /> Duyệt
                       </button>
                     )}
-                    <button type="button" onClick={() => complete(w)} className="px-3 py-2 rounded-lg bg-white shadow-xs text-emerald-700 text-xs font-semibold hover:bg-emerald-50 inline-flex items-center gap-1">
+                    <button type="button" onClick={closeAnd(() => complete(w))} className="px-3 py-2 rounded-lg bg-white shadow-xs text-emerald-700 text-xs font-semibold hover:bg-emerald-50 inline-flex items-center gap-1">
                       <Send className="w-3.5 h-3.5" /> Đã chuyển
                     </button>
-                    <button type="button" onClick={() => reject(w)} className="px-3 py-2 rounded-lg bg-white shadow-xs text-red-600 text-xs font-semibold hover:bg-red-50 inline-flex items-center gap-1">
+                    <button type="button" onClick={closeAnd(() => reject(w))} className="px-3 py-2 rounded-lg bg-white shadow-xs text-red-600 text-xs font-semibold hover:bg-red-50 inline-flex items-center gap-1">
                       <XCircle className="w-3.5 h-3.5" /> Từ chối
                     </button>
                   </div>
                 )}
               </div>
-            )}>
+  );
+
+  return (
+    <div className="list-body space-y-4">
+      <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col md:flex-row md:flex-wrap gap-3">
+        <SearchBox {...list.search} className="flex-1" placeholder="Tìm theo mã LTRUT…" ariaLabel="Tìm yêu cầu rút" />
+        <select value={list.params.status} onChange={(event) => list.setParams({ status: event.target.value })} aria-label="Trạng thái" className={selectClass}>
+          <option value="">Tất cả trạng thái</option>
+          <option value="pending">Chờ duyệt</option>
+          <option value="approved">Đã duyệt – chờ chuyển</option>
+          <option value="completed">Đã chuyển</option>
+          <option value="rejected">Từ chối</option>
+          <option value="cancelled">Khách huỷ</option>
+        </select>
+        <DateRangeFilter from={list.params.from} to={list.params.to} onChange={list.setParams} label="Ngày tạo yêu cầu" />
+      </div>
+      <ListFrame list={list} emptyText="Không có yêu cầu rút nào" head={(
+        <>
+          <th className={th}>Khách</th><th className={`${th} text-right`}>Số tiền</th><th className={th}>Trạng thái</th><th className={th}>Thời gian</th>
+        </>
+      )}>
+        {list.result?.items.map((w) => (
+          <tr key={w.withdrawalId} className="transition-colors hover:bg-warm-50/70">
             <td className="px-4 py-3"><CellStack primary={<span className="font-medium">{w.customerName}</span>} secondary={[w.customerCode, w.customerPhone].filter(Boolean).join(' · ')} /></td>
             <td className="px-4 py-3"><CellStack align="right" primary={<MoneyText value={w.amount} className="font-semibold" />} secondary={w.bankName} /></td>
             <td className="px-4 py-3"><WithdrawalBadge withdrawal={w} /></td>
             <td className="px-4 py-3"><DateCell value={w.createdAt} /></td>
-          </ExpandableRow>
+            <ViewDetailCell label={w.withdrawalCode} onClick={() => setViewingId(w.withdrawalId)} />
+          </tr>
         ))}
       </ListFrame>
+      <DetailWindow open={Boolean(viewing)} onClose={() => setViewingId(null)}
+        title={viewing ? `Rút ${formatCurrency(viewing.amount)}` : ''} description={viewing?.withdrawalCode}>
+        {viewing && detailOf(viewing)}
+      </DetailWindow>
     </div>
   );
 };
@@ -195,7 +189,9 @@ const TopupsTab = ({ onChanged }) => {
     prefix: 't', defaults: { status: '', late: '', from: '', to: '' }, defaultSize: 20,
     fetcher: ({ from, to, ...query }, options) => adminWalletApi.topups({ ...query, ...dateRangeParams(from, to) }, options),
   });
-  const rows = useOpenRows(list.result?.items || [], (topup) => topup.topupId);
+  const [viewingId, setViewingId] = useState(null); // top-up shown in the detail window (eye icon)
+  const viewing = list.result?.items.find((topup) => topup.topupId === viewingId) || null;
+  const closeAnd = (action) => () => { setViewingId(null); action(); };
   const resolve = (topup, action) => confirm({
     title: action === 'credit'
       ? `Cộng ${formatCurrency(topup.receivedAmount)} vào ví của ${topup.customerName}?`
@@ -216,6 +212,28 @@ const TopupsTab = ({ onChanged }) => {
     },
   });
 
+  const detailOf = (topup) => (
+
+              <div className="space-y-3">
+                <DetailFigures items={[
+                  ['Mã lệnh', <span key="code" className="font-mono">{topup.topupCode} · {topup.provider}</span>],
+                  ['Mã GD cổng', topup.providerTransactionId ? <span key="tx" className="font-mono">{topup.providerTransactionId}</span> : '—'],
+                  ['Cộng ví lúc', topup.completedAt ? formatDateTime(topup.completedAt, { seconds: false }) : '—'],
+                  ['Ghi chú xử lý', topup.adminNote || '—'],
+                ]} />
+                {topup.status === 'mismatch' && (
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={closeAnd(() => resolve(topup, 'credit'))} className="px-3 py-2 rounded-lg bg-primary-600 text-white text-xs font-semibold hover:bg-primary-700">
+                      Cộng số thực nhận
+                    </button>
+                    <button type="button" onClick={closeAnd(() => resolve(topup, 'close'))} className="px-3 py-2 rounded-lg bg-white shadow-xs text-red-600 text-xs font-semibold hover:bg-red-50">
+                      Đã hoàn lại cho khách
+                    </button>
+                  </div>
+                )}
+              </div>
+  );
+
   return (
     <div className="list-body space-y-4">
       <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col md:flex-row md:flex-wrap gap-3">
@@ -234,33 +252,13 @@ const TopupsTab = ({ onChanged }) => {
         </select>
         <DateRangeFilter from={list.params.from} to={list.params.to} onChange={list.setParams} label="Ngày tạo lệnh" />
       </div>
-      <ListFrame list={list} rows={rows} emptyText="Không có lệnh nạp nào" head={(
+      <ListFrame list={list} emptyText="Không có lệnh nạp nào" head={(
         <>
           <th className={th}>Khách</th><th className={`${th} text-right`}>Số tiền</th><th className={th}>Trạng thái</th><th className={th}>Thời gian</th>
         </>
       )}>
         {list.result?.items.map((topup) => (
-          <ExpandableRow key={topup.topupId} colSpan={5} expanded={rows.isOpen(topup)} onToggle={() => rows.toggle(topup)} label={topup.topupCode}
-            detail={(
-              <div className="space-y-3">
-                <DetailFigures items={[
-                  ['Mã lệnh', <span key="code" className="font-mono">{topup.topupCode} · {topup.provider}</span>],
-                  ['Mã GD cổng', topup.providerTransactionId ? <span key="tx" className="font-mono">{topup.providerTransactionId}</span> : '—'],
-                  ['Cộng ví lúc', topup.completedAt ? formatDateTime(topup.completedAt, { seconds: false }) : '—'],
-                  ['Ghi chú xử lý', topup.adminNote || '—'],
-                ]} />
-                {topup.status === 'mismatch' && (
-                  <div className="flex flex-wrap gap-2">
-                    <button type="button" onClick={() => resolve(topup, 'credit')} className="px-3 py-2 rounded-lg bg-primary-600 text-white text-xs font-semibold hover:bg-primary-700">
-                      Cộng số thực nhận
-                    </button>
-                    <button type="button" onClick={() => resolve(topup, 'close')} className="px-3 py-2 rounded-lg bg-white shadow-xs text-red-600 text-xs font-semibold hover:bg-red-50">
-                      Đã hoàn lại cho khách
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}>
+          <tr key={topup.topupId} className="transition-colors hover:bg-warm-50/70">
             <td className="px-4 py-3"><CellStack primary={<span className="font-medium">{topup.customerName}</span>} secondary={topup.customerCode} /></td>
             <td className="px-4 py-3">
               <CellStack align="right" primary={<MoneyText value={topup.amount} className="font-semibold" />}
@@ -273,9 +271,14 @@ const TopupsTab = ({ onChanged }) => {
               {topup.latePayment && <p className="mt-1 text-xs text-amber-700 inline-flex items-center gap-1"><Clock className="w-3 h-3" /> về sau hạn</p>}
             </td>
             <td className="px-4 py-3"><DateCell value={topup.createdAt} /></td>
-          </ExpandableRow>
+            <ViewDetailCell label={topup.topupCode} onClick={() => setViewingId(topup.topupId)} />
+          </tr>
         ))}
       </ListFrame>
+      <DetailWindow open={Boolean(viewing)} onClose={() => setViewingId(null)}
+        title={viewing ? `Lệnh nạp ${formatCurrency(viewing.amount)}` : ''} description={viewing?.topupCode}>
+        {viewing && detailOf(viewing)}
+      </DetailWindow>
     </div>
   );
 };
@@ -288,7 +291,18 @@ const TransfersTab = () => {
       result, keyword, ...dateRangeParams(from, to), page, size,
     }, options),
   });
-  const rows = useOpenRows(list.result?.items || [], (event) => event.eventId);
+  const [viewingId, setViewingId] = useState(null); // transfer shown in the detail window (eye icon)
+  const viewing = list.result?.items.find((event) => event.eventId === viewingId) || null;
+  const detailOf = (event) => (
+
+                <DetailFigures items={[
+                  ['Mã GD cổng', <span key="tx" className="font-mono">{event.providerTransactionId}</span>],
+                  ['Cổng', event.provider || '—'],
+                  ['Nội dung', event.content || '—'],
+                  ['Lệnh nạp', event.topupCode ? <span key="topup" className="font-mono">{event.topupCode}</span> : '—'],
+                ]} />
+  );
+
   return (
     <div className="list-body space-y-4">
       <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col md:flex-row gap-3 md:items-center">
@@ -300,7 +314,7 @@ const TransfersTab = () => {
           {Object.entries(TRANSFER_RESULT).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
         </select>
       </div>
-      <ListFrame list={list} rows={rows} emptyText="Chưa có giao dịch nào" head={(
+      <ListFrame list={list} emptyText="Chưa có giao dịch nào" head={(
         <>
           <th className={th}>Lệnh nạp</th><th className={`${th} text-right`}>Số tiền</th><th className={th}>Kết quả</th><th className={th}>Nhận lúc</th>
         </>
@@ -308,15 +322,7 @@ const TransfersTab = () => {
         {list.result?.items.map((event) => {
           const result = TRANSFER_RESULT[event.result] || { label: event.result, className: 'bg-gray-100 text-gray-700' };
           return (
-            <ExpandableRow key={event.eventId} colSpan={5} expanded={rows.isOpen(event)} onToggle={() => rows.toggle(event)} label={event.providerTransactionId}
-              detail={(
-                <DetailFigures items={[
-                  ['Mã GD cổng', <span key="tx" className="font-mono">{event.providerTransactionId}</span>],
-                  ['Cổng', event.provider || '—'],
-                  ['Nội dung', event.content || '—'],
-                  ['Lệnh nạp', event.topupCode ? <span key="topup" className="font-mono">{event.topupCode}</span> : '—'],
-                ]} />
-              )}>
+            <tr key={event.eventId} className="transition-colors hover:bg-warm-50/70">
               <td className="px-4 py-3">
                 <CellStack primary={<span className="font-mono">{event.topupCode || '—'}</span>} secondary={event.content || null} />
               </td>
@@ -327,10 +333,15 @@ const TransfersTab = () => {
                 </span>
               </td>
               <td className="px-4 py-3"><DateCell value={event.receivedAt} /></td>
-            </ExpandableRow>
+              <ViewDetailCell label={event.providerTransactionId} onClick={() => setViewingId(event.eventId)} />
+            </tr>
           );
         })}
       </ListFrame>
+      <DetailWindow open={Boolean(viewing)} onClose={() => setViewingId(null)}
+        title={viewing ? formatCurrency(viewing.amount) : ''} description={viewing?.providerTransactionId}>
+        {viewing && detailOf(viewing)}
+      </DetailWindow>
     </div>
   );
 };

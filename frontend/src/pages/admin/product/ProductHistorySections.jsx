@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CellStack, DetailFigures, ExpandableRow, ExpandAllButton } from '../../../components/ui';
+import { CellStack, DetailFigures, DetailWindow, ViewDetailCell } from '../../../components/ui';
 import usePaged from '../../../hooks/usePaged';
 import useLocalSearch from '../../../hooks/useLocalSearch';
 import { inventoryApi } from '../../../services/storeApi';
@@ -20,64 +20,62 @@ import { formatDate, formatDateTime } from '../../../utils/formatDate';
 
 const keyOf = (row) => `${row.invoiceId}-${row.sku}-${row.createdAt}`;
 
-/** Lines of the product's invoices, one table; the rows open to show the details. */
+/** Lines of the product's invoices, one table; the eye icon opens the line's details in a window. */
 const SalesTable = ({ result, setPage, setSize }) => {
-  const [open, setOpen] = useState(() => new Set());
-  const toggle = (key) => setOpen((current) => {
-    const next = new Set(current);
-    if (next.has(key)) next.delete(key); else next.add(key);
-    return next;
-  });
-  const allOpen = result.items.every((row) => open.has(keyOf(row)));
+  const [viewingKey, setViewingKey] = useState(null);
+  const viewing = result.items.find((row) => keyOf(row) === viewingKey) || null;
   return (
-    <div className="border border-gray-100 rounded-xl overflow-hidden">
-      <div className="flex justify-end px-3 py-2">
-        <ExpandAllButton allOpen={allOpen} onClick={() => setOpen(allOpen ? new Set() : new Set(result.items.map(keyOf)))} />
+    <>
+      <div className="border border-gray-100 rounded-xl overflow-hidden">
+        <div className="overflow-x-auto [contain:paint]">
+          <table className="w-full table-fixed text-sm min-w-[520px]">
+            <colgroup><col className="w-[24%]" /><col className="w-[36%]" /><col className="w-[12%]" /><col className="w-[22%]" /><col className="w-12" /></colgroup>
+            <thead className="bg-gray-50 text-gray-500 text-left">
+              <tr>
+                <th className="px-3 py-2 font-medium">Thời gian</th>
+                <th className="px-3 py-2 font-medium">Hoá đơn</th>
+                <th className="px-3 py-2 font-medium text-right">SL</th>
+                <th className="px-3 py-2 font-medium text-right">Thành tiền</th>
+                <th className="px-2 py-2"><span className="sr-only">Chi tiết</span></th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-50">
+              {result.items.map((row) => {
+                const key = keyOf(row);
+                return (
+                  <tr key={key} className="transition-colors hover:bg-warm-50/70">
+                    <td className="px-3 py-2.5">
+                      <CellStack primary={formatDate(row.createdAt)} secondary={formatDateTime(row.createdAt, { seconds: false }).split(' ')[1]} />
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <CellStack
+                        primary={<Link to={`/admin/invoices?keyword=${encodeURIComponent(row.invoiceCode)}`} className="font-mono text-primary-600 hover:underline">{row.invoiceCode}</Link>}
+                        secondary={`${CHANNEL_LABELS[row.channel] || row.channel}${row.buyerName ? ` · ${row.buyerName}` : ''}`} />
+                    </td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">{row.quantity}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums font-medium"><MoneyText value={row.lineTotal} /></td>
+                    <ViewDetailCell label={`${row.invoiceCode} ${row.sku}`} onClick={() => setViewingKey(key)} />
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <Pagination page={result.page} size={result.size} totalItems={result.totalItems} totalPages={result.totalPages}
+          onPageChange={setPage} onSizeChange={setSize} />
       </div>
-      <div className="overflow-x-auto [contain:paint]">
-        <table className="w-full table-fixed text-sm min-w-[520px]">
-          <colgroup><col className="w-[24%]" /><col className="w-[36%]" /><col className="w-[12%]" /><col className="w-[22%]" /><col className="w-12" /></colgroup>
-          <thead className="bg-gray-50 text-gray-500 text-left">
-            <tr>
-              <th className="px-3 py-2 font-medium">Thời gian</th>
-              <th className="px-3 py-2 font-medium">Hoá đơn</th>
-              <th className="px-3 py-2 font-medium text-right">SL</th>
-              <th className="px-3 py-2 font-medium text-right">Thành tiền</th>
-              <th className="px-2 py-2"><span className="sr-only">Mở rộng</span></th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-50">
-            {result.items.map((row) => {
-              const key = keyOf(row);
-              return (
-                <ExpandableRow key={key} colSpan={5} expanded={open.has(key)} onToggle={() => toggle(key)} label={`dòng ${row.invoiceCode} ${row.sku}`}
-                  detail={(
-                    <DetailFigures items={[
-                      ['SKU', <span key="sku" className="font-mono">{row.sku}</span>],
-                      ['Phân loại', row.option || '—'],
-                      ['Đơn giá', <MoneyText key="price" value={row.unitPrice} />],
-                      ['Trạng thái', <InvoiceStatusBadge key="status" status={row.invoiceStatus} />],
-                    ]} />
-                  )}>
-                  <td className="px-3 py-2.5">
-                    <CellStack primary={formatDate(row.createdAt)} secondary={formatDateTime(row.createdAt, { seconds: false }).split(' ')[1]} />
-                  </td>
-                  <td className="px-3 py-2.5">
-                    <CellStack
-                      primary={<Link to={`/admin/invoices?keyword=${encodeURIComponent(row.invoiceCode)}`} className="font-mono text-primary-600 hover:underline">{row.invoiceCode}</Link>}
-                      secondary={`${CHANNEL_LABELS[row.channel] || row.channel}${row.buyerName ? ` · ${row.buyerName}` : ''}`} />
-                  </td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{row.quantity}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums font-medium"><MoneyText value={row.lineTotal} /></td>
-                </ExpandableRow>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      <Pagination page={result.page} size={result.size} totalItems={result.totalItems} totalPages={result.totalPages}
-        onPageChange={setPage} onSizeChange={setSize} />
-    </div>
+      <DetailWindow open={Boolean(viewing)} onClose={() => setViewingKey(null)}
+        title={viewing ? `Hoá đơn ${viewing.invoiceCode}` : ''} description={viewing?.sku}>
+        {viewing && (
+          <DetailFigures items={[
+            ['SKU', <span key="sku" className="font-mono">{viewing.sku}</span>],
+            ['Phân loại', viewing.option || '—'],
+            ['Đơn giá', <MoneyText key="price" value={viewing.unitPrice} />],
+            ['Trạng thái', <InvoiceStatusBadge key="status" status={viewing.invoiceStatus} />],
+          ]} />
+        )}
+      </DetailWindow>
+    </>
   );
 };
 

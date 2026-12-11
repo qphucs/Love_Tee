@@ -22,5 +22,5 @@ export { StatCard } from './StatCard';
 export { default as NumberInput } from './NumberInput';
 export { default as ProductCard } from './ProductCard';
 export { CellStack } from './CellStack';
-export { ExpandableRow, DetailFigures, ExpandAllButton } from './ExpandableRow';
+export { DetailFigures, DetailWindow, ViewDetailCell } from './DetailWindow';
 export { MobileCard } from './MobileCard';
