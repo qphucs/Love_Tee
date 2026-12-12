@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Plus, History, PackagePlus, Loader2, QrCode } from 'lucide-react';
 import ProductQrModal from './ProductQrModal';
 import { adminProductApi } from '../../../services/adminApi';
@@ -47,7 +47,13 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
   const [formError, setFormError] = useState('');
   const [importing, setImporting] = useState(false);
   const location = useLocation();
-  const [qrOpen, setQrOpen] = useState(Boolean(location.state?.showQr)); // right after creating the product the QR tags open // QR tags of the variants (the SKU as a QR for the counter)
+  const navigate = useNavigate();
+  // right after creating the product the QR tags open once; the flag is cleared so a reload does not reopen them
+  const [qrOpen, setQrOpen] = useState(Boolean(location.state?.showQr));
+  useEffect(() => {
+    if (location.state?.showQr) navigate(location.pathname + location.search, { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [prices, setPrices] = useState({}); // variantId → price being typed
   const [colorWindow, setColorWindow] = useState(null); // colour whose images are open
   const colorImagesOf = (color) => (product.colorImages || []).find((item) => sameText(item.color, color))?.images || [];
@@ -206,7 +212,7 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
                   : available <= LOW_STOCK ? <span className="font-semibold text-amber-600">Sắp hết</span> : null;
                 // price = what the shop charges now (sale applied); originalPrice = price override or the base price
                 const saleOff = percentOff(variant.originalPrice, variant.price);
-                const margin = variant.costPrice == null ? null : marginOf(override ?? priceBase, variant.costPrice);
+                const margin = variant.costPrice == null ? null : marginOf(variant.price ?? override ?? priceBase, variant.costPrice); // margin at the price charged now
                 return (
                   <tr key={variant.variantId} className={`transition-colors hover:bg-warm-50/70 ${variant.isActive ? '' : 'opacity-70'}`}>
                     <td className="px-3 py-3 text-warm-500 tabular-nums">{index + 1}</td>
