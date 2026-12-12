@@ -32,10 +32,11 @@ class InvoiceStatusPolicyTest {
     }
 
     @Test
-    void onlyTheAdminRefundsACompletedInvoiceOfEitherChannel() {
+    void onlyTheAdminRefundsACompletedOnlineInvoice() {
         assertThat(InvoiceStatusPolicy.nextStatuses(InvoiceStatus.COMPLETED, false, false)).isEmpty();
         assertThat(InvoiceStatusPolicy.nextStatuses(InvoiceStatus.COMPLETED, false, true)).containsExactly(InvoiceStatus.REFUNDED);
-        assertThat(InvoiceStatusPolicy.nextStatuses(InvoiceStatus.COMPLETED, true, true)).containsExactly(InvoiceStatus.REFUNDED);
+        // a counter invoice is refunded through Đổi / trả, so its cash is recorded in the shift drawer
+        assertThat(InvoiceStatusPolicy.nextStatuses(InvoiceStatus.COMPLETED, true, true)).isEmpty();
         assertThat(InvoiceStatusPolicy.isAdminOnly(InvoiceStatus.REFUNDED)).isTrue();
     }
 

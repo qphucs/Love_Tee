@@ -46,7 +46,8 @@ public final class InvoiceStatusPolicy {
         if (!admin) {
             next.removeIf(InvoiceStatusPolicy::isAdminOnly);
         }
-        if (admin && current == InvoiceStatus.COMPLETED) {
+        // a counter invoice is refunded through Đổi / trả (its cash leaves the open shift's drawer), never as a whole here
+        if (admin && !pos && current == InvoiceStatus.COMPLETED) {
             next.add(InvoiceStatus.REFUNDED);
         }
         return next;

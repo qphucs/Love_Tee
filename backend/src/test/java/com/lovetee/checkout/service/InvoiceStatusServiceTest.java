@@ -461,6 +461,16 @@ class InvoiceStatusServiceTest {
     }
 
     @Test
+    void aCounterInvoiceIsNotRefundedAsAWholeHere() {
+        Invoice pos = online("completed");
+        pos.setInvoiceChannel("pos");
+        assertThatThrownBy(() -> service.changeStatusByShop(pos, change("refunded", "Hoàn"), 1, true))
+                .isInstanceOf(ConflictException.class);
+        assertThat(pos.getInvoiceStatus()).isEqualTo("completed");
+        assertThat(stock.movements).isEmpty();
+    }
+
+    @Test
     void staffCannotChangeAPosInvoice() {
         Invoice pos = online("completed");
         pos.setInvoiceChannel("pos");
