@@ -130,6 +130,14 @@ public class InvoiceStatusService {
      * money, if it really arrived, is given back by the shop outside the order.
      */
     public Invoice confirmPayment(Invoice locked, String bankReference, Integer actorAccountId) {
+        return confirmPayment(locked, bankReference, null, actorAccountId);
+    }
+
+    /**
+     * Same, checked against the amount the staff member read on the bank statement (receivedAmount must equal the
+     * transfer the order awaits; null = already matched by the bank webhook).
+     */
+    public Invoice confirmPayment(Invoice locked, String bankReference, BigDecimal receivedAmount, Integer actorAccountId) {
         InvoiceStatus current = currentStatus(locked);
         if (locked.isPos()) {
             throw new ConflictException("Hóa đơn tại quầy đã thanh toán khi bán");
@@ -137,7 +145,7 @@ public class InvoiceStatusService {
         if (current == InvoiceStatus.CANCELLED || current == InvoiceStatus.REFUNDED) {
             throw new ConflictException("Đơn đã ở trạng thái \"" + current.getLabel() + "\", không thể xác nhận thanh toán");
         }
-        BigDecimal received = walletPayments.confirmTransfer(locked, bankReference);
+        BigDecimal received = walletPayments.confirmTransfer(locked, bankReference, receivedAmount);
         locked.setUpdatedAt(now());
         invoiceRepository.save(locked);
         String note = "Đã nhận chuyển khoản " + MoneyFormat.vnd(received) + " – mã GD " + bankReference.trim();

@@ -96,15 +96,17 @@ public class StoreInvoiceV2Controller {
 
     /** Body of the payment confirmation: the bank's reference of the transfer received. */
     public record PaymentConfirmation(
-            @NotBlank(message = "Vui lòng nhập mã giao dịch ngân hàng") @Size(max = 100, message = "Mã giao dịch tối đa 100 ký tự") String transferReference) {
+            @NotBlank(message = "Vui lòng nhập mã giao dịch ngân hàng") @Size(max = 100, message = "Mã giao dịch tối đa 100 ký tự") String transferReference,
+            @jakarta.validation.constraints.NotNull(message = "Vui lòng nhập số tiền thực nhận")
+            @jakarta.validation.constraints.Positive(message = "Số tiền thực nhận phải lớn hơn 0") java.math.BigDecimal receivedAmount) {
     }
 
     /** The shop received the bank transfer an online order waits for. */
     @Operation(summary = "Xác nhận đã nhận chuyển khoản",
-            description = "POST { transferReference }: mã giao dịch ngân hàng sau khi đối chiếu sao kê. Khoản chờ thành công, đơn thành đã thanh toán và giữ hàng không giới hạn thời gian; mã đã dùng → 400, không còn khoản chờ hoặc đơn đã huỷ → 409. Đơn chờ chuyển khoản chỉ xác nhận được sau bước này. v1: PUT …/{id}/payment/confirm")
+            description = "POST { transferReference, receivedAmount }: mã giao dịch và số tiền thực nhận trên sao kê (phải bằng số tiền đơn đang chờ, lệch → 400). Khoản chờ thành công, đơn thành đã thanh toán và giữ hàng không giới hạn thời gian; mã đã dùng → 400, không còn khoản chờ hoặc đơn đã huỷ → 409. Đơn chờ chuyển khoản chỉ xác nhận được sau bước này. v1: PUT …/{id}/payment/confirm")
     @PostMapping("/{invoiceId}/payment-confirmation")
     public AdminInvoiceDetailResponse confirmPayment(@PathVariable Long invoiceId, @Valid @RequestBody PaymentConfirmation body) {
-        return shopInvoiceService.confirmPayment(securityUtils.getCurrentUser(), invoiceId, body.transferReference());
+        return shopInvoiceService.confirmPayment(securityUtils.getCurrentUser(), invoiceId, body.transferReference(), body.receivedAmount());
     }
 
     /**

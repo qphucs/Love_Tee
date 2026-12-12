@@ -136,11 +136,12 @@ public class ShopInvoiceService {
 
     /** The shop checked its bank statement and received the transfer the online order waits for. */
     @Transactional
-    public AdminInvoiceDetailResponse confirmPayment(AuthenticatedUser user, Long invoiceId, String transferReference) {
+    public AdminInvoiceDetailResponse confirmPayment(AuthenticatedUser user, Long invoiceId, String transferReference,
+                                                     java.math.BigDecimal receivedAmount) {
         StaffMember member = staffAccessService.memberOf(user);
         Invoice invoice = invoiceStatusService.lockInvoice(invoiceId);
         requireVisible(member, invoice);
-        invoiceStatusService.confirmPayment(invoice, transferReference, user.accountId());
+        invoiceStatusService.confirmPayment(invoice, transferReference, receivedAmount, user.accountId());
         return toDetail(invoice, member.isAdmin());
     }
 

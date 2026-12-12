@@ -113,21 +113,43 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
     }
   };
 
-  /** Transfer received: the staff member types the bank reference found on the statement (each reference is used once). */
+  /**
+   * Transfer received, two steps: the staff member types the amount read on the bank statement (it must equal what the
+   * order awaits), then the bank reference found on the statement (each reference is used once).
+   */
   const confirmTransfer = async () => {
     const current = detail.invoice;
-    const received = (detail.payments || []).filter((payment) => payment.status === 'pending' && payment.paymentMethod !== 'cod')
+    const awaited = (detail.payments || []).filter((payment) => payment.status === 'pending' && payment.paymentMethod !== 'cod')
       .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+    const toNumber = (text) => Number(String(text).replace(/[.,\s₫đ]/gi, ''));
+    const typedAmount = await confirm({
+      title: `Đã nhận tiền đơn ${current.invoiceCode}?`,
+      message: `Đơn đang chờ ${formatCurrency(awaited)} chuyển khoản. Đối chiếu sao kê ngân hàng rồi nhập số tiền thực nhận.`,
+      details: ['Số tiền nhận phải đúng bằng số tiền đơn. Khách chuyển thiếu hoặc thừa thì xử lý với khách trước.'],
+      input: { label: 'Số tiền thực nhận trên sao kê (₫)', required: true, maxLength: 15, placeholder: 'VD: 500000',
+        requiredMessage: 'Vui lòng nhập số tiền thực nhận' },
+      confirmText: 'Tiếp tục',
+      cancelText: 'Đóng',
+      onConfirm: async (text) => {
+        const amount = toNumber(text);
+        if (!Number.isFinite(amount) || amount <= 0) throw new Error('Số tiền thực nhận không hợp lệ');
+        if (amount !== awaited) {
+          throw new Error(`Số tiền ${formatCurrency(amount)} khác số tiền đơn đang chờ ${formatCurrency(awaited)}, hãy kiểm tra lại sao kê`);
+        }
+      },
+    });
+    if (typedAmount === false) return;
+    const receivedAmount = toNumber(typedAmount);
     const ok = await confirm({
       title: `Đã nhận tiền đơn ${current.invoiceCode}?`,
-      message: `Xác nhận cửa hàng đã nhận ${formatCurrency(received)} chuyển khoản. Đơn sẽ được giữ hàng không giới hạn thời gian và có thể xác nhận.`,
-      details: ['Hãy đối chiếu số tiền và nội dung trên sao kê ngân hàng trước khi xác nhận.'],
+      message: `Xác nhận cửa hàng đã nhận ${formatCurrency(receivedAmount)} chuyển khoản. Đơn sẽ được giữ hàng không giới hạn thời gian và có thể xác nhận.`,
+      details: ['Nhập mã giao dịch ghi trên sao kê ngân hàng.'],
       input: { label: 'Mã giao dịch ngân hàng', required: true, requiredMessage: 'Vui lòng nhập mã giao dịch ngân hàng' },
       confirmText: 'Đã nhận tiền',
       cancelText: 'Đóng',
       onConfirm: async (reference) => {
         try {
-          const updated = await api.confirmPayment(invoiceId, { transferReference: reference.trim() });
+          const updated = await api.confirmPayment(invoiceId, { transferReference: reference.trim(), receivedAmount });
           setDetail(updated);
           onChanged();
         } catch (err) {

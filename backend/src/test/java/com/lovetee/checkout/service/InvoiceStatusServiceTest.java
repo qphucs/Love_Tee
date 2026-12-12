@@ -349,6 +349,23 @@ class InvoiceStatusServiceTest {
     }
 
     @Test
+    void aManualConfirmationNeedsTheAmountOnTheStatementToMatchTheOrder() {
+        Invoice invoice = waitingForTransfer();
+        BigDecimal awaited = InvoiceWalletPayments.awaitedTransfer(invoice);
+
+        assertThatThrownBy(() -> service.confirmPayment(invoice, "FT700", awaited.subtract(BigDecimal.valueOf(1_000)), 9))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("khác số tiền");
+        assertThatThrownBy(() -> service.confirmPayment(invoice, "FT700", awaited.add(BigDecimal.valueOf(1_000)), 9))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("khác số tiền");
+        assertThat(invoice.getTransactions().get(0).getStatus()).isEqualTo("pending");
+        assertThat(invoice.getPaymentStatus()).isNotEqualTo("paid");
+
+        service.confirmPayment(invoice, "FT700", awaited, 9);
+        assertThat(invoice.getPaymentStatus()).isEqualTo("paid");
+        assertThat(invoice.getTransactions().get(0).getStatus()).isEqualTo("success");
+    }
+
+    @Test
     void aBankReferenceIsUsedOnceAndAConfirmationIsNotRepeated() {
         Invoice invoice = waitingForTransfer();
         when(transactions.existsByProviderTransactionId("FT123")).thenReturn(true);

@@ -55,7 +55,7 @@ public class AdminInvoiceController {
             @PathVariable Long invoiceId,
             @Valid @RequestBody ConfirmPaymentRequest request) {
         AdminInvoiceDetailResponse invoice = shopInvoiceService.confirmPayment(securityUtils.getCurrentUser(), invoiceId,
-                request.getTransferReference());
+                request.getTransferReference(), request.getReceivedAmount());
         return new ApiResponse<>(true, "Đã xác nhận nhận chuyển khoản", invoice);
     }
 

@@ -128,8 +128,18 @@ public class InvoiceWalletPayments {
      * a time limit. Returns the amount received. 409 when no transfer is awaited, 400 when the reference was used.
      */
     public BigDecimal confirmTransfer(Invoice invoice, String reference) {
+        return confirmTransfer(invoice, reference, null);
+    }
+
+    /** Same, with the amount read on the bank statement: it must equal what the order awaits (null = not checked). */
+    public BigDecimal confirmTransfer(Invoice invoice, String reference, BigDecimal statementAmount) {
         if (reference == null || reference.isBlank()) {
             throw new BadRequestException("Vui lòng nhập mã giao dịch ngân hàng");
+        }
+        BigDecimal awaited = awaitedTransfer(invoice);
+        if (statementAmount != null && awaited.signum() > 0 && statementAmount.compareTo(awaited) != 0) {
+            throw new BadRequestException("Số tiền nhận " + MoneyFormat.vnd(statementAmount) + " khác số tiền đơn đang chờ "
+                    + MoneyFormat.vnd(awaited) + ", hãy kiểm tra lại sao kê (chuyển thiếu / thừa thì xử lý với khách trước)");
         }
         String bankReference = reference.trim();
         if (paymentTransactions.existsByProviderTransactionId(bankReference)) {
