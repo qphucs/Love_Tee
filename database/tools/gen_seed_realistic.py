@@ -1450,7 +1450,7 @@ COLUMNS_ORDER = ['accounts', 'staff_profiles', 'customer_profiles', 'customer_ad
                  'promotion_products', 'couple_milestone_rewards', 'couple_point_logs', 'couple_greetings', 'stock_documents', 'pos_shifts', 'invoices', 'invoice_details', 'invoice_histories', 'invoice_vouchers',
                  'payment_transactions', 'pos_transfer_requests', 'wallet_topups', 'wallet_withdrawals', 'payment_webhook_events', 'stock_movements',
                  'inventories', 'wallet_transactions', 'pos_returns', 'pos_return_lines', 'reviews', 'notifications', 'custom_samples', 'custom_inquiries',
-                 'custom_requests', 'custom_request_items', 'custom_request_histories', 'custom_fee_rules', 'store_settings', 'card_flip_plays']
+                 'custom_requests', 'custom_request_items', 'custom_request_histories', 'custom_fee_rules', 'store_settings', 'card_flip_plays', 'pos_sale_holds']
 
 WIPE = """SET QUOTED_IDENTIFIER ON;
 SET NOCOUNT ON;

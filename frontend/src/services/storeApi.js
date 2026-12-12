@@ -1,7 +1,7 @@
 // Counter and back-office API v2 of the one shop (staff and admin): POS, invoices, stock and customers. One path for
 // both roles; the backend checks the admin-only actions (refund, disposal, locking customers). Admin staff management
 // stays in staffApi.js.
-import { apiV2 } from './apiClient';
+import { apiClient, apiV2 } from './apiClient';
 
 /** Invoices of the shop: staff and admin see every online order and counter invoice; only the admin refunds. */
 export const storeInvoiceApi = {
@@ -24,6 +24,14 @@ export const staffInvoiceApi = storeInvoiceApi;
 export const posApi = {
   /** The open shift of the signed-in seller or null (204: no shift open, the counter shows "Mở ca"). */
   getCurrentShift: async () => (await apiV2.get('/pos/shifts/current')) || null,
+  /** Sales (tabs) still open of the seller with their 30-minute hold → [{ holdKey, createdAt, expiresAt, extendedCount, expired }] */
+  openHolds: async () => (await apiClient.get('/pos/holds', { silent: true })).data || [],
+  /** Opens the 30-minute hold of a tab (key = the tab's id); an open one is returned as it is. */
+  startHold: async (key) => (await apiClient.post(`/pos/holds/${encodeURIComponent(key)}`, undefined, { silent: true })).data,
+  /** Gives the tab 30 more minutes. */
+  extendHold: async (key) => (await apiClient.post(`/pos/holds/${encodeURIComponent(key)}/extend`)).data,
+  /** The tab is closed or paid: the hold closes. */
+  closeHold: (key) => apiClient.delete(`/pos/holds/${encodeURIComponent(key)}`, { silent: true }),
   openShift: (initialCash) => apiV2.post('/pos/shifts', { initialCash }),
   /** The seller closes their own shift, the admin any open one; a difference needs a note. */
   closeShift: (shiftId, actualCash, note) => apiV2.post(`/pos/shifts/${shiftId}/actions/close`, { actualCash, note }),

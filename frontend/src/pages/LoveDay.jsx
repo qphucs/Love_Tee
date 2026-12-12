@@ -14,6 +14,7 @@ import CoupleSetup from './loveday/CoupleSetup';
 import PendingCouple from './loveday/PendingCouple';
 import ActiveCouple from './loveday/ActiveCouple';
 import ClaimResultModal from './loveday/ClaimResultModal';
+import CoupleLeaderboard from './loveday/CoupleLeaderboard';
 import PageContainer from '../components/layout/PageContainer';
 import PageHero from '../components/layout/PageHero';
 
@@ -165,6 +166,7 @@ const LoveDay = () => {
             <MilestoneList milestones={milestones} columns="sm:grid-cols-2" />
           </div>
         )}
+        <CoupleLeaderboard />
         {status === 'active' && (
           <p className="text-center text-sm text-gray-500">
             <Gift className="inline w-4 h-4 text-primary-500" /> Voucher nhận được nằm trong <Link to="/me/vouchers" className="text-primary-600 font-medium hover:underline">Ví voucher</Link>, dùng chung cho cả hai.

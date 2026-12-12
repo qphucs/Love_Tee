@@ -196,6 +196,30 @@ const StaffPos = () => {
     try { localStorage.setItem(tabsKey, liveTabsJson); } catch { /* storage unavailable: kept for this page only */ }
   }, [tabsKey, liveTabsJson]);
 
+  // the 30-minute hold lives on the server: its expiry is copied into the tab (the server's clock decides)
+  const applyHold = (id, hold) => {
+    if (!hold?.expiresAt) return;
+    setTabs((current) => current.map((tab) => (tab.id === id ? { ...tab, expiresAt: Date.parse(hold.expiresAt) } : tab)));
+  };
+  const openHoldFor = (id) => {
+    posApi.startHold(id).then((hold) => applyHold(id, hold)).catch(() => {});
+  };
+  const closeHoldFor = (ids) => {
+    ids.forEach((id) => posApi.closeHold(id).catch(() => {}));
+  };
+  // on load: every open tab gets its server hold; a tab without one (paid elsewhere, or an old browser copy) gets a new one
+  useEffect(() => {
+    let cancelled = false;
+    posApi.openHolds().then((holds) => {
+      if (cancelled) return;
+      const byKey = new Map(holds.map((hold) => [hold.holdKey, hold]));
+      setTabs((current) => current.map((tab) => (byKey.has(tab.id) ? { ...tab, expiresAt: Date.parse(byKey.get(tab.id).expiresAt) } : tab)));
+      tabs.filter((tab) => !byKey.has(tab.id)).forEach((tab) => openHoldFor(tab.id));
+    }).catch(() => {});
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // a sale is held 30 minutes: an empty one that ran out goes away by itself, one with items waits for "Gia hạn"
   const expiredOf = (tab) => minutesLeft(tab, now) <= 0;
   const activeTab = liveTabs.find((tab) => tab.id === activeId);
@@ -209,9 +233,11 @@ const StaffPos = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [emptyExpiredKey]);
   const extendTab = (id) => {
-    setTabs(liveTabs.map((tab) => (tab.id === id ? { ...tab, expiresAt: Date.now() + TAB_MINUTES * 60000 } : tab)));
-    setNow(Date.now());
-    toast.success(`Đã gia hạn thêm ${TAB_MINUTES} phút`);
+    posApi.extendHold(id).then((hold) => {
+      applyHold(id, hold);
+      setNow(Date.now());
+      toast.success(`Đã gia hạn thêm ${TAB_MINUTES} phút`);
+    }).catch((err) => toast.error(err.message));
   };
 
   // the logout box of the staff layout warns about the items not paid yet (all tabs)
@@ -349,6 +375,7 @@ const StaffPos = () => {
     const tab = newTabOf(Math.max(...tabs.map((item) => item.no)) + 1);
     setTabs([...liveTabs, tab]);
     showTab(tab);
+    openHoldFor(tab.id);
   };
 
   /** Removes a tab (paid or dropped); the neighbour on the left is shown, a new empty one when it was the last. */
@@ -357,6 +384,8 @@ const StaffPos = () => {
     let remaining = liveTabs.filter((tab) => tab.id !== id);
     if (!remaining.length) remaining = [newTabOf(1)];
     setTabs(remaining);
+    closeHoldFor([id]);
+    if (remaining.length === 1 && remaining[0].cart.length === 0 && !liveTabs.includes(remaining[0])) openHoldFor(remaining[0].id);
     if (id === activeId) showTab(remaining[Math.max(0, index - 1)]);
   };
 
@@ -365,6 +394,8 @@ const StaffPos = () => {
     let remaining = liveTabs.filter((tab) => !ids.includes(tab.id));
     if (!remaining.length) remaining = [newTabOf(Math.max(...liveTabs.map((item) => item.no)) + 1)];
     setTabs(remaining);
+    closeHoldFor(ids);
+    if (!liveTabs.some((tab) => tab.id === remaining[0].id)) openHoldFor(remaining[0].id);
     if (ids.includes(activeId)) showTab(remaining[0]);
   };
 
@@ -516,6 +547,7 @@ const StaffPos = () => {
     setPayError('');
     try {
       const detail = await posApi.checkout({
+        holdKey: activeId,
         customerId: customer?.customerId ?? null,
         ...cartPayload(cart),
         voucherCodes: quote?.appliedVouchers.map((voucher) => voucher.code) || [],

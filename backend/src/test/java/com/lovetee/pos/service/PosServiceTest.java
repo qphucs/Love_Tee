@@ -90,7 +90,7 @@ class PosServiceTest {
         statusService = mock(InvoiceStatusService.class);
         ShopInvoiceService shopInvoiceService = mock(ShopInvoiceService.class);
         when(shopInvoiceService.toDetail(any(), anyBoolean())).thenReturn(new AdminInvoiceDetailResponse());
-        service = new PosService(access, mock(StockQuery.class), mock(ProductRepository.class),
+        service = new PosService(access, mock(StockQuery.class), mock(ProductRepository.class), mock(PosSaleHoldService.class),
                 variantRepository, mock(ProductMapper.class), customerRepository, voucherService, invoiceRepository, codes,
                 new InvoiceStockService(stock.service), statusService, shopInvoiceService, mock(PosTransferService.class), shiftService,
                 new ProductPricing(CLOCK, productId -> productId == 2L

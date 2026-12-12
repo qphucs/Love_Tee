@@ -82,9 +82,18 @@ public final class PosDtos {
      * Cart of the counter. customerId: null = "Khách lẻ" (vouchers need a customer). payments: only to check out.
      * confirmReserved: ignored (the counter always sells first); kept so older clients still work.
      */
+    /** A counter sale held for 30 minutes (hold key = the tab's id). Expired → payment refused until extended. */
+    public record SaleHoldResponse(String holdKey, java.time.LocalDateTime createdAt, java.time.LocalDateTime expiresAt,
+                                   int extendedCount, boolean expired) {
+    }
+
     @Data
     public static class OrderRequest {
         private Long customerId;
+
+        /** The tab's id: its 30-minute hold is checked before paying (null = not checked, older clients). */
+        @Size(max = 64, message = "Mã đơn tại quầy tối đa 64 ký tự")
+        private String holdKey;
 
         /** Shirts bought on their own (at least one item or one pair). */
         @Size(max = 100, message = "Tối đa 100 dòng sản phẩm")

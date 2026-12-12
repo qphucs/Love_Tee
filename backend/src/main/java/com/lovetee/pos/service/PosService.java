@@ -69,6 +69,7 @@ public class PosService {
     private final StaffAccessService staffAccessService;
     private final StockQuery stockQuery;
     private final ProductRepository productRepository;
+    private final PosSaleHoldService saleHoldService;
     private final ProductVariantRepository variantRepository;
     private final ProductMapper productMapper;
     private final CustomerProfileRepository customerProfileRepository;
@@ -156,6 +157,12 @@ public class PosService {
      */
     Invoice checkout(AuthenticatedUser user, OrderRequest request, BigDecimal exchangeCredit) {
         StaffMember seller = staffAccessService.sellerOf(user);
+        // the sale's 30-minute hold: an expired one is paid only after the seller extends it
+        saleHoldService.assertPayable(seller.staffId(), request.getHoldKey());
+        // the sale is paid: its hold closes in this transaction (a failed payment rolls it back too)
+        if (request.getHoldKey() != null && !request.getHoldKey().isBlank()) {
+            saleHoldService.close(seller.staffId(), request.getHoldKey());
+        }
         // the sale belongs to the seller's open shift (its cash goes into that drawer)
         Integer shiftId = shiftService.requireOpenShift(seller.staffId(), "bán hàng").getShiftId();
         Priced priced = price(seller, request, true);
