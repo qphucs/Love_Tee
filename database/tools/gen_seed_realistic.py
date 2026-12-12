@@ -27,6 +27,8 @@ OPENING = D(2026, 10, 1, 8, 0)
 NOW = D(2026, 12, 12, 13, 40)
 DEMO_HASH = '$2a$10$BKn17iswV8XnaQjow0.lP.AQPAuz/LGhBcK8PItScdwbxIkxCcSGK'  # 123456
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'seed_realistic.sql')
+# hệ số nhân dữ liệu giao dịch (đơn online, bán tại quầy, nạp ví, khách, yêu cầu tuỳ chỉnh): bản này gấp 3 bản trước
+VOLUME = 3
 
 
 def sh(minutes=0, hours=0, days=0, seconds=0):
@@ -404,12 +406,36 @@ def new_love_id():
 
 
 used_phone = set(['0399182294', '0999999990', '0999999991', '0999999992', '0999999993'])
+def make_extra_customers(n):
+    """Khách sinh thêm (tên, email, SĐT, tỉnh ngẫu nhiên) để có đủ khách cho dữ liệu gấp 3."""
+    import unicodedata
+    last = ['Nguyễn', 'Trần', 'Lê', 'Phạm', 'Hoàng', 'Huỳnh', 'Phan', 'Vũ', 'Võ', 'Đặng', 'Bùi', 'Đỗ', 'Hồ', 'Ngô', 'Dương', 'Lý']
+    mid_m, mid_f = ['Văn', 'Hữu', 'Đức', 'Minh', 'Quang'], ['Thị', 'Ngọc', 'Thu', 'Khánh', 'Bảo']
+    first_m = ['An', 'Bình', 'Dũng', 'Khang', 'Phúc', 'Quân', 'Sơn', 'Tú', 'Hải', 'Kiệt', 'Lâm', 'Phong', 'Vinh', 'Giang', 'Đức']
+    first_f = ['Châu', 'Hạnh', 'Linh', 'Mai', 'Nhi', 'Trang', 'Uyên', 'Yến', 'Hương', 'Nga', 'Oanh', 'Quỳnh', 'Thảo', 'Xuân', 'Ý']
+    used = set(e for e, *_ in CUSTOMERS)
+    rows = []
+    while len(rows) < n:
+        gender = R.choice(['male', 'female'])
+        name = ' '.join([R.choice(last), R.choice(mid_m if gender == 'male' else mid_f),
+                         R.choice(first_m if gender == 'male' else first_f)])
+        base = unicodedata.normalize('NFKD', name.replace('Đ', 'D').replace('đ', 'd'))
+        base = ''.join(ch for ch in base if not unicodedata.combining(ch)).lower().replace(' ', '.')
+        email = '%s%d@gmail.com' % (base, rnd(10, 99))
+        if email in used:
+            continue
+        used.add(email)
+        prov = R.choice(list(WARDS.keys()))
+        rows.append((email, name, gender, prov, rnd(1, 60), None, None, None))
+    return rows
+
+
 CUST = {}  # customer_id -> dict
 BY_GROUP = collections.defaultdict(list)
 ACC = 5
 CID = 0
 # vãng lai CUS003 chiếm id 3: tạo theo thứ tự id 1,2 (cus1, cus2), 3 (vãng lai), rồi các khách còn lại
-order = list(CUSTOMERS)
+order = list(CUSTOMERS) + make_extra_customers(2 * len(CUSTOMERS))
 rows_acc = []
 for idx, (email, name, gender, prov, off, group, code, phone) in enumerate(order):
     if idx == 2:
@@ -1044,7 +1070,7 @@ def make_shifts():
                              expected_cash=None, actual_cash=None, note=None)
             SHIFTS.append(sh_)
             push(closed, close_shift, sh_)
-            lam = 0.9 + 0.012 * (day - dt.date(2026, 10, 1)).days
+            lam = VOLUME * (0.9 + 0.012 * (day - dt.date(2026, 10, 1)).days)
             if day.weekday() >= 5:
                 lam *= 1.35
             n = int(R.gauss(lam, 1.0) + 0.5)
@@ -1076,6 +1102,12 @@ def pos_pay_customer():
 
 
 POS_RETURN_CANDIDATES = []
+HOLD_SEQ = itertools.count(1)
+
+
+def hold_key(created):
+    """Mã hold giống client: mốc mili-giây + số thứ tự (duy nhất trong ca)."""
+    return '%d-%d' % (int((created - D(1970, 1, 1)).total_seconds() * 1000), next(HOLD_SEQ))
 
 
 def pos_sale(t, s):
@@ -1124,6 +1156,15 @@ def pos_sale(t, s):
         created = t - sh(minutes=rnd(5, 20))
         add('pos_transfer_requests', transfer_id=nid('pos_transfer_requests'), amount=money(subtotal), status=R.choice(['expired', 'cancelled']),
             created_by_account_id=s['staff_acc'], created_at=created, expires_at=created + sh(minutes=15))
+    # hold 30 phút: thu ngân mở tab (tạo hold), thanh toán thì đóng; một số tab bỏ dở để hết hạn
+    hold_created = t - sh(minutes=rnd(3, 25))
+    extended = 1 if R.random() < 0.2 else 0
+    add('pos_sale_holds', hold_id=nid('pos_sale_holds'), staff_id=s['staff'], hold_key=hold_key(hold_created),
+        created_at=hold_created, expires_at=hold_created + sh(minutes=30 * (1 + extended)), extended_count=extended, closed_at=t)
+    if R.random() < 0.08:
+        abandoned = t - sh(minutes=rnd(40, 200))
+        add('pos_sale_holds', hold_id=nid('pos_sale_holds'), staff_id=s['staff'], hold_key=hold_key(abandoned),
+            created_at=abandoned, expires_at=abandoned + sh(minutes=30), extended_count=0, closed_at=abandoned + sh(minutes=30))
     if sum(l['qty'] for l in lines) >= 2 and R.random() < 0.09:
         delay = rnd(1, 5)
         rt = at(t.date() + dt.timedelta(days=delay), rnd(9, 14), rnd(0, 59), rnd(0, 59))
@@ -1259,7 +1300,7 @@ def schedule():
     SPIKE = {dt.date(2026, 10, 1): 2.2, dt.date(2026, 10, 2): 1.8, dt.date(2026, 10, 3): 1.4, dt.date(2026, 11, 11): 4.5, dt.date(2026, 11, 10): 2.2,
              dt.date(2026, 11, 12): 1.6, dt.date(2026, 12, 12): 3.0, dt.date(2026, 12, 11): 1.8, dt.date(2026, 10, 20): 1.5, dt.date(2026, 10, 14): 1.4}
     while day <= NOW.date():
-        lam = 1.2 + 0.045 * (day - dt.date(2026, 10, 1)).days
+        lam = VOLUME * (1.2 + 0.045 * (day - dt.date(2026, 10, 1)).days)
         if day.weekday() >= 5:
             lam *= 1.3
         lam *= SPIKE.get(day, 1.0)
@@ -1281,7 +1322,7 @@ def schedule():
     # ví
     for c in CUSTOMER_LIST:
         if c.get('topup_user'):
-            for _ in range(R.choice([1, 1, 2, 3])):
+            for _ in range(VOLUME * R.choice([1, 1, 2, 3])):
                 tt = c['created'] + sh(days=rnd(0, 55), hours=rnd(0, 12))
                 if tt < NOW - sh(hours=1):
                     push(tt, topup, c)
@@ -1306,6 +1347,43 @@ def run():
 
 
 # ---------------------------------------------------------------------------------------------- tùy chỉnh (custom)
+def extra_inquiry_rows(by_email):
+    """Thêm thư tư vấn in theo nhu cầu (khách có tài khoản, ngày ngẫu nhiên trong dự án)."""
+    rows = []
+    accounts = [c for c in CUSTOMER_LIST if c['created'] < NOW - sh(days=3)]
+    for k in range(10):
+        c = R.choice(accounts)
+        status = R.choices(['pending', 'accepted', 'cancelled'], [0.3, 0.5, 0.2])[0]
+        created = c['created'] + sh(days=rnd(3, max(4, (NOW - c['created']).days - 1)), hours=rnd(1, 10))
+        if created > NOW:
+            created = NOW - sh(days=1)
+        needed = (created + sh(days=rnd(10, 30))).date()
+        qt = R.choice(['single', 'couple', 'group'])
+        rows.append(('x%d' % k, c['email'], status, qt, rnd(3, 12) if qt == 'group' else None, R.choice(['L', 'M', 'S x2, M x2']),
+                     R.choice(['Kem', 'Đỏ Burgundy', 'Xanh Mint', 'Tím Lavender']), R.choice(['print_text', 'print_image', 'embroidery']), needed,
+                     R.choice(['Muốn in tên và ngày kỷ niệm lên áo', 'Đặt áo nhóm lớp, cần báo giá sớm', 'In hình thú cưng nhà mình lên áo',
+                               'Thêu logo nhỏ ở tay áo']), R.choice([None, 'Cần xuất hóa đơn', 'Liên hệ qua Zalo giúp mình']), created))
+    return rows
+
+
+def extra_request_rows():
+    """Thêm yêu cầu thiết kế trên sản phẩm Custom (chọn ngẫu nhiên khách, trạng thái đa dạng)."""
+    rows = []
+    accounts = [c for c in CUSTOMER_LIST if c.get('couple') or c['created'] < NOW - sh(days=3)]
+    statuses = ['submitted', 'approved', 'reviewing', 'rejected', 'cancelled', 'revision_required', 'expired']
+    notes = {'rejected': 'Hình in có logo thương hiệu khác nên shop không in được',
+             'revision_required': 'Chữ quá nhỏ, vui lòng tăng cỡ chữ hoặc đổi vị trí in'}
+    for k in range(14):
+        c = R.choice(accounts)
+        status = R.choices(statuses, [0.2, 0.25, 0.1, 0.1, 0.1, 0.1, 0.15])[0]
+        created = c['created'] + sh(days=rnd(2, max(3, (NOW - c['created']).days - 1)))
+        if created > NOW - sh(days=1):
+            created = NOW - sh(days=rnd(2, 20))
+        rows.append((c['email'], R.choice(['A', 'B', 'C', 'D', 'E']), status, 'Tuấn', 'Vy', 'Since %d' % created.year,
+                     notes.get(status) or ('Đã duyệt mẫu, phí chốt 60.000 ₫' if status in ('approved', 'expired') else None), created))
+    return rows
+
+
 def custom_data():
     # mẫu tham khảo
     for i, title in enumerate(['Chữ tên đôi phong cách retro', 'Trái tim & ngày kỷ niệm', 'Tên viết tay + ngày yêu nhau'], 1):
@@ -1325,6 +1403,7 @@ def custom_data():
         ('ngoc', 'ngoc.caobao@gmail.com', 'pending', 'group', 12, 'M x6, L x6', 'Xanh Mint', 'print_text', dt.date(2027, 1, 10),
          'Đồng phục lớp, in tên và biệt danh từng bạn', 'Cần xuất hóa đơn', D(2026, 12, 11, 20, 50)),
     ]
+    inquiries += extra_inquiry_rows(by_email)
     for i, (tok, email, status, qt, gs, sizes, color, style, needed, desc, note, created) in enumerate(inquiries, 1):
         c = by_email[email]
         row = dict(inquiry_id=i, customer_id=c['id'], status=status, quantity_type=qt, group_size=gs, sizes=sizes, shirt_color=color, custom_style=style,
@@ -1347,6 +1426,7 @@ def custom_data():
         ('cus2@gmail.com', 'A', 'expired', 'Hiền', 'Anh', 'Forever', 'Báo giá hết hạn, khách chưa đặt hàng', D(2026, 10, 30, 16, 20)),
         ('love.vy@lovetee.demo', 'C', 'revision_required', 'Vy', 'Tuấn', '100 ngày', 'Chữ quá nhỏ, vui lòng tăng cỡ chữ hoặc đổi vị trí in', D(2026, 12, 4, 13, 15)),
     ]
+    reqs += extra_request_rows()
     rid = 0
     hid = 0
     iid_ = 0
@@ -1447,10 +1527,10 @@ def finalize():
 
 COLUMNS_ORDER = ['accounts', 'staff_profiles', 'customer_profiles', 'customer_addresses', 'customer_bank_accounts', 'categories', 'products', 'product_colors',
                  'product_sizes', 'product_images', 'product_variants', 'vouchers', 'milestones', 'couples', 'customer_vouchers', 'couple_wishlists', 'promotions',
-                 'promotion_products', 'couple_milestone_rewards', 'couple_point_logs', 'couple_greetings', 'stock_documents', 'pos_shifts', 'invoices', 'invoice_details', 'invoice_histories', 'invoice_vouchers',
+                 'promotion_products', 'couple_milestone_rewards', 'couple_point_logs', 'couple_greetings', 'stock_documents', 'pos_shifts', 'pos_sale_holds', 'invoices', 'invoice_details', 'invoice_histories', 'invoice_vouchers',
                  'payment_transactions', 'pos_transfer_requests', 'wallet_topups', 'wallet_withdrawals', 'payment_webhook_events', 'stock_movements',
                  'inventories', 'wallet_transactions', 'pos_returns', 'pos_return_lines', 'reviews', 'notifications', 'custom_samples', 'custom_inquiries',
-                 'custom_requests', 'custom_request_items', 'custom_request_histories', 'custom_fee_rules', 'store_settings', 'card_flip_plays', 'pos_sale_holds']
+                 'custom_requests', 'custom_request_items', 'custom_request_histories', 'custom_fee_rules', 'store_settings', 'card_flip_plays']
 
 WIPE = """SET QUOTED_IDENTIFIER ON;
 SET NOCOUNT ON;
