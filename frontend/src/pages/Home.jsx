@@ -53,7 +53,7 @@ const Hero = () => {
   return (
     <section aria-label="Banner"
       className="relative overflow-hidden bg-primary-600 bg-[radial-gradient(circle_at_62%_45%,var(--color-primary-500)_0%,transparent_50%)] text-cream">
-      <div className="container-page grid items-center gap-10 py-12 xl:grid-cols-3 xl:gap-10 xl:py-16">
+      <div className="container-page grid items-center gap-10 py-12 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1fr)] xl:gap-10 xl:py-16">
         {/* copy */}
         <div className="animate-fade-in flex flex-col gap-6">
           <span className="eyebrow text-cream/70">{BANNER.eyebrow}</span>

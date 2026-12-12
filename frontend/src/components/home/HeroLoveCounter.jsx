@@ -39,7 +39,7 @@ const HeroLoveCounter = () => {
   return (
     <div className="relative">
       <div className="absolute inset-0 translate-x-3 translate-y-3 rounded-xl border border-cream/25" aria-hidden="true" />
-      <div className="relative flex min-h-[340px] flex-col items-center justify-center gap-4 rounded-xl bg-cream px-6 py-8 text-center text-ink xl:aspect-[3/2]">
+      <div className="relative flex min-h-[400px] flex-col items-center justify-center gap-4 rounded-xl bg-cream px-6 py-8 text-center text-ink">
         <p className="flex flex-wrap items-center justify-center gap-2 text-base font-semibold text-primary-700">
           {counter ? (
             <>
