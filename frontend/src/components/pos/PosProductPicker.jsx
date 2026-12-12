@@ -7,7 +7,7 @@ import Loading from '../shared/Loading';
 import ProductThumb from './ProductThumb';
 import { formatCurrency } from '../../utils/formatCurrency';
 
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 12;
 
 /**
  * "Chọn sản phẩm" at the counter: the products as a table (search + pages), then "Chọn" shows that product's sizes and
@@ -29,6 +29,67 @@ const PairSelect = ({ label, variants, value, onChange }) => (
     </select>
   </label>
 );
+
+/** One product as a box: pick colour and size (stock shown), then "Thêm vào giỏ". */
+const ProductBox = ({ item, cart, keyword, onAdd, onPair }) => {
+  const colors = [...new Set(item.variants.map((variant) => variant.color))];
+  const sizes = [...new Set(item.variants.map((variant) => variant.size))];
+  const [color, setColor] = useState(colors.length === 1 ? colors[0] : null);
+  const [size, setSize] = useState(sizes.length === 1 ? sizes[0] : null);
+  const variantOf = (c, z) => item.variants.find((variant) => variant.color === c && variant.size === z);
+  const variant = color && size ? variantOf(color, size) : null;
+  const inCart = variant ? cart.find((line) => line.variantId === variant.variantId)?.quantity || 0 : 0;
+  const colorStock = (c) => item.variants.filter((v) => v.color === c).reduce((sum, v) => sum + v.stock, 0);
+  const chip = (active, disabled) => `rounded-lg border px-2 py-1 text-xs font-medium transition ${active
+    ? 'border-primary-600 bg-primary-50 text-primary-700 ring-1 ring-primary-600'
+    : disabled ? 'border-gray-200 text-gray-300 line-through cursor-not-allowed' : 'border-gray-200 text-gray-700 hover:border-primary-300'}`;
+  return (
+    <li className={`flex min-w-0 flex-col rounded-2xl border border-gray-200 bg-white p-3 ${item.totalStock === 0 ? 'opacity-60' : ''}`}>
+      <div className="flex gap-3">
+        <ProductThumb url={item.thumbnailUrl} name={item.productName} className="w-14 h-14 shrink-0" />
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold text-gray-900 leading-snug line-clamp-2"><Highlight text={item.productName} keyword={keyword} /></p>
+          <p className="text-xs text-gray-500">SP{item.productId} · {item.totalStock === 0 ? <span className="text-red-600">Hết hàng</span> : `Tồn ${item.totalStock}`}</p>
+        </div>
+      </div>
+      <p className="mt-2 flex items-center justify-between gap-2 font-bold text-primary-600">
+        <span>{formatCurrency(variant?.price ?? item.minPrice)}{!variant && Number(item.maxPrice) !== Number(item.minPrice) ? ` – ${formatCurrency(item.maxPrice)}` : ''}</span>
+        {item.allowPair && <button type="button" onClick={onPair} className="text-xs font-semibold hover:underline">Bán cặp</button>}
+      </p>
+      <div className="mt-2 space-y-2">
+        <div>
+          <p className="mb-1 text-[11px] font-medium text-gray-500">Màu</p>
+          <div className="flex flex-wrap gap-1.5">
+            {colors.map((c) => {
+              const disabled = size ? !variantOf(c, size) || variantOf(c, size).stock === 0 : colorStock(c) === 0;
+              return <button key={c} type="button" disabled={disabled} onClick={() => setColor(c)} className={chip(color === c, disabled)}>{c}</button>;
+            })}
+          </div>
+        </div>
+        <div>
+          <p className="mb-1 text-[11px] font-medium text-gray-500">Size</p>
+          <div className="flex flex-wrap gap-1.5">
+            {sizes.map((z) => {
+              const v = color ? variantOf(color, z) : null;
+              const disabled = color ? !v || v.stock === 0 : !item.variants.some((x) => x.size === z && x.stock > 0);
+              return (
+                <button key={z} type="button" disabled={disabled} onClick={() => setSize(z)} className={chip(size === z, disabled)}>
+                  {z}{v && <span className="ml-1 font-normal text-gray-500">{v.stock}</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+      <div className="mt-3 flex-1" />
+      {variant && <p className="mb-1.5 text-[11px] text-gray-500"><span className="font-mono">{variant.sku}</span> · còn {variant.stock}{inCart > 0 && ` · trong giỏ ${inCart}`}</p>}
+      <button type="button" disabled={!variant || variant.stock === 0 || inCart >= (variant?.stock || 0)} onClick={() => onAdd(variant, item)}
+        className="btn-primary w-full px-3 py-2 text-sm inline-flex items-center justify-center gap-1.5 disabled:opacity-50">
+        <Plus className="w-4 h-4" /> {variant ? 'Thêm vào giỏ' : 'Chọn màu và size'}
+      </button>
+    </li>
+  );
+};
 
 const PosProductPicker = ({
   open, onClose, search, products, loading, searchedKeyword, cart, sizeTags, onAdd, onAddPair, inline = false,
@@ -182,55 +243,11 @@ const PosProductPicker = ({
               {searchedKeyword ? `Không tìm thấy kết quả cho "${searchedKeyword}"` : 'Không tìm thấy sản phẩm.'}
             </p>
           ) : (
-            <ul className={`grid grid-cols-1 gap-3 ${loading ? 'opacity-60' : ''}`}>
-              {shown.map((item) => {
-                const colorsOf = [...new Set(item.variants.map((variant) => variant.color))];
-                return (
-                  <li key={item.productId} className={`min-w-0 rounded-2xl border border-gray-200 bg-white p-3 ${item.totalStock === 0 ? 'opacity-60' : ''}`}>
-                    <div className="flex gap-3">
-                      <ProductThumb url={item.thumbnailUrl} name={item.productName} className="w-16 h-16 shrink-0" />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="font-semibold text-gray-900 truncate"><Highlight text={item.productName} keyword={searchedKeyword} /></p>
-                            <p className="text-xs text-gray-500">SP{item.productId} · {item.totalStock === 0 ? <span className="text-red-600">Hết hàng</span> : `Tồn ${item.totalStock}`}</p>
-                          </div>
-                          <div className="text-right shrink-0">
-                            <p className="font-bold text-primary-600 whitespace-nowrap">
-                              {formatCurrency(item.minPrice)}{Number(item.maxPrice) !== Number(item.minPrice) ? ` – ${formatCurrency(item.maxPrice)}` : ''}
-                            </p>
-                            {item.allowPair && (
-                              <button type="button" onClick={() => { choose(item); setPairMode(true); }}
-                                className="mt-0.5 text-xs font-semibold text-primary-600 hover:underline">Bán cặp</button>
-                            )}
-                          </div>
-                        </div>
-                        <div className="mt-2 space-y-1.5">
-                          {colorsOf.map((color) => (
-                            <div key={color} className="flex flex-wrap items-center gap-1.5">
-                              <span className="w-24 shrink-0 text-xs font-medium text-gray-600 truncate">{color}</span>
-                              {item.variants.filter((variant) => variant.color === color).map((variant) => {
-                                const taken = cart.find((line) => line.variantId === variant.variantId)?.quantity || 0;
-                                const out = variant.stock === 0;
-                                return (
-                                  <button key={variant.variantId} type="button" disabled={out} onClick={() => onAdd(variant, item)}
-                                    title={out ? 'Hết hàng' : `${variant.sku} · còn ${variant.stock}${taken ? ` · trong giỏ ${taken}` : ''}`}
-                                    className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition ${out
-                                      ? 'border-gray-200 text-gray-300 cursor-not-allowed'
-                                      : taken ? 'border-primary-500 bg-primary-50 text-primary-700' : 'border-gray-200 text-gray-700 hover:border-primary-400 hover:bg-primary-50'}`}>
-                                    <span className="font-semibold">{variant.size}</span>
-                                    <span className={out ? '' : 'text-gray-500'}>{out ? 'hết' : variant.stock}</span>
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  </li>
-                );
-              })}
+            <ul className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 ${loading ? 'opacity-60' : ''}`}>
+              {shown.map((item) => (
+                <ProductBox key={item.productId} item={item} cart={cart} keyword={searchedKeyword} onAdd={onAdd}
+                  onPair={() => { choose(item); setPairMode(true); }} />
+              ))}
             </ul>
           )}
           {pages > 1 && (

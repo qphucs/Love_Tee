@@ -46,19 +46,21 @@ const reservedText = (warning) => `${warning.sku} (${warning.size} / ${warning.c
 const TABS_KEY = 'lovetee_pos_tabs';
 const OLD_HELD_SALES_KEY = 'lovetee_pos_held_sales';
 const MAX_TABS = 10;
-const newTabOf = (no) => ({ id: `${Date.now()}-${no}`, no, cart: [], customer: null, voucherCodes: [] });
+const TAB_MINUTES = 30; // a new sale is held for 30 minutes; with items in it the seller can extend it
+const newTabOf = (no) => ({ id: `${Date.now()}-${no}`, no, cart: [], customer: null, voucherCodes: [], expiresAt: Date.now() + TAB_MINUTES * 60000 });
+const minutesLeft = (tab, now) => Math.ceil(((tab.expiresAt ?? now + TAB_MINUTES * 60000) - now) / 60000);
 const readTabs = (email) => {
   try {
     const saved = JSON.parse(localStorage.getItem(`${TABS_KEY}_${email}`));
     if (Array.isArray(saved?.tabs) && saved.tabs.length) {
       const activeId = saved.tabs.some((tab) => tab.id === saved.activeId) ? saved.activeId : saved.tabs[0].id;
-      return { tabs: saved.tabs, activeId };
+      return { tabs: saved.tabs.map((tab) => ({ ...tab, expiresAt: tab.expiresAt ?? Date.now() + TAB_MINUTES * 60000 })), activeId };
     }
     // the held sales of the previous version become tabs after an empty one
     const held = JSON.parse(localStorage.getItem(`${OLD_HELD_SALES_KEY}_${email}`));
     localStorage.removeItem(`${OLD_HELD_SALES_KEY}_${email}`);
     const tabs = [newTabOf(1), ...(Array.isArray(held) ? held : []).slice(0, MAX_TABS - 1)
-      .map((sale, index) => ({ id: sale.id, no: index + 2, cart: sale.cart || [], customer: sale.customer || null, voucherCodes: sale.voucherCodes || [] }))];
+      .map((sale, index) => ({ id: sale.id, no: index + 2, cart: sale.cart || [], customer: sale.customer || null, voucherCodes: sale.voucherCodes || [], expiresAt: Date.now() + TAB_MINUTES * 60000 }))];
     return { tabs, activeId: tabs[0].id };
   } catch {
     const tab = newTabOf(1);
@@ -90,6 +92,11 @@ const StaffPos = () => {
   const initialTab = initial.tabs.find((tab) => tab.id === initial.activeId);
   const [tabs, setTabs] = useState(initial.tabs); // the active tab's data lives in cart / customer / voucherCodes
   const [activeId, setActiveId] = useState(initial.activeId);
+  const [now, setNow] = useState(() => Date.now()); // ticks every 15 s: the 30-minute hold of each sale
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 15000);
+    return () => clearInterval(timer);
+  }, []);
   const { print: printReceipt, status: printStatus, reset: resetPrint } = useReceiptPrinter();
   const { setPosCartCount, shift, shiftError, setShift, refreshShift } = useStaffPos();
   const toast = useToast();
@@ -189,6 +196,24 @@ const StaffPos = () => {
     try { localStorage.setItem(tabsKey, liveTabsJson); } catch { /* storage unavailable: kept for this page only */ }
   }, [tabsKey, liveTabsJson]);
 
+  // a sale is held 30 minutes: an empty one that ran out goes away by itself, one with items waits for "Gia hạn"
+  const expiredOf = (tab) => minutesLeft(tab, now) <= 0;
+  const activeTab = liveTabs.find((tab) => tab.id === activeId);
+  const activeExpired = Boolean(activeTab) && expiredOf(activeTab);
+  const emptyExpiredKey = liveTabs.filter((tab) => expiredOf(tab) && !tab.cart.length).map((tab) => tab.id).join(',');
+  useEffect(() => {
+    if (!emptyExpiredKey) return;
+    const gone = emptyExpiredKey.split(',');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    removeTabs(gone);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [emptyExpiredKey]);
+  const extendTab = (id) => {
+    setTabs(liveTabs.map((tab) => (tab.id === id ? { ...tab, expiresAt: Date.now() + TAB_MINUTES * 60000 } : tab)));
+    setNow(Date.now());
+    toast.success(`Đã gia hạn thêm ${TAB_MINUTES} phút`);
+  };
+
   // the logout box of the staff layout warns about the items not paid yet (all tabs)
   const unpaidUnits = liveTabs.reduce((sum, tab) => sum + unitsOf(tab.cart), 0);
   useEffect(() => {
@@ -225,6 +250,10 @@ const StaffPos = () => {
   }, [customerId, quoteSubtotal]);
 
   const addVariant = (variant, productName, thumbnailUrl = null) => {
+    if (activeExpired) {
+      toast.warning(`Đơn đã quá ${TAB_MINUTES} phút: bấm “Gia hạn” để tiếp tục bán`);
+      return;
+    }
     if (variant.stock <= 0) {
       toast.warning(`${variant.sku} đã hết hàng`);
       return;
@@ -242,6 +271,10 @@ const StaffPos = () => {
 
   /** "Bán cặp": two shirts of one product at the pair price; the same two shirts again add one pair. */
   const addPair = (first, second, product) => {
+    if (activeExpired) {
+      toast.warning(`Đơn đã quá ${TAB_MINUTES} phút: bấm “Gia hạn” để tiếp tục bán`);
+      return;
+    }
     const ids = [first.variantId, second.variantId].sort((a, b) => a - b).join('-');
     const existing = cart.find((item) => item.pairKey && item.pairIds === ids);
     const limit = pairLimit({ first, second });
@@ -325,6 +358,14 @@ const StaffPos = () => {
     if (!remaining.length) remaining = [newTabOf(1)];
     setTabs(remaining);
     if (id === activeId) showTab(remaining[Math.max(0, index - 1)]);
+  };
+
+  /** Several tabs at once (the empty ones that ran out of time). */
+  const removeTabs = (ids) => {
+    let remaining = liveTabs.filter((tab) => !ids.includes(tab.id));
+    if (!remaining.length) remaining = [newTabOf(Math.max(...liveTabs.map((item) => item.no)) + 1)];
+    setTabs(remaining);
+    if (ids.includes(activeId)) showTab(remaining[0]);
   };
 
   const closeTab = async (tab) => {
@@ -528,8 +569,8 @@ const StaffPos = () => {
   return (
     <div className="space-y-4">
       {/* one screen, no page scroll on a computer: header 4rem + main padding 3rem; each column scrolls inside itself */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:h-[calc(100dvh-7rem)]">
-        <section className="lg:col-span-7 xl:col-span-7 flex flex-col gap-4 min-h-0">
+      <div className="grid grid-cols-1 lg:grid-cols-10 gap-4 lg:h-[calc(100dvh-7rem)]">
+        <section className="lg:col-span-7 flex flex-col gap-4 min-h-0">
           <div className={card}>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <h2 className="text-sm font-semibold text-primary-700 inline-flex items-center gap-2 whitespace-nowrap">
@@ -581,6 +622,9 @@ const StaffPos = () => {
                         {active ? 'Đang bán' : units > 0 ? 'Chờ xử lý' : 'Trống'}
                       </span>
                       <span className="block mt-1 text-xs text-gray-500">{units} sản phẩm</span>
+                      <span className={`block text-[11px] ${expiredOf(tab) ? 'font-semibold text-red-600' : minutesLeft(tab, now) <= 5 ? 'text-amber-600' : 'text-gray-400'}`}>
+                        {expiredOf(tab) ? 'Hết hạn' : `Còn ${minutesLeft(tab, now)} phút`}
+                      </span>
                     </button>
                     <button type="button" onClick={() => closeTab(tab)} aria-label={`Đóng Đơn ${tab.no}`} title="Đóng đơn"
                       className="absolute top-2 right-2 p-1 rounded text-gray-400 hover:text-red-600 hover:bg-red-50"><Trash2 className="w-3.5 h-3.5" /></button>
@@ -613,7 +657,7 @@ const StaffPos = () => {
           </div>
         </section>
 
-        <section className="lg:col-span-5 xl:col-span-5 min-h-0 flex flex-col gap-3">
+        <section className="lg:col-span-3 min-h-0 flex flex-col gap-3">
           <div className="flex-1 min-h-0 overflow-y-auto space-y-3 lg:pr-1">
           <div className={card}>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -721,6 +765,14 @@ const StaffPos = () => {
                 </button>
               )}
             </div>
+            {activeExpired && (
+              <div className="mb-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                <p>Đơn đã quá {TAB_MINUTES} phút, chưa thể thanh toán.</p>
+                <button type="button" onClick={() => extendTab(activeId)} className="mt-1.5 rounded-lg bg-red-600 px-3 py-1 font-semibold text-white hover:bg-red-700">
+                  Gia hạn thêm {TAB_MINUTES} phút
+                </button>
+              </div>
+            )}
             {cart.length === 0 ? <p className="text-sm text-gray-500 py-6 text-center">Chọn sản phẩm bên trái hoặc quét mã để thêm vào giỏ.</p> : (
               <ul className="max-h-[22rem] overflow-y-auto overflow-x-hidden divide-y divide-gray-100 rounded-xl border border-gray-100">
                 {cart.map((item) => {
@@ -923,7 +975,7 @@ const StaffPos = () => {
           </div>
 
           <div className="shrink-0">
-            <button type="button" disabled={!cart.length || !quote || Boolean(quoteError) || rejected.length > 0}
+            <button type="button" disabled={!cart.length || !quote || Boolean(quoteError) || rejected.length > 0 || activeExpired}
               onClick={() => { setPayError(''); setPaying(true); }}
               className="btn-primary w-full py-3.5 text-base font-bold shadow-lg disabled:opacity-50 flex items-center justify-between px-5">
               <span>Thanh toán</span>

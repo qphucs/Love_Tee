@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, History, PackagePlus, Loader2 } from 'lucide-react';
+import { Plus, History, PackagePlus, Loader2, QrCode } from 'lucide-react';
+import ProductQrModal from './ProductQrModal';
 import { adminProductApi } from '../../../services/adminApi';
 import { inventoryApi } from '../../../services/storeApi';
 import formatCurrency from '../../../utils/formatCurrency';
@@ -45,6 +46,7 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
   const [importing, setImporting] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false); // QR tags of the variants (the SKU as a QR for the counter)
   const [prices, setPrices] = useState({}); // variantId → price being typed
   const [colorWindow, setColorWindow] = useState(null); // colour whose images are open
   const colorImagesOf = (color) => (product.colorImages || []).find((item) => sameText(item.color, color))?.images || [];
@@ -151,6 +153,10 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
         <div className="flex-1 min-w-[16rem]">
           <h3 className="text-lg font-semibold text-gray-900">Biến thể & số lượng</h3>
         </div>
+        <button type="button" onClick={() => setQrOpen(true)} disabled={variants.length === 0} title="Xem và in tem QR của các biến thể"
+          className="px-3 py-2 rounded-xl border border-gray-200 text-gray-700 text-sm font-medium flex items-center gap-1 hover:bg-gray-50 disabled:opacity-40">
+          <QrCode className="w-4 h-4" /> Mã QR
+        </button>
         <button type="button" onClick={() => setImporting(true)} disabled={!canImport}
           title={canImport ? 'Lập phiếu nhập hàng' : 'Sản phẩm chưa có biến thể đang bán'}
           className="px-3 py-2 rounded-xl border border-primary-600 text-primary-600 text-sm font-medium flex items-center gap-1 hover:bg-primary-50 disabled:opacity-40">
@@ -265,6 +271,7 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
         </>
       )}
 
+      <ProductQrModal open={qrOpen} onClose={() => setQrOpen(false)} productName={productName} variants={variants} />
       {importing && (
         <ProductImportModal askCost defaultCost={variants.find((variant) => variant.costPrice != null)?.costPrice ?? null} productName={productName} onClose={() => setImporting(false)} onSave={saveImport}
           rows={variants.filter((variant) => variant.isActive).map((variant) => ({
