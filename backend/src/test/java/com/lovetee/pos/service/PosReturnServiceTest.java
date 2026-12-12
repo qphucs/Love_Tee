@@ -53,6 +53,7 @@ class PosReturnServiceTest {
     private PosReturnRepository returnRepository;
     private ProductVariantRepository variantRepository;
     private PosService posService;
+    private com.lovetee.voucher.service.VoucherService voucherService;
     private PosReturnService service;
     private final List<PosReturn> savedReturns = new ArrayList<>();
     /** Variants whose product is discontinued. */
@@ -87,10 +88,11 @@ class PosReturnServiceTest {
             return Optional.of(ProductVariant.builder().variantId(id).sku("ATTY-" + id).isActive(true).product(product).build());
         });
         posService = mock(PosService.class);
+        voucherService = mock(com.lovetee.voucher.service.VoucherService.class);
         ShopInvoiceService shopInvoiceService = mock(ShopInvoiceService.class);
         when(shopInvoiceService.toDetail(any(), anyBoolean())).thenReturn(new AdminInvoiceDetailResponse());
         service = new PosReturnService(invoiceRepository, returnRepository, access, mock(StaffProfileRepository.class),
-                stock.service, variantRepository, mock(com.lovetee.voucher.repository.InvoiceVoucherRepository.class), posService, shopInvoiceService, PosShiftTestSupport.openShift(),
+                stock.service, variantRepository, mock(com.lovetee.voucher.repository.InvoiceVoucherRepository.class), voucherService, posService, shopInvoiceService, PosShiftTestSupport.openShift(),
                 Clock.fixed(NOW.atZone(InMemoryStock.VN).toInstant(), InMemoryStock.VN));
     }
 
@@ -255,6 +257,16 @@ class PosReturnServiceTest {
 
         assertThat(result.returned().returnedValue()).isEqualByComparingTo("250000");
         assertThat(result.returned().refundAmount()).isEqualByComparingTo("250000");
+        verify(voucherService).releaseVouchersOfInvoice(anyInt()); // the whole sale is back: its vouchers go back
+    }
+
+    @Test
+    void aPartialReturnKeepsTheVoucherUsed() {
+        posInvoice(300_000, 250_000, line(100, 1, 3, 100_000));
+
+        service.createReturn(POS1, returning("cash", 100L, 1));
+
+        verify(voucherService, never()).releaseVouchersOfInvoice(anyInt());
     }
 
     @Test

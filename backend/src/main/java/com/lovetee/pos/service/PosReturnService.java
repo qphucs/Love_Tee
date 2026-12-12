@@ -20,6 +20,7 @@ import com.lovetee.product.repository.ProductVariantRepository;
 import com.lovetee.voucher.entity.InvoiceVoucher;
 import com.lovetee.voucher.entity.Voucher;
 import com.lovetee.voucher.repository.InvoiceVoucherRepository;
+import com.lovetee.voucher.service.VoucherService;
 import com.lovetee.security.AuthenticatedUser;
 import com.lovetee.staff.StaffAccessService;
 import com.lovetee.staff.StaffAccessService.StaffMember;
@@ -66,6 +67,7 @@ public class PosReturnService {
     private final InventoryService inventoryService;
     private final ProductVariantRepository variantRepository;
     private final InvoiceVoucherRepository invoiceVoucherRepository;
+    private final VoucherService voucherService;
     private final PosService posService;
     private final ShopInvoiceService shopInvoiceService;
     private final PosShiftService shiftService;
@@ -198,6 +200,10 @@ public class PosReturnService {
                         "Hàng trả " + saved.getReturnCode() + " thuộc sản phẩm đã ngừng kinh doanh", invoice.getInvoiceId().intValue(),
                         user.accountId());
             }
+        }
+        if (everything) {
+            // the whole sale is back: its vouchers return to their owners, like a refunded online order
+            voucherService.releaseVouchersOfInvoice(invoice.getInvoiceId().intValue());
         }
         log.info("Return {} of invoice {} by staff {}: value {}, refund {} {}, exchange {}", saved.getReturnCode(),
                 invoice.getInvoiceCode(), seller.staffId(), value, refund, method,
