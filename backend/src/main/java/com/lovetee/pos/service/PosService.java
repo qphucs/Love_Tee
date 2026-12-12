@@ -368,6 +368,10 @@ public class PosService {
             if (!methods.add(method)) {
                 throw new BadRequestException("Mỗi phương thức thanh toán chỉ nhập một lần");
             }
+            // a transfer is taken only from a counter QR the bank has reported paid (checked again at useForInvoice)
+            if ("bank_transfer".equals(method) && line.getTransferId() == null) {
+                throw new BadRequestException("Chuyển khoản tại quầy phải quét mã QR và ngân hàng báo đã nhận tiền");
+            }
             if (line.getAmount() == null || line.getAmount().signum() <= 0) {
                 throw new BadRequestException("Số tiền thanh toán phải lớn hơn 0");
             }

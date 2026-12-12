@@ -24,7 +24,7 @@ const cashSuggestions = (amount) => [
 /**
  * Payment at the counter, the way a cashier works:
  * - one method (the one chosen in the counter panel): cash = type what the customer hands over, the change is computed
- *   and too little is refused; transfer = the money has to be seen received (tick) before paying;
+ *   and too little is refused; transfer = only from the counter QR, once the bank reports it received;
  * - "Kết hợp": the amount split over several methods, which must add up exactly to the amount due.
  * "Thanh toán" asks "Bạn có chắc chắn muốn thanh toán?" with the summary before anything is saved.
  */
@@ -32,7 +32,6 @@ const PosPaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, e
   const [mode, setMode] = useState(method);
   const [amounts, setAmounts] = useState({ cash: null, bank_transfer: null });
   const [cashGiven, setCashGiven] = useState(null);
-  const [received, setReceived] = useState(false);
   const [reference, setReference] = useState('');
   // QR transfer of the counter: opened when "Chuyển khoản" is shown, polled until the bank reports the money
   const [transfer, setTransfer] = useState(null);
@@ -46,7 +45,6 @@ const PosPaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, e
     setMode(method);
     setAmounts({ cash: null, bank_transfer: null, [method]: total });
     setCashGiven(null);
-    setReceived(false);
     setReference('');
     setTransfer(null);
     setTransferError('');
@@ -79,7 +77,6 @@ const PosPaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, e
         .then((latest) => {
           if (stopped) return; // an answer for an older QR must not mark the new amount paid
           setTransfer(latest);
-          if (latest.status === 'paid') setReceived(true);
         })
         .catch(() => {});
     }, 2000);
@@ -91,7 +88,6 @@ const PosPaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, e
     try {
       const latest = await posApi.simulateTransfer(transferId);
       setTransfer(latest);
-      if (latest.status === 'paid') setReceived(true);
     } catch {
       // apiClient showed the error
     } finally {
@@ -109,12 +105,12 @@ const PosPaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, e
   const change = given == null ? null : given - cash;
   const nonCash = lines.bank_transfer || 0;
   const cashOk = cash === 0 || (given != null && given >= cash);
-  const valid = total > 0 && remaining === 0 && cashOk && (nonCash === 0 || received);
+  const valid = total > 0 && remaining === 0 && cashOk && (nonCash === 0 || qrPaid);
 
   const problem = remaining > 0 ? `Còn thiếu ${formatCurrency(remaining)}`
     : remaining < 0 ? `Thừa ${formatCurrency(-remaining)} so với số phải trả`
       : !cashOk ? (given == null ? 'Nhập số tiền khách đưa' : `Khách đưa thiếu ${formatCurrency(cash - given)}`)
-        : nonCash > 0 && !received ? 'Xác nhận đã nhận tiền chuyển khoản'
+        : nonCash > 0 && !qrPaid ? 'Chờ ngân hàng báo đã nhận tiền chuyển khoản'
           : null;
 
   /**
@@ -125,7 +121,6 @@ const PosPaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, e
   const setAmount = (code, value) => {
     const nowTyped = typed.includes(code) ? typed : [...typed, code];
     setTyped(nowTyped);
-    setReceived(false); // the amounts changed: the transfer must be seen received again
     setAmounts((current) => {
       const next = { ...current, [code]: value };
       const target = SPLIT_FILL_ORDER.find((item) => !nowTyped.includes(item));
@@ -140,7 +135,6 @@ const PosPaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, e
   const fillRest = (code) => setAmount(code, (amounts[code] || 0) + remaining);
   const chooseMode = (code) => {
     setMode(code);
-    setReceived(false);
     if (code === 'split') {
       setTyped([]);
       setAmounts({ cash: null, bank_transfer: null });
@@ -175,12 +169,6 @@ const PosPaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, e
     });
   };
 
-  const receivedBox = (text) => (
-    <label className={`flex items-start gap-2.5 rounded-xl border p-3 text-sm cursor-pointer ${received ? 'border-green-300 bg-green-50' : 'border-amber-300 bg-amber-50'}`}>
-      <input type="checkbox" checked={received} onChange={(event) => setReceived(event.target.checked)} className="mt-0.5 w-4 h-4 accent-green-600" />
-      <span className={received ? 'text-green-800' : 'text-amber-900'}>{text}</span>
-    </label>
-  );
   const referenceInput = (
     <input value={reference} onChange={(event) => setReference(event.target.value)} maxLength={60}
       placeholder="Mã giao dịch / mã chuẩn chi (không bắt buộc)" aria-label="Mã giao dịch"
@@ -269,21 +257,16 @@ const PosPaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, e
                   </button>
                 )}
               </div>
-              {/* the bank may be slow to notify: the cashier who saw the money in the shop's bank app ticks it */}
-              {!qrPaid && (
-                <div className="col-span-2">
-                  {receivedBox(`Đã chuyển khoản: tôi đã thấy ${formatCurrency(transfer.amount)} về tài khoản cửa hàng`)}
-                </div>
-              )}
             </div>
           ) : (
             <>
               <p className="text-sm text-gray-600 bg-gray-50 rounded-xl p-3">
                 {transferError || 'Đang tạo mã QR…'}
-                {transferError && <> Khách chuyển khoản <b className="text-gray-900">{formatCurrency(qrAmount)}</b>, kiểm tra app ngân hàng thấy tiền về rồi xác nhận bằng tay.</>}
+                {transferError && <> Chưa có mã QR thì chưa nhận chuyển khoản được, hãy thử tạo lại hoặc đổi sang tiền mặt.</>}
               </p>
-              {transferError && receivedBox(`Đã thấy ${formatCurrency(qrAmount)} về tài khoản cửa hàng`)}
-              {transferError && referenceInput}
+              {transferError && (
+                <button type="button" onClick={() => setQrAttempt((n) => n + 1)} className="text-primary-600 font-medium underline text-sm">Tạo lại mã QR</button>
+              )}
             </>
           )
         )}

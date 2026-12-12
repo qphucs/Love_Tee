@@ -229,6 +229,8 @@ public class InvoiceStatusService {
                 }
             }
             case REFUNDED -> {
+                // the order is undone: its vouchers go back to their owners, like a cancelled order
+                voucherService.releaseVouchersOfInvoice(invoice.getInvoiceId().intValue());
                 String given = walletPayments.refund(invoice, refundInstruction, actorAccountId);
                 refund(invoice);
                 if (given != null) {

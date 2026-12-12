@@ -106,6 +106,13 @@ class PosServiceTest {
         return item;
     }
 
+    /** A bank transfer taken from a counter QR (the id of that transfer request). */
+    private static PaymentLine paidTransfer(long amount) {
+        PaymentLine line = pay("bank_transfer", amount, null);
+        line.setTransferId(1);
+        return line;
+    }
+
     private static PaymentLine pay(String method, long amount, Long cashGiven) {
         PaymentLine line = new PaymentLine();
         line.setMethod(method);
@@ -131,7 +138,7 @@ class PosServiceTest {
     void sellingTwoShirtsCreatesACompletedPaidInvoiceAndTakesTheStoreStock() {
         CustomerProfile customer = CustomerProfile.builder().customerId(30L).fullName("Khách Mới").phone("0911222333").build();
         when(customerRepository.findById(30L)).thenReturn(Optional.of(customer));
-        OrderRequest request = order(List.of(item(1, 2)), List.of(pay("cash", 200_000, 500_000L), pay("bank_transfer", 300_000, null)));
+        OrderRequest request = order(List.of(item(1, 2)), List.of(pay("cash", 200_000, 500_000L), paidTransfer(300_000)));
         request.setCustomerId(30L);
 
         service.checkout(POS1, request);
@@ -216,7 +223,7 @@ class PosServiceTest {
     @Test
     void walkInCustomerIsKhachLe() {
         when(voucherService.applyCodes(any(), any(), any(), any(), anyBoolean(), any())).thenReturn(new VoucherApplication(List.of(), List.of()));
-        service.checkout(POS1, order(List.of(item(1, 1)), List.of(pay("bank_transfer", 250_000, null))));
+        service.checkout(POS1, order(List.of(item(1, 1)), List.of(paidTransfer(250_000))));
         assertThat(savedInvoice().getBuyerName()).isEqualTo("Khách lẻ");
         assertThat(savedInvoice().getCustomerId()).isNull();
     }
@@ -229,7 +236,7 @@ class PosServiceTest {
         @Test
         void severalMethodsMustAddUpToTheTotal() {
             List<PaymentTransaction> payments = PosService.payments(
-                    List.of(pay("cash", 200_000, 200_000L), pay("bank_transfer", 300_000, null)), total);
+                    List.of(pay("cash", 200_000, 200_000L), paidTransfer(300_000)), total);
             assertThat(payments).hasSize(2);
         }
 
@@ -243,14 +250,20 @@ class PosServiceTest {
 
         @Test
         void aMissingAmountIsRefused() {
-            assertThatThrownBy(() -> PosService.payments(List.of(pay("cash", 200_000, null), pay("bank_transfer", 200_000, null)), total))
+            assertThatThrownBy(() -> PosService.payments(List.of(pay("cash", 200_000, null), paidTransfer(200_000)), total))
                     .isInstanceOf(BadRequestException.class).hasMessageContaining("phải bằng");
         }
 
         @Test
         void tooMuchIsRefusedToo() {
-            assertThatThrownBy(() -> PosService.payments(List.of(pay("bank_transfer", 600_000, null)), total))
+            assertThatThrownBy(() -> PosService.payments(List.of(paidTransfer(600_000)), total))
                     .isInstanceOf(BadRequestException.class);
+        }
+
+        @Test
+        void aTransferNeedsAConfirmedCounterQr() {
+            assertThatThrownBy(() -> PosService.payments(List.of(pay("bank_transfer", 500_000, null)), total))
+                    .isInstanceOf(BadRequestException.class).hasMessageContaining("mã QR");
         }
 
         @Test
