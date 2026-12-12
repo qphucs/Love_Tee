@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, History, PackagePlus, Loader2, Pencil } from 'lucide-react';
+import { Plus, History, PackagePlus, Loader2 } from 'lucide-react';
 import { adminProductApi } from '../../../services/adminApi';
 import { inventoryApi } from '../../../services/storeApi';
 import formatCurrency from '../../../utils/formatCurrency';
 import { percentOff } from '../../../utils/priceDisplay';
-import { CellStack, DetailFigures, DetailWindow, Switch, ViewDetailCell } from '../../../components/ui';
+import { CellStack, Switch } from '../../../components/ui';
 import Modal from '../../../components/ui/Modal';
 import { MoneyInput } from '../../../components/ui/NumberInput';
 import useAttributeOptions from '../../../hooks/useAttributeOptions';
@@ -46,8 +46,6 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
   const [formError, setFormError] = useState('');
   const [importing, setImporting] = useState(false);
   const [prices, setPrices] = useState({}); // variantId → price being typed
-  const [viewingId, setViewingId] = useState(null); // variant shown in the detail window (eye icon)
-  const viewing = variants.find((variant) => variant.variantId === viewingId) || null;
   const [colorWindow, setColorWindow] = useState(null); // colour whose images are open
   const colorImagesOf = (color) => (product.colorImages || []).find((item) => sameText(item.color, color))?.images || [];
   const toast = useToast();
@@ -56,39 +54,6 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
   const attributes = useAttributeOptions(); // sizes and colours to choose from ("Size & màu sắc")
   const { guardClose, release } = useUnsavedChanges(isDirty(adding?.form, adding?.initial));
   const closeForm = guardClose(() => setAdding(null));
-
-  /** Detail window of one variant (eye icon): cost, margin, stock and actions. Each action closes the window first. */
-  const closeAnd = (action) => () => { setViewingId(null); action(); };
-  const detailOf = (variant) => {
-    const typed = prices[variant.variantId];
-    const override = typed !== undefined ? typed : overrideOf(variant);
-    const margin = variant.costPrice == null ? null : marginOf(override ?? priceBase, variant.costPrice);
-    return (
-      <div className="space-y-4">
-        <DetailFigures items={[
-          ['Giá vốn', variant.costPrice == null ? 'Chưa nhập kho' : formatCurrency(variant.costPrice)],
-          ['Lãi / cái', margin == null ? '—' : <span key="margin" className={margin.loss ? 'text-red-600' : 'text-green-600'}>{margin.text}</span>],
-          ['Tồn thực tế', variant.stockQuantity ?? 0],
-          ['Đang giữ', variant.reservedQuantity ?? 0],
-        ]} />
-        <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={!variant.isActive}
-            onClick={closeAnd(() => setTimeout(() => document.getElementById(priceInputId(variant))?.focus(), 0))}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-warm-100 px-3 py-2 text-xs font-semibold text-warm-800 hover:bg-warm-200 disabled:opacity-40">
-            <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Sửa giá riêng
-          </button>
-          <button type="button" disabled={!canImport || !variant.isActive} onClick={closeAnd(() => setImporting(true))}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-warm-100 px-3 py-2 text-xs font-semibold text-warm-800 hover:bg-warm-200 disabled:opacity-40">
-            <PackagePlus className="h-3.5 w-3.5" aria-hidden="true" /> Nhập thêm hàng
-          </button>
-          <button type="button" onClick={closeAnd(() => onShowHistory(variant.variantId))}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-warm-100 px-3 py-2 text-xs font-semibold text-warm-800 hover:bg-warm-200">
-            <History className="h-3.5 w-3.5" aria-hidden="true" /> Xem lịch sử kho
-          </button>
-        </div>
-      </div>
-    );
-  };
 
   const openForm = () => {
     setFormError('');
@@ -205,18 +170,21 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
       ) : (
         <>
         <div className="overflow-x-auto [contain:paint] rounded-xl border border-gray-100">
-          <table className="w-full min-w-[680px] table-fixed text-sm text-left">
+          <table className="w-full min-w-[960px] table-fixed text-sm text-left">
             <colgroup>
-              <col className="w-12" /><col className="w-[34%]" /><col className="w-[26%]" /><col className="w-[18%]" /><col className="w-[12%]" /><col className="w-12" />
+              <col className="w-12" /><col className="w-[24%]" /><col className="w-[19%]" /><col className="w-[11%]" /><col className="w-[9%]" /><col className="w-[8%]" /><col className="w-[10%]" /><col className="w-[8%]" /><col className="w-24" />
             </colgroup>
             <thead className="bg-gray-50 text-gray-500 whitespace-nowrap">
               <tr>
                 <th className="px-3 py-3 font-medium">STT</th>
                 <th className="px-3 py-3 font-medium">Biến thể</th>
                 <th className="px-3 py-3 font-medium">Giá bán</th>
+                <th className="px-3 py-3 font-medium text-right">Giá vốn</th>
+                <th className="px-3 py-3 font-medium text-right">Lãi / cái</th>
+                <th className="px-3 py-3 font-medium text-right">Tồn</th>
                 <th className="px-3 py-3 font-medium text-right" title={AVAILABLE_HELP}>Có thể bán</th>
                 <th className="px-3 py-3 font-medium">Đang bán</th>
-                <th className="px-2 py-3"><span className="sr-only">Chi tiết</span></th>
+                <th className="px-2 py-3"><span className="sr-only">Thao tác</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -231,6 +199,7 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
                   : available <= LOW_STOCK ? <span className="font-semibold text-amber-600">Sắp hết</span> : null;
                 // price = what the shop charges now (sale applied); originalPrice = price override or the base price
                 const saleOff = percentOff(variant.originalPrice, variant.price);
+                const margin = variant.costPrice == null ? null : marginOf(override ?? priceBase, variant.costPrice);
                 return (
                   <tr key={variant.variantId} className={`transition-colors hover:bg-warm-50/70 ${variant.isActive ? '' : 'opacity-70'}`}>
                     <td className="px-3 py-3 text-warm-500 tabular-nums">{index + 1}</td>
@@ -261,6 +230,9 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
                         </span>
                       )}
                     </td>
+                    <td className="px-3 py-3 text-right tabular-nums whitespace-nowrap">{variant.costPrice == null ? <span className="text-xs text-warm-400">Chưa nhập</span> : formatCurrency(variant.costPrice)}</td>
+                    <td className="px-3 py-3 text-right tabular-nums whitespace-nowrap">{margin == null ? '—' : <span title={margin.text} className={margin.loss ? 'text-red-600' : 'text-green-600'}>{margin.loss ? '−' : '+'}{margin.text.match(/\((\d+%)\)/)[1]}</span>}</td>
+                    <td className="px-3 py-3 text-right tabular-nums">{variant.stockQuantity ?? 0}</td>
                     <td className="px-3 py-3">
                       <CellStack align="right"
                         primary={<span className={`font-semibold ${available <= 0 ? 'text-red-600' : ''}`}>{available}</span>}
@@ -272,7 +244,18 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
                         aria-label={variant.isActive ? `Ngừng kinh doanh ${variant.sku}` : `Mở bán lại ${variant.sku}`}
                         title={!variant.isActive && !productActive ? 'Sản phẩm đang ngừng kinh doanh' : undefined} />
                     </td>
-                    <ViewDetailCell label={variant.sku} onClick={() => setViewingId(variant.variantId)} />
+                    <td className="px-2 py-3">
+                      <div className="flex items-center justify-end gap-1">
+                        <button type="button" disabled={!canImport || !variant.isActive} onClick={() => setImporting(true)} title="Nhập thêm hàng" aria-label={`Nhập thêm hàng ${variant.sku}`}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-warm-500 hover:bg-warm-100 hover:text-primary-600 disabled:opacity-30">
+                          <PackagePlus className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                        <button type="button" onClick={() => onShowHistory(variant.variantId)} title="Xem lịch sử kho" aria-label={`Lịch sử kho ${variant.sku}`}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-warm-500 hover:bg-warm-100 hover:text-primary-600">
+                          <History className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </td>
                   </tr>
                 );
               })}
@@ -293,12 +276,6 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
         colorId={attributes.colors.find((item) => sameText(item.name, colorWindow))?.colorId}
         images={colorWindow ? colorImagesOf(colorWindow) : []} onClose={() => setColorWindow(null)} onChanged={onChanged}
         onNotice={({ type, text }) => (type === 'error' ? toast.error(text) : toast.success(text))} />
-
-      <DetailWindow open={Boolean(viewing)} onClose={() => setViewingId(null)}
-        title={viewing ? `${viewing.color} · ${viewing.size}` : 'Biến thể'}
-        description={viewing ? viewing.sku : undefined}>
-        {viewing && detailOf(viewing)}
-      </DetailWindow>
 
       <Modal open={Boolean(adding)} size="md" onClose={closeForm} closeDisabled={saving} title="Thêm biến thể"
         footer={(

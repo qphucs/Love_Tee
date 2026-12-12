@@ -71,18 +71,19 @@ const ProductImportModal = ({ productName, rows, initial, onClose, onSave, askCo
       <div className="space-y-4 text-sm">
         <p className="text-gray-500">{productName || 'Sản phẩm mới'}</p>
         {error && <p role="alert" className="text-red-600 bg-red-50 rounded-lg p-2">{error}</p>}
-        <label className="block max-w-xs">
-          <span className="font-semibold text-gray-800">Tổng số lượng nhập <span className="text-primary-600">*</span></span>
-          <QuantityInput value={declaredQuantity} onValueChange={setDeclaredQuantity} min={1} max={1000000} label="Tổng số lượng nhập"
-            className={`${inputClass} mt-1 font-bold`} />
-        </label>
-
-        {askCost && (
-          <label className="block max-w-xs">
-            <span className="font-semibold text-gray-800">Giá nhập mỗi cái <span className="text-primary-600">*</span></span>
-            <MoneyInput value={unitCost} onValueChange={setUnitCost} min={1} label="Giá nhập" className={`${inputClass} mt-1`} placeholder="VD: 80.000" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label className="block">
+            <span className="font-semibold text-gray-800">Tổng số lượng nhập <span className="text-primary-600">*</span></span>
+            <QuantityInput value={declaredQuantity} onValueChange={setDeclaredQuantity} min={1} max={1000000} label="Tổng số lượng nhập"
+              className={`${inputClass} mt-1 font-bold`} />
           </label>
-        )}
+          {askCost && (
+            <label className="block">
+              <span className="font-semibold text-gray-800">Giá nhập mỗi cái <span className="text-primary-600">*</span></span>
+              <MoneyInput value={unitCost} onValueChange={setUnitCost} min={1} label="Giá nhập" className={`${inputClass} mt-1`} placeholder="VD: 80.000" />
+            </label>
+          )}
+        </div>
 
         <div className="space-y-2">
           <p className="flex justify-between font-semibold text-gray-800">
