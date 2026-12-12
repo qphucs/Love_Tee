@@ -6,7 +6,7 @@ import coupleApi from '../../services/coupleApi';
  * Bảng xếp hạng cặp đôi from TOP 1: the couples together the longest (love days). Public, names and days only.
  * Hidden when it does not load or there is no couple yet.
  */
-const CoupleLeaderboard = () => {
+const CoupleLeaderboard = ({ variant = 'card' }) => {
   const [rows, setRows] = useState(null);
 
   useEffect(() => {
@@ -18,12 +18,13 @@ const CoupleLeaderboard = () => {
   }, []);
 
   if (!rows || rows.length === 0) return null;
-  const [first, ...others] = rows;
+  const banner = variant === 'banner';
+  const [first, ...others] = banner ? rows.slice(0, 4) : rows;
 
-  return (
-    <section aria-labelledby="couple-leaderboard" className="rounded-2xl border border-warm-200 bg-white p-6">
-      <h2 id="couple-leaderboard" className="font-display text-xl font-bold uppercase text-ink">Bảng xếp hạng cặp đôi</h2>
-      <p className="mt-1 text-sm text-warm-500">Xếp theo số ngày yêu, từ cặp yêu lâu nhất.</p>
+  const body = (
+    <>
+      <h2 id="couple-leaderboard" className={`font-display font-bold uppercase text-ink ${banner ? 'text-lg' : 'text-xl'}`}>Bảng xếp hạng cặp đôi</h2>
+      <p className={`mt-1 text-warm-500 ${banner ? 'text-xs' : 'text-sm'}`}>Xếp theo số ngày yêu, từ cặp yêu lâu nhất.</p>
 
       <div className="mt-5 flex items-center gap-4 rounded-xl bg-primary-600 px-5 py-4 text-cream">
         <Crown className="h-7 w-7 shrink-0 text-cream" aria-hidden="true" />
@@ -50,6 +51,23 @@ const CoupleLeaderboard = () => {
           ))}
         </ol>
       )}
+    </>
+  );
+
+  if (banner) {
+    return (
+      <section aria-labelledby="couple-leaderboard" className="relative">
+        <div className="absolute inset-0 translate-x-3 translate-y-3 rounded-xl border border-cream/25" aria-hidden="true" />
+        <div className="relative flex min-h-[340px] flex-col justify-center rounded-xl bg-cream p-6 text-ink">
+          {body}
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section aria-labelledby="couple-leaderboard" className="rounded-2xl border border-warm-200 bg-white p-6">
+      {body}
     </section>
   );
 };
