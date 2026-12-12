@@ -153,6 +153,21 @@ class InvoiceStatusServiceTest {
     }
 
     @Test
+    void anOnlineOrderIsRefundedOnlyWithinThreeDaysOfDelivery() {
+        Invoice late = online("completed");
+        late.setCompletedAt(NOW.minusDays(4));
+        assertThatThrownBy(() -> service.changeStatusByShop(late, change("refunded", "Hàng lỗi"), 1, true))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("3 ngày");
+        assertThat(late.getInvoiceStatus()).isEqualTo("completed");
+
+        Invoice inTime = online("completed");
+        inTime.setCompletedAt(NOW.minusDays(2));
+        service.changeStatusByShop(inTime, change("refunded", "Hàng lỗi"), 1, true);
+        assertThat(inTime.getInvoiceStatus()).isEqualTo("refunded");
+        verify(voucherService).releaseVouchersOfInvoice(40);
+    }
+
+    @Test
     void aWalkInCustomerHasNoWalletToRefundInto() {
         Invoice invoice = online("completed");
         invoice.setCustomerId(8L);
@@ -164,7 +179,8 @@ class InvoiceStatusServiceTest {
 
     private static Invoice online(String status) {
         Invoice invoice = Invoice.builder().invoiceId(40L).invoiceCode("INV40").invoiceChannel("online").invoiceStatus(status)
-                .grandTotal(BigDecimal.valueOf(500_000)).build();
+                .grandTotal(BigDecimal.valueOf(500_000))
+                .completedAt("completed".equals(status) ? InMemoryStock.NOW.minusDays(1) : null).build();
         invoice.addDetail(InvoiceDetail.builder().variant(ProductVariant.builder().variantId(5L).build()).quantity(2).build());
         return invoice;
     }

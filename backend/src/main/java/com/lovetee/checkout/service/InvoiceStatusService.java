@@ -43,6 +43,9 @@ public class InvoiceStatusService {
 
     private static final int NOTE_MAX = 1000;
 
+    /** Online order: the admin may refund a delivered order only within this many days after delivery. */
+    public static final int RETURN_WINDOW_DAYS = 3;
+
     private final InvoiceRepository invoiceRepository;
     private final InvoiceHistoryRepository historyRepository;
     private final InvoiceStockService stockService;
@@ -198,6 +201,16 @@ public class InvoiceStatusService {
         // goods already given back at the counter were refunded there: refunding the whole invoice would pay them twice
         if (target == InvoiceStatus.REFUNDED && returnRepository.existsByInvoiceId(invoice.getInvoiceId().intValue())) {
             throw new ConflictException("Hoá đơn đã có phiếu đổi / trả tại quầy: trả tiếp các món còn lại ở màn Đổi / trả, không hoàn cả hoá đơn");
+        }
+
+        if (target == InvoiceStatus.REFUNDED && current == InvoiceStatus.COMPLETED && !invoice.isPos()) {
+            LocalDateTime delivered = invoice.getCompletedAt();
+            if (delivered == null) {
+                throw new ConflictException("Không xác định được ngày giao, không thể hoàn trả đơn này");
+            }
+            if (now().isAfter(delivered.plusDays(RETURN_WINDOW_DAYS))) {
+                throw new ConflictException("Đã quá " + RETURN_WINDOW_DAYS + " ngày kể từ khi giao, không còn hoàn trả đơn online");
+            }
         }
 
         if (InvoiceStatusPolicy.deductsStock(current, target)) {
