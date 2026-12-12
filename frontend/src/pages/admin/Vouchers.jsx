@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Check, ChevronRight, Copy, Pencil, Plus, Power, RotateCcw, Ticket } from 'lucide-react';
+import { Check, Copy, Eye, Pencil, Plus, Power, RotateCcw, Ticket } from 'lucide-react';
 import { CellStack, MobileCard } from '../../components/ui';
-import useWideScreen from '../../hooks/useWideScreen';
 import { adminVoucherApi } from '../../services/adminApi';
-import Drawer, { DetailGrid } from '../../components/admin/Drawer';
+import { DetailGrid } from '../../components/admin/Drawer';
+import Modal from '../../components/ui/Modal';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
 import MoneyText from '../../components/shared/MoneyText';
@@ -26,8 +26,6 @@ import CreateVoucherModal from './CreateVoucherModal';
 
 const FILTER_DEFAULTS = { group: '', channel: '', condition: '', isPublic: '', isActive: '', state: '', sort: '', from: '', to: '' };
 
-const CHANNEL_SHORT = { online: 'Chỉ online', pos: 'Chỉ tại quầy' };
-
 /** Group badge: "Giảm giá" / "Miễn phí ship" / "Quà tặng". */
 const GroupBadge = ({ voucher }) => {
   const group = VOUCHER_GROUPS.find((item) => item.value === voucher.group);
@@ -37,13 +35,6 @@ const GroupBadge = ({ voucher }) => {
     </span>
   );
 };
-
-/** Conditions that narrow who can use it: "Chỉ online · Đơn đầu tiên · Cặp đôi". */
-const conditionText = (voucher) => [
-  CHANNEL_SHORT[voucher.channel],
-  voucher.firstOrderOnly && 'Đơn đầu tiên',
-  voucher.isCoupleOnly && 'Cặp đôi',
-].filter(Boolean).join(' · ');
 
 const valueText = (voucher) => {
   switch (voucher.discountType) {
@@ -89,25 +80,6 @@ const deadline = (voucher) => {
   if (end < now) return { text: 'Đã hết hạn', tone: '' };
   const days = Math.ceil((end - now) / DAY);
   return { text: days <= 1 ? 'Hết hạn hôm nay' : `Còn ${days} ngày`, tone: days <= 7 ? 'font-semibold text-red-600' : '' };
-};
-
-/** Used count with a bar against the limit (or against the vouchers issued when there is no limit). */
-const UsageCell = ({ voucher }) => {
-  const total = voucher.usageLimit > 0 ? voucher.usageLimit : voucher.issuedCount;
-  const ratio = total > 0 ? Math.min(1, voucher.usedCount / total) : 0;
-  return (
-    <div className="min-w-0">
-      <div className="flex items-baseline gap-1 tabular-nums text-warm-900">
-        <span className="font-semibold">{voucher.usedCount}</span>
-        <span className="text-xs text-warm-500">{voucher.usageLimit > 0 ? `/ ${voucher.usageLimit}` : 'lượt'}</span>
-      </div>
-      <div className="mt-1 h-1.5 w-full max-w-28 bg-warm-100" role="progressbar" aria-label={`Đã dùng ${voucher.code}`}
-        aria-valuemin={0} aria-valuemax={total || 0} aria-valuenow={voucher.usedCount}>
-        <div className="h-full bg-primary-600" style={{ width: `${Math.round(ratio * 100)}%` }} />
-      </div>
-      <p className="mt-1 truncate text-xs text-warm-500 tabular-nums">{voucher.usedCount} / {voucher.issuedCount ?? 0} đã cấp</p>
-    </div>
-  );
 };
 
 /** The code in a black block with a copy button. */
@@ -166,7 +138,7 @@ const VoucherInvoices = ({ voucherId }) => {
 };
 
 /** Detail: the voucher, its usage numbers and the invoices that used it. */
-const VoucherDrawer = ({ voucherId, onClose, onEdit, onToggle, inline = false }) => {
+const VoucherWindow = ({ voucherId, onClose, onEdit, onToggle }) => {
   const [detail, setDetail] = useState(null);
   const [error, setError] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -177,10 +149,11 @@ const VoucherDrawer = ({ voucherId, onClose, onEdit, onToggle, inline = false })
   }, [voucherId, reloadKey]);
   const voucher = detail?.voucher;
   return (
-    <Drawer open inline={inline} onClose={onClose} title={voucher ? voucher.title : 'Voucher'}
-      badge={voucher && <StatePill voucher={voucher} />}
-      footer={voucher && (
+    <Modal open size="xl" onClose={onClose} title={voucher ? voucher.title : 'Voucher'}
+      description={voucher ? runState(voucher).label : undefined}
+      footer={(
         <>
+          {voucher && (<>
           <button type="button" onClick={() => onEdit(voucher)}
             className="inline-flex items-center gap-1.5 rounded-xl bg-warm-100 px-4 py-2 text-sm font-medium hover:bg-warm-200">
             <Pencil className="w-4 h-4" /> Sửa voucher
@@ -188,7 +161,8 @@ const VoucherDrawer = ({ voucherId, onClose, onEdit, onToggle, inline = false })
           <button type="button" onClick={async () => { if (await onToggle(voucher)) setReloadKey((key) => key + 1); }}
             className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-medium ${voucher.isActive ? 'bg-red-50 text-red-600 hover:bg-red-100' : 'bg-warm-900 text-white hover:bg-black'}`}>
             <Power className="w-4 h-4" /> {voucher.isActive ? 'Tắt voucher' : 'Bật voucher'}
-          </button>
+          </button></>)}
+          <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl border border-gray-200 text-sm text-gray-600">Đóng</button>
         </>
       )}>
       {error ? <ErrorState title="Không tải được voucher" message={error.message} /> : !detail ? <Loading text="Đang tải voucher..." /> : (
@@ -225,7 +199,7 @@ const VoucherDrawer = ({ voucherId, onClose, onEdit, onToggle, inline = false })
           </section>
         </div>
       )}
-    </Drawer>
+    </Modal>
   );
 };
 
@@ -234,7 +208,6 @@ const VoucherDrawer = ({ voucherId, onClose, onEdit, onToggle, inline = false })
  * only extend their end date, raise their limit or turn on / off. Nothing is deleted. Server paging kept in the URL.
  */
 const Vouchers = () => {
-  const wide = useWideScreen();
   const voucherList = useListQuery({
     defaults: FILTER_DEFAULTS,
     fetcher: ({ condition, from, to, ...query }, options) => adminVoucherApi.search({
@@ -351,7 +324,7 @@ const Vouchers = () => {
         </div>
       </div>
 
-      <div className={`list-body ${viewing && wide ? 'grid grid-rows-[minmax(0,1fr)] grid-cols-[minmax(0,1fr)_minmax(360px,28rem)] items-start gap-5' : ''}`}>
+      <div className="list-body">
       <div className="list-card self-stretch min-w-0 bg-white rounded-2xl border border-gray-100 overflow-hidden">
         {loading && !list ? <Loading text="Đang tải voucher..." /> : error ? (
           <div className="p-4"><ErrorState title="Không tải được voucher" message={error.message} onRetry={() => load()} /></div>
@@ -372,52 +345,47 @@ const Vouchers = () => {
               ))}
             </ul>
             <div className="list-scroll hidden md:block overflow-x-auto">
-            <table className="w-full min-w-[820px] table-fixed text-sm">
+            <table className="w-full min-w-[860px] table-fixed text-sm">
               <colgroup>
-                <col className="w-[28%]" /><col className="w-[22%]" /><col className="w-[18%]" /><col className="w-[15%]" /><col className="w-[13%]" /><col className="w-12" />
+                <col className="w-14" /><col className="w-[30%]" /><col className="w-[18%]" /><col className="w-[12%]" /><col className="w-[14%]" /><col className="w-[14%]" /><col className="w-28" />
               </colgroup>
               <thead className="bg-gray-50 text-gray-500 text-left">
-                <tr>
+ <tr>
+                  <th className="px-4 py-3 font-medium">STT</th>
                   <SortHeader field="code" label="Voucher" sort={params.sort} onSort={onSort} />
                   <th className="px-4 py-3 font-medium">Ưu đãi</th>
                   <SortHeader field="usedCount" label="Đã dùng" sort={params.sort} onSort={onSort} first="desc" />
                   <SortHeader field="endDate" label="Hạn dùng" sort={params.sort} onSort={onSort} first="desc" />
                   <th className="px-4 py-3 font-medium">Trạng thái</th>
-                  <th className="px-2 py-3"><span className="sr-only">Mở chi tiết</span></th>
+                  <th className="px-4 py-3 font-medium text-right">Chức năng</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
-                {items.map((voucher) => {
-                  const open = voucher.voucherId === viewing;
+                {items.map((voucher, index) => {
                   const due = deadline(voucher);
                   return (
-                    <tr key={voucher.voucherId} onClick={() => setViewing(voucher.voucherId)}
-                      className={`cursor-pointer ${open ? 'bg-primary-50' : 'hover:bg-gray-50'}`}>
+                    <tr key={voucher.voucherId} className="hover:bg-gray-50">
+                      <td className="px-4 py-3 text-gray-500 tabular-nums">{list.page * list.size + index + 1}</td>
                       <td className="px-4 py-3">
                         <CellStack
                           primary={<span className="font-mono font-semibold"><Highlight text={voucher.code} keyword={keyword} /></span>}
-                          secondary={(
-                            <>
-                              <Highlight text={voucher.title} keyword={keyword} />
-                              {conditionText(voucher) && <span className="text-primary-600"> · {conditionText(voucher)}</span>}
-                            </>
-                          )} />
+                          secondary={<Highlight text={voucher.title} keyword={keyword} />} />
                       </td>
                       <td className="px-4 py-3">
-                        <CellStack
-                          primary={<span className="flex min-w-0 items-center gap-1.5"><GroupBadge voucher={voucher} /><span className="truncate font-semibold tabular-nums">{valueText(voucher)}</span></span>}
-                          secondary={limitsText(voucher)} />
+                        <span className="flex min-w-0 items-center gap-1.5"><GroupBadge voucher={voucher} /><span className="truncate font-semibold tabular-nums">{valueText(voucher)}</span></span>
                       </td>
-                      <td className="px-4 py-3"><UsageCell voucher={voucher} /></td>
+                      <td className="px-4 py-3 tabular-nums">
+                        <span className="font-semibold">{voucher.usedCount}</span>
+                        <span className="text-xs text-warm-500">{voucher.usageLimit > 0 ? ` / ${voucher.usageLimit}` : ' lượt'}</span>
+                      </td>
                       <td className="px-4 py-3">
                         <CellStack primary={formatDate(voucher.endDate)} secondary={<span className={due.tone}>{due.text}</span>} />
                       </td>
                       <td className="px-4 py-3"><StatePill voucher={voucher} /></td>
-                      <td className="px-2 py-3 text-right">
-                        <button type="button" aria-label={`Mở chi tiết ${voucher.code}`}
-                          onClick={(event) => { event.stopPropagation(); setViewing(voucher.voucherId); }}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-warm-400 hover:bg-warm-100 hover:text-warm-900">
-                          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                      <td className="px-4 py-3 text-right">
+                        <button type="button" onClick={() => setViewing(voucher.voucherId)} aria-label={`Chi tiết ${voucher.code}`}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-700 hover:border-primary-300 hover:text-primary-600">
+                          <Eye className="w-3.5 h-3.5" /> Chi tiết
                         </button>
                       </td>
                     </tr>
@@ -433,7 +401,7 @@ const Vouchers = () => {
         )}
       </div>
       {viewing && (
-        <VoucherDrawer key={viewing} voucherId={viewing} inline={wide} onClose={() => setViewing(null)}
+        <VoucherWindow key={viewing} voucherId={viewing} onClose={() => setViewing(null)}
           onEdit={(voucher) => { setViewing(null); setEditing({ voucher }); }} onToggle={toggleVoucher} />
       )}
       </div>
