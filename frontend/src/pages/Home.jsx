@@ -6,6 +6,7 @@ import CategoryIcon from '../components/ui/CategoryIcon';
 import Loading from '../components/shared/Loading';
 import HeroLoveCounter from '../components/home/HeroLoveCounter';
 import useToast from '../hooks/useToast';
+import CoupleLeaderboard from './loveday/CoupleLeaderboard';
 import { getCategories, getProducts } from '../services/productApi';
 import { topLevelCategories } from '../utils/categoryTree';
 
@@ -225,7 +226,7 @@ const Home = () => {
       )}
 
       {/* Love Day */}
-      <section className={`container-page pb-20 ${pairProducts.length ? '' : 'pt-16'}`}>
+      <section className={`container-page pb-16 ${pairProducts.length ? '' : 'pt-16'}`}>
         <div className="grid items-center gap-10 border-t border-warm-200 pt-16 lg:grid-cols-[1.1fr_1fr]">
           <div className="flex flex-col gap-4">
             <span className="eyebrow text-primary-600">Love Day</span>
@@ -246,6 +247,11 @@ const Home = () => {
             ))}
           </div>
         </div>
+      </section>
+
+      {/* Bảng xếp hạng cặp đôi (ẩn khi chưa có cặp nào) */}
+      <section className="container-page pb-20">
+        <CoupleLeaderboard />
       </section>
     </div>
   );
