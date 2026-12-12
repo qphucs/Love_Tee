@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ChevronRight, ReceiptText, RotateCcw } from 'lucide-react';
+import { Eye, ReceiptText, RotateCcw } from 'lucide-react';
 import Pagination from '../shared/Pagination';
 import SearchBox from '../shared/SearchBox';
 import Highlight from '../shared/Highlight';
@@ -109,7 +109,7 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
   const hasFilters = status || channel !== defaultChannel || payment || keyword || fromDate || toDate || dateBy;
   const items = list?.items || [];
 
-  // If in details view and no invoice selected yet, open the latest/first invoice
+  // Details view: the side panel always shows an invoice, so open the first one when none is selected.
   useEffect(() => {
     if (isDetailsView && !selectedId && items.length > 0) {
       selectInvoice(items[0].invoiceId);
@@ -163,7 +163,7 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
         )}
       </div>
 
-      <div className={`list-body ${selectedId && wide ? 'grid grid-rows-[minmax(0,1fr)] grid-cols-[minmax(0,1fr)_minmax(440px,36rem)] gap-5 items-start' : ''}`}>
+      <div className={`list-body ${isDetailsView && selectedId && wide ? 'grid grid-rows-[minmax(0,1fr)] grid-cols-[minmax(0,1fr)_minmax(440px,36rem)] gap-5 items-start' : ''}`}>
       <div className="list-card self-stretch bg-white rounded-2xl border border-gray-100 overflow-hidden min-w-0">
         {loading && !list ? <Loading text="Đang tải hóa đơn..." /> : error ? (
           <div className="p-4"><ErrorState title="Không tải được hóa đơn" message={error.message} onRetry={() => load()} /></div>
@@ -185,27 +185,29 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
               ))}
             </ul>
             <div className="list-scroll hidden md:block overflow-x-auto">
-            <table className="w-full text-sm table-fixed min-w-[760px]">
+            <table className="w-full text-sm table-fixed min-w-[820px]">
               <colgroup>
-                <col className="w-[24%]" /><col className="w-[24%]" /><col className="w-[18%]" /><col className="w-[16%]" /><col className="w-[14%]" /><col className="w-12" />
+                <col className="w-[5%]" /><col className="w-[22%]" /><col className="w-[21%]" /><col className="w-[16%]" /><col className="w-[15%]" /><col className="w-[11%]" /><col className="w-[10%]" />
               </colgroup>
               <thead className="bg-gray-50 text-gray-500 text-left">
                 <tr>
+                  <th className="px-4 py-3 font-medium text-center">STT</th>
                   <th className="px-4 py-3 font-medium">Mã đơn</th>
                   <th className="px-4 py-3 font-medium">Khách hàng</th>
                   <th className="px-4 py-3 font-medium text-right">Tổng tiền</th>
                   <th className="px-4 py-3 font-medium">Trạng thái</th>
                   <th className="px-4 py-3 font-medium">Ngày tạo</th>
-                  <th className="px-2 py-3"><span className="sr-only">Mở chi tiết</span></th>
+                  <th className="px-4 py-3 font-medium text-right">Chi tiết</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
-                {items.map((row) => {
+                {items.map((row, index) => {
                   const open = String(row.invoiceId) === selectedId;
                   const time = formatDateTime(row.createdAt, { seconds: false }).split(' ')[1];
                   return (
                     <tr key={row.invoiceId} onClick={() => selectInvoice(row.invoiceId)}
                       className={`cursor-pointer ${open ? 'bg-primary-50' : 'hover:bg-gray-50'}`}>
+                      <td className="px-4 py-3 text-center tabular-nums text-warm-500">{list.page * list.size + index + 1}</td>
                       <td className="px-4 py-3">
                         <CellStack
                           primary={(
@@ -239,11 +241,11 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
                         )}
                       </td>
                       <td className="px-4 py-3"><CellStack primary={formatDate(row.createdAt)} secondary={time} /></td>
-                      <td className="px-2 py-3 text-right">
-                        <button type="button" aria-label={`Mở chi tiết ${row.invoiceCode}`}
+                      <td className="px-4 py-3 text-right">
+                        <button type="button" aria-label={`Chi tiết ${row.invoiceCode}`}
                           onClick={(event) => { event.stopPropagation(); selectInvoice(row.invoiceId); }}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-warm-400 hover:bg-warm-100 hover:text-warm-900">
-                          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                          className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-700 hover:border-primary-300 hover:text-primary-600">
+                          <Eye className="w-3.5 h-3.5" aria-hidden="true" /> Chi tiết
                         </button>
                       </td>
                     </tr>
@@ -261,8 +263,9 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
       </div>
 
       {selectedId && (
+        // the list opens a small window over the page; the details view keeps the detail panel beside the list
         <InvoiceDrawer key={selectedId} api={api} invoiceId={selectedId} onClose={closeDrawer} onChanged={load}
-          showCustomLinks={showCustomLinks} inline={wide} />
+          showCustomLinks={showCustomLinks} inline={isDetailsView && wide} modal={!isDetailsView} />
       )}
       </div>
     </div>
