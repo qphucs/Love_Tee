@@ -22,7 +22,7 @@ import { ColorImagesWindow, ColorThumb } from './ColorImages';
 import { DEFAULT_GENDER, GENDER_LABELS, genderSuffix, inputClass, marginOf } from './productFormOptions';
 
 // priceOverride is a number (null = empty)
-const EMPTY_VARIANT = { color: '', sizes: [], priceOverride: null };
+const EMPTY_VARIANT = { colors: [], sizes: [], priceOverride: null };
 const sameText = (a, b) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase();
 const chipClass = (on) => `inline-flex items-center justify-center gap-2 min-w-12 h-10 px-3.5 rounded-lg border text-sm ${on ? 'border-primary-600 bg-primary-50 text-primary-700 font-semibold' : 'border-gray-200 bg-white text-gray-700 hover:border-primary-300'}`;
 
@@ -98,6 +98,8 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
 
   /** Sizes of the list this colour does not have yet on this product (a discontinued variant still has it). */
   const missingSizes = (color) => attributes.activeSizes.filter((size) => !variants.some((variant) => sameText(variant.size, size.name) && sameText(variant.color, color)));
+  /** Sizes still missing for at least one of the chosen colours. */
+  const sizesToOffer = (colors) => attributes.activeSizes.filter((size) => colors.some((color) => missingSizes(color).some((item) => item.sizeId === size.sizeId)));
   const selectableColors = attributes.activeColors.filter((color) => missingSizes(color.name).length > 0);
 
   const updateForm = (changes) => {
@@ -115,11 +117,15 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
       setFormError(message);
       toast.error(CHECK_FIELDS_MESSAGE);
     };
-    if (!form.color || form.sizes.length === 0) return invalid('Vui lòng chọn màu và ít nhất một size.');
+    if (form.colors.length === 0 || form.sizes.length === 0) return invalid('Vui lòng chọn ít nhất một màu và một size.');
     if (form.priceOverride != null && form.priceOverride < 0) return invalid('Giá riêng không được âm.');
     setSaving(true);
     try {
-      const saved = await adminProductApi.addVariants(productId, form);
+      const saved = [];
+      for (const color of form.colors) {
+        const sizes = form.sizes.filter((size) => missingSizes(color).some((item) => sameText(item.name, size)));
+        if (sizes.length) saved.push(...await adminProductApi.addVariants(productId, { color, sizes, priceOverride: form.priceOverride }));
+      }
       release();
       setAdding(null);
       toast.success(`Đã thêm ${saved.length} biến thể${thenImport ? '' : ' (số lượng 0, hãy nhập kho để bán)'}`);
@@ -155,11 +161,11 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
     }
   };
 
-  const saveImport = async ({ declaredQuantity, supplierName, note, lines }) => {
+  const saveImport = async ({ declaredQuantity, supplierName, note, lines, unitCost }) => {
     const created = await inventoryApi.createDocument({
       type: 'import', declaredQuantity, supplierName, note,
-      // the price was typed with the product: a receipt buys at the variant's own cost, so the cost stays as it is
-      lines: lines.map(({ key, quantity }) => ({ variantId: key, quantity, unitCost: variants.find((variant) => variant.variantId === key)?.costPrice })),
+      // one purchase price for the whole receipt
+      lines: lines.map(({ key, quantity }) => ({ variantId: key, quantity, unitCost })),
     });
     setImporting(false);
     toast.success(`Đã lập phiếu ${created.document.documentCode}`);
@@ -277,7 +283,7 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
       )}
 
       {importing && (
-        <ProductImportModal productName={productName} onClose={() => setImporting(false)} onSave={saveImport}
+        <ProductImportModal askCost defaultCost={variants.find((variant) => variant.costPrice != null)?.costPrice ?? null} productName={productName} onClose={() => setImporting(false)} onSave={saveImport}
           rows={variants.filter((variant) => variant.isActive).map((variant) => ({
             key: variant.variantId, sku: variant.sku, label: `${variant.size} / ${variant.color}${genderSuffix(variant.gender)}`, stock: variant.stockQuantity,
           }))} />
@@ -313,29 +319,33 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
               Chỉ hiện size và màu <strong>chưa có</strong>.{variants.length > 0 && <> Đã có: {variants.map((variant) => `${variant.size}/${variant.color}`).join(', ')}.</>}
             </p>
             <div>
-              <p className="font-semibold text-gray-800 mb-2">1. Chọn màu <span className="text-primary-600">*</span></p>
+              <p className="font-semibold text-gray-800 mb-2">1. Chọn màu (được chọn nhiều) <span className="text-primary-600">*</span></p>
               {selectableColors.length === 0 && !attributes.loading && <p className="text-amber-700">Sản phẩm đã có đủ mọi tổ hợp size và màu đang dùng.</p>}
               <div className="flex flex-wrap gap-2">
                 {selectableColors.map((color) => (
-                  <button key={color.colorId} type="button" aria-pressed={sameText(adding.form.color, color.name)}
-                    onClick={() => updateForm({ color: color.name, sizes: [] })}
-                    className={chipClass(sameText(adding.form.color, color.name))}>
+                  <button key={color.colorId} type="button" aria-pressed={adding.form.colors.includes(color.name)}
+                    onClick={() => {
+                      const colors = adding.form.colors.includes(color.name) ? adding.form.colors.filter((item) => item !== color.name) : [...adding.form.colors, color.name];
+                      const offered = sizesToOffer(colors).map((size) => size.name);
+                      updateForm({ colors, sizes: adding.form.sizes.filter((size) => offered.includes(size)) });
+                    }}
+                    className={chipClass(adding.form.colors.includes(color.name))}>
                     <span className="w-3.5 h-3.5 rounded-full border border-gray-300" style={{ backgroundColor: color.hexCode }} aria-hidden="true" />
                     {color.name}
                   </button>
                 ))}
               </div>
             </div>
-            {adding.form.color && (
+            {adding.form.colors.length > 0 && (
               <div>
-                <p className="font-semibold text-gray-800 mb-2">2. Chọn size còn thiếu của màu {adding.form.color} <span className="text-primary-600">*</span></p>
+                <p className="font-semibold text-gray-800 mb-2">2. Chọn size <span className="text-primary-600">*</span></p>
                 <div className="flex flex-wrap gap-2">
-                  {missingSizes(adding.form.color).map((size) => (
+                  {sizesToOffer(adding.form.colors).map((size) => (
                     <button key={size.sizeId} type="button" aria-pressed={adding.form.sizes.includes(size.name)} onClick={() => toggleSize(size.name)}
                       className={chipClass(adding.form.sizes.includes(size.name))}>{size.name}</button>
                   ))}
                 </div>
-                <p className="mt-2 text-xs text-gray-500">Chọn được nhiều size. Sẽ tạo: <strong className="text-gray-900">{adding.form.sizes.length ? adding.form.sizes.map((size) => `${size}/${adding.form.color}`).join(', ') : 'chưa chọn size'}</strong></p>
+                <p className="mt-2 text-xs text-gray-500">Chọn được nhiều màu và nhiều size. Sẽ tạo: <strong className="text-gray-900">{adding.form.sizes.length ? `${adding.form.colors.length * adding.form.sizes.length} biến thể (${adding.form.colors.join(', ')} × ${adding.form.sizes.join(', ')})` : 'chưa chọn size'}</strong></p>
               </div>
             )}
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">

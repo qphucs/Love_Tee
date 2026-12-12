@@ -1,17 +1,18 @@
 import { useState } from 'react';
 import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import Modal from '../../../components/ui/Modal';
-import { QuantityInput } from '../../../components/ui/NumberInput';
+import { MoneyInput, QuantityInput } from '../../../components/ui/NumberInput';
 import useUnsavedChanges from '../../../hooks/useUnsavedChanges';
 import { inputClass } from './productFormOptions';
 
 /**
  * "Lập phiếu nhập hàng" at the product page. A total is declared, then shared out to the variants: it is saved only when they
- * add up to exactly the total. The receipt has no prices: only quantities.
+ * add up to exactly the total. askCost: also asks one purchase price (giá nhập) for every line.
  * rows: [{ key, sku, label, stock }]; initial: what a former onSave gave (the form of a new product keeps it until it is saved).
  * onSave receives the answers and the lines [{ key, quantity }]; it closes the modal itself, a thrown error keeps it open.
  */
-const ProductImportModal = ({ productName, rows, initial, onClose, onSave }) => {
+const ProductImportModal = ({ productName, rows, initial, onClose, onSave, askCost = false, defaultCost = null }) => {
+  const [unitCost, setUnitCost] = useState(defaultCost != null ? Number(defaultCost) : null);
   const [declaredQuantity, setDeclaredQuantity] = useState(initial?.declaredQuantity ?? null);
   const [quantities, setQuantities] = useState(initial?.quantities ?? {});
   const [supplierName, setSupplierName] = useState(initial?.supplierName ?? '');
@@ -24,7 +25,7 @@ const ProductImportModal = ({ productName, rows, initial, onClose, onSave }) => 
   const total = declaredQuantity || 0;
   const over = allocated > total;
   const under = allocated < total;
-  const blocked = total === 0 || allocated !== total;
+  const blocked = total === 0 || allocated !== total || (askCost && !(unitCost > 0));
   const dirty = Boolean(declaredQuantity || allocated || supplierName.trim() || note.trim());
   const { guardClose, release } = useUnsavedChanges(dirty && !initial);
   const close = guardClose(onClose);
@@ -42,7 +43,7 @@ const ProductImportModal = ({ productName, rows, initial, onClose, onSave }) => 
     setSaving(true);
     try {
       await onSave({
-        declaredQuantity, quantities, supplierName: supplierName.trim() || null, note: note.trim() || null,
+        declaredQuantity, unitCost, quantities, supplierName: supplierName.trim() || null, note: note.trim() || null,
         lines: shared.map((row) => ({ key: row.key, quantity: quantities[row.key] })),
       });
       release();
@@ -75,6 +76,13 @@ const ProductImportModal = ({ productName, rows, initial, onClose, onSave }) => 
           <QuantityInput value={declaredQuantity} onValueChange={setDeclaredQuantity} min={1} max={1000000} label="Tổng số lượng nhập"
             className={`${inputClass} mt-1 font-bold`} />
         </label>
+
+        {askCost && (
+          <label className="block max-w-xs">
+            <span className="font-semibold text-gray-800">Giá nhập mỗi cái <span className="text-primary-600">*</span></span>
+            <MoneyInput value={unitCost} onValueChange={setUnitCost} min={1} label="Giá nhập" className={`${inputClass} mt-1`} placeholder="VD: 80.000" />
+          </label>
+        )}
 
         <div className="space-y-2">
           <p className="flex justify-between font-semibold text-gray-800">
