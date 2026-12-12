@@ -9,13 +9,12 @@ import { inventoryApi } from '../../services/storeApi';
 
 const TABS = [
   { key: 'stock', label: 'Số tồn' },
-  { key: 'import', label: 'Nhập hàng' },
-  { key: 'export', label: 'Xuất hàng' },
+  { key: 'documents', label: 'Nhập / xuất hàng' },
   { key: 'history', label: 'Lịch sử' },
 ];
 
 // old links: ?tab=documents was the list of every document, now the receipts
-const TAB_ALIASES = { documents: 'import' };
+const TAB_ALIASES = { import: 'documents', export: 'documents' };
 
 /**
  * "Xuất nhập tồn": the one stock of the shop (online orders and the counter sell from it). "Số tồn" (what is on the
@@ -91,8 +90,7 @@ const InventoryBoard = ({ isAdmin = false }) => {
       {tab === 'stock' && (
         <StockTab isAdmin={isAdmin} reloadKey={reloadKey} onNewDocument={openDocument} onHistory={openHistory} />
       )}
-      {tab === 'import' && <DocumentsTab kind="import" isAdmin={isAdmin} reloadKey={reloadKey} onNewDocument={openDocument} />}
-      {tab === 'export' && <DocumentsTab kind="export" isAdmin={isAdmin} reloadKey={reloadKey} onNewDocument={openDocument} />}
+      {tab === 'documents' && <DocumentsTab kind="all" isAdmin={isAdmin} reloadKey={reloadKey} onNewDocument={openDocument} />}
       {tab === 'history' && <HistoryTab reloadKey={reloadKey} />}
 
       {form && <DocumentFormModal initial={form} isAdmin={isAdmin} onClose={() => setForm(null)} onSaved={saved} />}

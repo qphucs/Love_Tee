@@ -17,14 +17,17 @@ const TYPE_BADGES = {
   import: ['bg-emerald-50 text-emerald-700', 'bg-emerald-600'],
   export: ['bg-orange-50 text-orange-700', 'bg-orange-500'],
   dispose: ['bg-red-50 text-red-700', 'bg-red-600'],
+  adjust: ['bg-sky-50 text-sky-700', 'bg-sky-500'],
 };
+
+const EXTRA_TYPES = { adjust: { label: 'Phiếu kiểm kê', short: 'Kiểm kê' } };
 
 const TypePill = ({ type }) => {
   const [badge, dot] = TYPE_BADGES[type] || ['bg-gray-100 text-gray-600', 'bg-gray-400'];
   return (
     <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${badge}`}>
       <span className={`h-1.5 w-1.5 rounded-full ${dot}`} aria-hidden="true" />
-      {DOCUMENT_TYPES[type]?.short || type}
+      {(DOCUMENT_TYPES[type] || EXTRA_TYPES[type])?.short || type}
     </span>
   );
 };
@@ -41,6 +44,20 @@ const BUTTON_TONES = {
  * buttons are the documents that can be written from the tab (adminOnly: the admin only).
  */
 const KINDS = {
+  all: {
+    prefix: 'doc',
+    type: '',
+    typeOptions: ['import', 'export', 'dispose', 'adjust'],
+    allLabel: 'Tất cả phiếu',
+    search: 'Tìm theo mã phiếu, nhà cung cấp, lý do…',
+    empty: 'Chưa có phiếu nhập xuất nào',
+    buttons: [
+      { type: 'import', label: 'Lập phiếu nhập', icon: PackagePlus, tone: 'emerald' },
+      { type: 'export', label: 'Lập phiếu xuất', icon: PackageMinus, tone: 'orange', adminOnly: true },
+      { type: 'dispose', label: 'Xuất huỷ hàng hỏng', icon: Trash2, tone: 'red', adminOnly: true },
+    ],
+    staffNote: 'Chỉ quản trị viên được lập phiếu xuất và xuất huỷ.',
+  },
   import: {
     prefix: 'imp',
     type: 'import',
@@ -156,8 +173,8 @@ const DocumentsTab = ({ kind = 'import', isAdmin, reloadKey, onNewDocument }) =>
         <SearchBox {...documentList.search} className="flex-1" placeholder={config.search} ariaLabel="Tìm phiếu xuất nhập" />
         {config.typeOptions && (
           <select value={params.type} onChange={(event) => setParams({ type: event.target.value })} aria-label="Loại phiếu" className="px-3 py-2 border border-gray-200 rounded-xl bg-white text-sm">
-            <option value="">Tất cả phiếu xuất</option>
-            {config.typeOptions.map((key) => <option key={key} value={key}>{DOCUMENT_TYPES[key].label}</option>)}
+            <option value="">{config.allLabel || 'Tất cả phiếu xuất'}</option>
+            {config.typeOptions.map((key) => <option key={key} value={key}>{(DOCUMENT_TYPES[key] || EXTRA_TYPES[key]).label}</option>)}
           </select>
         )}
         <label className="flex items-center gap-2 text-sm text-gray-500">Từ
@@ -188,12 +205,13 @@ const DocumentsTab = ({ kind = 'import', isAdmin, reloadKey, onNewDocument }) =>
               ))}
             </ul>
             <div className="list-scroll hidden md:block overflow-x-auto">
-            <table className="w-full table-fixed text-sm min-w-[720px]">
+            <table className="w-full table-fixed text-sm min-w-[760px]">
               <colgroup>
-                <col className="w-[32%]" /><col className="w-[14%]" /><col className="w-[16%]" /><col className="w-[18%]" /><col className="w-[14%]" /><col className="w-12" />
+                <col className="w-14" /><col className="w-[30%]" /><col className="w-[14%]" /><col className="w-[16%]" /><col className="w-[18%]" /><col className="w-[14%]" /><col className="w-12" />
               </colgroup>
               <thead className="bg-gray-50 text-gray-500 text-left">
                 <tr>
+                  <th className="px-4 py-3 font-medium">STT</th>
                   <th className="px-4 py-3 font-medium">Mã phiếu</th>
                   <th className="px-4 py-3 font-medium">Loại</th>
                   <th className="px-4 py-3 font-medium text-right">Số lượng</th>
@@ -203,11 +221,12 @@ const DocumentsTab = ({ kind = 'import', isAdmin, reloadKey, onNewDocument }) =>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
-                {items.map((document) => {
+                {items.map((document, index) => {
                   const open = document.documentId === openId;
                   return (
                     <tr key={document.documentId} onClick={() => setOpenId(document.documentId)}
                       className={`cursor-pointer ${open ? 'bg-primary-50' : 'hover:bg-gray-50'}`}>
+                      <td className="px-4 py-3 text-gray-500 tabular-nums">{result.page * result.size + index + 1}</td>
                       <td className="px-4 py-3">
                         <CellStack
                           primary={<span className="font-mono font-semibold"><Highlight text={document.documentCode} keyword={keyword} /></span>}
