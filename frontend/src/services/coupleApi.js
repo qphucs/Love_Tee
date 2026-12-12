@@ -8,6 +8,8 @@ export const coupleApi = {
   create: (coupleName, loveId, anniversaryDate) => apiV2.post('/couples', { coupleName, loveId, anniversaryDate }),
   /** Masked preview of an ID LoveTee → { loveId, maskedName, avatarUrl, lookupsLeftThisHour } (404 / 400 / 429 shown by the form). */
   lookup: async (loveId) => (await apiClient.get(`/couples/lookup?loveId=${encodeURIComponent(loveId)}`, { silent: true })).data,
+  /** Public ranking of the couples together the longest → [{ rank, coupleName, loveDays }] (login page). */
+  ranking: async (limit = 5) => (await apiClient.get('/couples/ranking', { params: { limit }, silent: true })).data,
   /** Hồ sơ couple → { state: single | invited | received | active, myLoveId, loveIdChangesLeftToday, couple, invitations, serverNow } */
   summary: async () => (await apiClient.get('/me/couple/summary')).data,
   rename: (coupleId, coupleName) => apiV2.patch(`/couples/${coupleId}`, { coupleName }),

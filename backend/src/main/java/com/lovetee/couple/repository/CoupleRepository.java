@@ -2,6 +2,7 @@ package com.lovetee.couple.repository;
 
 import com.lovetee.couple.entity.Couple;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
@@ -20,6 +21,14 @@ public interface CoupleRepository extends JpaRepository<Couple, Integer>, JpaSpe
 
     /** Couples together now (status active, paired). */
     List<Couple> findByStatusAndPairedAtNotNull(String status);
+
+    /** Active couples, the longest together first (paired_at oldest first); the ranking takes the first rows. */
+    @Query("""
+            SELECT c FROM Couple c
+            WHERE c.status = 'active' AND c.pairedAt IS NOT NULL
+            ORDER BY c.pairedAt ASC, c.coupleId ASC
+            """)
+    List<Couple> findRankingCandidates(Pageable pageable);
 
     /** The active couple the customer belongs to, either as owner or as partner. */
     @Query("""

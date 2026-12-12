@@ -9,7 +9,9 @@ import com.lovetee.couple.dto.response.CoupleSummaryResponse;
 import com.lovetee.couple.dto.response.MilestoneResponse;
 import com.lovetee.couple.dto.response.MyCoupleResponse;
 import com.lovetee.couple.service.CoupleService;
+import com.lovetee.couple.service.CoupleRankingService;
 import com.lovetee.couple.service.CoupleSummaryService;
+import com.lovetee.couple.dto.response.CoupleRankingItemResponse;
 import com.lovetee.couple.service.MilestoneService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +31,7 @@ public class CoupleController {
 
     private final CoupleService coupleService;
     private final CoupleSummaryService coupleSummaryService;
+    private final CoupleRankingService coupleRankingService;
     private final MilestoneService milestoneService;
     private final SecurityUtils securityUtils;
 
@@ -67,6 +70,13 @@ public class CoupleController {
     public ApiResponse<Void> leaveCouple(@PathVariable Integer coupleId) {
         coupleService.leave(currentCustomerId(), coupleId);
         return new ApiResponse<>(true, "Bạn đã rời cặp đôi", null);
+    }
+
+    @Operation(summary = "Bảng xếp hạng cặp đôi",
+            description = "Công khai: các cặp đang yêu lâu nhất (tên cặp và số ngày yêu, không có thông tin cá nhân).")
+    @GetMapping("/couples/ranking")
+    public ApiResponse<List<CoupleRankingItemResponse>> ranking(@RequestParam(defaultValue = "5") int limit) {
+        return ApiResponse.success(coupleRankingService.top(limit));
     }
 
     @Operation(summary = "Các cột mốc Love Day đang bật",
