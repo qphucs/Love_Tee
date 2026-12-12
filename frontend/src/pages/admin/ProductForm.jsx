@@ -333,7 +333,7 @@ const ProductFormContent = () => {
         toast.success(created.importDocumentCode
           ? `Đã tạo sản phẩm ${created.productCode} "${created.productName}" và lập phiếu ${created.importDocumentCode}.`
           : `Đã tạo sản phẩm ${created.productCode} "${created.productName}". Số lượng đang là 0, hãy nhập kho để bán.`);
-        navigate(`/admin/products/${created.productId}/edit`, { replace: true });
+        navigate(`/admin/products/${created.productId}/edit`, { replace: true, state: { showQr: true } }); // opens the QR tags of the new variants
       }
     } catch (err) {
       // apiClient showed the error; the form keeps what was typed

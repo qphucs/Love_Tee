@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Plus, History, PackagePlus, Loader2, QrCode } from 'lucide-react';
 import ProductQrModal from './ProductQrModal';
 import { adminProductApi } from '../../../services/adminApi';
@@ -46,7 +46,8 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
   const [importing, setImporting] = useState(false);
-  const [qrOpen, setQrOpen] = useState(false); // QR tags of the variants (the SKU as a QR for the counter)
+  const location = useLocation();
+  const [qrOpen, setQrOpen] = useState(Boolean(location.state?.showQr)); // right after creating the product the QR tags open // QR tags of the variants (the SKU as a QR for the counter)
   const [prices, setPrices] = useState({}); // variantId → price being typed
   const [colorWindow, setColorWindow] = useState(null); // colour whose images are open
   const colorImagesOf = (color) => (product.colorImages || []).find((item) => sameText(item.color, color))?.images || [];
