@@ -45,10 +45,10 @@ export function notificationLink(notification, isAdmin) {
   // Love Reward: milestone gifts are claimed on Love Day; invitations and couple news on "Hồ sơ couple";
   // for the admin, the gifts to send.
   if (notification.type === 'milestone_reward') {
-    return isAdmin ? '/admin/milestones?tab=couples' : '/loveday';
+    return isAdmin ? '/admin/couples' : '/loveday';
   }
   if (notification.type === 'system') {
-    return isAdmin ? '/admin/milestones?tab=couples' : '/me/couple';
+    return isAdmin ? '/admin/couples' : '/me/couple';
   }
   if (notification.type === 'wallet' && !isAdmin) return '/me/wallet';
   return null;

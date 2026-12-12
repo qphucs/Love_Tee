@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { CalendarHeart, ChevronRight, Coins, Eye, Gift, Heart, HeartCrack, PartyPopper, Pencil, Plus, Power, Ticket } from 'lucide-react';
+import { Navigate, useSearchParams } from 'react-router-dom';
+import { CalendarHeart, ChevronRight, Coins, Eye, Gift, HeartCrack, PartyPopper, Pencil, Plus, Power, Ticket } from 'lucide-react';
 import { adminCoupleApi, adminMilestoneApi } from '../../services/adminApi';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
@@ -264,19 +264,31 @@ const CouplesTab = () => {
   );
 };
 
-/** /admin/milestones — Love Day milestones, couples and gifts to hand over (admin). */
+/** /admin/couples — couples in love, with their live love-day counter (admin). */
+export const CouplesPage = () => (
+  <div className="list-page space-y-5">
+    <div>
+      <h2 className="text-xl font-bold text-gray-900">Cặp đôi đang yêu</h2>
+      <p className="text-sm text-gray-500 mt-1">Ngày yêu tính từ lúc hai người ghép đôi (đến từng giây), không ai chỉnh sửa được.</p>
+    </div>
+    <CouplesTab />
+  </div>
+);
+
+/** /admin/milestones — Love Day milestones, anniversaries and gifts to hand over (admin). */
 const LoveMilestone = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab = ['couples', 'anniversaries', 'gifts'].includes(searchParams.get('tab')) ? searchParams.get('tab') : 'milestones';
+  const tab = ['anniversaries', 'gifts'].includes(searchParams.get('tab')) ? searchParams.get('tab') : 'milestones';
+  if (searchParams.get('tab') === 'couples') return <Navigate to="/admin/couples" replace />;
 
   return (
     <div className="list-page space-y-5">
       <div>
         <h2 className="text-xl font-bold text-gray-900">Love Milestone</h2>
-        <p className="text-sm text-gray-500 mt-1">Quà tặng theo số ngày yêu. Ngày yêu tính từ lúc hai người ghép đôi (đến từng giây), không ai chỉnh sửa được. Mã cột mốc tự sinh; cột mốc không xoá, chỉ bật/tắt.</p>
+        <p className="text-sm text-gray-500 mt-1">Quà tặng theo số ngày yêu. Mã cột mốc tự sinh; cột mốc không xoá, chỉ bật/tắt.</p>
       </div>
       <div role="tablist" className="flex gap-2">
-        {[{ key: 'milestones', label: 'Cột mốc', icon: CalendarHeart }, { key: 'couples', label: 'Cặp đôi', icon: Heart },
+        {[{ key: 'milestones', label: 'Cột mốc', icon: CalendarHeart },
           { key: 'anniversaries', label: 'Lịch kỷ niệm', icon: PartyPopper },
           { key: 'gifts', label: 'Quà cần trao', icon: Gift }].map(({ key, label, icon: Icon }) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key}
@@ -287,8 +299,7 @@ const LoveMilestone = () => {
         ))}
       </div>
       {tab === 'milestones' ? <MilestonesTab />
-        : tab === 'couples' ? <CouplesTab />
-          : tab === 'anniversaries' ? <AnniversaryTab /> : <GiftsTab canEdit />}
+        : tab === 'anniversaries' ? <AnniversaryTab /> : <GiftsTab canEdit />}
     </div>
   );
 };
