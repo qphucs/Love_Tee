@@ -477,19 +477,25 @@ for cid, c in CUST.items():
 
 # ---------------------------------------------------------------------------------------------- cặp đôi
 COUPLES = {}
-PAIR_DATES = {'A': D(2026, 10, 4, 20, 10, 5), 'B': D(2026, 10, 12, 21, 3, 12), 'C': D(2026, 10, 20, 19, 45, 30),
-              'D': D(2026, 11, 2, 22, 15, 41), 'E': D(2026, 11, 14, 18, 30, 9)}
-ANNIV = {'A': dt.date(2024, 2, 14), 'B': dt.date(2025, 5, 20), 'C': dt.date(2023, 8, 8), 'D': dt.date(2025, 12, 24), 'E': dt.date(2024, 9, 9)}
+COUPLE_INFO = {}
+EARLY_NOTES = []
+# paired_at = ngày bắt đầu yêu mà cặp khai trong app (Love Day đếm ngày từ đây); cặp tạo trong app sau khi đăng ký
+PAIR_DATES = {'A': D(2023, 1, 1, 20, 15, 30), 'B': D(2025, 6, 20, 21, 3, 12), 'C': D(2026, 3, 5, 19, 45, 30),
+              'D': D(2026, 8, 24, 22, 15, 41), 'E': D(2026, 10, 2, 18, 30, 9)}
+ANNIV = {g: d.date() for g, d in PAIR_DATES.items()}
 CNAME = {'A': 'Trọng Anh & Thu Hiền', 'B': 'Minh & Lan', 'C': 'Tuấn & Vy', 'D': 'Nam & Linh', 'E': 'Tùng & Khánh Linh'}
 for g, (m, f) in BY_GROUP.items():
     a, b = CUST[m], CUST[f]
     cpid = nid('couples')
     paired = PAIR_DATES[g]
-    add('couples', couple_id=cpid, owner_customer_id=m, partner_customer_id=f, couple_name=CNAME[g], anniversary_date=ANNIV[g], shared_points=0,
-        status='active', created_at=paired - sh(hours=1), updated_at=paired, invited_phone=b['phone'], invited_customer_id=f,
-        invite_expires_at=paired - sh(hours=1) + sh(days=7), paired_at=paired)
+    made = max(a['created'], b['created']) + sh(minutes=rnd(20, 240))
+    accepted = made + sh(minutes=rnd(3, 40))
+    couple_row = add('couples', couple_id=cpid, owner_customer_id=m, partner_customer_id=f, couple_name=CNAME[g], anniversary_date=ANNIV[g], shared_points=0,
+        status='active', created_at=made, updated_at=accepted, invited_phone=b['phone'], invited_customer_id=f,
+        invite_expires_at=made + sh(days=7), paired_at=paired)
     a['couple'] = b['couple'] = cpid
-    a['couple_since'] = b['couple_since'] = paired
+    a['couple_since'] = b['couple_since'] = accepted
+    COUPLE_INFO[g] = dict(id=cpid, row=couple_row, made=accepted, owner=m, partner=f)
     COUPLES[g] = cpid
 # lời mời đang chờ & bị từ chối
 khoa = [c for c in CUST.values() if c['email'] == 'love.khoa@lovetee.demo'][0]
@@ -502,12 +508,52 @@ phuong = [c for c in CUST.values() if c['email'] == 'phuong.truongmai@gmail.com'
 add('couples', couple_id=nid('couples'), owner_customer_id=bao['id'], partner_customer_id=None, couple_name='Bảo & Phương',
     anniversary_date=dt.date(2025, 2, 14), shared_points=0, status='declined', created_at=D(2026, 11, 20, 10, 5), updated_at=D(2026, 11, 20, 18, 40),
     invited_phone=phuong['phone'], invited_customer_id=phuong['id'], invite_expires_at=D(2026, 11, 27, 10, 5))
+# mốc kỷ niệm đã đạt / đã nhận quà (achieved_at = paired_at + số ngày; quà voucher hạn 30 ngày từ lúc nhận)
+MILESTONE_ROWS = {6: None}
+MS = {100: (3, 'LOVE100'), 200: (2, None), 365: (5, 'LOVE365'), 500: (6, 'LOVE500'), 730: (4, None), 1000: (7, 'LOVE1000')}
+MS_ID = {100: 1, 200: 2, 365: 3, 500: 4, 730: 5, 1000: 6}
+MS_NAME = {100: '100 ngày yêu', 200: '200 ngày bên nhau', 365: '1 năm yêu nhau', 500: '500 ngày yêu', 730: '2 năm - quà tặng', 1000: '1000 ngày yêu'}
+# những mốc đã nhận quà; mốc đạt mà không có trong danh sách thì đang chờ nhận
+CLAIMED = {'A': [100, 200], 'B': [100, 200, 365], 'C': [100, 200], 'D': [100], 'E': []}
+for g, info in COUPLE_INFO.items():
+    paired = PAIR_DATES[g]
+    owner, partner = CUST[info['owner']], CUST[info['partner']]
+    for days in (100, 200, 365, 500, 730, 1000):
+        reached = paired + sh(days=days)
+        if reached > NOW:
+            continue
+        rid = nid('couple_milestone_rewards')
+        row = dict(reward_id=rid, couple_id=info['id'], milestone_id=MS_ID[days], achieved_at=reached, status='achieved')
+        kind = {100: 'voucher', 200: 'points', 365: 'voucher', 500: 'voucher', 730: 'gift', 1000: 'voucher'}[days]
+        if days in CLAIMED[g]:
+            claimed = max(reached, info['made']) + sh(hours=rnd(1, 30), minutes=rnd(0, 59))
+            row.update(status='claimed', claimed_at=claimed)
+            if kind == 'voucher':
+                end = claimed + sh(days=30)
+                cvid = nid('customer_vouchers')
+                add('customer_vouchers', customer_voucher_id=cvid, customer_id=owner['id'], couple_id=info['id'], voucher_id=VOUCHERS[MS[days][1]]['id'],
+                    milestone_id=MS_ID[days], assigned_at=claimed, expires_at=end, status='available' if end > NOW else 'expired')
+                row['customer_voucher_id'] = cvid
+            elif kind == 'points':
+                add('couple_point_logs', log_id=nid('couple_point_logs'), couple_id=info['id'], points_change=200, reason='Quà mốc %s' % MS_NAME[days], created_at=claimed)
+                info['row']['shared_points'] += 200
+            notice_t = claimed
+        else:
+            notice_t = max(reached, info['made'])
+        add('couple_milestone_rewards', **row)
+        for who in (owner, partner):
+            EARLY_NOTES.append(dict(account=who['account'], type='milestone_reward', title='Hai bạn vừa đạt mốc %s!' % MS_NAME[days],
+                                    content='Chúc mừng %s! Vào Love Day để nhận quà.' % CNAME[g], ref=None, rid=None, t=notice_t))
+        if days in (100, 365) and days in CLAIMED[g]:
+            add('couple_greetings', greeting_id=nid('couple_greetings'), couple_id=info['id'], moment_name='Kỷ niệm %s' % MS_NAME[days], moment_days=days,
+                message='LoveTee chúc %s thêm nhiều ngày hạnh phúc bên nhau. Cảm ơn hai bạn đã đồng hành cùng shop!' % CNAME[g],
+                sent_by_account_id=OWNER, sent_at=notice_t + sh(minutes=5))
 # wishlist
 for g, pids in (('A', [3, 4]), ('B', [2]), ('C', [4, 6]), ('D', [2, 5]), ('E', [3])):
     for p in pids:
         m = BY_GROUP[g][R.randint(0, 1)]
         add('couple_wishlists', wishlist_id=nid('couple_wishlists'), couple_id=COUPLES[g], product_id=p, added_by_customer_id=m,
-            note=R.choice(['Mua tặng kỷ niệm', 'Mẫu này đẹp quá', None, 'Chờ sale rồi mua']), created_at=PAIR_DATES[g] + sh(days=rnd(1, 20)))
+            note=R.choice(['Mua tặng kỷ niệm', 'Mẫu này đẹp quá', None, 'Chờ sale rồi mua']), created_at=COUPLE_INFO[g]['made'] + sh(days=rnd(1, 20)))
 
 # ---------------------------------------------------------------------------------------------- tồn kho / sổ kho
 STOCK = {v: 0 for v in VARIANT}
@@ -581,7 +627,7 @@ def wal(cid, typ, amount, t, ref_type, ref_id, note, actor):
         balance_after=money(c['wallet']), reference_type=ref_type, reference_id=ref_id, note=note, created_by_account_id=actor, created_at=t)
 
 
-NOTES = []
+NOTES = list(EARLY_NOTES)
 
 
 def notify(account, typ, title, content, ref_type, ref_id, t):
@@ -1401,7 +1447,7 @@ def finalize():
 
 COLUMNS_ORDER = ['accounts', 'staff_profiles', 'customer_profiles', 'customer_addresses', 'customer_bank_accounts', 'categories', 'products', 'product_colors',
                  'product_sizes', 'product_images', 'product_variants', 'vouchers', 'milestones', 'couples', 'customer_vouchers', 'couple_wishlists', 'promotions',
-                 'promotion_products', 'stock_documents', 'pos_shifts', 'invoices', 'invoice_details', 'invoice_histories', 'invoice_vouchers',
+                 'promotion_products', 'couple_milestone_rewards', 'couple_point_logs', 'couple_greetings', 'stock_documents', 'pos_shifts', 'invoices', 'invoice_details', 'invoice_histories', 'invoice_vouchers',
                  'payment_transactions', 'pos_transfer_requests', 'wallet_topups', 'wallet_withdrawals', 'payment_webhook_events', 'stock_movements',
                  'inventories', 'wallet_transactions', 'pos_returns', 'pos_return_lines', 'reviews', 'notifications', 'custom_samples', 'custom_inquiries',
                  'custom_requests', 'custom_request_items', 'custom_request_histories', 'custom_fee_rules', 'store_settings', 'card_flip_plays']
