@@ -70,9 +70,12 @@ public class ShopInvoiceService {
         if (!member.isAdmin()) {
             criteria.setSellerStaffId(member.staffId() == null ? -1 : member.staffId());
         }
+        // no sort asked: "Chờ xác nhận" invoices come first, then the newest; a chosen sort is used as it is
+        boolean pendingFirst = sort == null || sort.isBlank();
         PageRequest pageRequest = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PAGE_SIZE),
-                sortOf(sort).and(Sort.by(Sort.Direction.DESC, "invoiceId")));
-        Page<Invoice> result = invoiceRepository.findAll(matching(criteria), pageRequest);
+                pendingFirst ? Sort.unsorted() : sortOf(sort).and(Sort.by(Sort.Direction.DESC, "invoiceId")));
+        Specification<Invoice> spec = pendingFirst ? matching(criteria).and(pendingFirstOrder()) : matching(criteria);
+        Page<Invoice> result = invoiceRepository.findAll(spec, pageRequest);
         Map<Long, String> customerCodes = customerProfileRepository.findAllById(result.getContent().stream()
                         .map(Invoice::getCustomerId).filter(Objects::nonNull).collect(Collectors.toSet()))
                 .stream().collect(Collectors.toMap(CustomerProfile::getCustomerId, CustomerProfile::getCustomerCode));
@@ -88,6 +91,21 @@ public class ShopInvoiceService {
             summary.setReturnedAmount(returned.get(invoice.getInvoiceId()));
             return summary;
         });
+    }
+
+    /** Orders the rows (not the count query): pending first, then newest first, then the id. */
+    private static Specification<Invoice> pendingFirstOrder() {
+        return (root, query, builder) -> {
+            if (!Long.class.equals(query.getResultType())) {
+                query.orderBy(
+                        builder.asc(builder.<Integer>selectCase()
+                                .when(builder.equal(root.get("invoiceStatus"), "pending"), 0)
+                                .otherwise(1)),
+                        builder.desc(root.get("createdAt")),
+                        builder.desc(root.get("invoiceId")));
+            }
+            return null;
+        };
     }
 
     private static Sort sortOf(String sort) {
