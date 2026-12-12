@@ -182,44 +182,56 @@ const PosProductPicker = ({
               {searchedKeyword ? `Không tìm thấy kết quả cho "${searchedKeyword}"` : 'Không tìm thấy sản phẩm.'}
             </p>
           ) : (
-            <div className={`overflow-x-auto rounded-xl border border-gray-100 ${loading ? 'opacity-60' : ''}`}>
-              <table className="w-full text-sm">
-                <thead className="bg-gray-50 text-xs text-gray-500">
-                  <tr>
-                    <th className="px-3 py-2 text-left w-10">STT</th>
-                    <th className="px-3 py-2 text-left w-16">Ảnh</th>
-                    <th className="px-3 py-2 text-left">Mã</th>
-                    <th className="px-3 py-2 text-left">Tên sản phẩm</th>
-                    <th className="px-3 py-2 text-right">Giá</th>
-                    <th className="px-3 py-2 text-right">Tồn</th>
-                    <th className="px-3 py-2" />
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100">
-                  {shown.map((item, index) => (
-                    <tr key={item.productId} className={item.totalStock === 0 ? 'opacity-60' : ''}>
-                      <td className="px-3 py-2 text-gray-500">{page * PAGE_SIZE + index + 1}</td>
-                      <td className="px-3 py-2"><ProductThumb url={item.thumbnailUrl} name={item.productName} className="w-11 h-11" /></td>
-                      <td className="px-3 py-2 font-mono text-xs text-gray-600">SP{item.productId}</td>
-                      <td className="px-3 py-2">
-                        <p className="font-medium text-gray-900"><Highlight text={item.productName} keyword={searchedKeyword} /></p>
-                        <p className="text-xs text-gray-500">{item.variants.length} biến thể</p>
-                      </td>
-                      <td className="px-3 py-2 text-right whitespace-nowrap text-primary-600 font-semibold">
-                        {formatCurrency(item.minPrice)}{Number(item.maxPrice) !== Number(item.minPrice) ? ` – ${formatCurrency(item.maxPrice)}` : ''}
-                      </td>
-                      <td className={`px-3 py-2 text-right ${item.totalStock === 0 ? 'text-red-600' : 'text-gray-700'}`}>
-                        {item.totalStock === 0 ? 'Hết hàng' : item.totalStock}
-                      </td>
-                      <td className="px-3 py-2 text-right">
-                        <button type="button" onClick={() => choose(item)}
-                          className="px-3 py-1.5 rounded-lg bg-primary-600 text-white text-xs font-semibold hover:bg-primary-700">Chọn</button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ul className={`grid grid-cols-1 gap-3 ${loading ? 'opacity-60' : ''}`}>
+              {shown.map((item) => {
+                const colorsOf = [...new Set(item.variants.map((variant) => variant.color))];
+                return (
+                  <li key={item.productId} className={`min-w-0 rounded-2xl border border-gray-200 bg-white p-3 ${item.totalStock === 0 ? 'opacity-60' : ''}`}>
+                    <div className="flex gap-3">
+                      <ProductThumb url={item.thumbnailUrl} name={item.productName} className="w-16 h-16 shrink-0" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="font-semibold text-gray-900 truncate"><Highlight text={item.productName} keyword={searchedKeyword} /></p>
+                            <p className="text-xs text-gray-500">SP{item.productId} · {item.totalStock === 0 ? <span className="text-red-600">Hết hàng</span> : `Tồn ${item.totalStock}`}</p>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <p className="font-bold text-primary-600 whitespace-nowrap">
+                              {formatCurrency(item.minPrice)}{Number(item.maxPrice) !== Number(item.minPrice) ? ` – ${formatCurrency(item.maxPrice)}` : ''}
+                            </p>
+                            {item.allowPair && (
+                              <button type="button" onClick={() => { choose(item); setPairMode(true); }}
+                                className="mt-0.5 text-xs font-semibold text-primary-600 hover:underline">Bán cặp</button>
+                            )}
+                          </div>
+                        </div>
+                        <div className="mt-2 space-y-1.5">
+                          {colorsOf.map((color) => (
+                            <div key={color} className="flex flex-wrap items-center gap-1.5">
+                              <span className="w-24 shrink-0 text-xs font-medium text-gray-600 truncate">{color}</span>
+                              {item.variants.filter((variant) => variant.color === color).map((variant) => {
+                                const taken = cart.find((line) => line.variantId === variant.variantId)?.quantity || 0;
+                                const out = variant.stock === 0;
+                                return (
+                                  <button key={variant.variantId} type="button" disabled={out} onClick={() => onAdd(variant, item)}
+                                    title={out ? 'Hết hàng' : `${variant.sku} · còn ${variant.stock}${taken ? ` · trong giỏ ${taken}` : ''}`}
+                                    className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition ${out
+                                      ? 'border-gray-200 text-gray-300 cursor-not-allowed'
+                                      : taken ? 'border-primary-500 bg-primary-50 text-primary-700' : 'border-gray-200 text-gray-700 hover:border-primary-400 hover:bg-primary-50'}`}>
+                                    <span className="font-semibold">{variant.size}</span>
+                                    <span className={out ? '' : 'text-gray-500'}>{out ? 'hết' : variant.stock}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
           )}
           {pages > 1 && (
             <div className="flex items-center justify-end gap-2 text-sm">

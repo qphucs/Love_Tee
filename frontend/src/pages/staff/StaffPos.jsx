@@ -598,7 +598,7 @@ const StaffPos = () => {
                 <Camera className="w-4 h-4" /> Quét mã
               </button>
             </div>
-            <div className="flex-1 min-h-0 overflow-y-auto">
+            <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
               <PosProductPicker inline open
                 search={{
                   keyword,
