@@ -69,7 +69,8 @@ const MyInvoiceReviews = ({ invoiceId }) => {
   const load = useCallback(() => reviewApi.getMyInvoiceReviews(invoiceId).then(setItems).catch(() => setItems([])), [invoiceId]);
   useEffect(() => { load(); }, [load]);
 
-  if (!items || items.length === 0 || !items.some((item) => item.canReview)) return null;
+  // every product of the order stays listed: reviewed ones show my stars and can be changed
+  if (!items || items.length === 0) return null;
 
   const saved = (item) => {
     setItems((current) => current.map((row) => (row.productId === item.productId ? item : row)));
@@ -91,7 +92,11 @@ const MyInvoiceReviews = ({ invoiceId }) => {
                   <Stars value={item.rating} size={14} />
                   {item.hidden && <span className="text-[11px] text-amber-700">Shop đã ẩn</span>}
                 </div>
-              ) : item.bought && <p className="text-xs text-gray-500">{item.bought}</p>}
+              ) : (
+                <p className="mt-0.5 text-xs text-gray-500">
+                  <span className="font-medium text-amber-700">Chưa đánh giá</span>{item.bought && ` · Đã mua: ${item.bought}`}
+                </p>
+              )}
               {item.comment && <p className="mt-1 text-xs text-gray-600 line-clamp-2">{item.comment}</p>}
             </div>
             <button type="button" onClick={() => setEditing(item)}
