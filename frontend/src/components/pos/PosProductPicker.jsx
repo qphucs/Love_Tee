@@ -31,7 +31,7 @@ const PairSelect = ({ label, variants, value, onChange }) => (
 );
 
 const PosProductPicker = ({
-  open, onClose, search, products, loading, searchedKeyword, cart, sizeTags, onAdd, onAddPair,
+  open, onClose, search, products, loading, searchedKeyword, cart, sizeTags, onAdd, onAddPair, inline = false,
 }) => {
   const [page, setPage] = useState(0);
   const [product, setProduct] = useState(null); // product whose sizes / colours are shown
@@ -71,9 +71,8 @@ const PosProductPicker = ({
     : disabled ? 'border-gray-200 text-gray-300 line-through cursor-not-allowed'
       : 'border-gray-200 text-gray-700 hover:border-primary-300'}`;
 
-  return (
-    <Modal open={open} size="xl" title={product ? product.productName : 'Chọn sản phẩm'} onClose={onClose}
-      footer={<button type="button" onClick={onClose} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Xong</button>}>
+  const body = (
+    <>
       {product ? (
         <div className="space-y-4">
           <button type="button" onClick={() => setProduct(null)} className="text-sm text-gray-600 hover:text-primary-600 inline-flex items-center gap-1">
@@ -233,6 +232,13 @@ const PosProductPicker = ({
           )}
         </div>
       )}
+    </>
+  );
+  if (inline) return body;
+  return (
+    <Modal open={open} size="xl" title={product ? product.productName : 'Chọn sản phẩm'} onClose={onClose}
+      footer={<button type="button" onClick={onClose} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Xong</button>}>
+      {body}
     </Modal>
   );
 };

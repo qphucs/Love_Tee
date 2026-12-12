@@ -101,7 +101,6 @@ const StaffPos = () => {
   const [products, setProducts] = useState([]);
   const [productsLoading, setProductsLoading] = useState(false);
   const [reloadProductsKey, setReloadProductsKey] = useState(0);
-  const [pickerOpen, setPickerOpen] = useState(false); // "Chọn sản phẩm": table of products, then size / colour
   const [cameraOpen, setCameraOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false); // "Thao tác": Phóng to, Đổi / trả
   const [cart, setCart] = useState(initialTab.cart);
@@ -530,7 +529,7 @@ const StaffPos = () => {
     <div className="space-y-4">
       {/* one screen, no page scroll on a computer: header 4rem + main padding 3rem; each column scrolls inside itself */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:h-[calc(100dvh-7rem)]">
-        <section className="lg:col-span-7 xl:col-span-8 flex flex-col gap-4 min-h-0">
+        <section className="lg:col-span-7 xl:col-span-7 flex flex-col gap-4 min-h-0">
           <div className={card}>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <h2 className="text-sm font-semibold text-primary-700 inline-flex items-center gap-2 whitespace-nowrap">
@@ -593,121 +592,28 @@ const StaffPos = () => {
 
           <div className={`${card} flex-1 min-h-0 flex flex-col`}>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <h2 className="text-sm font-semibold text-primary-700 inline-flex items-center gap-2"><ShoppingCart className="w-4 h-4" /> Giỏ hàng
-                {cart.length > 0 && <span className="text-xs font-normal text-gray-400">({unitsOf(cart)} sản phẩm)</span>}
-              </h2>
-              <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
-                <button type="button" onClick={() => setCameraOpen(true)} title="Quét mã QR / mã vạch bằng camera"
-                  className="px-3 py-1.5 rounded-xl border border-gray-200 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 inline-flex items-center gap-1.5">
-                  <Camera className="w-4 h-4" /> Quét mã
-                </button>
-                <button type="button" onClick={() => setPickerOpen(true)} className="btn-primary px-3 py-1.5 text-sm inline-flex items-center gap-1.5">
-                  <PackageSearch className="w-4 h-4" /> Chọn sản phẩm
-                </button>
-                {cart.length > 0 && (
-                  <button type="button" onClick={clearCart} className="px-2 py-1.5 text-xs text-gray-500 hover:text-red-600 inline-flex items-center gap-1">
-                    <Trash2 className="w-3.5 h-3.5" /> Xoá giỏ
-                  </button>
-                )}
-              </div>
+              <h2 className="text-sm font-semibold text-primary-700 inline-flex items-center gap-2"><PackageSearch className="w-4 h-4" /> Sản phẩm</h2>
+              <button type="button" onClick={() => setCameraOpen(true)} title="Quét mã QR / mã vạch bằng camera"
+                className="px-3 py-1.5 rounded-xl border border-gray-200 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 inline-flex items-center gap-1.5">
+                <Camera className="w-4 h-4" /> Quét mã
+              </button>
             </div>
-            {cart.length === 0 ? <p className="text-sm text-gray-500 py-10 text-center">Bấm “Chọn sản phẩm” hoặc quét mã để thêm vào giỏ.</p> : (
-              <div className="flex-1 min-h-0 overflow-auto rounded-xl border border-gray-100">
-                <table className="w-full text-sm">
-                  <thead className="bg-gray-50 text-xs text-gray-500 sticky top-0 z-10">
-                    <tr>
-                      <th className="px-3 py-2 text-left w-16">Ảnh</th>
-                      <th className="px-3 py-2 text-left">Sản phẩm</th>
-                      <th className="px-3 py-2 text-left">Thông số</th>
-                      <th className="px-3 py-2 text-right">Đơn giá</th>
-                      <th className="px-3 py-2 text-center">Số lượng</th>
-                      <th className="px-3 py-2 text-right">Thành tiền</th>
-                      <th className="px-3 py-2" />
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {cart.map((item) => {
-                      if (item.pairKey) {
-                        // the N-th pair of the cart is priced by the quote lines "pair-N"
-                        const index = cart.filter((other) => other.pairKey).indexOf(item) + 1;
-                        const pairLines = quote?.lines.filter((quoted) => quoted.pairKey === `pair-${index}`) || [];
-                        const total = pairLines.reduce((sum, quoted) => sum + Number(quoted.lineTotal), 0);
-                        const pairPrice = pairLines[0]?.pairPrice ?? item.pairPrice;
-                        const original = pairLines.reduce((sum, quoted) => sum + Number(quoted.originalUnitPrice || 0), 0);
-                        return (
-                          <tr key={item.pairKey}>
-                            <td className="px-3 py-2"><ProductThumb url={item.thumbnailUrl} name={item.productName} className="w-12 h-12" /></td>
-                            <td className="px-3 py-2 min-w-[10rem]">
-                              <p className="font-medium text-gray-900">
-                                <span className="mr-1.5 rounded-md bg-primary-600 px-1.5 py-0.5 text-[10px] font-bold text-white">Áo cặp</span>
-                                {item.productName}
-                              </p>
-                              <p className="text-xs font-mono text-gray-500">{item.first.sku} + {item.second.sku}</p>
-                            </td>
-                            <td className="px-3 py-2 text-[11px]">
-                              <p>Áo 1: {item.first.color} / {item.first.size}</p>
-                              <p>Áo 2: {item.second.color} / {item.second.size}</p>
-                            </td>
-                            <td className="px-3 py-2 text-right whitespace-nowrap">
-                              {original > Number(pairPrice) && <span className="block text-[11px] text-gray-400 line-through"><MoneyText value={original} /></span>}
-                              <MoneyText value={pairPrice} /> <span className="text-[11px] text-gray-500">/ cặp</span>
-                            </td>
-                            <td className="px-3 py-2">
-                              <div className="flex flex-col items-center gap-0.5">
-                                <QuantityStepper value={item.quantity} min={1} max={Math.max(pairLimit(item), 1)} size="sm" label={`Số cặp ${item.productName}`}
-                                  onCommit={(quantity) => setQuantity(item.pairKey, quantity)} />
-                                <span className="text-[11px] text-gray-400">{item.quantity} cặp = {item.quantity * 2} áo</span>
-                              </div>
-                            </td>
-                            <td className="px-3 py-2 text-right whitespace-nowrap font-semibold text-primary-600">
-                              <MoneyText value={pairLines.length ? total : Number(item.pairPrice || 0) * item.quantity} />
-                            </td>
-                            <td className="px-3 py-2 text-right">
-                              <button type="button" onClick={() => removeLine(item.pairKey)} className="p-1 text-gray-400 hover:text-red-600" aria-label={`Bỏ cặp ${item.productName} khỏi giỏ`}><Trash2 className="w-4 h-4" /></button>
-                            </td>
-                          </tr>
-                        );
-                      }
-                      const line = quote?.lines.find((quoted) => !quoted.pairKey && quoted.variantId === item.variantId);
-                      return (
-                        <tr key={item.variantId}>
-                          <td className="px-3 py-2"><ProductThumb url={item.thumbnailUrl} name={item.productName} className="w-12 h-12" /></td>
-                          <td className="px-3 py-2 min-w-[10rem]">
-                            <p className="font-medium text-gray-900">{item.productName}</p>
-                            <p className="text-xs font-mono text-gray-500">{item.sku}</p>
-                          </td>
-                          <td className="px-3 py-2">
-                            <span className="inline-block mr-1 mb-1 text-[11px] font-medium rounded-md bg-sky-50 text-sky-700 px-1.5 py-0.5">Size {item.size}</span>
-                            <span className="inline-block text-[11px] font-medium rounded-md bg-rose-50 text-rose-700 px-1.5 py-0.5">{item.color}</span>
-                          </td>
-                          <td className="px-3 py-2 text-right whitespace-nowrap">
-                            {Number(line?.originalUnitPrice ?? item.originalPrice ?? 0) > Number(line?.unitPrice ?? item.price) && (
-                              <span className="block text-[11px] text-gray-400 line-through"><MoneyText value={line?.originalUnitPrice ?? item.originalPrice} /></span>
-                            )}
-                            <MoneyText value={line?.unitPrice ?? item.price} />
-                          </td>
-                          <td className="px-3 py-2">
-                            <div className="flex flex-col items-center gap-0.5">
-                              <QuantityStepper value={item.quantity} min={1} max={item.stock} size="sm" label={`Số lượng ${item.sku}`}
-                                onCommit={(quantity) => setQuantity(item.variantId, quantity)} />
-                              <span className="text-[11px] text-gray-400">còn {item.stock}</span>
-                            </div>
-                          </td>
-                          <td className="px-3 py-2 text-right whitespace-nowrap font-semibold text-primary-600"><MoneyText value={line?.lineTotal ?? item.price * item.quantity} /></td>
-                          <td className="px-3 py-2 text-right">
-                            <button type="button" onClick={() => removeLine(item.variantId)} className="p-1 text-gray-400 hover:text-red-600" aria-label={`Bỏ ${item.sku} khỏi giỏ`}><Trash2 className="w-4 h-4" /></button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
+            <div className="flex-1 min-h-0 overflow-y-auto">
+              <PosProductPicker inline open
+                search={{
+                  keyword,
+                  setKeyword,
+                  onCompositionStart: () => setComposing(true),
+                  onCompositionEnd: (event) => { setComposing(false); setKeyword(event.currentTarget.value); },
+                }}
+                products={products} loading={productsLoading} searchedKeyword={searchedKeyword} cart={cart} sizeTags={sizeTags}
+                onAdd={(variant, product) => addVariant(variant, product.productName, product.thumbnailUrl)}
+                onAddPair={addPair} />
+            </div>
           </div>
         </section>
 
-        <section className="lg:col-span-5 xl:col-span-4 min-h-0 flex flex-col gap-3">
+        <section className="lg:col-span-5 xl:col-span-5 min-h-0 flex flex-col gap-3">
           <div className="flex-1 min-h-0 overflow-y-auto space-y-3 lg:pr-1">
           <div className={card}>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -804,6 +710,73 @@ const StaffPos = () => {
             )}
           </div>
 
+          <div className={`${card} flex flex-col`}>
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <h2 className="text-sm font-semibold text-primary-700 inline-flex items-center gap-2"><ShoppingCart className="w-4 h-4" /> Giỏ hàng
+                {cart.length > 0 && <span className="text-xs font-normal text-gray-400">({unitsOf(cart)} sản phẩm)</span>}
+              </h2>
+              {cart.length > 0 && (
+                <button type="button" onClick={clearCart} className="px-2 py-1 text-xs text-gray-500 hover:text-red-600 inline-flex items-center gap-1">
+                  <Trash2 className="w-3.5 h-3.5" /> Xoá giỏ
+                </button>
+              )}
+            </div>
+            {cart.length === 0 ? <p className="text-sm text-gray-500 py-6 text-center">Chọn sản phẩm bên trái hoặc quét mã để thêm vào giỏ.</p> : (
+              <ul className="max-h-[22rem] overflow-y-auto overflow-x-hidden divide-y divide-gray-100 rounded-xl border border-gray-100">
+                {cart.map((item) => {
+                  if (item.pairKey) {
+                    const index = cart.filter((other) => other.pairKey).indexOf(item) + 1;
+                    const pairLines = quote?.lines.filter((quoted) => quoted.pairKey === `pair-${index}`) || [];
+                    const total = pairLines.reduce((sum, quoted) => sum + Number(quoted.lineTotal), 0);
+                    const pairPrice = pairLines[0]?.pairPrice ?? item.pairPrice;
+                    return (
+                      <li key={item.pairKey} className="flex gap-3 p-3">
+                        <ProductThumb url={item.thumbnailUrl} name={item.productName} className="w-12 h-12 shrink-0" />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-medium text-gray-900 truncate">
+                            <span className="mr-1.5 rounded-md bg-primary-600 px-1.5 py-0.5 text-[10px] font-bold text-white">Áo cặp</span>{item.productName}
+                          </p>
+                          <p className="text-[11px] text-gray-500">Áo 1: {item.first.color} / {item.first.size} · Áo 2: {item.second.color} / {item.second.size}</p>
+                          <div className="mt-1.5 flex items-center justify-between gap-2">
+                            <QuantityStepper value={item.quantity} min={1} max={Math.max(pairLimit(item), 1)} size="sm" label={`Số cặp ${item.productName}`}
+                              onCommit={(quantity) => setQuantity(item.pairKey, quantity)} />
+                            <span className="text-sm font-semibold text-primary-600 whitespace-nowrap">
+                              <MoneyText value={pairLines.length ? total : Number(pairPrice || 0) * item.quantity} />
+                            </span>
+                          </div>
+                        </div>
+                        <button type="button" onClick={() => removeLine(item.pairKey)} className="self-start p-1 text-gray-400 hover:text-red-600" aria-label={`Bỏ cặp ${item.productName} khỏi giỏ`}><Trash2 className="w-4 h-4" /></button>
+                      </li>
+                    );
+                  }
+                  const line = quote?.lines.find((quoted) => !quoted.pairKey && quoted.variantId === item.variantId);
+                  const unit = line?.unitPrice ?? item.price;
+                  const original = line?.originalUnitPrice ?? item.originalPrice;
+                  return (
+                    <li key={item.variantId} className="flex gap-3 p-3">
+                      <ProductThumb url={item.thumbnailUrl} name={item.productName} className="w-12 h-12 shrink-0" />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium text-gray-900 truncate">{item.productName}</p>
+                        <p className="text-[11px] text-gray-500">
+                          <span className="font-mono">{item.sku}</span> · Size {item.size} · {item.color}
+                          {' · '}{Number(original || 0) > Number(unit) && <span className="text-gray-400 line-through mr-1"><MoneyText value={original} /></span>}<MoneyText value={unit} />
+                        </p>
+                        <div className="mt-1.5 flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <QuantityStepper value={item.quantity} min={1} max={item.stock} size="sm" label={`Số lượng ${item.sku}`}
+                              onCommit={(quantity) => setQuantity(item.variantId, quantity)} />
+                            <span className="text-[11px] text-gray-400">còn {item.stock}</span>
+                          </div>
+                          <span className="text-sm font-semibold text-primary-600 whitespace-nowrap"><MoneyText value={line?.lineTotal ?? item.price * item.quantity} /></span>
+                        </div>
+                      </div>
+                      <button type="button" onClick={() => removeLine(item.variantId)} className="self-start p-1 text-gray-400 hover:text-red-600" aria-label={`Bỏ ${item.sku} khỏi giỏ`}><Trash2 className="w-4 h-4" /></button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
           <div className={card}>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <h2 className="text-sm font-semibold text-primary-700 inline-flex items-center gap-2 whitespace-nowrap"><Ticket className="w-4 h-4" /> Voucher</h2>
@@ -961,16 +934,6 @@ const StaffPos = () => {
         </section>
       </div>
 
-      <PosProductPicker open={pickerOpen} onClose={() => setPickerOpen(false)}
-        search={{
-          keyword,
-          setKeyword,
-          onCompositionStart: () => setComposing(true),
-          onCompositionEnd: (event) => { setComposing(false); setKeyword(event.currentTarget.value); },
-        }}
-        products={products} loading={productsLoading} searchedKeyword={searchedKeyword} cart={cart} sizeTags={sizeTags}
-        onAdd={(variant, product) => addVariant(variant, product.productName, product.thumbnailUrl)}
-        onAddPair={addPair} />
       <CameraScanModal open={cameraOpen} onClose={() => setCameraOpen(false)} onCode={scan} />
 
       {returning && <ReturnModal onClose={() => setReturning(false)} onDone={returnDone} />}
