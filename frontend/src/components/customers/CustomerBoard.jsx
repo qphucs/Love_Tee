@@ -15,7 +15,6 @@ import useToast from '../../hooks/useToast';
 import useWideScreen from '../../hooks/useWideScreen';
 import useUnsavedChanges, { isDirty } from '../../hooks/useUnsavedChanges';
 import SearchBox from '../shared/SearchBox';
-import DateRangeFilter from '../shared/DateRangeFilter';
 import { dateRangeParams } from '../../utils/dateRange';
 import Highlight from '../shared/Highlight';
 import NoResults from '../shared/NoResults';
@@ -268,10 +267,9 @@ const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged, onOpenCu
       )}>
       {error ? <ErrorState title="Không tải được khách hàng" message={error.message} onRetry={load} /> : !detail ? <Loading text="Đang tải..." /> : (
         <div className="space-y-6 text-sm">
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2">
             <StatTile label="Đơn hàng" value={formatNumber(customer.orderCount ?? 0)} />
             <StatTile label="Chi tiêu" value={formatCurrency(Number(customer.totalSpent) || 0)} />
-            <StatTile label="Điểm" value={formatNumber(customer.totalPoints ?? 0)} tone="text-primary-600" />
           </div>
           {!isAdmin && <p className="-mt-4 text-xs text-gray-500">Tổng đơn và chi tiêu tính trên đơn online và hoá đơn tại cửa hàng của bạn.</p>}
           <section>
@@ -414,7 +412,6 @@ const CustomerBoard = ({ api, isAdmin = false }) => {
           <option value="in_love">Đang yêu</option>
           <option value="single">Độc thân</option>
         </select>
-        <DateRangeFilter from={params.from} to={params.to} onChange={setParams} label="Ngày đăng ký" />
       </div>
       <div className={`list-body ${selected && wide ? 'grid grid-rows-[minmax(0,1fr)] grid-cols-[minmax(0,1fr)_minmax(360px,28rem)] items-start gap-5' : ''}`}>
       <div className="list-card self-stretch min-w-0 bg-white rounded-2xl border border-gray-100 overflow-hidden">
@@ -445,7 +442,6 @@ const CustomerBoard = ({ api, isAdmin = false }) => {
                   <th className="px-4 py-3 font-medium">Email</th>
                   <SortHeader field="orders" label="Số đơn" sort={params.sort} onSort={onSort} first="desc" align="right" />
                   <SortHeader field="spent" label="Chi tiêu" sort={params.sort} onSort={onSort} first="desc" align="right" />
-                  <SortHeader field="points" label="Điểm" sort={params.sort} onSort={onSort} first="desc" align="right" />
                   <th className="px-4 py-3 font-medium">Trạng thái</th>
                   <SortHeader field="createdAt" label="Ngày đăng ký" sort={params.sort} onSort={onSort} first="desc" />
                   <th className="px-2 py-3"><span className="sr-only">Mở chi tiết</span></th>
@@ -484,7 +480,6 @@ const CustomerBoard = ({ api, isAdmin = false }) => {
                       </td>
                       <td className="px-4 py-3 text-right tabular-nums">{formatNumber(customer.orderCount ?? 0)}</td>
                       <td className="px-4 py-3 text-right"><MoneyText value={customer.totalSpent} className="font-semibold" /></td>
-                      <td className="px-4 py-3 text-right tabular-nums font-semibold text-primary-600">{formatNumber(customer.totalPoints ?? 0)}</td>
                       <td className="px-4 py-3"><CustomerStatus status={customer.status} /></td>
                       <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{formatDateTime(customer.createdAt, { seconds: false })}</td>
                       <td className="px-2 py-3 text-right">

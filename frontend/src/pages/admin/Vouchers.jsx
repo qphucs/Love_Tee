@@ -15,7 +15,6 @@ import useListQuery from '../../hooks/useListQuery';
 import useConfirm from '../../hooks/useConfirm';
 import useToast from '../../hooks/useToast';
 import SearchBox from '../../components/shared/SearchBox';
-import DateRangeFilter from '../../components/shared/DateRangeFilter';
 import { dateRangeParams } from '../../utils/dateRange';
 import Highlight from '../../components/shared/Highlight';
 import NoResults from '../../components/shared/NoResults';
@@ -293,7 +292,7 @@ const Vouchers = () => {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold text-gray-900">Voucher & ưu đãi</h2>
-          <p className="text-sm text-gray-500 mt-1">3 nhóm: giảm giá đơn hàng, miễn phí vận chuyển, quà tặng. Mỗi đơn dùng tối đa một voucher mỗi nhóm. Voucher không bị xóa, chỉ bật/tắt; mã không đổi sau khi tạo.</p>
+          <p className="text-sm text-gray-500 mt-1">Mỗi đơn dùng tối đa một voucher mỗi nhóm. Voucher không xóa, chỉ bật/tắt.</p>
         </div>
         <button type="button" onClick={() => setEditing({ voucher: null })} className="btn-primary px-4 py-2.5 text-sm inline-flex items-center gap-2 self-start whitespace-nowrap shrink-0">
           <Plus className="w-4 h-4" /> Tạo voucher
@@ -330,13 +329,13 @@ const Vouchers = () => {
           <option value="expired">Đã hết hạn</option>
         </select>
         <select value={params.isPublic} onChange={(event) => setParams({ isPublic: event.target.value })} aria-label="Phạm vi" className="px-3 py-2 border border-gray-200 rounded-xl bg-white">
-          <option value="">Công khai & cấp riêng</option>
+          <option value="">Mọi phạm vi</option>
           <option value="true">Mã công khai</option>
           <option value="false">Cấp riêng</option>
         </select>
         <div className="flex gap-2">
           <select value={params.isActive} onChange={(event) => setParams({ isActive: event.target.value })} aria-label="Trạng thái" className="px-3 py-2 border border-gray-200 rounded-xl bg-white">
-            <option value="">Bật & tắt</option>
+            <option value="">Mọi trạng thái</option>
             <option value="true">Đang bật</option>
             <option value="false">Đã tắt</option>
           </select>
@@ -350,8 +349,6 @@ const Vouchers = () => {
               className="px-2 rounded-xl border border-gray-200 text-gray-500 hover:text-primary-600"><RotateCcw className="w-4 h-4" /></button>
           )}
         </div>
-        {/* voucher whose validity period overlaps the range (not only the ones created then) */}
-        <DateRangeFilter from={params.from} to={params.to} onChange={setParams} label="Hiệu lực trong khoảng" className="shrink-0" />
       </div>
 
       <div className={`list-body ${viewing && wide ? 'grid grid-rows-[minmax(0,1fr)] grid-cols-[minmax(0,1fr)_minmax(360px,28rem)] items-start gap-5' : ''}`}>

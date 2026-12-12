@@ -9,7 +9,6 @@ import Pagination from '../../components/shared/Pagination';
 import SortHeader from '../../components/shared/SortHeader';
 import useListQuery from '../../hooks/useListQuery';
 import SearchBox from '../../components/shared/SearchBox';
-import DateRangeFilter from '../../components/shared/DateRangeFilter';
 import { dateRangeParams } from '../../utils/dateRange';
 import Highlight from '../../components/shared/Highlight';
 import NoResults from '../../components/shared/NoResults';
@@ -103,32 +102,28 @@ const ProductManagement = () => {
           <span className="block text-xs text-warm-500 mb-1">Tìm kiếm</span>
           <SearchBox {...list.search} placeholder="Tên hoặc mã sản phẩm…" ariaLabel="Tìm sản phẩm" />
         </label>
-        <div className="w-40">
+        <div className="w-44">
           <FilterSelect label="Danh mục" value={params.categoryId} onChange={(event) => setParams({ categoryId: event.target.value })} aria-label="Lọc theo danh mục">
-            <option value="">Tất cả danh mục</option>
+            <option value="">Mọi danh mục</option>
             {toCategoryTree(categories).map((category) => (
               <option key={category.categoryId} value={category.categoryId}>{categoryOptionLabel(category)}{category.isActive ? '' : ' (ngừng)'}</option>
             ))}
           </FilterSelect>
         </div>
-        <div className="w-40">
+        <div className="w-44">
           <FilterSelect label="Trạng thái" value={params.status} onChange={(event) => setParams({ status: event.target.value })} aria-label="Lọc theo trạng thái">
-            <option value="">Tất cả trạng thái</option>
+            <option value="">Mọi trạng thái</option>
             <option value="active">Đang kinh doanh</option>
             <option value="inactive">Ngừng kinh doanh</option>
           </FilterSelect>
         </div>
-        <div className="w-40">
+        <div className="w-44">
           <FilterSelect label="Số lượng" value={params.stock} onChange={(event) => setParams({ stock: event.target.value })} aria-label="Lọc theo số lượng">
-            <option value="">Tất cả mức số lượng</option>
+            <option value="">Mọi mức tồn</option>
             <option value="in">Còn hàng (&gt; 5)</option>
             <option value="low">Sắp hết (1–5)</option>
             <option value="out">Hết hàng</option>
           </FilterSelect>
-        </div>
-        <div className="min-w-0">
-          <span className="block text-xs text-warm-500 mb-1">Ngày tạo</span>
-          <DateRangeFilter from={params.from} to={params.to} onChange={setParams} label="" />
         </div>
       </div>
 
@@ -146,7 +141,6 @@ const ProductManagement = () => {
                 <tr>
                   <th className="px-4 py-3.5 font-semibold w-14">STT</th>
                   <th className="px-4 py-3.5 font-semibold">Hình ảnh</th>
-                  <th className="px-4 py-3.5 font-semibold">Mã sản phẩm</th>
                   <SortHeader field="name" label="Tên sản phẩm" sort={params.sort} onSort={onSort} />
                   <th className="px-4 py-3.5 font-semibold">Danh mục</th>
                   <th className="w-44 px-4 py-3.5 font-semibold text-right whitespace-nowrap">Giá</th>
@@ -174,9 +168,9 @@ const ProductManagement = () => {
                           </div>
                         )}
                       </td>
-                      <td className="px-4 py-3 font-mono text-sm font-medium text-gray-700"><Highlight text={product.productCode} keyword={keyword} /></td>
                       <td className="px-4 py-3">
                         <span className="font-semibold text-gray-900 max-w-[260px] truncate block"><Highlight text={product.productName} keyword={keyword} /></span>
+                        <span className="font-mono text-[11px] text-warm-500"><Highlight text={product.productCode} keyword={keyword} /></span>
                         {product.allowCustomization && <span className="text-[11px] text-violet-600">Cho phép custom</span>}
                       </td>
                       <td className="px-4 py-3">

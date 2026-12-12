@@ -124,31 +124,31 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
       </div>
 
       <div className="bg-white rounded-2xl border border-gray-100 p-4 space-y-3">
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-8 gap-3 text-sm">
-          <SearchBox {...invoiceList.search} className="md:col-span-2 xl:col-span-2" placeholder="Tìm theo mã đơn, tên khách, SĐT, mã khách…" ariaLabel="Tìm hoá đơn" />
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <SearchBox {...invoiceList.search} className="flex-1 min-w-[220px]" placeholder="Tìm mã đơn, tên khách, SĐT…" ariaLabel="Tìm hoá đơn" />
           <select value={status} onChange={(event) => setParams({ status: event.target.value })} aria-label="Trạng thái hóa đơn"
-            className="xl:col-span-2 px-3 py-2 bg-white border border-gray-200 rounded-xl">
-            <option value="">Trạng thái: Tất cả</option>
+            className="px-3 py-2 bg-white border border-gray-200 rounded-xl">
+            <option value="">Mọi trạng thái</option>
             {statusFilters.map((code) => <option key={code} value={code}>{INVOICE_STATUS[code].label}</option>)}
           </select>
           <select value={channel} onChange={(event) => changeChannel(event.target.value)} aria-label="Kênh bán"
             className="px-3 py-2 bg-white border border-gray-200 rounded-xl">
-            <option value="">Kênh: Tất cả</option>
+            <option value="">Mọi kênh</option>
             <option value="online">Online</option>
             <option value="pos">Tại quầy</option>
           </select>
           {!isPos && (
             <select value={payment} onChange={(event) => setParams({ payment: event.target.value })} aria-label="Trạng thái thanh toán"
               className="px-3 py-2 bg-white border border-gray-200 rounded-xl">
-              <option value="">Thanh toán: Tất cả</option>
+              <option value="">Mọi thanh toán</option>
               {PAYMENT_FILTERS.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
             </select>
           )}
-          <div className="flex items-center gap-2 md:col-span-2 xl:col-span-2">
+          <div className="flex items-center gap-2">
             <input type="date" value={fromDate} max={toDate || undefined} onChange={(event) => setParams({ from: event.target.value })}
-              aria-label="Từ ngày" className="flex-1 min-w-0 px-2 py-2 border border-gray-200 rounded-xl" />
+              aria-label="Từ ngày" className="w-[9.5rem] px-2 py-2 border border-gray-200 rounded-xl" />
             <input type="date" value={toDate} min={fromDate || undefined} onChange={(event) => setParams({ to: event.target.value })}
-              aria-label="Đến ngày" className="flex-1 min-w-0 px-2 py-2 border border-gray-200 rounded-xl" />
+              aria-label="Đến ngày" className="w-[9.5rem] px-2 py-2 border border-gray-200 rounded-xl" />
           </div>
         </div>
         {byCompletion && (

@@ -9,7 +9,7 @@ const Invoices = ({ isDetailsView = false }) => (
     description={
       isDetailsView
         ? 'Xem chi tiết các dòng sản phẩm, đơn giá, số lượng, voucher, lịch sử trạng thái và hoàn tiền của hóa đơn.'
-        : 'Hóa đơn online và tại quầy. Mỗi lần chuyển trạng thái đều được ghi lịch sử và báo cho khách; chỉ quản trị viên được hoàn tiền.'
+        : 'Đơn online và hóa đơn tại quầy.'
     }
     showCustomLinks
     isDetailsView={isDetailsView}

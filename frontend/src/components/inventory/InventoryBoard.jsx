@@ -75,9 +75,7 @@ const InventoryBoard = ({ isAdmin = false }) => {
     <div className="list-page space-y-5">
       <div>
         <h2 className="text-xl font-bold text-gray-900">Quản lý xuất nhập tồn</h2>
-        <p className="text-sm text-gray-500 mt-1">
-          Nhập và xuất đều lập bằng phiếu; bán hàng và huỷ đơn tự cập nhật số tồn. Tất cả thay đổi được ghi vào lịch sử.
-        </p>
+        <p className="text-sm text-gray-500 mt-1">Nhập, xuất bằng phiếu; bán hàng và huỷ đơn tự cập nhật số tồn.</p>
       </div>
 
       <div className="flex gap-1 overflow-x-auto border-b border-gray-200" role="tablist">
