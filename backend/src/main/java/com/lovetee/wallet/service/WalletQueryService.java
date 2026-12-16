@@ -198,12 +198,15 @@ public class WalletQueryService {
                   (SELECT COUNT(*) FROM wallet_topups WHERE status = 'mismatch') AS mismatch_t,
                   (SELECT COUNT(*) FROM wallet_topups WHERE late_payment = 1 AND completed_at >= :since) AS late_t,
                   (SELECT COUNT(*) FROM payment_webhook_events WHERE result = 'unmatched' AND received_at >= :since) AS unmatched_e,
-                  (SELECT COALESCE(SUM(wallet_balance), 0) FROM customer_profiles) AS balances
+                  (SELECT COALESCE(SUM(wallet_balance), 0) FROM customer_profiles) AS balances,
+                  (SELECT COUNT(*) FROM invoice_refunds WHERE status = 'pending') AS pending_r,
+                  (SELECT COALESCE(SUM(amount), 0) FROM invoice_refunds WHERE status = 'pending') AS pending_r_amount
                 """, new MapSqlParameterSource("since", LocalDateTime.now(clock).minusDays(30)));
         return new AdminWalletSummary(((Number) row.get("pending_w")).longValue(), ((Number) row.get("approved_w")).longValue(),
                 (BigDecimal) row.get("waiting_amount"), ((Number) row.get("mismatch_t")).longValue(),
                 ((Number) row.get("late_t")).longValue(), ((Number) row.get("unmatched_e")).longValue(),
-                (BigDecimal) row.get("balances"), eventRepository.countOpen());
+                (BigDecimal) row.get("balances"), eventRepository.countOpen(), ((Number) row.get("pending_r")).longValue(),
+                (BigDecimal) row.get("pending_r_amount"));
     }
 
     /**

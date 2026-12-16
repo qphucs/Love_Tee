@@ -51,4 +51,8 @@ public class InvoiceDetailResponse {
     private List<InvoiceItemResponse> items;
     /** Status timeline (invoice_histories), oldest first. */
     private List<InvoiceHistoryResponse> histories;
+    /** Money given back to the customer (refund slips): wallet, or bank transfer waiting / done. */
+    private List<com.lovetee.checkout.dto.InvoiceRefundDtos.RefundView> refunds;
+    /** Paid and not from the wallet (a confirmed transfer): what the customer chooses a destination for when cancelling. */
+    private BigDecimal paidOutsideWallet;
 }

@@ -22,6 +22,7 @@ import { copyText } from '../../utils/shareText';
 const TABS = [
   { id: 'withdrawals', label: 'Yêu cầu rút tiền', icon: ArrowUpRight },
   { id: 'topups', label: 'Lệnh nạp', icon: ArrowDownLeft },
+  { id: 'refunds', label: 'Hoàn tiền đơn hàng', icon: Send },
   { id: 'transfers', label: 'Giao dịch nhận được', icon: Wallet },
 ];
 
@@ -283,6 +284,93 @@ const TopupsTab = ({ onChanged }) => {
   );
 };
 
+/** Refund slips of online orders: a bank refund waits until the shop transferred it and entered the bank reference. */
+const RefundsTab = ({ onChanged }) => {
+  const confirm = useConfirm();
+  const toast = useToast();
+  const list = useListQuery({
+    prefix: 'rf', defaults: { status: 'pending' }, defaultSize: 20,
+    fetcher: ({ status, page, size }, options) => adminWalletApi.refunds({ status, page, size }, options),
+  });
+  const [viewingId, setViewingId] = useState(null);
+  const viewing = list.result?.items.find((refund) => refund.refundId === viewingId) || null;
+
+  const complete = (refund) => confirm({
+    title: `Đã chuyển ${formatCurrency(refund.amount)} cho ${refund.customerName || 'khách'}?`,
+    message: `${refund.bankName} · ${refund.accountNumber} · ${refund.accountHolder}`,
+    details: ['Chỉ bấm sau khi shop đã chuyển khoản xong. Khách nhận thông báo kèm mã giao dịch.'],
+    input: { label: 'Mã giao dịch ngân hàng', required: true, requiredMessage: 'Vui lòng nhập mã giao dịch', placeholder: 'Mã GD trên sao kê' },
+    confirmText: 'Đã chuyển',
+    onConfirm: async (reference) => {
+      await adminWalletApi.completeRefund(refund.refundId, reference.trim());
+      toast.success(`Đã ghi nhận hoàn tiền ${refund.refundCode}`);
+      list.reload();
+      onChanged();
+    },
+  });
+
+  const detailOf = (refund) => (
+    <div className="space-y-3">
+      <DetailFigures items={[
+        ['Đơn hàng', <span key="inv" className="font-mono">{refund.invoiceCode}</span>],
+        ['Khách', `${refund.customerName || '—'} (${refund.customerCode || '—'}) · ${refund.customerPhone || ''}`],
+        ['Chuyển tới', refund.method === 'wallet' ? 'Ví LoveTee' : `${refund.bankName} · ${refund.accountNumber}`],
+        ['Chủ tài khoản', refund.accountHolder || '—'],
+        ['Lý do', refund.reason || '—'],
+        ['Mã GD', refund.transferReference || '—'],
+        ['Người xử lý', refund.processedBy || '—'],
+      ]} />
+      {refund.accountNumber && (
+        <button type="button" onClick={() => copyText(refund.accountNumber).then(() => toast.success('Đã chép số tài khoản'))}
+          className="px-3 py-2 rounded-lg bg-white shadow-xs text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-gray-50">
+          <Copy className="w-3.5 h-3.5" /> Chép số tài khoản
+        </button>
+      )}
+      {refund.status === 'pending' && (
+        <button type="button" onClick={() => { setViewingId(null); complete(refund); }}
+          className="ml-2 px-3 py-2 rounded-lg bg-primary-600 text-white text-xs font-semibold hover:bg-primary-700">
+          Đã chuyển khoản
+        </button>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="list-body space-y-4">
+      <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col md:flex-row gap-3 md:items-center">
+        <select value={list.params.status} onChange={(event) => list.setParams({ status: event.target.value })} aria-label="Trạng thái" className={selectClass}>
+          <option value="pending">Chờ shop chuyển khoản</option>
+          <option value="completed">Đã hoàn</option>
+          <option value="">Tất cả</option>
+        </select>
+        <p className="text-sm text-gray-500">Đơn huỷ khách chọn nhận tiền về ngân hàng: shop chuyển tay tới đúng tài khoản dưới đây rồi nhập mã giao dịch.</p>
+      </div>
+      <ListFrame list={list} emptyText="Không có phiếu hoàn tiền nào" head={(
+        <>
+          <th className={th}>Khách / đơn</th><th className={`${th} text-right`}>Số tiền</th><th className={th}>Nhận qua</th><th className={th}>Tạo lúc</th>
+        </>
+      )}>
+        {list.result?.items.map((refund) => (
+          <tr key={refund.refundId} className="transition-colors hover:bg-warm-50/70">
+            <td className="px-4 py-3"><CellStack primary={<span className="font-medium">{refund.customerName || '—'}</span>} secondary={`${refund.invoiceCode} · ${refund.refundCode}`} /></td>
+            <td className="px-4 py-3 text-right tabular-nums font-semibold"><MoneyText value={refund.amount} /></td>
+            <td className="px-4 py-3">
+              <CellStack primary={refund.method === 'wallet' ? 'Ví LoveTee' : `${refund.bankName} ${refund.accountNumber}`}
+                secondary={<span className={refund.status === 'pending' ? 'text-amber-700 font-semibold' : 'text-emerald-700'}>{refund.statusLabel}</span>} />
+            </td>
+            <td className="px-4 py-3"><DateCell value={refund.createdAt} /></td>
+            <ViewDetailCell label={refund.refundCode} onClick={() => setViewingId(refund.refundId)} />
+          </tr>
+        ))}
+      </ListFrame>
+      <DetailWindow open={Boolean(viewing)} onClose={() => setViewingId(null)}
+        title={viewing ? `Hoàn ${formatCurrency(viewing.amount)}` : ''} description={viewing?.refundCode}>
+        {viewing && detailOf(viewing)}
+      </DetailWindow>
+    </div>
+  );
+};
+
 const RESOLUTION_ACTIONS = [
   { value: 'wallet', label: 'Cộng vào ví khách', hint: 'Tiền vào Ví LoveTee của khách, khách nhận thông báo.' },
   { value: 'bank', label: 'Đã chuyển trả qua ngân hàng', hint: 'Shop tự chuyển trả rồi nhập mã giao dịch (mỗi mã dùng một lần).' },
@@ -488,6 +576,7 @@ const WalletAdmin = () => {
     { label: 'Rút tiền chờ duyệt', value: summary.pendingWithdrawals, tab: 'withdrawals', alert: summary.pendingWithdrawals > 0 },
     { label: 'Đã duyệt – chờ chuyển', value: summary.approvedWithdrawals, hint: formatCurrency(summary.waitingWithdrawalAmount) + ' đang chờ', tab: 'withdrawals' },
     { label: 'Lệnh nạp sai số tiền', value: summary.mismatchTopups, tab: 'topups', alert: summary.mismatchTopups > 0 },
+    { label: 'Hoàn tiền chờ chuyển khoản', value: summary.pendingRefunds, hint: formatCurrency(summary.pendingRefundAmount) + ' cần chuyển', tab: 'refunds', alert: summary.pendingRefunds > 0 },
     { label: 'Chuyển khoản cần xử lý', value: summary.openTransfers, hint: `${summary.unmatchedTransfers30Days} không khớp trong 30 ngày`, tab: 'transfers', alert: summary.openTransfers > 0 },
   ] : [];
 
@@ -501,7 +590,7 @@ const WalletAdmin = () => {
         </p>
       </div>
       {error ? <ErrorState title="Không tải được số liệu ví" message={error.message} onRetry={loadSummary} /> : (
-        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 xl:grid-cols-5 gap-3">
           {cards.map((card) => (
             <button key={card.label} type="button" onClick={() => setParams({ tab: card.tab })}
               className={`text-left rounded-2xl border p-4 bg-white hover:shadow-sm transition ${card.alert ? 'border-amber-300' : 'border-gray-100'}`}>
@@ -522,6 +611,7 @@ const WalletAdmin = () => {
       </div>
       {tab === 'withdrawals' && <WithdrawalsTab onChanged={loadSummary} />}
       {tab === 'topups' && <TopupsTab onChanged={loadSummary} />}
+      {tab === 'refunds' && <RefundsTab onChanged={loadSummary} />}
       {tab === 'transfers' && <TransfersTab onChanged={loadSummary} />}
     </div>
   );

@@ -15,6 +15,9 @@ import OrderProgress from './OrderProgress';
 import ProductThumb from '../pos/ProductThumb';
 import Receipt from './Receipt';
 import RefundModal from './RefundModal';
+import CancelWithRefundModal from './CancelWithRefundModal';
+import RefundSlips from './RefundSlips';
+import adminWalletApi from '../../services/adminWalletApi';
 import useReceiptPrinter, { PrintStatus } from './useReceiptPrinter';
 import { INVOICE_STATUS, PAYMENT_STATUS } from '../../utils/invoiceStatus';
 import { formatDateTime } from '../../utils/formatDate';
@@ -67,6 +70,16 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
   const [saving, setSaving] = useState(false);
   const [printing, setPrinting] = useState(false);
   const [refunding, setRefunding] = useState(false);
+  const [cancelPaid, setCancelPaid] = useState(false); // cancelling an order already paid by transfer
+  const customerIdOfDetail = detail?.customer?.customerId;
+  const loadCustomerAccounts = useCallback(
+    () => (customerIdOfDetail ? adminWalletApi.bankAccounts(customerIdOfDetail) : Promise.resolve([])),
+    [customerIdOfDetail],
+  );
+  const paidOutsideWallet = (detail?.payments || []).filter((payment) => payment.status === 'success' && payment.method !== 'wallet')
+    .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+  const paidFromWallet = (detail?.payments || []).filter((payment) => payment.status === 'success' && payment.method === 'wallet')
+    .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
   const confirm = useConfirm();
   const toast = useToast();
   const { guardClose, release } = useUnsavedChanges(Boolean(target) && Boolean(form.note || form.carrierName));
@@ -181,6 +194,11 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
     if (option.code === 'refunded') {
       // how the money goes back (wallet / transfer / record only): its own dialog, then a confirmation
       setRefunding(true);
+      return;
+    }
+    if (option.code === 'cancelled' && paidOutsideWallet > 0 && detail.invoice.invoiceChannel !== 'pos') {
+      // the transfer already received goes back to the wallet or to the customer's bank: the admin chooses
+      setCancelPaid(true);
       return;
     }
     const current = detail.invoice;
@@ -483,6 +501,8 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
                 ) : <p className="text-sm text-gray-500">Chưa có giao dịch.</p>}
               </section>
 
+              <RefundSlips refunds={invoice.refunds} className="!p-4 !rounded-2xl" />
+
               <section>
                 <h3 className="font-semibold text-gray-900 mb-3">Lịch sử trạng thái</h3>
                 <InvoiceTimeline histories={invoice.histories} />
@@ -526,6 +546,17 @@ const InvoiceDrawer = ({ api, invoiceId, onClose, onChanged, showCustomLinks = f
           </div>
         )}
       </aside>
+
+      {detail && (
+        <CancelWithRefundModal key={cancelPaid ? 'open' : 'closed'} open={cancelPaid} code={detail.invoice.invoiceCode} shop
+          paidOutsideWallet={paidOutsideWallet} walletAmount={paidFromWallet} reasons={SHOP_CANCEL_REASONS}
+          loadAccounts={loadCustomerAccounts} onClose={() => setCancelPaid(false)}
+          onSubmit={async ({ reason, refundMethod, refundBankAccountId, refundTransferReference }) => {
+            await sendChange({ status: 'cancelled', note: reason, carrierName: null, refundMethod, refundBankAccountId, refundTransferReference });
+            setCancelPaid(false);
+            toast.success(`Đã huỷ đơn ${detail.invoice.invoiceCode}`);
+          }} />
+      )}
 
       <RefundModal open={refunding} detail={detail} onSubmit={sendChange}
         onClose={(done) => { setRefunding(false); if (done === true) toast.success(`Đã hoàn tiền đơn ${detail.invoice.invoiceCode}`); }} />

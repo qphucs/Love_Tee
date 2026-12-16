@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ChevronRight, Package, Paintbrush, RotateCcw, ShoppingBag, Store, Wallet, XCircle } from 'lucide-react';
 import { Button, Card, CellStack, EmptyState, Select, Skeleton } from '../../components/ui';
@@ -17,6 +18,8 @@ import formatCurrency from '../../utils/formatCurrency';
 import { formatDate, formatDateTime } from '../../utils/formatDate';
 import { INVOICE_STATUS } from '../../utils/invoiceStatus';
 import { CUSTOMER_CANCEL_REASONS } from '../../utils/cancelReasons';
+import CancelWithRefundModal from '../../components/invoices/CancelWithRefundModal';
+import { bankAccountApi } from '../../services/walletApi';
 
 const TABS = [
   { id: 'all', label: 'Tất cả' },
@@ -93,7 +96,15 @@ const OrdersPage = () => {
     label: counts ? `${tab.label} (${tab.id === 'all' ? counts.all : counts[tab.id] ?? 0})` : tab.label,
   }));
 
+  const [cancelling, setCancelling] = useState(null); // detail of a paid order being cancelled
+
   const cancel = async (order) => {
+    // already paid by transfer: the customer chooses where the money goes back
+    const detail = await invoiceApi.getInvoice(order.invoiceId).catch(() => null);
+    if (detail && Number(detail.paidOutsideWallet) > 0) {
+      setCancelling(detail);
+      return;
+    }
     const ok = await confirm({
       title: `Huỷ đơn hàng ${order.invoiceCode}?`,
       message: 'Đơn đã huỷ không khôi phục được. Voucher còn hạn được trả lại; phần đã trả bằng Ví LoveTee về ví ngay.',
@@ -215,6 +226,17 @@ const OrdersPage = () => {
             totalPages={result.page.totalPages} onPageChange={setPage} onSizeChange={setSize} />
         )}
       </Card>
+      <CancelWithRefundModal key={cancelling?.invoiceId || 'none'} open={Boolean(cancelling)} code={cancelling?.invoiceCode}
+        paidOutsideWallet={Number(cancelling?.paidOutsideWallet || 0)} walletAmount={Number(cancelling?.walletAmount || 0)}
+        reasons={CUSTOMER_CANCEL_REASONS} loadAccounts={bankAccountApi.list} onClose={() => setCancelling(null)}
+        onSubmit={async ({ reason, refundMethod, refundBankAccountId }) => {
+          await invoiceApi.cancelInvoice(cancelling.invoiceId, reason, { refundMethod, refundBankAccountId });
+          toast.success(refundMethod === 'bank_transfer'
+            ? `Đã huỷ đơn ${cancelling.invoiceCode}. Shop sẽ chuyển khoản hoàn tiền về tài khoản của bạn.`
+            : `Đã huỷ đơn ${cancelling.invoiceCode}. Tiền đã hoàn vào Ví LoveTee.`);
+          setCancelling(null);
+          reload();
+        }} />
     </div>
   );
 };

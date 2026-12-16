@@ -54,6 +54,7 @@ public class InvoiceService {
     private final InvoiceWalletPayments walletPayments;
     private final CartLinePricing linePricing;
     private final InvoiceTransferService invoiceTransferService;
+    private final InvoiceRefundService invoiceRefundService;
 
     /**
      * Online orders accept cash on delivery or bank transfer, with or without a part from Ví LoveTee, or the wallet
@@ -243,7 +244,9 @@ public class InvoiceService {
     /** Customer cancellation goes through the shared status service (stock, history, notification). */
     public InvoiceDetailResponse cancelMyInvoice(Long customerId, Integer accountId, Long invoiceId, CancelInvoiceRequest request) {
         Invoice invoice = invoiceStatusService.cancelByCustomer(customerId, invoiceId,
-                request != null ? request.getReason() : null, accountId);
+                request != null ? request.getReason() : null,
+                request == null ? null : new InvoiceWalletPayments.RefundInstruction(request.getRefundMethod(),
+                        request.getRefundBankAccountId(), null), accountId);
         return toDetailResponse(invoice);
     }
 
@@ -321,6 +324,10 @@ public class InvoiceService {
                 .updatedAt(inv.getUpdatedAt())
                 .items(itemResponses)
                 .histories(histories(inv.getInvoiceId()))
+                .refunds(invoiceRefundService.ofInvoice(inv.getInvoiceId()))
+                .paidOutsideWallet(inv.getTransactions() == null ? BigDecimal.ZERO : inv.getTransactions().stream()
+                        .filter(tx -> "success".equals(tx.getStatus()) && !"wallet".equals(tx.getPaymentMethod()))
+                        .map(tx -> tx.getAmount()).reduce(BigDecimal.ZERO, BigDecimal::add))
                 .build();
     }
 

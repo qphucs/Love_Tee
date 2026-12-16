@@ -113,6 +113,12 @@ public class InvoiceStatusService {
 
     /** Customer cancels an own invoice (PUT /me/invoices/{id}/cancel); only pending or confirmed. */
     public Invoice cancelByCustomer(Long customerId, Long invoiceId, String reason, Integer actorAccountId) {
+        return cancelByCustomer(customerId, invoiceId, reason, null, actorAccountId);
+    }
+
+    /** refund: where the money already paid goes (the customer's choice; null = Ví LoveTee). */
+    public Invoice cancelByCustomer(Long customerId, Long invoiceId, String reason,
+                                    InvoiceWalletPayments.RefundInstruction refund, Integer actorAccountId) {
         Invoice invoice = invoiceRepository.findForUpdate(invoiceId)
                 .filter(found -> Objects.equals(found.getCustomerId(), customerId))
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng #" + invoiceId));
@@ -121,7 +127,10 @@ public class InvoiceStatusService {
             throw new ConflictException("Đơn hàng đang ở trạng thái \"" + current.getLabel() + "\", không thể hủy");
         }
         String note = isBlank(reason) ? null : "Khách hủy: " + reason.trim();
-        return applyChange(invoice, current, InvoiceStatus.CANCELLED, note, actorAccountId, null);
+        // the customer only chooses the destination: a bank reference is the shop's
+        InvoiceWalletPayments.RefundInstruction choice = refund == null ? null
+                : new InvoiceWalletPayments.RefundInstruction(refund.method(), refund.bankAccountId(), null);
+        return applyChange(invoice, current, InvoiceStatus.CANCELLED, note, actorAccountId, choice);
     }
 
     /**
@@ -243,10 +252,10 @@ public class InvoiceStatusService {
                 invoice.setPaymentExpiresAt(null);
                 // vouchers of a cancelled invoice go back to their owners when still valid (or are freed for public codes)
                 voucherService.releaseVouchersOfInvoice(invoice.getInvoiceId().intValue());
-                // the part paid from Ví LoveTee goes back to the wallet
-                BigDecimal reversed = walletPayments.reverseOnCancel(invoice, actorAccountId);
-                if (reversed.signum() > 0) {
-                    note = note.trim() + " (đã hoàn " + MoneyFormat.vnd(reversed) + " vào Ví LoveTee)";
+                // what was paid goes back: to the wallet, or to the bank account the customer / admin chose
+                String reversed = walletPayments.reverseOnCancel(invoice, refundInstruction, actorAccountId);
+                if (reversed != null) {
+                    note = note.trim() + " (" + reversed + ")";
                 }
             }
             case REFUNDED -> {

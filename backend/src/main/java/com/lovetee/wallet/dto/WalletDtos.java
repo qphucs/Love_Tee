@@ -167,7 +167,8 @@ public final class WalletDtos {
     /** What waits for the admin (dashboard card, header of "Ví & giao dịch"). */
     public record AdminWalletSummary(long pendingWithdrawals, long approvedWithdrawals, BigDecimal waitingWithdrawalAmount,
                                      long mismatchTopups, long lateTopups30Days, long unmatchedTransfers30Days,
-                                     BigDecimal totalWalletBalance, long openTransfers) {
+                                     BigDecimal totalWalletBalance, long openTransfers, long pendingRefunds,
+                                     BigDecimal pendingRefundAmount) {
     }
 
     /**

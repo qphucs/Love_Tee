@@ -32,6 +32,12 @@ export const adminWalletApi = {
   /** open = only the transfers still waiting for the admin (money no order took) */
   transfers: ({ result, open, keyword, fromDate, toDate, page = 0, size = 20 } = {}, options) =>
     data(apiClient.get(`/admin/wallet/transfers${query({ result, open, keyword, fromDate, toDate, page, size })}`, options)),
+  /** Refund slips of online orders: status pending (waiting for the shop's transfer) | completed | '' (all). */
+  refunds: ({ status, page = 0, size = 20 } = {}, options) =>
+    data(apiClient.get(`/admin/refunds${query({ status, page, size })}`, options)),
+  /** The shop transferred a pending bank refund: the bank reference (used once). */
+  completeRefund: (refundId, transferReference) =>
+    data(apiClient.put(`/admin/refunds/${refundId}/complete`, { transferReference }, { silent: true })),
   /** action: wallet (customerCode) | bank (reference, used once) | note; note required */
   resolveTransfer: (eventId, body) => data(apiClient.put(`/admin/wallet/transfers/${eventId}/resolve`, body, { silent: true })),
 

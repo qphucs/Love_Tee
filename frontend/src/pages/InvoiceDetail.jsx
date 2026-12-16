@@ -13,6 +13,9 @@ import InvoiceTimeline from '../components/shared/InvoiceTimeline';
 import ShipmentTracker from '../components/invoices/ShipmentTracker';
 import MyInvoiceReviews from '../components/reviews/MyInvoiceReviews';
 import OrderTransferPanel from '../components/invoices/OrderTransferPanel';
+import CancelWithRefundModal from '../components/invoices/CancelWithRefundModal';
+import RefundSlips from '../components/invoices/RefundSlips';
+import { bankAccountApi } from '../services/walletApi';
 import formatCurrency from '../utils/formatCurrency';
 import { INVOICE_STATUS, PAYMENT_STATUS } from '../utils/invoiceStatus';
 import { formatDateTime } from '../utils/formatDate';
@@ -76,7 +79,13 @@ const InvoiceDetail = () => {
     },
   });
 
+  const [cancelling, setCancelling] = useState(false);
+
   const cancel = async () => {
+    if (Number(invoice.paidOutsideWallet) > 0) {
+      setCancelling(true); // already paid by transfer: the customer chooses where the money goes back
+      return;
+    }
     let cancelled = null;
     const ok = await confirm({
       title: `Huỷ đơn hàng ${invoice.invoiceCode}?`,
@@ -142,6 +151,18 @@ const InvoiceDetail = () => {
       {/* Shipment tracking step-progress bar */}
       <ShipmentTracker invoice={invoice} className="mb-6" />
 
+      <CancelWithRefundModal key={cancelling ? 'open' : 'closed'} open={cancelling} code={invoice.invoiceCode}
+        paidOutsideWallet={Number(invoice.paidOutsideWallet)} walletAmount={Number(invoice.walletAmount) || 0}
+        reasons={CUSTOMER_CANCEL_REASONS} loadAccounts={bankAccountApi.list} onClose={() => setCancelling(false)}
+        onSubmit={async ({ reason, refundMethod, refundBankAccountId }) => {
+          const cancelled = await invoiceApi.cancelInvoice(invoiceId, reason, { refundMethod, refundBankAccountId });
+          setCancelling(false);
+          setInvoice(cancelled);
+          toast.success(refundMethod === 'bank_transfer'
+            ? `Đã huỷ đơn ${invoice.invoiceCode}. Shop sẽ chuyển khoản hoàn tiền về tài khoản của bạn.`
+            : `Đã huỷ đơn ${invoice.invoiceCode}. Tiền đã hoàn vào Ví LoveTee.`);
+        }} />
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2 space-y-6">
           <section className="bg-white rounded-3xl border border-gray-100 p-6">
@@ -168,6 +189,7 @@ const InvoiceDetail = () => {
           </section>
         </div>
         <aside className="space-y-6">
+          <RefundSlips refunds={invoice.refunds} />
           <section className="bg-white rounded-3xl border border-gray-100 p-6 text-sm space-y-2">
             <div className="flex justify-between"><span className="text-gray-500">Tạm tính</span><MoneyText value={invoice.subtotalAmount} /></div>
             {Number(invoice.customizationFee) > 0 && <div className="flex justify-between"><span className="text-gray-500">Phí custom</span><MoneyText value={invoice.customizationFee} /></div>}

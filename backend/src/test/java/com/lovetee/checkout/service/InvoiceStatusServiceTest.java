@@ -2,6 +2,8 @@ package com.lovetee.checkout.service;
 
 import com.lovetee.checkout.entity.Invoice;
 import com.lovetee.checkout.entity.InvoiceHistory;
+import com.lovetee.checkout.entity.InvoiceRefund;
+import com.lovetee.checkout.repository.InvoiceRefundRepository;
 import com.lovetee.checkout.entity.PaymentTransaction;
 import com.lovetee.checkout.repository.InvoiceHistoryRepository;
 import com.lovetee.checkout.repository.InvoiceRepository;
@@ -57,7 +59,16 @@ class InvoiceStatusServiceTest {
         when(customers.findById(8L)).thenReturn(Optional.of(CustomerProfile.builder().customerId(8L).build())); // walk-in
         banks = mock(BankAccountService.class);
         transactions = mock(PaymentTransactionRepository.class);
-        walletPayments = new InvoiceWalletPayments(wallet.service, banks, customers, transactions, clock);
+        refunds = mock(InvoiceRefundRepository.class);
+        when(refunds.saveAndFlush(any(InvoiceRefund.class))).thenAnswer(call -> {
+            InvoiceRefund slip = call.getArgument(0);
+            slip.setRefundId(slips.size() + 1);
+            slip.setRefundCode("LTHT00000" + (slips.size() + 1));
+            slips.add(slip);
+            return slip;
+        });
+        walletPayments = new InvoiceWalletPayments(wallet.service, banks, customers, transactions, refunds, clock);
+        when(invoiceRepository.findForUpdate(40L)).thenAnswer(call -> Optional.ofNullable(byId));
         service = new InvoiceStatusService(invoiceRepository, historyRepository,
                 new InvoiceStockService(stock.service), customers,
                 mock(NotificationService.class), voucherService, walletPayments,
@@ -68,6 +79,9 @@ class InvoiceStatusServiceTest {
     private BankAccountService banks;
     private InvoiceWalletPayments walletPayments;
     private PaymentTransactionRepository transactions;
+    private InvoiceRefundRepository refunds;
+    private final java.util.List<InvoiceRefund> slips = new java.util.ArrayList<>();
+    private Invoice byId;
 
     /** Customer 7 orders 500.000: 200.000 from the wallet now, the rest cash on delivery. */
     private Invoice paidPartlyByWallet(String status) {
@@ -531,5 +545,80 @@ class InvoiceStatusServiceTest {
         service.changeStatusByShop(invoice, change("cancelled", "Hết hàng tại quầy"), 1, true);
         assertThat(invoice.getInvoiceStatus()).isEqualTo("cancelled");
         assertThat(stock.quantity(5)).isEqualTo(1); // nothing was taken, nothing goes back
+    }
+
+    /** Paid 200.000 from the wallet and 300.000 by a confirmed bank transfer. */
+    private Invoice paidByWalletAndTransfer(String status) {
+        Invoice invoice = paidPartlyByWallet(status);
+        invoice.getTransactions().get(1).setPaymentMethod("bank_transfer");
+        invoice.getTransactions().get(1).setStatus("success");
+        return invoice;
+    }
+
+    private void verifiedAccount() {
+        when(banks.verifiedAccount(7L, 3)).thenReturn(CustomerBankAccount.builder().bankAccountId(3).bankCode("VCB")
+                .bankName("Vietcombank").accountNumber("0123456789").accountHolder("NGUYEN VAN A").status("verified").build());
+    }
+
+    @Test
+    void aCancelledTransferGoesToTheWalletByDefaultWithASlip() {
+        Invoice invoice = paidByWalletAndTransfer("confirmed");
+
+        service.changeStatusByShop(invoice, change("cancelled", "Hết hàng"), 1, true);
+
+        assertThat(wallet.balance(7L)).isEqualByComparingTo("550000"); // 250.000 left + 200.000 + 300.000
+        assertThat(slips).extracting(InvoiceRefund::getMethod, InvoiceRefund::getStatus)
+                .containsExactly(tuple("wallet", "completed"));
+        assertThat(slips.get(0).getAmount()).isEqualByComparingTo("500000");
+        assertThat(wallet.invariantViolations()).isEmpty();
+    }
+
+    @Test
+    void theCustomerMayHaveTheTransferSentBackToTheirBank() {
+        Invoice invoice = paidByWalletAndTransfer("pending");
+        invoice.setCustomerId(7L);
+        byId = invoice;
+        verifiedAccount();
+
+        service.cancelByCustomer(7L, 40L, "Đổi ý", new InvoiceWalletPayments.RefundInstruction("bank_transfer", 3, "FT-IGNORED"), 70);
+
+        assertThat(wallet.balance(7L)).isEqualByComparingTo("250000"); // only the wallet part came back
+        assertThat(slips).extracting(InvoiceRefund::getMethod, InvoiceRefund::getStatus)
+                .containsExactly(tuple("wallet", "completed"), tuple("bank_transfer", "pending"));
+        InvoiceRefund bank = slips.get(1);
+        assertThat(bank.getAmount()).isEqualByComparingTo("300000");
+        assertThat(bank.getAccountNumber()).isEqualTo("0123456789");
+        assertThat(bank.getTransferReference()).isNull(); // the customer cannot claim a transfer
+        assertThat(invoice.getPaymentStatus()).isEqualTo("refunded");
+        ArgumentCaptor<InvoiceHistory> history = ArgumentCaptor.forClass(InvoiceHistory.class);
+        verify(historyRepository).save(history.capture());
+        assertThat(history.getValue().getNote()).contains("Vietcombank").contains("****6789").contains("LTHT000002");
+    }
+
+    @Test
+    void aBankRefundNeedsAVerifiedAccountBeforeAnyMoneyMoves() {
+        Invoice invoice = paidByWalletAndTransfer("confirmed");
+        when(banks.verifiedAccount(7L, 9)).thenThrow(new BadRequestException("Tài khoản chưa xác minh"));
+
+        assertThatThrownBy(() -> service.changeStatusByShop(invoice, new InvoiceStatusService.ShopChange("cancelled", "Hết hàng",
+                null, null, new InvoiceWalletPayments.RefundInstruction("bank_transfer", null, null)), 1, true))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> service.changeStatusByShop(invoice, new InvoiceStatusService.ShopChange("cancelled", "Hết hàng",
+                null, null, new InvoiceWalletPayments.RefundInstruction("bank_transfer", 9, null)), 1, true))
+                .isInstanceOf(BadRequestException.class);
+        assertThat(wallet.count("payment_reversal")).isZero();
+        assertThat(slips).isEmpty();
+    }
+
+    @Test
+    void aBankReferenceIsUsedForOneRefundOnly() {
+        Invoice invoice = paidByWalletAndTransfer("completed");
+        verifiedAccount();
+        when(refunds.existsByTransferReference("FT999")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.changeStatusByShop(invoice, new InvoiceStatusService.ShopChange("refunded", "Hàng lỗi",
+                null, null, new InvoiceWalletPayments.RefundInstruction("bank_transfer", 3, "FT999")), 1, true))
+                .isInstanceOf(ConflictException.class);
+        assertThat(wallet.count("refund_in")).isZero();
     }
 }
