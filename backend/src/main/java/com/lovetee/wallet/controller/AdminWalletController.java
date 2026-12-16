@@ -63,7 +63,7 @@ public class AdminWalletController {
     @PutMapping("/wallet/withdrawals/{withdrawalId}/reject")
     public ApiResponse<AdminWithdrawalView> reject(@PathVariable Integer withdrawalId, @Valid @RequestBody RejectRequest request) {
         return new ApiResponse<>(true, "Đã từ chối và hoàn tiền vào ví", withdrawalService.reject(
-                securityUtils.getCurrentAccountId(), withdrawalId, request.getReason()));
+                securityUtils.getCurrentAccountId(), withdrawalId, request.getReason(), request.isConfirmNotTransferred()));
     }
 
     @Operation(summary = "Danh sách lệnh nạp",

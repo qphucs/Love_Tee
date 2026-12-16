@@ -22,7 +22,8 @@ export const adminWalletApi = {
   approve: (withdrawalId) => data(apiClient.put(`/admin/wallet/withdrawals/${withdrawalId}/approve`)),
   complete: (withdrawalId, transferReference) =>
     data(apiClient.put(`/admin/wallet/withdrawals/${withdrawalId}/complete`, { transferReference })),
-  reject: (withdrawalId, reason) => data(apiClient.put(`/admin/wallet/withdrawals/${withdrawalId}/reject`, { reason })),
+  reject: (withdrawalId, reason, confirmNotTransferred = false) =>
+    data(apiClient.put(`/admin/wallet/withdrawals/${withdrawalId}/reject`, { reason, confirmNotTransferred })),
 
   topups: ({ status, late, keyword, customerId, fromDate, toDate, page = 0, size = 20 } = {}, options) =>
     data(apiClient.get(`/admin/wallet/topups${query({ status, late, keyword, customerId, fromDate, toDate, page, size })}`, options)),

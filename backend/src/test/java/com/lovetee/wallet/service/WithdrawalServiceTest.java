@@ -192,4 +192,16 @@ class WithdrawalServiceTest {
                 .isInstanceOf(ConflictException.class).hasMessageContaining("FT-DUNG-ROI");
         assertThat(rows.get(view.withdrawalId()).getStatus()).isEqualTo("pending");
     }
+
+    @Test
+    void anApprovedRequestIsRejectedOnlyAfterSayingNothingWasTransferred() {
+        WithdrawalView view = withdraw(500_000);
+        service.approve(1, view.withdrawalId());
+
+        assertThatThrownBy(() -> service.reject(1, view.withdrawalId(), "Sai số tài khoản")).isInstanceOf(BadRequestException.class);
+        assertThat(wallet.count("withdraw_reversal")).isZero();
+
+        assertThat(service.reject(1, view.withdrawalId(), "Sai số tài khoản", true).status()).isEqualTo("rejected");
+        assertThat(wallet.balance(1L)).isEqualByComparingTo("30000000");
+    }
 }

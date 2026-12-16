@@ -174,8 +174,17 @@ public class WithdrawalService {
 
     /** Pending or approved: the money goes back to the wallet with the reason. */
     public AdminWithdrawalView reject(Integer adminAccountId, Integer withdrawalId, String reason) {
+        return reject(adminAccountId, withdrawalId, reason, false);
+    }
+
+    /** An approved request may already be on its way to the bank: confirmNotTransferred, or the money goes out twice. */
+    public AdminWithdrawalView reject(Integer adminAccountId, Integer withdrawalId, String reason,
+                                      boolean confirmNotTransferred) {
         WalletWithdrawal withdrawal = lock(withdrawalId);
         requireStatus(withdrawal, WalletWithdrawal.PENDING, WalletWithdrawal.APPROVED);
+        if (WalletWithdrawal.APPROVED.equals(withdrawal.getStatus()) && !confirmNotTransferred) {
+            throw new BadRequestException("Yêu cầu đã duyệt: xác nhận chưa chuyển khoản thì mới từ chối được");
+        }
         withdrawal.setRejectReason(reason.trim());
         mark(withdrawal, WalletWithdrawal.REJECTED, adminAccountId);
         walletService.credit(withdrawal.getCustomerId(), new WalletService.Entry(WalletTransactionType.WITHDRAW_REVERSAL,

@@ -39,6 +39,7 @@ public class SepayPaymentGateway implements PaymentGateway {
     private final PaymentProperties properties;
     private final BankCatalog bankCatalog;
     private final ObjectMapper objectMapper;
+    private final com.lovetee.shop.StoreSettingsService storeSettings;
 
     @Override
     public String provider() {
@@ -100,7 +101,7 @@ public class SepayPaymentGateway implements PaymentGateway {
         }
         String account = body.path("accountNumber").asText(null);
         String expected = expectedAccount();
-        if (expected != null && account != null && !expected.equals(account.trim())) {
+        if (expected == null || account == null || !expected.equals(account.trim())) {
             log.warn("SePay transfer {} is for account {}, not the shop's", id, account);
             throw new BadRequestException("Giao dịch không thuộc tài khoản của cửa hàng");
         }
@@ -123,7 +124,9 @@ public class SepayPaymentGateway implements PaymentGateway {
     }
 
     private String expectedAccount() {
-        return blankToNull(properties.sepay().accountNumber());
+        String configured = blankToNull(properties.sepay().accountNumber());
+        return configured != null ? configured
+                : storeSettings.receivingAccount().map(account -> blankToNull(account.accountNumber())).orElse(null);
     }
 
     private static String blankToNull(String value) {

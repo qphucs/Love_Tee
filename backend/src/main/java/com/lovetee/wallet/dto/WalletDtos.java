@@ -108,6 +108,9 @@ public final class WalletDtos {
         @NotBlank(message = "Vui lòng nhập lý do từ chối")
         @Size(max = 255, message = "Lý do tối đa 255 ký tự")
         private String reason;
+
+        /** Required for an approved request: the admin states no money has been transferred for it. */
+        private boolean confirmNotTransferred;
     }
 
     // ---------------------------------------------------------------- bank accounts

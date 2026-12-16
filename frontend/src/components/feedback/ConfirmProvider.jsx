@@ -34,6 +34,7 @@ const ConfirmBox = ({ request, onClose }) => {
   const [value, setValue] = useState(input?.defaultValue || '');
   const choices = input?.choices;
   const [choice, setChoice] = useState('');
+  const [ticked, setTicked] = useState(false);
   const radioName = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -45,6 +46,10 @@ const ConfirmBox = ({ request, onClose }) => {
 
   const submit = async () => {
     if (busyRef.current || blocked) return;
+    if (request.acknowledge && !ticked) {
+      setError('Vui lòng tick ô xác nhận');
+      return;
+    }
     // with choices the answer is the ticked reason, or the text typed after "Lý do khác"
     const text = choices ? (choice === OTHER ? value.trim() : choice) : value.trim();
     if (input?.required && !text) {
@@ -122,6 +127,13 @@ const ConfirmBox = ({ request, onClose }) => {
               )}
             </div>
             {blocked && <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3">{blocked}</p>}
+            {request.acknowledge && !blocked && (
+              <label className="flex items-start gap-2 text-sm text-gray-700">
+                <input type="checkbox" className="mt-0.5 accent-primary-600" checked={ticked}
+                  onChange={(event) => { setTicked(event.target.checked); setError(''); }} />
+                {request.acknowledge}
+              </label>
+            )}
             {input && !blocked && choices && (
               <fieldset className="text-sm" disabled={busy}>
                 <legend className="font-medium text-gray-700 mb-1.5">{input.label}{input.required && ' *'}</legend>

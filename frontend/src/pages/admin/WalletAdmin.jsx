@@ -109,7 +109,8 @@ const WithdrawalsTab = ({ onChanged }) => {
     input: { label: 'Lý do (khách nhìn thấy)', required: true, requiredMessage: 'Vui lòng nhập lý do từ chối', placeholder: 'VD: Tên chủ tài khoản không khớp' },
     confirmText: 'Từ chối',
     tone: 'danger',
-    onConfirm: async (reason) => { await adminWalletApi.reject(w.withdrawalId, reason); done(`Đã từ chối ${w.withdrawalCode}, tiền đã về ví khách`); },
+    acknowledge: w.status === 'approved' ? 'Tôi chưa chuyển khoản cho yêu cầu này' : undefined,
+    onConfirm: async (reason) => { await adminWalletApi.reject(w.withdrawalId, reason, w.status === 'approved'); done(`Đã từ chối ${w.withdrawalCode}, tiền đã về ví khách`); },
   });
 
   const detailOf = (w) => (

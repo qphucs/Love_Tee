@@ -69,7 +69,7 @@ class TopupServiceTest {
         BankCatalog catalog = new BankCatalog(new ObjectMapper());
         demoGateway = new DemoPaymentGateway(properties, catalog, new ObjectMapper());
         PaymentGateways gateways = new PaymentGateways(List.of(demoGateway,
-                new SepayPaymentGateway(properties, catalog, new ObjectMapper())), properties);
+                new SepayPaymentGateway(properties, catalog, new ObjectMapper(), mock(com.lovetee.shop.StoreSettingsService.class))), properties);
         storeSettings = mock(StoreSettingsService.class);
         when(storeSettings.receivingAccount()).thenReturn(Optional.of(SHOP));
         CustomerProfileRepository customers = mock(CustomerProfileRepository.class);
@@ -292,7 +292,7 @@ class TopupServiceTest {
         BankCatalog catalog = new BankCatalog(new ObjectMapper());
         PaymentWebhookService unconfigured = new PaymentWebhookService(new PaymentGateways(List.of(
                 new DemoPaymentGateway(noKey, catalog, new ObjectMapper()),
-                new SepayPaymentGateway(noKey, catalog, new ObjectMapper())), noKey), service);
+                new SepayPaymentGateway(noKey, catalog, new ObjectMapper(), mock(com.lovetee.shop.StoreSettingsService.class))), noKey), service);
 
         assertThatThrownBy(() -> unconfigured.handle("sepay", new HttpHeaders(), "{}")).isInstanceOf(NotImplementedException.class);
         assertThatThrownBy(() -> webhook.handle("paypal", new HttpHeaders(), "{}")).isInstanceOf(ResourceNotFoundException.class);

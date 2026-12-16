@@ -140,8 +140,8 @@ COUNTER['accounts'] = 5
 # ---------------------------------------------------------------------------------------------- cài đặt cửa hàng
 add('store_settings', store_settings_id=1, store_name='LoveTee Flagship Store', phone='0399182294', email='lovetee.shop@gmail.com',
     address='123 Cầu Giấy, Hà Nội', receipt_footer='Cảm ơn quý khách. Hẹn gặp lại!', updated_at=D(2026, 10, 1, 8, 0),
-    updated_by_account_id=OWNER, bank_code='MB', bank_name='MBBank', bank_account_number='0399182294',
-    bank_account_holder='VU QUANG PHUC')
+    updated_by_account_id=OWNER, bank_code='MB', bank_name='MBBank', bank_account_number='9999000011112',
+    bank_account_holder='LOVETEE TAI KHOAN TEST')
 for i, (key, name, fee) in enumerate([('print_text', 'In chữ', 30000), ('print_image', 'In hình', 50000),
                                       ('print_text_image', 'In hình + chữ', 60000), ('embroidery_text', 'Thêu chữ', 80000),
                                       ('surcharge_back_center', 'Phụ thu in mặt lưng', 10000)], 1):
@@ -894,7 +894,7 @@ def transfer_received(t, inv, tx):
     amount = inv['grand_total']
     auto = R.random() < 0.85
     add('payment_webhook_events', event_id=nid('payment_webhook_events'), provider='sepay', provider_transaction_id=ref, amount=amount,
-        content='%s thanh toan don LoveTee' % inv['invoice_code'], receiving_account='0399182294', transaction_time=t, result='matched', received_at=t)
+        content='%s thanh toan don LoveTee' % inv['invoice_code'], receiving_account='9999000011112', transaction_time=t, result='matched', received_at=t)
     history(inv, 'pending', 'pending', None if auto else R.choice(ADMINS),
             ('Ngân hàng báo đã nhận %s – mã GD %s' % (vnd(amount), ref)) if auto else 'Đã nhận chuyển khoản %s – mã GD %s' % (vnd(amount), ref), t)
     notify(inv['c']['account'], 'invoice_status', 'Đơn hàng %s: đã nhận thanh toán' % inv['invoice_code'],
@@ -1138,7 +1138,7 @@ def pos_sale(t, s):
             provider_transaction_id=ref, received_amount=money(subtotal), paid_at=t - sh(seconds=rnd(20, 60)), invoice_id=iid, created_at=created,
             expires_at=created + sh(minutes=15))
         add('payment_webhook_events', event_id=nid('payment_webhook_events'), provider='sepay', provider_transaction_id=ref, amount=money(subtotal),
-            content='LTQ%06d thanh toan LoveTee' % tid, receiving_account='0399182294', transaction_time=t - sh(seconds=30), result='matched',
+            content='LTQ%06d thanh toan LoveTee' % tid, receiving_account='9999000011112', transaction_time=t - sh(seconds=30), result='matched',
             received_at=t - sh(seconds=30), pos_transfer_id=tid)
         add('payment_transactions', payment_transaction_id=nid('payment_transactions'), invoice_id=iid, payment_method='bank_transfer',
             amount=money(subtotal), provider_transaction_id=ref, transaction_note='Chuyển khoản QR tại quầy – mã GD ' + ref, status='success', paid_at=t, created_at=t)
@@ -1217,12 +1217,12 @@ def topup(t, c):
             received_amount=money(got), late_payment=False, admin_note='Khách chuyển sai số tiền, đã liên hệ khách', processed_by_account_id=ADMIN,
             expires_at=exp, created_at=t)
         add('payment_webhook_events', event_id=nid('payment_webhook_events'), provider='sepay', provider_transaction_id=ref, amount=money(got),
-            content='LTNAP%06d nap vi LoveTee' % tid, receiving_account='0399182294', transaction_time=done, result='mismatch', topup_id=tid, received_at=done)
+            content='LTNAP%06d nap vi LoveTee' % tid, receiving_account='9999000011112', transaction_time=done, result='mismatch', topup_id=tid, received_at=done)
         return
     add('wallet_topups', topup_id=tid, customer_id=c['id'], amount=money(amount), status='completed', provider='sepay', provider_transaction_id=ref,
         received_amount=money(amount), late_payment=False, expires_at=exp, completed_at=done, created_at=t)
     add('payment_webhook_events', event_id=nid('payment_webhook_events'), provider='sepay', provider_transaction_id=ref, amount=money(amount),
-        content='LTNAP%06d nap vi LoveTee' % tid, receiving_account='0399182294', transaction_time=done, result='matched', topup_id=tid, received_at=done)
+        content='LTNAP%06d nap vi LoveTee' % tid, receiving_account='9999000011112', transaction_time=done, result='matched', topup_id=tid, received_at=done)
     wal(c['id'], 'topup', amount, done, 'topup', tid, 'Nạp ví qua chuyển khoản', None)
     notify(c['account'], 'wallet', 'Nạp ví thành công +%s' % vnd(amount), 'Số dư ví của bạn đã được cập nhật.', 'wallet_topup', tid, done)
 
