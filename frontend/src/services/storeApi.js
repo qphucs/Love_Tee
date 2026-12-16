@@ -53,7 +53,6 @@ export const posApi = {
   createTransfer: (amount) => apiV2.post('/pos/transfers', { amount }, { silent: true }),
   getTransfer: (transferId, options) => apiV2.get(`/pos/transfers/${transferId}`, { silent: true, ...options }),
   /** demo only: the bank notification the provider would send for this QR */
-  simulateTransfer: (transferId) => apiV2.post(`/pos/transfers/${transferId}/actions/simulate-paid`),
   /** order + payments: [{ method, amount, cashGiven, note, transferId }] → invoice detail for the receipt (201) */
   checkout: (order) => apiV2.post('/pos/invoices', order),
 };

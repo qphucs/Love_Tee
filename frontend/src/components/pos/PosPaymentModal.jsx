@@ -36,7 +36,6 @@ const PosPaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, e
   // QR transfer of the counter: opened when "Chuyển khoản" is shown, polled until the bank reports the money
   const [transfer, setTransfer] = useState(null);
   const [transferError, setTransferError] = useState('');
-  const [simulating, setSimulating] = useState(false);
   const [qrAttempt, setQrAttempt] = useState(0);
   const confirm = useConfirm();
 
@@ -83,17 +82,6 @@ const PosPaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, e
     return () => { stopped = true; clearInterval(timer); };
   }, [showQr, transferId, transferPending]);
 
-  const simulatePaid = async () => {
-    setSimulating(true);
-    try {
-      const latest = await posApi.simulateTransfer(transferId);
-      setTransfer(latest);
-    } catch {
-      // apiClient showed the error
-    } finally {
-      setSimulating(false);
-    }
-  };
   const qrPaid = transfer?.status === 'paid';
 
   const split = mode === 'split';
@@ -249,12 +237,6 @@ const PosPaymentModal = ({ open, total, method = 'cash', onClose, onPay, busy, e
                 )}
                 {transfer.status === 'expired' && (
                   <button type="button" onClick={() => setQrAttempt((n) => n + 1)} className="text-primary-600 font-medium underline pt-1">Mã đã hết hạn, tạo mã mới</button>
-                )}
-                {transfer.canSimulate && transfer.status === 'pending' && (
-                  <button type="button" onClick={simulatePaid} disabled={simulating}
-                    className="mt-2 text-xs px-3 py-1.5 rounded-lg border border-dashed border-gray-400 text-gray-600 hover:bg-gray-50 disabled:opacity-50">
-                    {simulating ? 'Đang giả lập…' : 'Giả lập khách đã chuyển khoản (demo)'}
-                  </button>
                 )}
               </div>
             </div>

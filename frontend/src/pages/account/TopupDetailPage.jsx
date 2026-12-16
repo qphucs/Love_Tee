@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, CheckCircle2, Clock, Copy, FlaskConical, Loader2, XCircle } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CheckCircle2, Clock, Copy, Loader2, XCircle } from 'lucide-react';
 import { Button, Card, Skeleton } from '../../components/ui';
 import ErrorState from '../../components/shared/ErrorState';
 import { TopupBadge } from '../../components/wallet/walletUi';
@@ -84,18 +84,6 @@ const TopupDetailPage = () => {
     onConfirm: async () => {
       setTopup(await walletApi.cancelTopup(topup.topupId));
       toast.success('Đã huỷ lệnh nạp');
-    },
-  });
-
-  const simulate = () => confirm({
-    title: 'Giả lập đã chuyển khoản?',
-    message: `Chế độ demo: hệ thống gửi một giao dịch ${formatCurrency(topup.amount)} với nội dung ${topup.topupCode} qua đúng luồng webhook của cổng thanh toán.`,
-    confirmText: 'Giả lập chuyển khoản',
-    onConfirm: async () => {
-      const result = await walletApi.simulatePaid(topup.topupId);
-      previousStatus.current = result.status;
-      setTopup(result);
-      if (result.status === 'completed') toast.success(`Đã cộng ${formatCurrency(result.amount)} vào Ví LoveTee`);
     },
   });
 
@@ -188,9 +176,6 @@ const TopupDetailPage = () => {
             )}
 
             <div className="flex flex-wrap gap-3">
-              {topup.canSimulate && (
-                <Button icon={FlaskConical} variant="secondary" onClick={simulate}>Giả lập đã chuyển khoản (demo)</Button>
-              )}
               <Button variant="ghost" className="text-danger-600 hover:bg-danger-50" onClick={cancel}>Huỷ lệnh nạp</Button>
             </div>
           </div>

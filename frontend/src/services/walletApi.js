@@ -25,8 +25,6 @@ export const walletApi = {
   /** Polled every 5 s by the top-up screen (silent: no error toast for a poll). */
   topup: (topupId, options) => data(apiClient.get(`/me/wallet/topups/${topupId}`, options)),
   cancelTopup: (topupId) => data(apiClient.put(`/me/wallet/topups/${topupId}/cancel`)),
-  /** Demo only (absent in prod). amount empty = exactly the order amount. */
-  simulatePaid: (topupId, amount) => data(apiClient.post(`/me/wallet/topups/${topupId}/simulate-paid`, amount ? { amount } : {})),
 
   withdraw: ({ amount, bankAccountId, currentPassword }) =>
     data(apiClient.post('/me/wallet/withdrawals', { amount, bankAccountId, currentPassword }, { silent: true })),
@@ -59,6 +57,4 @@ export const bankAccountApi = {
   /** Soft delete, password typed again. */
   remove: (bankAccountId, currentPassword) =>
     apiClient.put(`/me/bank-accounts/${bankAccountId}/status`, { isActive: false, currentPassword }, { silent: true }),
-  /** Demo only: "Giả lập xác minh thành công / thất bại". */
-  simulateVerification: (bankAccountId, status) => data(apiClient.put(`/me/bank-accounts/${bankAccountId}/verification`, { status })),
 };
