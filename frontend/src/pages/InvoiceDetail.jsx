@@ -17,7 +17,6 @@ import CancelWithRefundModal from '../components/invoices/CancelWithRefundModal'
 import RefundSlips from '../components/invoices/RefundSlips';
 import ReturnRequestSection from '../components/invoices/ReturnRequestSection';
 import { bankAccountApi } from '../services/walletApi';
-import formatCurrency from '../utils/formatCurrency';
 import { INVOICE_STATUS, PAYMENT_STATUS } from '../utils/invoiceStatus';
 import { formatDateTime } from '../utils/formatDate';
 import { CUSTOMER_CANCEL_REASONS } from '../utils/cancelReasons';
@@ -68,17 +67,6 @@ const InvoiceDetail = () => {
     }, TRANSFER_POLL_MS);
     return () => clearInterval(poll);
   }, [awaiting, invoiceId, toast]);
-
-  const simulateTransfer = () => confirm({
-    title: 'Giả lập đã chuyển khoản?',
-    message: `Chế độ demo: hệ thống gửi một giao dịch ${formatCurrency(invoice.transfer.amount)} với nội dung ${invoice.transfer.content} qua đúng luồng webhook.`,
-    confirmText: 'Giả lập chuyển khoản',
-    onConfirm: async () => {
-      const fresh = await invoiceApi.simulateTransfer(invoiceId);
-      setInvoice(fresh);
-      if (!fresh.awaitingTransfer) toast.success(`Đã nhận thanh toán đơn ${fresh.invoiceCode}`);
-    },
-  });
 
   const [cancelling, setCancelling] = useState(false);
 
@@ -146,7 +134,7 @@ const InvoiceDetail = () => {
       </div>
 
       {awaiting && (
-        <OrderTransferPanel transfer={invoice.transfer} expiresAt={invoice.paymentExpiresAt} onSimulate={simulateTransfer} className="mb-6" />
+        <OrderTransferPanel transfer={invoice.transfer} expiresAt={invoice.paymentExpiresAt} className="mb-6" />
       )}
 
       {/* Shipment tracking step-progress bar */}

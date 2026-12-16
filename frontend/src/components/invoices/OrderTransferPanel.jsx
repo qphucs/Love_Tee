@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Clock, Copy, FlaskConical, Loader2 } from 'lucide-react';
+import { Clock, Copy, Loader2 } from 'lucide-react';
 import { Button } from '../ui';
 import formatCurrency from '../../utils/formatCurrency';
 import { formatDateTime } from '../../utils/formatDate';
@@ -31,7 +31,7 @@ const CopyRow = ({ label, value, display, mono = false, strong = false }) => (
  * invoice code). The order page polls the server; SePay's webhook marks the order paid as soon as the money arrives.
  * transfer = invoice.transfer (null when the shop has not set its receiving account).
  */
-const OrderTransferPanel = ({ transfer, expiresAt, onSimulate, className = '' }) => {
+const OrderTransferPanel = ({ transfer, expiresAt, className = '' }) => {
   const [now, setNow] = useState(() => Date.now());
   const [qrFailed, setQrFailed] = useState(false);
 
@@ -85,9 +85,6 @@ const OrderTransferPanel = ({ transfer, expiresAt, onSimulate, className = '' })
             Chuyển <strong>đúng số tiền</strong> và giữ <strong>đúng nội dung {transfer.content}</strong>. Sai số tiền hoặc thiếu nội dung
             thì đơn chưa được xác nhận tự động, cửa hàng sẽ kiểm tra và liên hệ bạn.
           </p>
-          {transfer.canSimulate && onSimulate && (
-            <Button className="mt-4" icon={FlaskConical} variant="secondary" onClick={onSimulate}>Giả lập đã chuyển khoản (demo)</Button>
-          )}
         </>
       ) : (
         <p className="text-sm text-gray-700">Cửa hàng chưa mở thanh toán chuyển khoản tự động. Vui lòng liên hệ cửa hàng để được hướng dẫn.</p>

@@ -16,8 +16,6 @@ export const invoiceApi = {
     reason, refundMethod: refund.refundMethod || null, refundBankAccountId: refund.refundBankAccountId || null,
   }, { silent: Boolean(refund.refundMethod) }),
 
-  /** Demo only (invoice.transfer.canSimulate): the bank notification of this order's transfer. Returns the invoice. */
-  simulateTransfer: (invoiceId) => apiV2.post(`/me/invoices/${invoiceId}/actions/simulate-paid`),
 };
 
 export default invoiceApi;
