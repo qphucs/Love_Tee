@@ -45,6 +45,7 @@ public class InvoiceWalletPayments {
     private final CustomerProfileRepository customerProfileRepository;
     private final PaymentTransactionRepository paymentTransactions;
     private final InvoiceRefundRepository refundRepository;
+    private final com.lovetee.wallet.service.BankReferenceGuard referenceGuard;
     private final Clock clock;
 
     /** Minutes an online order keeps its goods while it waits for a bank transfer (lovetee.order.payment-hold-minutes). */
@@ -288,11 +289,30 @@ public class InvoiceWalletPayments {
                 .build());
     }
 
-    /** A bank reference proves one transfer: it cannot be given for a second refund. */
+    /** A bank reference proves one transfer: it cannot be given for a second payment out of the shop. */
     void requireUnusedReference(String reference) {
-        if (reference != null && refundRepository.existsByTransferReference(reference)) {
-            throw new ConflictException("Mã giao dịch " + reference + " đã dùng cho một lần hoàn tiền khác");
-        }
+        referenceGuard.requireUnused(reference);
+    }
+
+    /**
+     * A counter return paid back by transfer: the customer (often a walk-in) gave the account at the counter; the slip
+     * waits until the admin has transferred the money and enters the bank reference.
+     */
+    public InvoiceRefund recordCounterTransfer(Invoice invoice, BigDecimal amount, String bankName, String accountNumber,
+                                               String accountHolder, String reason, Integer actorAccountId) {
+        return refundRepository.saveAndFlush(InvoiceRefund.builder()
+                .invoiceId(invoice.getInvoiceId())
+                .customerId(invoice.getCustomerId())
+                .amount(amount)
+                .method(BANK_TRANSFER)
+                .status(InvoiceRefund.PENDING)
+                .reason(reason)
+                .bankName(bankName)
+                .accountNumber(accountNumber)
+                .accountHolder(accountHolder)
+                .createdByAccountId(actorAccountId)
+                .createdAt(LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS))
+                .build());
     }
 
     private static String blankToNull(String value) {

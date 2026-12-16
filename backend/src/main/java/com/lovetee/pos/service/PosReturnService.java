@@ -71,6 +71,7 @@ public class PosReturnService {
     private final PosService posService;
     private final ShopInvoiceService shopInvoiceService;
     private final PosShiftService shiftService;
+    private final com.lovetee.checkout.service.InvoiceWalletPayments walletPayments;
     private final Clock clock;
 
     /** The invoice with what can still be given back (by its code, as typed or scanned from the receipt). */
@@ -171,12 +172,23 @@ public class PosReturnService {
         if (refund.signum() > 0 && !REFUND_METHODS.contains(method == null ? "" : method)) {
             throw new BadRequestException("Chọn cách hoàn " + MoneyFormat.vnd(refund) + " cho khách: tiền mặt hoặc chuyển khoản");
         }
+        boolean byTransfer = refund.signum() > 0 && "bank_transfer".equals(method);
+        String bankName = trimmed(request.getRefundBankName());
+        String accountNumber = trimmed(request.getRefundAccountNumber()).replace(" ", "");
+        String accountHolder = trimmed(request.getRefundAccountHolder()).toUpperCase(Locale.ROOT);
+        if (byTransfer && (bankName.isEmpty() || accountHolder.isEmpty() || !accountNumber.matches("\\d{6,20}"))) {
+            throw new BadRequestException("Nhập tên ngân hàng, số tài khoản (6–20 chữ số) và tên chủ tài khoản nhận tiền hoàn");
+        }
         posReturn.setReturnedValue(value);
         posReturn.setRefundAmount(refund);
         posReturn.setRefundMethod(refund.signum() > 0 ? method : null);
         posReturn.setExchangeInvoiceId(exchange == null ? null : exchange.getInvoiceId().intValue());
         if (value.signum() <= 0) {
             throw new ConflictException("Hoá đơn này không còn giá trị để trả");
+        }
+        if (byTransfer) {
+            posReturn.setRefundId(walletPayments.recordCounterTransfer(invoice, refund, bankName, accountNumber, accountHolder,
+                    "Trả hàng tại quầy: " + posReturn.getReason(), user.accountId()).getRefundId());
         }
         PosReturn saved = returnRepository.saveAndFlush(posReturn);
 
@@ -210,6 +222,10 @@ public class PosReturnService {
                 exchange == null ? "-" : exchange.getInvoiceCode());
         return new ReturnResult(returnView(saved, invoice, Map.of(seller.staffId(), seller.staffName())),
                 exchange == null ? null : shopInvoiceService.toDetail(exchange, seller.isAdmin()));
+    }
+
+    private static String trimmed(String value) {
+        return value == null ? "" : value.trim();
     }
 
     /**

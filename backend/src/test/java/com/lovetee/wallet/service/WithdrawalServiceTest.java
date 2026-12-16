@@ -39,6 +39,8 @@ class WithdrawalServiceTest {
     private PasswordConfirmation password;
     private WithdrawalService service;
 
+    private com.lovetee.checkout.repository.InvoiceRefundRepository usedReferences;
+
     @BeforeEach
     void setUp() {
         wallet = new InMemoryWallet().open(1L, 30_000_000).open(2L, 1_000_000);
@@ -53,7 +55,10 @@ class WithdrawalServiceTest {
                 .customerId(call.getArgument(0)).accountId(10).build()));
         AccountDirectory directory = mock(AccountDirectory.class);
         when(directory.displayNames(any())).thenReturn(Map.of(1, "Admin"));
-        service = new WithdrawalService(repository(), wallet.service, banks, password, customers,
+        WalletWithdrawalRepository withdrawals = repository();
+        usedReferences = mock(com.lovetee.checkout.repository.InvoiceRefundRepository.class);
+        service = new WithdrawalService(withdrawals, new BankReferenceGuard(usedReferences, withdrawals,
+                mock(com.lovetee.wallet.repository.PaymentWebhookEventRepository.class)), wallet.service, banks, password, customers,
                 mock(NotificationService.class), directory, wallet.clock);
     }
 
@@ -175,5 +180,16 @@ class WithdrawalServiceTest {
         assertThat(rejected.rejectReason()).isEqualTo("Sai tên chủ tài khoản");
         assertThat(wallet.balance(1L)).isEqualByComparingTo("29500000");
         assertThat(wallet.invariantViolations()).isEmpty();
+    }
+
+    @Test
+    void aBankReferenceAlreadyUsedForARefundIsRefusedForAWithdrawal() {
+        when(usedReferences.existsByTransferReference("FT-DUNG-ROI")).thenReturn(true);
+
+        WithdrawalView view = withdraw(500_000);
+
+        assertThatThrownBy(() -> service.complete(1, view.withdrawalId(), " FT-DUNG-ROI "))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("FT-DUNG-ROI");
+        assertThat(rows.get(view.withdrawalId()).getStatus()).isEqualTo("pending");
     }
 }

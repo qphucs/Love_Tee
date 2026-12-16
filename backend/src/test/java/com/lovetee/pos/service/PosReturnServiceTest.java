@@ -59,6 +59,8 @@ class PosReturnServiceTest {
     /** Variants whose product is discontinued. */
     private final List<Long> discontinuedVariants = new ArrayList<>();
 
+    private com.lovetee.checkout.service.InvoiceWalletPayments walletPayments;
+
     @BeforeEach
     void setUp() {
         // the shirts were sold earlier: the shelf is empty and the ledger holds only what the returns do
@@ -91,8 +93,10 @@ class PosReturnServiceTest {
         voucherService = mock(com.lovetee.voucher.service.VoucherService.class);
         ShopInvoiceService shopInvoiceService = mock(ShopInvoiceService.class);
         when(shopInvoiceService.toDetail(any(), anyBoolean())).thenReturn(new AdminInvoiceDetailResponse());
+        walletPayments = mock(com.lovetee.checkout.service.InvoiceWalletPayments.class,
+                call -> com.lovetee.checkout.entity.InvoiceRefund.builder().refundId(1).build());
         service = new PosReturnService(invoiceRepository, returnRepository, access, mock(StaffProfileRepository.class),
-                stock.service, variantRepository, mock(com.lovetee.voucher.repository.InvoiceVoucherRepository.class), voucherService, posService, shopInvoiceService, PosShiftTestSupport.openShift(),
+                stock.service, variantRepository, mock(com.lovetee.voucher.repository.InvoiceVoucherRepository.class), voucherService, posService, shopInvoiceService, PosShiftTestSupport.openShift(), walletPayments,
                 Clock.fixed(NOW.atZone(InMemoryStock.VN).toInstant(), InMemoryStock.VN));
     }
 
@@ -123,6 +127,9 @@ class PosReturnServiceTest {
         request.setInvoiceId(10L);
         request.setReason("Khách đổi ý");
         request.setRefundMethod(refundMethod);
+        request.setRefundBankName("Vietcombank");
+        request.setRefundAccountNumber("0011 223344");
+        request.setRefundAccountHolder("nguyen van a");
         for (int i = 0; i < detailAndQuantity.length; i += 2) {
             ReturnLineRequest line = new ReturnLineRequest();
             line.setInvoiceDetailId(((Number) detailAndQuantity[i]).longValue());
@@ -280,6 +287,23 @@ class PosReturnServiceTest {
                 .hasMessageContaining("đã bán 3").hasMessageContaining("đã trả 2");
         assertThat(savedReturns).hasSize(1);
         assertThat(stock.quantity(1)).isEqualTo(2);
+    }
+
+    @Test
+    void aReturnPaidBackByTransferNeedsTheCustomersAccountAndWaitsForTheAdmin() {
+        posInvoice(250_000, 250_000, line(100, 1, 1, 250_000));
+        ReturnRequest missing = returning("bank_transfer", 100L, 1);
+        missing.setRefundAccountNumber("");
+
+        assertThatThrownBy(() -> service.createReturn(POS1, missing)).isInstanceOf(BadRequestException.class);
+        assertThat(stock.movements).isEmpty();
+        verifyNoInteractions(walletPayments);
+
+        service.createReturn(POS1, returning("bank_transfer", 100L, 1));
+
+        verify(walletPayments).recordCounterTransfer(any(), eq(BigDecimal.valueOf(250_000)), eq("Vietcombank"),
+                eq("0011223344"), eq("NGUYEN VAN A"), any(), any());
+        assertThat(savedReturns.get(0).getRefundId()).isEqualTo(1);
     }
 
     @Test

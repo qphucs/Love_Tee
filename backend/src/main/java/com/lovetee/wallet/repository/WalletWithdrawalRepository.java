@@ -17,6 +17,9 @@ import java.util.Optional;
 
 public interface WalletWithdrawalRepository extends JpaRepository<WalletWithdrawal, Integer> {
 
+    boolean existsByTransferReference(String transferReference);
+
+
     Page<WalletWithdrawal> findByCustomerId(Long customerId, Pageable pageable);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

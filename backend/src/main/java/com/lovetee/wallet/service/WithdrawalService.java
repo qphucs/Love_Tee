@@ -56,6 +56,7 @@ import java.util.stream.Collectors;
 public class WithdrawalService {
 
     private final WalletWithdrawalRepository repository;
+    private final BankReferenceGuard referenceGuard;
     private final WalletService walletService;
     private final BankAccountService bankAccountService;
     private final PasswordConfirmation passwordConfirmation;
@@ -163,6 +164,7 @@ public class WithdrawalService {
     public AdminWithdrawalView complete(Integer adminAccountId, Integer withdrawalId, String transferReference) {
         WalletWithdrawal withdrawal = lock(withdrawalId);
         requireStatus(withdrawal, WalletWithdrawal.PENDING, WalletWithdrawal.APPROVED);
+        referenceGuard.requireUnused(transferReference);
         withdrawal.setTransferReference(transferReference.trim());
         mark(withdrawal, WalletWithdrawal.COMPLETED, adminAccountId);
         notifyCustomer(withdrawal, "Đã chuyển " + MoneyFormat.vnd(withdrawal.getAmount()) + " về tài khoản của bạn",

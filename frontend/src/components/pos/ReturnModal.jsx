@@ -23,6 +23,7 @@ const ReturnModal = ({ onClose, onDone }) => {
   const [variantsOf, setVariantsOf] = useState({}); // invoiceDetailId -> variants of the same product
   const [mode, setMode] = useState('refund');
   const [refundMethod, setRefundMethod] = useState('cash');
+  const [bank, setBank] = useState({ name: '', number: '', holder: '' });
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -68,6 +69,11 @@ const ReturnModal = ({ onClose, onDone }) => {
     if (!chosen.length) { setError('Chọn số lượng ít nhất một món khách trả.'); return; }
     if (!reason.trim()) { setError('Ghi lý do đổi / trả (VD: chật, lỗi đường may, khách đổi ý).'); return; }
     if (missingReplacement) { setError('Chọn size / màu đổi sang cho từng món.'); return; }
+    const byTransfer = refundMethod === 'bank_transfer' && (mode === 'refund' ? returnedValue : -balance) > 0;
+    if (byTransfer && (!bank.name.trim() || !/^\d{6,20}$/.test(bank.number.replace(/ /g, '')) || !bank.holder.trim())) {
+      setError('Nhập ngân hàng, số tài khoản (6–20 chữ số) và tên chủ tài khoản của khách.');
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -77,6 +83,7 @@ const ReturnModal = ({ onClose, onDone }) => {
           defective: Boolean(defective[line.invoiceDetailId]) })),
         reason: reason.trim(),
         refundMethod,
+        ...(byTransfer && { refundBankName: bank.name.trim(), refundAccountNumber: bank.number.trim(), refundAccountHolder: bank.holder.trim() }),
       };
       if (mode === 'exchange') {
         payload.exchangeItems = chosen.map((line) => ({ variantId: replacements[line.invoiceDetailId].variantId, quantity: quantities[line.invoiceDetailId] }));
@@ -192,6 +199,15 @@ const ReturnModal = ({ onClose, onDone }) => {
                               {label}
                             </button>
                           ))}
+                        </div>
+                      )}
+                      {refundMethod === 'bank_transfer' && (mode === 'refund' ? returnedValue : -balance) > 0 && (
+                        <div className="grid sm:grid-cols-3 gap-2 pt-2">
+                          {[['name', 'Ngân hàng', 100], ['number', 'Số tài khoản', 30], ['holder', 'Tên chủ tài khoản', 100]].map(([key, label, max]) => (
+                            <input key={key} value={bank[key]} maxLength={max} aria-label={label} placeholder={label} className="input-field"
+                              onChange={(event) => { setBank({ ...bank, [key]: event.target.value }); setError(''); }} />
+                          ))}
+                          <p className="sm:col-span-3 text-xs text-amber-700">Admin sẽ chuyển khoản sau và nhập mã giao dịch. Nhân viên không đưa tiền mặt.</p>
                         </div>
                       )}
                     </>

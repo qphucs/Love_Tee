@@ -58,7 +58,9 @@ class PosReturnDefectiveTest {
         service = new PosReturnService(invoiceRepository, returnRepository, staffAccessService,
                 mock(StaffProfileRepository.class), inventoryService, variantRepository,
                 mock(com.lovetee.voucher.repository.InvoiceVoucherRepository.class), mock(com.lovetee.voucher.service.VoucherService.class), mock(PosService.class),
-                mock(ShopInvoiceService.class), openShift(), clock);
+                mock(ShopInvoiceService.class), openShift(),
+                mock(com.lovetee.checkout.service.InvoiceWalletPayments.class,
+                        call -> com.lovetee.checkout.entity.InvoiceRefund.builder().refundId(1).build()), clock);
         when(staffAccessService.sellerOf(STAFF)).thenReturn(new StaffMember(20, "staff", 5, "Lê Thu Ngân"));
         when(returnRepository.saveAndFlush(any(PosReturn.class))).thenAnswer(call -> call.getArgument(0));
 

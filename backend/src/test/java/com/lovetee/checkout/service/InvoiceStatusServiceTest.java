@@ -67,7 +67,10 @@ class InvoiceStatusServiceTest {
             slips.add(slip);
             return slip;
         });
-        walletPayments = new InvoiceWalletPayments(wallet.service, banks, customers, transactions, refunds, clock);
+        walletPayments = new InvoiceWalletPayments(wallet.service, banks, customers, transactions, refunds,
+                new com.lovetee.wallet.service.BankReferenceGuard(refunds,
+                        mock(com.lovetee.wallet.repository.WalletWithdrawalRepository.class),
+                        mock(com.lovetee.wallet.repository.PaymentWebhookEventRepository.class)), clock);
         when(invoiceRepository.findForUpdate(40L)).thenAnswer(call -> Optional.ofNullable(byId));
         service = new InvoiceStatusService(invoiceRepository, historyRepository,
                 new InvoiceStockService(stock.service), customers,

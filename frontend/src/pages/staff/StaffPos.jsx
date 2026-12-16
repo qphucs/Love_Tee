@@ -520,7 +520,7 @@ const StaffPos = () => {
     setReturning(false);
     const refund = Number(returned.refundAmount);
     toast.success(`${returned.returnCode}: nhận lại hàng ${formatCurrency(returned.returnedValue)}${refund > 0
-      ? `, hoàn khách ${formatCurrency(refund)} (${returned.refundMethod === 'cash' ? 'tiền mặt' : 'chuyển khoản'})` : ''}`);
+      ? `, hoàn khách ${formatCurrency(refund)} (${returned.refundMethod === 'cash' ? 'tiền mặt' : 'admin sẽ chuyển khoản'})` : ''}`);
     if (exchangeInvoice) setExchangeReceipt(exchangeInvoice);
     loadProducts();
     refreshShift(); // a cash refund leaves the drawer

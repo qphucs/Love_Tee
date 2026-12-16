@@ -41,6 +41,7 @@ public class WalletAdminService {
     private final WalletQueryService queryService;
     private final WalletTopupRepository topupRepository;
     private final PaymentWebhookEventRepository eventRepository;
+    private final BankReferenceGuard referenceGuard;
     private final CustomerProfileRepository customerProfileRepository;
     private final NotificationService notificationService;
     private final Clock clock;
@@ -145,9 +146,7 @@ public class WalletAdminService {
             if (reference.isEmpty()) {
                 throw new BadRequestException("Nhập mã giao dịch ngân hàng của lần chuyển trả");
             }
-            if (eventRepository.existsByResolutionReference(reference)) {
-                throw new ConflictException("Mã giao dịch " + reference + " đã dùng cho một lần chuyển trả khác");
-            }
+            referenceGuard.requireUnused(reference);
             event.setResolutionReference(reference);
         }
         event.setResolution(action);

@@ -49,7 +49,9 @@ class WalletAdminServiceTest {
         events = mock(PaymentWebhookEventRepository.class);
         when(events.findForUpdate(7)).thenReturn(Optional.of(stray));
         when(events.saveAndFlush(any(PaymentWebhookEvent.class))).thenAnswer(call -> call.getArgument(0));
-        service = new WalletAdminService(wallet.service, mock(WalletQueryService.class), topups, events, customers,
+        service = new WalletAdminService(wallet.service, mock(WalletQueryService.class), topups, events,
+                new BankReferenceGuard(mock(com.lovetee.checkout.repository.InvoiceRefundRepository.class),
+                        mock(com.lovetee.wallet.repository.WalletWithdrawalRepository.class), events), customers,
                 mock(NotificationService.class), wallet.clock);
     }
 

@@ -70,6 +70,16 @@ public final class PosReturnDtos {
         /** cash | bank_transfer: how the money given back leaves the shop. */
         private String refundMethod;
 
+        /** bank_transfer: the customer's account; the admin transfers later and enters the bank reference. */
+        @Size(max = 100, message = "Tên ngân hàng tối đa 100 ký tự")
+        private String refundBankName;
+
+        @Size(max = 30, message = "Số tài khoản tối đa 30 ký tự")
+        private String refundAccountNumber;
+
+        @Size(max = 100, message = "Tên chủ tài khoản tối đa 100 ký tự")
+        private String refundAccountHolder;
+
         private List<@Valid OrderItem> exchangeItems = new ArrayList<>();
 
         private List<@Valid PaymentLine> payments = new ArrayList<>();
