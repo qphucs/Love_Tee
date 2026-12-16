@@ -1,65 +1,91 @@
 @echo off
-title LoveTee Launcher
+title LoveTee - Chay test SePay (Backend + Frontend + ngrok)
 cls
 
+set "ROOT_DIR=%~dp0"
+set "NGROK_DOMAIN=length-majesty-facsimile.ngrok-free.dev"
+
 echo ========================================================
-echo        KHOI DONG DU AN LOVE TEE (FULLSTACK)
+echo    LOVE TEE - TEST NAP TIEN SEPAY
 echo ========================================================
 echo.
+echo   1. Chay backend + frontend + ngrok
+echo   2. Tat backend + frontend + ngrok
+echo.
+set "CHOICE="
+set /p "CHOICE=Chon 1 hoac 2 (Enter = 1): "
+if "%CHOICE%"=="2" goto STOP
 
-set "ROOT_DIR=%~dp0"
-
-REM 1. Kiem tra Maven
+:START
 where mvn >nul 2>&1
 if %ERRORLEVEL% neq 0 (
-    echo [ERROR] Khong tim thay lenh 'mvn' trong he thong PATH.
-    echo Vui long cai dat Maven hoac them Maven vao Environment Variables.
-    echo.
+    echo [ERROR] Khong tim thay lenh mvn. Kiem tra Maven trong PATH.
     pause
     exit /b 1
 )
-
-REM 2. Kiem tra NPM
 where npm >nul 2>&1
 if %ERRORLEVEL% neq 0 (
-    echo [ERROR] Khong tim thay lenh 'npm' trong he thong PATH.
-    echo Vui long cai dat Node.js hoac them Node.js vao Environment Variables.
-    echo.
+    echo [ERROR] Khong tim thay lenh npm. Kiem tra Node.js trong PATH.
+    pause
+    exit /b 1
+)
+where ngrok >nul 2>&1
+if %ERRORLEVEL% neq 0 (
+    echo [ERROR] Khong tim thay lenh ngrok. Kiem tra ngrok trong PATH.
     pause
     exit /b 1
 )
 
-REM 3. Kiem tra node_modules cua Frontend
+REM Key SePay: hoi moi lan chay, khong luu vao file.
+set "SEPAY_API_KEY="
+set /p "SEPAY_API_KEY=Nhap SEPAY_API_KEY (Enter de bo qua, webhook SePay se bi tu choi): "
+if not defined SEPAY_ACCOUNT_NUMBER set "SEPAY_ACCOUNT_NUMBER=0399182294"
+echo.
+echo Tai khoan nhan tien SePay: %SEPAY_ACCOUNT_NUMBER%
+
 if not exist "%ROOT_DIR%frontend\node_modules" (
-    echo [INFO] Thu muc node_modules chua ton tai. Dang chay npm install...
+    echo [INFO] Chua co node_modules, dang chay npm install...
     cd /d "%ROOT_DIR%frontend"
     call npm install
     if %ERRORLEVEL% neq 0 (
-        echo [ERROR] Cai dat thu vien that bai.
+        echo [ERROR] npm install that bai.
         pause
         exit /b 1
     )
-    echo [INFO] Da cai dat xong thu vien!
-    echo.
 )
 
-REM 4. Khoi dong Backend trong cua so rieng
-echo [1/2] Dang khoi dong Backend (Spring Boot - Port 8080)...
-start "LoveTee - Backend (Port 8080)" cmd /k "cd /d "%ROOT_DIR%backend" && echo [BACKEND DANG CHAY...] && mvn spring-boot:run"
+echo [1/3] Mo Backend (port 8080)...
+start "LoveTee - Backend 8080" cmd /k "cd /d "%ROOT_DIR%backend" && mvn spring-boot:run"
 
-REM 5. Khoi dong Frontend trong cua so rieng
-echo [2/2] Dang khoi dong Frontend (React Vite - Port 5173)...
-start "LoveTee - Frontend (Port 5173)" cmd /k "cd /d "%ROOT_DIR%frontend" && echo [FRONTEND DANG CHAY...] && npm run dev"
+echo [2/3] Mo Frontend (port 5173)...
+start "LoveTee - Frontend 5173" cmd /k "cd /d "%ROOT_DIR%frontend" && npm run dev"
+
+echo [3/3] Mo ngrok (https://%NGROK_DOMAIN%)...
+start "LoveTee - ngrok 8080" cmd /k "ngrok http --url=%NGROK_DOMAIN% 8080"
 
 echo.
 echo ========================================================
-echo   CA 2 DICH VU DA DUOC MO O 2 CUA SO RIENG BIET!
+echo   DA MO 3 CUA SO: BACKEND, FRONTEND, NGROK
 echo.
-echo   - Frontend : http://localhost:5173
-echo   - Backend  : http://localhost:8080
+echo   Web (khach)   : http://localhost:5173
+echo   Webhook SePay : https://%NGROK_DOMAIN%/api/v1/payments/webhook/sepay
+echo   Kiem tra ngrok: http://127.0.0.1:4040
+echo.
+echo   Doi backend hien "Started LoveTeeApplication" roi moi nap tien.
+echo   Test xong: chay lai file nay, chon 2 de tat.
 echo ========================================================
-echo.
-echo Nhan phim bat ky de dong cua so launcher nay.
-echo (Backend va Frontend van se tiep tuc chay o 2 cua so moi).
 echo.
 pause
+exit /b 0
+
+:STOP
+echo Dang tat backend, frontend va ngrok cua LoveTee...
+taskkill /FI "WINDOWTITLE eq LoveTee - Backend*" /T /F >nul 2>&1
+taskkill /FI "WINDOWTITLE eq LoveTee - Frontend*" /T /F >nul 2>&1
+taskkill /FI "WINDOWTITLE eq LoveTee - ngrok*" /T /F >nul 2>&1
+taskkill /IM ngrok.exe /F >nul 2>&1
+echo.
+echo Da tat xong.
+echo.
+pause
+exit /b 0
