@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { FlaskConical, Landmark, Plus, ShieldCheck, Star, Trash2 } from 'lucide-react';
+import { Landmark, Plus, ShieldCheck, Star, Trash2 } from 'lucide-react';
 import { Button, Card, EmptyState, Skeleton } from '../../components/ui';
 import ErrorState from '../../components/shared/ErrorState';
 import BankAccountFormModal from '../../components/account/BankAccountFormModal';
@@ -40,17 +40,6 @@ const BankAccountsPage = () => {
       await bankAccountApi.setDefault(account.bankAccountId);
       setAccounts(await bankAccountApi.list());
       toast.success('Đã đổi tài khoản mặc định');
-    },
-  });
-
-  const simulate = (account) => confirm({
-    title: 'Giả lập xác minh thành công?',
-    message: 'Chế độ demo: thật sự, cổng thanh toán (hoặc shop) sẽ đối chiếu tên chủ tài khoản với ngân hàng.',
-    confirmText: 'Xác minh (demo)',
-    onConfirm: async () => {
-      await bankAccountApi.simulateVerification(account.bankAccountId, 'verified');
-      setAccounts(await bankAccountApi.list());
-      toast.success('Tài khoản đã được xác minh, có thể nhận tiền rút');
     },
   });
 
@@ -126,9 +115,6 @@ const BankAccountsPage = () => {
                     </p>
                   )}
                   <div className="mt-auto flex flex-wrap gap-2 pt-1">
-                    {account.canSimulateVerify && account.status === 'pending_verification' && (
-                      <Button size="sm" variant="secondary" icon={FlaskConical} onClick={() => simulate(account)}>Giả lập xác minh thành công</Button>
-                    )}
                     {!account.isDefault && <Button size="sm" variant="ghost" icon={Star} onClick={() => setDefault(account)}>Đặt làm mặc định</Button>}
                     <Button size="sm" variant="ghost" icon={Trash2} className="text-danger-600 hover:bg-danger-50 ml-auto" onClick={() => startRemove(account)}
                       aria-label={`Gỡ tài khoản ${account.bankName} ${account.accountNumberMasked}`}>Gỡ</Button>

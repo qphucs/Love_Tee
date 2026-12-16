@@ -13,8 +13,9 @@ Dùng hai trình duyệt (hoặc một cửa sổ ẩn danh) để đăng nhập
 
 | Bấm ở đâu | Phải thấy |
 |---|---|
-| Tài khoản của tôi → Tài khoản ngân hàng → **Liên kết tài khoản** | Tài khoản hiện "chờ xác minh" |
-| **Giả lập xác minh thành công** (chỉ có ở môi trường dev) | Trạng thái "đã xác minh" |
+| cus1: Tài khoản của tôi → Tài khoản ngân hàng → **Liên kết tài khoản** | Tài khoản hiện "chờ xác minh" |
+| admin: Khách hàng → chọn cus1 → mục Tài khoản ngân hàng → nút **✓ Xác minh** (sau khi kiểm tra tên chủ tài khoản) | Trạng thái "đã xác minh" |
+| cus1: tải lại trang Tài khoản ngân hàng | Thấy "đã xác minh", có thể nhận tiền rút |
 
 ## 2. Mua hàng và thanh toán (cus1, rồi admin)
 
@@ -82,4 +83,5 @@ Chạy `database/checks/stock_invariant.sql` và `database/checks/wallet_invaria
 
 - Tiền chuyển khoản hoàn là **chuyển tay** ngoài hệ thống; web chỉ ghi mã giao dịch.
 - Dùng SePay thật: đặt `SEPAY_ACCOUNT_NUMBER`, hoặc nhập tài khoản nhận tiền trong Cài đặt cửa hàng. Thiếu cả hai thì giao dịch bị từ chối.
+- Xác minh tài khoản khách là thật: admin kiểm tra tên chủ tài khoản rồi bấm Xác minh, không còn nút giả lập ở trang khách.
 - Database tạo mới từ seed dùng tài khoản giả. Muốn hiện QR thật thì nhập tài khoản shop trong Cài đặt.

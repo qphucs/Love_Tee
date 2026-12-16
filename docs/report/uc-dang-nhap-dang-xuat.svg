@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" width="900" height="470" font-family="Arial, Helvetica, sans-serif">
+  <defs>
+    <marker id="open" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" orient="auto-start-reverse">
+      <path d="M1 1 L11 6 L1 11" fill="none" stroke="#222" stroke-width="1.4"/>
+    </marker>
+  </defs>
+  <rect width="900" height="470" fill="#fff"/>
+
+  <!-- Actor: Người dùng (chưa biết vai trò khi chưa đăng nhập) -->
+  <g stroke="#222" stroke-width="2" fill="none">
+    <circle cx="90" cy="190" r="16"/>
+    <line x1="90" y1="206" x2="90" y2="260"/>
+    <line x1="58" y1="226" x2="122" y2="226"/>
+    <line x1="90" y1="260" x2="64" y2="300"/>
+    <line x1="90" y1="260" x2="116" y2="300"/>
+  </g>
+  <text x="90" y="325" text-anchor="middle" font-size="15" font-weight="bold" fill="#222">Người dùng</text>
+
+  <!-- System boundary -->
+  <rect x="210" y="30" width="660" height="410" fill="none" stroke="#222" stroke-width="1.6"/>
+  <text x="540" y="58" text-anchor="middle" font-size="16" font-weight="bold" fill="#222">Hệ thống LoveTee – Xác thực tài khoản</text>
+
+  <!-- Use cases -->
+  <g stroke="#222" stroke-width="1.6" fill="#fff">
+    <ellipse cx="390" cy="140" rx="95" ry="32"/>
+    <ellipse cx="390" cy="290" rx="95" ry="32"/>
+    <ellipse cx="700" cy="215" rx="95" ry="32"/>
+    <ellipse cx="700" cy="365" rx="95" ry="32"/>
+  </g>
+  <g font-size="15" fill="#222" text-anchor="middle">
+    <text x="390" y="145">Đăng ký</text>
+    <text x="390" y="295">Đăng nhập</text>
+    <text x="700" y="220">Đăng xuất</text>
+    <text x="700" y="370">Đổi mật khẩu</text>
+  </g>
+
+  <!-- Associations: actor chỉ nối với Đăng ký và Đăng nhập -->
+  <g stroke="#222" stroke-width="1.5">
+    <line x1="124" y1="225" x2="297" y2="148"/>
+    <line x1="124" y1="240" x2="296" y2="284"/>
+  </g>
+
+  <!-- «extend»: mũi tên từ use case mở rộng chỉ về use case gốc (Đăng nhập) -->
+  <g stroke="#222" stroke-width="1.4" stroke-dasharray="7 5" fill="none" marker-end="url(#open)">
+    <line x1="608" y1="226" x2="481" y2="278"/>
+    <line x1="607" y1="356" x2="482" y2="302"/>
+  </g>
+  <g font-size="13" fill="#222" text-anchor="middle">
+    <text x="548" y="236">«extend»</text>
+    <text x="548" y="354">«extend»</text>
+  </g>
+</svg>
