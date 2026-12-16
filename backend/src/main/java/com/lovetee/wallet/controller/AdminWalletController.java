@@ -99,12 +99,24 @@ public class AdminWalletController {
             description = "Mọi giao dịch cổng thanh toán báo về (đối soát). result: matched | mismatch | late | unmatched (không khớp lệnh nạp nào).")
     @GetMapping("/wallet/transfers")
     public ApiResponse<PageResponse<AdminTransferView>> transfers(@RequestParam(required = false) String result,
+                                                                  @RequestParam(defaultValue = "false") boolean open,
                                                                   @RequestParam(required = false) String keyword,
                                                                   @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
                                                                   @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
                                                                   @RequestParam(defaultValue = "0") int page,
                                                                   @RequestParam(defaultValue = "20") int size) {
-        return ApiResponse.success(queryService.transfers(result, keyword, fromDate, toDate, page, size));
+        return ApiResponse.success(queryService.transfers(result, open, keyword, fromDate, toDate, page, size));
+    }
+
+    @Operation(summary = "Xử lý chuyển khoản lạc",
+            description = "Chỉ giao dịch không khớp lệnh nào (về muộn, chuyển 2 lần, sai số tiền của đơn). action wallet = cộng vào ví khách "
+                    + "(customerCode); bank = shop đã chuyển trả về ngân hàng (reference, mỗi mã dùng một lần); note = chỉ ghi nhận. "
+                    + "Bắt buộc ghi chú; xử lý một lần, ghi người xử lý.")
+    @PutMapping("/wallet/transfers/{eventId}/resolve")
+    public ApiResponse<AdminTransferView> resolveTransfer(@PathVariable Integer eventId,
+                                                          @Valid @RequestBody ResolveTransferRequest request) {
+        adminService.resolveTransfer(securityUtils.getCurrentAccountId(), eventId, request);
+        return new ApiResponse<>(true, "Đã xử lý giao dịch", queryService.transfer(eventId));
     }
 
     @Operation(summary = "Ví của khách hàng", description = "Số dư, tổng nạp / rút, 10 giao dịch gần nhất và tài khoản ngân hàng (số đầy đủ).")

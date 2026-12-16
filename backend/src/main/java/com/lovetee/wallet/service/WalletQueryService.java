@@ -69,6 +69,7 @@ public class WalletQueryService {
     private final StoreSettingsService storeSettingsService;
     private final PaymentProperties properties;
     private final NamedParameterJdbcTemplate jdbc;
+    private final com.lovetee.account.service.AccountDirectory accountDirectory;
     private final Clock clock;
 
     public WalletOverview overview(Long customerId) {
@@ -202,24 +203,78 @@ public class WalletQueryService {
         return new AdminWalletSummary(((Number) row.get("pending_w")).longValue(), ((Number) row.get("approved_w")).longValue(),
                 (BigDecimal) row.get("waiting_amount"), ((Number) row.get("mismatch_t")).longValue(),
                 ((Number) row.get("late_t")).longValue(), ((Number) row.get("unmatched_e")).longValue(),
-                (BigDecimal) row.get("balances"));
+                (BigDecimal) row.get("balances"), eventRepository.countOpen());
     }
 
-    /** result: matched | mismatch | late | unmatched, empty = every transfer; newest first. */
-    public PageResponse<AdminTransferView> transfers(String result, String keyword, LocalDate fromDate, LocalDate toDate,
-                                                      int page, int size) {
+    /**
+     * result: matched | mismatch | late | unmatched, empty = every transfer; open = only the transfers still waiting for
+     * the admin (money no order took). Newest first, with the customer the transfer most likely belongs to.
+     */
+    public PageResponse<AdminTransferView> transfers(String result, boolean open, String keyword, LocalDate fromDate,
+                                                      LocalDate toDate, int page, int size) {
         DateRanges.requireOrdered(fromDate, toDate);
-        Page<PaymentWebhookEvent> rows = eventRepository.search(result == null || result.isBlank() ? null : result,
+        Page<PaymentWebhookEvent> rows = eventRepository.search(result == null || result.isBlank() ? null : result, open,
                 KeywordSearch.pattern(keyword),
                 DateRanges.startOf(fromDate), DateRanges.endExclusiveOf(toDate),
                 Paging.of(page, size, Sort.by(Sort.Direction.DESC, "receivedAt", "eventId")));
-        Map<Integer, String> codes = new HashMap<>();
-        topupRepository.findAllById(rows.getContent().stream().map(PaymentWebhookEvent::getTopupId).filter(Objects::nonNull)
-                .distinct().toList()).forEach(topup -> codes.put(topup.getTopupId(), topup.getTopupCode()));
-        return PageResponse.from(rows, event -> new AdminTransferView(event.getEventId(), event.getProvider(),
-                event.getProviderTransactionId(), event.getAmount(), event.getContent(), event.getReceivingAccount(),
-                event.getTransactionTime(), event.getResult(), event.getTopupId(),
-                event.getTopupId() == null ? null : codes.get(event.getTopupId()), event.getReceivedAt()));
+        Map<Integer, TransferLinks> links = transferLinks(rows.getContent());
+        Map<Integer, String> names = accountDirectory.displayNames(rows.getContent().stream()
+                .map(PaymentWebhookEvent::getResolvedByAccountId).filter(Objects::nonNull).distinct().toList());
+        return PageResponse.from(rows, event -> transferView(event, links.getOrDefault(event.getEventId(), TransferLinks.NONE),
+                event.getResolvedByAccountId() == null ? null : names.get(event.getResolvedByAccountId())));
+    }
+
+    /** One transfer, as the list shows it (after the admin settled it). */
+    public AdminTransferView transfer(Integer eventId) {
+        PaymentWebhookEvent event = eventRepository.findById(eventId)
+                .orElseThrow(() -> new com.lovetee.common.exception.ResourceNotFoundException("Không tìm thấy giao dịch #" + eventId));
+        Map<Integer, String> names = event.getResolvedByAccountId() == null ? Map.of()
+                : accountDirectory.displayNames(List.of(event.getResolvedByAccountId()));
+        return transferView(event, transferLinks(List.of(event)).getOrDefault(eventId, TransferLinks.NONE),
+                event.getResolvedByAccountId() == null ? null : names.get(event.getResolvedByAccountId()));
+    }
+
+    /** Codes of the top-up / invoice a transfer named, its likely customer, and the customer it was settled for. */
+    private record TransferLinks(String topupCode, String invoiceCode, Long customerId, String customerCode,
+                                 String customerName, boolean customerHasWallet, String resolvedCustomerCode,
+                                 String resolvedCustomerName) {
+        static final TransferLinks NONE = new TransferLinks(null, null, null, null, null, false, null, null);
+    }
+
+    private Map<Integer, TransferLinks> transferLinks(List<PaymentWebhookEvent> events) {
+        if (events.isEmpty()) {
+            return Map.of();
+        }
+        Map<Integer, TransferLinks> links = new HashMap<>();
+        jdbc.query("""
+                SELECT e.event_id, t.topup_code, i.invoice_code, c.customer_id, c.customer_code, c.full_name, c.account_id,
+                       rc.customer_code AS r_code, rc.full_name AS r_name
+                FROM payment_webhook_events e
+                LEFT JOIN wallet_topups t ON t.topup_id = e.topup_id
+                LEFT JOIN invoices i ON i.invoice_id = e.invoice_id
+                LEFT JOIN customer_profiles c ON c.customer_id = COALESCE(i.customer_id, t.customer_id)
+                LEFT JOIN customer_profiles rc ON rc.customer_id = e.resolved_customer_id
+                WHERE e.event_id IN (:ids)
+                """, new MapSqlParameterSource("ids", events.stream().map(PaymentWebhookEvent::getEventId).toList()), rs -> {
+            long customerId = rs.getLong("customer_id");
+            boolean known = !rs.wasNull();
+            links.put(rs.getInt("event_id"), new TransferLinks(rs.getString("topup_code"), rs.getString("invoice_code"),
+                    known ? customerId : null, rs.getString("customer_code"), rs.getString("full_name"),
+                    known && rs.getObject("account_id") != null, rs.getString("r_code"), rs.getString("r_name")));
+        });
+        return links;
+    }
+
+    private static AdminTransferView transferView(PaymentWebhookEvent event, TransferLinks links, String resolvedBy) {
+        return new AdminTransferView(event.getEventId(), event.getProvider(), event.getProviderTransactionId(),
+                event.getAmount(), event.getContent(), event.getReceivingAccount(), event.getTransactionTime(),
+                event.getResult(), event.getTopupId(), links.topupCode(), event.getReceivedAt(),
+                event.getInvoiceId(), links.invoiceCode(),
+                event.needsResolution() && event.getResolution() == null,
+                links.customerId(), links.customerCode(), links.customerName(), links.customerHasWallet(),
+                event.getResolution(), WalletLabels.transferResolution(event.getResolution()),
+                links.resolvedCustomerCode(), links.resolvedCustomerName(), event.getResolutionReference(),
+                event.getResolutionNote(), resolvedBy, event.getResolvedAt());
     }
 
     // ---------------------------------------------------------------- helpers

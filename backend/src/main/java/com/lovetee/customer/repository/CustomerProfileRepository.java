@@ -23,6 +23,8 @@ public interface CustomerProfileRepository extends JpaRepository<CustomerProfile
     /** customer_profiles.phone is unique when not null (UX_customer_profiles_phone_not_null). */
     Optional<CustomerProfile> findByPhone(String phone);
 
+    Optional<CustomerProfile> findByCustomerCode(String customerCode);
+
     /** Ids of customers whose name, phone or customer code contains the keyword (admin searches). */
     @Query("""
             SELECT c.customerId FROM CustomerProfile c

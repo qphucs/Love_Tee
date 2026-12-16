@@ -29,8 +29,11 @@ export const adminWalletApi = {
   /** action: credit (add the amount really received) | close (money given back outside LoveTee); note required */
   resolveTopup: (topupId, action, note) => apiClient.put(`/admin/wallet/topups/${topupId}/resolve`, { action, note }),
 
-  transfers: ({ result, keyword, fromDate, toDate, page = 0, size = 20 } = {}, options) =>
-    data(apiClient.get(`/admin/wallet/transfers${query({ result, keyword, fromDate, toDate, page, size })}`, options)),
+  /** open = only the transfers still waiting for the admin (money no order took) */
+  transfers: ({ result, open, keyword, fromDate, toDate, page = 0, size = 20 } = {}, options) =>
+    data(apiClient.get(`/admin/wallet/transfers${query({ result, open, keyword, fromDate, toDate, page, size })}`, options)),
+  /** action: wallet (customerCode) | bank (reference, used once) | note; note required */
+  resolveTransfer: (eventId, body) => data(apiClient.put(`/admin/wallet/transfers/${eventId}/resolve`, body, { silent: true })),
 
   /** { balance, totalTopup, totalWithdrawn, pendingWithdrawalCount, recentTransactions, bankAccounts } */
   customerWallet: (customerId) => data(apiClient.get(`/admin/customers/${customerId}/wallet`)),

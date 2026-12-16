@@ -166,6 +166,7 @@ public class TopupService {
                     .receivingAccount(truncate(transfer.receivingAccount(), 30))
                     .transactionTime(transfer.transactionTime())
                     .result(order.get().result())
+                    .invoiceId(order.get().invoiceId())
                     .receivedAt(now)
                     .build());
             return new WebhookResult(order.get().result(), false, order.get().invoiceCode());

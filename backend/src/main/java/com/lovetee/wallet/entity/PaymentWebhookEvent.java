@@ -59,4 +59,40 @@ public class PaymentWebhookEvent {
 
     @Column(name = "received_at", nullable = false)
     private LocalDateTime receivedAt;
+
+    /** The online invoice the transfer text named (unmatched / mismatch transfers of an order), if any. */
+    @Column(name = "invoice_id")
+    private Long invoiceId;
+
+    /** How the admin settled a transfer that needed it: wallet | bank | note; null = not settled (or nothing to do). */
+    @Column(name = "resolution", length = 20)
+    private String resolution;
+
+    @Column(name = "resolved_customer_id")
+    private Long resolvedCustomerId;
+
+    /** Bank reference of the money sent back (resolution bank), unique. */
+    @Column(name = "resolution_reference", length = 100)
+    private String resolutionReference;
+
+    @Column(name = "resolution_note", length = 255)
+    private String resolutionNote;
+
+    @Column(name = "resolved_by_account_id")
+    private Integer resolvedByAccountId;
+
+    @Column(name = "resolved_at")
+    private LocalDateTime resolvedAt;
+
+    public static final String RESOLVED_WALLET = "wallet";
+    public static final String RESOLVED_BANK = "bank";
+    public static final String RESOLVED_NOTE = "note";
+
+    /**
+     * Money nobody's order took: no top-up / invoice / counter transfer matched it, a second transfer for a settled
+     * order, or an order transfer of another amount. A top-up of another amount is settled on the top-up itself.
+     */
+    public boolean needsResolution() {
+        return UNMATCHED.equals(result) || (MISMATCH.equals(result) && topupId == null && posTransferId == null);
+    }
 }

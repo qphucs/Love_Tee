@@ -35,6 +35,11 @@ public final class WalletLabels {
             "card_pos", "Quẹt thẻ",
             "wallet", "Ví LoveTee");
 
+    private static final Map<String, String> TRANSFER_RESOLUTION = Map.of(
+            "wallet", "Đã cộng vào ví khách",
+            "bank", "Đã chuyển trả về ngân hàng",
+            "note", "Đã ghi nhận");
+
     private WalletLabels() {
     }
 
@@ -52,6 +57,10 @@ public final class WalletLabels {
 
     public static String method(String method) {
         return METHOD.getOrDefault(method, method);
+    }
+
+    public static String transferResolution(String resolution) {
+        return resolution == null ? null : TRANSFER_RESOLUTION.getOrDefault(resolution, resolution);
     }
 
     public static String transaction(String type) {

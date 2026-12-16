@@ -167,7 +167,7 @@ public final class WalletDtos {
     /** What waits for the admin (dashboard card, header of "Ví & giao dịch"). */
     public record AdminWalletSummary(long pendingWithdrawals, long approvedWithdrawals, BigDecimal waitingWithdrawalAmount,
                                      long mismatchTopups, long lateTopups30Days, long unmatchedTransfers30Days,
-                                     BigDecimal totalWalletBalance) {
+                                     BigDecimal totalWalletBalance, long openTransfers) {
     }
 
     /**
@@ -188,7 +188,35 @@ public final class WalletDtos {
     /** A transfer reported by the payment provider (payment_webhook_events), for reconciliation. */
     public record AdminTransferView(Integer eventId, String provider, String providerTransactionId, BigDecimal amount,
                                     String content, String receivingAccount, LocalDateTime transactionTime, String result,
-                                    Integer topupId, String topupCode, LocalDateTime receivedAt) {
+                                    Integer topupId, String topupCode, LocalDateTime receivedAt,
+                                    Long invoiceId, String invoiceCode, boolean needsAction,
+                                    Long suggestedCustomerId, String suggestedCustomerCode, String suggestedCustomerName,
+                                    boolean suggestedCustomerHasWallet,
+                                    String resolution, String resolutionLabel, String resolvedCustomerCode,
+                                    String resolvedCustomerName, String resolutionReference, String resolutionNote,
+                                    String resolvedBy, LocalDateTime resolvedAt) {
+    }
+
+    /**
+     * Settling a transfer no order took. wallet = credit it to the customer's Ví LoveTee (customerCode required);
+     * bank = the shop sent it back by bank (reference required, used once); note = only recorded (e.g. the admin
+     * confirmed the order by hand, or it is not a customer's money).
+     */
+    @Data
+    public static class ResolveTransferRequest {
+        @NotBlank(message = "Vui lòng chọn cách xử lý")
+        @Pattern(regexp = "^(wallet|bank|note)$", message = "Cách xử lý là wallet, bank hoặc note")
+        private String action;
+
+        @Size(max = 50, message = "Mã khách tối đa 50 ký tự")
+        private String customerCode;
+
+        @Size(max = 100, message = "Mã giao dịch tối đa 100 ký tự")
+        private String reference;
+
+        @NotBlank(message = "Vui lòng nhập ghi chú xử lý")
+        @Size(max = 255, message = "Ghi chú tối đa 255 ký tự")
+        private String note;
     }
 
     @Data

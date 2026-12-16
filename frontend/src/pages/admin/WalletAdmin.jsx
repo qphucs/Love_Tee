@@ -16,7 +16,7 @@ import useToast from '../../hooks/useToast';
 import adminWalletApi from '../../services/adminWalletApi';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDate, formatDateTime } from '../../utils/formatDate';
-import { CellStack, DetailFigures, DetailWindow, ViewDetailCell } from '../../components/ui';
+import { Button, CellStack, DetailFigures, DetailWindow, Input, Modal, Textarea, ViewDetailCell } from '../../components/ui';
 import { copyText } from '../../utils/shareText';
 
 const TABS = [
@@ -283,32 +283,146 @@ const TopupsTab = ({ onChanged }) => {
   );
 };
 
-/** Every transfer the payment provider reported (reconciliation with the bank statement). */
-const TransfersTab = () => {
+const RESOLUTION_ACTIONS = [
+  { value: 'wallet', label: 'Cộng vào ví khách', hint: 'Tiền vào Ví LoveTee của khách, khách nhận thông báo.' },
+  { value: 'bank', label: 'Đã chuyển trả qua ngân hàng', hint: 'Shop tự chuyển trả rồi nhập mã giao dịch (mỗi mã dùng một lần).' },
+  { value: 'note', label: 'Chỉ ghi nhận', hint: 'VD: đã xác nhận thanh toán đơn bằng tay, hoặc không phải tiền của khách.' },
+];
+
+/** Settles one stray transfer: credit a wallet, record the bank transfer back, or only a note (mounted per transfer). */
+const ResolveTransferModal = ({ transfer, onClose, onDone }) => {
+  const [action, setAction] = useState(transfer.suggestedCustomerHasWallet ? 'wallet' : 'bank');
+  const [customerCode, setCustomerCode] = useState(transfer.suggestedCustomerHasWallet ? transfer.suggestedCustomerCode || '' : '');
+  const [reference, setReference] = useState('');
+  const [note, setNote] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const submit = async () => {
+    if (action === 'wallet' && !customerCode.trim()) return setError('Nhập mã khách hàng nhận tiền');
+    if (action === 'bank' && !reference.trim()) return setError('Nhập mã giao dịch ngân hàng của lần chuyển trả');
+    if (!note.trim()) return setError('Nhập ghi chú xử lý');
+    setSaving(true);
+    setError('');
+    try {
+      const saved = await adminWalletApi.resolveTransfer(transfer.eventId, {
+        action, note: note.trim(),
+        customerCode: action === 'wallet' ? customerCode.trim() : null,
+        reference: action === 'bank' ? reference.trim() : null,
+      });
+      onDone(saved);
+    } catch (err) {
+      setError(err.message || 'Không xử lý được giao dịch');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal open onClose={onClose} closeDisabled={saving} size="md"
+      title={`Xử lý chuyển khoản ${formatCurrency(transfer.amount)}`}
+      description={`Mã GD ${transfer.providerTransactionId}${transfer.invoiceCode ? ` · nhắc đơn ${transfer.invoiceCode}` : ''}`}
+      footer={(
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={saving}>Đóng</Button>
+          <Button onClick={submit} loading={saving}>Xác nhận xử lý</Button>
+        </>
+      )}>
+      {(
+        <div className="space-y-4">
+          {transfer.content && <p className="text-sm text-gray-600">Nội dung CK: <span className="font-mono">{transfer.content}</span></p>}
+          {transfer.suggestedCustomerCode && (
+            <p className="text-sm text-gray-600">
+              Khách liên quan: <strong>{transfer.suggestedCustomerName}</strong> ({transfer.suggestedCustomerCode})
+              {!transfer.suggestedCustomerHasWallet && ' – khách tại quầy, không có ví'}
+            </p>
+          )}
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium text-gray-700 mb-1">Cách xử lý</legend>
+            {RESOLUTION_ACTIONS.map((item) => (
+              <label key={item.value} className={`flex items-start gap-3 rounded-xl border p-3 cursor-pointer ${action === item.value ? 'border-primary-400 bg-primary-50/60' : 'border-gray-200'}`}>
+                <input type="radio" name="transferAction" className="mt-1 accent-primary-600" checked={action === item.value}
+                  onChange={() => { setAction(item.value); setError(''); }} />
+                <span>
+                  <span className="block text-sm font-semibold text-gray-900">{item.label}</span>
+                  <span className="block text-xs text-gray-500">{item.hint}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+          {action === 'wallet' && (
+            <Input label="Mã khách hàng nhận tiền" required value={customerCode} placeholder="VD: KH0001"
+              onChange={(event) => setCustomerCode(event.target.value)} />
+          )}
+          {action === 'bank' && (
+            <Input label="Mã giao dịch chuyển trả" required value={reference} placeholder="Mã GD trên sao kê ngân hàng"
+              onChange={(event) => setReference(event.target.value)} />
+          )}
+          <Textarea label="Ghi chú xử lý" required rows={2} value={note} maxLength={255}
+            placeholder="VD: Khách chuyển sau khi đơn đã huỷ, đã gọi xác nhận"
+            onChange={(event) => setNote(event.target.value)} />
+          {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+        </div>
+      )}
+    </Modal>
+  );
+};
+
+const NeedsActionBadge = () => (
+  <span className="inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700">
+    <AlertTriangle className="w-3 h-3" /> Cần xử lý
+  </span>
+);
+
+/** Every transfer the payment provider reported (reconciliation), and the stray ones the admin settles. */
+const TransfersTab = ({ onChanged }) => {
+  const toast = useToast();
   const list = useListQuery({
-    prefix: 'tr', defaults: { result: '', from: '', to: '' }, defaultSize: 20,
-    fetcher: ({ result, from, to, keyword, page, size }, options) => adminWalletApi.transfers({
-      result, keyword, ...dateRangeParams(from, to), page, size,
+    prefix: 'tr', defaults: { result: '', open: '', from: '', to: '' }, defaultSize: 20,
+    fetcher: ({ result, open, from, to, keyword, page, size }, options) => adminWalletApi.transfers({
+      result, open: open || undefined, keyword, ...dateRangeParams(from, to), page, size,
     }, options),
   });
   const [viewingId, setViewingId] = useState(null); // transfer shown in the detail window (eye icon)
+  const [resolving, setResolving] = useState(null);
   const viewing = list.result?.items.find((event) => event.eventId === viewingId) || null;
   const detailOf = (event) => (
-
-                <DetailFigures items={[
-                  ['Mã GD cổng', <span key="tx" className="font-mono">{event.providerTransactionId}</span>],
-                  ['Cổng', event.provider || '—'],
-                  ['Nội dung', event.content || '—'],
-                  ['Lệnh nạp', event.topupCode ? <span key="topup" className="font-mono">{event.topupCode}</span> : '—'],
-                ]} />
+    <div className="space-y-3">
+      <DetailFigures items={[
+        ['Mã GD cổng', <span key="tx" className="font-mono">{event.providerTransactionId}</span>],
+        ['Cổng', event.provider || '—'],
+        ['Nội dung', event.content || '—'],
+        ['Lệnh nạp / đơn', event.topupCode || event.invoiceCode ? <span key="ref" className="font-mono">{event.topupCode || event.invoiceCode}</span> : '—'],
+        ['Khách liên quan', event.suggestedCustomerCode ? `${event.suggestedCustomerName} (${event.suggestedCustomerCode})` : '—'],
+        ...(event.resolution ? [
+          ['Đã xử lý', event.resolutionLabel],
+          ...(event.resolvedCustomerCode ? [['Cộng vào ví', `${event.resolvedCustomerName} (${event.resolvedCustomerCode})`]] : []),
+          ...(event.resolutionReference ? [['Mã GD chuyển trả', <span key="back" className="font-mono">{event.resolutionReference}</span>]] : []),
+          ['Ghi chú', event.resolutionNote || '—'],
+          ['Người xử lý', `${event.resolvedBy || '—'} · ${event.resolvedAt ? formatDateTime(event.resolvedAt, { seconds: false }) : ''}`],
+        ] : []),
+      ]} />
+      {event.needsAction && (
+        <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 space-y-2">
+          <p className="text-sm text-amber-800">Khoản tiền này không khớp lệnh nạp hay đơn nào đang chờ. Hãy cộng vào ví khách hoặc chuyển trả lại.</p>
+          <button type="button" onClick={() => { setViewingId(null); setResolving(event); }}
+            className="px-3 py-2 rounded-lg bg-primary-600 text-white text-xs font-semibold hover:bg-primary-700">
+            Xử lý giao dịch
+          </button>
+        </div>
+      )}
+    </div>
   );
 
   return (
     <div className="list-body space-y-4">
-      <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col md:flex-row gap-3 md:items-center">
+      <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col md:flex-row md:flex-wrap gap-3 md:items-center">
         <SearchBox {...list.search} className="flex-1" placeholder="Tìm theo mã giao dịch ngân hàng, nội dung CK…" ariaLabel="Tìm giao dịch chuyển khoản" />
         <DateRangeFilter from={list.params.from} to={list.params.to} onChange={list.setParams} label="Ngày nhận" />
-        <p className="text-sm text-gray-500 md:max-w-xs">Mỗi giao dịch của cổng thanh toán được ghi một lần; gửi lại không cộng ví lần hai.</p>
+        <select value={list.params.open} onChange={(event) => list.setParams({ open: event.target.value })} aria-label="Xử lý" className={selectClass}>
+          <option value="">Tất cả giao dịch</option>
+          <option value="true">Cần xử lý</option>
+        </select>
         <select value={list.params.result} onChange={(event) => list.setParams({ result: event.target.value })} aria-label="Kết quả" className={selectClass}>
           <option value="">Tất cả kết quả</option>
           {Object.entries(TRANSFER_RESULT).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
@@ -316,7 +430,7 @@ const TransfersTab = () => {
       </div>
       <ListFrame list={list} emptyText="Chưa có giao dịch nào" head={(
         <>
-          <th className={th}>Lệnh nạp</th><th className={`${th} text-right`}>Số tiền</th><th className={th}>Kết quả</th><th className={th}>Nhận lúc</th>
+          <th className={th}>Lệnh nạp / đơn</th><th className={`${th} text-right`}>Số tiền</th><th className={th}>Kết quả</th><th className={th}>Nhận lúc</th>
         </>
       )}>
         {list.result?.items.map((event) => {
@@ -324,13 +438,16 @@ const TransfersTab = () => {
           return (
             <tr key={event.eventId} className="transition-colors hover:bg-warm-50/70">
               <td className="px-4 py-3">
-                <CellStack primary={<span className="font-mono">{event.topupCode || '—'}</span>} secondary={event.content || null} />
+                <CellStack primary={<span className="font-mono">{event.topupCode || event.invoiceCode || '—'}</span>}
+                  secondary={event.suggestedCustomerName || event.content || null} />
               </td>
               <td className="px-4 py-3 text-right tabular-nums font-semibold"><MoneyText value={event.amount} /></td>
-              <td className="px-4 py-3">
+              <td className="px-4 py-3 space-y-1">
                 <span className={`inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 rounded-full text-xs font-semibold ${result.className}`}>
                   <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" aria-hidden="true" />{result.label}
                 </span>
+                {event.needsAction && <div><NeedsActionBadge /></div>}
+                {event.resolution && <p className="text-xs text-emerald-700 inline-flex items-center gap-1"><CheckCircle2 className="w-3 h-3" />{event.resolutionLabel}</p>}
               </td>
               <td className="px-4 py-3"><DateCell value={event.receivedAt} /></td>
               <ViewDetailCell label={event.providerTransactionId} onClick={() => setViewingId(event.eventId)} />
@@ -342,6 +459,12 @@ const TransfersTab = () => {
         title={viewing ? formatCurrency(viewing.amount) : ''} description={viewing?.providerTransactionId}>
         {viewing && detailOf(viewing)}
       </DetailWindow>
+      {resolving && <ResolveTransferModal key={resolving.eventId} transfer={resolving} onClose={() => setResolving(null)} onDone={(saved) => {
+        setResolving(null);
+        toast.success(saved?.resolutionLabel || 'Đã xử lý giao dịch');
+        list.reload();
+        onChanged();
+      }} />}
     </div>
   );
 };
@@ -365,7 +488,7 @@ const WalletAdmin = () => {
     { label: 'Rút tiền chờ duyệt', value: summary.pendingWithdrawals, tab: 'withdrawals', alert: summary.pendingWithdrawals > 0 },
     { label: 'Đã duyệt – chờ chuyển', value: summary.approvedWithdrawals, hint: formatCurrency(summary.waitingWithdrawalAmount) + ' đang chờ', tab: 'withdrawals' },
     { label: 'Lệnh nạp sai số tiền', value: summary.mismatchTopups, tab: 'topups', alert: summary.mismatchTopups > 0 },
-    { label: 'Giao dịch không khớp (30 ngày)', value: summary.unmatchedTransfers30Days, hint: `${summary.lateTopups30Days} lệnh về sau hạn`, tab: 'transfers' },
+    { label: 'Chuyển khoản cần xử lý', value: summary.openTransfers, hint: `${summary.unmatchedTransfers30Days} không khớp trong 30 ngày`, tab: 'transfers', alert: summary.openTransfers > 0 },
   ] : [];
 
   return (
@@ -373,7 +496,7 @@ const WalletAdmin = () => {
       <div>
         <h2 className="text-xl font-bold text-gray-900">Ví & giao dịch</h2>
         <p className="text-sm text-gray-500 mt-1">
-          Duyệt rút tiền, xử lý lệnh nạp sai số tiền, đối soát giao dịch chuyển khoản.
+          Duyệt rút tiền, xử lý lệnh nạp sai số tiền, đối soát và xử lý chuyển khoản lạc.
           {summary && <> Tổng số dư ví của khách: <strong className="text-gray-900">{formatCurrency(summary.totalWalletBalance)}</strong>.</>}
         </p>
       </div>
@@ -399,7 +522,7 @@ const WalletAdmin = () => {
       </div>
       {tab === 'withdrawals' && <WithdrawalsTab onChanged={loadSummary} />}
       {tab === 'topups' && <TopupsTab onChanged={loadSummary} />}
-      {tab === 'transfers' && <TransfersTab />}
+      {tab === 'transfers' && <TransfersTab onChanged={loadSummary} />}
     </div>
   );
 };

@@ -12,6 +12,9 @@ import com.lovetee.notification.service.NotificationService;
 import com.lovetee.wallet.dto.WalletDtos.AdjustRequest;
 import com.lovetee.wallet.dto.WalletDtos.CustomerWalletView;
 import com.lovetee.wallet.dto.WalletDtos.ResolveTopupRequest;
+import com.lovetee.wallet.dto.WalletDtos.ResolveTransferRequest;
+import com.lovetee.wallet.entity.PaymentWebhookEvent;
+import com.lovetee.wallet.repository.PaymentWebhookEventRepository;
 import com.lovetee.wallet.entity.WalletTopup;
 import com.lovetee.wallet.entity.WalletTransactionType;
 import com.lovetee.wallet.repository.WalletTopupRepository;
@@ -37,6 +40,7 @@ public class WalletAdminService {
     private final WalletService walletService;
     private final WalletQueryService queryService;
     private final WalletTopupRepository topupRepository;
+    private final PaymentWebhookEventRepository eventRepository;
     private final CustomerProfileRepository customerProfileRepository;
     private final NotificationService notificationService;
     private final Clock clock;
@@ -100,5 +104,58 @@ public class WalletAdminService {
         customerProfileRepository.findById(topup.getCustomerId()).ifPresent(profile -> notificationService.notify(
                 profile.getAccountId(), NotificationType.WALLET, title, content, NotificationRefType.WALLET_TOPUP, topupId.longValue()));
         log.info("Admin {} resolved mismatch top-up {}: {} ({})", adminAccountId, topup.getTopupCode(), request.getAction(), note);
+    }
+
+    /**
+     * A transfer no order took (late, sent twice, wrong amount for an order, or naming nothing): the admin credits it to
+     * a customer's wallet, records that the shop sent it back by bank (the bank reference, used once), or only records
+     * a note. Settled once; who and when are kept, and the customer is told when the wallet is credited.
+     */
+    public void resolveTransfer(Integer adminAccountId, Integer eventId, ResolveTransferRequest request) {
+        PaymentWebhookEvent event = eventRepository.findForUpdate(eventId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy giao dịch #" + eventId));
+        if (!event.needsResolution()) {
+            throw new ConflictException("Giao dịch này đã khớp lệnh, không cần xử lý");
+        }
+        if (event.getResolution() != null) {
+            throw new ConflictException("Giao dịch đã được xử lý: " + WalletLabels.transferResolution(event.getResolution()));
+        }
+        String note = request.getNote().trim();
+        String action = request.getAction();
+        if (PaymentWebhookEvent.RESOLVED_WALLET.equals(action)) {
+            String code = request.getCustomerCode() == null ? "" : request.getCustomerCode().trim();
+            if (code.isEmpty()) {
+                throw new BadRequestException("Nhập mã khách hàng nhận tiền vào ví");
+            }
+            CustomerProfile customer = customerProfileRepository.findByCustomerCode(code)
+                    .filter(profile -> profile.getDeletedAt() == null)
+                    .orElseThrow(() -> new BadRequestException("Không tìm thấy khách hàng " + code));
+            if (customer.getAccountId() == null) {
+                throw new BadRequestException("Khách " + code + " mua tại quầy, không có ví. Hãy chuyển trả qua ngân hàng.");
+            }
+            walletService.credit(customer.getCustomerId(), new WalletService.Entry(WalletTransactionType.ADMIN_ADJUST,
+                    event.getAmount(), null, "Nhận chuyển khoản " + event.getProviderTransactionId() + ": " + note, adminAccountId));
+            event.setResolvedCustomerId(customer.getCustomerId());
+            notificationService.notify(customer.getAccountId(), NotificationType.WALLET,
+                    "Đã cộng " + MoneyFormat.vnd(event.getAmount()) + " vào Ví LoveTee",
+                    "Shop đã kiểm tra khoản chuyển khoản " + MoneyFormat.vnd(event.getAmount()) + " của bạn và cộng vào ví. " + note,
+                    null, null);
+        } else if (PaymentWebhookEvent.RESOLVED_BANK.equals(action)) {
+            String reference = request.getReference() == null ? "" : request.getReference().trim();
+            if (reference.isEmpty()) {
+                throw new BadRequestException("Nhập mã giao dịch ngân hàng của lần chuyển trả");
+            }
+            if (eventRepository.existsByResolutionReference(reference)) {
+                throw new ConflictException("Mã giao dịch " + reference + " đã dùng cho một lần chuyển trả khác");
+            }
+            event.setResolutionReference(reference);
+        }
+        event.setResolution(action);
+        event.setResolutionNote(note);
+        event.setResolvedByAccountId(adminAccountId);
+        event.setResolvedAt(LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS));
+        eventRepository.saveAndFlush(event);
+        log.info("Admin {} settled transfer {} ({}): {} ({})", adminAccountId, event.getProviderTransactionId(),
+                event.getAmount(), action, note);
     }
 }
