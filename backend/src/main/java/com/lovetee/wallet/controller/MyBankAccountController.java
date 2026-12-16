@@ -43,7 +43,7 @@ public class MyBankAccountController {
     }
 
     @Operation(summary = "Liên kết tài khoản ngân hàng",
-            description = "Bắt buộc mật khẩu hiện tại. Số tài khoản 6–19 chữ số; tên chủ tài khoản phải trùng họ tên hồ sơ (so không dấu, lưu IN HOA KHÔNG DẤU); "
+            description = "Bắt buộc mật khẩu hiện tại. Số tài khoản 6–19 chữ số; tên chủ tài khoản bắt buộc (lưu IN HOA KHÔNG DẤU, không cần trùng họ tên hồ sơ; admin kiểm tra khi xác minh); "
                     + "tối đa 5 tài khoản; trùng ngân hàng + số → 409. Tài khoản đầu tiên là mặc định; trạng thái chờ xác minh.")
     @PostMapping("/me/bank-accounts")
     public ApiResponse<BankAccountView> add(@Valid @RequestBody BankAccountRequest request) {

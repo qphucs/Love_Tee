@@ -36,9 +36,6 @@ const BankAccountFormModal = ({ open, profileName, onClose, onSaved }) => {
     if (!form.bankCode) found.bankCode = 'Vui lòng chọn ngân hàng';
     if (!/^\d{6,19}$/.test(form.accountNumber)) found.accountNumber = 'Số tài khoản gồm 6–19 chữ số';
     if (!holderName(form.accountHolder)) found.accountHolder = 'Vui lòng nhập tên chủ tài khoản';
-    else if (holderName(form.accountHolder) !== holderName(profileName)) {
-      found.accountHolder = `Tên chủ tài khoản phải trùng họ tên trong hồ sơ (${holderName(profileName)})`;
-    }
     if (!password) found.currentPassword = 'Vui lòng nhập mật khẩu hiện tại';
     setErrors(found);
     if (Object.keys(found).length) return;
@@ -72,7 +69,7 @@ const BankAccountFormModal = ({ open, profileName, onClose, onSaved }) => {
         <Input label="Tên chủ tài khoản" value={form.accountHolder} maxLength={100}
           onChange={(event) => set('accountHolder')(event.target.value)}
           onBlur={() => set('accountHolder')(holderName(form.accountHolder))} error={errors.accountHolder}
-          helperText="IN HOA KHÔNG DẤU, đúng như in trên thẻ / app ngân hàng; phải trùng họ tên trong hồ sơ." />
+          helperText="IN HOA KHÔNG DẤU, đúng như in trên thẻ / app ngân hàng." />
         <PasswordField value={password} onChange={(value) => { setPassword(value); setErrors((e) => ({ ...e, currentPassword: undefined })); }}
           error={errors.currentPassword} />
         {errors.form && <p role="alert" className="text-sm text-danger-600 bg-danger-50 rounded-xl p-3">{errors.form}</p>}

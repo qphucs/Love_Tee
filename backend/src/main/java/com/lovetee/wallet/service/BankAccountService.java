@@ -59,9 +59,8 @@ public class BankAccountService {
                 .orElseThrow(() -> field("bankCode", "Chọn ngân hàng trong danh sách"));
         String number = request.getAccountNumber().trim();
         String holder = HolderNames.normalize(request.getAccountHolder());
-        if (!HolderNames.sameName(holder, profile.getFullName())) {
-            throw field("accountHolder", "Tên chủ tài khoản phải trùng họ tên trong hồ sơ ("
-                    + HolderNames.normalize(profile.getFullName()) + "). Chỉ liên kết tài khoản đứng tên chính bạn.");
+        if (holder.isEmpty()) {
+            throw field("accountHolder", "Nhập tên chủ tài khoản đúng như trên thẻ / app ngân hàng");
         }
         long count = repository.countByCustomerIdAndIsActiveTrue(customerId);
         if (count >= WalletRules.MAX_BANK_ACCOUNTS) {

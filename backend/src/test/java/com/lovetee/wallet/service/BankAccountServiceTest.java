@@ -111,11 +111,11 @@ class BankAccountServiceTest {
     }
 
     @Test
-    void onlyAnAccountInTheCustomersOwnNameCanBeLinked() {
-        assertThatThrownBy(() -> add("VCB", "0123456789", "NGUYEN VAN B")).isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("PHAM THU HIEN");
+    void anyHolderNameCanBeLinkedAndAdminVerifiesIt() {
+        assertThat(add("VCB", "0123456789", "VU QUANG PHUC").status()).isEqualTo("pending_verification");
         assertThatThrownBy(() -> add("XYZ", "0123456789", "PHAM THU HIEN")).isInstanceOf(BadRequestException.class);
-        assertThat(rows).isEmpty();
+        assertThatThrownBy(() -> add("VCB", "0123456789", "  ")).isInstanceOf(BadRequestException.class);
+        assertThat(rows).hasSize(1);
     }
 
     @Test
