@@ -57,6 +57,7 @@ public class ShopInvoiceService {
     private final StoreSettingsService storeSettingsService;
     private final com.lovetee.couple.service.CoupleLoveNote coupleLoveNote;
     private final com.lovetee.pos.repository.PosReturnRepository returnRepository;
+    private final com.lovetee.returnrequest.ReturnRequestRepository returnRequests;
 
     public PageResponse<AdminInvoiceSummaryResponse> search(AuthenticatedUser user, AdminInvoiceSearchCriteria criteria,
                                                             int page, int size) {
@@ -211,8 +212,9 @@ public class ShopInvoiceService {
                 .loveNote(coupleLoveNote.forCustomer(invoice.getCustomerId()).orElse(null))
                 .returns(returnsOf(invoice))
                 .canReturnItems(admin && !invoice.isPos() && InvoiceStatus.COMPLETED.getCode().equals(invoice.getInvoiceStatus())
-                        && invoice.getCompletedAt() != null && !java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"))
+                        && invoice.getCompletedAt() != null && (!java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"))
                         .isAfter(invoice.getCompletedAt().plusDays(com.lovetee.pos.service.PosReturnService.RETURN_DAYS))
+                        || returnRequests.existsByInvoiceIdAndStatus(invoice.getInvoiceId().intValue(), "approved"))
                         && returnRepository.returnedQuantities(invoice.getInvoiceId().intValue()).stream()
                         .mapToLong(row -> ((Number) row[1]).longValue()).sum()
                         < invoice.getDetails().stream().mapToLong(detail -> detail.getQuantity()).sum())

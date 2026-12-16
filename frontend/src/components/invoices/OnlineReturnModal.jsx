@@ -12,17 +12,17 @@ import { formatDate } from '../../utils/formatDate';
  * (disposed, the others go back to stock), shipping fee when the shop was at fault, money to the wallet or the bank.
  * Mounted per opening; onDone() after the return is recorded.
  */
-const OnlineReturnModal = ({ invoiceId, onClose, onDone }) => {
+const OnlineReturnModal = ({ invoiceId, request = null, onClose, onDone }) => {
   const confirm = useConfirm();
   const [data, setData] = useState(null);
   const [accounts, setAccounts] = useState([]);
-  const [qty, setQty] = useState({});
+  const [qty, setQty] = useState(() => Object.fromEntries((request?.lines || []).map((line) => [line.invoiceDetailId, line.quantity])));
   const [defective, setDefective] = useState({});
-  const [reason, setReason] = useState('');
-  const [shopFault, setShopFault] = useState(false);
+  const [reason, setReason] = useState(request ? `${request.reasonTypeLabel}: ${request.reason}`.slice(0, 255) : '');
+  const [shopFault, setShopFault] = useState(Boolean(request) && request.reasonType !== 'change_mind');
   const [refundShipping, setRefundShipping] = useState(false);
-  const [method, setMethod] = useState('wallet');
-  const [bankAccountId, setBankAccountId] = useState('');
+  const [method, setMethod] = useState(request?.refundMethod || 'wallet');
+  const [bankAccountId, setBankAccountId] = useState(request?.bankAccountId ? String(request.bankAccountId) : '');
   const [reference, setReference] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);

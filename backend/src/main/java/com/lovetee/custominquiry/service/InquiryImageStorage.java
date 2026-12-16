@@ -80,6 +80,11 @@ public class InquiryImageStorage {
      * @param position 1-based position, used in the error messages ("Ảnh 3 ...")
      */
     public StoredImage store(MultipartFile file, int position) {
+        return store(file, position, FOLDER);
+    }
+
+    /** Same checks, into another private folder (e.g. the photos of return requests). */
+    public StoredImage store(MultipartFile file, int position, String folder) {
         if (file.getSize() > maxBytes) {
             throw new PayloadTooLargeException("Ảnh " + position + " vượt quá " + (maxBytes / (1024 * 1024)) + "MB");
         }
@@ -94,7 +99,7 @@ public class InquiryImageStorage {
         }
 
         LocalDate today = LocalDate.now();
-        String storageKey = String.format("%s/%d/%02d/%s.%s", FOLDER, today.getYear(), today.getMonthValue(),
+        String storageKey = String.format("%s/%d/%02d/%s.%s", folder, today.getYear(), today.getMonthValue(),
                 UUID.randomUUID(), format.getExtension());
         Path target = resolve(storageKey);
         try {

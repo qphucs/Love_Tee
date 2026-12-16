@@ -14,6 +14,7 @@ import Cart from '../pages/Cart';
 import Checkout from '../pages/Checkout';
 import LoveDay from '../pages/LoveDay';
 import InvoiceDetail from '../pages/InvoiceDetail';
+import ReturnPolicy from '../pages/ReturnPolicy';
 import Notifications from '../pages/Notifications';
 import MyVouchers from '../pages/MyVouchers';
 import MiniGame from '../pages/MiniGame';
@@ -78,6 +79,7 @@ const routes = createRoutesFromElements(
       {/* Public: guests can browse */}
       <Route index element={<Home />} />
       <Route path="products" element={<ProductList />} />
+      <Route path="chinh-sach-doi-tra" element={<ReturnPolicy />} />
       <Route path="products/:id" element={<ProductDetail />} />
       <Route path="loveday" element={<LoveDay />} />
       {/* Áo custom: guests see the steps, prices and samples; sending needs a signed-in shopping account */}

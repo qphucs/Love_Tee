@@ -15,6 +15,7 @@ import MyInvoiceReviews from '../components/reviews/MyInvoiceReviews';
 import OrderTransferPanel from '../components/invoices/OrderTransferPanel';
 import CancelWithRefundModal from '../components/invoices/CancelWithRefundModal';
 import RefundSlips from '../components/invoices/RefundSlips';
+import ReturnRequestSection from '../components/invoices/ReturnRequestSection';
 import { bankAccountApi } from '../services/walletApi';
 import formatCurrency from '../utils/formatCurrency';
 import { INVOICE_STATUS, PAYMENT_STATUS } from '../utils/invoiceStatus';
@@ -189,6 +190,7 @@ const InvoiceDetail = () => {
           </section>
         </div>
         <aside className="space-y-6">
+          {invoice.invoiceStatus === 'completed' && <ReturnRequestSection invoiceId={invoiceId} />}
           <RefundSlips refunds={invoice.refunds} />
           <section className="bg-white rounded-3xl border border-gray-100 p-6 text-sm space-y-2">
             <div className="flex justify-between"><span className="text-gray-500">Tạm tính</span><MoneyText value={invoice.subtotalAmount} /></div>

@@ -81,7 +81,8 @@ class OnlineReturnServiceTest {
         vouchers = mock(VoucherService.class);
         service = new OnlineReturnService(invoices, mock(InvoiceHistoryRepository.class), returns, counter, staff,
                 stock.service, stock.variantRepository, vouchers, payments, mock(CustomerProfileRepository.class),
-                mock(NotificationService.class), clock);
+                mock(NotificationService.class),
+                mock(com.lovetee.returnrequest.ReturnRequestRepository.class), clock);
     }
 
     private static BigDecimal money(long value) {

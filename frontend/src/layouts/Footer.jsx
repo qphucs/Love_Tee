@@ -4,6 +4,7 @@ import useStoreInfo from '../hooks/useStoreInfo';
 import LogoMark from '../components/ui/LogoMark';
 
 const SUPPORT_LINKS = ['Hướng dẫn mua hàng', 'Chính sách đổi trả', 'Chính sách vận chuyển', 'Câu hỏi thường gặp'];
+const SUPPORT_PAGES = { 'Chính sách đổi trả': '/chinh-sach-doi-tra' };
 const ABOUT_LINKS = ['Giới thiệu thương hiệu', 'Liên hệ', 'Điều khoản sử dụng', 'Chính sách bảo mật'];
 
 const ColumnTitle = ({ children }) => (
@@ -13,7 +14,11 @@ const ColumnTitle = ({ children }) => (
 const LinkList = ({ items }) => (
   <ul className="space-y-3 text-sm">
     {items.map((label) => (
-      <li key={label}><a href="#" className="text-cream/65 transition-colors hover:text-cream">{label}</a></li>
+      <li key={label}>
+        {SUPPORT_PAGES[label]
+          ? <Link to={SUPPORT_PAGES[label]} className="text-cream/65 transition-colors hover:text-cream">{label}</Link>
+          : <a href="#" className="text-cream/65 transition-colors hover:text-cream">{label}</a>}
+      </li>
     ))}
   </ul>
 );

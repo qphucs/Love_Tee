@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AlertTriangle, ArrowDownLeft, ArrowUpRight, CheckCircle2, Clock, Copy, Send, Wallet, XCircle } from 'lucide-react';
+import { AlertTriangle, ArrowDownLeft, ArrowUpRight, CheckCircle2, Clock, Copy, Send, Undo2, Wallet, XCircle } from 'lucide-react';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
 import MoneyText from '../../components/shared/MoneyText';
@@ -18,10 +18,12 @@ import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDate, formatDateTime } from '../../utils/formatDate';
 import { Button, CellStack, DetailFigures, DetailWindow, Input, Modal, Textarea, ViewDetailCell } from '../../components/ui';
 import { copyText } from '../../utils/shareText';
+import ReturnRequestsTab from '../../components/invoices/ReturnRequestsTab';
 
 const TABS = [
   { id: 'withdrawals', label: 'Yêu cầu rút tiền', icon: ArrowUpRight },
   { id: 'topups', label: 'Lệnh nạp', icon: ArrowDownLeft },
+  { id: 'returns', label: 'Yêu cầu trả hàng', icon: Undo2 },
   { id: 'refunds', label: 'Hoàn tiền đơn hàng', icon: Send },
   { id: 'transfers', label: 'Giao dịch nhận được', icon: Wallet },
 ];
@@ -611,6 +613,7 @@ const WalletAdmin = () => {
       </div>
       {tab === 'withdrawals' && <WithdrawalsTab onChanged={loadSummary} />}
       {tab === 'topups' && <TopupsTab onChanged={loadSummary} />}
+      {tab === 'returns' && <ReturnRequestsTab />}
       {tab === 'refunds' && <RefundsTab onChanged={loadSummary} />}
       {tab === 'transfers' && <TransfersTab onChanged={loadSummary} />}
     </div>

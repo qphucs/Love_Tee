@@ -68,6 +68,7 @@ public class OnlineReturnService {
     private final InvoiceWalletPayments walletPayments;
     private final CustomerProfileRepository customerProfileRepository;
     private final NotificationService notificationService;
+    private final com.lovetee.returnrequest.ReturnRequestRepository returnRequests;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -198,6 +199,14 @@ public class OnlineReturnService {
                         invoice.getInvoiceId().intValue(), user.accountId());
             }
         }
+        // the customer's open request is answered by this return
+        returnRequests.findByInvoiceIdOrderByRequestIdDesc(invoice.getInvoiceId().intValue()).stream()
+                .filter(open -> "approved".equals(open.getStatus()) || "pending".equals(open.getStatus()))
+                .forEach(open -> {
+                    open.setStatus("completed");
+                    open.setReturnId(saved.getReturnId());
+                    returnRequests.save(open);
+                });
         if (everything) {
             voucherService.releaseVouchersOfInvoice(invoice.getInvoiceId().intValue());
         }
@@ -289,7 +298,9 @@ public class OnlineReturnService {
         if (deadline == null) {
             return "Không xác định được ngày giao của đơn này";
         }
-        if (now().isAfter(deadline)) {
+        // a request the shop approved was sent in time: the goods may arrive after the deadline
+        if (now().isAfter(deadline)
+                && !returnRequests.existsByInvoiceIdAndStatus(invoice.getInvoiceId().intValue(), "approved")) {
             return "Đã quá " + RETURN_DAYS + " ngày kể từ khi giao, không còn nhận trả hàng";
         }
         boolean allBack = invoice.getDetails().stream().allMatch(detail ->
