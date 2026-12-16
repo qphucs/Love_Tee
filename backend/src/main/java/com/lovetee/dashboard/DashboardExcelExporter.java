@@ -55,7 +55,7 @@ public class DashboardExcelExporter {
         };
         text(sheet.createRow(1), 0, "Từ " + overview.from().format(DATE) + " đến " + overview.to().format(DATE)
                 + ". Doanh thu " + channelLabel + ": đơn đã hoàn thành và đã thanh toán, theo ngày hoàn thành"
-                + ("online".equals(overview.channel()) ? "." : ", trừ hàng khách trả tại quầy theo ngày trả."), styles.text);
+                + ", trừ hàng khách trả (tại quầy và đơn online) theo ngày nhận trả.", styles.text);
 
         header(sheet.createRow(3), styles, "Chỉ số", "Kỳ này", "Kỳ trước");
         moneyRow(sheet.createRow(4), styles, "Doanh thu", kpis.revenue(), kpis.previousRevenue());

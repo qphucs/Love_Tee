@@ -43,8 +43,6 @@ public class InvoiceStatusService {
 
     private static final int NOTE_MAX = 1000;
 
-    /** Online order: the admin may refund a delivered order only within this many days after delivery. */
-    public static final int RETURN_WINDOW_DAYS = 3;
 
     private final InvoiceRepository invoiceRepository;
     private final InvoiceHistoryRepository historyRepository;
@@ -53,7 +51,6 @@ public class InvoiceStatusService {
     private final NotificationService notificationService;
     private final VoucherService voucherService;
     private final InvoiceWalletPayments walletPayments;
-    private final com.lovetee.pos.repository.PosReturnRepository returnRepository;
     private final Clock clock;
 
     /**
@@ -212,24 +209,6 @@ public class InvoiceStatusService {
         if (target == InvoiceStatus.CANCELLED && isBlank(note)) {
             throw new BadRequestException("Vui lòng nhập lý do hủy hóa đơn");
         }
-        if (target == InvoiceStatus.REFUNDED && isBlank(note)) {
-            throw new BadRequestException("Vui lòng nhập lý do hoàn tiền");
-        }
-        // goods already given back at the counter were refunded there: refunding the whole invoice would pay them twice
-        if (target == InvoiceStatus.REFUNDED && returnRepository.existsByInvoiceId(invoice.getInvoiceId().intValue())) {
-            throw new ConflictException("Hoá đơn đã có phiếu đổi / trả tại quầy: trả tiếp các món còn lại ở màn Đổi / trả, không hoàn cả hoá đơn");
-        }
-
-        if (target == InvoiceStatus.REFUNDED && current == InvoiceStatus.COMPLETED && !invoice.isPos()) {
-            LocalDateTime delivered = invoice.getCompletedAt();
-            if (delivered == null) {
-                throw new ConflictException("Không xác định được ngày giao, không thể hoàn trả đơn này");
-            }
-            if (now().isAfter(delivered.plusDays(RETURN_WINDOW_DAYS))) {
-                throw new ConflictException("Đã quá " + RETURN_WINDOW_DAYS + " ngày kể từ khi giao, không còn hoàn trả đơn online");
-            }
-        }
-
         if (InvoiceStatusPolicy.deductsStock(current, target)) {
             stockService.deductForInvoice(invoice, actorAccountId);
         } else if (InvoiceStatusPolicy.restoresStock(current, target)) {
@@ -256,15 +235,6 @@ public class InvoiceStatusService {
                 String reversed = walletPayments.reverseOnCancel(invoice, refundInstruction, actorAccountId);
                 if (reversed != null) {
                     note = note.trim() + " (" + reversed + ")";
-                }
-            }
-            case REFUNDED -> {
-                // the order is undone: its vouchers go back to their owners, like a cancelled order
-                voucherService.releaseVouchersOfInvoice(invoice.getInvoiceId().intValue());
-                String given = walletPayments.refund(invoice, refundInstruction, actorAccountId);
-                refund(invoice);
-                if (given != null) {
-                    note = note.trim() + " – " + given;
                 }
             }
             default -> {
@@ -310,16 +280,6 @@ public class InvoiceStatusService {
         } else {
             invoice.setPaymentStatus("paid");
         }
-    }
-
-    /** Refund (admin): the money taken is given back; the goods come back to stock in applyChange (restoresStock). */
-    private void refund(Invoice invoice) {
-        for (PaymentTransaction transaction : invoice.getTransactions()) {
-            if ("success".equals(transaction.getStatus())) {
-                transaction.setStatus("refunded");
-            }
-        }
-        invoice.setPaymentStatus("refunded");
     }
 
     private void notifyCustomer(Invoice invoice, InvoiceStatus target, String note) {

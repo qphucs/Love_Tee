@@ -33,6 +33,8 @@ public class AdminInvoiceDetailResponse {
     private String loveNote;
     /** Returns / exchanges made at the counter on this invoice (pos_returns), oldest first. */
     private List<ReturnSummary> returns;
+    /** Admin, delivered online order still in the return window: the "Trả hàng" button. */
+    private boolean canReturnItems;
 
     /** staffName: who made it; exchangeInvoiceCode: the invoice of the new goods (exchange); lines: what came back. */
     public record ReturnSummary(String returnCode, java.time.LocalDateTime createdAt, BigDecimal returnedValue,

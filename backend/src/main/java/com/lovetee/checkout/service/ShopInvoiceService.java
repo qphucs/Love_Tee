@@ -210,6 +210,12 @@ public class ShopInvoiceService {
                         .toList())
                 .loveNote(coupleLoveNote.forCustomer(invoice.getCustomerId()).orElse(null))
                 .returns(returnsOf(invoice))
+                .canReturnItems(admin && !invoice.isPos() && InvoiceStatus.COMPLETED.getCode().equals(invoice.getInvoiceStatus())
+                        && invoice.getCompletedAt() != null && !java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"))
+                        .isAfter(invoice.getCompletedAt().plusDays(com.lovetee.pos.service.PosReturnService.RETURN_DAYS))
+                        && returnRepository.returnedQuantities(invoice.getInvoiceId().intValue()).stream()
+                        .mapToLong(row -> ((Number) row[1]).longValue()).sum()
+                        < invoice.getDetails().stream().mapToLong(detail -> detail.getQuantity()).sum())
                 .build();
     }
 

@@ -32,6 +32,9 @@ export const adminWalletApi = {
   /** open = only the transfers still waiting for the admin (money no order took) */
   transfers: ({ result, open, keyword, fromDate, toDate, page = 0, size = 20 } = {}, options) =>
     data(apiClient.get(`/admin/wallet/transfers${query({ result, open, keyword, fromDate, toDate, page, size })}`, options)),
+  /** Returns of a delivered online order, line by line. */
+  returnable: (invoiceId) => data(apiClient.get(`/admin/invoices/${invoiceId}/returnable`)),
+  createOnlineReturn: (invoiceId, body) => data(apiClient.post(`/admin/invoices/${invoiceId}/returns`, body, { silent: true })),
   /** Refund slips of online orders: status pending (waiting for the shop's transfer) | completed | '' (all). */
   refunds: ({ status, page = 0, size = 20 } = {}, options) =>
     data(apiClient.get(`/admin/refunds${query({ status, page, size })}`, options)),

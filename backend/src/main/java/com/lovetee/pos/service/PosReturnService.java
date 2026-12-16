@@ -216,7 +216,7 @@ public class PosReturnService {
      * A gift came with the sale because the goods reached the gift voucher's minimum: when the goods kept after this
      * return fall below it (or nothing is kept), the gift has to come back too (all its units still with the customer).
      */
-    private void requireGiftsBack(Invoice invoice, Map<Long, Integer> returned, Map<Long, Integer> asked) {
+    void requireGiftsBack(Invoice invoice, Map<Long, Integer> returned, Map<Long, Integer> asked) {
         List<InvoiceDetail> gifts = invoice.getDetails().stream().filter(InvoiceDetail::gift).toList();
         if (gifts.isEmpty()) {
             return;
@@ -258,6 +258,10 @@ public class PosReturnService {
     /** The returns of an invoice (shown in its detail and on the return screen). */
     @Transactional(readOnly = true)
     public List<ReturnView> returnsOf(Invoice invoice) {
+        return returnsOfInvoice(invoice);
+    }
+
+    List<ReturnView> returnsOfInvoice(Invoice invoice) {
         List<PosReturn> returns = returnRepository.findByInvoiceIdOrderByReturnIdAsc(invoice.getInvoiceId().intValue());
         Map<Integer, String> names = new HashMap<>();
         staffProfileRepository.findAllById(returns.stream().map(PosReturn::getStaffId).toList())
@@ -322,7 +326,7 @@ public class PosReturnService {
         return detail.getUnitPrice().multiply(factor);
     }
 
-    private Map<Long, Integer> returnedQuantities(Invoice invoice) {
+    Map<Long, Integer> returnedQuantities(Invoice invoice) {
         Map<Long, Integer> returned = new HashMap<>();
         for (Object[] row : returnRepository.returnedQuantities(invoice.getInvoiceId().intValue())) {
             returned.put(((Number) row[0]).longValue(), ((Number) row[1]).intValue());
@@ -335,7 +339,7 @@ public class PosReturnService {
                 .map(PosReturn::getReturnedValue).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    private ReturnView returnView(PosReturn item, Invoice invoice, Map<Integer, String> staffNames) {
+    ReturnView returnView(PosReturn item, Invoice invoice, Map<Integer, String> staffNames) {
         Map<Long, InvoiceDetail> details = new HashMap<>();
         invoice.getDetails().forEach(detail -> details.put(detail.getInvoiceDetailId(), detail));
         String exchangeCode = item.getExchangeInvoiceId() == null ? null

@@ -240,8 +240,8 @@ class DashboardServiceTest {
         when(query.revenue(previous, from, "all")).thenReturn(BigDecimal.valueOf(500_000));
         when(query.netRevenue(from, to, "all")).thenReturn(NetRevenue.of(BigDecimal.valueOf(950_000), BigDecimal.ZERO,
                 BigDecimal.valueOf(20_000), BigDecimal.ZERO, 0));
-        when(query.counterReturns(from, to)).thenReturn(new CounterReturns(BigDecimal.valueOf(150_000), 2));
-        when(query.counterReturns(previous, from)).thenReturn(new CounterReturns(BigDecimal.valueOf(50_000), 1));
+        when(query.counterReturns(from, to, "all")).thenReturn(new CounterReturns(BigDecimal.valueOf(150_000), 2));
+        when(query.counterReturns(previous, from, "all")).thenReturn(new CounterReturns(BigDecimal.valueOf(50_000), 1));
 
         Overview overview = service.overview("7d");
 
@@ -253,16 +253,15 @@ class DashboardServiceTest {
     }
 
     @Test
-    void counterReturnsAreNotTakenOffTheOnlineChannel() {
+    void theOnlineChannelTakesOffItsOwnReturns() {
         LocalDateTime from = day(2026, 10, 24), to = day(2026, 10, 31);
         when(query.revenue(from, to, "online")).thenReturn(BigDecimal.valueOf(300_000));
-        when(query.counterReturns(any(), any())).thenReturn(new CounterReturns(BigDecimal.valueOf(150_000), 2));
+        when(query.counterReturns(from, to, "online")).thenReturn(new CounterReturns(BigDecimal.valueOf(100_000), 1));
 
         Overview overview = service.overview("7d", "online");
 
-        assertThat(overview.kpis().revenue()).isEqualByComparingTo("300000");
-        assertThat(overview.netRevenue().returns()).isEqualByComparingTo("0");
-        verify(query, never()).counterReturns(any(), any());
+        assertThat(overview.kpis().revenue()).isEqualByComparingTo("200000");
+        verify(query).counterReturns(from, to, "online");
     }
 
     @Test

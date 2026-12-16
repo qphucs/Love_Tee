@@ -38,7 +38,7 @@ public final class InvoiceStatusPolicy {
     }
 
     /**
-     * Next statuses for the shop: the admin follows the whole online flow and may refund a completed invoice; staff only
+     * Next statuses for the shop: the admin follows the whole online flow; staff only
      * get the steps that are not admin only (shipping, completed).
      */
     public static List<InvoiceStatus> nextStatuses(InvoiceStatus current, boolean pos, boolean admin) {
@@ -46,10 +46,8 @@ public final class InvoiceStatusPolicy {
         if (!admin) {
             next.removeIf(InvoiceStatusPolicy::isAdminOnly);
         }
-        // a counter invoice is refunded through Đổi / trả (its cash leaves the open shift's drawer), never as a whole here
-        if (admin && !pos && current == InvoiceStatus.COMPLETED) {
-            next.add(InvoiceStatus.REFUNDED);
-        }
+        // no whole refund here any more: goods come back item by item ("Trả hàng" of an online order, "Đổi / trả" at
+        // the counter), each line chosen as back to stock or defective, the money to the wallet or the bank
         return next;
     }
 
@@ -78,12 +76,11 @@ public final class InvoiceStatusPolicy {
 
     /**
      * Stock goes back when an invoice that took it is cancelled (before shipping, or a parcel that came back after a
-     * failed delivery), or when a completed invoice is refunded (the goods are returned).
+     * failed delivery). Goods returned after delivery go back line by line (PosReturnService, OnlineReturnService).
      */
     public static boolean restoresStock(InvoiceStatus from, InvoiceStatus to) {
-        return (to == InvoiceStatus.CANCELLED
-                && (from == InvoiceStatus.CONFIRMED || from == InvoiceStatus.PROCESSING || from == InvoiceStatus.SHIPPING))
-                || (from == InvoiceStatus.COMPLETED && to == InvoiceStatus.REFUNDED);
+        return to == InvoiceStatus.CANCELLED
+                && (from == InvoiceStatus.CONFIRMED || from == InvoiceStatus.PROCESSING || from == InvoiceStatus.SHIPPING);
     }
 
     /** Failed delivery: an order that was already shipping is cancelled (the goods are back at the shop). */

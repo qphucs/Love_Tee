@@ -59,6 +59,20 @@ public class PosReturn {
     @Column(name = "reason", nullable = false, length = 255)
     private String reason;
 
+    /** Online return: the shipping fee given back with the goods (part of returnedValue). */
+    @Column(name = "shipping_refund", nullable = false, precision = 15, scale = 2)
+    @Builder.Default
+    private BigDecimal shippingRefund = BigDecimal.ZERO;
+
+    /** The shop was at fault (wrong item, defect): required to take back a custom-printed shirt. */
+    @Column(name = "shop_fault", nullable = false)
+    @Builder.Default
+    private Boolean shopFault = false;
+
+    /** Online return: its refund slip (invoice_refunds). */
+    @Column(name = "refund_id")
+    private Integer refundId;
+
     @Column(name = "created_by_account_id", nullable = false)
     private Integer createdByAccountId;
 

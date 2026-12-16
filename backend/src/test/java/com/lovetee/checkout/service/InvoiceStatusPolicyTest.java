@@ -32,10 +32,10 @@ class InvoiceStatusPolicyTest {
     }
 
     @Test
-    void onlyTheAdminRefundsACompletedOnlineInvoice() {
+    void aCompletedInvoiceIsNeverRefundedAsAWholeGoodsComeBackLineByLine() {
         assertThat(InvoiceStatusPolicy.nextStatuses(InvoiceStatus.COMPLETED, false, false)).isEmpty();
-        assertThat(InvoiceStatusPolicy.nextStatuses(InvoiceStatus.COMPLETED, false, true)).containsExactly(InvoiceStatus.REFUNDED);
-        // a counter invoice is refunded through Đổi / trả, so its cash is recorded in the shift drawer
+        assertThat(InvoiceStatusPolicy.nextStatuses(InvoiceStatus.COMPLETED, false, true)).isEmpty();
+        // counter invoices go through Đổi / trả, so their cash is recorded in the shift drawer
         assertThat(InvoiceStatusPolicy.nextStatuses(InvoiceStatus.COMPLETED, true, true)).isEmpty();
         assertThat(InvoiceStatusPolicy.isAdminOnly(InvoiceStatus.REFUNDED)).isTrue();
     }
@@ -79,7 +79,7 @@ class InvoiceStatusPolicyTest {
         assertThat(InvoiceStatusPolicy.restoresStock(InvoiceStatus.CONFIRMED, InvoiceStatus.CANCELLED)).isTrue();
         assertThat(InvoiceStatusPolicy.restoresStock(InvoiceStatus.PROCESSING, InvoiceStatus.CANCELLED)).isTrue();
         assertThat(InvoiceStatusPolicy.restoresStock(InvoiceStatus.PENDING, InvoiceStatus.CANCELLED)).isFalse();
-        assertThat(InvoiceStatusPolicy.restoresStock(InvoiceStatus.COMPLETED, InvoiceStatus.REFUNDED)).isTrue();
+        assertThat(InvoiceStatusPolicy.restoresStock(InvoiceStatus.COMPLETED, InvoiceStatus.REFUNDED)).isFalse();
     }
 
     @Test

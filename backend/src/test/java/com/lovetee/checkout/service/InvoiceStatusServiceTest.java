@@ -71,8 +71,7 @@ class InvoiceStatusServiceTest {
         when(invoiceRepository.findForUpdate(40L)).thenAnswer(call -> Optional.ofNullable(byId));
         service = new InvoiceStatusService(invoiceRepository, historyRepository,
                 new InvoiceStockService(stock.service), customers,
-                mock(NotificationService.class), voucherService, walletPayments,
-                mock(com.lovetee.pos.repository.PosReturnRepository.class), clock);
+                mock(NotificationService.class), voucherService, walletPayments, clock);
     }
 
     private InMemoryWallet wallet;
@@ -129,66 +128,6 @@ class InvoiceStatusServiceTest {
         verify(historyRepository).save(history.capture());
         assertThat(history.getValue().getNote()).startsWith("Hết hàng").contains("200.000").contains("Ví LoveTee");
         assertThat(wallet.invariantViolations()).isEmpty();
-    }
-
-    @Test
-    void refundIntoTheWalletGivesBackEverythingPaid() {
-        Invoice invoice = paidPartlyByWallet("completed");
-        invoice.getTransactions().get(1).setStatus("success"); // COD collected on delivery
-
-        service.changeStatusByShop(invoice, new InvoiceStatusService.ShopChange("refunded", "Hàng lỗi", null, null,
-                new InvoiceWalletPayments.RefundInstruction("wallet", null, null)), 1, true);
-
-        assertThat(wallet.balance(7L)).isEqualByComparingTo("550000");
-        assertThat(wallet.count("refund_in")).isEqualTo(1);
-        assertThat(invoice.getPaymentStatus()).isEqualTo("refunded");
-        assertThat(wallet.invariantViolations()).isEmpty();
-    }
-
-    @Test
-    void refundByTransferNeedsAVerifiedAccountAndTheReferenceAndReturnsTheWalletPartToTheWallet() {
-        Invoice invoice = paidPartlyByWallet("completed");
-        invoice.getTransactions().get(1).setStatus("success");
-        when(banks.verifiedAccount(7L, 3)).thenReturn(CustomerBankAccount.builder().bankAccountId(3).bankName("Vietcombank")
-                .accountNumber("0123456789").status("verified").build());
-
-        assertThatThrownBy(() -> service.changeStatusByShop(invoice, new InvoiceStatusService.ShopChange("refunded", "Hàng lỗi",
-                null, null, new InvoiceWalletPayments.RefundInstruction("bank_transfer", 3, " ")), 1, true))
-                .isInstanceOf(BadRequestException.class);
-
-        assertThat(wallet.count("refund_in")).isZero(); // refused before any money moved
-        service.changeStatusByShop(invoice, new InvoiceStatusService.ShopChange("refunded", "Hàng lỗi", null, null,
-                new InvoiceWalletPayments.RefundInstruction("bank_transfer", 3, "FT999")), 1, true);
-
-        ArgumentCaptor<InvoiceHistory> history = ArgumentCaptor.forClass(InvoiceHistory.class);
-        verify(historyRepository).save(history.capture());
-        assertThat(history.getValue().getNote()).contains("300.000").contains("****6789").contains("FT999");
-        assertThat(wallet.count("refund_in")).isEqualTo(1); // the 200.000 paid from the wallet
-    }
-
-    @Test
-    void anOnlineOrderIsRefundedOnlyWithinThreeDaysOfDelivery() {
-        Invoice late = online("completed");
-        late.setCompletedAt(NOW.minusDays(4));
-        assertThatThrownBy(() -> service.changeStatusByShop(late, change("refunded", "Hàng lỗi"), 1, true))
-                .isInstanceOf(ConflictException.class).hasMessageContaining("3 ngày");
-        assertThat(late.getInvoiceStatus()).isEqualTo("completed");
-
-        Invoice inTime = online("completed");
-        inTime.setCompletedAt(NOW.minusDays(2));
-        service.changeStatusByShop(inTime, change("refunded", "Hàng lỗi"), 1, true);
-        assertThat(inTime.getInvoiceStatus()).isEqualTo("refunded");
-        verify(voucherService).releaseVouchersOfInvoice(40);
-    }
-
-    @Test
-    void aWalkInCustomerHasNoWalletToRefundInto() {
-        Invoice invoice = online("completed");
-        invoice.setCustomerId(8L);
-        invoice.addTransaction(PaymentTransaction.builder().paymentMethod("cod").amount(BigDecimal.valueOf(500_000)).status("success").build());
-        assertThatThrownBy(() -> service.changeStatusByShop(invoice, new InvoiceStatusService.ShopChange("refunded", "Hàng lỗi",
-                null, null, new InvoiceWalletPayments.RefundInstruction("wallet", null, null)), 1, true))
-                .isInstanceOf(BadRequestException.class).hasMessageContaining("không có Ví");
     }
 
     private static Invoice online(String status) {
@@ -289,35 +228,6 @@ class InvoiceStatusServiceTest {
 
         assertThat(invoice.getPaymentStatus()).isEqualTo("paid");
         assertThat(invoice.getTransactions()).extracting(PaymentTransaction::getStatus).containsOnly("success");
-    }
-
-    @Test
-    void refundingADeliveredOrderPutsItsGoodsBackInStock() {
-        Invoice invoice = online("pending");
-        invoice.addTransaction(PaymentTransaction.builder().paymentMethod("cod").amount(BigDecimal.valueOf(500_000)).status("pending").build());
-        service.changeStatusByShop(invoice, change("confirmed", null), 1, true);
-        service.changeStatusByShop(invoice, new InvoiceStatusService.ShopChange("shipping", null, "GHN", null), 9, false);
-        service.changeStatusByShop(invoice, change("completed", null), 9, false);
-        assertThat(stock.quantity(5)).isEqualTo(8);
-
-        service.changeStatusByShop(invoice, change("refunded", "Áo lỗi đường may"), 1, true);
-
-        assertThat(invoice.getInvoiceStatus()).isEqualTo("refunded");
-        assertThat(stock.quantity(5)).isEqualTo(10);
-    }
-
-    @Test
-    void onlyTheAdminRefunds() {
-        Invoice invoice = online("completed");
-        invoice.addTransaction(PaymentTransaction.builder().paymentMethod("cod").amount(BigDecimal.valueOf(500_000)).status("success").build());
-
-        assertThatThrownBy(() -> service.changeStatusByShop(invoice, change("refunded", "Hàng lỗi"), 9, false))
-                .isInstanceOf(ForbiddenException.class);
-
-        service.changeStatusByShop(invoice, change("refunded", "Hàng lỗi"), 1, true);
-        assertThat(invoice.getInvoiceStatus()).isEqualTo("refunded");
-        assertThat(invoice.getPaymentStatus()).isEqualTo("refunded");
-        assertThat(invoice.getTransactions().get(0).getStatus()).isEqualTo("refunded");
     }
 
     // ------------------------------------------------------------ waiting for a bank transfer
@@ -611,14 +521,8 @@ class InvoiceStatusServiceTest {
     }
 
     @Test
-    void aBankReferenceIsUsedForOneRefundOnly() {
-        Invoice invoice = paidByWalletAndTransfer("completed");
-        verifiedAccount();
-        when(refunds.existsByTransferReference("FT999")).thenReturn(true);
-
-        assertThatThrownBy(() -> service.changeStatusByShop(invoice, new InvoiceStatusService.ShopChange("refunded", "Hàng lỗi",
-                null, null, new InvoiceWalletPayments.RefundInstruction("bank_transfer", 3, "FT999")), 1, true))
+    void aDeliveredOrderIsNoLongerRefundedAsAWhole() {
+        assertThatThrownBy(() -> service.changeStatusByShop(online("completed"), change("refunded", "Hàng lỗi"), 1, true))
                 .isInstanceOf(ConflictException.class);
-        assertThat(wallet.count("refund_in")).isZero();
     }
 }

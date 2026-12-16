@@ -99,7 +99,7 @@ public class DashboardService {
         String selectedChannel = channel(channel);
         LocalDateTime start = p.start(), end = p.end(), previousStart = p.previousStart();
 
-        // goods given back at the counter come off the revenue of the day they came back (not on the online channel)
+        // goods given back (counter or online) come off the revenue of the day they came back
         CounterReturns returns = returnsOf(start, end, selectedChannel);
         Kpis kpis = new Kpis(revenueOf(start, end, selectedChannel).subtract(returns.value()),
                 revenueOf(previousStart, start, selectedChannel).subtract(returnsOf(previousStart, start, selectedChannel).value()),
@@ -146,10 +146,9 @@ public class DashboardService {
         return revenue == null ? BigDecimal.ZERO : revenue;
     }
 
-    /** Counter returns of the period; none on the online channel (goods given back at the counter are counter sales). */
+    /** Goods given back during the period (counter and online returns of the channel), off the revenue of that day. */
     private CounterReturns returnsOf(LocalDateTime from, LocalDateTime to, String channel) {
-        if ("online".equals(channel)) return CounterReturns.NONE;
-        CounterReturns returns = query.counterReturns(from, to);
+        CounterReturns returns = query.counterReturns(from, to, channel);
         return returns == null ? CounterReturns.NONE : returns;
     }
 

@@ -229,6 +229,40 @@ public class InvoiceWalletPayments {
         return String.join("; ", done);
     }
 
+    /** A part of an online order given back (goods returned): the slip and a sentence for the history. */
+    public record GivenBack(InvoiceRefund slip, String sentence) {
+    }
+
+    /**
+     * Money of goods returned from an online order: to the wallet at once, or to a verified bank account of the
+     * customer (the slip waits for the shop's transfer unless the bank reference is already known, used once).
+     */
+    public GivenBack refundReturn(Invoice invoice, BigDecimal amount, RefundInstruction instruction, String reason,
+                                  Integer actorAccountId) {
+        String method = instruction == null || instruction.method() == null ? "" : instruction.method().trim();
+        if (WALLET.equals(method)) {
+            requireWallet(invoice);
+            credit(invoice, amount, actorAccountId);
+            InvoiceRefund slip = record(invoice, amount, WALLET, null, null, reason, actorAccountId);
+            return new GivenBack(slip, "hoàn " + MoneyFormat.vnd(amount) + " vào Ví LoveTee");
+        }
+        if (!BANK_TRANSFER.equals(method)) {
+            throw new BadRequestException("Cách hoàn tiền là wallet (vào ví) hoặc bank_transfer (chuyển khoản)");
+        }
+        if (invoice.getCustomerId() == null || instruction.bankAccountId() == null) {
+            throw new BadRequestException("Chọn tài khoản ngân hàng đã xác minh của khách",
+                    List.of(new FieldErrorResponse("refundBankAccountId", "Bắt buộc khi hoàn chuyển khoản")));
+        }
+        CustomerBankAccount account = bankAccountService.verifiedAccount(invoice.getCustomerId(), instruction.bankAccountId());
+        String reference = blankToNull(instruction.transferReference());
+        requireUnusedReference(reference);
+        InvoiceRefund slip = record(invoice, amount, BANK_TRANSFER, account, reference, reason, actorAccountId);
+        String to = account.getBankName() + " " + Masking.accountNumber(account.getAccountNumber());
+        return new GivenBack(slip, reference == null
+                ? "hoàn " + MoneyFormat.vnd(amount) + " về " + to + " – phiếu " + slip.getRefundCode() + " chờ shop chuyển khoản"
+                : "đã chuyển " + MoneyFormat.vnd(amount) + " về " + to + " – mã GD " + reference);
+    }
+
     /** A refund slip of the invoice: wallet ones and bank ones with a reference are completed at once. */
     private InvoiceRefund record(Invoice invoice, BigDecimal amount, String method, CustomerBankAccount account,
                                  String reference, String reason, Integer actorAccountId) {
@@ -263,58 +297,6 @@ public class InvoiceWalletPayments {
 
     private static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
-    }
-
-    /**
-     * Refund of a completed invoice (admin). The money paid from the wallet always returns to the wallet; the rest goes
-     * to the wallet ("Hoàn vào ví") or is transferred to a verified linked account with the bank's reference
-     * ("Chuyển khoản"). Returns a sentence for the invoice history, null when no money moved here.
-     */
-    public String refund(Invoice invoice, RefundInstruction instruction, Integer actorAccountId) {
-        String method = instruction == null ? null : instruction.method();
-        if (method != null && !WALLET.equals(method) && !BANK_TRANSFER.equals(method)) {
-            throw new BadRequestException("Cách hoàn tiền là wallet (vào ví) hoặc bank_transfer (chuyển khoản)");
-        }
-        BigDecimal walletPaid = sum(invoice, tx -> WALLET.equals(tx.getPaymentMethod()) && "success".equals(tx.getStatus()));
-        BigDecimal otherPaid = sum(invoice, tx -> !WALLET.equals(tx.getPaymentMethod()) && "success".equals(tx.getStatus()));
-        List<String> done = new ArrayList<>();
-
-        if (WALLET.equals(method)) {
-            requireWallet(invoice);
-            BigDecimal amount = walletPaid.add(otherPaid);
-            if (amount.signum() > 0) {
-                credit(invoice, amount, actorAccountId);
-                record(invoice, amount, WALLET, null, null, "Hoàn tiền đơn đã giao", actorAccountId);
-                done.add("Hoàn " + MoneyFormat.vnd(amount) + " vào Ví LoveTee");
-            }
-            return done.isEmpty() ? null : String.join("; ", done);
-        }
-        String transferred = null;
-        if (BANK_TRANSFER.equals(method) && otherPaid.signum() > 0) { // checked before any money moves
-            if (invoice.getCustomerId() == null || instruction.bankAccountId() == null) {
-                throw new BadRequestException("Chọn tài khoản ngân hàng của khách để hoàn chuyển khoản",
-                        List.of(new FieldErrorResponse("refundBankAccountId", "Bắt buộc khi hoàn chuyển khoản")));
-            }
-            if (instruction.transferReference() == null || instruction.transferReference().isBlank()) {
-                throw new BadRequestException("Nhập mã giao dịch chuyển khoản hoàn tiền",
-                        List.of(new FieldErrorResponse("refundTransferReference", "Bắt buộc khi hoàn chuyển khoản")));
-            }
-            CustomerBankAccount account = bankAccountService.verifiedAccount(invoice.getCustomerId(), instruction.bankAccountId());
-            requireUnusedReference(instruction.transferReference().trim());
-            record(invoice, otherPaid, BANK_TRANSFER, account, instruction.transferReference().trim(), "Hoàn tiền đơn đã giao",
-                    actorAccountId);
-            transferred = "Hoàn chuyển khoản " + MoneyFormat.vnd(otherPaid) + " tới " + account.getBankName() + " "
-                    + Masking.accountNumber(account.getAccountNumber()) + " – mã GD " + instruction.transferReference().trim();
-        }
-        if (walletPaid.signum() > 0) {
-            credit(invoice, walletPaid, actorAccountId);
-            record(invoice, walletPaid, WALLET, null, null, "Hoàn tiền đơn đã giao", actorAccountId);
-            done.add("Hoàn " + MoneyFormat.vnd(walletPaid) + " (phần trả bằng ví) vào Ví LoveTee");
-        }
-        if (transferred != null) {
-            done.add(transferred);
-        }
-        return done.isEmpty() ? null : String.join("; ", done);
     }
 
     private void requireWallet(Invoice invoice) {
