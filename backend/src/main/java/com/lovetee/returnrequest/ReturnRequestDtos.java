@@ -66,6 +66,11 @@ public final class ReturnRequestDtos {
     public record View(Integer requestId, String requestCode, Long invoiceId, String invoiceCode, String customerName,
                        String customerPhone, String status, String statusLabel, String reasonType, String reasonTypeLabel,
                        String reason, String refundMethod, Integer bankAccountId, String rejectReason,
-                       LocalDateTime createdAt, List<ViewLine> lines, int imageCount) {
+                       LocalDateTime createdAt, List<ViewLine> lines, int imageCount, RefundInfo refund) {
+    }
+
+    /** The refund of a received return: a bank one waits until the shop transferred it. Null before the goods came back. */
+    public record RefundInfo(Integer refundId, String refundCode, java.math.BigDecimal amount, String method,
+                             String status, String statusLabel) {
     }
 }

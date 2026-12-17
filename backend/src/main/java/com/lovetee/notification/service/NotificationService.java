@@ -64,9 +64,16 @@ public class NotificationService {
 
     @Transactional(readOnly = true)
     public PageResponse<NotificationResponse> getMyNotifications(Integer accountId, int page, int size) {
+        return getMyNotifications(accountId, page, size, false);
+    }
+
+    /** unreadOnly: only the ones not read yet (filter "Chưa đọc"), newest first. */
+    public PageResponse<NotificationResponse> getMyNotifications(Integer accountId, int page, int size, boolean unreadOnly) {
         PageRequest pageRequest = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PAGE_SIZE),
                 Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "notificationId")));
-        return PageResponse.from(notificationRepository.findByAccountId(accountId, pageRequest),
+        return PageResponse.from(unreadOnly
+                        ? notificationRepository.findByAccountIdAndIsReadFalse(accountId, pageRequest)
+                        : notificationRepository.findByAccountId(accountId, pageRequest),
                 notificationMapper::toResponse);
     }
 

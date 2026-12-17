@@ -2,7 +2,11 @@ import { useEffect, useState } from 'react';
 import useConfirm from '../../hooks/useConfirm';
 import useToast from '../../hooks/useToast';
 import returnRequestApi from '../../services/returnRequestApi';
+import adminWalletApi from '../../services/adminWalletApi';
+import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDateTime } from '../../utils/formatDate';
+import { DetailWindow } from '../ui';
+import RefundTransferPanel from '../wallet/RefundTransferPanel';
 import OnlineReturnModal from './OnlineReturnModal';
 
 /** Photos are private: they are fetched with the token and shown through object URLs. */
@@ -30,14 +34,36 @@ const Photos = ({ requestId, count }) => {
   );
 };
 
+/** Loads one refund slip (full account + QR) and lets the admin confirm the transfer. */
+const RefundTransferWindow = ({ refundId, onClose, onDone }) => {
+  const [slip, setSlip] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let alive = true;
+    adminWalletApi.refund(refundId, { silent: true })
+      .then((loaded) => { if (alive) setSlip(loaded); })
+      .catch((err) => { if (alive) setError(err.message || 'Không tải được phiếu hoàn'); });
+    return () => { alive = false; };
+  }, [refundId]);
+  return (
+    <DetailWindow open onClose={onClose} title={slip ? `Chuyển khoản hoàn ${formatCurrency(slip.amount)}` : 'Chuyển khoản hoàn tiền'}
+      description={slip ? `${slip.refundCode} · đơn ${slip.invoiceCode} · ${slip.customerName || ''}` : ''}>
+      {error && <p className="text-sm text-red-600">{error}</p>}
+      {!slip && !error && <p className="text-sm text-gray-500">Đang tải…</p>}
+      {slip && <RefundTransferPanel refund={slip} onCompleted={onDone} />}
+    </DetailWindow>
+  );
+};
+
 /** Customers' return requests: approve / reject, then receive the goods (the same window as "Trả hàng" of an order). */
-const ReturnRequestsTab = () => {
+const ReturnRequestsTab = ({ onChanged }) => {
   const confirm = useConfirm();
   const toast = useToast();
   const [status, setStatus] = useState('pending');
   const [rows, setRows] = useState(null);
   const [version, setVersion] = useState(0);
   const [receiving, setReceiving] = useState(null);
+  const [transferring, setTransferring] = useState(null);
 
   useEffect(() => {
     let alive = true;
@@ -89,6 +115,12 @@ const ReturnRequestsTab = () => {
           </p>
           {request.imageCount > 0 && <Photos requestId={request.requestId} count={request.imageCount} />}
           {request.rejectReason && <p className="text-red-600">Lý do từ chối: {request.rejectReason}</p>}
+          {request.refund && (
+            <p className={request.refund.status === 'pending' ? 'text-amber-700 font-medium' : 'text-emerald-700'}>
+              Phiếu {request.refund.refundCode}: {formatCurrency(request.refund.amount)}
+              {request.refund.method === 'wallet' ? ' · đã cộng vào Ví LoveTee' : ` · ${request.refund.statusLabel}`}
+            </p>
+          )}
           <div className="flex gap-2">
             {request.status === 'pending' && (
               <>
@@ -99,12 +131,22 @@ const ReturnRequestsTab = () => {
             {request.status === 'approved' && (
               <button type="button" onClick={() => setReceiving(request)} className={`${button} bg-primary-600 text-white`}>Nhận hàng & hoàn tiền</button>
             )}
+            {request.refund?.method === 'bank_transfer' && (
+              <button type="button" onClick={() => setTransferring(request.refund.refundId)}
+                className={`${button} ${request.refund.status === 'pending' ? 'bg-amber-500 text-white' : 'border border-gray-200 text-gray-700'}`}>
+                {request.refund.status === 'pending' ? 'Chuyển khoản hoàn tiền' : 'Xem chuyển khoản'}
+              </button>
+            )}
           </div>
         </article>
       ))}
+      {transferring && (
+        <RefundTransferWindow refundId={transferring} onClose={() => setTransferring(null)}
+          onDone={() => { setTransferring(null); toast.success('Đã xác nhận chuyển khoản, khách đã được báo'); reload(); onChanged?.(); }} />
+      )}
       {receiving && (
         <OnlineReturnModal invoiceId={receiving.invoiceId} request={receiving} onClose={() => setReceiving(null)}
-          onDone={() => { setReceiving(null); toast.success('Đã nhận hàng trả và hoàn tiền'); reload(); }} />
+          onDone={() => { setReceiving(null); toast.success('Đã nhận hàng trả và hoàn tiền'); reload(); onChanged?.(); }} />
       )}
     </div>
   );

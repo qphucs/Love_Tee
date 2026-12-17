@@ -58,6 +58,8 @@ public class ReturnRequestService {
     private final CustomerProfileRepository customerProfileRepository;
     private final InquiryImageStorage imageStorage;
     private final NotificationService notificationService;
+    private final com.lovetee.pos.repository.PosReturnRepository posReturnRepository;
+    private final com.lovetee.checkout.repository.InvoiceRefundRepository refundRepository;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -234,10 +236,27 @@ public class ReturnRequestService {
             return new ViewLine(line.getInvoiceDetailId().longValue(), detail.getProductNameSnapshot(),
                     detail.getOptionSnapshot(), line.getQuantity());
         }).toList();
+        ReturnRequestDtos.RefundInfo refund = refundOf(request);
+        String statusLabel = refund != null && com.lovetee.checkout.entity.InvoiceRefund.PENDING.equals(refund.status())
+                ? "Đã nhận hàng, chờ chuyển khoản hoàn tiền" : STATUSES.get(request.getStatus());
         return new View(request.getRequestId(), request.getRequestCode(), invoice.getInvoiceId(), invoice.getInvoiceCode(),
-                invoice.getReceiverName(), invoice.getReceiverPhone(), request.getStatus(), STATUSES.get(request.getStatus()),
+                invoice.getReceiverName(), invoice.getReceiverPhone(), request.getStatus(), statusLabel,
                 request.getReasonType(), REASONS.get(request.getReasonType()), request.getReason(), request.getRefundMethod(),
-                request.getBankAccountId(), request.getRejectReason(), request.getCreatedAt(), lines, request.getImages().size());
+                request.getBankAccountId(), request.getRejectReason(), request.getCreatedAt(), lines, request.getImages().size(),
+                refund);
+    }
+
+    private ReturnRequestDtos.RefundInfo refundOf(ReturnRequest request) {
+        if (request.getReturnId() == null) {
+            return null;
+        }
+        return posReturnRepository.findById(request.getReturnId())
+                .map(com.lovetee.pos.entity.PosReturn::getRefundId)
+                .flatMap(refundRepository::findById)
+                .map(slip -> new ReturnRequestDtos.RefundInfo(slip.getRefundId(), slip.getRefundCode(), slip.getAmount(),
+                        slip.getMethod(), slip.getStatus(),
+                        com.lovetee.checkout.entity.InvoiceRefund.PENDING.equals(slip.getStatus()) ? "Chờ shop chuyển khoản" : "Đã hoàn"))
+                .orElse(null);
     }
 
     private LocalDateTime now() {

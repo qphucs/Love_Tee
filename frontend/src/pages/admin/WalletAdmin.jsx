@@ -19,6 +19,7 @@ import { formatDate, formatDateTime } from '../../utils/formatDate';
 import { Button, CellStack, DetailFigures, DetailWindow, Input, Modal, Textarea, ViewDetailCell } from '../../components/ui';
 import { copyText } from '../../utils/shareText';
 import ReturnRequestsTab from '../../components/invoices/ReturnRequestsTab';
+import RefundTransferPanel from '../../components/wallet/RefundTransferPanel';
 
 const TABS = [
   { id: 'withdrawals', label: 'Yêu cầu rút tiền', icon: ArrowUpRight },
@@ -289,7 +290,6 @@ const TopupsTab = ({ onChanged }) => {
 
 /** Refund slips of online orders: a bank refund waits until the shop transferred it and entered the bank reference. */
 const RefundsTab = ({ onChanged }) => {
-  const confirm = useConfirm();
   const toast = useToast();
   const list = useListQuery({
     prefix: 'rf', defaults: { status: 'pending' }, defaultSize: 20,
@@ -298,43 +298,21 @@ const RefundsTab = ({ onChanged }) => {
   const [viewingId, setViewingId] = useState(null);
   const viewing = list.result?.items.find((refund) => refund.refundId === viewingId) || null;
 
-  const complete = (refund) => confirm({
-    title: `Đã chuyển ${formatCurrency(refund.amount)} cho ${refund.customerName || 'khách'}?`,
-    message: `${refund.bankName} · ${refund.accountNumber} · ${refund.accountHolder}`,
-    details: ['Chỉ bấm sau khi shop đã chuyển khoản xong. Khách nhận thông báo kèm mã giao dịch.'],
-    input: { label: 'Mã giao dịch ngân hàng', required: true, requiredMessage: 'Vui lòng nhập mã giao dịch', placeholder: 'Mã GD trên sao kê' },
-    confirmText: 'Đã chuyển',
-    onConfirm: async (reference) => {
-      await adminWalletApi.completeRefund(refund.refundId, reference.trim());
-      toast.success(`Đã ghi nhận hoàn tiền ${refund.refundCode}`);
-      list.reload();
-      onChanged();
-    },
-  });
+  const completed = (refund) => {
+    toast.success(`Đã ghi nhận hoàn tiền ${refund.refundCode}, khách đã được báo`);
+    setViewingId(null);
+    list.reload();
+    onChanged();
+  };
 
   const detailOf = (refund) => (
     <div className="space-y-3">
       <DetailFigures items={[
         ['Đơn hàng', <span key="inv" className="font-mono">{refund.invoiceCode}</span>],
         ['Khách', `${refund.customerName || '—'} (${refund.customerCode || '—'}) · ${refund.customerPhone || ''}`],
-        ['Chuyển tới', refund.method === 'wallet' ? 'Ví LoveTee' : `${refund.bankName} · ${refund.accountNumber}`],
-        ['Chủ tài khoản', refund.accountHolder || '—'],
         ['Lý do', refund.reason || '—'],
-        ['Mã GD', refund.transferReference || '—'],
-        ['Người xử lý', refund.processedBy || '—'],
       ]} />
-      {refund.accountNumber && (
-        <button type="button" onClick={() => copyText(refund.accountNumber).then(() => toast.success('Đã chép số tài khoản'))}
-          className="px-3 py-2 rounded-lg bg-white shadow-xs text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-gray-50">
-          <Copy className="w-3.5 h-3.5" /> Chép số tài khoản
-        </button>
-      )}
-      {refund.status === 'pending' && (
-        <button type="button" onClick={() => { setViewingId(null); complete(refund); }}
-          className="ml-2 px-3 py-2 rounded-lg bg-primary-600 text-white text-xs font-semibold hover:bg-primary-700">
-          Đã chuyển khoản
-        </button>
-      )}
+      <RefundTransferPanel refund={refund} onCompleted={completed} />
     </div>
   );
 
@@ -614,7 +592,7 @@ const WalletAdmin = () => {
       </div>
       {tab === 'withdrawals' && <WithdrawalsTab onChanged={loadSummary} />}
       {tab === 'topups' && <TopupsTab onChanged={loadSummary} />}
-      {tab === 'returns' && <ReturnRequestsTab />}
+      {tab === 'returns' && <ReturnRequestsTab onChanged={loadSummary} />}
       {tab === 'refunds' && <RefundsTab onChanged={loadSummary} />}
       {tab === 'transfers' && <TransfersTab onChanged={loadSummary} />}
     </div>

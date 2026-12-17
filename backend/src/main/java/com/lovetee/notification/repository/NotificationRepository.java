@@ -21,6 +21,8 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 
     long countByAccountIdAndIsReadFalse(Integer accountId);
 
+    Page<Notification> findByAccountIdAndIsReadFalse(Integer accountId, Pageable pageable);
+
     Optional<Notification> findByNotificationIdAndAccountId(Long notificationId, Integer accountId);
 
     /** One-off notifications (e.g. a voucher expiry reminder) are not sent twice for the same record. */

@@ -31,6 +31,13 @@ public class AdminRefundController {
         return ApiResponse.success(refundService.search(status, page, size));
     }
 
+    @Operation(summary = "Chi tiết một phiếu hoàn tiền",
+            description = "Tài khoản nhận đầy đủ, nội dung chuyển khoản gợi ý và mã QR VietQR (phiếu đang chờ chuyển khoản).")
+    @GetMapping("/{refundId}")
+    public ApiResponse<AdminRefundView> get(@PathVariable Integer refundId) {
+        return ApiResponse.success(refundService.get(refundId));
+    }
+
     @Operation(summary = "Đã chuyển khoản hoàn tiền",
             description = "Phiếu đang chờ: shop đã chuyển tay về tài khoản của khách, nhập mã giao dịch ngân hàng (mỗi mã dùng một lần). Khách được báo.")
     @PutMapping("/{refundId}/complete")

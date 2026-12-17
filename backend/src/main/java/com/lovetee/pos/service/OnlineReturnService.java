@@ -224,7 +224,10 @@ public class OnlineReturnService {
         Integer accountId = invoice.getCustomerId() == null ? null
                 : customerProfileRepository.findById(invoice.getCustomerId()).map(profile -> profile.getAccountId()).orElse(null);
         notificationService.notify(accountId, NotificationType.INVOICE_STATUS,
-                "Shop đã nhận hàng trả của đơn " + invoice.getInvoiceCode(),
+                "wallet".equals(given.slip().getMethod())
+                        ? "Đã cộng " + com.lovetee.common.util.MoneyFormat.vnd(given.slip().getAmount()) + " vào Ví LoveTee (đơn "
+                                + invoice.getInvoiceCode() + ")"
+                        : "Shop đã nhận hàng trả của đơn " + invoice.getInvoiceCode(),
                 "Shop " + given.sentence() + " cho " + units + " món bạn trả.", NotificationRefType.INVOICE, invoice.getInvoiceId());
         log.info("Online return {} of {} by admin {}: goods {}, shipping {}, {}", saved.getReturnCode(), invoice.getInvoiceCode(),
                 user.accountId(), goods, shipping, given.slip().getMethod());

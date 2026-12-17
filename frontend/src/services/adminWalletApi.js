@@ -40,6 +40,8 @@ export const adminWalletApi = {
   refunds: ({ status, page = 0, size = 20 } = {}, options) =>
     data(apiClient.get(`/admin/refunds${query({ status, page, size })}`, options)),
   /** The shop transferred a pending bank refund: the bank reference (used once). */
+  /** One slip: full account, transferContent and qrImageUrl while it waits to be transferred. */
+  refund: (refundId, options) => data(apiClient.get(`/admin/refunds/${refundId}`, options)),
   completeRefund: (refundId, transferReference) =>
     data(apiClient.put(`/admin/refunds/${refundId}/complete`, { transferReference }, { silent: true })),
   /** action: wallet (customerCode) | bank (reference, used once) | note; note required */

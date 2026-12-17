@@ -65,6 +65,8 @@ class ReturnRequestServiceTest {
                 .thenReturn(new InquiryImageStorage.StoredImage("return-requests/a.jpg", "image/jpeg", 3));
         service = new ReturnRequestService(repository, invoices, returns, mock(BankAccountService.class),
                 mock(CustomerProfileRepository.class), storage, mock(NotificationService.class),
+                mock(com.lovetee.pos.repository.PosReturnRepository.class),
+                mock(com.lovetee.checkout.repository.InvoiceRefundRepository.class),
                 Clock.system(ZoneId.of("Asia/Ho_Chi_Minh")));
     }
 

@@ -25,7 +25,8 @@ public final class InvoiceRefundDtos {
                                   BigDecimal amount, String method, String status, String statusLabel,
                                   String bankCode, String bankName, String accountNumber, String accountHolder,
                                   String transferReference, String reason, String processedBy,
-                                  LocalDateTime createdAt, LocalDateTime completedAt) {
+                                  LocalDateTime createdAt, LocalDateTime completedAt,
+                                  String transferContent, String qrImageUrl) {
     }
 
     @Data

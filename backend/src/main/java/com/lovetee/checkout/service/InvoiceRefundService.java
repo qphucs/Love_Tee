@@ -18,6 +18,9 @@ import com.lovetee.customer.repository.CustomerProfileRepository;
 import com.lovetee.notification.entity.NotificationRefType;
 import com.lovetee.notification.entity.NotificationType;
 import com.lovetee.notification.service.NotificationService;
+import com.lovetee.shop.StoreBankAccount;
+import com.lovetee.wallet.bank.BankCatalog;
+import com.lovetee.wallet.gateway.VietQrLinks;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -50,6 +53,7 @@ public class InvoiceRefundService {
     private final NotificationService notificationService;
     private final AccountDirectory accountDirectory;
     private final InvoiceWalletPayments walletPayments;
+    private final BankCatalog bankCatalog;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -70,6 +74,19 @@ public class InvoiceRefundService {
                 .map(InvoiceRefund::getProcessedByAccountId).filter(Objects::nonNull).distinct().toList());
         return PageResponse.from(rows, row -> adminView(row, codes.get(row.getInvoiceId()), customers.get(row.getCustomerId()),
                 row.getProcessedByAccountId() == null ? null : names.get(row.getProcessedByAccountId())));
+    }
+
+    /** One slip with everything the admin needs to transfer it (opened from a return request). */
+    @Transactional(readOnly = true)
+    public AdminRefundView get(Integer refundId) {
+        InvoiceRefund refund = refundRepository.findById(refundId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phiếu hoàn #" + refundId));
+        String invoiceCode = invoiceRepository.findById(refund.getInvoiceId()).map(Invoice::getInvoiceCode).orElse(null);
+        CustomerProfile customer = refund.getCustomerId() == null ? null
+                : customerProfileRepository.findById(refund.getCustomerId()).orElse(null);
+        String processedBy = refund.getProcessedByAccountId() == null ? null
+                : accountDirectory.displayNames(List.of(refund.getProcessedByAccountId())).get(refund.getProcessedByAccountId());
+        return adminView(refund, invoiceCode, customer, processedBy);
     }
 
     @Transactional(readOnly = true)
@@ -123,11 +140,22 @@ public class InvoiceRefundService {
                 r.getTransferReference(), r.getReason(), r.getCreatedAt(), r.getCompletedAt());
     }
 
-    private static AdminRefundView adminView(InvoiceRefund r, String invoiceCode, CustomerProfile customer, String processedBy) {
+    /** What the shop writes in the transfer: slip + order code, ASCII so every banking app keeps it. */
+    static String transferContent(InvoiceRefund refund, String invoiceCode) {
+        return refund.getRefundCode() + " hoan tien " + (invoiceCode == null ? "" : invoiceCode);
+    }
+
+    private AdminRefundView adminView(InvoiceRefund r, String invoiceCode, CustomerProfile customer, String processedBy) {
+        boolean bank = InvoiceRefund.BANK_TRANSFER.equals(r.getMethod()) && r.getAccountNumber() != null;
+        String content = bank ? transferContent(r, invoiceCode).trim() : null;
+        String qr = bank && InvoiceRefund.PENDING.equals(r.getStatus()) && r.getBankCode() != null
+                ? VietQrLinks.imageUrl(bankCatalog, new StoreBankAccount(r.getBankCode(), r.getBankName(), r.getAccountNumber(),
+                        r.getAccountHolder()), r.getAmount(), content)
+                : null;
         return new AdminRefundView(r.getRefundId(), r.getRefundCode(), r.getInvoiceId(), invoiceCode, r.getCustomerId(),
                 customer == null ? null : customer.getCustomerCode(), customer == null ? null : customer.getFullName(),
                 customer == null ? null : customer.getPhone(), r.getAmount(), r.getMethod(), r.getStatus(),
                 statusLabel(r.getStatus()), r.getBankCode(), r.getBankName(), r.getAccountNumber(), r.getAccountHolder(),
-                r.getTransferReference(), r.getReason(), processedBy, r.getCreatedAt(), r.getCompletedAt());
+                r.getTransferReference(), r.getReason(), processedBy, r.getCreatedAt(), r.getCompletedAt(), content, qr);
     }
 }

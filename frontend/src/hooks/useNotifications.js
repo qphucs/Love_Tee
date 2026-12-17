@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import notificationApi from '../services/notificationApi';
+import notificationApi, { NOTIFICATIONS_CHANGED } from '../services/notificationApi';
 import useAuth from './useAuth';
 
 const POLL_INTERVAL_MS = 30000;
@@ -46,17 +46,19 @@ export function useNotifications() {
     refreshCount();
     if (!document.hidden) start();
     document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener(NOTIFICATIONS_CHANGED, refreshCount);
     return () => {
       clearInterval(timerRef.current);
       document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener(NOTIFICATIONS_CHANGED, refreshCount);
     };
   }, [isAuthenticated, refreshCount]);
 
-  const loadLatest = useCallback(async () => {
+  const loadLatest = useCallback(async (unreadOnly = false) => {
     setLoadingLatest(true);
     setError('');
     try {
-      const page = await notificationApi.getMine(0, 10);
+      const page = await notificationApi.getMine(0, 10, unreadOnly);
       setLatest(page?.items || []);
     } catch (err) {
       setError(err.message);

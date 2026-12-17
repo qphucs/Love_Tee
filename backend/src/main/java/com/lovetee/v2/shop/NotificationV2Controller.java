@@ -35,12 +35,14 @@ public class NotificationV2Controller {
 
     /** Newest first. */
     @Operation(summary = "Thông báo của tôi",
-            description = "Phân trang, mới nhất trước. v1: GET /me/notifications")
+            description = "Phân trang, mới nhất trước; unread=true chỉ lấy thông báo chưa đọc. v1: GET /me/notifications")
     @GetMapping
     public V2Page<NotificationResponse> list(@RequestParam(defaultValue = "0") int page,
-                                             @RequestParam(defaultValue = "10") int size) {
+                                             @RequestParam(defaultValue = "10") int size,
+                                             @RequestParam(defaultValue = "false") boolean unread) {
         V2Paging paging = V2Paging.of(page, size);
-        return V2Page.of(notificationService.getMyNotifications(securityUtils.getCurrentAccountId(), paging.page(), paging.size()));
+        return V2Page.of(notificationService.getMyNotifications(securityUtils.getCurrentAccountId(), paging.page(),
+                paging.size(), unread));
     }
 
     @Operation(summary = "Số thông báo chưa đọc",
