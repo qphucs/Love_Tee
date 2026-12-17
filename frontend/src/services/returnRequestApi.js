@@ -15,8 +15,9 @@ const returnRequestApi = {
   },
   cancel: (requestId) => data(apiClient.delete(`/me/return-requests/${requestId}`)),
 
-  list: ({ status, page = 0, size = 20 } = {}, options) =>
-    data(apiClient.get(`/admin/return-requests?page=${page}&size=${size}${status ? `&status=${status}` : ''}`, options)),
+  /** channel: online | counter, blank = both */
+  list: ({ status, channel, page = 0, size = 20 } = {}, options) =>
+    data(apiClient.get(`/admin/return-requests?page=${page}&size=${size}${status ? `&status=${status}` : ''}${channel ? `&channel=${channel}` : ''}`, options)),
   approve: (requestId) => data(apiClient.put(`/admin/return-requests/${requestId}/approve`)),
   reject: (requestId, reason) => data(apiClient.put(`/admin/return-requests/${requestId}/reject`, { reason })),
   image: (requestId, index) =>

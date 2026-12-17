@@ -60,7 +60,8 @@ public class PosV2Controller {
 
     /** Opens a shift with the cash in the drawer: 201 (409 when one is still open). */
     @Operation(summary = "Mở ca",
-            description = "201. { initialCash }; đang có ca chưa đóng → 409. Chưa mở ca thì không bán, không đổi / trả được.",
+            description = "201. { initialCash }; đang có ca chưa đóng → 409. Nhân viên chỉ mở trong ca làm đã duyệt hôm nay "
+                    + "(từ 15 phút trước giờ bắt đầu), admin mở lúc nào cũng được. Chưa mở ca thì không bán, không đổi / trả được.",
             responses = {@ApiResponse(responseCode = "201", description = "Đã mở ca")})
     @PostMapping("/shifts")
     public ResponseEntity<PosShiftDtos.ShiftView> openShift(@Valid @RequestBody PosShiftDtos.OpenShiftRequest request) {
@@ -101,15 +102,14 @@ public class PosV2Controller {
         return posReturnService.returnable(securityUtils.getCurrentUser(), invoiceCode);
     }
 
-    /** A return (money back) or an exchange (new goods on a new invoice paid first by the goods given back). */
-    @Operation(summary = "Lập phiếu đổi / trả",
-            description = "201. { invoiceId, lines: [{ invoiceDetailId, quantity }], reason, refundMethod (cash | bank_transfer), "
-                    + "exchangeItems?: [{ variantId, quantity }], payments?: phần khách trả thêm khi đổi sang hàng đắt hơn }. "
-                    + "Hàng trả cộng lại tồn.",
-            responses = {@ApiResponse(responseCode = "201", description = "Đã tạo")})
+    /** Retired: a counter return is a request the admin approves first (POST /api/v1/pos/return-requests). */
+    @Operation(summary = "Lập phiếu đổi / trả ngay (đã bỏ)",
+            description = "Luôn 409: đổi / trả tại quầy phải gửi yêu cầu cho admin duyệt (POST /api/v1/pos/return-requests), "
+                    + "duyệt xong nhân viên bấm Hoàn tất.")
     @PostMapping("/returns")
-    public ResponseEntity<PosReturnDtos.ReturnResult> createReturn(@Valid @RequestBody PosReturnDtos.ReturnRequest request) {
-        return ResponseEntity.status(201).body(posReturnService.createReturn(securityUtils.getCurrentUser(), request));
+    public ResponseEntity<PosReturnDtos.ReturnResult> createReturn(@RequestBody(required = false) Object ignored) {
+        throw new com.lovetee.common.exception.ConflictException(
+                "Đổi / trả tại quầy cần admin duyệt: gửi yêu cầu ở màn Đổi / trả, duyệt xong bấm Hoàn tất");
     }
 
     /** keyword: product name or SKU; products for sale with their stock and the quantity held for online orders. */
@@ -194,7 +194,7 @@ public class PosV2Controller {
 
     /** Pays the counter cart: 201 with the invoice detail (receipt), stock taken in the same transaction. */
     @Operation(summary = "Lập hoá đơn tại quầy",
-            description = "201 + Location /api/v2/staff/invoices/{id}; trả chi tiết để in bill. Không cần mở ca. payments[].method: cash | bank_transfer (card_pos → 400). v1: POST /pos/invoices",
+            description = "201 + Location /api/v2/staff/invoices/{id}; trả chi tiết để in bill. Cần đang mở ca và bắt buộc customerId (không bán khách lẻ). payments[].method: cash | bank_transfer (card_pos → 400). v1: POST /pos/invoices",
             responses = {@ApiResponse(responseCode = "201", description = "Đã tạo (header Location trỏ tới tài nguyên mới)")})
     @PostMapping("/invoices")
     public ResponseEntity<AdminInvoiceDetailResponse> checkout(@Valid @RequestBody OrderRequest request) {

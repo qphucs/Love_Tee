@@ -65,6 +65,9 @@ import StaffPos from '../pages/staff/StaffPos';
 import StaffInvoices from '../pages/staff/StaffInvoices';
 import StaffCustomers from '../pages/staff/StaffCustomers';
 import ShiftHistory from '../pages/staff/ShiftHistory';
+import MySchedule from '../pages/staff/MySchedule';
+import WorkSchedules from '../pages/admin/WorkSchedules';
+import Timesheets from '../pages/admin/Timesheets';
 
 // Data router (createBrowserRouter) so pages can use useBlocker, e.g. the unsaved-changes guard of the custom form.
 // Areas by role (RequireRole sends other roles to their own home): shop "/" (guests, customers, the admin, who also
@@ -134,6 +137,7 @@ const routes = createRoutesFromElements(
       <Route path="invoices" element={<StaffInvoices />} />
       <Route path="customers" element={<StaffCustomers />} />
       <Route path="shifts" element={<ShiftHistory />} />
+      <Route path="schedule" element={<MySchedule />} />
       <Route path="*" element={<Navigate to="/staff/pos" replace />} />
       </Route>
     </Route>
@@ -159,6 +163,8 @@ const routes = createRoutesFromElements(
       <Route path="customers" element={<Customers />} />
       <Route path="staff" element={<StaffManagement />} />
       <Route path="shifts" element={<ShiftHistory />} />
+      <Route path="schedules" element={<WorkSchedules />} />
+      <Route path="timesheets" element={<Timesheets />} />
       <Route path="product-attributes" element={<ProductAttributes />} />
       <Route path="inventory" element={<Inventory />} />
       <Route path="vouchers" element={<Vouchers />} />

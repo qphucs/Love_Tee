@@ -11,6 +11,7 @@ import com.lovetee.common.exception.ResourceNotFoundException;
 import com.lovetee.common.util.MoneyFormat;
 import com.lovetee.inventory.entity.StockMovementType;
 import com.lovetee.inventory.service.InventoryService;
+import com.lovetee.pos.dto.PosDtos;
 import com.lovetee.pos.dto.PosDtos.OrderRequest;
 import com.lovetee.pos.dto.PosReturnDtos.*;
 import com.lovetee.pos.entity.PosReturn;
@@ -72,6 +73,7 @@ public class PosReturnService {
     private final ShopInvoiceService shopInvoiceService;
     private final PosShiftService shiftService;
     private final com.lovetee.checkout.service.InvoiceWalletPayments walletPayments;
+    private final com.lovetee.returnrequest.ReturnRequestRepository returnRequests;
     private final Clock clock;
 
     /** The invoice with what can still be given back (by its code, as typed or scanned from the receipt). */
@@ -159,11 +161,24 @@ public class PosReturnService {
         Invoice exchange = null;
         if (request.getExchangeItems() != null && !request.getExchangeItems().isEmpty()) {
             OrderRequest order = new OrderRequest();
-            order.setCustomerId(invoice.getCustomerId());
+            // the exchange invoice names its buyer too: the sale's customer, or the one chosen for an old walk-in sale
+            order.setCustomerId(invoice.getCustomerId() != null ? invoice.getCustomerId() : request.getCustomerId());
             order.setItems(request.getExchangeItems());
             order.setPayments(request.getPayments());
             order.setConfirmReserved(request.isConfirmReserved());
             order.setNote("Đổi hàng từ hoá đơn " + invoice.getInvoiceCode());
+            if (request.isDifferenceInCash() && (order.getPayments() == null || order.getPayments().isEmpty())) {
+                // the exchange costs more at today's prices: the customer pays exactly the difference in cash
+                BigDecimal difference = posService.quote(user, order).total().subtract(value);
+                if (difference.signum() > 0) {
+                    PosDtos.PaymentLine cash = new PosDtos.PaymentLine();
+                    cash.setMethod("cash");
+                    cash.setAmount(difference);
+                    cash.setCashGiven(difference);
+                    cash.setNote("Khách trả thêm khi đổi hàng");
+                    order.setPayments(List.of(cash));
+                }
+            }
             exchange = posService.checkout(user, order, value);
         }
         BigDecimal used = exchange == null ? BigDecimal.ZERO : value.min(exchange.getGrandTotal());
@@ -232,7 +247,7 @@ public class PosReturnService {
      * A gift came with the sale because the goods reached the gift voucher's minimum: when the goods kept after this
      * return fall below it (or nothing is kept), the gift has to come back too (all its units still with the customer).
      */
-    void requireGiftsBack(Invoice invoice, Map<Long, Integer> returned, Map<Long, Integer> asked) {
+    public void requireGiftsBack(Invoice invoice, Map<Long, Integer> returned, Map<Long, Integer> asked) {
         List<InvoiceDetail> gifts = invoice.getDetails().stream().filter(InvoiceDetail::gift).toList();
         if (gifts.isEmpty()) {
             return;
@@ -269,6 +284,12 @@ public class PosReturnService {
                         left, gift.getProductNameSnapshot()));
             }
         }
+    }
+
+    /** What can still come back of a counter invoice (the counter return request screen). */
+    @Transactional(readOnly = true)
+    public ReturnableInvoice returnableOf(Invoice invoice) {
+        return view(invoice);
     }
 
     /** The returns of an invoice (shown in its detail and on the return screen). */
@@ -312,7 +333,9 @@ public class PosReturnService {
         if (!InvoiceStatus.COMPLETED.getCode().equals(invoice.getInvoiceStatus())) {
             return "Hoá đơn " + invoice.getInvoiceCode() + " không ở trạng thái hoàn thành (đã huỷ hoặc đã hoàn tiền)";
         }
-        if (now().isAfter(deadline(invoice))) {
+        // a request the admin approved was sent in time: it may be completed after the deadline
+        if (now().isAfter(deadline(invoice))
+                && !returnRequests.existsByInvoiceIdAndStatus(invoice.getInvoiceId().intValue(), "approved")) {
             return "Đã quá hạn đổi / trả " + RETURN_DAYS + " ngày kể từ ngày mua";
         }
         if (alreadyReturned(invoice).compareTo(invoice.getGrandTotal()) >= 0) {
@@ -342,7 +365,7 @@ public class PosReturnService {
         return detail.getUnitPrice().multiply(factor);
     }
 
-    Map<Long, Integer> returnedQuantities(Invoice invoice) {
+    public Map<Long, Integer> returnedQuantities(Invoice invoice) {
         Map<Long, Integer> returned = new HashMap<>();
         for (Object[] row : returnRepository.returnedQuantities(invoice.getInvoiceId().intValue())) {
             returned.put(((Number) row[0]).longValue(), ((Number) row[1]).intValue());

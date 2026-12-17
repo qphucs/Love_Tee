@@ -19,6 +19,7 @@ public class StaffResponse {
     private String email;
     private String phone;
     private String positionName;
+    private java.math.BigDecimal hourlyWage;
     private String role;
     private Boolean isActive;
     private String accountStatus;

@@ -24,11 +24,12 @@ import { dateRangeParams } from '../../utils/dateRange';
 import Highlight from '../../components/shared/Highlight';
 import NoResults from '../../components/shared/NoResults';
 import { CHECK_FIELDS_MESSAGE } from '../../services/apiClient';
+import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDateTime } from '../../utils/formatDate';
 
 const PHONE = /^0\d{9}$/;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-const EMPTY = { fullName: '', email: '', phone: '', positionName: 'Nhân viên', password: '', confirmPassword: '' };
+const EMPTY = { fullName: '', email: '', phone: '', positionName: 'Nhân viên', hourlyWage: '', password: '', confirmPassword: '' };
 const POSITION_OPTIONS = ['Nhân viên', 'Quản lý'];
 /** Old free-text titles (or an admin profile) fall back to one of the two allowed positions. */
 const normalizePosition = (value) => (value === 'Quản lý' || value === 'Quản trị viên' ? 'Quản lý' : 'Nhân viên');
@@ -51,7 +52,8 @@ const toApiQuery = ({ keyword, status, from, to, sort, page, size }) => {
 /** Add (account role staff, password) or edit (name, phone, position; the email is fixed). */
 const StaffFormModal = ({ staff, onClose, onSaved }) => {
   const [initial] = useState(() => (staff
-    ? { ...EMPTY, fullName: staff.fullName, email: staff.email || '', phone: staff.phone || '', positionName: normalizePosition(staff.positionName) }
+    ? { ...EMPTY, fullName: staff.fullName, email: staff.email || '', phone: staff.phone || '', positionName: normalizePosition(staff.positionName),
+      hourlyWage: staff.hourlyWage == null ? '' : String(Math.round(Number(staff.hourlyWage))) }
     : EMPTY));
   const [form, setForm] = useState(initial);
   const [errors, setErrors] = useState({});
@@ -69,6 +71,7 @@ const StaffFormModal = ({ staff, onClose, onSaved }) => {
     if (!form.fullName.trim()) found.fullName = 'Vui lòng nhập họ tên';
     if (!staff && !EMAIL.test(form.email.trim())) found.email = 'Email không đúng định dạng';
     if (form.phone && !PHONE.test(form.phone.trim())) found.phone = 'Số điện thoại gồm 10 chữ số, bắt đầu bằng 0';
+    if (form.hourlyWage !== '' && !(Number(form.hourlyWage) >= 0 && Number(form.hourlyWage) <= 10_000_000)) found.hourlyWage = 'Lương / giờ từ 0 đến 10.000.000đ';
     if (!staff) {
       if (form.password.length < 6) found.password = 'Mật khẩu tối thiểu 6 ký tự';
       if (form.password !== form.confirmPassword) found.confirmPassword = 'Mật khẩu xác nhận không khớp';
@@ -80,7 +83,8 @@ const StaffFormModal = ({ staff, onClose, onSaved }) => {
     }
     setSaving(true);
     try {
-      const payload = { fullName: form.fullName.trim(), phone: form.phone.trim() || null, positionName: form.positionName.trim() || null };
+      const payload = { fullName: form.fullName.trim(), phone: form.phone.trim() || null, positionName: form.positionName.trim() || null,
+        hourlyWage: form.hourlyWage === '' ? null : Number(form.hourlyWage) };
       const response = staff
         ? await staffApi.updateStaff(staff.staffId, payload)
         : await staffApi.createStaff({ ...payload, email: form.email.trim().toLowerCase(), password: form.password, confirmPassword: form.confirmPassword });
@@ -120,6 +124,11 @@ const StaffFormModal = ({ staff, onClose, onSaved }) => {
           <select value={form.positionName} onChange={set('positionName')} className="input-field py-2 mt-1">
             {POSITION_OPTIONS.map((position) => <option key={position} value={position}>{position}</option>)}
           </select></label>
+        <label className="block"><span className="text-gray-700">Lương theo giờ (đ)</span>
+          <input value={form.hourlyWage} inputMode="numeric" maxLength={8} placeholder="VD 25000"
+            onChange={(event) => set('hourlyWage')({ target: { value: event.target.value.replace(/\D/g, '') } })} className="input-field py-2 mt-1" />
+          <span className="text-xs text-gray-500">Dùng cho Bảng công. Để trống nếu chưa thoả thuận.</span>
+          {errors.hourlyWage && <span className="block text-xs text-red-600">{errors.hourlyWage}</span>}</label>
         {!staff && (
           <>
             <label className="block"><span className="text-gray-700">Mật khẩu *</span>
@@ -248,6 +257,7 @@ const StaffDetailModal = ({ staffId, onClose, onEdit, onReset, onToggle }) => {
               ['Email', staff.email],
               ['SĐT', staff.phone || '—'],
               ['Chức vụ', normalizePosition(staff.positionName)],
+              ['Lương / giờ', staff.hourlyWage == null ? 'Chưa đặt' : formatCurrency(staff.hourlyWage)],
               ['Tài khoản', staff.accountStatus === 'active' ? 'Đăng nhập được' : 'Đã khoá'],
               ['Ngày tạo', formatDateTime(staff.createdAt, { seconds: false })],
             ]} oneLine />

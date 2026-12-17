@@ -264,11 +264,17 @@ public class InvoiceWalletPayments {
                 : "đã chuyển " + MoneyFormat.vnd(amount) + " về " + to + " – mã GD " + reference);
     }
 
+    /** Money of goods returned at the counter, paid in cash from the drawer: the slip is completed at once. */
+    public GivenBack refundCash(Invoice invoice, BigDecimal amount, String reason, Integer actorAccountId) {
+        InvoiceRefund slip = record(invoice, amount, InvoiceRefund.CASH, null, null, reason, actorAccountId);
+        return new GivenBack(slip, "trả " + MoneyFormat.vnd(amount) + " tiền mặt tại quầy");
+    }
+
     /** A refund slip of the invoice: wallet ones and bank ones with a reference are completed at once. */
     private InvoiceRefund record(Invoice invoice, BigDecimal amount, String method, CustomerBankAccount account,
                                  String reference, String reason, Integer actorAccountId) {
         LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
-        boolean completed = WALLET.equals(method) || reference != null;
+        boolean completed = WALLET.equals(method) || InvoiceRefund.CASH.equals(method) || reference != null;
         return refundRepository.saveAndFlush(InvoiceRefund.builder()
                 .invoiceId(invoice.getInvoiceId())
                 .customerId(invoice.getCustomerId())

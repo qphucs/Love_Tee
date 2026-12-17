@@ -86,6 +86,12 @@ public final class PosReturnDtos {
 
         /** The seller confirmed taking goods held for pending online orders (as for a sale). */
         private boolean confirmReserved;
+
+        /** No payments given: the customer pays the exchange difference (today's prices) in cash. */
+        private boolean differenceInCash;
+
+        /** Buyer of the exchange invoice when the original sale had none (old walk-in invoices). */
+        private Long customerId;
     }
 
     public record ReturnLineView(String sku, String productName, String option, int quantity, BigDecimal returnedValue) {

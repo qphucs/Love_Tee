@@ -40,18 +40,21 @@ class PosShiftServiceTest {
     private final PosShiftRepository shiftRepository = mock(PosShiftRepository.class);
     private final PosReturnRepository returnRepository = mock(PosReturnRepository.class);
     private final StaffAccessService access = mock(StaffAccessService.class);
+    private final com.lovetee.schedule.WorkScheduleService schedules = mock(com.lovetee.schedule.WorkScheduleService.class);
     private PosShiftService service;
     private PosShift shift;
 
     @BeforeEach
     void setUp() {
-        service = new PosShiftService(shiftRepository, returnRepository, access, mock(StaffProfileRepository.class),
+        service = new PosShiftService(shiftRepository, returnRepository, access, mock(StaffProfileRepository.class), schedules,
                 Clock.fixed(Instant.parse("2026-11-28T10:00:00Z"), ZONE));
         StaffMember seller = new StaffMember(20, "staff", 5, "Lê Thu Ngân");
         when(access.sellerOf(STAFF)).thenReturn(seller);
         when(access.memberOf(STAFF)).thenReturn(seller);
         when(access.memberOf(OTHER)).thenReturn(new StaffMember(21, "staff", 6, "Trần Bán"));
         when(access.memberOf(ADMIN)).thenReturn(new StaffMember(1, "admin", 1, "Quản trị"));
+        when(access.sellerOf(ADMIN)).thenReturn(new StaffMember(1, "admin", 1, "Quản trị"));
+        when(schedules.requireOpenable(5)).thenReturn(com.lovetee.schedule.WorkSchedule.builder().scheduleId(3).build());
 
         // opened with 500.000; cash sales 1.200.000 (+ 300.000 transfer, + 100.000 paid by goods given back);
         // 150.000 cash given back for a return
@@ -157,6 +160,37 @@ class PosShiftServiceTest {
         assertThat(opened.initialCash()).isEqualByComparingTo("300000");
         assertThat(opened.openedAt()).isEqualTo(LocalDateTime.of(2026, 11, 28, 17, 0));
         assertThat(opened.expectedCash()).isEqualByComparingTo("300000");
+        verify(shiftRepository).saveAndFlush(argThat(saved -> Integer.valueOf(3).equals(saved.getScheduleId())));
+    }
+
+    @Test
+    void aSellerOpensOnlyWithinAnApprovedShiftOfTheSchedule() {
+        when(shiftRepository.findOpenByStaffId(5)).thenReturn(Optional.empty());
+        when(schedules.requireOpenable(5)).thenThrow(new ConflictException("Hôm nay bạn không có ca làm đã duyệt"));
+        OpenShiftRequest request = new OpenShiftRequest();
+        request.setInitialCash(BigDecimal.valueOf(300_000));
+
+        assertThatThrownBy(() -> service.openShift(STAFF, request))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("không có ca làm");
+        verify(shiftRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void theAdminOpensWithoutASchedule() {
+        when(shiftRepository.findOpenByStaffId(1)).thenReturn(Optional.empty());
+        when(shiftRepository.salesOf(9)).thenReturn(List.<Object[]>of(new Object[]{0, BigDecimal.ZERO}));
+        when(returnRepository.cashRefundsOf(9)).thenReturn(BigDecimal.ZERO);
+        when(returnRepository.returnedValueOf(9)).thenReturn(BigDecimal.ZERO);
+        when(shiftRepository.saveAndFlush(any(PosShift.class))).thenAnswer(call -> {
+            PosShift saved = call.getArgument(0);
+            saved.setShiftId(9);
+            return saved;
+        });
+        OpenShiftRequest request = new OpenShiftRequest();
+        request.setInitialCash(BigDecimal.ZERO);
+
+        assertThat(service.openShift(ADMIN, request).shiftId()).isEqualTo(9);
+        verifyNoInteractions(schedules);
     }
 
     @Test

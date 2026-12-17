@@ -23,12 +23,13 @@ public class AdminReturnRequestController {
     private final ReturnRequestService service;
     private final SecurityUtils securityUtils;
 
-    @Operation(summary = "Danh sách yêu cầu trả hàng")
+    @Operation(summary = "Danh sách yêu cầu trả hàng", description = "channel: online | counter (lập tại quầy); trống = cả hai.")
     @GetMapping
     public ApiResponse<PageResponse<ReturnRequestDtos.View>> search(@RequestParam(required = false) String status,
+                                                                    @RequestParam(required = false) String channel,
                                                                     @RequestParam(defaultValue = "0") int page,
                                                                     @RequestParam(defaultValue = "10") int size) {
-        return ApiResponse.success(service.search(status, page, size));
+        return ApiResponse.success(service.search(status, channel, page, size));
     }
 
     @Operation(summary = "Duyệt yêu cầu trả hàng (khách gửi hàng về)")

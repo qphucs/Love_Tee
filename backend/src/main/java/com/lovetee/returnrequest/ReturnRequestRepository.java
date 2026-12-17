@@ -6,7 +6,11 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
+
 import java.util.List;
+import java.util.Optional;
 
 public interface ReturnRequestRepository extends JpaRepository<ReturnRequest, Integer> {
 
@@ -14,6 +18,16 @@ public interface ReturnRequestRepository extends JpaRepository<ReturnRequest, In
 
     boolean existsByInvoiceIdAndStatus(Integer invoiceId, String status);
 
-    @Query("SELECT r FROM ReturnRequest r WHERE (:status IS NULL OR r.status = :status)")
-    Page<ReturnRequest> search(@Param("status") String status, Pageable pageable);
+    @Query("""
+            SELECT r FROM ReturnRequest r
+            WHERE (:status IS NULL OR r.status = :status)
+              AND (:channel IS NULL OR r.channel = :channel)
+              AND (:staffId IS NULL OR r.createdByStaffId = :staffId)
+            """)
+    Page<ReturnRequest> search(@Param("status") String status, @Param("channel") String channel,
+                               @Param("staffId") Integer staffId, Pageable pageable);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT r FROM ReturnRequest r WHERE r.requestId = :id")
+    Optional<ReturnRequest> findForUpdate(@Param("id") Integer id);
 }

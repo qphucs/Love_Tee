@@ -25,6 +25,10 @@ public class ReturnRequest {
     public static final String COMPLETED = "completed";
     public static final String CANCELLED = "cancelled";
     public static final String CHANGE_MIND = "change_mind";
+    /** Reason written freely at the counter. */
+    public static final String OTHER = "other";
+    public static final String ONLINE = "online";
+    public static final String COUNTER = "counter";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -38,8 +42,37 @@ public class ReturnRequest {
     @Column(name = "invoice_id", nullable = false)
     private Integer invoiceId;
 
-    @Column(name = "customer_id", nullable = false)
+    /** Null only for an old counter invoice of a walk-in customer. */
+    @Column(name = "customer_id")
     private Integer customerId;
+
+    /** online = the customer asked from their account; counter = a seller took it at the counter. */
+    @Column(name = "channel", nullable = false, length = 10)
+    @Builder.Default
+    private String channel = ONLINE;
+
+    @Column(name = "created_by_staff_id")
+    private Integer createdByStaffId;
+
+    /** Counter refund by transfer to an account typed at the counter (no verified account). */
+    @Column(name = "refund_bank_name", length = 100)
+    private String refundBankName;
+
+    @Column(name = "refund_account_number", length = 30)
+    private String refundAccountNumber;
+
+    @Column(name = "refund_account_holder", length = 100)
+    private String refundAccountHolder;
+
+    /** Counter exchange: JSON [{variantId, quantity}] of the goods taken instead. */
+    @Column(name = "exchange_items", columnDefinition = "NVARCHAR(MAX)")
+    private String exchangeItems;
+
+    @Column(name = "completed_by_account_id")
+    private Integer completedByAccountId;
+
+    @Column(name = "completed_at")
+    private LocalDateTime completedAt;
 
     @Column(name = "status", nullable = false, length = 20)
     private String status;
@@ -91,6 +124,17 @@ public class ReturnRequest {
         private Integer invoiceDetailId;
         @Column(name = "quantity", nullable = false)
         private Integer quantity;
+        /** Torn / dirty: disposed when the goods come back, not sold again. */
+        @Column(name = "defective", nullable = false)
+        private Boolean defective = false;
+
+        public Line(Integer invoiceDetailId, Integer quantity) {
+            this(invoiceDetailId, quantity, false);
+        }
+
+        public boolean isDefective() {
+            return Boolean.TRUE.equals(defective);
+        }
     }
 
     @Embeddable

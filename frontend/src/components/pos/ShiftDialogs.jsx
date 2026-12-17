@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
-import { AlertTriangle, LockKeyhole, Printer, Wallet } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, CalendarClock, LockKeyhole, Printer, Wallet } from 'lucide-react';
 import Modal from '../ui/Modal';
 import { MoneyInput, QuantityInput } from '../ui/NumberInput';
-import { posApi } from '../../services/storeApi';
+import { myScheduleApi, posApi } from '../../services/storeApi';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDateTime } from '../../utils/formatDate';
 import { PAYMENT_METHOD_LABELS } from '../invoices/invoiceLabels';
@@ -11,14 +11,25 @@ import { PAYMENT_METHOD_LABELS } from '../invoices/invoiceLabels';
 const NOTES = [500_000, 200_000, 100_000, 50_000, 20_000, 10_000, 5_000, 2_000, 1_000];
 const QUICK_FLOATS = [0, 500_000, 1_000_000, 2_000_000];
 
+const hhmm = (time) => String(time || '').slice(0, 5);
+
 /**
  * Opening a shift: the seller counts the cash already in the drawer (tiền đầu ca). Selling needs an open shift: every
- * counter invoice belongs to the shift of its seller, and the cash expected at the end starts from this amount.
+ * counter invoice belongs to the shift of its seller, and the cash expected at the end starts from this amount. A
+ * seller opens only within an approved shift of their schedule (from 15 minutes before it starts); the admin any time.
  */
-export const OpenShiftForm = ({ onOpened }) => {
+export const OpenShiftForm = ({ onOpened, isAdmin = false }) => {
   const [initialCash, setInitialCash] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [openable, setOpenable] = useState(null);
+
+  useEffect(() => {
+    let alive = true;
+    myScheduleApi.openable().then((value) => { if (alive) setOpenable(value); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  const blocked = !isAdmin && openable && !openable.canOpen;
 
   const open = async (event) => {
     event.preventDefault();
@@ -46,6 +57,25 @@ export const OpenShiftForm = ({ onOpened }) => {
           <p className="text-sm text-gray-500">Đếm tiền mặt đang có trong két trước khi bán.</p>
         </div>
       </div>
+      {openable?.schedule && (
+        <p className="rounded-xl bg-emerald-50 text-emerald-800 px-3 py-2 text-sm inline-flex items-center gap-2 w-full">
+          <CalendarClock className="w-4 h-4 shrink-0" />
+          Ca được xếp: <strong>{openable.schedule.shiftName}</strong> {hhmm(openable.schedule.startTime)}–{hhmm(openable.schedule.endTime)}
+        </p>
+      )}
+      {blocked && (
+        <div className="rounded-xl bg-amber-50 text-amber-800 px-3 py-2 text-sm space-y-1">
+          <p className="font-semibold inline-flex items-center gap-2"><CalendarClock className="w-4 h-4" /> Chưa mở ca được</p>
+          <p>{openable.reason}</p>
+          {openable.today?.length > 0 && (
+            <p className="text-xs">Hôm nay: {openable.today.map((item) => `${item.shiftName} ${hhmm(item.startTime)}–${hhmm(item.endTime)}`).join(', ')}</p>
+          )}
+          <a href="/staff/schedule" className="text-xs font-semibold underline">Xem / đăng ký lịch làm</a>
+        </div>
+      )}
+      {isAdmin && openable && !openable.canOpen && (
+        <p className="text-xs text-gray-500">Quản trị viên mở ca được ngoài lịch làm.</p>
+      )}
       <form onSubmit={open} className="space-y-3">
         <label className="block text-sm">
           <span className="font-medium text-gray-700">Tiền mặt đầu ca</span>
@@ -61,7 +91,7 @@ export const OpenShiftForm = ({ onOpened }) => {
           ))}
         </div>
         {error && <p className="text-sm text-red-600">{error}</p>}
-        <button type="submit" disabled={busy} className="btn-primary w-full py-3 disabled:opacity-50">Mở ca</button>
+        <button type="submit" disabled={busy || blocked} className="btn-primary w-full py-3 disabled:opacity-50">Mở ca</button>
       </form>
     </div>
   );

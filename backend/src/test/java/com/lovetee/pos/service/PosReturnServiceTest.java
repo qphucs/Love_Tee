@@ -97,6 +97,7 @@ class PosReturnServiceTest {
                 call -> com.lovetee.checkout.entity.InvoiceRefund.builder().refundId(1).build());
         service = new PosReturnService(invoiceRepository, returnRepository, access, mock(StaffProfileRepository.class),
                 stock.service, variantRepository, mock(com.lovetee.voucher.repository.InvoiceVoucherRepository.class), voucherService, posService, shopInvoiceService, PosShiftTestSupport.openShift(), walletPayments,
+                mock(com.lovetee.returnrequest.ReturnRequestRepository.class),
                 Clock.fixed(NOW.atZone(InMemoryStock.VN).toInstant(), InMemoryStock.VN));
     }
 

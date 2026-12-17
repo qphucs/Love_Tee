@@ -49,6 +49,14 @@ public class PosShift {
     @Column(name = "note", columnDefinition = "NVARCHAR(MAX)")
     private String note;
 
+    /** The approved work schedule this shift was opened for (null: admin, or before schedules existed). */
+    @Column(name = "schedule_id")
+    private Integer scheduleId;
+
+    /** Set once the admin was told the shift is still open 2 hours after its schedule ended. */
+    @Column(name = "overdue_notified_at")
+    private LocalDateTime overdueNotifiedAt;
+
     public boolean isOpen() {
         return closedAt == null;
     }

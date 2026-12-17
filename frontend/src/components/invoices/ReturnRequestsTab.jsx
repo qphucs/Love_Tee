@@ -55,11 +55,15 @@ const RefundTransferWindow = ({ refundId, onClose, onDone }) => {
   );
 };
 
-/** Customers' return requests: approve / reject, then receive the goods (the same window as "Trả hàng" of an order). */
+/**
+ * Return requests: online ones sent by customers (approve, then receive the goods) and counter ones sent by sellers
+ * (approve, then the seller completes them at the counter).
+ */
 const ReturnRequestsTab = ({ onChanged }) => {
   const confirm = useConfirm();
   const toast = useToast();
   const [status, setStatus] = useState('pending');
+  const [channel, setChannel] = useState('');
   const [rows, setRows] = useState(null);
   const [version, setVersion] = useState(0);
   const [receiving, setReceiving] = useState(null);
@@ -67,22 +71,25 @@ const ReturnRequestsTab = ({ onChanged }) => {
 
   useEffect(() => {
     let alive = true;
-    returnRequestApi.list({ status, size: 50 })
+    returnRequestApi.list({ status, channel, size: 50 })
       .then((page) => { if (alive) setRows(page.items); })
       .catch(() => { if (alive) setRows([]); });
     return () => { alive = false; };
-  }, [status, version]);
+  }, [status, channel, version]);
   const reload = () => setVersion((value) => value + 1);
 
   const approve = (request) => confirm({
     title: `Duyệt yêu cầu ${request.requestCode}?`,
-    message: 'Khách được báo gửi hàng về. Tiền chỉ hoàn khi bạn bấm "Nhận hàng".',
+    message: request.channel === 'counter'
+      ? `${request.createdBy || 'Nhân viên quầy'} được báo bấm "Hoàn tất": lúc đó mới nhập kho và ${request.exchangeItems?.length ? 'lập hoá đơn đổi' : 'hoàn tiền'}.`
+      : 'Khách được báo gửi hàng về. Tiền chỉ hoàn khi bạn bấm "Nhận hàng".',
     confirmText: 'Duyệt',
     onConfirm: async () => { await returnRequestApi.approve(request.requestId); toast.success('Đã duyệt'); reload(); },
   });
   const reject = (request) => confirm({
     title: `Từ chối yêu cầu ${request.requestCode}?`,
-    input: { label: 'Lý do từ chối (khách sẽ đọc)', required: true, requiredMessage: 'Vui lòng ghi lý do' },
+    input: { label: request.channel === 'counter' ? 'Lý do từ chối (nhân viên quầy và khách sẽ đọc)' : 'Lý do từ chối (khách sẽ đọc)',
+      required: true, requiredMessage: 'Vui lòng ghi lý do' },
     confirmText: 'Từ chối',
     tone: 'danger',
     onConfirm: async (reason) => { await returnRequestApi.reject(request.requestId, reason.trim()); toast.success('Đã từ chối'); reload(); },
@@ -91,12 +98,18 @@ const ReturnRequestsTab = ({ onChanged }) => {
   const button = 'px-3 py-1.5 rounded-lg text-xs font-semibold';
   return (
     <div className="list-body space-y-4">
-      <div className="bg-white rounded-2xl border border-gray-100 p-4">
+      <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-wrap gap-2">
+        <select value={channel} onChange={(event) => setChannel(event.target.value)} aria-label="Kênh"
+          className="px-3 py-2 border border-gray-200 rounded-xl bg-white text-sm">
+          <option value="">Online + tại quầy</option>
+          <option value="online">Online (khách gửi)</option>
+          <option value="counter">Tại quầy (nhân viên lập)</option>
+        </select>
         <select value={status} onChange={(event) => setStatus(event.target.value)} aria-label="Trạng thái"
           className="px-3 py-2 border border-gray-200 rounded-xl bg-white text-sm">
           <option value="pending">Chờ duyệt</option>
-          <option value="approved">Đã duyệt, chờ nhận hàng</option>
-          <option value="completed">Đã nhận và hoàn tiền</option>
+          <option value="approved">Đã duyệt, chờ nhận hàng / chờ quầy hoàn tất</option>
+          <option value="completed">Đã hoàn tất</option>
           <option value="rejected">Đã từ chối</option>
           <option value="">Tất cả</option>
         </select>
@@ -105,14 +118,30 @@ const ReturnRequestsTab = ({ onChanged }) => {
       {(rows || []).map((request) => (
         <article key={request.requestId} className="bg-white rounded-2xl border border-gray-100 p-4 space-y-2 text-sm">
           <p className="flex flex-wrap justify-between gap-2">
-            <span><strong className="font-mono">{request.requestCode}</strong> · đơn {request.invoiceCode} · {request.customerName} {request.customerPhone}</span>
+            <span>
+              <strong className="font-mono">{request.requestCode}</strong>
+              <span className={`ml-2 px-1.5 py-0.5 rounded text-[11px] font-semibold ${request.channel === 'counter' ? 'bg-violet-100 text-violet-700' : 'bg-sky-100 text-sky-700'}`}>
+                {request.channel === 'counter' ? 'Tại quầy' : 'Online'}
+              </span>
+              {' · '}{request.posInvoice ? 'hoá đơn' : 'đơn'} {request.invoiceCode} · {request.customerName} {request.customerPhone}
+            </span>
             <span className="text-gray-500">{formatDateTime(request.createdAt)} · <strong>{request.statusLabel}</strong></span>
           </p>
-          <p>{request.reasonTypeLabel}: {request.reason}</p>
+          {request.channel === 'counter' ? <p>Lý do: {request.reason}</p> : <p>{request.reasonTypeLabel}: {request.reason}</p>}
           <p className="text-gray-500">
-            {request.lines.map((line) => `${line.productName} × ${line.quantity}`).join(', ')}
-            {' · '}hoàn về {request.refundMethod === 'wallet' ? 'Ví LoveTee' : 'ngân hàng'}
+            {request.lines.map((line) => `${line.productName} × ${line.quantity}${line.defective ? ' (hàng lỗi, huỷ)' : ''}`).join(', ')}
+            {request.exchangeItems?.length > 0 && (
+              <> → đổi sang {request.exchangeItems.map((item) => `${item.productName} ${item.option || ''} × ${item.quantity}`).join(', ')}</>
+            )}
+            {' · '}hoàn {request.refundMethod === 'wallet' ? 'về Ví LoveTee' : request.refundMethod === 'cash' ? 'tiền mặt tại quầy'
+              : `chuyển khoản${request.refundBankName ? ` ${request.refundBankName} ${request.refundAccountNumber} (${request.refundAccountHolder})` : ''}`}
           </p>
+          {request.channel === 'counter' && (
+            <p className="text-xs text-gray-500">
+              Lập bởi {request.createdBy || '—'}{request.processedBy ? ` · xử lý: ${request.processedBy}` : ''}
+              {request.completedAt ? ` · hoàn tất ${formatDateTime(request.completedAt)}${request.completedBy ? ` bởi ${request.completedBy}` : ''}` : ''}
+            </p>
+          )}
           {request.imageCount > 0 && <Photos requestId={request.requestId} count={request.imageCount} />}
           {request.rejectReason && <p className="text-red-600">Lý do từ chối: {request.rejectReason}</p>}
           {request.refund && (
@@ -128,7 +157,10 @@ const ReturnRequestsTab = ({ onChanged }) => {
                 <button type="button" onClick={() => reject(request)} className={`${button} border border-red-200 text-red-600`}>Từ chối</button>
               </>
             )}
-            {request.status === 'approved' && (
+            {request.status === 'approved' && request.channel === 'counter' && (
+              <span className="text-xs text-emerald-700 self-center">Chờ nhân viên quầy bấm "Hoàn tất"</span>
+            )}
+            {request.status === 'approved' && request.channel !== 'counter' && (
               <button type="button" onClick={() => setReceiving(request)} className={`${button} bg-primary-600 text-white`}>Nhận hàng & hoàn tiền</button>
             )}
             {request.refund?.method === 'bank_transfer' && (

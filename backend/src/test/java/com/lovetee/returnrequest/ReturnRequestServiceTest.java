@@ -53,6 +53,7 @@ class ReturnRequestServiceTest {
             return request;
         });
         when(repository.findById(1)).thenAnswer(call -> rows.stream().findFirst());
+        when(repository.findForUpdate(1)).thenAnswer(call -> rows.stream().findFirst());
         when(repository.save(any())).thenAnswer(call -> call.getArgument(0));
         InvoiceRepository invoices = mock(InvoiceRepository.class);
         when(invoices.findById(40L)).thenReturn(Optional.of(invoice));
@@ -67,6 +68,10 @@ class ReturnRequestServiceTest {
                 mock(CustomerProfileRepository.class), storage, mock(NotificationService.class),
                 mock(com.lovetee.pos.repository.PosReturnRepository.class),
                 mock(com.lovetee.checkout.repository.InvoiceRefundRepository.class),
+                mock(com.lovetee.staff.StaffProfileRepository.class),
+                mock(com.lovetee.account.service.AccountDirectory.class),
+                mock(com.lovetee.product.repository.ProductVariantRepository.class),
+                new com.fasterxml.jackson.databind.ObjectMapper(),
                 Clock.system(ZoneId.of("Asia/Ho_Chi_Minh")));
     }
 

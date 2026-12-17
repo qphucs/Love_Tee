@@ -140,6 +140,7 @@ public class StaffService {
                 .phone(phone)
                 .positionName(request.getPositionName() != null && !request.getPositionName().isBlank()
                         ? request.getPositionName().trim() : "Nhân viên bán hàng")
+                .hourlyWage(request.getHourlyWage())
                 .isActive(active)
                 .build();
         staff = staffRepository.saveAndFlush(staff);
@@ -169,6 +170,8 @@ public class StaffService {
         if (request.getPositionName() != null) {
             staff.setPositionName(request.getPositionName().trim());
         }
+        // the form always sends the wage: empty clears it
+        staff.setHourlyWage(request.getHourlyWage());
         staff = staffRepository.save(staff);
         if (request.getIsActive() != null && !request.getIsActive().equals(staff.getIsActive())) {
             return updateStaffStatus(staffId, request.getIsActive());
@@ -525,6 +528,7 @@ public class StaffService {
                 .email(account != null ? account.getEmail() : null)
                 .phone(staff.getPhone())
                 .positionName(staff.getPositionName())
+                .hourlyWage(staff.getHourlyWage())
                 .role(account != null ? account.getRole() : null)
                 .isActive(staff.getIsActive())
                 .accountStatus(account != null ? account.getStatus() : null)

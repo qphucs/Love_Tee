@@ -49,6 +49,10 @@ public class StaffProfile {
     @Column(name = "position_name", length = 100)
     private String positionName;
 
+    /** Lương / giờ cho bảng công (null = chưa đặt, bảng công tính 0 ₫). */
+    @Column(name = "hourly_wage", precision = 15, scale = 2)
+    private java.math.BigDecimal hourlyWage;
+
     @Column(name = "is_active", nullable = false)
     @Builder.Default
     private Boolean isActive = true;

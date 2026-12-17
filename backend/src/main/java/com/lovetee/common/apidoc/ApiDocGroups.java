@@ -67,6 +67,8 @@ public final class ApiDocGroups {
     public static final String ADMIN_CUSTOM_DESC = "Yêu cầu custom: xác nhận tiếp nhận hoặc hủy kèm lý do (khách nhận thông báo) và mẫu khách đã làm.";
     public static final String ADMIN_WALLET = "Ví & giao dịch";
     public static final String ADMIN_WALLET_DESC = "Duyệt / chuyển / từ chối yêu cầu rút tiền, theo dõi lệnh nạp (sai số tiền, chuyển sau hạn), ví và tài khoản ngân hàng của khách, điều chỉnh số dư có lý do.";
+    public static final String ADMIN_SCHEDULE = "Lịch làm & bảng công";
+    public static final String ADMIN_SCHEDULE_DESC = "Ca mẫu, xếp lịch tuần (sao chép tuần), duyệt ca nhân viên đăng ký, bảng công từ giờ mở / đóng ca và lương theo giờ.";
     public static final String ADMIN_MISC = "Tổng quan & tải ảnh";
     public static final String ADMIN_MISC_DESC = "Số liệu tổng quan và tải ảnh lên (danh mục, sản phẩm).";
 
@@ -94,6 +96,7 @@ public final class ApiDocGroups {
             new Group(ADMIN_LOVE, ADMIN_LOVE_DESC, "admin"),
             new Group(ADMIN_CUSTOM, ADMIN_CUSTOM_DESC, "admin"),
             new Group(ADMIN_WALLET, ADMIN_WALLET_DESC, "admin"),
+            new Group(ADMIN_SCHEDULE, ADMIN_SCHEDULE_DESC, "admin"),
             new Group(ADMIN_MISC, ADMIN_MISC_DESC, "admin"));
 
     private ApiDocGroups() {

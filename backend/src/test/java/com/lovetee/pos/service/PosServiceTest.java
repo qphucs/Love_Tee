@@ -78,6 +78,8 @@ class PosServiceTest {
                 .variantId(call.getArgument(0)).sku("ATTY-" + call.getArgument(0)).size("M").color("White").isActive(true)
                 .priceOverride(BigDecimal.valueOf(250_000)).product(shirt).build()));
         customerRepository = mock(CustomerProfileRepository.class);
+        when(customerRepository.findById(40L)).thenReturn(Optional.of(
+                CustomerProfile.builder().customerId(40L).fullName("Khách Quen").phone("0900000040").build()));
         voucherService = mock(VoucherService.class);
         invoiceRepository = mock(InvoiceRepository.class);
         when(invoiceRepository.save(any(Invoice.class))).thenAnswer(call -> {
@@ -121,8 +123,10 @@ class PosServiceTest {
         return line;
     }
 
+    /** Every counter sale names its buyer: customer #40 unless the test sets another one. */
     private static OrderRequest order(List<OrderItem> items, List<PaymentLine> payments) {
         OrderRequest request = new OrderRequest();
+        request.setCustomerId(40L);
         request.setItems(items);
         request.setPayments(payments);
         return request;
@@ -205,6 +209,7 @@ class PosServiceTest {
     @Test
     void vouchersNeedACustomer() {
         OrderRequest request = order(List.of(item(1, 1)), List.of(pay("cash", 250_000, null)));
+        request.setCustomerId(null);
         request.setVoucherCodes(List.of("LOVE10"));
         assertThatThrownBy(() -> service.checkout(POS1, request)).isInstanceOf(BadRequestException.class);
         verifyNoInteractions(voucherService);
@@ -221,11 +226,22 @@ class PosServiceTest {
     }
 
     @Test
-    void walkInCustomerIsKhachLe() {
+    void aSaleWithoutACustomerIsRefused() {
+        OrderRequest request = order(List.of(item(1, 1)), List.of(paidTransfer(250_000)));
+        request.setCustomerId(null);
+
+        assertThatThrownBy(() -> service.checkout(POS1, request))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Chọn khách hàng");
+        assertThat(stock.quantity(1)).isEqualTo(20);
+        verify(invoiceRepository, never()).save(any());
+    }
+
+    @Test
+    void theBuyerOfTheSaleIsTheChosenCustomer() {
         when(voucherService.applyCodes(any(), any(), any(), any(), anyBoolean(), any())).thenReturn(new VoucherApplication(List.of(), List.of()));
         service.checkout(POS1, order(List.of(item(1, 1)), List.of(paidTransfer(250_000))));
-        assertThat(savedInvoice().getBuyerName()).isEqualTo("Khách lẻ");
-        assertThat(savedInvoice().getCustomerId()).isNull();
+        assertThat(savedInvoice().getBuyerName()).isEqualTo("Khách Quen");
+        assertThat(savedInvoice().getCustomerId()).isEqualTo(40L);
     }
 
     @Nested

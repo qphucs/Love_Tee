@@ -18,6 +18,13 @@ import java.util.Optional;
 public interface PosShiftRepository extends JpaRepository<PosShift, Integer> {
 
     /** The open shift of a staff member (UX_pos_shifts_staff_open: at most one). */
+    /** Sales shifts opened for these work schedules (timesheet). */
+    List<PosShift> findByScheduleIdIn(java.util.Collection<Integer> scheduleIds);
+
+    /** Open shifts tied to a schedule whose admins were not told yet that they run late. */
+    @Query("SELECT s FROM PosShift s WHERE s.closedAt IS NULL AND s.scheduleId IS NOT NULL AND s.overdueNotifiedAt IS NULL")
+    List<PosShift> findOpenScheduledNotNotified();
+
     @Query("SELECT s FROM PosShift s WHERE s.staffId = :staffId AND s.closedAt IS NULL")
     Optional<PosShift> findOpenByStaffId(@Param("staffId") Integer staffId);
 

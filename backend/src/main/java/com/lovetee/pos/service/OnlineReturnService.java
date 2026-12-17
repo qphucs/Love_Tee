@@ -78,6 +78,13 @@ public class OnlineReturnService {
         return view(invoice);
     }
 
+    /**
+     * How a return made at the counter is paid back (instead of the wallet / verified-account instruction of the admin
+     * screen): cash from the drawer of the open shift, or a transfer to the account the customer gave (slip pending).
+     */
+    public record CounterRefund(Integer shiftId, String method, String bankName, String accountNumber, String accountHolder) {
+    }
+
     public OnlineReturnable createReturn(AuthenticatedUser user, Long invoiceId, OnlineReturnRequest request) {
         StaffMember member = staffAccessService.memberOf(user);
         if (!member.isAdmin()) {
@@ -86,6 +93,20 @@ public class OnlineReturnService {
         if (member.staffId() == null) {
             throw new ConflictException("Tài khoản quản trị chưa có hồ sơ nhân viên để ghi phiếu trả");
         }
+        return apply(user, member.staffId(), invoiceId, request, null).returnable();
+    }
+
+    /** An online order brought back to the counter (approved counter request): paid in cash or by transfer. */
+    public CounterOutcome createCounterReturn(AuthenticatedUser user, Integer staffId, Long invoiceId, OnlineReturnRequest request,
+                                              CounterRefund refund) {
+        return apply(user, staffId, invoiceId, request, Objects.requireNonNull(refund));
+    }
+
+    public record CounterOutcome(OnlineReturnable returnable, PosReturn posReturn) {
+    }
+
+    private CounterOutcome apply(AuthenticatedUser user, Integer staffId, Long invoiceId, OnlineReturnRequest request,
+                                 CounterRefund counter) {
         // the invoice row is locked: two returns of the same order never count the same units twice
         Invoice invoice = invoiceRepository.findForUpdate(invoiceId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hoá đơn #" + invoiceId));
@@ -115,7 +136,8 @@ public class OnlineReturnService {
         Pricing pricing = pricing(invoice);
         PosReturn posReturn = PosReturn.builder()
                 .invoiceId(invoice.getInvoiceId().intValue())
-                .staffId(member.staffId())
+                .staffId(staffId)
+                .shiftId(counter == null ? null : counter.shiftId())
                 .reason(request.getReason().trim())
                 .shopFault(request.isShopFault())
                 .createdByAccountId(user.accountId())
@@ -169,9 +191,11 @@ public class OnlineReturnService {
             throw new ConflictException("Đơn này không còn giá trị để hoàn");
         }
 
-        InvoiceWalletPayments.GivenBack given = walletPayments.refundReturn(invoice, value,
-                new InvoiceWalletPayments.RefundInstruction(request.getRefundMethod(), request.getRefundBankAccountId(),
-                        request.getRefundTransferReference()), "Trả hàng: " + posReturn.getReason(), user.accountId());
+        InvoiceWalletPayments.GivenBack given = counter == null
+                ? walletPayments.refundReturn(invoice, value,
+                        new InvoiceWalletPayments.RefundInstruction(request.getRefundMethod(), request.getRefundBankAccountId(),
+                                request.getRefundTransferReference()), "Trả hàng: " + posReturn.getReason(), user.accountId())
+                : counterRefund(invoice, value, counter, "Trả hàng tại quầy: " + posReturn.getReason(), user.accountId());
         posReturn.setReturnedValue(value);
         posReturn.setRefundAmount(value);
         posReturn.setRefundMethod(given.slip().getMethod());
@@ -229,9 +253,26 @@ public class OnlineReturnService {
                                 + invoice.getInvoiceCode() + ")"
                         : "Shop đã nhận hàng trả của đơn " + invoice.getInvoiceCode(),
                 "Shop " + given.sentence() + " cho " + units + " món bạn trả.", NotificationRefType.INVOICE, invoice.getInvoiceId());
-        log.info("Online return {} of {} by admin {}: goods {}, shipping {}, {}", saved.getReturnCode(), invoice.getInvoiceCode(),
+        log.info("Online return {} of {} by account {}: goods {}, shipping {}, {}", saved.getReturnCode(), invoice.getInvoiceCode(),
                 user.accountId(), goods, shipping, given.slip().getMethod());
-        return view(invoice);
+        return new CounterOutcome(view(invoice), saved);
+    }
+
+    private InvoiceWalletPayments.GivenBack counterRefund(Invoice invoice, BigDecimal amount, CounterRefund counter, String reason,
+                                                          Integer actorAccountId) {
+        if ("cash".equals(counter.method())) {
+            if (counter.shiftId() == null) {
+                throw new ConflictException("Mở ca bán hàng trước khi trả tiền mặt cho khách");
+            }
+            return walletPayments.refundCash(invoice, amount, reason, actorAccountId);
+        }
+        if (!"bank_transfer".equals(counter.method())) {
+            throw new BadRequestException("Hoàn tại quầy bằng tiền mặt hoặc chuyển khoản");
+        }
+        var slip = walletPayments.recordCounterTransfer(invoice, amount, counter.bankName(), counter.accountNumber(),
+                counter.accountHolder(), reason, actorAccountId);
+        return new InvoiceWalletPayments.GivenBack(slip, "hoàn " + com.lovetee.common.util.MoneyFormat.vnd(amount) + " về "
+                + counter.bankName() + " – phiếu " + slip.getRefundCode() + " chờ shop chuyển khoản");
     }
 
     // ---------------------------------------------------------------- helpers

@@ -51,6 +51,7 @@ Always **back up the database** before running a migration on real data.
 | `034_online_returns.sql` | Trả hàng đơn online theo từng món: `pos_returns` thêm `shipping_refund`, `shop_fault`, `refund_id`, cách hoàn `wallet` |
 | `035_withdrawal_reference_unique.sql` | Mã giao dịch rút ví không được trùng |
 | `036_return_requests.sql` | Khách gửi yêu cầu trả hàng đơn online (kèm ảnh khi lỗi do shop) |
+| `037_counter_returns_schedule.sql` | Đổi/trả tại quầy cần admin duyệt (cả đơn online), hoàn tiền mặt; lịch làm theo ca mẫu, ca bán hàng gắn lịch, bảng công và lương giờ |
 | `005_admin_crud.sql` | Admin CRUD, soft delete only. Generated codes as PERSISTED computed columns: `categories.category_code` (DM0001), `products.product_code` (SP000001), `stock_documents.document_code` (PN / PK / PH + 6 digits); `categories.image_url` / `created_at` / `updated_at`; `stores.created_at` / `updated_at` and `UX_stores_active_warehouse` (at most one active warehouse); table `stock_documents` (stock receipts, stocktakes, disposals) and `stock_movements.document_id`; stock movement types `dispose` and `discontinue`; `milestones.milestone_code` (CM001). |
 
 ### Notes on 002

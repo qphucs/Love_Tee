@@ -403,7 +403,7 @@ const StaffPos = () => {
     if (tab.cart.length) {
       const ok = await confirm({
         title: `Đóng Đơn ${tab.no}?`,
-        message: `${tab.customer?.fullName || 'Khách lẻ'}: ${unitsOf(tab.cart)} sản phẩm chưa thanh toán sẽ bị bỏ. Chưa có gì được ghi nhận nên không ảnh hưởng tồn.`,
+        message: `${tab.customer?.fullName || 'Chưa chọn khách'}: ${unitsOf(tab.cart)} sản phẩm chưa thanh toán sẽ bị bỏ. Chưa có gì được ghi nhận nên không ảnh hưởng tồn.`,
         confirmText: 'Đóng đơn',
         tone: 'danger',
       });
@@ -592,7 +592,7 @@ const StaffPos = () => {
   if (!shift) {
     return (
       <>
-        <OpenShiftForm onOpened={(opened) => { setShift(opened); toast.success(`Đã mở ca #${opened.shiftId}`); }} />
+        <OpenShiftForm isAdmin={user?.role === 'admin'} onOpened={(opened) => { setShift(opened); toast.success(`Đã mở ca #${opened.shiftId}`); }} />
         {closedShift && <ShiftReportModal shift={closedShift} onClose={() => setClosedShift(null)} />}
       </>
     );
@@ -648,7 +648,7 @@ const StaffPos = () => {
                     className={`relative shrink-0 w-44 rounded-xl border p-3 transition ${active ? 'border-primary-400 bg-primary-50/60 ring-1 ring-primary-400' : 'border-gray-200 bg-white hover:border-primary-200'}`}>
                     <button type="button" role="tab" aria-selected={active} onClick={() => switchTab(tab.id)} className="block w-full text-left pr-5">
                       <span className="block text-sm font-semibold text-gray-900">Đơn {tab.no}</span>
-                      <span className="block text-xs text-gray-500 truncate">{tab.customer?.fullName || 'Khách lẻ'}</span>
+                      <span className="block text-xs text-gray-500 truncate">{tab.customer?.fullName || 'Chưa chọn khách'}</span>
                       <span className={`inline-block mt-1.5 text-[11px] font-medium rounded-full px-2 py-0.5 ${active ? 'bg-primary-100 text-primary-700'
                         : units > 0 ? 'bg-amber-50 text-amber-700' : 'bg-gray-100 text-gray-500'}`}>
                         {active ? 'Đang bán' : units > 0 ? 'Chờ xử lý' : 'Trống'}
@@ -781,7 +781,7 @@ const StaffPos = () => {
                     )}
                   </p>
                 )}
-                {!phoneMessage && !showSuggestions && <p className="text-xs text-gray-400">Đang bán cho: Khách lẻ</p>}
+                {!phoneMessage && !showSuggestions && <p className="text-xs text-amber-700">Bắt buộc chọn khách (tên + SĐT) trước khi thanh toán</p>}
               </div>
             )}
           </div>
@@ -1007,13 +1007,16 @@ const StaffPos = () => {
           </div>
 
           <div className="shrink-0">
-            <button type="button" disabled={!cart.length || !quote || Boolean(quoteError) || rejected.length > 0 || activeExpired}
+            <button type="button" disabled={!cart.length || !quote || Boolean(quoteError) || rejected.length > 0 || activeExpired || !customer}
               onClick={() => { setPayError(''); setPaying(true); }}
               className="btn-primary w-full py-3.5 text-base font-bold shadow-lg disabled:opacity-50 flex items-center justify-between px-5">
               <span>Thanh toán</span>
               <span>{cart.length > 0 && quote ? formatCurrency(total) : ''}</span>
             </button>
             {rejected.length > 0 && <p className="mt-1 text-xs text-red-600">Gỡ các voucher không dùng được trước khi thanh toán.</p>}
+            {cart.length > 0 && !customer && (
+              <p className="mt-1 text-xs text-amber-700">Chọn khách hàng (tìm theo SĐT) hoặc bấm "Thêm khách hàng" (tên + SĐT) trước khi thanh toán.</p>
+            )}
           </div>
         </section>
       </div>

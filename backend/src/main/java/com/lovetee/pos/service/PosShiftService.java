@@ -53,6 +53,7 @@ public class PosShiftService {
     private final PosReturnRepository returnRepository;
     private final StaffAccessService staffAccessService;
     private final StaffProfileRepository staffProfileRepository;
+    private final com.lovetee.schedule.WorkScheduleService scheduleService;
     private final Clock clock;
 
     /** The open shift of the signed-in seller, or null. */
@@ -67,9 +68,12 @@ public class PosShiftService {
         if (shiftRepository.findOpenByStaffId(seller.staffId()).isPresent()) {
             throw new ConflictException("Bạn đang có một ca chưa đóng. Hãy đóng ca đó trước khi mở ca mới.");
         }
+        // a staff member sells only during an approved shift of their schedule (the admin at any time)
+        Integer scheduleId = seller.isAdmin() ? null : scheduleService.requireOpenable(seller.staffId()).getScheduleId();
         // UX_pos_shifts_staff_open is the last guard against a double click on two devices
         PosShift shift = shiftRepository.saveAndFlush(PosShift.builder()
                 .staffId(seller.staffId())
+                .scheduleId(scheduleId)
                 .openedAt(now())
                 .initialCash(request.getInitialCash())
                 .build());

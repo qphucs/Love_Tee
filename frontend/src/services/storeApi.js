@@ -37,10 +37,21 @@ export const posApi = {
   closeShift: (shiftId, actualCash, note) => apiV2.post(`/pos/shifts/${shiftId}/actions/close`, { actualCash, note }),
   /** Lịch sử ca: params staffId (admin), from, to (yyyy-MM-dd), page, size -> page of shifts, newest first. */
   getShifts: (params, options) => apiV2.get('/pos/shifts', { params, ...options }),
-  /** Đổi / trả: the counter invoice of a code with what can still come back. */
-  getReturnable: (invoiceCode) => apiV2.get(`/pos/returns/invoices/${encodeURIComponent(invoiceCode)}`),
-  /** { invoiceId, lines: [{ invoiceDetailId, quantity }], reason, refundMethod, exchangeItems?, payments? } -> { returned, exchangeInvoice } */
-  createReturn: (payload) => apiV2.post('/pos/returns', payload),
+  /**
+   * Đổi / trả (always approved by the admin): a counter invoice or a delivered online order by code, with what can
+   * still come back, the customer's verified bank accounts and the open request if any.
+   */
+  lookupReturn: async (invoiceCode) =>
+    (await apiClient.get(`/pos/return-requests/lookup/${encodeURIComponent(invoiceCode)}`, { silent: true })).data,
+  /** { invoiceId, lines: [{ invoiceDetailId, quantity, defective }], reason, refundMethod, bankAccountId | refundBank*, exchangeItems?, customerId? } */
+  sendReturnRequest: async (payload) => (await apiClient.post('/pos/return-requests', payload, { silent: true })).data,
+  /** The seller's own counter requests (the admin: all). */
+  getReturnRequests: async ({ status, page = 0, size = 10 } = {}, options) =>
+    (await apiClient.get('/pos/return-requests', { params: { status, page, size }, ...options })).data,
+  /** Approved request: goods back to stock, money out of the open shift / refund slip, exchange invoice. body { payments, confirmReserved } */
+  completeReturnRequest: async (requestId, body) =>
+    (await apiClient.post(`/pos/return-requests/${requestId}/complete`, body || {}, { silent: true })).data,
+  cancelReturnRequest: async (requestId) => (await apiClient.delete(`/pos/return-requests/${requestId}`)).data,
   /** Products with variants: stock on hand and reserved (held for pending online orders). */
   getProducts: async (keyword, options) => (await apiV2.get('/pos/products', { params: { keyword }, ...options })) || [],
   /** Exact SKU (scanner + Enter); 404 when unknown. */
@@ -100,4 +111,44 @@ export const adminCustomerApi = {
   ...storeCustomerApi,
   /** Admin only. status: active | blocked */
   setStatus: (customerId, status) => apiV2.patch(`/staff/customers/${customerId}`, { status }),
+};
+
+/** Lịch làm: the signed-in seller's schedule, shift requests and what "Mở ca" may open now. */
+export const myScheduleApi = {
+  templates: async () => (await apiClient.get('/staff/schedules/templates')).data || [],
+  /** from, to: yyyy-MM-dd */
+  mine: async (from, to, options) => (await apiClient.get('/staff/schedules/mine', { params: { from, to }, ...options })).data || [],
+  register: async (payload) => (await apiClient.post('/staff/schedules', payload, { silent: true })).data,
+  cancel: async (scheduleId) => (await apiClient.delete(`/staff/schedules/${scheduleId}`)).data,
+  /** { canOpen, reason, schedule, today } */
+  openable: async () => (await apiClient.get('/staff/schedules/openable', { silent: true })).data,
+};
+
+/** Admin: shift templates, the week schedule, requests and the timesheet. */
+export const scheduleAdminApi = {
+  templates: async () => (await apiClient.get('/admin/shift-templates')).data || [],
+  saveTemplate: async (templateId, payload) => (templateId
+    ? await apiClient.put(`/admin/shift-templates/${templateId}`, payload, { silent: true })
+    : await apiClient.post('/admin/shift-templates', payload, { silent: true })).data,
+  schedules: async (params, options) => (await apiClient.get('/admin/schedules', { params, ...options })).data || [],
+  requests: async (options) => (await apiClient.get('/admin/schedules/requests', options)).data || [],
+  assign: async (payload) => (await apiClient.post('/admin/schedules', payload, { silent: true })).data,
+  remove: async (scheduleId) => (await apiClient.delete(`/admin/schedules/${scheduleId}`, { silent: true })).data,
+  approve: async (scheduleId) => (await apiClient.put(`/admin/schedules/${scheduleId}/approve`, {}, { silent: true })).data,
+  reject: async (scheduleId, note) => (await apiClient.put(`/admin/schedules/${scheduleId}/reject`, { note }, { silent: true })).data,
+  copyWeek: async (fromMonday, toMonday) => (await apiClient.post('/admin/schedules/copy-week', { fromMonday, toMonday }, { silent: true })).data,
+  timesheet: async (params, options) => (await apiClient.get('/admin/timesheets', { params, ...options })).data,
+  /** Downloads the .xlsx timesheet (summary + every shift). */
+  exportTimesheet: async (params) => {
+    const { blob, fileName } = await apiClient.get('/admin/timesheets/export', { params, responseType: 'blob' });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', fileName || `bang-cong-${params.from}-${params.to}.xlsx`);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  },
+  adjust: async (payload) => (await apiClient.post('/admin/timesheets/adjustments', payload, { silent: true })).data,
 };

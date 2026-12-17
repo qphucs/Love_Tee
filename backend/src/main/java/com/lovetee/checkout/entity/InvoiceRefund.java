@@ -23,6 +23,8 @@ public class InvoiceRefund {
 
     public static final String WALLET = "wallet";
     public static final String BANK_TRANSFER = "bank_transfer";
+    /** Paid back in cash at the counter, out of the drawer of the open sales shift (completed at once). */
+    public static final String CASH = "cash";
     public static final String PENDING = "pending";
     public static final String COMPLETED = "completed";
 

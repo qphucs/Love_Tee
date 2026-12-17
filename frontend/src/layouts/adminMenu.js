@@ -1,7 +1,7 @@
 import {
   TrendingUp, ReceiptText, Wallet, Paintbrush, Users, UserCheck, Boxes,
   Package, PackageSearch, FolderTree, Palette, Tags, Settings, CalendarHeart,
-  Bell, Images, History, MessageSquareText, Percent, Gift, Heart,
+  Bell, Images, History, MessageSquareText, Percent, Gift, Heart, CalendarDays, ClipboardList,
 } from 'lucide-react';
 
 /**
@@ -40,6 +40,8 @@ export const ADMIN_MENU_GROUPS = [
           { name: 'Nhân viên', path: '/admin/staff', icon: UserCheck },
           { name: 'Khách hàng', path: '/admin/customers', icon: Users },
           { name: 'Lịch sử ca', path: '/admin/shifts', icon: History },
+          { name: 'Lịch làm', path: '/admin/schedules', icon: CalendarDays },
+          { name: 'Bảng công', path: '/admin/timesheets', icon: ClipboardList },
         ],
       },
       {

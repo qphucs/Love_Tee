@@ -26,5 +26,10 @@ public class UpdateStaffRequest {
 
     private String positionName;
 
+    /** Lương / giờ (₫), không âm; trống = chưa đặt. */
+    @jakarta.validation.constraints.PositiveOrZero(message = "Lương / giờ không được âm")
+    @jakarta.validation.constraints.Max(value = 10_000_000, message = "Lương / giờ tối đa 10.000.000 ₫")
+    private java.math.BigDecimal hourlyWage;
+
     private Boolean isActive;
 }

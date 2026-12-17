@@ -217,6 +217,10 @@ public class PosService {
 
     /** Lines priced from the database (never from the client), merged per variant, and vouchers applied. */
     private Priced price(StaffMember seller, OrderRequest request, boolean strict) {
+        // no walk-in sale: every counter invoice names its buyer (name + phone), found by phone or created on the spot
+        if (strict && request.getCustomerId() == null) {
+            throw new BadRequestException("Chọn khách hàng (tên + số điện thoại) trước khi thanh toán");
+        }
         CustomerProfile customer = request.getCustomerId() == null ? null
                 : customerProfileRepository.findById(request.getCustomerId())
                         .filter(profile -> profile.getDeletedAt() == null)

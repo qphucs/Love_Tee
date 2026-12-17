@@ -60,13 +60,21 @@ public final class ReturnRequestDtos {
                          BigDecimal unitValue) {
     }
 
-    public record ViewLine(Long invoiceDetailId, String productName, String option, int quantity) {
+    public record ViewLine(Long invoiceDetailId, String productName, String option, int quantity, boolean defective) {
     }
 
     public record View(Integer requestId, String requestCode, Long invoiceId, String invoiceCode, String customerName,
                        String customerPhone, String status, String statusLabel, String reasonType, String reasonTypeLabel,
                        String reason, String refundMethod, Integer bankAccountId, String rejectReason,
-                       LocalDateTime createdAt, List<ViewLine> lines, int imageCount, RefundInfo refund) {
+                       LocalDateTime createdAt, List<ViewLine> lines, int imageCount, RefundInfo refund,
+                       String channel, String createdBy, String refundBankName, String refundAccountNumber,
+                       String refundAccountHolder, List<ExchangeView> exchangeItems, String processedBy,
+                       String completedBy, LocalDateTime completedAt, boolean posInvoice) {
+    }
+
+    /** A product the customer takes in exchange (counter requests); priced again when the request is completed. */
+    public record ExchangeView(Integer variantId, String sku, String productName, String option, int quantity,
+                               BigDecimal currentPrice) {
     }
 
     /** The refund of a received return: a bank one waits until the shop transferred it. Null before the goods came back. */

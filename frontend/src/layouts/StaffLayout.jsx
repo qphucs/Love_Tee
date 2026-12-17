@@ -1,7 +1,7 @@
 import LogoMark from '../components/ui/LogoMark';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { History, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ReceiptText, Settings, Store, Users, X } from 'lucide-react';
+import { CalendarDays, History, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ReceiptText, Settings, Store, Users, X } from 'lucide-react';
 import { posApi } from '../services/storeApi';
 import useAuth from '../hooks/useAuth';
 import useLogout from '../hooks/useLogout';
@@ -19,6 +19,7 @@ const STAFF_MENU = [
   { name: 'Quản lý hóa đơn', path: '/staff/invoices', icon: ReceiptText },
   { name: 'Quản lý khách hàng', path: '/staff/customers', icon: Users },
   { name: 'Lịch sử ca', path: '/staff/shifts', icon: History },
+  { name: 'Lịch làm của tôi', path: '/staff/schedule', icon: CalendarDays },
 ];
 
 /**

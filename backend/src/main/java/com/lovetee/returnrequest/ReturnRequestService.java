@@ -50,6 +50,9 @@ public class ReturnRequestService {
     private static final Map<String, String> STATUSES = Map.of(ReturnRequest.PENDING, "Chờ shop duyệt",
             ReturnRequest.APPROVED, "Đã duyệt – chờ shop nhận hàng", ReturnRequest.REJECTED, "Shop từ chối",
             ReturnRequest.COMPLETED, "Đã nhận hàng và hoàn tiền", ReturnRequest.CANCELLED, "Đã huỷ yêu cầu");
+    static final Map<String, String> COUNTER_STATUSES = Map.of(ReturnRequest.PENDING, "Chờ admin duyệt",
+            ReturnRequest.APPROVED, "Đã duyệt – chờ quầy hoàn tất", ReturnRequest.REJECTED, "Admin từ chối",
+            ReturnRequest.COMPLETED, "Đã hoàn tất tại quầy", ReturnRequest.CANCELLED, "Đã huỷ yêu cầu");
 
     private final ReturnRequestRepository repository;
     private final InvoiceRepository invoiceRepository;
@@ -60,6 +63,10 @@ public class ReturnRequestService {
     private final NotificationService notificationService;
     private final com.lovetee.pos.repository.PosReturnRepository posReturnRepository;
     private final com.lovetee.checkout.repository.InvoiceRefundRepository refundRepository;
+    private final com.lovetee.staff.StaffProfileRepository staffProfileRepository;
+    private final com.lovetee.account.service.AccountDirectory accountDirectory;
+    private final com.lovetee.product.repository.ProductVariantRepository variantRepository;
+    private final com.fasterxml.jackson.databind.ObjectMapper objectMapper;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -146,6 +153,9 @@ public class ReturnRequestService {
     public View cancel(Long customerId, Integer requestId) {
         ReturnRequest request = find(requestId);
         Invoice invoice = owned(customerId, request.getInvoiceId().longValue());
+        if (ReturnRequest.COUNTER.equals(request.getChannel())) {
+            throw new ConflictException("Yêu cầu lập tại cửa hàng: liên hệ cửa hàng để huỷ");
+        }
         requireStatus(request, ReturnRequest.PENDING, ReturnRequest.APPROVED);
         request.setStatus(ReturnRequest.CANCELLED);
         return view(repository.save(request), invoice);
@@ -153,7 +163,14 @@ public class ReturnRequestService {
 
     @Transactional(readOnly = true)
     public PageResponse<View> search(String status, int page, int size) {
+        return search(status, null, page, size);
+    }
+
+    /** Admin list; channel online | counter, blank = both. */
+    @Transactional(readOnly = true)
+    public PageResponse<View> search(String status, String channel, int page, int size) {
         Page<ReturnRequest> rows = repository.search(status == null || status.isBlank() ? null : status,
+                channel == null || channel.isBlank() ? null : channel.trim(), null,
                 Paging.of(page, size, Sort.by(Sort.Direction.DESC, "requestId")));
         return PageResponse.from(rows, row -> view(row, invoiceRepository.findById(row.getInvoiceId().longValue()).orElseThrow()));
     }
@@ -184,7 +201,9 @@ public class ReturnRequestService {
     // ---------------------------------------------------------------- helpers
 
     private View decide(Integer adminAccountId, Integer requestId, String status, String rejectReason) {
-        ReturnRequest request = find(requestId);
+        // locked: two admins deciding at once, or a decision racing the staff member's cancel, never both apply
+        ReturnRequest request = repository.findForUpdate(requestId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy yêu cầu trả hàng #" + requestId));
         requireStatus(request, ReturnRequest.PENDING);
         request.setStatus(status);
         request.setRejectReason(rejectReason);
@@ -192,9 +211,24 @@ public class ReturnRequestService {
         request.setProcessedAt(now());
         ReturnRequest saved = repository.save(request);
         Invoice invoice = invoiceRepository.findById(request.getInvoiceId().longValue()).orElseThrow();
-        Integer accountId = customerProfileRepository.findById(request.getCustomerId().longValue())
-                .map(CustomerProfile::getAccountId).orElse(null);
+        Integer accountId = request.getCustomerId() == null ? null
+                : customerProfileRepository.findById(request.getCustomerId().longValue()).map(CustomerProfile::getAccountId).orElse(null);
         boolean approved = ReturnRequest.APPROVED.equals(status);
+        if (ReturnRequest.COUNTER.equals(request.getChannel())) {
+            Integer staffAccountId = request.getCreatedByStaffId() == null ? null
+                    : staffProfileRepository.findById(request.getCreatedByStaffId())
+                            .map(profile -> profile.getAccount() == null ? null : profile.getAccount().getAccountId()).orElse(null);
+            notificationService.notify(staffAccountId, NotificationType.INVOICE_STATUS,
+                    (approved ? "Đã duyệt đổi / trả " : "Không duyệt đổi / trả ") + request.getRequestCode() + " (" + invoice.getInvoiceCode() + ")",
+                    approved ? "Mở màn Đổi / trả ở quầy, bấm Hoàn tất để nhập lại hàng và hoàn tiền / lập hoá đơn đổi cho khách."
+                            : "Lý do: " + rejectReason,
+                    NotificationRefType.INVOICE, invoice.getInvoiceId());
+            notificationService.notify(accountId, NotificationType.INVOICE_STATUS,
+                    (approved ? "Cửa hàng đồng ý đổi / trả hoá đơn " : "Cửa hàng không nhận đổi / trả hoá đơn ") + invoice.getInvoiceCode(),
+                    approved ? "Nhân viên quầy sẽ hoàn tất đổi / trả cho bạn." : rejectReason,
+                    NotificationRefType.INVOICE, invoice.getInvoiceId());
+            return view(saved, invoice);
+        }
         notificationService.notify(accountId, NotificationType.INVOICE_STATUS,
                 (approved ? "Shop đồng ý nhận trả đơn " : "Shop từ chối trả hàng đơn ") + invoice.getInvoiceCode(),
                 approved ? "Bạn gửi hàng về shop. Tiền được hoàn sau khi shop nhận và kiểm tra hàng." : rejectReason,
@@ -202,7 +236,7 @@ public class ReturnRequestService {
         return view(saved, invoice);
     }
 
-    private ReturnRequest find(Integer requestId) {
+    ReturnRequest find(Integer requestId) {
         return repository.findById(requestId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy yêu cầu trả hàng #" + requestId));
     }
@@ -213,10 +247,15 @@ public class ReturnRequestService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng"));
     }
 
-    private static void requireStatus(ReturnRequest request, String... allowed) {
+    static boolean isOpen(ReturnRequest request) {
+        return ReturnRequest.PENDING.equals(request.getStatus()) || ReturnRequest.APPROVED.equals(request.getStatus());
+    }
+
+    static void requireStatus(ReturnRequest request, String... allowed) {
         if (!Arrays.asList(allowed).contains(request.getStatus())) {
+            Map<String, String> labels = ReturnRequest.COUNTER.equals(request.getChannel()) ? COUNTER_STATUSES : STATUSES;
             throw new ConflictException("Yêu cầu " + request.getRequestCode() + " đang ở trạng thái \""
-                    + STATUSES.get(request.getStatus()) + "\"");
+                    + labels.get(request.getStatus()) + "\"");
         }
     }
 
@@ -228,22 +267,71 @@ public class ReturnRequestService {
         return returnable.returnable() ? null : returnable.reason();
     }
 
-    private View view(ReturnRequest request, Invoice invoice) {
+    View view(ReturnRequest request, Invoice invoice) {
         Map<Long, InvoiceDetail> details = new HashMap<>();
         invoice.getDetails().forEach(detail -> details.put(detail.getInvoiceDetailId(), detail));
         List<ViewLine> lines = request.getLines().stream().map(line -> {
             InvoiceDetail detail = details.get(line.getInvoiceDetailId().longValue());
             return new ViewLine(line.getInvoiceDetailId().longValue(), detail.getProductNameSnapshot(),
-                    detail.getOptionSnapshot(), line.getQuantity());
+                    detail.getOptionSnapshot(), line.getQuantity(), line.isDefective());
         }).toList();
+        String createdBy = request.getCreatedByStaffId() == null ? null
+                : staffProfileRepository.findById(request.getCreatedByStaffId()).map(profile -> profile.getFullName()).orElse(null);
+        Map<Integer, String> accounts = accountDirectory.displayNames(java.util.stream.Stream.of(
+                request.getProcessedByAccountId(), request.getCompletedByAccountId()).filter(Objects::nonNull).toList());
+        boolean counter = ReturnRequest.COUNTER.equals(request.getChannel());
+        String customerName = invoice.getReceiverName() != null && !invoice.isPos() ? invoice.getReceiverName() : invoice.getBuyerName();
+        String customerPhone = invoice.getReceiverPhone() != null && !invoice.isPos() ? invoice.getReceiverPhone() : invoice.getBuyerPhone();
+        if (request.getCustomerId() != null && (customerName == null || customerPhone == null || customerName.equals("Khách lẻ"))) {
+            CustomerProfile profile = customerProfileRepository.findById(request.getCustomerId().longValue()).orElse(null);
+            if (profile != null) {
+                customerName = profile.getFullName();
+                customerPhone = profile.getPhone();
+            }
+        }
         ReturnRequestDtos.RefundInfo refund = refundOf(request);
         String statusLabel = refund != null && com.lovetee.checkout.entity.InvoiceRefund.PENDING.equals(refund.status())
                 ? "Đã nhận hàng, chờ chuyển khoản hoàn tiền" : STATUSES.get(request.getStatus());
+        if (counter) {
+            statusLabel = COUNTER_STATUSES.getOrDefault(request.getStatus(), statusLabel);
+            if (refund != null && com.lovetee.checkout.entity.InvoiceRefund.PENDING.equals(refund.status())) {
+                statusLabel = "Đã hoàn tất, chờ chuyển khoản hoàn tiền";
+            }
+        }
         return new View(request.getRequestId(), request.getRequestCode(), invoice.getInvoiceId(), invoice.getInvoiceCode(),
-                invoice.getReceiverName(), invoice.getReceiverPhone(), request.getStatus(), statusLabel,
-                request.getReasonType(), REASONS.get(request.getReasonType()), request.getReason(), request.getRefundMethod(),
-                request.getBankAccountId(), request.getRejectReason(), request.getCreatedAt(), lines, request.getImages().size(),
-                refund);
+                customerName, customerPhone, request.getStatus(), statusLabel,
+                request.getReasonType(), REASONS.getOrDefault(request.getReasonType(), "Lý do khác"), request.getReason(),
+                request.getRefundMethod(), request.getBankAccountId(), request.getRejectReason(), request.getCreatedAt(), lines,
+                request.getImages().size(), refund, request.getChannel(), createdBy, request.getRefundBankName(),
+                request.getRefundAccountNumber(), request.getRefundAccountHolder(), exchangeItems(request),
+                request.getProcessedByAccountId() == null ? null : accounts.get(request.getProcessedByAccountId()),
+                request.getCompletedByAccountId() == null ? null : accounts.get(request.getCompletedByAccountId()),
+                request.getCompletedAt(), invoice.isPos());
+    }
+
+    /** The exchange goods stored on a counter request ([{variantId, quantity}]) with today's price. */
+    List<ExchangeView> exchangeItems(ReturnRequest request) {
+        List<com.lovetee.pos.dto.PosDtos.OrderItem> items = exchangeOrder(request);
+        List<ExchangeView> views = new ArrayList<>();
+        for (com.lovetee.pos.dto.PosDtos.OrderItem item : items) {
+            var variant = variantRepository.findById(item.getVariantId().longValue()).orElse(null);
+            views.add(new ExchangeView(item.getVariantId(), variant == null ? null : variant.getSku(),
+                    variant == null || variant.getProduct() == null ? "Mã hàng #" + item.getVariantId() : variant.getProduct().getProductName(),
+                    variant == null ? null : "Size: " + variant.getSize() + " | Màu: " + variant.getColor(), item.getQuantity(),
+                    variant == null ? null : variant.getEffectivePrice()));
+        }
+        return views;
+    }
+
+    List<com.lovetee.pos.dto.PosDtos.OrderItem> exchangeOrder(ReturnRequest request) {
+        if (request.getExchangeItems() == null || request.getExchangeItems().isBlank()) {
+            return List.of();
+        }
+        try {
+            return List.of(objectMapper.readValue(request.getExchangeItems(), com.lovetee.pos.dto.PosDtos.OrderItem[].class));
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new IllegalStateException("Hàng đổi của yêu cầu " + request.getRequestCode() + " không đọc được", e);
+        }
     }
 
     private ReturnRequestDtos.RefundInfo refundOf(ReturnRequest request) {
