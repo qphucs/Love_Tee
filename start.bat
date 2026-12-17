@@ -37,8 +37,10 @@ if %ERRORLEVEL% neq 0 (
 )
 
 REM Key SePay: hoi moi lan chay, khong luu vao file.
-set "SEPAY_API_KEY="
-set /p "SEPAY_API_KEY=Nhap SEPAY_API_KEY (Enter de bo qua, webhook SePay se bi tu choi): "
+REM Key lay tu bien moi truong Windows (da luu bang setx). Chua co thi hoi.
+if not defined SEPAY_API_KEY (
+    set /p "SEPAY_API_KEY=Nhap SEPAY_API_KEY (Enter de bo qua, webhook SePay se bi tu choi): "
+)
 if not defined SEPAY_ACCOUNT_NUMBER set "SEPAY_ACCOUNT_NUMBER=0399182294"
 echo.
 echo Tai khoan nhan tien SePay: %SEPAY_ACCOUNT_NUMBER%
