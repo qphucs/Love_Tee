@@ -1,10 +1,12 @@
 # Kịch bản demo LoveTee
 
 ## Chuẩn bị trước buổi demo (5 phút)
+- (Nếu muốn dữ liệu sạch như mới) nạp lại `database/seed_realistic.sql` theo hướng dẫn trong `database/README.md`, rồi khởi động lại backend.
 - Chạy `start.bat` → 1. Đợi backend báo "Started", mở http://localhost:5173.
 - Mật khẩu mọi tài khoản đều là 123456.
   - Admin: admin@lovetee.com.
-  - Nhân viên: pos1@lovetee.com, pos2@lovetee.com.
+  - Nhân viên: pos1@lovetee.com (Lê Thu Ngân, ca sáng ngày thường), pos2@lovetee.com (Trịnh Văn Bán, ca chiều ngày thường),
+    pos3@lovetee.com (Phạm Ngọc Hân) và pos4@lovetee.com (Đỗ Minh Quân) làm cuối tuần.
   - Khách: cus1@gmail.com (Trọng Anh) và cus2@gmail.com (Thu Hiền), đang là cặp "Anh & Hiền".
   - Khách Love Day: love.tuan / love.vy / love.minh / love.lan / love.khoa @lovetee.demo.
 - Chạy `database/seed_love_day_reset.sql` để cặp "Tuấn & Vy" còn đúng 3 phút nữa đạt mốc 100 ngày.
@@ -13,6 +15,8 @@
 
 ## 1. Bán hàng online (khách: cus1, admin)
 1. Khách vào trang chủ, lọc Áo cặp / Áo đơn, xem chi tiết: ảnh theo màu, chọn size/màu, thấy tồn kho.
+   - Sản phẩm: Áo thun / Áo hoodie / Áo sweater LoveTee Heart (mua lẻ hoặc mua cặp giá rẻ hơn), Áo thun trơn in tên theo yêu cầu.
+   - Đơn từ 800k dùng mã TANGGAU được tặng kèm Gấu bông LoveTee.
 2. Thêm vào giỏ, sang Checkout:
    - chọn địa chỉ (tỉnh/phường mới 2 cấp), phí ship tính theo khoảng cách;
    - áp voucher (voucher chỉ dùng cho đơn đầu hoặc chỉ một kênh sẽ bị từ chối kèm lý do).

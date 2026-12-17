@@ -54,7 +54,16 @@ Kiem tra (chi doc, khong sua gi):
 So do: LoveTee_ERD_dbdiagram_Format.dbml (dan vao dbdiagram.io) va ERD_Love_Tee.html.
 
 Du lieu demo (tuy chon, chay tay, khong chay tren du lieu that):
-- seed_custom_demo.sql: san pham custom, cap "Anh & Hai", yeu cau custom moi trang thai.
+- seed_realistic.sql: XOA SACH moi bang roi nap du lieu demo day du, nhu cua hang da chay that tu 01/10/2026 (~1.600 hoa don
+  online + tai quay, ~110 khach co tai khoan, khach mua tai quay luon co ten + SDT, lich lam / ca / bang cong cua 4 nhan vien,
+  doi tra can admin duyet, phieu hoan tien LTHT, vi, cap doi, gap gau, custom). San pham lay tu anh that trong image/san-pham:
+  Ao thun / Ao hoodie / Ao sweater LoveTee Heart, Ao thun tron in ten theo yeu cau, Gau bong LoveTee (qua tang).
+  Sinh lai: python database/tools/gen_seed_realistic.py (tu chep anh vao backend/uploads/products/san-pham, giu nguyen mat khau
+  cua tai khoan chu shop va tai khoan nhan tien trong store_settings). Nap:
+  sqlcmd -S localhost -U sa -P <mat khau> -C -I -d CouplesClothingDB_Reviewed -f 65001 -i database/seed_realistic.sql
+  Nen sao luu DB truoc khi nap. Nap xong khoi dong lai backend. Moi tai khoan demo mat khau 123456:
+  admin@ / manager@ / pos1@ (ca sang ngay thuong) / pos2@ (ca chieu ngay thuong) / pos3@, pos4@ (cuoi tuan) @lovetee.com.
+- seed_custom_demo.sql (cu): san pham custom, cap "Anh & Hai", yeu cau custom moi trang thai. Khong can khi da nap seed_realistic.sql.
 - seed_love_day_reset.sql: xoa va seed lai du lieu Love Day cua khach demo (cap "Anh & Hien", "Tuan & Vy" sap dat moc 100 ngay,
   loi moi "Minh & Lan" bang ID LoveTee). Backend data.sql cung tu seed cac du lieu nay neu chua co (mat khau 123456).
   ID LoveTee co dinh cua 5 khach demo (de moi nhau bang ID khi thu): love.minh LT-MNH226, love.lan LT-NGA226,

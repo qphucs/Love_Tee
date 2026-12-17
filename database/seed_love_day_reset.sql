@@ -100,7 +100,7 @@ FROM (VALUES
     (N'200 ngày bên nhau', 200,  'points',  NULL,       N'Cộng 200 điểm chung cho cặp đôi', 200),
     (N'1 năm yêu nhau',    365,  'voucher', 'LOVE365',  N'Tròn một năm yêu nhau',           NULL),
     (N'500 ngày yêu',      500,  'voucher', 'LOVE500',  N'Nửa chặng đường nghìn ngày',      NULL),
-    (N'2 năm - quà tặng',  730,  'gift',    NULL,       N'Shop tặng cặp móc khóa khắc tên', NULL),
+    (N'2 năm - quà tặng',  730,  'gift',    NULL,       N'Shop tặng gấu bông LoveTee',      NULL),
     (N'1000 ngày yêu',     1000, 'voucher', 'LOVE1000', N'Một nghìn ngày thương nhau',      NULL)
 ) AS v(milestone_name, required_days, reward_type, voucher_code, description, reward_points)
 LEFT JOIN vouchers vo ON vo.code = v.voucher_code
