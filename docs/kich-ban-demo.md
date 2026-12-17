@@ -1,7 +1,5 @@
 # Kịch bản demo LoveTee
 
-5 mục: bán hàng online, bán hàng tại quầy, cặp đôi, quản lý lịch làm, quản lý sản phẩm.
-
 ## Chuẩn bị trước buổi demo (5 phút)
 - Chạy `start.bat` → 1. Đợi backend báo "Started", mở http://localhost:5173.
 - Mật khẩu mọi tài khoản đều là 123456.
@@ -92,3 +90,4 @@
 4. Ngừng bán một sản phẩm: sản phẩm ẩn khỏi trang khách, dữ liệu cũ vẫn giữ (xoá mềm).
 5. Khuyến mãi: chương trình giảm giá theo %, voucher (giảm tiền, freeship, quà tặng), quà tặng kèm.
 6. Đánh giá sản phẩm: khách đã mua mới được đánh giá, admin duyệt hoặc ẩn.
+
