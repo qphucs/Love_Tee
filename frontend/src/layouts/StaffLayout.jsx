@@ -132,7 +132,7 @@ const StaffLayout = () => {
 
       {/* Main */}
       <div className="flex-1 flex flex-col overflow-hidden w-full">
-        <header className="h-16 bg-white border-b border-warm-200 flex items-center justify-between gap-3 px-4 sm:px-6 shrink-0">
+        <header className="h-16 bg-white border-b border-warm-200 flex items-center justify-between gap-3 px-4 sm:px-6 relative z-30 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             {/* Mobile hamburger */}
             <button type="button" className="p-2 -ml-2 text-gray-500 hover:text-primary-500 lg:hidden" onClick={() => setMenuOpen(true)} aria-label="Mở menu">

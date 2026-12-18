@@ -19,11 +19,17 @@ import com.lovetee.staff.StaffAccessService.StaffMember;
 import com.lovetee.voucher.repository.InvoiceVoucherRepository;
 import com.lovetee.common.search.KeywordSearch;
 import com.lovetee.customer.entity.CustomerProfile;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Order;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -59,6 +65,9 @@ public class ShopInvoiceService {
     private final com.lovetee.pos.repository.PosReturnRepository returnRepository;
     private final com.lovetee.returnrequest.ReturnRequestRepository returnRequests;
 
+    @PersistenceContext
+    private EntityManager entityManager;
+
     public PageResponse<AdminInvoiceSummaryResponse> search(AuthenticatedUser user, AdminInvoiceSearchCriteria criteria,
                                                             int page, int size) {
         return search(user, criteria, page, size, null);
@@ -71,12 +80,18 @@ public class ShopInvoiceService {
         if (!member.isAdmin()) {
             criteria.setSellerStaffId(member.staffId() == null ? -1 : member.staffId());
         }
-        // no sort asked: "Chờ xác nhận" invoices come first, then the newest; a chosen sort is used as it is
-        boolean pendingFirst = sort == null || sort.isBlank();
-        PageRequest pageRequest = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PAGE_SIZE),
-                pendingFirst ? Sort.unsorted() : sortOf(sort).and(Sort.by(Sort.Direction.DESC, "invoiceId")));
-        Specification<Invoice> spec = pendingFirst ? matching(criteria).and(pendingFirstOrder()) : matching(criteria);
-        Page<Invoice> result = invoiceRepository.findAll(spec, pageRequest);
+        PageRequest pageRequest = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PAGE_SIZE));
+        Specification<Invoice> spec = matching(criteria);
+        // the page of ids first, then its rows: sorting whole invoice rows (addresses, notes) asks SQL Server for a
+        // memory grant it may have to wait ~25s for when the machine is short of RAM; sorting the ids needs almost none
+        List<Long> pageIds = pageIds(spec, sort, pageRequest);
+        Map<Long, Invoice> byId = invoiceRepository.findAllById(pageIds).stream()
+                .collect(Collectors.toMap(Invoice::getInvoiceId, Function.identity()));
+        List<Invoice> rows = pageIds.stream().map(byId::get).filter(Objects::nonNull).toList();
+        long total = pageIds.size() < pageRequest.getPageSize() && (pageRequest.getPageNumber() == 0 || !pageIds.isEmpty())
+                ? pageRequest.getOffset() + pageIds.size()
+                : invoiceRepository.count(spec);
+        Page<Invoice> result = new PageImpl<>(rows, pageRequest, total);
         Map<Long, String> customerCodes = customerProfileRepository.findAllById(result.getContent().stream()
                         .map(Invoice::getCustomerId).filter(Objects::nonNull).collect(Collectors.toSet()))
                 .stream().collect(Collectors.toMap(CustomerProfile::getCustomerId, CustomerProfile::getCustomerCode));
@@ -94,19 +109,35 @@ public class ShopInvoiceService {
         });
     }
 
-    /** Orders the rows (not the count query): pending first, then newest first, then the id. */
-    private static Specification<Invoice> pendingFirstOrder() {
-        return (root, query, builder) -> {
-            if (!Long.class.equals(query.getResultType())) {
-                query.orderBy(
-                        builder.asc(builder.<Integer>selectCase()
-                                .when(builder.equal(root.get("invoiceStatus"), "pending"), 0)
-                                .otherwise(1)),
-                        builder.desc(root.get("createdAt")),
-                        builder.desc(root.get("invoiceId")));
-            }
-            return null;
-        };
+    /**
+     * Ids of one page. No sort asked: "Chờ xác nhận" invoices first, then the newest, then the id; a chosen sort
+     * (createdAt | grandTotal | code with ,asc / ,desc) is used as it is, the id breaking ties.
+     */
+    private List<Long> pageIds(Specification<Invoice> spec, String sort, PageRequest pageRequest) {
+        CriteriaBuilder builder = entityManager.getCriteriaBuilder();
+        CriteriaQuery<Long> query = builder.createQuery(Long.class);
+        Root<Invoice> root = query.from(Invoice.class);
+        Predicate where = spec.toPredicate(root, query, builder);
+        query.select(root.get("invoiceId"));
+        if (where != null) {
+            query.where(where);
+        }
+        List<Order> orders = new ArrayList<>();
+        if (sort == null || sort.isBlank()) {
+            orders.add(builder.asc(builder.<Integer>selectCase()
+                    .when(builder.equal(root.get("invoiceStatus"), "pending"), 0)
+                    .otherwise(1)));
+            orders.add(builder.desc(root.get("createdAt")));
+        } else {
+            sortOf(sort).forEach(order -> orders.add(order.isAscending()
+                    ? builder.asc(root.get(order.getProperty())) : builder.desc(root.get(order.getProperty()))));
+        }
+        orders.add(builder.desc(root.get("invoiceId")));
+        query.orderBy(orders);
+        return entityManager.createQuery(query)
+                .setFirstResult((int) pageRequest.getOffset())
+                .setMaxResults(pageRequest.getPageSize())
+                .getResultList();
     }
 
     private static Sort sortOf(String sort) {
