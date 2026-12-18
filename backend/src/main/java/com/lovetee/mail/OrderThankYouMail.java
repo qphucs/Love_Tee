@@ -129,7 +129,12 @@ public class OrderThankYouMail {
                               List<OrderMailQuery.Payment> payments, OrderMailQuery.Store store) {
         Map<String, Object> model = new LinkedHashMap<>();
         model.put("customerName", firstNonBlank(order.customerName(), "bạn"));
+        model.put("firstName", givenName(order.customerName(), "bạn"));
         model.put("partnerName", blankToNull(order.partnerName()));
+        model.put("partnerFirstName", givenName(order.partnerName(), "người ấy"));
+        model.put("steps", List.of(step("Đã đặt hàng", true), step("Xác nhận", false), step("Đang giao", false),
+                step("Hoàn tất", false)));
+        model.put("itemCount", lines.stream().filter(line -> !line.gift()).mapToInt(OrderMailQuery.Line::quantity).sum());
         model.put("invoiceCode", order.invoiceCode());
         model.put("createdAt", order.createdAt().format(DATE_TIME));
         List<Map<String, Object>> rows = new ArrayList<>();
@@ -189,6 +194,22 @@ public class OrderThankYouMail {
             case "wallet" -> "Ví LoveTee";
             default -> "Chuyển khoản ngân hàng";
         };
+    }
+
+    /** Vietnamese names end with the given name: "Bùi Anh Khoa" -> "Khoa". */
+    static String givenName(String fullName, String fallback) {
+        if (fullName == null || fullName.isBlank()) {
+            return fallback;
+        }
+        String[] words = fullName.trim().split("\\s+");
+        return words[words.length - 1];
+    }
+
+    private static Map<String, Object> step(String label, boolean done) {
+        Map<String, Object> step = new LinkedHashMap<>();
+        step.put("label", label);
+        step.put("done", done);
+        return step;
     }
 
     private static boolean positive(BigDecimal value) {

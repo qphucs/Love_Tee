@@ -83,9 +83,9 @@ class OrderThankYouMailTest {
         assertThat(message.getSubject()).contains("INV202612180042");
         assertThat(message.getAllRecipients()[0].toString()).isEqualTo("khach@example.com");
         String html = (String) message.getContent();
-        assertThat(html).contains("Gửi Bùi Anh Khoa thân mến", "Lê Thu Hà", "Áo hoodie LoveTee Heart", "Đỏ / M · SL 2",
-                "Quà tặng", "730.000", "Thanh toán khi nhận hàng (COD)", "http://localhost:5173/me/orders/42",
-                "Hotline 0901234567");
+        assertThat(html).contains("Cảm ơn bạn, <span", ">Khoa</span>", "♥ Dành tặng Khoa &amp; Hà", "Áo hoodie LoveTee Heart",
+                "Đỏ / M · Số lượng 2", "Quà tặng", "730.000", "Thanh toán khi nhận hàng (COD)",
+                "http://localhost:5173/me/orders/42", "tel:0901234567", "Đã đặt hàng", "Hoàn tất", "2 sản phẩm");
         verify(query, never()).release(anyLong());
     }
 
@@ -127,7 +127,9 @@ class OrderThankYouMailTest {
     void aCardWithoutCoupleWishesTheCustomerAndTheirLovedOne() throws Exception {
         String html = mail("shop@gmail.com", "app-pass").render(order(null));
 
-        assertThat(html).contains("người thương").doesNotContain("Chúc <b>");
+        assertThat(html).contains("người thương").doesNotContain("Dành tặng");
+        assertThat(OrderThankYouMail.givenName("  Bùi   Anh Khoa ", "bạn")).isEqualTo("Khoa");
+        assertThat(OrderThankYouMail.givenName(null, "bạn")).isEqualTo("bạn");
         // preview of the card: target/thiep-cam-on.html
         Files.writeString(Path.of("target", "thiep-cam-on.html"),
                 mail("shop@gmail.com", "app-pass").render(order("Lê Thu Hà")), StandardCharsets.UTF_8);
