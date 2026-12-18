@@ -68,6 +68,15 @@ class MyProfileServiceTest {
     }
 
     @Test
+    void aGoogleAccountWithoutPasswordIsAskedToSetOneFirst() {
+        account.setHasPassword(false);
+
+        assertThatThrownBy(() -> service.changePhone(5, 1L, "0987654321", "anything"))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("đặt mật khẩu");
+        assertThat(me.getPhone()).isEqualTo("0901234567");
+    }
+
+    @Test
     void theProfileShowsEmailAndPhoneMasked() {
         var view = service.profile(1L);
         assertThat(view.emailMasked()).isEqualTo("cu***1@gmail.com");

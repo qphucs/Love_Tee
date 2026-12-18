@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="'Cảm ơn bạn đã đặt đơn ' + ${invoiceCode}">Cảm ơn bạn đã đặt hàng</title>
+</head>
+<body style="margin:0;padding:0;background:#f7ecdd;font-family:Arial,Helvetica,sans-serif;color:#2a1416;">
+<!-- preheader: the line shown next to the subject in the inbox -->
+<div style="display:none;max-height:0;overflow:hidden;" th:text="'Đơn ' + ${invoiceCode} + ' đã được ghi nhận. LoveTee sẽ sớm gói ghém và gửi tới bạn.'"></div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f7ecdd;">
+  <tr>
+    <td align="center" style="padding:28px 12px;">
+      <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"
+             style="width:100%;max-width:600px;background:#fff8ee;border:1px solid #f2c4bd;border-radius:18px;overflow:hidden;">
+
+        <!-- card cover -->
+        <tr>
+          <td align="center" style="background:#790b13;padding:34px 24px 30px;">
+            <div style="font-size:30px;line-height:30px;color:#f2c4bd;">&#9829;</div>
+            <div style="font-family:'Times New Roman',Times,serif;font-size:30px;letter-spacing:6px;color:#ffffff;font-weight:bold;margin-top:8px;">LOVE TEE</div>
+            <div style="font-size:12px;letter-spacing:3px;color:#f2c4bd;margin-top:6px;">THỜI TRANG CẶP ĐÔI</div>
+          </td>
+        </tr>
+
+        <!-- the card's message -->
+        <tr>
+          <td style="padding:32px 36px 8px;">
+            <div style="font-family:'Times New Roman',Times,serif;font-size:24px;color:#790b13;font-weight:bold;"
+                 th:text="'Gửi ' + ${customerName} + ' thân mến,'">Gửi bạn thân mến,</div>
+            <p style="font-size:15px;line-height:24px;margin:16px 0 0;">
+              Cảm ơn bạn đã chọn <b>LoveTee</b>! Đơn hàng của bạn đã được ghi nhận, tụi mình sẽ gói ghém thật kỹ
+              và gửi đi sớm nhất có thể.
+            </p>
+            <p th:if="${partnerName != null}" style="font-size:15px;line-height:24px;margin:12px 0 0;">
+              Chúc <b th:text="${customerName}">bạn</b> và <b th:text="${partnerName}">người ấy</b> luôn hạnh phúc,
+              mặc đồ đôi thật xinh và có thêm thật nhiều kỷ niệm đẹp bên nhau &#9829;
+            </p>
+            <p th:if="${partnerName == null}" style="font-size:15px;line-height:24px;margin:12px 0 0;">
+              Mong chiếc áo mới sẽ cùng bạn và người thương đi qua thật nhiều khoảnh khắc đáng nhớ &#9829;
+            </p>
+            <p style="font-family:'Times New Roman',Times,serif;font-style:italic;font-size:15px;color:#790b13;margin:18px 0 0;">
+              Thương mến, <span th:text="${storeName}">LoveTee</span>
+            </p>
+          </td>
+        </tr>
+
+        <!-- order summary -->
+        <tr>
+          <td style="padding:24px 36px 0;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+                   style="background:#fff0dc;border-radius:12px;">
+              <tr>
+                <td style="padding:14px 18px;font-size:14px;">
+                  Mã đơn: <b style="color:#790b13;" th:text="${invoiceCode}">INV</b><br>
+                  <span style="color:#7a6466;font-size:13px;" th:text="'Đặt lúc ' + ${createdAt}">Đặt lúc</span>
+                </td>
+              </tr>
+            </table>
+
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:14px;font-size:14px;">
+              <tr th:each="line : ${lines}">
+                <td style="padding:10px 0;border-bottom:1px solid #f2c4bd;">
+                  <div style="font-weight:bold;" th:text="${line.name}">Sản phẩm</div>
+                  <div style="color:#7a6466;font-size:12px;margin-top:2px;"
+                       th:text="${line.option != null ? line.option + ' · ' : ''} + 'SL ' + ${line.quantity}">Size · SL</div>
+                </td>
+                <td align="right" style="padding:10px 0;border-bottom:1px solid #f2c4bd;white-space:nowrap;vertical-align:top;"
+                    th:style="${line.gift} ? 'padding:10px 0;border-bottom:1px solid #f2c4bd;white-space:nowrap;vertical-align:top;color:#2f7a45;font-weight:bold;' : 'padding:10px 0;border-bottom:1px solid #f2c4bd;white-space:nowrap;vertical-align:top;'"
+                    th:text="${line.price}">0 ₫</td>
+              </tr>
+            </table>
+
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:10px;font-size:14px;">
+              <tr>
+                <td style="padding:4px 0;color:#7a6466;">Tạm tính</td>
+                <td align="right" style="padding:4px 0;" th:text="${subtotal}">0 ₫</td>
+              </tr>
+              <tr th:if="${customizationFee != null}">
+                <td style="padding:4px 0;color:#7a6466;">Phí in theo yêu cầu</td>
+                <td align="right" style="padding:4px 0;" th:text="${customizationFee}">0 ₫</td>
+              </tr>
+              <tr th:if="${discount != null}">
+                <td style="padding:4px 0;color:#7a6466;">Giảm giá</td>
+                <td align="right" style="padding:4px 0;color:#2f7a45;" th:text="${discount}">0 ₫</td>
+              </tr>
+              <tr>
+                <td style="padding:4px 0;color:#7a6466;">Phí giao hàng</td>
+                <td align="right" style="padding:4px 0;" th:text="${shippingFee}">0 ₫</td>
+              </tr>
+              <tr>
+                <td style="padding:10px 0 0;font-weight:bold;font-size:16px;">Tổng cộng</td>
+                <td align="right" style="padding:10px 0 0;font-weight:bold;font-size:18px;color:#b3121d;" th:text="${grandTotal}">0 ₫</td>
+              </tr>
+              <tr>
+                <td colspan="2" style="padding:6px 0 0;color:#7a6466;font-size:13px;" th:text="'Thanh toán: ' + ${payment}">Thanh toán</td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+
+        <!-- delivery -->
+        <tr>
+          <td style="padding:20px 36px 0;font-size:14px;line-height:21px;">
+            <div style="font-weight:bold;color:#790b13;">Giao tới</div>
+            <div><span th:text="${receiverName}">Tên</span> · <span th:text="${receiverPhone}">SĐT</span></div>
+            <div style="color:#7a6466;" th:text="${receiverAddress}">Địa chỉ</div>
+            <div th:if="${note != null}" style="color:#7a6466;margin-top:4px;" th:text="'Ghi chú: ' + ${note}">Ghi chú</div>
+          </td>
+        </tr>
+
+        <!-- button -->
+        <tr>
+          <td align="center" style="padding:28px 36px 32px;">
+            <a th:href="${orderUrl}" href="#"
+               style="display:inline-block;background:#790b13;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:13px 30px;border-radius:999px;">
+              Xem đơn hàng
+            </a>
+          </td>
+        </tr>
+
+        <!-- footer -->
+        <tr>
+          <td align="center" style="background:#fff0dc;padding:20px 24px;font-size:12px;line-height:19px;color:#7a6466;">
+            <div th:if="${storeFooter != null}" style="font-style:italic;color:#790b13;margin-bottom:6px;" th:text="${storeFooter}">Cảm ơn</div>
+            <div style="font-weight:bold;color:#2a1416;" th:text="${storeName}">LoveTee</div>
+            <div th:if="${storeAddress != null}" th:text="${storeAddress}">Địa chỉ</div>
+            <div>
+              <span th:if="${storePhone != null}" th:text="'Hotline ' + ${storePhone}">Hotline</span>
+              <span th:if="${storePhone != null and storeEmail != null}"> · </span>
+              <span th:if="${storeEmail != null}" th:text="${storeEmail}">Email</span>
+            </div>
+            <div style="margin-top:8px;">Email này được gửi tự động khi bạn đặt hàng tại <a th:href="${shopUrl}" href="#" style="color:#790b13;" th:text="${storeName}">LoveTee</a>.</div>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>

@@ -49,6 +49,14 @@ public class Account {
     @Column(name = "password_changed_at")
     private LocalDateTime passwordChangedAt;
 
+    /** Google account linked for "Tiếp tục với Google" (its stable "sub" id); null = not linked. */
+    @Column(name = "google_sub", length = 64)
+    private String googleSub;
+
+    /** false = created with Google and no password chosen yet (password_hash holds an unusable random value). */
+    @Column(name = "has_password", nullable = false)
+    private boolean hasPassword = true;
+
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();

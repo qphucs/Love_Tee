@@ -41,6 +41,7 @@ class InvoiceCartSelectionTest {
     private final ShippingFeePolicy shippingFeePolicy = mock(ShippingFeePolicy.class);
     private final CheckoutService checkoutService = mock(CheckoutService.class);
     private final InvoiceCodeGenerator codeGenerator = mock(InvoiceCodeGenerator.class);
+    private final com.lovetee.mail.OrderThankYouMail thankYouMail = mock(com.lovetee.mail.OrderThankYouMail.class);
     private InvoiceService service;
     private Product product;
     private CartItem first;
@@ -53,7 +54,7 @@ class InvoiceCartSelectionTest {
                 mock(InvoiceStatusService.class), mock(AccountDirectory.class), mock(InventoryService.class),
                 mock(MyAddressService.class), mock(InvoiceWalletPayments.class),
                 new com.lovetee.cart.service.CartLinePricing(new com.lovetee.product.service.ProductPricing(java.time.Clock.systemDefaultZone())),
-                mock(InvoiceTransferService.class), mock(InvoiceRefundService.class));
+                mock(InvoiceTransferService.class), mock(InvoiceRefundService.class), thankYouMail);
 
         product = Product.builder().productId(1L).productName("Áo đôi").priceBase(new BigDecimal("250000")).isActive(true)
                 .category(Category.builder().categoryId(1).categoryName("Áo").isActive(true).build()).build();
@@ -116,6 +117,7 @@ class InvoiceCartSelectionTest {
         verify(cartItemRepository).deleteAll(removed.capture());
         assertThat(removed.getValue()).containsExactly(second);
         verify(cartItemRepository, never()).deleteByCustomerId(anyLong());
+        verify(thankYouMail).sendAfterCommit(any()); // nothing waits for a bank transfer: the card goes out
     }
 
     @Test

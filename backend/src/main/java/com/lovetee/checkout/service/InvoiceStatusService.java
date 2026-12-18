@@ -4,6 +4,7 @@ import com.lovetee.checkout.entity.Invoice;
 import com.lovetee.checkout.entity.InvoiceHistory;
 import com.lovetee.checkout.entity.InvoiceStatus;
 import com.lovetee.checkout.entity.PaymentTransaction;
+import com.lovetee.mail.OrderThankYouMail;
 import com.lovetee.checkout.repository.InvoiceHistoryRepository;
 import com.lovetee.checkout.repository.InvoiceRepository;
 import com.lovetee.common.exception.BadRequestException;
@@ -51,6 +52,7 @@ public class InvoiceStatusService {
     private final NotificationService notificationService;
     private final VoucherService voucherService;
     private final InvoiceWalletPayments walletPayments;
+    private final OrderThankYouMail thankYouMail;
     private final Clock clock;
 
     /**
@@ -170,6 +172,9 @@ public class InvoiceStatusService {
                             "Đơn hàng " + locked.getInvoiceCode() + ": đã nhận thanh toán",
                             "Cửa hàng đã nhận " + MoneyFormat.vnd(received) + ". Đơn sẽ được xác nhận sớm.",
                             NotificationRefType.INVOICE, locked.getInvoiceId()));
+        }
+        if (!InvoiceWalletPayments.waitsForTransfer(locked)) {
+            thankYouMail.sendAfterCommit(locked.getInvoiceId()); // the money arrived: the order is really placed
         }
         log.info("Invoice {} transfer confirmed by account {}: {}", locked.getInvoiceCode(), actorAccountId, received);
         return locked;

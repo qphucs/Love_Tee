@@ -20,6 +20,21 @@
         <lombok.version>1.18.36</lombok.version>
     </properties>
     <dependencies>
+        <!-- thank-you card email after an order (Gmail SMTP), rendered from a Thymeleaf template -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-thymeleaf</artifactId>
+        </dependency>
+        <!-- "Tiếp tục với Google": checks the Google ID token (signature, audience, expiry) -->
+        <dependency>
+            <groupId>com.google.api-client</groupId>
+            <artifactId>google-api-client</artifactId>
+            <version>2.9.4</version>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-jpa</artifactId>

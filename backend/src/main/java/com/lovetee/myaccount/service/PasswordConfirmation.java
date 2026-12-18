@@ -21,6 +21,7 @@ public class PasswordConfirmation {
 
     public static final String FIELD = "currentPassword";
     static final String WRONG = "Mật khẩu hiện tại không đúng";
+    static final String NO_PASSWORD = "Bạn đăng nhập bằng Google và chưa có mật khẩu: hãy đặt mật khẩu ở mục Đổi mật khẩu trước";
 
     private final AccountRepository accountRepository;
     private final PasswordEncoder passwordEncoder;
@@ -29,6 +30,9 @@ public class PasswordConfirmation {
     public Account verify(Integer accountId, String rawPassword) {
         Account account = accountRepository.findById(accountId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản"));
+        if (!account.isHasPassword()) {
+            throw new BadRequestException(NO_PASSWORD, List.of(new FieldErrorResponse(FIELD, NO_PASSWORD)));
+        }
         if (rawPassword == null || rawPassword.isEmpty() || !passwordEncoder.matches(rawPassword, account.getPasswordHash())) {
             throw new BadRequestException(WRONG, List.of(new FieldErrorResponse(FIELD, WRONG)));
         }

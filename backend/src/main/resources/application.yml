@@ -10,6 +10,22 @@ spring:
       hibernate:
         # Lazy collections/relations of a page are loaded in batches instead of one query per row.
         default_batch_fetch_size: 50
+  # Thank-you card email (Gmail SMTP + app password). Without MAIL_USERNAME / MAIL_APP_PASSWORD nothing is sent.
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_APP_PASSWORD:}
+    default-encoding: UTF-8
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
+  thymeleaf:
+    # only the email templates use Thymeleaf; the API never renders HTML pages
+    check-template-location: false
   servlet:
     multipart:
       # custom inquiries: up to 10 reference images of 20MB (other uploads keep their own, smaller limits)
@@ -22,6 +38,13 @@ server:
     max-swallow-size: 25MB
 
 lovetee:
+  mail:
+    # sender name shown in the inbox; links in the email open this shop address
+    from-name: ${MAIL_FROM_NAME:LoveTee}
+    shop-url: ${LOVETEE_SHOP_URL:http://localhost:5173}
+  google:
+    # OAuth Client ID (Web) of "Tiếp tục với Google"; empty = the Google button is hidden
+    client-id: ${GOOGLE_CLIENT_ID:}
   order:
     # An online order still waiting for the admin's confirmation after this many hours: the admins get one reminder.
     confirm-reminder-hours: ${LOVETEE_CONFIRM_REMINDER_HOURS:24}

@@ -5,6 +5,9 @@ import com.lovetee.account.dto.CurrentUserResponse;
 import com.lovetee.account.dto.UpdateProfileRequest;
 import com.lovetee.account.service.AccountService;
 import com.lovetee.auth.dto.AuthResponse;
+import com.lovetee.auth.dto.GoogleConfigResponse;
+import com.lovetee.auth.dto.GoogleLoginRequest;
+import com.lovetee.auth.service.GoogleIdentityVerifier;
 import com.lovetee.auth.dto.LoginRequest;
 import com.lovetee.auth.dto.RefreshTokenRequest;
 import com.lovetee.auth.dto.RegisterRequest;
@@ -34,6 +37,7 @@ public class AuthV2Controller {
 
     private final AuthService authService;
     private final LoginAttemptLimiter loginLimiter;
+    private final GoogleIdentityVerifier googleVerifier;
     private final AccountService accountService;
     private final SecurityUtils securityUtils;
 
@@ -51,6 +55,20 @@ public class AuthV2Controller {
     @PostMapping("/auth/login")
     public AuthResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
         return loginLimiter.attempt(request.getEmail(), http, () -> authService.login(request));
+    }
+
+    @Operation(summary = "Đăng nhập / đăng ký bằng Google",
+            description = "Gửi credential (ID token) do nút Google trả về; trả token như đăng nhập. v1: POST /auth/google")
+    @PostMapping("/auth/google")
+    public AuthResponse google(@Valid @RequestBody GoogleLoginRequest request, HttpServletRequest http) {
+        return loginLimiter.attempt("google@" + loginLimiter.clientIp(http), http,
+                () -> authService.loginWithGoogle(request.getCredential()));
+    }
+
+    @Operation(summary = "Cấu hình nút Google", description = "enabled = false thì ẩn nút. v1: GET /auth/google/config")
+    @GetMapping("/auth/google/config")
+    public GoogleConfigResponse googleConfig() {
+        return new GoogleConfigResponse(googleVerifier.enabled(), googleVerifier.clientId());
     }
 
     @Operation(summary = "Làm mới access token",

@@ -4,6 +4,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
 import { postLoginRedirect } from '../routes/postLoginRedirect';
+import GoogleSignInButton from '../components/auth/GoogleSignInButton';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_PATTERN = /^0\d{9}$/;
@@ -131,6 +132,9 @@ const Register = () => {
             {submitting ? 'Đang tạo tài khoản...' : 'Đăng ký'}
           </button>
         </form>
+
+        <GoogleSignInButton mode="signup"
+          onSuccess={(signedInUser) => navigate(postLoginRedirect(signedInUser, redirect), { replace: true })} />
 
         <p className="mt-8 text-center text-sm text-gray-500">
           Đã có tài khoản?{' '}

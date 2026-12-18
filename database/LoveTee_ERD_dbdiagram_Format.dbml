@@ -79,6 +79,7 @@ Table invoices {
   carrier_name nvarchar(100)
   tracking_code varchar(100)
   confirm_reminded_at datetime2 [note: 'one reminder to the admins after 24 hours waiting for confirmation']
+  thank_you_mail_sent_at datetime2(0) [note: 'thank-you card email sent (NULL = not yet)']
   note nvarchar(max)
   created_at datetime2 [not null, default: `getdate()`]
   updated_at datetime2 [not null, default: `getdate()`]
@@ -319,6 +320,8 @@ Table accounts {
   updated_at datetime2 [not null, default: `getdate()`]
   deleted_at datetime2
   password_changed_at datetime2(0) [note: 'tokens issued before it are refused']
+  google_sub varchar(64) [unique, note: 'linked Google account (sub), NULL = not linked']
+  has_password bit [not null, default: 1, note: '0 = created with Google, no password set yet']
 
   Note: '''
   CK_accounts_role: ([role]="staff" OR [role]="admin" OR [role]="customer")

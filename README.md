@@ -139,6 +139,24 @@ Môi trường thật: chạy với `SPRING_PROFILES_ACTIVE=prod` và đặt cá
 `JWT_SECRET` (tối thiểu 32 ký tự), `LOVETEE_CORS_ALLOWED_ORIGINS`. Profile `dev` dùng khoá mặc định công khai trong repo,
 không mở ra internet (demo qua ngrok: dùng `start-demo.bat`, script tự tạo khoá ngẫu nhiên).
 
+## Mail thiệp cảm ơn và đăng nhập Google (tuỳ chọn)
+
+Chưa đặt các biến dưới đây thì app vẫn chạy bình thường: không gửi mail, ẩn nút Google.
+
+- **Mail thiệp cảm ơn** (Gmail SMTP): gửi một lần cho mỗi đơn online. Đơn COD / ví gửi ngay khi đặt; đơn chuyển
+  khoản gửi khi tiền về (SePay hoặc admin bấm "Đã nhận chuyển khoản").
+  1. Bật Xác minh 2 bước cho Gmail của shop, tạo "Mật khẩu ứng dụng" tại https://myaccount.google.com/apppasswords.
+  2. `setx MAIL_USERNAME "gmail-cua-shop@gmail.com"` và `setx MAIL_APP_PASSWORD "mat-khau-ung-dung-16-ky-tu"`.
+  3. Tuỳ chọn: `LOVETEE_SHOP_URL` (link "Xem đơn hàng" trong mail, mặc định http://localhost:5173), `MAIL_FROM_NAME`.
+- **Đăng nhập Google**:
+  1. Google Cloud Console → APIs & Services → Credentials → Create OAuth client ID, loại "Web application".
+  2. Authorized JavaScript origins: `http://localhost:5173`, `http://localhost:3000` (thêm domain ngrok nếu demo qua ngrok).
+  3. `setx GOOGLE_CLIENT_ID "xxxx.apps.googleusercontent.com"` (Client ID không phải bí mật).
+  - Chỉ tài khoản khách dùng được. Email trùng tài khoản khách sẵn có thì tự liên kết; tài khoản mới chưa có mật khẩu
+    và SĐT, khách đặt mật khẩu ở "Đổi mật khẩu" và bổ sung SĐT ở "Hồ sơ".
+
+Mở terminal mới (để nhận biến vừa `setx`) rồi chạy lại backend. `start.bat` báo trạng thái BẬT/TẮT của hai tính năng.
+
 ## Database
 
 Cài mới: `database/LoveTee_SQLServer_DB_Reviewed_By_Teacher.sql` (v5). DB cũ: chạy các migration trong

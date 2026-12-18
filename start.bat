@@ -44,6 +44,8 @@ if not defined SEPAY_API_KEY (
 if not defined SEPAY_ACCOUNT_NUMBER set "SEPAY_ACCOUNT_NUMBER=0399182294"
 echo.
 echo Tai khoan nhan tien SePay: %SEPAY_ACCOUNT_NUMBER%
+if defined MAIL_APP_PASSWORD (echo Mail thiep cam on: BAT) else (echo Mail thiep cam on: TAT - chua dat MAIL_USERNAME / MAIL_APP_PASSWORD)
+if defined GOOGLE_CLIENT_ID (echo Dang nhap Google: BAT) else (echo Dang nhap Google: TAT - chua dat GOOGLE_CLIENT_ID)
 
 if not exist "%ROOT_DIR%frontend\node_modules" (
     echo [INFO] Chua co node_modules, dang chay npm install...

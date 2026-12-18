@@ -11,6 +11,7 @@ import com.lovetee.checkout.entity.Invoice;
 import com.lovetee.checkout.entity.InvoiceDetail;
 import com.lovetee.checkout.entity.InvoiceHistory;
 import com.lovetee.checkout.entity.InvoiceStatus;
+import com.lovetee.mail.OrderThankYouMail;
 import com.lovetee.checkout.entity.PaymentTransaction;
 import com.lovetee.checkout.repository.InvoiceHistoryRepository;
 import com.lovetee.checkout.repository.InvoiceRepository;
@@ -55,6 +56,7 @@ public class InvoiceService {
     private final CartLinePricing linePricing;
     private final InvoiceTransferService invoiceTransferService;
     private final InvoiceRefundService invoiceRefundService;
+    private final OrderThankYouMail thankYouMail;
 
     /**
      * Online orders accept cash on delivery or bank transfer, with or without a part from Ví LoveTee, or the wallet
@@ -153,6 +155,10 @@ public class InvoiceService {
         walletPayments.chargeWallet(saved, null); // same transaction: no order without its wallet debit, and back
         recordVoucherUsage(customerId, saved, totals);
         invoiceStatusService.recordCreation(saved, null, "Tạo từ giỏ hàng");
+        if (!InvoiceWalletPayments.waitsForTransfer(saved)) {
+            // COD / wallet: the order is placed; a bank transfer gets its card when the money arrives
+            thankYouMail.sendAfterCommit(saved.getInvoiceId());
+        }
 
         // The ordered lines leave the cart; the lines that were not ticked stay in it
         cartItemRepository.deleteAll(cartItems);

@@ -33,7 +33,9 @@ const STRENGTH = [
 
 /** /me/password — current, new (rules and strength shown while typing), repeat. Afterwards every device signs in again. */
 const PasswordPage = () => {
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
+  // signed up with Google: the first password is set without an old one
+  const settingFirst = user?.hasPassword === false;
   const navigate = useNavigate();
   const confirm = useConfirm();
   const toast = useToast();
@@ -52,20 +54,22 @@ const PasswordPage = () => {
   const submit = async (event) => {
     event.preventDefault();
     const found = {};
-    if (!form.oldPassword) found.oldPassword = 'Vui lòng nhập mật khẩu hiện tại';
+    if (!settingFirst && !form.oldPassword) found.oldPassword = 'Vui lòng nhập mật khẩu hiện tại';
     if (!RULES.every((rule) => rule.test(form.newPassword))) found.newPassword = 'Mật khẩu mới chưa đạt các yêu cầu bên dưới';
-    else if (form.newPassword === form.oldPassword) found.newPassword = 'Mật khẩu mới phải khác mật khẩu hiện tại';
+    else if (!settingFirst && form.newPassword === form.oldPassword) found.newPassword = 'Mật khẩu mới phải khác mật khẩu hiện tại';
     if (form.repeat !== form.newPassword) found.repeat = 'Mật khẩu nhập lại không khớp';
     setErrors(found);
     if (Object.keys(found).length) return;
     setSaving(true);
     const ok = await confirm({
-      title: 'Đổi mật khẩu?',
-      message: 'Sau khi đổi, bạn và tất cả thiết bị đang đăng nhập sẽ phải đăng nhập lại bằng mật khẩu mới.',
-      confirmText: 'Đổi mật khẩu',
+      title: settingFirst ? 'Đặt mật khẩu?' : 'Đổi mật khẩu?',
+      message: settingFirst
+        ? 'Sau khi đặt, bạn đăng nhập được bằng email + mật khẩu hoặc bằng Google. Các thiết bị đang đăng nhập sẽ phải đăng nhập lại.'
+        : 'Sau khi đổi, bạn và tất cả thiết bị đang đăng nhập sẽ phải đăng nhập lại bằng mật khẩu mới.',
+      confirmText: settingFirst ? 'Đặt mật khẩu' : 'Đổi mật khẩu',
       onConfirm: async () => {
         try {
-          await myProfileApi.changePassword(form.oldPassword, form.newPassword);
+          await myProfileApi.changePassword(settingFirst ? null : form.oldPassword, form.newPassword);
         } catch (error) {
           const fields = Object.fromEntries((error.fieldErrors || []).map((item) => [item.field, item.message]));
           if (/hiện tại không đúng/i.test(error.message)) fields.oldPassword = error.message;
@@ -77,7 +81,7 @@ const PasswordPage = () => {
     setSaving(false);
     if (!ok) return;
     release();
-    toast.success('Đã đổi mật khẩu. Vui lòng đăng nhập lại.');
+    toast.success(settingFirst ? 'Đã đặt mật khẩu. Vui lòng đăng nhập lại.' : 'Đã đổi mật khẩu. Vui lòng đăng nhập lại.');
     logout();
     navigate('/login?redirect=%2Fme%2Fpassword', { replace: true });
   };
@@ -85,12 +89,18 @@ const PasswordPage = () => {
   return (
     <div className="space-y-5">
       <header>
-        <h2 className="text-2xl font-bold text-warm-900">Đổi mật khẩu</h2>
-        <p className="text-sm text-warm-600 mt-1">Dùng mật khẩu riêng cho LoveTee, không trùng với mật khẩu email hay ngân hàng.</p>
+        <h2 className="text-2xl font-bold text-warm-900">{settingFirst ? 'Đặt mật khẩu' : 'Đổi mật khẩu'}</h2>
+        <p className="text-sm text-warm-600 mt-1">
+          {settingFirst
+            ? 'Bạn đang đăng nhập bằng Google. Đặt thêm mật khẩu để đăng nhập bằng email và để xác nhận các thay đổi quan trọng (số điện thoại, email, ví).'
+            : 'Dùng mật khẩu riêng cho LoveTee, không trùng với mật khẩu email hay ngân hàng.'}
+        </p>
       </header>
       <Card padding="md">
         <form onSubmit={submit} noValidate className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-10 items-start">
-          <PasswordField label="Mật khẩu hiện tại" value={form.oldPassword} onChange={set('oldPassword')} error={errors.oldPassword} />
+          {!settingFirst && (
+            <PasswordField label="Mật khẩu hiện tại" value={form.oldPassword} onChange={set('oldPassword')} error={errors.oldPassword} />
+          )}
           <div>
             <PasswordField label="Mật khẩu mới" value={form.newPassword} onChange={set('newPassword')} error={errors.newPassword}
               autoComplete="new-password" />
@@ -116,7 +126,7 @@ const PasswordPage = () => {
           <div className="space-y-5">
             <PasswordField label="Nhập lại mật khẩu mới" value={form.repeat} onChange={set('repeat')} error={errors.repeat}
               autoComplete="new-password" />
-            <Button type="submit" icon={KeyRound} loading={saving} disabled={!dirty}>Đổi mật khẩu</Button>
+            <Button type="submit" icon={KeyRound} loading={saving} disabled={!dirty}>{settingFirst ? 'Đặt mật khẩu' : 'Đổi mật khẩu'}</Button>
           </div>
         </form>
       </Card>

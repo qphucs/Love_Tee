@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Copy, Heart } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Copy, Heart, Info } from 'lucide-react';
+import { ROLES } from '../../utils/constants';
 import useAuth from '../../hooks/useAuth';
 import { coupleApi } from '../../services/coupleApi';
 import { assetUrl } from '../../services/apiClient';
@@ -40,6 +41,30 @@ const UserCard = ({ user, loveDays }) => (
     </div>
   </div>
 );
+
+/**
+ * Account signed up with Google: no password yet (needed to confirm phone / email / wallet changes) and no phone
+ * (needed for delivery and to pair as a couple). Tells what to complete, in that order.
+ */
+const CompleteAccountNotice = ({ user, pathname }) => {
+  if (user?.role !== ROLES.CUSTOMER) return null;
+  const needsPassword = user.hasPassword === false;
+  const needsPhone = !user.phone;
+  if (!needsPassword && !needsPhone) return null;
+  const step = needsPassword
+    ? { to: '/me/password', text: needsPhone
+      ? 'Bạn đăng nhập bằng Google. Hãy đặt mật khẩu, rồi bổ sung số điện thoại trong Hồ sơ để nhận hàng và ghép đôi.'
+      : 'Bạn đăng nhập bằng Google. Đặt thêm mật khẩu để xác nhận các thay đổi quan trọng (SĐT, email, ví).', action: 'Đặt mật khẩu' }
+    : { to: '/me/profile', text: 'Bổ sung số điện thoại để nhận hàng và ghép đôi.', action: 'Bổ sung SĐT' };
+  if (pathname.startsWith(step.to)) return null;
+  return (
+    <div className="mb-5 flex flex-col sm:flex-row sm:items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+      <Info className="w-4 h-4 shrink-0 hidden sm:block" aria-hidden="true" />
+      <span className="flex-1">{step.text}</span>
+      <Link to={step.to} className="self-start sm:self-auto font-semibold text-primary-700 hover:text-primary-800 whitespace-nowrap">{step.action} →</Link>
+    </div>
+  );
+};
 
 /** One menu entry; the active one gets the sliding indicator (shared layoutId). */
 const MenuLink = ({ item, active }) => {
@@ -134,6 +159,7 @@ const MyAccountLayout = () => {
           </aside>
 
           <main className="min-w-0">
+            <CompleteAccountNotice user={user} pathname={location.pathname} />
             {atRoot && <MobileMenu user={user} loveDays={loveDays} />}
             {!atRoot && (
               <Link to="/me" className="lg:hidden inline-flex items-center gap-1 mb-3 text-sm font-medium text-warm-700 hover:text-primary-600">

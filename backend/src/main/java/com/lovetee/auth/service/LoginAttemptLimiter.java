@@ -66,7 +66,7 @@ public class LoginAttemptLimiter {
      * appends the address it saw to X-Forwarded-For, so the last entry is used: the first ones are whatever the client
      * sent itself and could be chosen freely to escape the limit.
      */
-    String clientIp(HttpServletRequest request) {
+    public String clientIp(HttpServletRequest request) {
         if (trustForwardedFor) {
             String forwarded = request.getHeader("X-Forwarded-For");
             if (forwarded != null && !forwarded.isBlank()) {

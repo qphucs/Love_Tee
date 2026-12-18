@@ -6,6 +6,7 @@ import useAuth from '../hooks/useAuth';
 import { postLoginRedirect } from '../routes/postLoginRedirect';
 import desktop from '../services/desktop';
 import { ROLES } from '../utils/constants';
+import GoogleSignInButton from '../components/auth/GoogleSignInButton';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -125,6 +126,10 @@ const Login = () => {
             {submitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
           </button>
         </form>
+
+        {!inApp && (
+          <GoogleSignInButton onSuccess={(signedInUser) => navigate(postLoginRedirect(signedInUser, redirect), { replace: true })} />
+        )}
 
         {!inApp && (
           <p className="mt-8 text-center text-sm text-gray-500">

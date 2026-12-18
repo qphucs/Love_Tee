@@ -79,13 +79,21 @@ public class AccountService {
 
     public void changePassword(Integer accountId, ChangePasswordRequest request) {
         Account account = findAccount(accountId);
-        if (!passwordEncoder.matches(request.getOldPassword(), account.getPasswordHash())) {
-            throw new BadRequestException("Mật khẩu hiện tại không đúng");
-        }
-        if (request.getOldPassword().equals(request.getNewPassword())) {
-            throw new BadRequestException("Mật khẩu mới phải khác mật khẩu hiện tại");
+        // an account created with Google sets its first password without an old one
+        if (account.isHasPassword()) {
+            String old = request.getOldPassword();
+            if (old == null || old.isBlank()) {
+                throw new BadRequestException("Vui lòng nhập mật khẩu hiện tại");
+            }
+            if (!passwordEncoder.matches(old, account.getPasswordHash())) {
+                throw new BadRequestException("Mật khẩu hiện tại không đúng");
+            }
+            if (old.equals(request.getNewPassword())) {
+                throw new BadRequestException("Mật khẩu mới phải khác mật khẩu hiện tại");
+            }
         }
         account.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        account.setHasPassword(true);
         // every token issued before now is refused: the other devices have to sign in again
         account.setPasswordChangedAt(LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS));
         accountRepository.save(account);
@@ -141,6 +149,7 @@ public class AccountService {
                 .email(account.getEmail())
                 .role(account.getRole())
                 .status(account.getStatus())
+                .hasPassword(account.isHasPassword())
                 .fullName(account.getEmail());
 
         if (!Roles.STAFF.equals(account.getRole())) {

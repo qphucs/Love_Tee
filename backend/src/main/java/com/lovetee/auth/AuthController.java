@@ -1,6 +1,9 @@
 package com.lovetee.auth;
 
 import com.lovetee.auth.dto.AuthResponse;
+import com.lovetee.auth.dto.GoogleConfigResponse;
+import com.lovetee.auth.dto.GoogleLoginRequest;
+import com.lovetee.auth.service.GoogleIdentityVerifier;
 import com.lovetee.auth.dto.LoginRequest;
 import com.lovetee.auth.dto.RefreshTokenRequest;
 import com.lovetee.auth.dto.RegisterRequest;
@@ -23,6 +26,7 @@ public class AuthController {
 
     private final AuthService authService;
     private final LoginAttemptLimiter loginLimiter;
+    private final GoogleIdentityVerifier googleVerifier;
 
     @Operation(summary = "Đăng ký tài khoản khách hàng",
             description = "Tạo tài khoản customer + hồ sơ khách (mã CUS tự sinh) rồi trả token luôn: đăng ký xong là đăng nhập. Email và SĐT không được trùng.")
@@ -37,6 +41,22 @@ public class AuthController {
     public ApiResponse<AuthResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
         AuthResponse auth = loginLimiter.attempt(request.getEmail(), http, () -> authService.login(request));
         return new ApiResponse<>(true, "Đăng nhập thành công", auth);
+    }
+
+    @Operation(summary = "Đăng nhập / đăng ký bằng Google",
+            description = "Gửi credential (ID token) do nút Google trả về. Tài khoản Google đã liên kết, hoặc tài khoản khách cùng email, "
+                    + "thì đăng nhập; chưa có thì tạo tài khoản khách mới (chưa có mật khẩu, chưa có SĐT). Nhân viên / admin không dùng được.")
+    @PostMapping("/google")
+    public ApiResponse<AuthResponse> google(@Valid @RequestBody GoogleLoginRequest request, HttpServletRequest http) {
+        AuthResponse auth = loginLimiter.attempt("google@" + loginLimiter.clientIp(http), http,
+                () -> authService.loginWithGoogle(request.getCredential()));
+        return new ApiResponse<>(true, "Đăng nhập thành công", auth);
+    }
+
+    @Operation(summary = "Cấu hình nút Google", description = "enabled = false thì ẩn nút \"Tiếp tục với Google\".")
+    @GetMapping("/google/config")
+    public ApiResponse<GoogleConfigResponse> googleConfig() {
+        return ApiResponse.success(new GoogleConfigResponse(googleVerifier.enabled(), googleVerifier.clientId()));
     }
 
     @Operation(summary = "Làm mới access token",

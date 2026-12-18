@@ -155,6 +155,11 @@ export function AuthProvider({ children }) {
     [applySession]
   );
 
+  const loginWithGoogle = useCallback(
+    async (credential) => applySession(await authApi.google(credential)),
+    [applySession]
+  );
+
   const register = useCallback(
     async (payload) => applySession(await authApi.register(payload)),
     [applySession]
@@ -178,11 +183,12 @@ export function AuthProvider({ children }) {
       isStaff: user?.role === ROLES.STAFF,
       isAdmin: user?.role === ROLES.ADMIN,
       login,
+      loginWithGoogle,
       register,
       logout,
       refreshUser,
     }),
-    [user, initializing, login, register, logout, refreshUser]
+    [user, initializing, login, loginWithGoogle, register, logout, refreshUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

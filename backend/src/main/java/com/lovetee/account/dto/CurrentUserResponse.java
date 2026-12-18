@@ -18,6 +18,8 @@ public class CurrentUserResponse {
     /** customer, staff or admin */
     private String role;
     private String status;
+    /** false = signed up with Google and no password yet ("Đặt mật khẩu" instead of "Đổi mật khẩu"). */
+    private Boolean hasPassword;
 
     private String fullName;
     private String phone;

@@ -44,6 +44,7 @@ class InvoiceStatusServiceTest {
     private InvoiceHistoryRepository historyRepository;
     private VoucherService voucherService;
     private InvoiceStatusService service;
+    private final com.lovetee.mail.OrderThankYouMail thankYouMail = mock(com.lovetee.mail.OrderThankYouMail.class);
 
     @BeforeEach
     void setUp() {
@@ -74,7 +75,7 @@ class InvoiceStatusServiceTest {
         when(invoiceRepository.findForUpdate(40L)).thenAnswer(call -> Optional.ofNullable(byId));
         service = new InvoiceStatusService(invoiceRepository, historyRepository,
                 new InvoiceStockService(stock.service), customers,
-                mock(NotificationService.class), voucherService, walletPayments, clock);
+                mock(NotificationService.class), voucherService, walletPayments, thankYouMail, clock);
     }
 
     private InMemoryWallet wallet;
@@ -264,8 +265,10 @@ class InvoiceStatusServiceTest {
         assertThatThrownBy(() -> service.changeStatusByShop(invoice, change("confirmed", null), 1, true))
                 .isInstanceOf(ConflictException.class).hasMessageContaining("xác nhận đã nhận tiền");
         assertThat(stock.quantity(5)).isEqualTo(10);
+        verify(thankYouMail, never()).sendAfterCommit(any()); // no card before the money arrives
 
         service.confirmPayment(invoice, " FT123 ", 9);
+        verify(thankYouMail).sendAfterCommit(invoice.getInvoiceId());
         assertThat(invoice.getPaymentStatus()).isEqualTo("paid");
         assertThat(invoice.getPaymentExpiresAt()).isNull();
         assertThat(invoice.getTransactions().get(0).getStatus()).isEqualTo("success");

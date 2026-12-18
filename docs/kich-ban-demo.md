@@ -23,6 +23,8 @@
 3. Thanh toán bằng một trong hai cách:
    - **Ví LoveTee**: số dư trừ ngay.
    - **Chuyển khoản**: hiện QR SePay, hàng được giữ 30 phút; quét QR chuyển thật thì đơn tự chuyển "Đã thanh toán".
+   - Đặt xong, khách nhận mail **thiệp cảm ơn** kèm tóm tắt đơn (chuyển khoản: nhận sau khi tiền về). Cần đặt MAIL_* (README).
+   - Trang Đăng nhập / Đăng ký có nút **Tiếp tục với Google** (cần GOOGLE_CLIENT_ID).
 4. Admin vào Quản lý hóa đơn, xác nhận đơn, chuyển Đang giao rồi Hoàn tất. Khách nhận thông báo từng bước.
 5. **Hoàn/huỷ**:
    - khách huỷ đơn đã trả tiền thì chọn hoàn về ví hoặc về ngân hàng;

@@ -8,7 +8,7 @@ import lombok.Data;
 @Data
 public class ChangePasswordRequest {
 
-    @NotBlank(message = "Vui lòng nhập mật khẩu hiện tại")
+    /** Required unless the account was created with Google and has no password yet (checked by the service). */
     private String oldPassword;
 
     @NotBlank(message = "Vui lòng nhập mật khẩu mới")
