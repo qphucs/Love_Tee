@@ -85,7 +85,8 @@ class OrderThankYouMailTest {
         String html = (String) message.getContent();
         assertThat(html).contains("Cảm ơn bạn, <span", ">Khoa</span>", "♥ Dành tặng Khoa &amp; Hà", "Áo hoodie LoveTee Heart",
                 "Đỏ / M · Số lượng 2", "Quà tặng", "730.000", "Thanh toán khi nhận hàng (COD)",
-                "http://localhost:5173/me/orders/42", "tel:0901234567", "Đã đặt hàng", "Hoàn tất", "2 sản phẩm");
+                "http://localhost:5173/me/orders/42", "tel:0901234567", "2 sản phẩm");
+        assertThat(html).doesNotContain("Đang giao");
         verify(query, never()).release(anyLong());
     }
 

@@ -16,7 +16,6 @@
       .h1 { font-size: 30px !important; line-height: 38px !important; }
       .col { display: block !important; width: 100% !important; max-width: 100% !important; }
       .col-gap { padding: 0 0 12px 0 !important; }
-      .step-label { font-size: 10px !important; }
     }
   </style>
 </head>
@@ -47,7 +46,7 @@
 
         <!-- hero -->
         <tr>
-          <td class="px" align="center" style="padding:44px 48px 8px;background:#fff8ee;">
+          <td class="px" align="center" style="padding:44px 48px 36px;background:#fff8ee;border-bottom:1px solid #f0e2d3;">
             <div style="font-family:'Be Vietnam Pro','Segoe UI',Helvetica,Arial,sans-serif;font-size:11px;font-weight:600;letter-spacing:3px;color:#a3222a;text-transform:uppercase;">
               Thiệp cảm ơn
             </div>
@@ -71,36 +70,6 @@
             </table>
             <div style="margin-top:10px;font-family:'Be Vietnam Pro','Segoe UI',Helvetica,Arial,sans-serif;font-size:12px;color:#9a8582;"
                  th:text="'Đặt lúc ' + ${createdAt}">Đặt lúc</div>
-          </td>
-        </tr>
-
-        <!-- progress -->
-        <tr>
-          <td class="px" style="padding:28px 40px 30px;background:#fff8ee;border-bottom:1px solid #f0e2d3;">
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-              <tr>
-                <td width="25%" align="center" valign="top" th:each="step, it : ${steps}">
-                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                    <tr>
-                      <td width="50%" style="font-size:0;line-height:0;">
-                        <div th:style="${it.first} ? 'height:2px;' : (${step.done} ? 'height:2px;background:#790b13;' : 'height:2px;background:#e6d5c4;')" style="height:2px;"></div>
-                      </td>
-                      <td style="width:26px;" align="center">
-                        <div th:if="${step.done}" style="width:26px;height:26px;line-height:26px;border-radius:13px;background:#790b13;color:#ffffff;font-family:Arial,sans-serif;font-size:13px;font-weight:bold;text-align:center;">&#10003;</div>
-                        <div th:unless="${step.done}" style="width:22px;height:22px;line-height:22px;border-radius:13px;border:2px solid #e6d5c4;background:#ffffff;color:#b9a6a2;font-family:Arial,sans-serif;font-size:11px;font-weight:bold;text-align:center;"
-                             th:text="${it.count}">2</div>
-                      </td>
-                      <td width="50%" style="font-size:0;line-height:0;">
-                        <div th:style="${it.last} ? 'height:2px;' : (${steps[it.index + 1].done} ? 'height:2px;background:#790b13;' : 'height:2px;background:#e6d5c4;')" style="height:2px;"></div>
-                      </td>
-                    </tr>
-                  </table>
-                  <div class="step-label" th:text="${step.label}"
-                       th:style="${step.done} ? 'margin-top:8px;font-family:\'Be Vietnam Pro\',\'Segoe UI\',Helvetica,Arial,sans-serif;font-size:11px;font-weight:600;color:#790b13;' : 'margin-top:8px;font-family:\'Be Vietnam Pro\',\'Segoe UI\',Helvetica,Arial,sans-serif;font-size:11px;font-weight:500;color:#9a8582;'"
-                       style="margin-top:8px;">Bước</div>
-                </td>
-              </tr>
-            </table>
           </td>
         </tr>
 

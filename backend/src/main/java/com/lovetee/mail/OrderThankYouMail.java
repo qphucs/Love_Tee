@@ -132,8 +132,6 @@ public class OrderThankYouMail {
         model.put("firstName", givenName(order.customerName(), "bạn"));
         model.put("partnerName", blankToNull(order.partnerName()));
         model.put("partnerFirstName", givenName(order.partnerName(), "người ấy"));
-        model.put("steps", List.of(step("Đã đặt hàng", true), step("Xác nhận", false), step("Đang giao", false),
-                step("Hoàn tất", false)));
         model.put("itemCount", lines.stream().filter(line -> !line.gift()).mapToInt(OrderMailQuery.Line::quantity).sum());
         model.put("invoiceCode", order.invoiceCode());
         model.put("createdAt", order.createdAt().format(DATE_TIME));
@@ -203,13 +201,6 @@ public class OrderThankYouMail {
         }
         String[] words = fullName.trim().split("\\s+");
         return words[words.length - 1];
-    }
-
-    private static Map<String, Object> step(String label, boolean done) {
-        Map<String, Object> step = new LinkedHashMap<>();
-        step.put("label", label);
-        step.put("done", done);
-        return step;
     }
 
     private static boolean positive(BigDecimal value) {
