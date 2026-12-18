@@ -93,5 +93,8 @@
    - báo cáo xuất nhập tồn đọc từ sổ kho.
 4. Ngừng bán một sản phẩm: sản phẩm ẩn khỏi trang khách, dữ liệu cũ vẫn giữ (xoá mềm).
 5. Khuyến mãi: chương trình giảm giá theo %, voucher (giảm tiền, freeship, quà tặng), quà tặng kèm.
-6. Đánh giá sản phẩm: khách đã mua mới được đánh giá, admin duyệt hoặc ẩn.
+6. Đánh giá sản phẩm: khách đã mua (đơn hoàn thành, món chưa trả hết) mới được đánh giá, kèm tối đa 5 ảnh (JPG/PNG/WEBP, 5MB mỗi ảnh).
+   - Khách: "Đơn mua" → mở đơn hoàn thành → "Đánh giá" / "Sửa đánh giá" (sửa được trong 30 ngày kể từ lúc gửi).
+   - Trang sản phẩm: bấm "Có hình ảnh" để lọc, bấm ảnh để xem lớn; đánh giá đã sửa có chữ "Đã chỉnh sửa".
+   - Admin: "Quản lý sản phẩm → Đánh giá sản phẩm", lọc "Có hình ảnh", ẩn cả đánh giá hoặc chỉ ẩn một ảnh vi phạm.
 

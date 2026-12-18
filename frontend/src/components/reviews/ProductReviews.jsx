@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { MessageSquareText } from 'lucide-react';
+import { Image as ImageIcon, MessageSquareText } from 'lucide-react';
 import { reviewApi } from '../../services/reviewApi';
 import { formatDate } from '../../utils/formatDate';
 import { Stars } from './Stars';
+import ReviewImages from './ReviewImages';
 
 const PAGE_SIZE = 5;
 
@@ -13,6 +14,7 @@ const PAGE_SIZE = 5;
 const ProductReviews = ({ productId }) => {
   const [summary, setSummary] = useState(null);
   const [rating, setRating] = useState(null); // star filter
+  const [withImages, setWithImages] = useState(false); // only reviews with images
   const [page, setPage] = useState(0);
   const [list, setList] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -26,11 +28,11 @@ const ProductReviews = ({ productId }) => {
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
-    reviewApi.getReviews(productId, { rating: rating ?? undefined, page, size: PAGE_SIZE }, { signal: controller.signal })
+    reviewApi.getReviews(productId, { rating: rating ?? undefined, withImages: withImages || undefined, page, size: PAGE_SIZE }, { signal: controller.signal })
       .then((result) => { setList(result); setLoading(false); })
       .catch((err) => { if (err?.name !== 'CanceledError' && err?.name !== 'AbortError') setLoading(false); });
     return () => controller.abort();
-  }, [productId, rating, page]);
+  }, [productId, rating, withImages, page]);
 
   const count = summary?.count ?? 0;
   const items = list?.items || [];
@@ -71,8 +73,14 @@ const ProductReviews = ({ productId }) => {
                 );
               })}
             </div>
-            {rating && (
-              <button type="button" onClick={() => chooseStar(rating)} className="mt-2 text-xs font-medium text-primary-600 hover:underline">
+            {summary.withImages > 0 && (
+              <button type="button" onClick={() => { setWithImages((current) => !current); setPage(0); }} aria-pressed={withImages}
+                className={`mt-3 w-full inline-flex items-center gap-2 text-xs rounded-lg px-2 py-1.5 border ${withImages ? 'bg-amber-50 border-amber-300 text-amber-800' : 'border-warm-200 text-warm-600 hover:bg-warm-50'}`}>
+                <ImageIcon className="w-3.5 h-3.5" /> Có hình ảnh ({summary.withImages})
+              </button>
+            )}
+            {(rating || withImages) && (
+              <button type="button" onClick={() => { setRating(null); setWithImages(false); setPage(0); }} className="mt-2 text-xs font-medium text-primary-600 hover:underline">
                 Xem tất cả đánh giá
               </button>
             )}
@@ -80,7 +88,7 @@ const ProductReviews = ({ productId }) => {
 
           <div className={loading ? 'opacity-60' : ''}>
             {items.length === 0 ? (
-              <p className="text-sm text-warm-500">Không có đánh giá {rating} sao.</p>
+              <p className="text-sm text-warm-500">Không có đánh giá {[rating && `${rating} sao`, withImages && 'có hình ảnh'].filter(Boolean).join(', ')}.</p>
             ) : (
               <ul className="divide-y divide-warm-100">
                 {items.map((review) => (
@@ -88,10 +96,11 @@ const ProductReviews = ({ productId }) => {
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       <span className="font-semibold text-sm text-warm-900">{review.reviewerName}</span>
                       <Stars value={review.rating} size={14} />
-                      <span className="text-xs text-warm-400">{formatDate(review.createdAt)}</span>
+                      <span className="text-xs text-warm-400">{formatDate(review.createdAt)}{review.edited && ' · Đã chỉnh sửa'}</span>
                     </div>
                     {review.bought && <p className="mt-1 text-xs text-emerald-700">✓ Đã mua: {review.bought}</p>}
                     {review.comment && <p className="mt-2 text-sm text-warm-700 whitespace-pre-line break-words">{review.comment}</p>}
+                    <ReviewImages images={review.images} size="w-20 h-20" className="mt-3" />
                   </li>
                 ))}
               </ul>

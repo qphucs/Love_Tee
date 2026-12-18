@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Eye, EyeOff, MessageSquareText } from 'lucide-react';
+import ReviewImages from '../../components/reviews/ReviewImages';
 import useListQuery from '../../hooks/useListQuery';
 import useToast from '../../hooks/useToast';
 import SearchBox from '../../components/shared/SearchBox';
@@ -18,10 +19,11 @@ import { formatDateTime } from '../../utils/formatDate';
 const Reviews = () => {
   const toast = useToast();
   const list = useListQuery({
-    defaults: { rating: '', visible: '' },
+    defaults: { rating: '', visible: '', withImages: '' },
     prefix: 'rv',
-    fetcher: ({ keyword, rating, visible, page, size }, options) => reviewApi.getAdminReviews({
-      keyword: keyword || undefined, rating: rating || undefined, visible: visible || undefined, page, size,
+    fetcher: ({ keyword, rating, visible, withImages, page, size }, options) => reviewApi.getAdminReviews({
+      keyword: keyword || undefined, rating: rating || undefined, visible: visible || undefined,
+      withImages: withImages || undefined, page, size,
     }, options),
   });
   const { params, setParams, setPage, setSize, result, loading, error, reload } = list;
@@ -34,6 +36,20 @@ const Reviews = () => {
       if (review.visible) await reviewApi.hide(review.reviewId);
       else await reviewApi.show(review.reviewId);
       toast.success(review.visible ? 'Đã ẩn đánh giá khỏi trang sản phẩm' : 'Đã hiện lại đánh giá');
+      reload();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const toggleImage = async (image) => {
+    setBusyId(`img-${image.imageId}`);
+    try {
+      if (image.hidden) await reviewApi.showImage(image.imageId);
+      else await reviewApi.hideImage(image.imageId);
+      toast.success(image.hidden ? 'Đã hiện lại ảnh' : 'Đã ẩn ảnh khỏi trang sản phẩm');
       reload();
     } catch (err) {
       toast.error(err.message);
@@ -60,6 +76,10 @@ const Reviews = () => {
           <option value="true">Đang hiện</option>
           <option value="false">Đã ẩn</option>
         </select>
+        <select value={params.withImages} onChange={(event) => setParams({ withImages: event.target.value })} aria-label="Hình ảnh" className={select}>
+          <option value="">Có hoặc không ảnh</option>
+          <option value="true">Có hình ảnh</option>
+        </select>
       </div>
       <div className="list-card bg-white rounded-2xl border border-gray-100 overflow-hidden">
         {loading && !result ? <Loading text="Đang tải đánh giá..." /> : error ? (
@@ -75,10 +95,18 @@ const Reviews = () => {
                     {!review.visible && <span className="text-[11px] font-semibold rounded-full bg-gray-200 text-gray-600 px-2 py-0.5">Đã ẩn</span>}
                   </div>
                   <p className="mt-1 text-xs text-gray-500">
-                    {review.customerName} · đơn <span className="font-mono">{review.invoiceCode}</span> · {formatDateTime(review.createdAt, { seconds: false })}
+                    {review.customerName} · đơn <span className="font-mono">{review.invoiceCode}</span> · {formatDateTime(review.createdAt, { seconds: false })}{review.updatedAt && ` · sửa lúc ${formatDateTime(review.updatedAt, { seconds: false })}`}
                   </p>
                   {review.comment ? <p className="mt-2 text-gray-700 whitespace-pre-line break-words">{review.comment}</p>
                     : <p className="mt-2 text-xs text-gray-400">(không có nhận xét)</p>}
+                  <ReviewImages images={review.images} size="w-20 h-20" className="mt-3"
+                    renderBadge={(image) => image.hidden && <span className="absolute top-1 left-1 text-[10px] font-semibold rounded-full bg-gray-800/80 text-white px-1.5">Đã ẩn</span>}
+                    renderAction={(image) => (
+                      <button type="button" onClick={() => toggleImage(image)} disabled={busyId === `img-${image.imageId}`}
+                        className="text-[11px] text-gray-600 hover:text-primary-600 inline-flex items-center gap-1 disabled:opacity-50">
+                        {image.hidden ? <><Eye className="w-3 h-3" /> Hiện ảnh</> : <><EyeOff className="w-3 h-3" /> Ẩn ảnh</>}
+                      </button>
+                    )} />
                 </div>
                 <button type="button" onClick={() => toggle(review)} disabled={busyId === review.reviewId}
                   className="shrink-0 px-3 py-1.5 rounded-xl border border-gray-200 text-sm inline-flex items-center gap-1.5 hover:bg-gray-50 disabled:opacity-50">

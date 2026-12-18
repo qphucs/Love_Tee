@@ -762,6 +762,7 @@ Table reviews {
   comment nvarchar(max)
   is_approved bit [not null, default: 1]
   created_at datetime2 [not null, default: `getdate()`]
+  updated_at datetime2 [note: 'lần sửa gần nhất, NULL = chưa sửa']
 
   indexes {
     (customer_id, invoice_id, product_id) [unique, name: 'UQ_reviews_customer_invoice_product']
@@ -770,6 +771,20 @@ Table reviews {
   Note: '''
   CK_reviews_rating: ([rating]>=(1) AND [rating]<=(5))
   '''
+}
+
+Table review_images {
+  image_id int [pk, increment]
+  review_id int [not null, ref: > reviews.review_id]
+  image_url nvarchar(500) [not null]
+  display_order int [not null]
+  is_active bit [not null, default: 1, note: 'khách gỡ ảnh = 0']
+  is_hidden bit [not null, default: 0, note: 'admin ẩn ảnh vi phạm']
+  created_at datetime2 [not null]
+  removed_at datetime2
+  hidden_by_account_id int [ref: > accounts.account_id]
+  hidden_at datetime2
+  Note: 'Ảnh kèm đánh giá, tối đa 5 ảnh đang dùng mỗi đánh giá (migration 038)'
 }
 
 Table pos_shifts {

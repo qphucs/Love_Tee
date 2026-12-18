@@ -1199,8 +1199,25 @@ def write_review(t, inv):
             continue
         seen.add(pid)
         rating = R.choices([5, 4, 3, 2], [0.62, 0.25, 0.10, 0.03])[0]
-        add('reviews', review_id=nid('reviews'), product_id=pid, customer_id=inv['c']['id'], invoice_id=inv['invoice_id'], rating=rating,
-            comment=R.choice(REVIEW_TEXT[rating]), is_approved=R.random() < 0.92, created_at=t)
+        rid = nid('reviews')
+        edited = t + sh(days=rnd(1, 6), hours=rnd(0, 10)) if R.random() < 0.08 else None
+        add('reviews', review_id=rid, product_id=pid, customer_id=inv['c']['id'], invoice_id=inv['invoice_id'], rating=rating,
+            comment=R.choice(REVIEW_TEXT[rating]), is_approved=R.random() < 0.92, created_at=t,
+            updated_at=edited if edited and edited <= NOW else None)
+        if R.random() < 0.27:
+            review_images(rid, l['v'], t)
+
+
+def review_images(rid, v, t):
+    """1–3 ảnh khách gửi kèm đánh giá: ảnh mặt trước / sau đúng màu áo đã mua. Thỉnh thoảng shop ẩn 1 ảnh."""
+    kind = PRODUCT[v['pid']]['kind']
+    sides = ['sau'] if v['pid'] == 4 else R.sample(['truoc', 'sau'], 2)
+    urls = ['%s%s/%s-%s-%s.webp' % (IMG_URL, kind, kind, COLOR_FILE[v['color']], side) for side in sides]
+    for order, url in enumerate(urls[:rnd(1, len(urls))], 1):
+        row = add('review_images', image_id=nid('review_images'), review_id=rid, image_url=url, display_order=order, is_active=True,
+                  is_hidden=False, created_at=t)
+        if R.random() < 0.04:
+            row.update(is_hidden=True, hidden_by_account_id=MANAGER, hidden_at=min(work_time(t + sh(hours=rnd(2, 20))), NOW))
 
 
 # ---------------------------------------------------------------------------------------------- đổi / trả (cần admin duyệt)
@@ -2024,7 +2041,7 @@ COLUMNS_ORDER = ['accounts', 'staff_profiles', 'customer_profiles', 'customer_ad
                  'work_schedules', 'timesheet_adjustments', 'pos_shifts', 'pos_sale_holds', 'invoices', 'invoice_details', 'invoice_histories', 'invoice_vouchers',
                  'payment_transactions', 'pos_transfer_requests', 'wallet_topups', 'wallet_withdrawals', 'payment_webhook_events', 'stock_movements',
                  'inventories', 'wallet_transactions', 'invoice_refunds', 'pos_returns', 'pos_return_lines', 'return_requests', 'return_request_lines',
-                 'reviews', 'notifications', 'custom_samples', 'custom_inquiries', 'custom_requests', 'custom_request_items', 'custom_request_histories',
+                 'reviews', 'review_images', 'notifications', 'custom_samples', 'custom_inquiries', 'custom_requests', 'custom_request_items', 'custom_request_histories',
                  'custom_fee_rules', 'store_settings', 'card_flip_plays']
 
 WIPE = """SET QUOTED_IDENTIFIER ON;
