@@ -104,11 +104,16 @@ public class OrderThankYouMail {
         try {
             JavaMailSender sender = mailSender.getObject();
             MimeMessage message = sender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, false, StandardCharsets.UTF_8.name());
+            // multipart/alternative: a plain-text copy next to the HTML (mail filters distrust HTML-only messages)
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, StandardCharsets.UTF_8.name());
             helper.setFrom(new InternetAddress(username, fromName, StandardCharsets.UTF_8.name()));
             helper.setTo(order.email());
-            helper.setSubject("LoveTee cảm ơn bạn đã đặt đơn " + order.invoiceCode() + " 💌");
-            helper.setText(render(order), true);
+            if (storeEmail(order) != null) {
+                helper.setReplyTo(storeEmail(order));
+            }
+            helper.setSubject(subject(order));
+            Map<String, Object> model = model(order);
+            helper.setText(plainText(model), render(model));
             sender.send(message);
             log.info("Đã gửi thiệp cảm ơn đơn {} tới khách", order.invoiceCode());
         } catch (Exception e) {
@@ -117,12 +122,64 @@ public class OrderThankYouMail {
         }
     }
 
+    static String subject(OrderMailQuery.Order order) {
+        return "Cảm ơn bạn đã đặt hàng tại LoveTee - Đơn " + order.invoiceCode();
+    }
+
+    private String storeEmail(OrderMailQuery.Order order) {
+        return query.store().map(OrderMailQuery.Store::email).filter(email -> email != null && email.contains("@"))
+                .orElse(null);
+    }
+
+    private Map<String, Object> model(OrderMailQuery.Order order) {
+        return model(order, query.lines(order.invoiceId()), query.payments(order.invoiceId()),
+                query.store().orElse(new OrderMailQuery.Store("LoveTee", null, null, null, null)));
+    }
+
     /** HTML of the card (also used by the tests to preview it). */
     String render(OrderMailQuery.Order order) {
+        return render(model(order));
+    }
+
+    private String render(Map<String, Object> model) {
         Context context = new Context();
-        context.setVariables(model(order, query.lines(order.invoiceId()), query.payments(order.invoiceId()),
-                query.store().orElse(new OrderMailQuery.Store("LoveTee", null, null, null, null))));
+        context.setVariables(model);
         return templates.process(TEMPLATE, context);
+    }
+
+    /** The same card as plain text, for mail apps without HTML. */
+    @SuppressWarnings("unchecked")
+    static String plainText(Map<String, Object> model) {
+        StringBuilder text = new StringBuilder();
+        text.append("Cảm ơn bạn, ").append(model.get("firstName")).append("!\n\n");
+        text.append("Đơn hàng ").append(model.get("invoiceCode")).append(" (đặt lúc ").append(model.get("createdAt"))
+                .append(") đã được ghi nhận. LoveTee sẽ gói ghém thật kỹ và gửi đi sớm nhất có thể.\n\n");
+        text.append("ĐƠN HÀNG\n");
+        for (Map<String, Object> line : (List<Map<String, Object>>) model.get("lines")) {
+            text.append("- ").append(line.get("name"));
+            if (line.get("option") != null) {
+                text.append(" (").append(line.get("option")).append(")");
+            }
+            text.append(" x").append(line.get("quantity")).append(": ").append(line.get("price")).append("\n");
+        }
+        text.append("\nTạm tính: ").append(model.get("subtotal")).append("\n");
+        if (model.get("customizationFee") != null) {
+            text.append("Phí in theo yêu cầu: ").append(model.get("customizationFee")).append("\n");
+        }
+        if (model.get("discount") != null) {
+            text.append("Giảm giá: ").append(model.get("discount")).append("\n");
+        }
+        text.append("Phí giao hàng: ").append(model.get("shippingFee")).append("\n");
+        text.append("Tổng cộng: ").append(model.get("grandTotal")).append("\n");
+        text.append("Thanh toán: ").append(model.get("payment")).append("\n\n");
+        text.append("GIAO TỚI\n").append(model.get("receiverName")).append(" - ").append(model.get("receiverPhone"))
+                .append("\n").append(model.get("receiverAddress")).append("\n\n");
+        text.append("Xem đơn hàng: ").append(model.get("orderUrl")).append("\n\n");
+        if (model.get("storePhone") != null) {
+            text.append("Cần hỗ trợ? Hotline ").append(model.get("storePhone")).append("\n");
+        }
+        text.append("Thương mến, ").append(model.get("storeName")).append("\n");
+        return text.toString();
     }
 
     Map<String, Object> model(OrderMailQuery.Order order, List<OrderMailQuery.Line> lines,

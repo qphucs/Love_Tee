@@ -82,7 +82,12 @@ class OrderThankYouMailTest {
         MimeMessage message = sent.getValue();
         assertThat(message.getSubject()).contains("INV202612180042");
         assertThat(message.getAllRecipients()[0].toString()).isEqualTo("khach@example.com");
-        String html = (String) message.getContent();
+        message.saveChanges();
+        String text = part(message, "text/plain");
+        String html = part(message, "text/html");
+        assertThat(text).contains("Cảm ơn bạn, Khoa!", "Tổng cộng: 730.000", "http://localhost:5173/me/orders/42");
+        assertThat(message.getSubject()).doesNotContain("💌");
+        assertThat(message.getReplyTo()[0].toString()).isEqualTo("shop@lovetee.vn");
         assertThat(html).contains("Cảm ơn bạn, <span", ">Khoa</span>", "♥ Dành tặng Khoa &amp; Hà", "Áo hoodie LoveTee Heart",
                 "Đỏ / M · Số lượng 2", "Quà tặng", "730.000", "Thanh toán khi nhận hàng (COD)",
                 "http://localhost:5173/me/orders/42", "tel:0901234567", "2 sản phẩm");
@@ -144,5 +149,21 @@ class OrderThankYouMailTest {
                 new OrderMailQuery.Payment("wallet", new BigDecimal("100000"), "success"),
                 new OrderMailQuery.Payment("bank_transfer", new BigDecimal("630000"), "success"))))
                 .isEqualTo("Ví LoveTee 100.000 ₫ · Chuyển khoản ngân hàng 630.000 ₫");
+    }
+
+    /** First body part of the given type, searched through the nested multiparts. */
+    private static String part(jakarta.mail.Part part, String type) throws Exception {
+        if (part.isMimeType(type)) {
+            return (String) part.getContent();
+        }
+        if (part.getContent() instanceof jakarta.mail.Multipart multipart) {
+            for (int i = 0; i < multipart.getCount(); i++) {
+                String found = part(multipart.getBodyPart(i), type);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
     }
 }
