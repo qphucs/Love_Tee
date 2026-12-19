@@ -1,29 +1,37 @@
 import {
   TrendingUp, ReceiptText, Wallet, Paintbrush, Users, UserCheck, Boxes,
-  Package, PackageSearch, FolderTree, Palette, Tags, Settings, CalendarHeart,
+  Package, PackageSearch, Tags, Settings, CalendarHeart,
   Bell, Images, History, MessageSquareText, Percent, Gift, Heart, CalendarDays, ClipboardList,
 } from 'lucide-react';
 
 /**
- * Admin menu structured into operational sections:
- * - Doanh thu
- * - Quản lý hóa đơn
- * - Quản lý sản phẩm (Sản phẩm, Quản lý xuất nhập tồn, Đánh giá sản phẩm). Danh mục và Size & màu sắc mở từ trang Sản phẩm.
- * - Quản lý người dùng (Nhân viên, Khách hàng)
- * - Khuyến mãi & voucher (Voucher, Quà tặng, Chương trình giảm giá)
- * - Cặp đôi (Cặp đôi đang yêu, Love Milestone)
+ * Admin menu, grouped by what the admin is doing:
+ * - Doanh thu (đứng riêng)
+ * - Bán hàng (Quản lý hóa đơn, Lịch sử ca, Ví & giao dịch)
+ * - Sản phẩm & kho (Sản phẩm, Quản lý xuất nhập tồn, Đánh giá sản phẩm). Danh mục và Size & màu sắc mở từ trang Sản phẩm.
+ * - Khách hàng & cặp đôi (Khách hàng, Cặp đôi đang yêu, Love Milestone, Quà tặng)
+ * - Khuyến mãi & voucher (Voucher, Chương trình giảm giá)
  * - Yêu cầu custom (Yêu cầu custom, Mẫu khách đã làm)
- * - Cài đặt (Cài đặt hệ thống, Thông báo)
+ * - Nhân sự (Nhân viên, Lịch làm, Bảng công)
+ * - Hệ thống (Cài đặt hệ thống, Thông báo)
  */
 export const ADMIN_MENU_GROUPS = [
   {
     id: 'main-menu',
     items: [
       { name: 'Doanh thu', path: '/admin', icon: TrendingUp, end: true },
-      { name: 'Quản lý hóa đơn', path: '/admin/invoices', icon: ReceiptText },
-      { name: 'Ví & giao dịch', path: '/admin/wallet', icon: Wallet },
       {
-        name: 'Quản lý sản phẩm',
+        name: 'Bán hàng',
+        id: 'sales-menu',
+        icon: ReceiptText,
+        children: [
+          { name: 'Quản lý hóa đơn', path: '/admin/invoices', icon: ReceiptText },
+          { name: 'Lịch sử ca', path: '/admin/shifts', icon: History },
+          { name: 'Ví & giao dịch', path: '/admin/wallet', icon: Wallet },
+        ],
+      },
+      {
+        name: 'Sản phẩm & kho',
         id: 'catalog',
         icon: Package,
         children: [
@@ -33,15 +41,14 @@ export const ADMIN_MENU_GROUPS = [
         ],
       },
       {
-        name: 'Quản lý người dùng',
-        id: 'users-menu',
+        name: 'Khách hàng & cặp đôi',
+        id: 'customers-menu',
         icon: Users,
         children: [
-          { name: 'Nhân viên', path: '/admin/staff', icon: UserCheck },
           { name: 'Khách hàng', path: '/admin/customers', icon: Users },
-          { name: 'Lịch sử ca', path: '/admin/shifts', icon: History },
-          { name: 'Lịch làm', path: '/admin/schedules', icon: CalendarDays },
-          { name: 'Bảng công', path: '/admin/timesheets', icon: ClipboardList },
+          { name: 'Cặp đôi đang yêu', path: '/admin/couples', icon: Heart },
+          { name: 'Love Milestone', path: '/admin/milestones', icon: CalendarHeart },
+          { name: 'Quà tặng', path: '/admin/gifts', icon: Gift },
         ],
       },
       {
@@ -50,17 +57,7 @@ export const ADMIN_MENU_GROUPS = [
         icon: Tags,
         children: [
           { name: 'Voucher', path: '/admin/vouchers', icon: Tags },
-          { name: 'Quà tặng', path: '/admin/gifts', icon: Gift },
           { name: 'Chương trình giảm giá', path: '/admin/promotions', icon: Percent },
-        ],
-      },
-      {
-        name: 'Cặp đôi',
-        id: 'couples-menu',
-        icon: Heart,
-        children: [
-          { name: 'Cặp đôi đang yêu', path: '/admin/couples', icon: Heart },
-          { name: 'Love Milestone', path: '/admin/milestones', icon: CalendarHeart },
         ],
       },
       {
@@ -73,7 +70,17 @@ export const ADMIN_MENU_GROUPS = [
         ],
       },
       {
-        name: 'Cài đặt',
+        name: 'Nhân sự',
+        id: 'staff-menu',
+        icon: UserCheck,
+        children: [
+          { name: 'Nhân viên', path: '/admin/staff', icon: UserCheck },
+          { name: 'Lịch làm', path: '/admin/schedules', icon: CalendarDays },
+          { name: 'Bảng công', path: '/admin/timesheets', icon: ClipboardList },
+        ],
+      },
+      {
+        name: 'Hệ thống',
         id: 'settings-menu',
         icon: Settings,
         children: [
