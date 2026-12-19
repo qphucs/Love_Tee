@@ -93,6 +93,24 @@ public class PosV2Controller {
         return V2Page.of(posShiftService.history(securityUtils.getCurrentUser(), staffId, from, to, paging.page(), paging.size()));
     }
 
+    /** "Thu / chi trong ca": cash put into or taken out of the drawer of the seller's open shift, without an invoice. */
+    @Operation(summary = "Ghi khoản thu / chi trong ca",
+            description = "201. { type: in | out, amount, reason } vào ca đang mở của người đăng nhập. Chưa mở ca → 409; chi nhiều "
+                    + "hơn tiền mặt két đang có → 400. Trả về ca với cashIn, cashOut và tiền mặt phải có đã tính lại.",
+            responses = {@ApiResponse(responseCode = "201", description = "Đã ghi")})
+    @PostMapping("/shifts/current/cash-movements")
+    public ResponseEntity<PosShiftDtos.ShiftView> recordCashMovement(@Valid @RequestBody PosShiftDtos.CashMovementRequest request) {
+        PosShiftDtos.ShiftView shift = posShiftService.recordCashMovement(securityUtils.getCurrentUser(), request);
+        return ResponseEntity.created(URI.create(ApiVersion.V2 + "/pos/shifts/" + shift.shiftId() + "/cash-movements")).body(shift);
+    }
+
+    @Operation(summary = "Danh sách thu / chi của ca",
+            description = "Cũ nhất trước: loại, số tiền, lý do, người ghi, lúc ghi. Nhân viên xem ca của mình, admin xem ca bất kỳ.")
+    @GetMapping("/shifts/{shiftId}/cash-movements")
+    public List<PosShiftDtos.CashMovementView> cashMovements(@PathVariable Integer shiftId) {
+        return posShiftService.cashMovements(securityUtils.getCurrentUser(), shiftId);
+    }
+
     /** Đổi / trả: the counter invoice of the code (typed or scanned from the receipt) and what can still come back. */
     @Operation(summary = "Hoá đơn để đổi / trả",
             description = "Theo mã hoá đơn: từng dòng đã bán, đã trả, còn trả được, giá trị 1 cái (đã trừ phần giảm giá); "

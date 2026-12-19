@@ -35,15 +35,38 @@ public final class PosShiftDtos {
         private String note;
     }
 
+    /** Cash put into ("in") or taken out of ("out") the drawer without an invoice, with its reason. */
+    @Data
+    public static class CashMovementRequest {
+        @NotNull(message = "Vui lòng chọn thu hay chi")
+        @jakarta.validation.constraints.Pattern(regexp = "in|out", message = "Loại phải là thu (in) hoặc chi (out)")
+        private String type;
+
+        @NotNull(message = "Vui lòng nhập số tiền")
+        @DecimalMin(value = "1000", message = "Số tiền tối thiểu 1.000đ")
+        @DecimalMax(value = "100000000", message = "Số tiền quá lớn")
+        private BigDecimal amount;
+
+        @jakarta.validation.constraints.NotBlank(message = "Vui lòng ghi lý do")
+        @Size(max = 200, message = "Lý do tối đa 200 ký tự")
+        private String reason;
+    }
+
+    public record CashMovementView(Integer movementId, Integer shiftId, String type, BigDecimal amount, String reason,
+                                   String createdByName, LocalDateTime createdAt) {
+    }
+
     /**
-     * expectedCash = initialCash + cashSales − cashRefunds (computed live while open, stored when closed).
+     * expectedCash = initialCash + cashSales − cashRefunds + cashIn − cashOut (computed live while open, stored when
+     * closed). cashIn / cashOut: cash put into / taken out of the drawer without an invoice ("thu / chi trong ca").
      * difference = actualCash − expectedCash (closed shifts). payments: successful amounts per method (cash,
      * bank_transfer), the part of an exchange paid by goods given back is left out. totalSales: invoices of the shift
      * minus the goods given back during it.
      */
     public record ShiftView(Integer shiftId, Integer staffId, String staffName,
                             LocalDateTime openedAt, LocalDateTime closedAt, BigDecimal initialCash,
-                            BigDecimal cashSales, BigDecimal cashRefunds, BigDecimal expectedCash,
+                            BigDecimal cashSales, BigDecimal cashRefunds, BigDecimal cashIn, BigDecimal cashOut,
+                            BigDecimal expectedCash,
                             BigDecimal actualCash, BigDecimal difference, long invoiceCount, BigDecimal totalSales,
                             Map<String, BigDecimal> payments, String note, boolean open) {
     }

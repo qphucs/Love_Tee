@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  AlertTriangle, Camera, CheckCircle2, ChevronDown, FileText, Gift, Lightbulb, LockKeyhole, Maximize2, RotateCcw, Minimize2, Wallet,
+  AlertTriangle, ArrowDownUp, Camera, CheckCircle2, ChevronDown, FileText, Gift, Lightbulb, LockKeyhole, Maximize2, RotateCcw, Minimize2, Wallet,
   PackageSearch, Plus, Printer, ShoppingCart, Ticket,
   Trash2, UserPlus, UserRound, X,
 } from 'lucide-react';
@@ -23,7 +23,7 @@ import ProductThumb from '../../components/pos/ProductThumb';
 import PosProductPicker from '../../components/pos/PosProductPicker';
 import CameraScanModal from '../../components/pos/CameraScanModal';
 import ReturnModal from '../../components/pos/ReturnModal';
-import { CloseShiftModal, OpenShiftForm, ShiftReportModal } from '../../components/pos/ShiftDialogs';
+import { CashMovementModal, CloseShiftModal, OpenShiftForm, ShiftReportModal } from '../../components/pos/ShiftDialogs';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
 import { formatDateTime } from '../../utils/formatDate';
@@ -515,6 +515,7 @@ const StaffPos = () => {
 
   // ---- đổi / trả: the return changes the stock, so the products are read again
   const [returning, setReturning] = useState(false);
+  const [cashOpen, setCashOpen] = useState(false); // "Thu / chi trong ca"
   const [exchangeReceipt, setExchangeReceipt] = useState(null); // new invoice of an exchange, for its receipt
   const returnDone = ({ returned, exchangeInvoice }) => {
     setReturning(false);
@@ -628,6 +629,9 @@ const StaffPos = () => {
                       </button>
                       <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setReturning(true); }} className={menuItem}>
                         <RotateCcw className="w-4 h-4" /> Đổi / trả hàng
+                      </button>
+                      <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setCashOpen(true); }} className={menuItem}>
+                        <ArrowDownUp className="w-4 h-4" /> Thu / chi trong ca
                       </button>
                       <button type="button" role="menuitem" onClick={startClosingShift} className={menuItem}>
                         <LockKeyhole className="w-4 h-4" /> Đóng ca #{shift.shiftId} (đếm két)
@@ -1024,6 +1028,13 @@ const StaffPos = () => {
       <CameraScanModal open={cameraOpen} onClose={() => setCameraOpen(false)} onCode={scan} />
 
       {returning && <ReturnModal onClose={() => setReturning(false)} onDone={returnDone} />}
+      {cashOpen && (
+        <CashMovementModal shift={shift} onClose={() => setCashOpen(false)}
+          onRecorded={(updated, type, amount) => {
+            setShift(updated);
+            toast.success(`Đã ghi ${type === 'out' ? 'chi' : 'thu'} ${formatCurrency(amount)}`);
+          }} />
+      )}
       {closingShift && (
         <CloseShiftModal shift={shift} unpaidTabs={unpaidTabs} onClose={() => setClosingShift(false)} onClosed={shiftClosed} />
       )}

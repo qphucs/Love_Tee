@@ -6,10 +6,14 @@ import com.lovetee.common.exception.ResourceNotFoundException;
 import com.lovetee.common.response.PageResponse;
 import com.lovetee.common.util.MoneyFormat;
 import com.lovetee.common.util.Paging;
+import com.lovetee.pos.dto.PosShiftDtos.CashMovementRequest;
+import com.lovetee.pos.dto.PosShiftDtos.CashMovementView;
 import com.lovetee.pos.dto.PosShiftDtos.CloseShiftRequest;
 import com.lovetee.pos.dto.PosShiftDtos.OpenShiftRequest;
 import com.lovetee.pos.dto.PosShiftDtos.ShiftView;
+import com.lovetee.pos.entity.PosCashMovement;
 import com.lovetee.pos.entity.PosShift;
+import com.lovetee.pos.repository.PosCashMovementRepository;
 import com.lovetee.pos.repository.PosReturnRepository;
 import com.lovetee.pos.repository.PosShiftRepository;
 import com.lovetee.security.AuthenticatedUser;
@@ -29,6 +33,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -37,6 +42,7 @@ import java.util.TreeMap;
  * selling; counter invoices and returns made meanwhile belong to it. Closing counts the drawer:
  * <pre>
  *   expected cash = initial cash + cash taken by the shift's invoices − cash given back for returns in the shift
+ *                   + cash put in (thu) − cash taken out (chi) without an invoice
  *   difference    = counted cash − expected cash   (a difference must be explained in the note)
  * </pre>
  * Bank transfers and the part of an exchange paid by goods given back never reach the drawer. One open shift per
@@ -51,6 +57,7 @@ public class PosShiftService {
 
     private final PosShiftRepository shiftRepository;
     private final PosReturnRepository returnRepository;
+    private final PosCashMovementRepository movementRepository;
     private final StaffAccessService staffAccessService;
     private final StaffProfileRepository staffProfileRepository;
     private final com.lovetee.schedule.WorkScheduleService scheduleService;
@@ -134,6 +141,50 @@ public class PosShiftService {
     }
 
     /**
+     * "Thu / chi trong ca": records cash put into or taken out of the drawer of the seller's open shift, with its
+     * reason. Taking out more than the drawer should hold is refused.
+     */
+    public ShiftView recordCashMovement(AuthenticatedUser user, CashMovementRequest request) {
+        StaffMember seller = staffAccessService.sellerOf(user);
+        PosShift shift = requireOpenShift(seller.staffId(), "ghi thu / chi");
+        BigDecimal amount = request.getAmount();
+        if (PosCashMovement.OUT.equals(request.getType())) {
+            BigDecimal inDrawer = expectedCash(shift);
+            if (amount.compareTo(inDrawer) > 0) {
+                throw new BadRequestException("Két chỉ còn " + MoneyFormat.vnd(inDrawer) + ", không chi được "
+                        + MoneyFormat.vnd(amount));
+            }
+        }
+        movementRepository.save(PosCashMovement.builder()
+                .shiftId(shift.getShiftId())
+                .movementType(request.getType())
+                .amount(amount)
+                .reason(request.getReason().trim())
+                .createdBy(seller.staffId())
+                .createdAt(now())
+                .build());
+        log.info("Shift {}: cash {} {} by staff {} ({})", shift.getShiftId(), request.getType(), amount,
+                seller.staffId(), request.getReason().trim());
+        return view(shift, seller.staffName());
+    }
+
+    /** Movements of a shift, oldest first: the seller their own shifts, the admin any. */
+    @Transactional(readOnly = true)
+    public List<CashMovementView> cashMovements(AuthenticatedUser user, Integer shiftId) {
+        StaffMember member = staffAccessService.memberOf(user);
+        PosShift shift = shiftRepository.findById(shiftId)
+                .filter(found -> member.isAdmin() || found.getStaffId().equals(member.staffId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy ca #" + shiftId));
+        List<PosCashMovement> rows = movementRepository.findByShiftIdOrderByCreatedAtAscMovementIdAsc(shift.getShiftId());
+        Map<Integer, String> names = new HashMap<>();
+        staffProfileRepository.findAllById(rows.stream().map(PosCashMovement::getCreatedBy).distinct().toList())
+                .forEach(profile -> names.put(profile.getStaffId(), profile.getFullName()));
+        return rows.stream().map(row -> new CashMovementView(row.getMovementId(), row.getShiftId(), row.getMovementType(),
+                row.getAmount(), row.getReason(), names.getOrDefault(row.getCreatedBy(), "Nhân viên #" + row.getCreatedBy()),
+                row.getCreatedAt())).toList();
+    }
+
+    /**
      * The seller's open shift, locked until the transaction ends (a sale or a return never overlaps the closing).
      * Selling and taking returns need one.
      */
@@ -151,7 +202,20 @@ public class PosShiftService {
     }
 
     private BigDecimal expectedCash(PosShift shift) {
-        return shift.getInitialCash().add(cashOf(paymentsOf(shift))).subtract(returnRepository.cashRefundsOf(shift.getShiftId()));
+        return shift.getInitialCash().add(cashOf(paymentsOf(shift))).subtract(returnRepository.cashRefundsOf(shift.getShiftId()))
+                .add(cashIn(shift)).subtract(cashOut(shift));
+    }
+
+    private BigDecimal cashIn(PosShift shift) {
+        return nonNull(movementRepository.totalOf(shift.getShiftId(), PosCashMovement.IN));
+    }
+
+    private BigDecimal cashOut(PosShift shift) {
+        return nonNull(movementRepository.totalOf(shift.getShiftId(), PosCashMovement.OUT));
+    }
+
+    private static BigDecimal nonNull(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
     }
 
     private Map<String, BigDecimal> paymentsOf(PosShift shift) {
@@ -171,13 +235,16 @@ public class PosShiftService {
         Map<String, BigDecimal> payments = paymentsOf(shift);
         BigDecimal cash = cashOf(payments);
         BigDecimal cashRefunds = returnRepository.cashRefundsOf(shift.getShiftId());
-        BigDecimal expected = shift.isOpen() ? shift.getInitialCash().add(cash).subtract(cashRefunds) : shift.getExpectedCash();
+        BigDecimal cashIn = cashIn(shift);
+        BigDecimal cashOut = cashOut(shift);
+        BigDecimal expected = shift.isOpen() ? shift.getInitialCash().add(cash).subtract(cashRefunds).add(cashIn).subtract(cashOut)
+                : shift.getExpectedCash();
         BigDecimal difference = shift.isOpen() || shift.getActualCash() == null || shift.getExpectedCash() == null ? null
                 : shift.getActualCash().subtract(shift.getExpectedCash());
         Object[] sales = shiftRepository.salesOf(shift.getShiftId()).stream().findFirst().orElse(new Object[]{0, BigDecimal.ZERO});
         BigDecimal sold = sales[1] == null ? BigDecimal.ZERO : (BigDecimal) sales[1];
         return new ShiftView(shift.getShiftId(), shift.getStaffId(), staffName, shift.getOpenedAt(), shift.getClosedAt(),
-                shift.getInitialCash(), cash, cashRefunds, expected, shift.getActualCash(), difference,
+                shift.getInitialCash(), cash, cashRefunds, cashIn, cashOut, expected, shift.getActualCash(), difference,
                 ((Number) sales[0]).longValue(), sold.subtract(returnRepository.returnedValueOf(shift.getShiftId())),
                 payments, shift.getNote(), shift.isOpen());
     }

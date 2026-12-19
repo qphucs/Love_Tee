@@ -156,8 +156,10 @@ export const CloseShiftModal = ({ shift, unpaidTabs, onClose, onClosed }) => {
           <dt className="text-gray-500">Mở ca lúc</dt><dd className="text-right">{formatDateTime(shift.openedAt, { seconds: false })}</dd>
           <dt className="text-gray-500">Số hoá đơn</dt><dd className="text-right">{shift.invoiceCount}</dd>
           <dt className="text-gray-500">Tiền đầu ca</dt><dd className="text-right">{formatCurrency(shift.initialCash)}</dd>
-          <dt className="text-gray-500">Tiền mặt thu trong ca</dt><dd className="text-right">{formatCurrency(shift.cashSales)}</dd>
+          <dt className="text-gray-500">Tiền mặt bán hàng</dt><dd className="text-right">{formatCurrency(shift.cashSales)}</dd>
           <dt className="text-gray-500">Tiền mặt hoàn khách trả hàng</dt><dd className="text-right">{Number(shift.cashRefunds) > 0 ? '−' : ''}{formatCurrency(shift.cashRefunds)}</dd>
+          {Number(shift.cashIn) > 0 && (<><dt className="text-gray-500">Thu trong ca</dt><dd className="text-right">+{formatCurrency(shift.cashIn)}</dd></>)}
+          {Number(shift.cashOut) > 0 && (<><dt className="text-gray-500">Chi trong ca</dt><dd className="text-right">−{formatCurrency(shift.cashOut)}</dd></>)}
           <dt className="font-semibold text-gray-900">Tiền mặt phải có trong két</dt><dd className="text-right font-bold text-gray-900">{formatCurrency(expected)}</dd>
         </dl>
         <div>
@@ -194,6 +196,126 @@ export const CloseShiftModal = ({ shift, unpaidTabs, onClose, onClosed }) => {
   );
 };
 
+const QUICK_REASONS = {
+  out: ['Trả phí ship', 'Mua túi, bao bì', 'Đồ dùng cửa hàng', 'Nộp tiền cho quản lý'],
+  in: ['Thêm tiền lẻ', 'Quản lý đưa thêm', 'Thu khác'],
+};
+
+/**
+ * "Thu / chi trong ca": cash put into or taken out of the drawer without an invoice (delivery fee, bags, change
+ * brought in), each with its reason. The drawer the system expects is updated at once, so closing still matches.
+ */
+export const CashMovementModal = ({ shift, onClose, onRecorded }) => {
+  const [type, setType] = useState('out');
+  const [amount, setAmount] = useState(null);
+  const [reason, setReason] = useState('');
+  const [rows, setRows] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let alive = true;
+    posApi.getCashMovements(shift.shiftId)
+      .then((list) => { if (alive) setRows(list || []); })
+      .catch(() => { if (alive) setRows([]); });
+    return () => { alive = false; };
+  }, [shift.shiftId]);
+
+  const submit = async (event) => {
+    event.preventDefault();
+    if (!amount) {
+      setError('Nhập số tiền.');
+      return;
+    }
+    if (!reason.trim()) {
+      setError('Ghi lý do để quản lý đối soát.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const updated = await posApi.recordCashMovement(type, amount, reason.trim());
+      setRows(await posApi.getCashMovements(shift.shiftId));
+      setAmount(null);
+      setReason('');
+      onRecorded(updated, type, amount);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const typeButton = (value, label) => (
+    <button type="button" onClick={() => { setType(value); setError(''); }} aria-pressed={type === value}
+      className={`flex-1 py-2 rounded-lg text-sm font-semibold ${type === value
+        ? (value === 'out' ? 'bg-red-600 text-white' : 'bg-emerald-600 text-white')
+        : 'text-gray-600 hover:bg-gray-100'}`}>
+      {label}
+    </button>
+  );
+
+  return (
+    <Modal open size="md" title="Thu / chi trong ca" onClose={onClose}
+      footer={<button type="button" onClick={onClose} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Đóng</button>}>
+      <div className="space-y-4 text-sm">
+        <p className="rounded-xl bg-gray-50 px-3 py-2 flex justify-between">
+          <span className="text-gray-500">Tiền mặt trong két (dự kiến)</span>
+          <span className="font-bold text-gray-900">{formatCurrency(shift.expectedCash)}</span>
+        </p>
+        <form onSubmit={submit} className="space-y-3">
+          <div className="flex gap-1 rounded-xl bg-gray-50 p-1">
+            {typeButton('out', 'Chi (lấy tiền ra)')}
+            {typeButton('in', 'Thu (bỏ tiền vào)')}
+          </div>
+          <label className="block">
+            <span className="font-medium text-gray-700">Số tiền</span>
+            <MoneyInput value={amount} onValueChange={setAmount} min={0} label="Số tiền thu chi" autoFocus
+              className="mt-1 w-full input-field text-lg" placeholder="0" />
+          </label>
+          <label className="block">
+            <span className="font-medium text-gray-700">Lý do</span>
+            <input value={reason} onChange={(event) => setReason(event.target.value)} maxLength={200}
+              className="mt-1 w-full input-field" placeholder={type === 'out' ? 'VD: trả phí ship đơn cho khách' : 'VD: quản lý đưa thêm tiền lẻ'} />
+          </label>
+          <div className="flex flex-wrap gap-2">
+            {QUICK_REASONS[type].map((text) => (
+              <button key={text} type="button" onClick={() => setReason(text)}
+                className={`px-3 py-1 rounded-full text-xs border ${reason === text ? 'border-primary-600 bg-primary-50 text-primary-700' : 'border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
+                {text}
+              </button>
+            ))}
+          </div>
+          {error && <p className="text-red-600">{error}</p>}
+          <button type="submit" disabled={busy} className="btn-primary w-full py-2.5 disabled:opacity-50">
+            {type === 'out' ? 'Ghi khoản chi' : 'Ghi khoản thu'}
+          </button>
+        </form>
+        <div>
+          <p className="font-medium text-gray-700 mb-2">Đã ghi trong ca</p>
+          {rows == null ? <p className="text-gray-400">Đang tải...</p> : rows.length === 0 ? (
+            <p className="text-gray-400">Chưa có khoản thu / chi nào.</p>
+          ) : (
+            <ul className="divide-y divide-gray-100 rounded-xl border border-gray-100">
+              {rows.map((row) => (
+                <li key={row.movementId} className="flex items-center justify-between gap-3 px-3 py-2">
+                  <span className="min-w-0">
+                    <span className="block truncate text-gray-900">{row.reason}</span>
+                    <span className="block text-xs text-gray-400">{formatDateTime(row.createdAt, { seconds: false })} · {row.createdByName}</span>
+                  </span>
+                  <span className={`font-semibold tabular-nums whitespace-nowrap ${row.type === 'out' ? 'text-red-600' : 'text-emerald-700'}`}>
+                    {row.type === 'out' ? '−' : '+'}{formatCurrency(row.amount)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    </Modal>
+  );
+};
+
 /** Lines of the shift report ("Phiếu chốt ca"), shared by the screen and the printout. */
 const reportRows = (shift) => [
   ['Thu ngân', shift.staffName],
@@ -204,6 +326,8 @@ const reportRows = (shift) => [
   ...Object.entries(shift.payments || {}).map(([method, amount]) => [`  ${PAYMENT_METHOD_LABELS[method] || method}`, formatCurrency(amount)]),
   ['Tiền đầu ca', formatCurrency(shift.initialCash)],
   ['Tiền mặt hoàn khách', formatCurrency(shift.cashRefunds)],
+  ['Thu trong ca', formatCurrency(shift.cashIn ?? 0)],
+  ['Chi trong ca', formatCurrency(shift.cashOut ?? 0)],
   ['Tiền mặt phải có', formatCurrency(shift.expectedCash)],
   ['Tiền mặt đếm được', shift.actualCash == null ? '—' : formatCurrency(shift.actualCash)],
   ['Chênh lệch', shift.difference == null ? '—' : `${Number(shift.difference) > 0 ? '+' : ''}${formatCurrency(shift.difference)}`],

@@ -35,6 +35,10 @@ export const posApi = {
   openShift: (initialCash) => apiV2.post('/pos/shifts', { initialCash }),
   /** The seller closes their own shift, the admin any open one; a difference needs a note. */
   closeShift: (shiftId, actualCash, note) => apiV2.post(`/pos/shifts/${shiftId}/actions/close`, { actualCash, note }),
+  /** Thu / chi trong ca: type 'in' (thu) or 'out' (chi), amount, reason -> the open shift, drawer recomputed. */
+  recordCashMovement: (type, amount, reason) => apiV2.post('/pos/shifts/current/cash-movements', { type, amount, reason }),
+  /** Movements of a shift, oldest first. */
+  getCashMovements: (shiftId) => apiV2.get(`/pos/shifts/${shiftId}/cash-movements`),
   /** Lịch sử ca: params staffId (admin), from, to (yyyy-MM-dd), page, size -> page of shifts, newest first. */
   getShifts: (params, options) => apiV2.get('/pos/shifts', { params, ...options }),
   /**

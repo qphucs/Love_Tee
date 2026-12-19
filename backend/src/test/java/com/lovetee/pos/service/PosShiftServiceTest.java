@@ -3,10 +3,13 @@ package com.lovetee.pos.service;
 import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ConflictException;
 import com.lovetee.common.exception.ResourceNotFoundException;
+import com.lovetee.pos.dto.PosShiftDtos.CashMovementRequest;
 import com.lovetee.pos.dto.PosShiftDtos.CloseShiftRequest;
 import com.lovetee.pos.dto.PosShiftDtos.OpenShiftRequest;
 import com.lovetee.pos.dto.PosShiftDtos.ShiftView;
+import com.lovetee.pos.entity.PosCashMovement;
 import com.lovetee.pos.entity.PosShift;
+import com.lovetee.pos.repository.PosCashMovementRepository;
 import com.lovetee.pos.repository.PosReturnRepository;
 import com.lovetee.pos.repository.PosShiftRepository;
 import com.lovetee.security.AuthenticatedUser;
@@ -39,6 +42,7 @@ class PosShiftServiceTest {
 
     private final PosShiftRepository shiftRepository = mock(PosShiftRepository.class);
     private final PosReturnRepository returnRepository = mock(PosReturnRepository.class);
+    private final PosCashMovementRepository movements = mock(PosCashMovementRepository.class);
     private final StaffAccessService access = mock(StaffAccessService.class);
     private final com.lovetee.schedule.WorkScheduleService schedules = mock(com.lovetee.schedule.WorkScheduleService.class);
     private PosShiftService service;
@@ -46,7 +50,7 @@ class PosShiftServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new PosShiftService(shiftRepository, returnRepository, access, mock(StaffProfileRepository.class), schedules,
+        service = new PosShiftService(shiftRepository, returnRepository, movements, access, mock(StaffProfileRepository.class), schedules,
                 Clock.fixed(Instant.parse("2026-11-28T10:00:00Z"), ZONE));
         StaffMember seller = new StaffMember(20, "staff", 5, "Lê Thu Ngân");
         when(access.sellerOf(STAFF)).thenReturn(seller);
@@ -88,6 +92,63 @@ class PosShiftServiceTest {
         assertThat(view.payments()).containsOnlyKeys("cash", "bank_transfer");
         assertThat(view.totalSales()).isEqualByComparingTo("1450000");
         assertThat(view.open()).isTrue();
+    }
+
+    private static CashMovementRequest movement(String type, long amount, String reason) {
+        CashMovementRequest request = new CashMovementRequest();
+        request.setType(type);
+        request.setAmount(BigDecimal.valueOf(amount));
+        request.setReason(reason);
+        return request;
+    }
+
+    @Test
+    void cashPutInAndTakenOutChangesWhatTheDrawerMustHold() {
+        when(movements.totalOf(7, PosCashMovement.IN)).thenReturn(BigDecimal.valueOf(200_000));
+        when(movements.totalOf(7, PosCashMovement.OUT)).thenReturn(BigDecimal.valueOf(50_000));
+
+        ShiftView view = service.currentShift(STAFF);
+
+        // 1.550.000 + 200.000 thu − 50.000 chi
+        assertThat(view.cashIn()).isEqualByComparingTo("200000");
+        assertThat(view.cashOut()).isEqualByComparingTo("50000");
+        assertThat(view.expectedCash()).isEqualByComparingTo("1700000");
+        service.closeShift(STAFF, 7, counted(1_700_000, null));
+        assertThat(shift.getExpectedCash()).isEqualByComparingTo("1700000");
+    }
+
+    @Test
+    void aMovementIsRecordedOnTheOpenShiftWithItsReason() {
+        service.recordCashMovement(STAFF, movement("out", 30_000, "  Trả phí ship Grab "));
+
+        verify(movements).save(argThat(saved -> saved.getShiftId() == 7 && "out".equals(saved.getMovementType())
+                && saved.getAmount().compareTo(BigDecimal.valueOf(30_000)) == 0
+                && "Trả phí ship Grab".equals(saved.getReason()) && saved.getCreatedBy() == 5
+                && saved.getCreatedAt() != null));
+    }
+
+    @Test
+    void takingOutMoreThanTheDrawerHoldsIsRefused() {
+        assertThatThrownBy(() -> service.recordCashMovement(STAFF, movement("out", 1_600_000, "Mua kệ")))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("1.550.000");
+        verify(movements, never()).save(any());
+    }
+
+    @Test
+    void noMovementWithoutAnOpenShift() {
+        when(shiftRepository.findOpenByStaffId(5)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.recordCashMovement(STAFF, movement("in", 100_000, "Thêm tiền lẻ")))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("ghi thu / chi");
+    }
+
+    @Test
+    void aSellerSeesOnlyTheMovementsOfTheirOwnShifts() {
+        when(shiftRepository.findById(7)).thenReturn(Optional.of(shift));
+        when(movements.findByShiftIdOrderByCreatedAtAscMovementIdAsc(7)).thenReturn(List.of());
+
+        assertThat(service.cashMovements(STAFF, 7)).isEmpty();
+        assertThat(service.cashMovements(ADMIN, 7)).isEmpty();
+        assertThatThrownBy(() -> service.cashMovements(OTHER, 7)).isInstanceOf(ResourceNotFoundException.class);
     }
 
     @Test
