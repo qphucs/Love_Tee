@@ -104,12 +104,13 @@ export const OpenShiftForm = ({ onOpened, isAdmin = false, pendingTabs = 0 }) =>
 };
 
 /**
- * Closing the shift: the seller counts the drawer note by note (or types the total), sees at once the cash the
- * system expects (đầu ca + tiền mặt thu) and the difference; a difference must be explained. Sale tabs not paid yet
- * (unpaidTabs: [{ id, no, units, customerName }]) do not block it: the seller confirms they move to the next shift (they
- * stay saved on this device and come back when the seller opens a shift again). Their money is not in the drawer.
+ * "Kiểm đếm két": the seller counts the drawer note by note (or types the total), sees at once the cash the system
+ * expects and the difference; a difference must be explained. Sale tabs not paid yet (unpaidTabs: [{ id, no, units,
+ * customerName }]) do not block it: the seller confirms they move to the next shift (they stay saved on this device and
+ * come back when the seller opens a shift again). Their money is not in the drawer. Used by the "Chốt ca" page and by
+ * the admin closing a forgotten shift (CloseShiftModal).
  */
-export const CloseShiftModal = ({ shift, unpaidTabs = [], onClose, onClosed }) => {
+export const CashCountForm = ({ shift, unpaidTabs = [], onClosed, noteColumns = 3 }) => {
   const [keepUnpaid, setKeepUnpaid] = useState(false);
   const [counts, setCounts] = useState({});
   const [typed, setTyped] = useState(null); // total typed directly instead of counting notes
@@ -147,82 +148,83 @@ export const CloseShiftModal = ({ shift, unpaidTabs = [], onClose, onClosed }) =
   };
 
   return (
-    <Modal open size="lg" title="Chốt ca" onClose={onClose}
-      footer={(
-        <>
-          <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Huỷ</button>
-          <button type="button" onClick={submit} disabled={busy || (unpaidTabs.length > 0 && !keepUnpaid)}
-            className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50">
-            <LockKeyhole className="w-4 h-4" /> Chốt ca
-          </button>
-        </>
-      )}>
-      <div className="space-y-4 text-sm">
-        {unpaidTabs.length > 0 && (
-          <div className="rounded-xl bg-amber-50 text-amber-900 px-3 py-2.5 space-y-2">
-            <p className="font-semibold inline-flex items-start gap-2">
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-              Còn {unpaidTabs.length} đơn chưa thanh toán
-            </p>
-            <ul className="text-xs space-y-0.5 pl-6 list-disc">
-              {unpaidTabs.map((tab) => (
-                <li key={tab.id}>Đơn {tab.no}: {tab.units} sản phẩm · {tab.customerName || 'chưa chọn khách'}</li>
-              ))}
-            </ul>
-            <p className="text-xs">
-              Kiểm tra kỹ: tiền của các đơn này chưa vào két và không tính vào ca này. Nếu vẫn chốt ca, các đơn được giữ lại
-              trên máy này và hiện lại khi bạn mở ca sau.
-            </p>
-            <label className="flex items-center gap-2 text-sm font-medium">
-              <input type="checkbox" checked={keepUnpaid} onChange={(event) => { setKeepUnpaid(event.target.checked); setError(''); }}
-                className="w-4 h-4 accent-primary-600" />
-              Tôi đã kiểm tra, chuyển {unpaidTabs.length} đơn sang ca sau
-            </label>
-          </div>
-        )}
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-1.5 rounded-xl bg-gray-50 p-3">
-          <dt className="text-gray-500">Mở ca lúc</dt><dd className="text-right">{formatDateTime(shift.openedAt, { seconds: false })}</dd>
-          <dt className="text-gray-500">Số hoá đơn</dt><dd className="text-right">{shift.invoiceCount}</dd>
-          <dt className="text-gray-500">Tiền đầu ca</dt><dd className="text-right">{formatCurrency(shift.initialCash)}</dd>
-          <dt className="text-gray-500">Tiền mặt bán hàng</dt><dd className="text-right">{formatCurrency(shift.cashSales)}</dd>
-          <dt className="text-gray-500">Tiền mặt hoàn khách trả hàng</dt><dd className="text-right">{Number(shift.cashRefunds) > 0 ? '−' : ''}{formatCurrency(shift.cashRefunds)}</dd>
-          {Number(shift.cashIn) > 0 && (<><dt className="text-gray-500">Thu trong ca</dt><dd className="text-right">+{formatCurrency(shift.cashIn)}</dd></>)}
-          {Number(shift.cashOut) > 0 && (<><dt className="text-gray-500">Chi trong ca</dt><dd className="text-right">−{formatCurrency(shift.cashOut)}</dd></>)}
-          <dt className="font-semibold text-gray-900">Tiền mặt phải có trong két</dt><dd className="text-right font-bold text-gray-900">{formatCurrency(expected)}</dd>
-        </dl>
-        <div>
-          <p className="font-medium text-gray-700 mb-2">Đếm tiền trong két</p>
-          <div className="grid grid-cols-3 gap-2">
-            {NOTES.map((value) => (
-              <label key={value} className="flex items-center gap-2 rounded-lg border border-gray-100 px-2 py-1.5">
-                <span className="w-16 text-xs text-gray-600">{formatCurrency(value)}</span>
-                <QuantityInput value={counts[value] ?? null} min={0} allowEmpty label={`Số tờ ${value}`}
-                  onValueChange={(count) => { setTyped(null); setCounts((current) => ({ ...current, [value]: count })); }}
-                  className="w-full px-2 py-1 border border-gray-200 rounded-md text-right" placeholder="0" />
-              </label>
+    <div className="space-y-4 text-sm">
+      {unpaidTabs.length > 0 && (
+        <div className="rounded-xl bg-amber-50 text-amber-900 px-3 py-2.5 space-y-2">
+          <p className="font-semibold inline-flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            Còn {unpaidTabs.length} đơn chưa thanh toán
+          </p>
+          <ul className="text-xs space-y-0.5 pl-6 list-disc">
+            {unpaidTabs.map((tab) => (
+              <li key={tab.id}>Đơn {tab.no}: {tab.units} sản phẩm · {tab.customerName || 'chưa chọn khách'}</li>
             ))}
-          </div>
-          <label className="block mt-3">
-            <span className="text-gray-600">Hoặc nhập tổng tiền đếm được</span>
-            <MoneyInput value={typed ?? (actual ?? null)} onValueChange={(value) => setTyped(value)} min={0} label="Tiền đếm được"
-              className="mt-1 w-full input-field" placeholder="0" />
+          </ul>
+          <p className="text-xs">
+            Kiểm tra kỹ: tiền của các đơn này chưa vào két và không tính vào ca này. Nếu vẫn chốt ca, các đơn được giữ lại
+            trên máy này và hiện lại khi bạn mở ca sau.
+          </p>
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input type="checkbox" checked={keepUnpaid} onChange={(event) => { setKeepUnpaid(event.target.checked); setError(''); }}
+              className="w-4 h-4 accent-primary-600" />
+            Tôi đã kiểm tra, chuyển {unpaidTabs.length} đơn sang ca sau
           </label>
         </div>
-        {difference != null && (
-          <p className={`rounded-xl px-3 py-2 font-semibold ${difference === 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}>
-            {difference === 0 ? 'Khớp với hệ thống' : `${difference > 0 ? 'Dư' : 'Thiếu'} ${formatCurrency(Math.abs(difference))} so với hệ thống`}
-          </p>
-        )}
-        <label className="block">
-          <span className="text-gray-600">Ghi chú {difference ? <span className="text-red-600">(bắt buộc khi lệch tiền)</span> : '(không bắt buộc)'}</span>
-          <textarea value={note} onChange={(event) => setNote(event.target.value)} rows={2} maxLength={1000}
-            className="mt-1 w-full input-field" placeholder="VD: thối nhầm tiền cho khách, đã báo quản lý" />
-        </label>
-        {error && <p className="text-red-600">{error}</p>}
+      )}
+      <div className="rounded-xl border border-primary-200 bg-primary-50/60 px-4 py-3">
+        <p className="text-xs font-semibold uppercase tracking-wide text-primary-700">Tiền mặt phải có trong két</p>
+        <p className="text-2xl font-bold text-primary-700 tabular-nums">{formatCurrency(expected)}</p>
+        <p className="text-xs text-gray-500 mt-0.5">
+          Đầu ca {formatCurrency(shift.initialCash)} + bán {formatCurrency(shift.cashSales)}
+          {Number(shift.cashRefunds) > 0 && ` − hoàn ${formatCurrency(shift.cashRefunds)}`}
+          {Number(shift.cashIn) > 0 && ` + thu ${formatCurrency(shift.cashIn)}`}
+          {Number(shift.cashOut) > 0 && ` − chi ${formatCurrency(shift.cashOut)}`}
+        </p>
       </div>
-    </Modal>
+      <div>
+        <p className="font-medium text-gray-700 mb-2">Đếm tiền trong két</p>
+        <div className={`grid gap-2 ${noteColumns === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
+          {NOTES.map((value) => (
+            <label key={value} className="flex items-center gap-2 rounded-lg border border-gray-100 px-2 py-1.5">
+              <span className="w-16 text-xs text-gray-600">{formatCurrency(value)}</span>
+              <QuantityInput value={counts[value] ?? null} min={0} allowEmpty label={`Số tờ ${value}`}
+                onValueChange={(count) => { setTyped(null); setCounts((current) => ({ ...current, [value]: count })); }}
+                className="w-full px-2 py-1 border border-gray-200 rounded-md text-right" placeholder="0" />
+            </label>
+          ))}
+        </div>
+        <label className="block mt-3">
+          <span className="text-gray-600">Hoặc nhập tổng tiền đếm được</span>
+          <MoneyInput value={typed ?? (actual ?? null)} onValueChange={(value) => setTyped(value)} min={0} label="Tiền đếm được"
+            className="mt-1 w-full input-field" placeholder="0" />
+        </label>
+      </div>
+      {difference != null && (
+        <p className={`rounded-xl px-3 py-2 font-semibold ${difference === 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}>
+          {difference === 0 ? 'Khớp với hệ thống' : `${difference > 0 ? 'Dư' : 'Thiếu'} ${formatCurrency(Math.abs(difference))} so với hệ thống`}
+        </p>
+      )}
+      <label className="block">
+        <span className="text-gray-600">Ghi chú {difference ? <span className="text-red-600">(bắt buộc khi lệch tiền)</span> : '(không bắt buộc)'}</span>
+        <textarea value={note} onChange={(event) => setNote(event.target.value)} rows={2} maxLength={1000}
+          className="mt-1 w-full input-field" placeholder="VD: thối nhầm tiền cho khách, đã báo quản lý" />
+      </label>
+      {error && <p className="text-red-600">{error}</p>}
+      <button type="button" onClick={submit} disabled={busy || (unpaidTabs.length > 0 && !keepUnpaid)}
+        className="w-full py-3 rounded-xl bg-primary-600 text-white font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50">
+        <LockKeyhole className="w-4 h-4" /> Chốt ca
+      </button>
+    </div>
   );
 };
+
+/** The admin closes a shift a seller forgot, counting the drawer for them (from "Lịch sử ca"). */
+export const CloseShiftModal = ({ shift, unpaidTabs = [], onClose, onClosed }) => (
+  <Modal open size="lg" title={`Chốt ca #${shift.shiftId}`} onClose={onClose}
+    footer={<button type="button" onClick={onClose} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Huỷ</button>}>
+    <CashCountForm shift={shift} unpaidTabs={unpaidTabs} onClosed={onClosed} />
+  </Modal>
+);
 
 const QUICK_REASONS = {
   out: ['Trả phí ship', 'Mua túi, bao bì', 'Đồ dùng cửa hàng', 'Nộp tiền cho quản lý'],
@@ -435,26 +437,65 @@ export const printShiftReport = (shift, report = null) => {
   win.print();
 };
 
-/**
- * "Báo cáo chốt ca": shown right after closing, from "Lịch sử ca" and for the open shift (menu Thao tác). Loads the full
- * report (discounts, payments, categories, products, vouchers, cash in / out); prints it at receipt width.
- */
-export const ShiftReportModal = ({ shift, onClose }) => {
-  const [loaded, setLoaded] = useState(null); // { shiftId, report }
-  const [failed, setFailed] = useState(null); // shiftId whose report could not be loaded
+/** Loads the full report of a shift; reload whenever version changes. */
+export const useShiftReport = (shiftId, version = 0) => {
+  const [loaded, setLoaded] = useState(null); // { key, report }
+  const [failed, setFailed] = useState(null); // key whose report could not be loaded
+  const key = `${shiftId}:${version}`;
 
   useEffect(() => {
+    if (!shiftId) return undefined;
     let alive = true;
-    posApi.getShiftReport(shift.shiftId)
-      .then((value) => { if (alive) setLoaded({ shiftId: shift.shiftId, report: value }); })
-      .catch(() => { if (alive) setFailed(shift.shiftId); });
+    posApi.getShiftReport(shiftId)
+      .then((value) => { if (alive) setLoaded({ key, report: value }); })
+      .catch(() => { if (alive) setFailed(key); });
     return () => { alive = false; };
-  }, [shift.shiftId]);
+  }, [shiftId, key]);
 
-  const report = loaded?.shiftId === shift.shiftId ? loaded.report : null;
+  // keeps showing the previous report while a newer version loads
+  const report = loaded && loaded.key.startsWith(`${shiftId}:`) ? loaded.report : null;
+  return { report, failed: failed === key, loading: Boolean(shiftId) && loaded?.key !== key && failed !== key };
+};
+
+/** The sections of the report (tables and rows), on screen. */
+export const ShiftReportBody = ({ shift, report, failed = false, loading = false }) => (
+  <div className="space-y-5 text-sm">
+    {failed && <p className="rounded-xl bg-amber-50 text-amber-800 px-3 py-2">Không tải được báo cáo chi tiết, chỉ hiện số liệu chính của ca.</p>}
+    {reportSections(shift, report).map((section) => (
+      <section key={section.title}>
+        <h3 className="text-xs font-bold uppercase tracking-wide text-gray-500 mb-1.5">{section.title}</h3>
+        {section.rows ? (
+          <dl className="divide-y divide-gray-100 rounded-xl border border-gray-100 bg-white px-3">
+            {section.rows.map(([label, value]) => (
+              <div key={label} className="flex justify-between gap-4 py-1.5">
+                <dt className="text-gray-500">{label}</dt>
+                <dd className={`font-medium tabular-nums ${label === 'Chênh lệch' && shift.difference != null && Number(shift.difference) !== 0 ? 'text-red-600' : 'text-gray-900'}`}>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : (
+          <table className="w-full rounded-xl border border-gray-100 bg-white">
+            <thead className="bg-gray-50 text-xs text-gray-500">
+              <tr>{section.head.map((cell, index) => <th key={cell} className={`px-3 py-1.5 font-semibold ${index ? 'text-right' : 'text-left'}`}>{cell}</th>)}</tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {section.lines.map((cells, row) => (
+                <tr key={row}>{cells.map((cell, index) => <td key={index} className={`px-3 py-1.5 ${index ? 'text-right tabular-nums whitespace-nowrap' : 'text-gray-900'}`}>{cell}</td>)}</tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+    ))}
+    {loading && !report && <p className="text-gray-400">Đang tải báo cáo chi tiết...</p>}
+    {shift.note && <p className="text-gray-700"><span className="text-gray-500">Ghi chú:</span> {shift.note}</p>}
+  </div>
+);
+
+/** "Báo cáo chốt ca" in a window: right after closing and from "Lịch sử ca"; prints at receipt width. */
+export const ShiftReportModal = ({ shift, onClose }) => {
+  const { report, failed, loading } = useShiftReport(shift.shiftId);
   const current = report?.shift ?? shift;
-  const loading = !report && failed !== shift.shiftId;
-
   return (
     <Modal open size="lg" title={`Báo cáo chốt ca #${shift.shiftId}`} onClose={onClose}
       footer={(
@@ -466,37 +507,7 @@ export const ShiftReportModal = ({ shift, onClose }) => {
           <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-semibold">Xong</button>
         </>
       )}>
-      <div className="space-y-5 text-sm">
-        {failed === shift.shiftId && <p className="rounded-xl bg-amber-50 text-amber-800 px-3 py-2">Không tải được báo cáo chi tiết, chỉ hiện số liệu chính của ca.</p>}
-        {reportSections(current, report).map((section) => (
-          <section key={section.title}>
-            <h3 className="text-xs font-bold uppercase tracking-wide text-gray-500 mb-1.5">{section.title}</h3>
-            {section.rows ? (
-              <dl className="divide-y divide-gray-100 rounded-xl border border-gray-100 px-3">
-                {section.rows.map(([label, value]) => (
-                  <div key={label} className="flex justify-between gap-4 py-1.5">
-                    <dt className="text-gray-500">{label}</dt>
-                    <dd className={`font-medium tabular-nums ${label === 'Chênh lệch' && Number(current.difference) !== 0 && current.difference != null ? 'text-red-600' : 'text-gray-900'}`}>{value}</dd>
-                  </div>
-                ))}
-              </dl>
-            ) : (
-              <table className="w-full rounded-xl border border-gray-100">
-                <thead className="bg-gray-50 text-xs text-gray-500">
-                  <tr>{section.head.map((cell, index) => <th key={cell} className={`px-3 py-1.5 font-semibold ${index ? 'text-right' : 'text-left'}`}>{cell}</th>)}</tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100">
-                  {section.lines.map((cells, row) => (
-                    <tr key={row}>{cells.map((cell, index) => <td key={index} className={`px-3 py-1.5 ${index ? 'text-right tabular-nums whitespace-nowrap' : 'text-gray-900'}`}>{cell}</td>)}</tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </section>
-        ))}
-        {loading && <p className="text-gray-400">Đang tải báo cáo chi tiết...</p>}
-        {current.note && <p className="text-gray-700"><span className="text-gray-500">Ghi chú:</span> {current.note}</p>}
-      </div>
+      <ShiftReportBody shift={current} report={report} failed={failed} loading={loading} />
     </Modal>
   );
 };

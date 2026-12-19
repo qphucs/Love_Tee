@@ -45,9 +45,10 @@ Backend la lop chan that (SecurityConfig + kiem tra pham vi cua hang trong servi
 
 - **Phải mở ca mới bán được.** Mở ca: đếm tiền mặt đầu ca; nhân viên chỉ mở trong ca làm đã duyệt của lịch làm, admin
   mở lúc nào cũng được. Hoá đơn và phiếu đổi / trả tại quầy thuộc ca đang mở của người bán.
-- **Thu / chi trong ca** (menu Thao tác): ghi tiền mặt lấy ra khỏi két (trả phí ship, mua túi...) hoặc bỏ thêm vào
+- **Ca bán hàng** (menu trái): tab Ca hiện tại (két, doanh thu, hoá đơn, thu / chi, hàng bán) và Lịch sử ca.
+- **Thu / chi trong ca** (trang Ca bán hàng): ghi tiền mặt lấy ra khỏi két (trả phí ship, mua túi...) hoặc bỏ thêm vào
   (tiền lẻ), mỗi khoản có lý do và người ghi; không chi quá số tiền két đang có (migration 040).
-- **Chốt ca**: tiền mặt phải có = đầu ca + tiền mặt bán − tiền mặt hoàn khách + thu − chi. Nhân viên đếm két (theo
+- **Chốt ca** (trang riêng: báo cáo bên trái, kiểm đếm két bên phải): tiền mặt phải có = đầu ca + tiền mặt bán − tiền mặt hoàn khách + thu − chi. Nhân viên đếm két (theo
   từng mệnh giá hoặc nhập tổng); lệch tiền thì bắt buộc ghi lý do. Phiếu chốt ca in được; admin xem **Lịch sử ca**.
 - Trang `/staff/pos`: ô tìm kiếm (tên, ID, SKU; quét SKU rồi Enter) và nút **Đổi / trả** trên lưới sản phẩm; bên phải là
   các tab đơn, khách hàng, giỏ, voucher và thanh toán.

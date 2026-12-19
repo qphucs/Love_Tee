@@ -56,6 +56,11 @@ public final class PosShiftDtos {
                                    String createdByName, LocalDateTime createdAt) {
     }
 
+    /** An invoice of the shift (every status), newest first. customerName: receiver or customer, null for a walk-in. */
+    public record ShiftInvoice(Long invoiceId, String invoiceCode, LocalDateTime createdAt, String customerName,
+                               BigDecimal grandTotal, String invoiceStatus, String paymentStatus) {
+    }
+
     /** A row of the shift report: name, quantity (units, or invoices for payments and vouchers), amount. */
     public record ReportLine(String name, long quantity, BigDecimal amount) {
     }
@@ -69,7 +74,8 @@ public final class PosShiftDtos {
     public record ShiftReport(ShiftView shift, long invoices, BigDecimal grossSales, BigDecimal averageInvoice, BigDecimal saleDiscount,
                               BigDecimal voucherDiscount, java.util.List<ReportLine> payments,
                               java.util.List<ReportLine> categories, java.util.List<ReportLine> products,
-                              java.util.List<ReportLine> vouchers, java.util.List<CashMovementView> cashMovements) {
+                              java.util.List<ReportLine> vouchers, java.util.List<CashMovementView> cashMovements,
+                              java.util.List<ShiftInvoice> invoiceList) {
     }
 
     /**

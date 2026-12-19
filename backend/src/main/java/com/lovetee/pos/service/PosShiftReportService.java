@@ -1,6 +1,7 @@
 package com.lovetee.pos.service;
 
 import com.lovetee.pos.dto.PosShiftDtos.ReportLine;
+import com.lovetee.pos.dto.PosShiftDtos.ShiftInvoice;
 import com.lovetee.pos.dto.PosShiftDtos.ShiftReport;
 import com.lovetee.pos.dto.PosShiftDtos.ShiftView;
 import com.lovetee.security.AuthenticatedUser;
@@ -85,8 +86,18 @@ public class PosShiftReportService {
 
                 GROUP BY COALESCE(v.code, cv_v.code, N'Voucher') ORDER BY 3 DESC""", params, this::line);
 
+        // every invoice of the shift (cancelled / refunded ones too, with their status), newest first
+        List<ShiftInvoice> invoiceList = jdbc.query("""
+                SELECT TOP 200 i.invoice_id, i.invoice_code, i.created_at, COALESCE(NULLIF(i.receiver_name, N''), c.full_name),
+                       i.grand_total, i.invoice_status, i.payment_status
+                FROM invoices i LEFT JOIN customer_profiles c ON c.customer_id = i.customer_id
+                WHERE i.shift_id = :shiftId
+                ORDER BY i.created_at DESC, i.invoice_id DESC""", params,
+                (rs, row) -> new ShiftInvoice(rs.getLong(1), rs.getString(2), rs.getTimestamp(3).toLocalDateTime(),
+                        rs.getString(4), rs.getBigDecimal(5), rs.getString(6), rs.getString(7)));
+
         return new ShiftReport(shift, invoices, sales[1], average, saleDiscount, sales[2], payments, categories, products, vouchers,
-                shiftService.cashMovements(user, shiftId));
+                shiftService.cashMovements(user, shiftId), invoiceList);
     }
 
     private ReportLine line(java.sql.ResultSet rs, int row) throws java.sql.SQLException {

@@ -13,9 +13,9 @@ import { formatDateTime } from '../../utils/formatDate';
 
 /**
  * /staff/shifts and /admin/shifts — "Lịch sử ca": each shift with its sales, the cash expected and counted and the
- * difference (red when the drawer did not match). The admin sees every seller, a seller only their own shifts.
+ * difference (red when the drawer did not match). embedded: shown as a tab of "Ca bán hàng" (no own title). The admin sees every seller, a seller only their own shifts.
  */
-const ShiftHistory = () => {
+const ShiftHistory = ({ embedded = false }) => {
   const shiftList = useListQuery({
     defaults: { from: '', to: '' },
     fetcher: ({ from, to, page, size }, options) => posApi.getShifts({ from: from || undefined, to: to || undefined, page, size }, options),
@@ -28,11 +28,11 @@ const ShiftHistory = () => {
 
   return (
     <div className="list-page space-y-5">
-      <div>
+      {!embedded && <div>
         <h2 className="text-xl font-bold text-gray-900 inline-flex items-center gap-2"><History className="w-5 h-5 text-primary-500" /> Lịch sử ca</h2>
         <p className="text-sm text-gray-500 mt-1">Mỗi ca: tiền đầu ca, tiền mặt thu, tiền phải có, tiền đếm được khi chốt ca. Ca lệch tiền tô đỏ, bấm vào để xem và in phiếu chốt ca.
           {isAdmin && ' Bấm vào ca "Đang mở" để đóng ca hộ nhân viên quên đóng.'}</p>
-      </div>
+      </div>}
       <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-wrap items-center gap-3 text-sm">
         <span className="text-gray-600">Mở ca từ</span>
         <input type="date" value={params.from} max={params.to || undefined} onChange={(event) => setParams({ from: event.target.value })}

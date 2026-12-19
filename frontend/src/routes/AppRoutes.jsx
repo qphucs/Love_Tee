@@ -65,6 +65,8 @@ import StaffPos from '../pages/staff/StaffPos';
 import StaffInvoices from '../pages/staff/StaffInvoices';
 import StaffCustomers from '../pages/staff/StaffCustomers';
 import ShiftHistory from '../pages/staff/ShiftHistory';
+import ShiftPage from '../pages/staff/ShiftPage';
+import ShiftClosePage from '../pages/staff/ShiftClosePage';
 import MySchedule from '../pages/staff/MySchedule';
 import WorkSchedules from '../pages/admin/WorkSchedules';
 import Timesheets from '../pages/admin/Timesheets';
@@ -136,7 +138,8 @@ const routes = createRoutesFromElements(
       <Route path="pos" element={<StaffPos />} />
       <Route path="invoices" element={<StaffInvoices />} />
       <Route path="customers" element={<StaffCustomers />} />
-      <Route path="shifts" element={<ShiftHistory />} />
+      <Route path="shifts" element={<ShiftPage />} />
+      <Route path="shifts/close" element={<ShiftClosePage />} />
       <Route path="schedule" element={<MySchedule />} />
       <Route path="*" element={<Navigate to="/staff/pos" replace />} />
       </Route>
