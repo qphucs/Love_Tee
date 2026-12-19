@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { DollarSign, Download, Heart, Paintbrush, ShoppingBag, TrendingDown, TrendingUp, Users, Clock, Wallet } from 'lucide-react';
+import { DollarSign, Download, ShoppingBag, TrendingDown, TrendingUp, Users } from 'lucide-react';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
 import MoneyText from '../../components/shared/MoneyText';
@@ -60,23 +60,17 @@ const Trend = ({ current, previous, label }) => {
   );
 };
 
-/** A figure of the dashboard; with `to` the whole card opens that management page. */
-const Card = ({ title, value, icon, color, children, to }) => {
-  const body = (
-    <>
-      <div className="min-w-0">
-        <p className="text-sm font-medium text-gray-500 mb-1">{title}</p>
-        <div className="text-2xl font-bold text-gray-900 mb-2">{value}</div>
-        {children}
-      </div>
-      <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${color}`}>{icon}</div>
-    </>
-  );
-  const frame = 'bg-white rounded-2xl p-5 shadow-sm border border-gray-100 flex items-start justify-between gap-3';
-  return to
-    ? <Link to={to} className={`${frame} transition hover:shadow-md hover:border-gray-200`}>{body}</Link>
-    : <div className={frame}>{body}</div>;
-};
+/** A figure of the dashboard. */
+const Card = ({ title, value, icon, color, children }) => (
+  <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 flex items-start justify-between gap-3">
+    <div className="min-w-0">
+      <p className="text-sm font-medium text-gray-500 mb-1">{title}</p>
+      <div className="text-2xl font-bold text-gray-900 mb-2">{value}</div>
+      {children}
+    </div>
+    <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${color}`}>{icon}</div>
+  </div>
+);
 
 /** White card with a title, an optional action link and its chart / list. */
 const Panel = ({ title, subtitle, action, children, className = '' }) => (
@@ -94,6 +88,26 @@ const Panel = ({ title, subtitle, action, children, className = '' }) => (
 
 const EmptyChart = ({ text }) => <p className="py-10 text-center text-sm text-gray-400">{text}</p>;
 
+/** Work the admin must do now: only the items that have something waiting. */
+const ActionsCard = ({ items }) => (
+  <section className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
+    <h3 className="font-bold text-gray-900 mb-3">Cần xử lý</h3>
+    {items.length === 0 ? (
+      <p className="text-sm text-emerald-700">Không có việc nào cần xử lý lúc này.</p>
+    ) : (
+      <div className="flex flex-wrap gap-3">
+        {items.map((item) => (
+          <Link key={item.label} to={item.to}
+            className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 hover:bg-amber-100 transition">
+            <span className="text-2xl font-bold text-amber-700 tabular-nums">{item.count}</span>
+            <span className="text-sm font-medium text-gray-800">{item.label}</span>
+          </Link>
+        ))}
+      </div>
+    )}
+  </section>
+);
+
 /** Stacked bars: online + counter sales of each day (or month). */
 const RevenueChart = ({ points = [], range }) => {
   const totalOnline = points.reduce((sum, point) => sum + Number(point.online || 0), 0);
@@ -103,8 +117,7 @@ const RevenueChart = ({ points = [], range }) => {
   const labelStep = points.length > 20 ? Math.ceil(points.length / 10) : 1;
   return (
     <Panel title="Doanh thu theo thời gian" subtitle={range === '12m' ? 'Theo tháng' : 'Theo ngày'}
-      action={<span className="text-sm font-semibold text-gray-900">{formatCurrency(total)}</span>}
-      className="xl:col-span-2">
+      action={<span className="text-sm font-semibold text-gray-900">{formatCurrency(total)}</span>}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500 mb-3">
         <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-primary-600" /> Online {formatCurrency(totalOnline)}</span>
         <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-sky-400" /> Tại quầy {formatCurrency(totalPos)}</span>
@@ -142,72 +155,11 @@ const RevenueChart = ({ points = [], range }) => {
   );
 };
 
-/** Donut of the money collected by payment method. */
-const PaymentDonut = ({ payments }) => {
-  const cash = Number(payments?.cash || 0);
-  const bank = Number(payments?.bankTransfer || 0);
-  const total = cash + bank;
-  const cashPct = total > 0 ? Math.round((cash / total) * 100) : 0;
-  const bankPct = total > 0 ? 100 - cashPct : 0;
-  return (
-    <Panel title="Tiền đã thu" subtitle="Theo phương thức thanh toán">
-      <div className="flex flex-col items-center gap-4 pt-1">
-        <div className="relative h-40 w-40 rounded-full"
-          style={{ background: total > 0 ? `conic-gradient(#3f9459 0 ${cashPct}%, #38bdf8 ${cashPct}% 100%)` : '#f3f4f6' }}>
-          <div className="absolute inset-4 rounded-full bg-white flex flex-col items-center justify-center text-center">
-            <span className="text-xs text-gray-500">Tổng thu</span>
-            <span className="text-lg font-bold text-gray-900">{formatCurrency(total)}</span>
-          </div>
-        </div>
-        <dl className="w-full space-y-2 text-sm">
-          <div className="flex items-center justify-between gap-2">
-            <dt className="inline-flex items-center gap-2 text-gray-600"><span className="h-2.5 w-2.5 rounded-full bg-green-500" /> Tiền mặt / COD</dt>
-            <dd className="font-semibold text-gray-900 tabular-nums">{formatCurrency(cash)} <span className="text-xs font-normal text-gray-400">({cashPct}%)</span></dd>
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <dt className="inline-flex items-center gap-2 text-gray-600"><span className="h-2.5 w-2.5 rounded-full bg-sky-400" /> Chuyển khoản / VNPay</dt>
-            <dd className="font-semibold text-gray-900 tabular-nums">{formatCurrency(bank)} <span className="text-xs font-normal text-gray-400">({bankPct}%)</span></dd>
-          </div>
-        </dl>
-      </div>
-    </Panel>
-  );
-};
-
-const STATUS_BARS = {
-  pending: 'bg-amber-400', confirmed: 'bg-sky-400', processing: 'bg-indigo-400',
-  shipping: 'bg-violet-400', completed: 'bg-emerald-500', cancelled: 'bg-red-400', refunded: 'bg-gray-400',
-};
-
-/** How many online orders sit in each status (all time). */
-const OnlineStatusChart = ({ items = [] }) => {
-  const max = Math.max(...items.map((item) => Number(item.count || 0)), 1);
-  return (
-    <Panel title="Đơn online theo trạng thái" subtitle="Tất cả thời gian"
-      action={<Link to="/admin/invoices?channel=online" className="text-xs font-semibold text-primary-600 hover:underline">Xem đơn</Link>}>
-      {items.length === 0 ? <EmptyChart text="Chưa có đơn online" /> : (
-        <div className="space-y-2.5">
-          {items.map((item) => (
-            <div key={item.status} className="flex items-center gap-3 text-sm">
-              <span className="w-28 shrink-0 truncate text-gray-600">{item.label}</span>
-              <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-gray-100">
-                <div className={`h-full rounded-full ${STATUS_BARS[item.status] || 'bg-gray-400'}`}
-                  style={{ width: `${(Number(item.count || 0) / max) * 100}%` }} />
-              </div>
-              <span className="w-10 shrink-0 text-right font-semibold tabular-nums text-gray-900">{item.count}</span>
-            </div>
-          ))}
-        </div>
-      )}
-    </Panel>
-  );
-};
-
 /** Best sellers of the period, ranked by quantity sold. */
 const TopProductsChart = ({ items = [] }) => {
   const max = Math.max(...items.map((item) => Number(item.quantity || 0)), 1);
   return (
-    <Panel title="Sản phẩm bán chạy" subtitle="Theo số lượng đã bán"
+    <Panel title="Sản phẩm bán chạy" subtitle="Top 5 theo số lượng đã bán"
       action={<Link to="/admin/products" className="text-xs font-semibold text-primary-600 hover:underline">Xem sản phẩm</Link>}>
       {items.length === 0 ? <EmptyChart text="Chưa bán được sản phẩm nào trong kỳ" /> : (
         <ul className="space-y-3">
@@ -230,116 +182,9 @@ const TopProductsChart = ({ items = [] }) => {
   );
 };
 
-/** Most used vouchers of the period. */
-const TopVouchersCard = ({ items = [] }) => {
-  const max = Math.max(...items.map((item) => Number(item.uses || 0)), 1);
-  return (
-    <Panel title="Voucher dùng nhiều" subtitle="Trong kỳ"
-      action={<Link to="/admin/vouchers" className="text-xs font-semibold text-primary-600 hover:underline">Xem voucher</Link>}>
-      {items.length === 0 ? <EmptyChart text="Chưa có voucher được dùng" /> : (
-        <ul className="space-y-3">
-          {items.map((voucher) => (
-            <li key={voucher.code}>
-              <div className="flex items-center justify-between gap-2 text-sm">
-                <span className="min-w-0 truncate font-medium text-gray-800">
-                  {voucher.code} <span className="font-normal text-gray-500">· {voucher.title}</span>
-                </span>
-                <span className="shrink-0 text-xs font-semibold text-gray-700">{voucher.uses} lượt</span>
-              </div>
-              <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-gray-100">
-                <div className="h-full rounded-full bg-emerald-500" style={{ width: `${(Number(voucher.uses || 0) / max) * 100}%` }} />
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Panel>
-  );
-};
-
-/** SKUs that can still sell only a few units. */
-const LowStockCard = ({ items = [] }) => {
-  const outOfStock = items.filter((item) => item.available === 0).length;
-  return (
-    <Panel title="Cảnh báo tồn kho" subtitle={`${outOfStock} SKU đã hết hàng`}
-      action={<Link to="/admin/inventory?filter=low" className="text-xs font-semibold text-primary-600 hover:underline">Xem kho</Link>}>
-      {items.length === 0 ? <EmptyChart text="Không có SKU sắp hết hàng" /> : (
-        <ul className="space-y-2.5">
-          {items.map((item) => (
-            <li key={item.variantId} className="flex items-center justify-between gap-3 text-sm">
-              <div className="min-w-0">
-                <p className="truncate font-medium text-gray-800">{item.productName}</p>
-                <p className="truncate text-xs text-gray-500">{item.color} · {item.size} · {item.sku}</p>
-              </div>
-              <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${item.available === 0 ? 'bg-red-50 text-red-600' : 'bg-amber-50 text-amber-700'}`}>
-                {item.available === 0 ? 'Hết hàng' : `Còn ${item.available}`}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Panel>
-  );
-};
-
-/** LoveTee's own figures: what couples buy and what the Love Day vouchers cost. */
-const CoupleRevenueCard = ({ couples, net }) => {
-  const share = Number(net) > 0 ? (Number(couples.revenue) / Number(net)) * 100 : 0;
-  return (
-    <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
-      <h3 className="font-bold text-gray-900 mb-3 flex items-center gap-2"><Heart className="w-5 h-5 text-primary-600" /> Cặp đôi & Love Day</h3>
-      <p className="text-2xl font-bold text-gray-900"><MoneyText value={couples.revenue} /></p>
-      <p className="text-xs text-gray-500 mb-2">{couples.invoices} hoá đơn · {share.toFixed(1).replace('.', ',')}% doanh thu thuần</p>
-      <div className="h-2.5 bg-gray-100 rounded-full overflow-hidden mb-4">
-        <div className="h-full bg-primary-600 rounded-full" style={{ width: `${Math.min(100, share)}%` }} />
-      </div>
-      <dl className="grid grid-cols-2 gap-3 text-sm">
-        <div className="bg-gray-50 rounded-xl p-3">
-          <dt className="text-xs text-gray-500">Lượt dùng voucher Love Day</dt>
-          <dd className="font-bold text-gray-900 text-lg">{couples.loveDayVoucherUses}</dd>
-        </div>
-        <div className="bg-gray-50 rounded-xl p-3">
-          <dt className="text-xs text-gray-500">Tiền giảm Love Day</dt>
-          <dd className="font-bold text-gray-900 text-lg"><MoneyText value={couples.loveDayDiscount} /></dd>
-        </div>
-      </dl>
-    </div>
-  );
-};
-
-/** Ví LoveTee: withdrawal requests waiting for the admin and top-ups to settle (links to "Ví & giao dịch"). */
-const WalletCard = () => {
-  const [summary, setSummary] = useState(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    adminWalletApi.summary({ signal: controller.signal, silent: true }).then(setSummary).catch(() => {});
-    return () => controller.abort();
-  }, []);
-  if (!summary) return null;
-  const waiting = summary.pendingWithdrawals + summary.approvedWithdrawals;
-  const urgent = waiting > 0 || summary.mismatchTopups > 0;
-  return (
-    <Link to="/admin/wallet" className={`flex flex-col sm:flex-row sm:items-center gap-4 rounded-2xl border p-5 bg-white hover:shadow-sm transition ${urgent ? 'border-amber-300' : 'border-gray-100'}`}>
-      <span className={`w-12 h-12 rounded-xl flex items-center justify-center ${urgent ? 'bg-amber-50 text-amber-600' : 'bg-emerald-50 text-emerald-600'}`}>
-        <Wallet className="w-6 h-6" />
-      </span>
-      <div className="flex-1">
-        <p className="font-semibold text-gray-900">
-          {waiting > 0 ? `${waiting} yêu cầu rút tiền đang chờ (${formatCurrency(summary.waitingWithdrawalAmount)})` : 'Không có yêu cầu rút tiền đang chờ'}
-        </p>
-        <p className="text-sm text-gray-500">
-          {summary.pendingWithdrawals} chờ duyệt · {summary.approvedWithdrawals} đã duyệt chờ chuyển
-          {summary.mismatchTopups > 0 ? ` · ${summary.mismatchTopups} lệnh nạp sai số tiền` : ''} · tổng số dư ví khách {formatCurrency(summary.totalWalletBalance)}
-        </p>
-      </div>
-      <span className="text-sm font-semibold text-primary-600">Mở Ví & giao dịch</span>
-    </Link>
-  );
-};
-
 /** The last invoices of the shop. */
 const RecentInvoicesTable = ({ items = [] }) => (
-  <Panel title="Đơn hàng mới nhất" action={<Link to="/admin/invoices" className="text-xs font-semibold text-primary-600 hover:underline">Xem tất cả</Link>}>
+  <Panel title="Đơn hàng mới nhất" subtitle="5 đơn gần nhất" action={<Link to="/admin/invoices" className="text-xs font-semibold text-primary-600 hover:underline">Xem tất cả</Link>}>
     {items.length === 0 ? <EmptyChart text="Chưa có đơn hàng" /> : (
       <div className="overflow-x-auto">
         <table className="w-full whitespace-nowrap text-left text-sm">
@@ -379,6 +224,7 @@ const Dashboard = () => {
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
+  const [wallet, setWallet] = useState(null);
   const today = isoDay(new Date());
   const [from, setFrom] = useState(() => daysAgo(6));
   const [to, setTo] = useState(() => isoDay(new Date()));
@@ -414,6 +260,13 @@ const Dashboard = () => {
     return () => controller.abort();
   }, [load, customError]);
 
+  // Wallet withdrawals and top-ups waiting for the admin
+  useEffect(() => {
+    const controller = new AbortController();
+    adminWalletApi.summary({ signal: controller.signal, silent: true }).then(setWallet).catch(() => {});
+    return () => controller.abort();
+  }, []);
+
   if (error && !data) return <ErrorState title="Không tải được số liệu tổng quan" message={error.message} onRetry={() => load()} />;
   if (!data) return <Loading text="Đang tải số liệu..." />;
 
@@ -425,6 +278,16 @@ const Dashboard = () => {
   const shownTo = range === 'custom' ? to : (data.to || '');
   const pickFrom = (value) => { setFrom(value); setTo(shownTo); setRange('custom'); };
   const pickTo = (value) => { setFrom(shownFrom); setTo(value); setRange('custom'); };
+
+  const outOfStock = data.lowStock.filter((item) => item.available === 0).length;
+  const withdrawalsWaiting = wallet ? wallet.pendingWithdrawals + wallet.approvedWithdrawals : 0;
+  const actions = [
+    { label: 'Đơn online chờ xác nhận', count: kpis.pendingOnlineOrders, to: '/admin/invoices?status=pending&channel=online' },
+    { label: 'Yêu cầu rút tiền chờ xử lý', count: withdrawalsWaiting, to: '/admin/wallet' },
+    { label: 'Lệnh nạp sai số tiền', count: wallet?.mismatchTopups || 0, to: '/admin/wallet' },
+    { label: 'Custom chờ phản hồi', count: kpis.openCustomInquiries, to: '/admin/custom' },
+    { label: 'Sản phẩm hết hàng', count: outOfStock, to: '/admin/inventory?filter=low' },
+  ].filter((item) => item.count > 0);
 
   return (
     <div className={`space-y-6 ${loading ? 'opacity-70' : ''}`}>
@@ -459,43 +322,30 @@ const Dashboard = () => {
 
       {customError && <p role="alert" className="-mt-3 text-right text-sm text-red-600">{customError}</p>}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
+      <ActionsCard items={actions} />
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card title="Doanh thu thuần" value={<MoneyText value={kpis.revenue} />} color="bg-green-50" icon={<DollarSign className="w-6 h-6 text-green-500" />}>
           <Trend current={kpis.revenue} previous={kpis.previousRevenue} label={previous} />
         </Card>
         <Card title="Số đơn (không tính huỷ)" value={kpis.orders} color="bg-blue-50" icon={<ShoppingBag className="w-6 h-6 text-blue-500" />}>
           <Trend current={kpis.orders} previous={kpis.previousOrders} label={previous} />
         </Card>
-        <Card title="Đơn online chờ xác nhận" value={kpis.pendingOnlineOrders} color="bg-amber-50" icon={<Clock className="w-6 h-6 text-amber-500" />}>
-          <Link to="/admin/invoices?status=pending&channel=online" className="text-xs font-medium text-primary-600 hover:underline">Xử lý ngay</Link>
-        </Card>
         <Card title="Cặp đôi mới" value={kpis.newCouples} color="bg-pink-50" icon={<Users className="w-6 h-6 text-pink-500" />}>
           <Trend current={kpis.newCouples} previous={kpis.previousNewCouples} label={previous} />
         </Card>
-        <Card to="/admin/custom" title="Custom đang xử lý" value={kpis.openCustomInquiries} color="bg-purple-50" icon={<Paintbrush className="w-6 h-6 text-purple-500" />}>
-          <p className="text-xs text-gray-500">Yêu cầu cần phản hồi</p>
-        </Card>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
-        <RevenueChart points={data.revenue} range={data.range} />
-        <PaymentDonut payments={data.paymentBreakdown} />
+      <RevenueChart points={data.revenue} range={data.range} />
+
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
+        <div className="lg:col-span-2">
+          <TopProductsChart items={data.topProducts.slice(0, 5)} />
+        </div>
+        <div className="lg:col-span-3">
+          <RecentInvoicesTable items={data.recentInvoices.slice(0, 5)} />
+        </div>
       </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <TopProductsChart items={data.topProducts} />
-        <OnlineStatusChart items={data.onlineOrdersByStatus} />
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <CoupleRevenueCard couples={data.coupleRevenue} net={data.netRevenue.net} />
-        <TopVouchersCard items={data.topVouchers} />
-        <LowStockCard items={data.lowStock} />
-      </div>
-
-      <WalletCard />
-
-      <RecentInvoicesTable items={data.recentInvoices} />
     </div>
   );
 };
