@@ -25,6 +25,7 @@ import { ProductSalesSection, ProductStockHistorySection } from './product/Produ
 import { toCategoryTree, categoryOptionLabel } from '../../utils/categoryTree';
 import formatCurrency from '../../utils/formatCurrency';
 import { DEFAULT_GENDER, inputClass, marginOf, toNumberOrNull } from './product/productFormOptions';
+import { importCostError } from '../../utils/productImport';
 
 // priceBase is a number (null while empty)
 const EMPTY_INFO = {
@@ -225,6 +226,9 @@ const ProductFormContent = () => {
     if (info.allowPair && info.pairPrice != null) errors.pairWindow = windowError(info.pairWindow, info.pairStartsAt, info.pairEndsAt);
     Object.keys(errors).forEach((key) => errors[key] === undefined && delete errors[key]);
     if (info.slug.trim() && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(info.slug.trim())) errors.slug = 'Slug chỉ gồm chữ thường không dấu, số và dấu gạch ngang';
+    // the stock-in slip of a new product is costed at "Giá gốc": the backend refuses lines without a purchase price
+    if (!isEdit) errors.purchasePrice = importCostError(importLines, purchasePrice);
+    Object.keys(errors).forEach((key) => errors[key] === undefined && delete errors[key]);
     setFieldErrors(errors);
     if (Object.keys(errors).length) toast.error(CHECK_FIELDS_MESSAGE);
     return Object.keys(errors).length === 0;
@@ -453,8 +457,12 @@ const ProductFormContent = () => {
               <h4 className="text-sm font-semibold text-gray-900">Giá & tuỳ chọn</h4>
               {!isEdit && (
                 <div>
-                  <label htmlFor="purchasePrice" className="block text-sm font-medium text-gray-700 mb-1">Giá gốc (₫)</label>
-                  <MoneyInput id="purchasePrice" value={purchasePrice} min={0} label="Giá gốc" className={compactInput} placeholder="200.000" onValueChange={setPurchasePrice} />
+                  <label htmlFor="purchasePrice" className="block text-sm font-medium text-gray-700 mb-1">
+                    Giá gốc (₫) {importLines.length > 0 && <span className="text-red-500">*</span>}
+                  </label>
+                  <MoneyInput id="purchasePrice" value={purchasePrice} min={0} label="Giá gốc" className={compactInput} placeholder="200.000"
+                    onValueChange={(value) => { setPurchasePrice(value); setFieldErrors((previous) => ({ ...previous, purchasePrice: undefined })); }} />
+                  {fieldErrors.purchasePrice && <p role="alert" className="text-xs text-red-500 mt-1">{fieldErrors.purchasePrice}</p>}
                 </div>
               )}
               <div>

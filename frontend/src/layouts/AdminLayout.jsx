@@ -75,7 +75,7 @@ const AdminLayout = () => {
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col overflow-hidden w-full min-w-0">
         <header className="h-16 bg-white border-b border-warm-200 flex items-center justify-between gap-3 px-4 sm:px-8 relative z-30 shrink-0">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
             {/* Mobile Menu Button */}
             <button
               className="p-2 -ml-2 text-gray-500 hover:text-primary-600 rounded-xl hover:bg-warm-50 lg:hidden transition-colors"
@@ -100,7 +100,7 @@ const AdminLayout = () => {
               {adminPageTitle(location.pathname)}
             </h1>
 
-            <form onSubmit={searchProducts} role="search" className="relative hidden md:block w-[26rem] max-w-[40vw]">
+            <form onSubmit={searchProducts} role="search" className="relative hidden md:block w-full max-w-[26rem] min-w-0">
               <input type="search" value={query} onChange={(event) => setQuery(event.target.value)}
                 placeholder="Tìm kiếm sản phẩm, mã sản phẩm, danh mục..." aria-label="Tìm sản phẩm"
                 className="w-full h-10 rounded-full border border-warm-200 bg-warm-50 pl-4 pr-10 text-sm placeholder:text-warm-400 focus:outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-100" />
@@ -110,7 +110,7 @@ const AdminLayout = () => {
             </form>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 shrink-0">
             <NotificationBell />
             <AreaSwitcher current="admin" />
             <div className="flex items-center gap-2.5 pl-3 border-l border-warm-200">
@@ -118,7 +118,7 @@ const AdminLayout = () => {
                 title={`${user?.fullName || ''} (${ROLE_LABELS[user?.role] || user?.role || ''})`}>
                 {(user?.fullName || user?.email || '?').charAt(0).toUpperCase()}
               </span>
-              <span className="hidden sm:block leading-tight text-left">
+              <span className="hidden xl:block leading-tight text-left">
                 <span className="block text-sm font-semibold text-gray-900 max-w-[9rem] truncate">{user?.fullName}</span>
                 <span className="block text-xs text-warm-500">{ROLE_LABELS[user?.role] || user?.role}</span>
               </span>
