@@ -2,8 +2,9 @@ import { useState, useEffect } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import UnsavedChangesGuard from '../components/feedback/UnsavedChangesGuard';
 import AdminSidebar from './AdminSidebar';
-import { Menu, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
+import { LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
+import useLogout from '../hooks/useLogout';
 import { ROLE_LABELS } from '../utils/constants';
 import AreaSwitcher from './AreaSwitcher';
 import { adminPageTitle } from './adminMenu';
@@ -22,6 +23,7 @@ const AdminLayout = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const signOut = useLogout();
   const [query, setQuery] = useState('');
 
   // header search = the product list searched by the typed keyword
@@ -111,14 +113,19 @@ const AdminLayout = () => {
           <div className="flex items-center gap-3">
             <NotificationBell />
             <AreaSwitcher current="admin" />
-            <div className="hidden sm:flex items-center gap-2.5 pl-3 border-l border-warm-200">
-              <span className="w-9 h-9 rounded-full bg-primary-600 text-cream flex items-center justify-center font-bold text-sm">
+            <div className="flex items-center gap-2.5 pl-3 border-l border-warm-200">
+              <span className="w-9 h-9 rounded-full bg-primary-600 text-cream flex items-center justify-center font-bold text-sm shrink-0"
+                title={`${user?.fullName || ''} (${ROLE_LABELS[user?.role] || user?.role || ''})`}>
                 {(user?.fullName || user?.email || '?').charAt(0).toUpperCase()}
               </span>
-              <span className="leading-tight text-left">
+              <span className="hidden sm:block leading-tight text-left">
                 <span className="block text-sm font-semibold text-gray-900 max-w-[9rem] truncate">{user?.fullName}</span>
                 <span className="block text-xs text-warm-500">{ROLE_LABELS[user?.role] || user?.role}</span>
               </span>
+              <button type="button" onClick={() => signOut()} title="Đăng xuất" aria-label="Đăng xuất"
+                className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors shrink-0">
+                <LogOut size={16} />
+              </button>
             </div>
           </div>
         </header>

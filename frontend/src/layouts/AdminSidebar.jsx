@@ -1,10 +1,7 @@
 import LogoMark from '../components/ui/LogoMark';
 import { useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { X, LogOut, ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
-import useAuth from '../hooks/useAuth';
-import useLogout from '../hooks/useLogout';
-import { ROLE_LABELS } from '../utils/constants';
+import { X, ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
 import { ADMIN_MENU_GROUPS } from './adminMenu';
 
 const OPEN_KEY = 'lovetee_admin_menu_open';
@@ -112,9 +109,6 @@ const AdminSidebar = ({ onClose, isCollapsed, onToggleCollapse }) => {
       // storage unavailable (private window): the choice lasts until reload
     }
   };
-  const { user } = useAuth();
-  const signOut = useLogout();
-  const handleLogout = () => signOut();
 
   return (
     <aside
@@ -221,39 +215,6 @@ const AdminSidebar = ({ onClose, isCollapsed, onToggleCollapse }) => {
             </button>
           </div>
         )}
-
-        {/* User Profile Card */}
-        <div
-          className={`flex items-center rounded-lg bg-warm-50 border border-warm-200 ${
-            isCollapsed ? 'justify-center p-2' : 'gap-3 p-2.5'
-          }`}
-        >
-          <div
-            className="w-9 h-9 rounded-full bg-primary-600 flex items-center justify-center text-cream font-semibold shrink-0 text-sm"
-            title={`${user?.fullName} (${ROLE_LABELS[user?.role] || user?.role})`}
-          >
-            {(user?.fullName || user?.email || '?').charAt(0).toUpperCase()}
-          </div>
-
-          {!isCollapsed && (
-            <div className="flex-1 min-w-0">
-              <p className="text-xs font-bold text-gray-900 truncate leading-snug">{user?.fullName}</p>
-              <p className="text-[11px] text-primary-600 font-medium truncate leading-tight">
-                {ROLE_LABELS[user?.role] || user?.role}
-              </p>
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors shrink-0"
-            title="Đăng xuất"
-            aria-label="Đăng xuất"
-          >
-            <LogOut size={16} />
-          </button>
-        </div>
       </div>
     </aside>
   );
