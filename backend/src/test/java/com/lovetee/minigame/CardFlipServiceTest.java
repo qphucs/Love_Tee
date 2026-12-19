@@ -52,6 +52,9 @@ class CardFlipServiceTest {
         when(customers.findForUpdate(7L)).thenReturn(Optional.of(new CustomerProfile()));
         when(plays.save(any())).thenAnswer(call -> { CardFlipPlay play = call.getArgument(0); play.setPlayId(1L); return play; });
         when(wallet.save(any())).thenAnswer(call -> call.getArgument(0));
+        // no prize voucher yet: the first win creates it
+        when(vouchers.findByCode(anyString())).thenReturn(Optional.empty());
+        when(vouchers.saveAndFlush(any(Voucher.class))).thenAnswer(call -> call.getArgument(0));
     }
 
     /** Always rolls the given value (the gift pick then takes the first gift). */
@@ -92,18 +95,20 @@ class CardFlipServiceTest {
     }
 
     @Test
-    void voucherPrizeIsPrivateSingleUseFrom200k() {
+    void voucherPrizeIsASharedPrivateVoucherUsedOnceByEachWinnerFrom200k() {
         roll(50); // 10K
         var result = game.play(7, 2);
         var captor = ArgumentCaptor.forClass(Voucher.class);
-        verify(vouchers).save(captor.capture());
+        verify(vouchers).saveAndFlush(captor.capture());
         Voucher voucher = captor.getValue();
         assertThat(voucher.getDiscountType()).isEqualTo("fixed");
         assertThat(voucher.getDiscountValue()).isEqualByComparingTo("10000");
         assertThat(voucher.getIsPublic()).isFalse();
-        assertThat(voucher.getUsageLimit()).isEqualTo(1);
+        assertThat(voucher.getUsageLimit()).isZero(); // shared: each winner's record is used once
         assertThat(voucher.getMinInvoiceValue()).isEqualByComparingTo("200000");
-        assertThat(voucher.getCode()).matches("GAP-[A-F0-9]{20}");
+        assertThat(voucher.getCode()).isEqualTo("GAPGAU-10K");
+        assertThat(voucher.getEndDate()).isEqualTo(CardFlipService.TEMPLATE_END);
+        verify(vouchers).lockPrizeTemplates();
         assertThat(result.prizeType()).isEqualTo("voucher");
         assertThat(result.expiresAt()).isEqualTo(NOW.plusDays(7));
         var owned = ArgumentCaptor.forClass(CustomerVoucher.class);
@@ -123,10 +128,11 @@ class CardFlipServiceTest {
         when(gifts.of(any())).thenReturn(Optional.of(gift(95, 3, true)));
         var result = game.play(7, 0);
         var captor = ArgumentCaptor.forClass(Voucher.class);
-        verify(vouchers).save(captor.capture());
+        verify(vouchers).saveAndFlush(captor.capture());
         Voucher voucher = captor.getValue();
         assertThat(voucher.getDiscountType()).isEqualTo("gift");
         assertThat(voucher.getGiftVariantId()).isEqualTo(95);
+        assertThat(voucher.getCode()).isEqualTo("GAPGAU-QUA-95");
         assertThat(voucher.getGiftQuantity()).isEqualTo(1);
         assertThat(voucher.getDiscountValue()).isEqualByComparingTo("0");
         assertThat(voucher.getChannel()).isEqualTo("all");
@@ -141,10 +147,48 @@ class CardFlipServiceTest {
         when(gifts.ofVariant(94, 1)).thenReturn(Optional.of(gift(94, 0, true)));
         var result = game.play(7, 0);
         var captor = ArgumentCaptor.forClass(Voucher.class);
-        verify(vouchers).save(captor.capture());
+        verify(vouchers).saveAndFlush(captor.capture());
         assertThat(captor.getValue().getDiscountType()).isEqualTo("fixed");
         assertThat(captor.getValue().getDiscountValue()).isEqualByComparingTo("10000");
         assertThat(result.prizeType()).isEqualTo("voucher");
+    }
+
+    @Test
+    void anExistingPrizeVoucherIsReusedNotCreatedAgain() {
+        roll(50); // 10K
+        Voucher prize = new Voucher();
+        prize.setCode("GAPGAU-10K");
+        prize.setDiscountType("fixed");
+        prize.setDiscountValue(BigDecimal.valueOf(10_000));
+        prize.setMinInvoiceValue(BigDecimal.valueOf(200_000));
+        prize.setStartDate(NOW.minusDays(30));
+        prize.setEndDate(CardFlipService.TEMPLATE_END);
+        when(vouchers.findByCode("GAPGAU-10K")).thenReturn(Optional.of(prize));
+
+        var result = game.play(7, 2);
+
+        verify(vouchers, never()).saveAndFlush(any());
+        verify(vouchers, never()).lockPrizeTemplates();
+        var owned = ArgumentCaptor.forClass(CustomerVoucher.class);
+        verify(wallet).save(owned.capture());
+        assertThat(owned.getValue().getVoucher()).isSameAs(prize);
+        assertThat(owned.getValue().getExpiresAt()).isEqualTo(NOW.plusDays(7));
+        assertThat(result.code()).isEqualTo("GAPGAU-10K");
+    }
+
+    @Test
+    void aPrizeVoucherSwitchedOffByTheAdminCountsAsAMiss() {
+        roll(50);
+        Voucher prize = new Voucher();
+        prize.setCode("GAPGAU-10K");
+        prize.setDiscountType("fixed");
+        prize.setIsActive(false);
+        when(vouchers.findByCode("GAPGAU-10K")).thenReturn(Optional.of(prize));
+
+        var result = game.play(7, 2);
+
+        assertThat(result.prizeType()).isEqualTo("miss");
+        verifyNoInteractions(wallet);
     }
 
     @Test

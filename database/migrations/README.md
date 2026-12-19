@@ -55,6 +55,7 @@ Always **back up the database** before running a migration on real data.
 | `038_review_images.sql` | Đánh giá sản phẩm kèm tối đa 5 ảnh (bảng review_images), reviews.updated_at (lần sửa gần nhất) |
 | `039_google_login_and_mail.sql` | Đăng nhập Google (accounts.google_sub, accounts.has_password) và mail thiệp cảm ơn (invoices.thank_you_mail_sent_at, chống gửi trùng) |
 | `040_pos_cash_movements.sql` | Thu / chi tiền mặt trong ca bán tại quầy (bảng pos_cash_movements): tiền mặt phải có khi chốt ca cộng thu, trừ chi |
+| `041_merge_minigame_vouchers.sql` | Gộp voucher gắp gấu: mỗi giải một voucher mẫu riêng tư (GAPGAU-10K/20K/50K, GAPGAU-QUA-<variant>), ví khách và hoá đơn chuyển sang voucher mẫu, xoá các mã GAP- cũ |
 | `005_admin_crud.sql` | Admin CRUD, soft delete only. Generated codes as PERSISTED computed columns: `categories.category_code` (DM0001), `products.product_code` (SP000001), `stock_documents.document_code` (PN / PK / PH + 6 digits); `categories.image_url` / `created_at` / `updated_at`; `stores.created_at` / `updated_at` and `UX_stores_active_warehouse` (at most one active warehouse); table `stock_documents` (stock receipts, stocktakes, disposals) and `stock_movements.document_id`; stock movement types `dispose` and `discontinue`; `milestones.milestone_code` (CM001). |
 
 ### Notes on 002

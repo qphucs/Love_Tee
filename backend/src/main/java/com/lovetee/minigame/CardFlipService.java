@@ -22,13 +22,16 @@ import java.time.*;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
-import java.util.UUID;
 import java.util.random.RandomGenerator;
 
 /**
  * Mini game "Gắp gấu" (claw machine). Three free plays per customer per Vietnam calendar day. The server draws the
  * prize: a miss, a private money-off voucher, or a private gift voucher (one gift item handed over with the next
  * order, stock checked by the gift voucher rules). Prizes land in the customer's voucher wallet.
+ * <p>
+ * Each prize is one shared private voucher ("voucher mẫu": GAPGAU-10K, GAPGAU-20K, GAPGAU-50K, GAPGAU-QUA-&lt;variant&gt;);
+ * a win adds a record of it to the winner's wallet, valid 7 days, used once. The admin list therefore shows one row per
+ * prize, and switching a prize voucher off stops that prize (the play then counts as a miss).
  * Table card_flip_plays is kept from the earlier card flip game.
  */
 @Service
@@ -50,6 +53,10 @@ public class CardFlipService {
     private final CustomerProfileRepository customers;
     private final VoucherRepository vouchers;
     private final CustomerVoucherRepository wallet;
+    static final String TEMPLATE_PREFIX = "GAPGAU-";
+    /** Prize vouchers never end by themselves: each winner's record carries its own 7-day expiry. */
+    static final LocalDateTime TEMPLATE_END = LocalDateTime.of(2099, 12, 31, 23, 59);
+
     private final ProductVariantRepository variants;
     private final VoucherGifts gifts;
     private final Clock clock;
@@ -109,23 +116,20 @@ public class CardFlipService {
         play.setCardIndex(position);
         play.setPlayNo((int) played + 1);
 
-        switch (prize.type()) {
-            case MISS -> play.setPrizeType(PrizeType.MISS.code());
-            case VOUCHER -> {
-                play.setPrizeType(PrizeType.VOUCHER.code());
-                play.setReward(issue(customerId, moneyOff(prize.amount(), now), now));
-            }
+        Voucher won = switch (prize.type()) {
+            case MISS -> null;
+            case VOUCHER -> moneyOff(prize.amount(), now);
             case GIFT -> {
                 Integer giftVariant = pickGift();
-                if (giftVariant == null) {
-                    // No gift in stock: the customer still gets a prize instead of an empty gift.
-                    play.setPrizeType(PrizeType.VOUCHER.code());
-                    play.setReward(issue(customerId, moneyOff(FALLBACK_AMOUNT, now), now));
-                } else {
-                    play.setPrizeType(PrizeType.GIFT.code());
-                    play.setReward(issue(customerId, giftVoucher(giftVariant, now), now));
-                }
+                // No gift in stock: the customer still gets a prize instead of an empty gift.
+                yield giftVariant == null ? moneyOff(FALLBACK_AMOUNT, now) : giftVoucher(giftVariant, now);
             }
+        };
+        if (won == null || !usable(won, now)) {
+            play.setPrizeType(PrizeType.MISS.code()); // a miss, or a prize the admin switched off
+        } else {
+            play.setPrizeType("gift".equals(won.getDiscountType()) ? PrizeType.GIFT.code() : PrizeType.VOUCHER.code());
+            play.setReward(issue(customerId, won, now));
         }
         return result(plays.save(play));
     }
@@ -148,47 +152,67 @@ public class CardFlipService {
         return inStock.isEmpty() ? null : inStock.get(random.nextInt(inStock.size()));
     }
 
+    /** The shared private voucher of a money-off prize (GAPGAU-10K...), created the first time it is won. */
     private Voucher moneyOff(int amount, LocalDateTime now) {
-        Voucher voucher = base(now);
-        voucher.setTitle("Gắp gấu LoveTee - giảm " + amount / 1000 + "K");
-        voucher.setDiscountType("fixed");
-        voucher.setDiscountValue(BigDecimal.valueOf(amount));
-        voucher.setMinInvoiceValue(MIN_ORDER);
-        return voucher;
+        return template(TEMPLATE_PREFIX + amount / 1000 + "K", now, voucher -> {
+            voucher.setTitle("Gắp gấu LoveTee - giảm " + amount / 1000 + "K");
+            voucher.setDiscountType("fixed");
+            voucher.setDiscountValue(BigDecimal.valueOf(amount));
+            voucher.setMinInvoiceValue(MIN_ORDER);
+        });
     }
 
+    /** The shared private voucher of a gift prize, one per gift item (GAPGAU-QUA-&lt;variant&gt;). */
     private Voucher giftVoucher(Integer variantId, LocalDateTime now) {
-        Voucher voucher = base(now);
-        String name = gifts.ofVariant(variantId, 1).map(VoucherGifts.Gift::name).orElse("quà tặng");
-        voucher.setTitle("Gắp gấu LoveTee - quà " + name);
-        voucher.setDiscountType("gift");
-        voucher.setDiscountValue(BigDecimal.ZERO);
-        voucher.setMinInvoiceValue(BigDecimal.ZERO);
-        voucher.setGiftVariantId(variantId);
-        voucher.setGiftQuantity(1);
-        return voucher;
+        return template(TEMPLATE_PREFIX + "QUA-" + variantId, now, voucher -> {
+            String name = gifts.ofVariant(variantId, 1).map(VoucherGifts.Gift::name).orElse("quà tặng");
+            voucher.setTitle("Gắp gấu LoveTee - quà " + name);
+            voucher.setDiscountType("gift");
+            voucher.setDiscountValue(BigDecimal.ZERO);
+            voucher.setMinInvoiceValue(BigDecimal.ZERO);
+            voucher.setGiftVariantId(variantId);
+            voucher.setGiftQuantity(1);
+        });
     }
 
-    /** Private, single use, online and in store, valid 7 days. */
-    private Voucher base(LocalDateTime now) {
-        Voucher voucher = new Voucher();
-        voucher.setCode("GAP-" + UUID.randomUUID().toString().replace("-", "").substring(0, 20).toUpperCase(Locale.ROOT));
-        voucher.setUsageLimit(1);
-        voucher.setIsPublic(false);
-        voucher.setChannel(VoucherChannel.ALL.getCode());
-        voucher.setStartDate(now);
-        voucher.setEndDate(now.plusDays(VALID_DAYS));
-        return voucher;
+    /**
+     * The prize voucher of this code, created when missing: private, no overall limit (each winner's record is used
+     * once), online and in store, never ending by itself. Creation takes an application lock so two winners at the same
+     * moment never insert the same code twice.
+     */
+    private Voucher template(String code, LocalDateTime now, java.util.function.Consumer<Voucher> prize) {
+        return vouchers.findByCode(code).orElseGet(() -> {
+            vouchers.lockPrizeTemplates();
+            return vouchers.findByCode(code).orElseGet(() -> {
+                Voucher voucher = new Voucher();
+                voucher.setCode(code);
+                voucher.setUsageLimit(0);
+                voucher.setIsPublic(false);
+                voucher.setChannel(VoucherChannel.ALL.getCode());
+                voucher.setStartDate(now);
+                voucher.setEndDate(TEMPLATE_END);
+                prize.accept(voucher);
+                return vouchers.saveAndFlush(voucher);
+            });
+        });
     }
 
+    /** A prize voucher the admin left switched on and in its dates. */
+    private static boolean usable(Voucher voucher, LocalDateTime now) {
+        return Boolean.TRUE.equals(voucher.getIsActive())
+                && (voucher.getStartDate() == null || !voucher.getStartDate().isAfter(now))
+                && (voucher.getEndDate() == null || voucher.getEndDate().isAfter(now));
+    }
+
+    /** A record of the prize voucher in the winner's wallet, valid 7 days. */
     private CustomerVoucher issue(Integer customerId, Voucher voucher, LocalDateTime now) {
-        vouchers.save(voucher);
+        LocalDateTime expiresAt = now.plusDays(VALID_DAYS);
         CustomerVoucher reward = new CustomerVoucher();
         reward.setCustomerId(customerId);
         reward.setVoucher(voucher);
         reward.setStatus("available");
         reward.setAssignedAt(now);
-        reward.setExpiresAt(voucher.getEndDate());
+        reward.setExpiresAt(voucher.getEndDate() != null && voucher.getEndDate().isBefore(expiresAt) ? voucher.getEndDate() : expiresAt);
         return wallet.save(reward);
     }
 

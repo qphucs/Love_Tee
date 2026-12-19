@@ -21,6 +21,18 @@ public interface VoucherRepository extends JpaRepository<Voucher, Integer>, JpaS
 
     boolean existsByCode(String code);
 
+    /**
+     * SQL Server application lock held until the transaction ends: creating a mini game prize voucher (GAPGAU-...)
+     * happens one transaction at a time, so a code is never inserted twice. Returns sp_getapplock's result (>= 0: held).
+     */
+    @Query(value = """
+            DECLARE @result INT;
+            EXEC @result = sp_getapplock @Resource = 'lovetee_prize_vouchers', @LockMode = 'Exclusive',
+                 @LockOwner = 'Transaction', @LockTimeout = 10000;
+            SELECT @result;
+            """, nativeQuery = true)
+    Integer lockPrizeTemplates();
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT v FROM Voucher v WHERE v.voucherId = :voucherId")
     Optional<Voucher> findForUpdate(@Param("voucherId") Integer voucherId);
