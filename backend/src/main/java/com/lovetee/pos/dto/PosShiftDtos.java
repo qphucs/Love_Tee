@@ -56,6 +56,22 @@ public final class PosShiftDtos {
                                    String createdByName, LocalDateTime createdAt) {
     }
 
+    /** A row of the shift report: name, quantity (units, or invoices for payments and vouchers), amount. */
+    public record ReportLine(String name, long quantity, BigDecimal amount) {
+    }
+
+    /**
+     * "Báo cáo chốt ca". invoices / grossSales / averageInvoice: invoices of the shift still in effect (grossSales −
+     * shift.totalSales = goods given back for returns during the shift). saleDiscount: sale prices
+     * against list prices (chương trình giảm giá); voucherDiscount: vouchers. payments: per method, quantity = invoices.
+     * categories / products: units and line totals sold (before vouchers); vouchers: quantity = invoices.
+     */
+    public record ShiftReport(ShiftView shift, long invoices, BigDecimal grossSales, BigDecimal averageInvoice, BigDecimal saleDiscount,
+                              BigDecimal voucherDiscount, java.util.List<ReportLine> payments,
+                              java.util.List<ReportLine> categories, java.util.List<ReportLine> products,
+                              java.util.List<ReportLine> vouchers, java.util.List<CashMovementView> cashMovements) {
+    }
+
     /**
      * expectedCash = initialCash + cashSales − cashRefunds + cashIn − cashOut (computed live while open, stored when
      * closed). cashIn / cashOut: cash put into / taken out of the drawer without an invoice ("thu / chi trong ca").

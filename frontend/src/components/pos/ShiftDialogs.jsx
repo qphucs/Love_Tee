@@ -316,34 +316,89 @@ export const CashMovementModal = ({ shift, onClose, onRecorded }) => {
   );
 };
 
-/** Lines of the shift report ("Phiếu chốt ca"), shared by the screen and the printout. */
-const reportRows = (shift) => [
-  ['Thu ngân', shift.staffName],
-  ['Mở ca', formatDateTime(shift.openedAt, { seconds: false })],
-  ['Chốt ca', shift.closedAt ? formatDateTime(shift.closedAt, { seconds: false }) : 'Đang mở'],
-  ['Số hoá đơn', String(shift.invoiceCount)],
-  ['Doanh thu ca', formatCurrency(shift.totalSales)],
-  ...Object.entries(shift.payments || {}).map(([method, amount]) => [`  ${PAYMENT_METHOD_LABELS[method] || method}`, formatCurrency(amount)]),
-  ['Tiền đầu ca', formatCurrency(shift.initialCash)],
-  ['Tiền mặt hoàn khách', formatCurrency(shift.cashRefunds)],
-  ['Thu trong ca', formatCurrency(shift.cashIn ?? 0)],
-  ['Chi trong ca', formatCurrency(shift.cashOut ?? 0)],
-  ['Tiền mặt phải có', formatCurrency(shift.expectedCash)],
-  ['Tiền mặt đếm được', shift.actualCash == null ? '—' : formatCurrency(shift.actualCash)],
-  ['Chênh lệch', shift.difference == null ? '—' : `${Number(shift.difference) > 0 ? '+' : ''}${formatCurrency(shift.difference)}`],
-];
+const money = (value) => formatCurrency(value ?? 0);
+const signed = (value) => (value == null ? '—' : `${Number(value) > 0 ? '+' : ''}${formatCurrency(value)}`);
 
-/** Prints the shift report on a small page (receipt width), from a new window. */
-export const printShiftReport = (shift) => {
+/**
+ * Sections of the shift report ("Báo cáo chốt ca"), shared by the screen and the printout. report: the full report from
+ * the server (null while loading: only what the shift itself carries is shown). Empty tables are left out.
+ */
+const reportSections = (shift, report) => {
+  const sections = [{
+    title: 'Tổng hợp',
+    rows: [
+      ['Thu ngân', shift.staffName],
+      ['Mở ca', formatDateTime(shift.openedAt, { seconds: false })],
+      ['Chốt ca', shift.closedAt ? formatDateTime(shift.closedAt, { seconds: false }) : 'Đang mở'],
+      ['Số hoá đơn', String(shift.invoiceCount)],
+      ...(report && Number(report.grossSales) !== Number(shift.totalSales) ? [
+        ['Tiền hàng bán', money(report.grossSales)],
+        ['Hàng khách trả', `−${money(Number(report.grossSales) - Number(shift.totalSales))}`],
+      ] : []),
+      ['Doanh thu ca', money(shift.totalSales)],
+      ...(report ? [
+        ['Trung bình hoá đơn', money(report.averageInvoice)],
+        ['Giảm theo chương trình', money(report.saleDiscount)],
+        ['Giảm bằng voucher', money(report.voucherDiscount)],
+      ] : []),
+    ],
+  }];
+  sections.push(report ? {
+    title: 'Thanh toán',
+    head: ['Phương thức', 'Số HĐ', 'Số tiền'],
+    lines: report.payments.map((line) => [PAYMENT_METHOD_LABELS[line.name] || line.name, String(line.quantity), money(line.amount)]),
+  } : {
+    title: 'Thanh toán',
+    rows: Object.entries(shift.payments || {}).map(([method, amount]) => [PAYMENT_METHOD_LABELS[method] || method, money(amount)]),
+  });
+  sections.push({
+    title: 'Tiền mặt trong két',
+    rows: [
+      ['Tiền đầu ca', money(shift.initialCash)],
+      ['Tiền mặt bán hàng', money(shift.cashSales)],
+      ['Tiền mặt hoàn khách', Number(shift.cashRefunds) > 0 ? `−${money(shift.cashRefunds)}` : money(0)],
+      ['Thu trong ca', Number(shift.cashIn) > 0 ? `+${money(shift.cashIn)}` : money(0)],
+      ['Chi trong ca', Number(shift.cashOut) > 0 ? `−${money(shift.cashOut)}` : money(0)],
+      ['Tiền mặt phải có', money(shift.expectedCash)],
+      ['Tiền mặt đếm được', shift.actualCash == null ? '—' : money(shift.actualCash)],
+      ['Chênh lệch', signed(shift.difference)],
+    ],
+  });
+  if (report) {
+    sections.push(
+      { title: 'Thu / chi trong ca', head: ['Lý do', 'Người ghi', 'Số tiền'],
+        lines: report.cashMovements.map((row) => [row.reason, row.createdByName, `${row.type === 'out' ? '−' : '+'}${money(row.amount)}`]) },
+      { title: 'Doanh thu theo danh mục (hàng bán, trước voucher)', head: ['Danh mục', 'SL', 'Doanh thu'],
+        lines: report.categories.map((line) => [line.name, String(line.quantity), money(line.amount)]) },
+      { title: 'Sản phẩm bán ra', head: ['Sản phẩm', 'SL', 'Doanh thu'],
+        lines: report.products.map((line) => [line.name, String(line.quantity), money(line.amount)]) },
+      { title: 'Voucher đã dùng', head: ['Mã', 'Số HĐ', 'Đã giảm'],
+        lines: report.vouchers.map((line) => [line.name, String(line.quantity), money(line.amount)]) },
+    );
+  }
+  return sections.filter((section) => (section.rows ?? section.lines).length > 0);
+};
+
+/** Prints the shift report at receipt width (72 mm), from a new window. */
+export const printShiftReport = (shift, report = null) => {
   const escape = (text) => String(text ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const rows = reportRows(shift).map(([label, value]) => `<tr><td>${escape(label)}</td><td>${escape(value)}</td></tr>`).join('');
-  const win = window.open('', '_blank', 'width=420,height=640');
+  const body = reportSections(shift, report).map((section) => {
+    const table = section.rows
+      ? section.rows.map(([label, value]) => `<tr><td>${escape(label)}</td><td class="r">${escape(value)}</td></tr>`).join('')
+      : `<tr>${section.head.map((cell, index) => `<th class="${index ? 'r' : ''}">${escape(cell)}</th>`).join('')}</tr>`
+        + section.lines.map((cells) => `<tr>${cells.map((cell, index) => `<td class="${index ? 'r' : ''}">${escape(cell)}</td>`).join('')}</tr>`).join('');
+    return `<h2>${escape(section.title)}</h2><table>${table}</table>`;
+  }).join('');
+  const win = window.open('', '_blank', 'width=420,height=720');
   if (!win) return;
-  win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Phiếu chốt ca #${shift.shiftId}</title>
-    <style>body{font-family:Arial,sans-serif;width:72mm;margin:0 auto;font-size:12px}h1{font-size:15px;text-align:center;margin:8px 0}
-    table{width:100%;border-collapse:collapse}td{padding:3px 0;border-bottom:1px dashed #ccc}td:last-child{text-align:right}
-    p{margin:6px 0}.sign{display:flex;justify-content:space-between;margin-top:24px;text-align:center}</style></head><body>
-    <h1>PHIẾU CHỐT CA #${shift.shiftId}</h1><table>${rows}</table>
+  win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Báo cáo chốt ca #${shift.shiftId}</title>
+    <style>body{font-family:Arial,sans-serif;width:72mm;margin:0 auto;font-size:11px}h1{font-size:15px;text-align:center;margin:8px 0 2px}
+    .sub{text-align:center;margin:0 0 6px}h2{font-size:12px;margin:10px 0 3px;text-transform:uppercase}
+    table{width:100%;border-collapse:collapse}td,th{padding:2px 0;border-bottom:1px dashed #ccc;text-align:left;vertical-align:top}
+    th{font-weight:bold}.r{text-align:right;white-space:nowrap;padding-left:6px}p{margin:6px 0}
+    .sign{display:flex;justify-content:space-between;margin-top:24px;text-align:center}</style></head><body>
+    <h1>BÁO CÁO CHỐT CA</h1><p class="sub">Ca #${shift.shiftId} · In lúc ${escape(formatDateTime(new Date(), { seconds: false }))}</p>
+    ${body}
     ${shift.note ? `<p><b>Ghi chú:</b> ${escape(shift.note)}</p>` : ''}
     <div class="sign"><div>Thu ngân<br><br><br>${escape(shift.staffName)}</div><div>Quản lý<br><br><br>&nbsp;</div></div>
     </body></html>`);
@@ -352,25 +407,68 @@ export const printShiftReport = (shift) => {
   win.print();
 };
 
-/** The report shown right after closing (and from "Lịch sử ca"), with the print button. */
-export const ShiftReportModal = ({ shift, onClose }) => (
-  <Modal open size="md" title={`Phiếu chốt ca #${shift.shiftId}`} onClose={onClose}
-    footer={(
-      <>
-        <button type="button" onClick={() => printShiftReport(shift)} className="px-4 py-2 rounded-xl border border-gray-200 text-sm inline-flex items-center gap-2">
-          <Printer className="w-4 h-4" /> In phiếu chốt ca
-        </button>
-        <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-semibold">Xong</button>
-      </>
-    )}>
-    <dl className="text-sm divide-y divide-gray-100">
-      {reportRows(shift).map(([label, value]) => (
-        <div key={label} className="flex justify-between py-1.5">
-          <dt className="text-gray-500">{label}</dt>
-          <dd className={`font-medium ${label === 'Chênh lệch' && Number(shift.difference) !== 0 ? 'text-red-600' : 'text-gray-900'}`}>{value}</dd>
-        </div>
-      ))}
-    </dl>
-    {shift.note && <p className="mt-3 text-sm text-gray-700"><span className="text-gray-500">Ghi chú:</span> {shift.note}</p>}
-  </Modal>
-);
+/**
+ * "Báo cáo chốt ca": shown right after closing, from "Lịch sử ca" and for the open shift (menu Thao tác). Loads the full
+ * report (discounts, payments, categories, products, vouchers, cash in / out); prints it at receipt width.
+ */
+export const ShiftReportModal = ({ shift, onClose }) => {
+  const [loaded, setLoaded] = useState(null); // { shiftId, report }
+  const [failed, setFailed] = useState(null); // shiftId whose report could not be loaded
+
+  useEffect(() => {
+    let alive = true;
+    posApi.getShiftReport(shift.shiftId)
+      .then((value) => { if (alive) setLoaded({ shiftId: shift.shiftId, report: value }); })
+      .catch(() => { if (alive) setFailed(shift.shiftId); });
+    return () => { alive = false; };
+  }, [shift.shiftId]);
+
+  const report = loaded?.shiftId === shift.shiftId ? loaded.report : null;
+  const current = report?.shift ?? shift;
+  const loading = !report && failed !== shift.shiftId;
+
+  return (
+    <Modal open size="lg" title={`Báo cáo chốt ca #${shift.shiftId}`} onClose={onClose}
+      footer={(
+        <>
+          <button type="button" onClick={() => printShiftReport(current, report)} disabled={loading}
+            className="px-4 py-2 rounded-xl border border-gray-200 text-sm inline-flex items-center gap-2 disabled:opacity-50">
+            <Printer className="w-4 h-4" /> In báo cáo
+          </button>
+          <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-semibold">Xong</button>
+        </>
+      )}>
+      <div className="space-y-5 text-sm">
+        {failed === shift.shiftId && <p className="rounded-xl bg-amber-50 text-amber-800 px-3 py-2">Không tải được báo cáo chi tiết, chỉ hiện số liệu chính của ca.</p>}
+        {reportSections(current, report).map((section) => (
+          <section key={section.title}>
+            <h3 className="text-xs font-bold uppercase tracking-wide text-gray-500 mb-1.5">{section.title}</h3>
+            {section.rows ? (
+              <dl className="divide-y divide-gray-100 rounded-xl border border-gray-100 px-3">
+                {section.rows.map(([label, value]) => (
+                  <div key={label} className="flex justify-between gap-4 py-1.5">
+                    <dt className="text-gray-500">{label}</dt>
+                    <dd className={`font-medium tabular-nums ${label === 'Chênh lệch' && Number(current.difference) !== 0 && current.difference != null ? 'text-red-600' : 'text-gray-900'}`}>{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <table className="w-full rounded-xl border border-gray-100">
+                <thead className="bg-gray-50 text-xs text-gray-500">
+                  <tr>{section.head.map((cell, index) => <th key={cell} className={`px-3 py-1.5 font-semibold ${index ? 'text-right' : 'text-left'}`}>{cell}</th>)}</tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {section.lines.map((cells, row) => (
+                    <tr key={row}>{cells.map((cell, index) => <td key={index} className={`px-3 py-1.5 ${index ? 'text-right tabular-nums whitespace-nowrap' : 'text-gray-900'}`}>{cell}</td>)}</tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+        ))}
+        {loading && <p className="text-gray-400">Đang tải báo cáo chi tiết...</p>}
+        {current.note && <p className="text-gray-700"><span className="text-gray-500">Ghi chú:</span> {current.note}</p>}
+      </div>
+    </Modal>
+  );
+};

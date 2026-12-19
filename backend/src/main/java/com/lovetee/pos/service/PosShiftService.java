@@ -168,13 +168,24 @@ public class PosShiftService {
         return view(shift, seller.staffName());
     }
 
+    /** One shift (open or closed): the seller their own shifts, the admin any. */
+    @Transactional(readOnly = true)
+    public ShiftView shift(AuthenticatedUser user, Integer shiftId) {
+        PosShift shift = visibleShift(user, shiftId);
+        return view(shift, nameOf(shift.getStaffId()));
+    }
+
+    private PosShift visibleShift(AuthenticatedUser user, Integer shiftId) {
+        StaffMember member = staffAccessService.memberOf(user);
+        return shiftRepository.findById(shiftId)
+                .filter(found -> member.isAdmin() || found.getStaffId().equals(member.staffId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy ca #" + shiftId));
+    }
+
     /** Movements of a shift, oldest first: the seller their own shifts, the admin any. */
     @Transactional(readOnly = true)
     public List<CashMovementView> cashMovements(AuthenticatedUser user, Integer shiftId) {
-        StaffMember member = staffAccessService.memberOf(user);
-        PosShift shift = shiftRepository.findById(shiftId)
-                .filter(found -> member.isAdmin() || found.getStaffId().equals(member.staffId()))
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy ca #" + shiftId));
+        PosShift shift = visibleShift(user, shiftId);
         List<PosCashMovement> rows = movementRepository.findByShiftIdOrderByCreatedAtAscMovementIdAsc(shift.getShiftId());
         Map<Integer, String> names = new HashMap<>();
         staffProfileRepository.findAllById(rows.stream().map(PosCashMovement::getCreatedBy).distinct().toList())

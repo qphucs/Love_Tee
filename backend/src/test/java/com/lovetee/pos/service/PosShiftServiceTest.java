@@ -152,6 +152,15 @@ class PosShiftServiceTest {
     }
 
     @Test
+    void theReportShiftIsVisibleToItsSellerAndTheAdminOnly() {
+        when(shiftRepository.findById(7)).thenReturn(Optional.of(shift));
+
+        assertThat(service.shift(STAFF, 7).expectedCash()).isEqualByComparingTo("1550000");
+        assertThat(service.shift(ADMIN, 7).shiftId()).isEqualTo(7);
+        assertThatThrownBy(() -> service.shift(OTHER, 7)).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
     void aMatchingDrawerClosesWithoutNote() {
         ShiftView closed = service.closeShift(STAFF, 7, counted(1_550_000, " "));
 

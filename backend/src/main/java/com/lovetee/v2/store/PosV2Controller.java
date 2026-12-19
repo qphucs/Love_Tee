@@ -42,6 +42,7 @@ public class PosV2Controller {
     private final PosTransferService posTransferService;
     private final PosReturnService posReturnService;
     private final PosShiftService posShiftService;
+    private final com.lovetee.pos.service.PosShiftReportService posShiftReportService;
     /** Absent in prod (@Profile("!prod")). */
     private final java.util.Optional<PosTransferSimulator> simulator;
     private final SecurityUtils securityUtils;
@@ -102,6 +103,15 @@ public class PosV2Controller {
     public ResponseEntity<PosShiftDtos.ShiftView> recordCashMovement(@Valid @RequestBody PosShiftDtos.CashMovementRequest request) {
         PosShiftDtos.ShiftView shift = posShiftService.recordCashMovement(securityUtils.getCurrentUser(), request);
         return ResponseEntity.created(URI.create(ApiVersion.V2 + "/pos/shifts/" + shift.shiftId() + "/cash-movements")).body(shift);
+    }
+
+    @Operation(summary = "Báo cáo chốt ca",
+            description = "Ca (đang mở hoặc đã đóng) kèm: số hoá đơn, trung bình hoá đơn, giảm giá theo chương trình và theo voucher, "
+                    + "thanh toán theo phương thức (số hoá đơn, số tiền), doanh thu theo danh mục và theo sản phẩm (tối đa 50), "
+                    + "voucher đã dùng, các khoản thu / chi. Nhân viên xem ca của mình, admin xem ca bất kỳ.")
+    @GetMapping("/shifts/{shiftId}/report")
+    public PosShiftDtos.ShiftReport shiftReport(@PathVariable Integer shiftId) {
+        return posShiftReportService.report(securityUtils.getCurrentUser(), shiftId);
     }
 
     @Operation(summary = "Danh sách thu / chi của ca",
