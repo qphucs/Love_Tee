@@ -1,5 +1,7 @@
 # Kịch bản demo LoveTee
 
+> Bản đầy đủ để bảo vệ (30 phút, có lời nói mẫu, chuẩn bị, dự phòng, hỏi đáp): **docs/Kich-ban-demo-bao-ve-LoveTee.docx**.
+
 ## Chuẩn bị trước buổi demo (5 phút)
 - (Nếu muốn dữ liệu sạch như mới) nạp lại `database/seed_realistic.sql` theo hướng dẫn trong `database/README.md`, rồi khởi động lại backend.
 - Chạy `start.bat` → 1. Đợi backend báo "Started", mở http://localhost:5173.
