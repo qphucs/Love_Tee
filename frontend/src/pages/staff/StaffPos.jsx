@@ -528,10 +528,13 @@ const StaffPos = () => {
     refreshShift(); // a cash refund leaves the drawer
   };
 
-  // ---- đóng ca: the figures are read again first (sales of other devices, refunds); unpaid tabs block the closing
+  // ---- đóng ca: the figures are read again first (sales of other devices, refunds). Unpaid tabs do not block it: after
+  // a confirmation they stay saved on this device and come back when the seller opens the next shift.
   const [closingShift, setClosingShift] = useState(false);
   const [closedShift, setClosedShift] = useState(null); // report of the shift just closed
-  const unpaidTabs = liveTabs.filter((tab) => tab.cart.length > 0).length;
+  const unpaidList = liveTabs.filter((tab) => tab.cart.length > 0)
+    .map((tab) => ({ id: tab.id, no: tab.no, units: unitsOf(tab.cart), customerName: tab.customer?.fullName || null }));
+  const unpaidTabs = unpaidList.length;
   const startClosingShift = async () => {
     setMenuOpen(false);
     await refreshShift();
@@ -594,7 +597,7 @@ const StaffPos = () => {
   if (!shift) {
     return (
       <>
-        <OpenShiftForm isAdmin={user?.role === 'admin'} onOpened={(opened) => { setShift(opened); toast.success(`Đã mở ca #${opened.shiftId}`); }} />
+        <OpenShiftForm isAdmin={user?.role === 'admin'} pendingTabs={unpaidTabs} onOpened={(opened) => { setShift(opened); toast.success(`Đã mở ca #${opened.shiftId}`); }} />
         {closedShift && <ShiftReportModal shift={closedShift} onClose={() => setClosedShift(null)} />}
       </>
     );
@@ -1041,7 +1044,7 @@ const StaffPos = () => {
           }} />
       )}
       {closingShift && (
-        <CloseShiftModal shift={shift} unpaidTabs={unpaidTabs} onClose={() => setClosingShift(false)} onClosed={shiftClosed} />
+        <CloseShiftModal shift={shift} unpaidTabs={unpaidList} onClose={() => setClosingShift(false)} onClosed={shiftClosed} />
       )}
       <Modal open={Boolean(exchangeReceipt)} size="sm" title="Đổi hàng xong" onClose={() => setExchangeReceipt(null)}
         footer={(

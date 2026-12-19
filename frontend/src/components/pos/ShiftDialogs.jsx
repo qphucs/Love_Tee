@@ -18,7 +18,7 @@ const hhmm = (time) => String(time || '').slice(0, 5);
  * counter invoice belongs to the shift of its seller, and the cash expected at the end starts from this amount. A
  * seller opens only within an approved shift of their schedule (from 15 minutes before it starts); the admin any time.
  */
-export const OpenShiftForm = ({ onOpened, isAdmin = false }) => {
+export const OpenShiftForm = ({ onOpened, isAdmin = false, pendingTabs = 0 }) => {
   const [initialCash, setInitialCash] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -73,6 +73,12 @@ export const OpenShiftForm = ({ onOpened, isAdmin = false }) => {
           <a href="/staff/schedule" className="text-xs font-semibold underline">Xem / đăng ký lịch làm</a>
         </div>
       )}
+      {pendingTabs > 0 && (
+        <p className="rounded-xl bg-amber-50 text-amber-800 px-3 py-2 text-sm inline-flex items-start gap-2 w-full">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>Còn <strong>{pendingTabs} đơn chưa thanh toán</strong> từ ca trước. Mở ca để thanh toán tiếp hoặc huỷ các đơn đó.</span>
+        </p>
+      )}
       {isAdmin && openable && !openable.canOpen && (
         <p className="text-xs text-gray-500">Quản trị viên mở ca được ngoài lịch làm.</p>
       )}
@@ -99,10 +105,12 @@ export const OpenShiftForm = ({ onOpened, isAdmin = false }) => {
 
 /**
  * Closing the shift: the seller counts the drawer note by note (or types the total), sees at once the cash the
- * system expects (đầu ca + tiền mặt thu) and the difference; a difference must be explained. Refused while some
- * sale tabs are not paid (unpaidTabs).
+ * system expects (đầu ca + tiền mặt thu) and the difference; a difference must be explained. Sale tabs not paid yet
+ * (unpaidTabs: [{ id, no, units, customerName }]) do not block it: the seller confirms they move to the next shift (they
+ * stay saved on this device and come back when the seller opens a shift again). Their money is not in the drawer.
  */
-export const CloseShiftModal = ({ shift, unpaidTabs, onClose, onClosed }) => {
+export const CloseShiftModal = ({ shift, unpaidTabs = [], onClose, onClosed }) => {
+  const [keepUnpaid, setKeepUnpaid] = useState(false);
   const [counts, setCounts] = useState({});
   const [typed, setTyped] = useState(null); // total typed directly instead of counting notes
   const [note, setNote] = useState('');
@@ -117,6 +125,10 @@ export const CloseShiftModal = ({ shift, unpaidTabs, onClose, onClosed }) => {
   const submit = async () => {
     if (actual == null) {
       setError('Đếm tiền trong két hoặc nhập tổng số tiền đếm được.');
+      return;
+    }
+    if (unpaidTabs.length > 0 && !keepUnpaid) {
+      setError('Xác nhận chuyển các đơn chưa thanh toán sang ca sau trước khi chốt ca.');
       return;
     }
     if (difference !== 0 && !note.trim()) {
@@ -139,18 +151,34 @@ export const CloseShiftModal = ({ shift, unpaidTabs, onClose, onClosed }) => {
       footer={(
         <>
           <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Huỷ</button>
-          <button type="button" onClick={submit} disabled={busy || unpaidTabs > 0}
+          <button type="button" onClick={submit} disabled={busy || (unpaidTabs.length > 0 && !keepUnpaid)}
             className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50">
             <LockKeyhole className="w-4 h-4" /> Chốt ca
           </button>
         </>
       )}>
       <div className="space-y-4 text-sm">
-        {unpaidTabs > 0 && (
-          <p className="rounded-xl bg-amber-50 text-amber-800 px-3 py-2 inline-flex items-start gap-2">
-            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-            Còn {unpaidTabs} đơn đang bán chưa thanh toán. Thanh toán hoặc đóng các đơn đó trước khi chốt ca.
-          </p>
+        {unpaidTabs.length > 0 && (
+          <div className="rounded-xl bg-amber-50 text-amber-900 px-3 py-2.5 space-y-2">
+            <p className="font-semibold inline-flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              Còn {unpaidTabs.length} đơn chưa thanh toán
+            </p>
+            <ul className="text-xs space-y-0.5 pl-6 list-disc">
+              {unpaidTabs.map((tab) => (
+                <li key={tab.id}>Đơn {tab.no}: {tab.units} sản phẩm · {tab.customerName || 'chưa chọn khách'}</li>
+              ))}
+            </ul>
+            <p className="text-xs">
+              Kiểm tra kỹ: tiền của các đơn này chưa vào két và không tính vào ca này. Nếu vẫn chốt ca, các đơn được giữ lại
+              trên máy này và hiện lại khi bạn mở ca sau.
+            </p>
+            <label className="flex items-center gap-2 text-sm font-medium">
+              <input type="checkbox" checked={keepUnpaid} onChange={(event) => { setKeepUnpaid(event.target.checked); setError(''); }}
+                className="w-4 h-4 accent-primary-600" />
+              Tôi đã kiểm tra, chuyển {unpaidTabs.length} đơn sang ca sau
+            </label>
+          </div>
         )}
         <dl className="grid grid-cols-2 gap-x-6 gap-y-1.5 rounded-xl bg-gray-50 p-3">
           <dt className="text-gray-500">Mở ca lúc</dt><dd className="text-right">{formatDateTime(shift.openedAt, { seconds: false })}</dd>
