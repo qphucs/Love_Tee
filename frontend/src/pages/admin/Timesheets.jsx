@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useState } from 'react';
 import { ClipboardList, Download, PlusCircle } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { scheduleAdminApi } from '../../services/storeApi';
 import useToast from '../../hooks/useToast';
 import { formatCurrency } from '../../utils/formatCurrency';
@@ -20,6 +21,18 @@ const monthRange = () => {
   const now = new Date();
   return { from: isoDate(new Date(now.getFullYear(), now.getMonth(), 1)), to: isoDate(new Date(now.getFullYear(), now.getMonth() + 1, 0)) };
 };
+
+const previousMonthRange = () => {
+  const now = new Date();
+  return { from: isoDate(new Date(now.getFullYear(), now.getMonth() - 1, 1)), to: isoDate(new Date(now.getFullYear(), now.getMonth(), 0)) };
+};
+
+const todayRange = () => {
+  const today = isoDate(new Date());
+  return { from: today, to: today };
+};
+
+const QUICK_BUTTON = 'px-3 py-1.5 rounded-lg border border-gray-200 text-xs';
 
 /**
  * /admin/timesheets — "Bảng công": every approved shift against the sales shift opened for it. Only the time inside
@@ -77,8 +90,10 @@ const Timesheets = () => {
         <input type="date" value={range.from} max={range.to} onChange={(event) => setRange({ ...range, from: event.target.value })} aria-label="Từ ngày" className="px-2 py-2 border border-gray-200 rounded-xl" />
         <span className="text-gray-600">đến</span>
         <input type="date" value={range.to} min={range.from} onChange={(event) => setRange({ ...range, to: event.target.value })} aria-label="Đến ngày" className="px-2 py-2 border border-gray-200 rounded-xl" />
-        <button type="button" onClick={() => { const monday = mondayOf(); setRange({ from: monday, to: addDays(monday, 6) }); }} className="px-3 py-1.5 rounded-lg border border-gray-200 text-xs">Tuần này</button>
-        <button type="button" onClick={() => setRange(monthRange())} className="px-3 py-1.5 rounded-lg border border-gray-200 text-xs">Tháng này</button>
+        <button type="button" onClick={() => setRange(todayRange())} className={QUICK_BUTTON}>Hôm nay</button>
+        <button type="button" onClick={() => { const monday = mondayOf(); setRange({ from: monday, to: addDays(monday, 6) }); }} className={QUICK_BUTTON}>Tuần này</button>
+        <button type="button" onClick={() => setRange(monthRange())} className={QUICK_BUTTON}>Tháng này</button>
+        <button type="button" onClick={() => setRange(previousMonthRange())} className={QUICK_BUTTON}>Tháng trước</button>
         <button type="button" onClick={exportExcel} className="ml-auto px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold inline-flex items-center gap-1"><Download className="w-3.5 h-3.5" /> Xuất Excel</button>
       </div>
       {error && <p className="text-sm text-red-600">{error}</p>}
@@ -90,9 +105,9 @@ const Timesheets = () => {
                 <th className="px-3 py-2 text-left">Nhân viên</th>
                 <th className="px-3 py-2 text-right">Giờ theo lịch</th>
                 <th className="px-3 py-2 text-right">Giờ làm</th>
-                <th className="px-3 py-2 text-right">Cộng / trừ</th>
+                <th className="px-3 py-2 text-right" title="Phút admin cộng (+) hoặc trừ (−) có lý do, xem chi tiết khi bấm vào dòng">Cộng / trừ</th>
                 <th className="px-3 py-2 text-right">Giờ tính lương</th>
-                <th className="px-3 py-2 text-center">Muộn / sớm / vắng</th>
+                <th className="px-3 py-2 text-center" title="Số ca đi muộn, về sớm và vắng mặt trong khoảng đã chọn">Muộn · sớm · vắng</th>
                 <th className="px-3 py-2 text-right">Lương / giờ</th>
                 <th className="px-3 py-2 text-right">Thành tiền</th>
                 <th className="px-3 py-2" />
@@ -105,10 +120,16 @@ const Timesheets = () => {
                     <td className="px-3 py-2"><p className="font-semibold">{row.staffName}</p><p className="text-xs text-gray-400">{row.staffCode}</p></td>
                     <td className="px-3 py-2 text-right">{minutesLabel(row.plannedMinutes)}</td>
                     <td className="px-3 py-2 text-right">{minutesLabel(row.workedMinutes)}</td>
-                    <td className="px-3 py-2 text-right">{row.adjustmentMinutes ? minutesLabel(row.adjustmentMinutes) : '—'}</td>
+                    <td className="px-3 py-2 text-right">{row.adjustmentMinutes ? `${row.adjustmentMinutes > 0 ? '+' : ''}${minutesLabel(row.adjustmentMinutes)}` : '—'}</td>
                     <td className="px-3 py-2 text-right font-semibold">{minutesLabel(row.payableMinutes)}</td>
-                    <td className="px-3 py-2 text-center text-xs">{row.lateCount} / {row.earlyCount} / <span className={row.absentCount ? 'text-red-600 font-semibold' : ''}>{row.absentCount}</span></td>
-                    <td className="px-3 py-2 text-right">{row.hourlyWage == null ? <span className="text-amber-700 text-xs">Chưa đặt</span> : formatCurrency(row.hourlyWage)}</td>
+                    <td className="px-3 py-2 text-center text-xs whitespace-nowrap">
+                      <span title="Đi muộn">{row.lateCount} muộn</span> · <span title="Về sớm">{row.earlyCount} sớm</span> · <span title="Vắng mặt" className={row.absentCount ? 'text-red-600 font-semibold' : ''}>{row.absentCount} vắng</span>
+                    </td>
+                    <td className="px-3 py-2 text-right">
+                      {row.hourlyWage == null
+                        ? <Link to="/admin/staff" onClick={(event) => event.stopPropagation()} className="text-xs text-amber-700 underline underline-offset-2 whitespace-nowrap">Chưa đặt · Đặt lương</Link>
+                        : formatCurrency(row.hourlyWage)}
+                    </td>
                     <td className="px-3 py-2 text-right font-semibold">{formatCurrency(row.pay)}</td>
                     <td className="px-3 py-2 text-right">
                       <button type="button" onClick={(event) => { event.stopPropagation(); setAdjusting({ staffId: row.staffId, staffName: row.staffName }); }}

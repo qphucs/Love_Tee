@@ -41,7 +41,7 @@ export const ADMIN_MENU_GROUPS = [
         ],
       },
       {
-        name: 'Khách hàng & cặp đôi',
+        name: 'Khách & cặp đôi',
         id: 'customers-menu',
         icon: Users,
         children: [
@@ -52,7 +52,7 @@ export const ADMIN_MENU_GROUPS = [
         ],
       },
       {
-        name: 'Khuyến mãi & voucher',
+        name: 'Khuyến mãi',
         id: 'voucher-menu',
         icon: Tags,
         children: [
