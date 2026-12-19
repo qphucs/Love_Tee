@@ -21,6 +21,7 @@ const DateRangeFilter = ({ from = '', to = '', onChange, label = 'Thời gian', 
           <span className="whitespace-nowrap">{fromLabel}</span>
           <input
             type="date"
+            lang="vi-VN"
             value={from}
             max={to || undefined}
             onChange={(event) => onChange({ from: event.target.value, to })}
@@ -33,6 +34,7 @@ const DateRangeFilter = ({ from = '', to = '', onChange, label = 'Thời gian', 
           <span className="whitespace-nowrap">{toLabel}</span>
           <input
             type="date"
+            lang="vi-VN"
             value={to}
             min={from || undefined}
             onChange={(event) => onChange({ from, to: event.target.value })}

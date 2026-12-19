@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AlertTriangle, ArrowDownLeft, ArrowUpRight, CheckCircle2, Clock, Copy, Send, Undo2, Wallet, XCircle } from 'lucide-react';
+import { AlertTriangle, ArrowDownLeft, ArrowUpRight, CalendarDays, CheckCircle2, Clock, Copy, Send, Undo2, Wallet, XCircle } from 'lucide-react';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
 import MoneyText from '../../components/shared/MoneyText';
@@ -21,12 +21,18 @@ import { copyText } from '../../utils/shareText';
 import ReturnRequestsTab from '../../components/invoices/ReturnRequestsTab';
 import RefundTransferPanel from '../../components/wallet/RefundTransferPanel';
 
+// Three groups on the first row; the tabs of a group with more than one page show on a second row.
+const GROUPS = [
+  { id: 'withdrawals', label: 'Rút tiền', icon: ArrowUpRight, first: 'withdrawals' },
+  { id: 'incoming', label: 'Nạp & chuyển khoản', icon: ArrowDownLeft, first: 'topups' },
+  { id: 'refunds', label: 'Hoàn tiền & trả hàng', icon: Undo2, first: 'returns' },
+];
 const TABS = [
-  { id: 'withdrawals', label: 'Yêu cầu rút tiền', icon: ArrowUpRight },
-  { id: 'topups', label: 'Lệnh nạp', icon: ArrowDownLeft },
-  { id: 'returns', label: 'Yêu cầu trả hàng', icon: Undo2 },
-  { id: 'refunds', label: 'Hoàn tiền đơn hàng', icon: Send },
-  { id: 'transfers', label: 'Giao dịch nhận được', icon: Wallet },
+  { id: 'withdrawals', label: 'Rút tiền', icon: ArrowUpRight, group: 'withdrawals' },
+  { id: 'topups', label: 'Nạp tiền', icon: ArrowDownLeft, group: 'incoming' },
+  { id: 'transfers', label: 'Chuyển khoản nhận', icon: Wallet, group: 'incoming' },
+  { id: 'returns', label: 'Trả hàng', icon: Undo2, group: 'refunds' },
+  { id: 'refunds', label: 'Hoàn tiền đơn', icon: Send, group: 'refunds' },
 ];
 
 const TRANSFER_RESULT = {
@@ -72,6 +78,18 @@ const ListFrame = ({ list, emptyText, head, children }) => (
   </div>
 );
 
+/** One-choice filter as a row of chips (replaces a dropdown for the most used status filters). */
+const StatusChips = ({ options, value, onChange }) => (
+  <div role="group" aria-label="Lọc theo trạng thái" className="flex flex-wrap gap-2">
+    {options.map(([key, label]) => (
+      <button key={key || 'all'} type="button" aria-pressed={value === key} onClick={() => onChange(key)}
+        className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${value === key ? 'bg-primary-600 border-primary-600 text-white' : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
+        {label}
+      </button>
+    ))}
+  </div>
+);
+
 /** Withdrawal requests: approve → transfer by hand → "Đã chuyển" with the bank reference, or reject (money back). */
 const WithdrawalsTab = ({ onChanged }) => {
   const confirm = useConfirm();
@@ -86,6 +104,7 @@ const WithdrawalsTab = ({ onChanged }) => {
     onChanged();
   };
   const [viewingId, setViewingId] = useState(null); // request shown in the detail window (eye icon)
+  const [dateOpen, setDateOpen] = useState(() => Boolean(list.params.from || list.params.to));
   const viewing = list.result?.items.find((w) => w.withdrawalId === viewingId) || null;
   const closeAnd = (action) => () => { setViewingId(null); action(); };
 
@@ -151,17 +170,19 @@ const WithdrawalsTab = ({ onChanged }) => {
 
   return (
     <div className="list-body space-y-4">
-      <div className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col md:flex-row md:flex-wrap gap-3">
-        <SearchBox {...list.search} className="flex-1" placeholder="Tìm theo mã LTRUT…" ariaLabel="Tìm yêu cầu rút" />
-        <select value={list.params.status} onChange={(event) => list.setParams({ status: event.target.value })} aria-label="Trạng thái" className={selectClass}>
-          <option value="">Tất cả trạng thái</option>
-          <option value="pending">Chờ duyệt</option>
-          <option value="approved">Đã duyệt – chờ chuyển</option>
-          <option value="completed">Đã chuyển</option>
-          <option value="rejected">Từ chối</option>
-          <option value="cancelled">Khách huỷ</option>
-        </select>
-        <DateRangeFilter from={list.params.from} to={list.params.to} onChange={list.setParams} label="Ngày tạo yêu cầu" />
+      <div className="bg-white rounded-2xl border border-gray-100 p-4 space-y-3">
+        <div className="flex flex-col md:flex-row md:items-center gap-3">
+          <SearchBox {...list.search} className="flex-1" placeholder="Tìm theo mã LTRUT…" ariaLabel="Tìm yêu cầu rút" />
+          <button type="button" onClick={() => setDateOpen((open) => !open)} aria-expanded={dateOpen}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-gray-200 text-sm text-gray-600 hover:bg-gray-50 whitespace-nowrap">
+            <CalendarDays className="w-4 h-4" /> Lọc theo ngày
+          </button>
+        </div>
+        <StatusChips value={list.params.status} onChange={(status) => list.setParams({ status })} options={[
+          ['pending', 'Chờ duyệt'], ['approved', 'Đã duyệt – chờ chuyển'], ['completed', 'Đã chuyển'],
+          ['rejected', 'Từ chối'], ['cancelled', 'Khách huỷ'], ['', 'Tất cả'],
+        ]} />
+        {dateOpen && <DateRangeFilter from={list.params.from} to={list.params.to} onChange={list.setParams} label="Ngày tạo yêu cầu" />}
       </div>
       <ListFrame list={list} emptyText="Không có yêu cầu rút nào" head={(
         <>
@@ -553,13 +574,17 @@ const WalletAdmin = () => {
     loadSummary();
   }, [loadSummary]);
 
-  const cards = summary ? [
-    { label: 'Rút tiền chờ duyệt', value: summary.pendingWithdrawals, tab: 'withdrawals', alert: summary.pendingWithdrawals > 0 },
-    { label: 'Đã duyệt – chờ chuyển', value: summary.approvedWithdrawals, hint: formatCurrency(summary.waitingWithdrawalAmount) + ' đang chờ', tab: 'withdrawals' },
-    { label: 'Lệnh nạp sai số tiền', value: summary.mismatchTopups, tab: 'topups', alert: summary.mismatchTopups > 0 },
-    { label: 'Hoàn tiền chờ chuyển khoản', value: summary.pendingRefunds, hint: formatCurrency(summary.pendingRefundAmount) + ' cần chuyển', tab: 'refunds', alert: summary.pendingRefunds > 0 },
-    { label: 'Chuyển khoản cần xử lý', value: summary.openTransfers, hint: `${summary.unmatchedTransfers30Days} không khớp trong 30 ngày`, tab: 'transfers', alert: summary.openTransfers > 0 },
-  ] : [];
+  // Only what is waiting shows up as a "to do" chip; each one opens its tab.
+  const todo = summary ? [
+    { label: 'Rút tiền chờ duyệt', value: summary.pendingWithdrawals, tab: 'withdrawals' },
+    { label: 'Đã duyệt, chờ chuyển', value: summary.approvedWithdrawals, hint: formatCurrency(summary.waitingWithdrawalAmount), tab: 'withdrawals' },
+    { label: 'Nạp sai số tiền', value: summary.mismatchTopups, tab: 'topups' },
+    { label: 'Hoàn tiền chờ chuyển', value: summary.pendingRefunds, hint: formatCurrency(summary.pendingRefundAmount), tab: 'refunds' },
+    { label: 'Chuyển khoản lạc', value: summary.openTransfers, hint: `${summary.unmatchedTransfers30Days} không khớp trong 30 ngày`, tab: 'transfers' },
+  ].filter((item) => item.value > 0) : [];
+  const currentTab = TABS.find((item) => item.id === tab);
+  const currentGroup = GROUPS.find((item) => item.id === currentTab.group);
+  const groupTabs = TABS.filter((item) => item.group === currentGroup.id);
 
   return (
     <div className="list-page space-y-5">
@@ -571,24 +596,46 @@ const WalletAdmin = () => {
         </p>
       </div>
       {error ? <ErrorState title="Không tải được số liệu ví" message={error.message} onRetry={loadSummary} /> : (
-        <div className="grid grid-cols-2 xl:grid-cols-5 gap-3">
-          {cards.map((card) => (
-            <button key={card.label} type="button" onClick={() => setParams({ tab: card.tab })}
-              className={`text-left rounded-2xl border p-4 bg-white hover:shadow-sm transition ${card.alert ? 'border-amber-300' : 'border-gray-100'}`}>
-              <p className="text-xs font-medium text-gray-500 flex items-center gap-1">{card.alert && <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />}{card.label}</p>
-              <p className="mt-1 text-2xl font-bold text-gray-900 tabular-nums">{card.value}</p>
-              {card.hint && <p className="text-xs text-gray-500">{card.hint}</p>}
+        <section className="bg-white rounded-2xl border border-gray-100 p-4">
+          <h3 className="text-sm font-bold text-gray-900 mb-3">Cần xử lý</h3>
+          {todo.length === 0 ? (
+            <p className="text-sm text-emerald-700">Không có việc nào cần xử lý lúc này.</p>
+          ) : (
+            <div className="flex flex-wrap gap-3">
+              {todo.map((item) => (
+                <button key={item.label} type="button" onClick={() => setParams(item.tab === 'withdrawals' ? {} : { tab: item.tab })}
+                  className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-left hover:bg-amber-100 transition">
+                  <span className="text-xl font-bold text-amber-700 tabular-nums">{item.value}</span>
+                  <span>
+                    <span className="block text-sm font-medium text-gray-800 flex items-center gap-1"><AlertTriangle className="w-3.5 h-3.5 text-amber-500" />{item.label}</span>
+                    {item.hint && <span className="block text-xs text-gray-500">{item.hint}</span>}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+      <div className="space-y-2">
+        <div role="tablist" aria-label="Nhóm giao dịch" className="flex gap-1 border-b border-gray-200 overflow-x-auto">
+          {GROUPS.map(({ id, label, icon: Icon, first }) => (
+            <button key={id} type="button" role="tab" aria-selected={currentGroup.id === id}
+              onClick={() => setParams(first === 'withdrawals' ? {} : { tab: first })}
+              className={`px-4 py-2.5 text-sm font-semibold inline-flex items-center gap-2 border-b-2 -mb-px whitespace-nowrap ${currentGroup.id === id ? 'border-primary-600 text-primary-700' : 'border-transparent text-gray-500 hover:text-gray-800'}`}>
+              <Icon className="w-4 h-4" /> {label}
             </button>
           ))}
         </div>
-      )}
-      <div role="tablist" className="flex gap-1 border-b border-gray-200 overflow-x-auto">
-        {TABS.map(({ id, label, icon: Icon }) => (
-          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setParams(id === 'withdrawals' ? {} : { tab: id })}
-            className={`px-4 py-2.5 text-sm font-semibold inline-flex items-center gap-2 border-b-2 -mb-px whitespace-nowrap ${tab === id ? 'border-primary-600 text-primary-700' : 'border-transparent text-gray-500 hover:text-gray-800'}`}>
-            <Icon className="w-4 h-4" /> {label}
-          </button>
-        ))}
+        {groupTabs.length > 1 && (
+          <div role="tablist" aria-label="Loại giao dịch" className="flex gap-2">
+            {groupTabs.map(({ id, label }) => (
+              <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setParams(id === 'withdrawals' ? {} : { tab: id })}
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold border whitespace-nowrap ${tab === id ? 'bg-primary-600 border-primary-600 text-white' : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       {tab === 'withdrawals' && <WithdrawalsTab onChanged={loadSummary} />}
       {tab === 'topups' && <TopupsTab onChanged={loadSummary} />}
