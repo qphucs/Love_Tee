@@ -14,7 +14,7 @@ const RANGES = [
   { key: '7d', label: '7 ngày qua', previous: 'so với 7 ngày trước' },
   { key: '30d', label: '30 ngày qua', previous: 'so với 30 ngày trước' },
   { key: '12m', label: '12 tháng qua', previous: 'so với 12 tháng trước' },
-  { key: 'custom', label: 'Chọn ngày', previous: 'so với kỳ liền trước' },
+  { key: 'custom', label: 'Khoảng tự chọn', previous: 'so với kỳ liền trước' },
 ];
 const MAX_CUSTOM_DAYS = 366; // same limit as the backend
 
@@ -24,13 +24,6 @@ const daysAgo = (count) => {
   const date = new Date();
   date.setDate(date.getDate() - count);
   return isoDay(date);
-};
-
-/** "2026-12-05" → "05/12/2026". */
-const displayDay = (iso) => {
-  if (!iso) return '—';
-  const [year, month, day] = iso.split('-');
-  return `${day}/${month}/${year}`;
 };
 
 /** Why the two chosen days cannot be shown (null when they can). */
@@ -427,29 +420,32 @@ const Dashboard = () => {
   const { kpis } = data;
   const previous = RANGES.find((item) => item.key === data.range)?.previous || 'so với kỳ trước';
 
+  // The two date boxes show the period on screen; changing one of them makes it a custom period.
+  const shownFrom = range === 'custom' ? from : (data.from || '');
+  const shownTo = range === 'custom' ? to : (data.to || '');
+  const pickFrom = (value) => { setFrom(value); setTo(shownTo); setRange('custom'); };
+  const pickTo = (value) => { setFrom(shownFrom); setTo(value); setRange('custom'); };
+
   return (
     <div className={`space-y-6 ${loading ? 'opacity-70' : ''}`}>
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold text-gray-900">Tổng quan cửa hàng</h2>
-          <p className="text-sm text-gray-500 mt-1">Từ {displayDay(data.from)} đến {displayDay(data.to)}</p>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2.5">
           <select value={range} onChange={(event) => setRange(event.target.value)} aria-label="Khoảng thời gian"
             className="bg-white border border-gray-200 rounded-xl px-3 py-2 text-sm">
             {RANGES.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
           </select>
-          {range === 'custom' && (
-            <div className="flex items-center gap-2 text-sm text-gray-500">
-              <input type="date" value={from} max={to && to < today ? to : today} onChange={(event) => setFrom(event.target.value)}
-                aria-label="Từ ngày" aria-invalid={Boolean(customError)}
-                className="bg-white border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-900" />
-              <span aria-hidden="true">–</span>
-              <input type="date" value={to} min={from || undefined} max={today} onChange={(event) => setTo(event.target.value)}
-                aria-label="Đến ngày" aria-invalid={Boolean(customError)}
-                className="bg-white border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-900" />
-            </div>
-          )}
+          <div className="flex items-center gap-2 text-sm text-gray-500">
+            <input type="date" value={shownFrom} max={shownTo && shownTo < today ? shownTo : today} onChange={(event) => pickFrom(event.target.value)}
+              aria-label="Từ ngày" aria-invalid={Boolean(customError)}
+              className="bg-white border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-900" />
+            <span aria-hidden="true">–</span>
+            <input type="date" value={shownTo} min={shownFrom || undefined} max={today} onChange={(event) => pickTo(event.target.value)}
+              aria-label="Đến ngày" aria-invalid={Boolean(customError)}
+              className="bg-white border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-900" />
+          </div>
           <select value={channel} onChange={(event) => setChannel(event.target.value)} aria-label="Kênh bán hàng"
             className="bg-white border border-gray-200 rounded-xl px-3 py-2 text-sm">
             {CHANNELS.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
