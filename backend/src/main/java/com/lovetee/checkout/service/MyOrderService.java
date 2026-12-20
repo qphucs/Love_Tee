@@ -188,8 +188,11 @@ public class MyOrderService {
                        d.variant_id, d.custom_request_id,
                        (SELECT TOP 1 pi.image_url FROM product_variants v
                         JOIN product_images pi ON pi.product_id = v.product_id AND pi.is_active = 1
+                        LEFT JOIN product_colors pc ON pc.color_id = pi.color_id
                         WHERE v.variant_id = d.variant_id
-                        ORDER BY pi.is_thumbnail DESC, pi.display_order, pi.image_id) AS image_url
+                        ORDER BY CASE WHEN LTRIM(RTRIM(pc.color_name)) = LTRIM(RTRIM(v.color)) THEN 0
+                                      WHEN pi.color_id IS NULL THEN 1 ELSE 2 END,
+                                 pi.is_thumbnail DESC, pi.display_order, pi.image_id) AS image_url
                 FROM invoice_details d WHERE d.invoice_id IN (:ids) ORDER BY d.invoice_detail_id
                 """, new MapSqlParameterSource("ids", ids))
                 .forEach(row -> byInvoice.computeIfAbsent(((Number) row.get("invoice_id")).longValue(), id -> new ArrayList<>()).add(row));

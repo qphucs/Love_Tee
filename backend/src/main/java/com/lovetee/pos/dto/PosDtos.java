@@ -21,7 +21,7 @@ public final class PosDtos {
      * price: one shirt bought on its own now (sale applied); originalPrice: without sale.
      */
     public record PosVariant(Integer variantId, String sku, String size, String color, BigDecimal price,
-                             int stock, int reserved, BigDecimal originalPrice) {
+                             int stock, int reserved, BigDecimal originalPrice, String imageUrl) {
     }
 
     /** allowPair: also sold as a pair; pairPrice / pairOriginalPrice: cheapest pair now and its original price. */

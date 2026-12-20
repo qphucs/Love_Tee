@@ -23,6 +23,7 @@ import com.lovetee.product.entity.ProductVariant;
 import com.lovetee.product.repository.ProductRepository;
 import com.lovetee.product.repository.ProductVariantRepository;
 import com.lovetee.product.service.ProductMapper;
+import com.lovetee.product.service.VariantImages;
 import com.lovetee.product.service.ProductPricing;
 import com.lovetee.security.AuthenticatedUser;
 import com.lovetee.staff.StaffAccessService;
@@ -415,7 +416,7 @@ public class PosService {
         ProductPricing.Price price = variant == null ? null : pricing.single(variant);
         return new PosVariant(row.variantId(), row.sku(), row.size(), row.color(),
                 price == null ? row.price() : price.price(), row.stock(), row.reserved(),
-                price == null ? row.price() : price.original());
+                price == null ? row.price() : price.original(), VariantImages.imageOf(variant));
     }
 
     private LocalDateTime now() {

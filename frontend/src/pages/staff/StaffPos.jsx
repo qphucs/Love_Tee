@@ -291,7 +291,7 @@ const StaffPos = () => {
     }
     setCart((current) => (current.some(isSame)
       ? current.map((item) => (isSame(item) ? { ...item, quantity: item.quantity + 1 } : item))
-      : [...current, { ...variant, productName, thumbnailUrl, quantity: 1 }]));
+      : [...current, { ...variant, productName, thumbnailUrl: variant.imageUrl || thumbnailUrl, quantity: 1 }]));
   };
 
   /** "Bán cặp": two shirts of one product at the pair price; the same two shirts again add one pair. */
@@ -311,7 +311,7 @@ const StaffPos = () => {
       ? current.map((item) => (item === existing ? { ...item, quantity: item.quantity + 1 } : item))
       : [...current, {
         pairKey: `pair-${Date.now()}`, pairIds: ids, first, second, quantity: 1,
-        productName: product.productName, thumbnailUrl: product.thumbnailUrl, pairPrice: product.pairPrice,
+        productName: product.productName, thumbnailUrl: first.imageUrl || product.thumbnailUrl, pairPrice: product.pairPrice,
       }]));
     toast.success(`Đã thêm cặp ${first.color}/${first.size} + ${second.color}/${second.size}`);
   };

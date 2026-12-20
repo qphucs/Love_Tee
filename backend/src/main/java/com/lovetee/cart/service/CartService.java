@@ -10,8 +10,8 @@ import com.lovetee.cart.repository.CartItemRepository;
 import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ConflictException;
 import com.lovetee.common.exception.ResourceNotFoundException;
-import com.lovetee.product.entity.ProductImage;
 import com.lovetee.product.entity.ProductVariant;
+import com.lovetee.product.service.VariantImages;
 import com.lovetee.product.repository.ProductVariantRepository;
 import com.lovetee.product.service.ProductMapper;
 import lombok.RequiredArgsConstructor;
@@ -389,14 +389,7 @@ public class CartService {
         BigDecimal unitPrice = price.unitPrice();
         BigDecimal lineTotal = unitPrice.multiply(BigDecimal.valueOf(item.getQuantity()));
 
-        String imageUrl = null;
-        if (variant.getProduct() != null && variant.getProduct().getImages() != null && !variant.getProduct().getImages().isEmpty()) {
-            imageUrl = variant.getProduct().getImages().stream()
-                    .filter(img -> Boolean.TRUE.equals(img.getIsThumbnail()))
-                    .findFirst()
-                    .map(ProductImage::getImageUrl)
-                    .orElse(variant.getProduct().getImages().get(0).getImageUrl());
-        }
+        String imageUrl = VariantImages.imageOf(variant);
 
         return CartItemResponse.builder()
                 .cartItemId(item.getCartItemId())
