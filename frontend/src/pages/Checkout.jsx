@@ -424,14 +424,18 @@ const Checkout = () => {
           <div className="bg-white rounded-xl border border-warm-200 p-6 sticky top-24">
             <h3 className="mb-5 text-[12px] font-semibold uppercase tracking-[0.16em] text-ink">Đơn hàng của bạn</h3>
 
-            <div className="space-y-4 mb-6 max-h-60 overflow-y-auto pr-1">
+            <div className="space-y-4 mb-6 max-h-60 overflow-y-auto pt-2 pr-2">
               {cartItems.length > 0 ? (
                 cartItems.map((item) => {
                   return (
                     <div key={item.cartItemId} className="flex gap-3">
-                      <div className="w-14 h-16 bg-gray-50 rounded-lg overflow-hidden flex-shrink-0 relative border border-gray-100">
-                        <ProductThumb url={item.imageUrl} name={item.productName} className="w-full h-full rounded-none" />
-                        <span className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-pink-600 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                      {/* badge sits outside the clipped picture box, so the circle is never cut off */}
+                      <div className="relative w-14 h-16 flex-shrink-0">
+                        <div className="w-full h-full bg-gray-50 rounded-lg overflow-hidden border border-gray-100">
+                          <ProductThumb url={item.imageUrl} name={item.productName} className="w-full h-full rounded-none" />
+                        </div>
+                        <span className="absolute -top-2 -right-2 min-w-5 h-5 px-1 bg-btn text-white text-[10px] font-bold rounded-full ring-2 ring-white flex items-center justify-center"
+                          aria-label={`Số lượng ${item.quantity}`}>
                           {item.quantity}
                         </span>
                       </div>
