@@ -1,5 +1,6 @@
 package com.lovetee.checkout.service;
 
+import com.lovetee.product.service.VariantImages;
 import com.lovetee.account.service.AccountDirectory;
 import com.lovetee.cart.entity.CartItem;
 import com.lovetee.cart.repository.CartItemRepository;
@@ -283,6 +284,7 @@ public class InvoiceService {
                         .customRequestId(d.getCustomRequestId())
                         .customRequestItemId(d.getCustomRequestItemId())
                         .gift(d.gift())
+                        .imageUrl(VariantImages.imageOf(d.getVariant()))
                         .build());
             }
         }

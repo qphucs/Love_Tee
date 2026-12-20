@@ -25,4 +25,6 @@ public class InvoiceItemResponse {
     private Long customRequestItemId;
     /** Gift of a gift voucher (0 ₫). */
     private boolean gift;
+    /** Photo of the variant's colour (or the product's main one); null for custom shirts and sets. */
+    private String imageUrl;
 }
