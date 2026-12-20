@@ -117,16 +117,9 @@ public class ReturnRequestService {
         if (files.size() > MAX_IMAGES) {
             throw new BadRequestException("Tối đa " + MAX_IMAGES + " ảnh");
         }
-        String method = request.getRefundMethod().trim();
+        // the refund of a return always goes to the wallet (the customer withdraws to a bank from there)
+        String method = "wallet";
         Integer bankAccountId = null;
-        if ("bank_transfer".equals(method)) {
-            if (request.getRefundBankAccountId() == null) {
-                throw new BadRequestException("Chọn tài khoản ngân hàng đã xác minh");
-            }
-            bankAccountId = bankAccountService.verifiedAccount(customerId, request.getRefundBankAccountId()).getBankAccountId();
-        } else if (!"wallet".equals(method)) {
-            throw new BadRequestException("Nơi nhận tiền là wallet hoặc bank_transfer");
-        }
         ReturnRequest created = ReturnRequest.builder()
                 .invoiceId(invoiceId.intValue())
                 .customerId(customerId.intValue())

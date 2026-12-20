@@ -5,7 +5,6 @@ import { Button } from '../ui';
 import useConfirm from '../../hooks/useConfirm';
 import useToast from '../../hooks/useToast';
 import returnRequestApi from '../../services/returnRequestApi';
-import { bankAccountApi } from '../../services/walletApi';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDate } from '../../utils/formatDate';
 
@@ -21,15 +20,8 @@ const RequestForm = ({ invoiceId, state, onClose, onSent }) => {
   const [reasonType, setReasonType] = useState('');
   const [reason, setReason] = useState('');
   const [photos, setPhotos] = useState([]);
-  const [method, setMethod] = useState('wallet');
-  const [bankAccountId, setBankAccountId] = useState('');
-  const [accounts, setAccounts] = useState([]);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    bankAccountApi.list().then((list) => setAccounts((list || []).filter((item) => item.status === 'verified'))).catch(() => {});
-  }, []);
 
   const shopFault = reasonType !== '' && reasonType !== 'change_mind';
   const picked = state.lines.filter((line) => Number(qty[line.invoiceDetailId]) > 0 && (shopFault || !line.custom));
@@ -40,14 +32,13 @@ const RequestForm = ({ invoiceId, state, onClose, onSent }) => {
     if (!picked.length) return setError('Chọn ít nhất một món muốn trả');
     if (!reason.trim()) return setError('Vui lòng mô tả lý do');
     if (shopFault && !photos.length) return setError('Vui lòng gửi ít nhất 1 ảnh chụp lỗi');
-    if (method === 'bank_transfer' && !bankAccountId) return setError('Chọn tài khoản nhận tiền');
     setSaving(true);
     setError('');
     try {
       await returnRequestApi.create(invoiceId, {
         lines: picked.map((line) => ({ invoiceDetailId: line.invoiceDetailId, quantity: Number(qty[line.invoiceDetailId]) })),
-        reasonType, reason: reason.trim(), refundMethod: method,
-        refundBankAccountId: method === 'bank_transfer' ? Number(bankAccountId) : null,
+        // refunds of a return always go to the wallet; the customer withdraws from there to a bank if they want
+        reasonType, reason: reason.trim(), refundMethod: 'wallet', refundBankAccountId: null,
       }, photos);
       onSent();
     } catch (err) {
@@ -99,19 +90,9 @@ const RequestForm = ({ invoiceId, state, onClose, onSent }) => {
           <input type="file" accept="image/*" multiple className="mt-1 block text-xs"
             onChange={(event) => { setPhotos(Array.from(event.target.files || []).slice(0, MAX_PHOTOS)); setError(''); }} />
         </label>
-        <div className="space-y-2">
-          <p className="text-gray-700 font-medium">Nhận tiền hoàn về</p>
-          <label className="flex items-center gap-2"><input type="radio" name="requestRefund" checked={method === 'wallet'} onChange={() => setMethod('wallet')} /> Ví LoveTee</label>
-          <label className={`flex items-center gap-2 ${accounts.length ? '' : 'opacity-50'}`}>
-            <input type="radio" name="requestRefund" checked={method === 'bank_transfer'} disabled={!accounts.length} onChange={() => setMethod('bank_transfer')} /> Tài khoản ngân hàng đã xác minh
-          </label>
-          {!accounts.length && <Link to="/me/bank-accounts" className="text-primary-700 underline text-xs">Liên kết tài khoản ngân hàng</Link>}
-          {method === 'bank_transfer' && (
-            <select value={bankAccountId} onChange={(event) => { setBankAccountId(event.target.value); setError(''); }} aria-label="Tài khoản nhận tiền" className={field}>
-              <option value="">Chọn tài khoản</option>
-              {accounts.map((account) => <option key={account.bankAccountId} value={account.bankAccountId}>{account.bankName} · {account.accountNumberMasked || account.accountNumber}</option>)}
-            </select>
-          )}
+        <div className="rounded-xl bg-warm-50 px-3 py-2">
+          <p className="text-gray-700 font-medium">Tiền hoàn về Ví LoveTee</p>
+          <p className="text-xs text-gray-500">Muốn nhận tiền về ngân hàng, bạn tạo yêu cầu rút từ ví sau khi tiền đã về.</p>
         </div>
         <p className="text-xs text-gray-500">
           Lỗi do shop: shop chịu phí gửi hàng trả. Đổi ý: bạn tự trả phí gửi. Tiền được hoàn sau khi shop nhận và kiểm tra hàng.

@@ -90,12 +90,12 @@ const StatusChips = ({ options, value, onChange }) => (
   </div>
 );
 
-/** Withdrawal requests: approve → transfer by hand → "Đã chuyển" with the bank reference, or reject (money back). */
+/** Withdrawal requests: transfer by hand, then "Đã chuyển" with the bank reference; or reject with a reason (money back to the wallet). */
 const WithdrawalsTab = ({ onChanged }) => {
   const confirm = useConfirm();
   const toast = useToast();
   const list = useListQuery({
-    prefix: 'w', defaults: { status: 'pending', from: '', to: '' }, defaultSize: 20,
+    prefix: 'w', defaults: { status: 'waiting', from: '', to: '' }, defaultSize: 20,
     fetcher: ({ from, to, ...query }, options) => adminWalletApi.withdrawals({ ...query, ...dateRangeParams(from, to) }, options),
   });
   const done = (text) => {
@@ -108,17 +108,10 @@ const WithdrawalsTab = ({ onChanged }) => {
   const viewing = list.result?.items.find((w) => w.withdrawalId === viewingId) || null;
   const closeAnd = (action) => () => { setViewingId(null); action(); };
 
-  const approve = (w) => confirm({
-    title: `Duyệt yêu cầu rút ${w.withdrawalCode}?`,
-    message: `${formatCurrency(w.amount)} → ${w.bankName} ${w.accountNumber} · ${w.accountHolder}`,
-    details: ['Sau khi duyệt, chuyển khoản từ tài khoản của shop rồi bấm "Đã chuyển" kèm mã giao dịch.', 'Khách được thông báo.'],
-    confirmText: 'Duyệt',
-    onConfirm: async () => { await adminWalletApi.approve(w.withdrawalId); done(`Đã duyệt ${w.withdrawalCode}`); },
-  });
   const complete = (w) => confirm({
     title: `Xác nhận đã chuyển ${formatCurrency(w.amount)}?`,
     message: `${w.withdrawalCode} → ${w.bankName} ${w.accountNumber} · ${w.accountHolder}`,
-    details: ['Chỉ xác nhận khi tiền đã rời tài khoản của shop.'],
+    details: ['Chuyển khoản từ tài khoản của shop tới tài khoản trên, rồi nhập mã giao dịch.', 'Khách được thông báo đã nhận tiền.'],
     input: { label: 'Mã giao dịch chuyển khoản', required: true, requiredMessage: 'Vui lòng nhập mã giao dịch', placeholder: 'VD: FT26294xxxx' },
     confirmText: 'Đã chuyển',
     onConfirm: async (reference) => { await adminWalletApi.complete(w.withdrawalId, reference); done(`Đã hoàn tất ${w.withdrawalCode}`); },
@@ -152,13 +145,8 @@ const WithdrawalsTab = ({ onChanged }) => {
                 ]} />
                 {(w.status === 'pending' || w.status === 'approved') && (
                   <div className="flex flex-wrap gap-2">
-                    {w.status === 'pending' && (
-                      <button type="button" onClick={closeAnd(() => approve(w))} className="px-3 py-2 rounded-lg bg-primary-600 text-white text-xs font-semibold hover:bg-primary-700 inline-flex items-center gap-1">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Duyệt
-                      </button>
-                    )}
-                    <button type="button" onClick={closeAnd(() => complete(w))} className="px-3 py-2 rounded-lg bg-white shadow-xs text-emerald-700 text-xs font-semibold hover:bg-emerald-50 inline-flex items-center gap-1">
-                      <Send className="w-3.5 h-3.5" /> Đã chuyển
+                    <button type="button" onClick={closeAnd(() => complete(w))} className="px-3 py-2 rounded-lg bg-primary-600 text-white text-xs font-semibold hover:bg-primary-700 inline-flex items-center gap-1">
+                      <Send className="w-3.5 h-3.5" /> Đã chuyển tiền
                     </button>
                     <button type="button" onClick={closeAnd(() => reject(w))} className="px-3 py-2 rounded-lg bg-white shadow-xs text-red-600 text-xs font-semibold hover:bg-red-50 inline-flex items-center gap-1">
                       <XCircle className="w-3.5 h-3.5" /> Từ chối
@@ -179,8 +167,8 @@ const WithdrawalsTab = ({ onChanged }) => {
           </button>
         </div>
         <StatusChips value={list.params.status} onChange={(status) => list.setParams({ status })} options={[
-          ['pending', 'Chờ duyệt'], ['approved', 'Đã duyệt – chờ chuyển'], ['completed', 'Đã chuyển'],
-          ['rejected', 'Từ chối'], ['cancelled', 'Khách huỷ'], ['', 'Tất cả'],
+          ['waiting', 'Chờ xử lý'], ['completed', 'Đã chuyển'], ['rejected', 'Từ chối'],
+          ['cancelled', 'Khách tự huỷ'], ['', 'Tất cả'],
         ]} />
         {dateOpen && <DateRangeFilter from={list.params.from} to={list.params.to} onChange={list.setParams} label="Ngày tạo yêu cầu" />}
       </div>
@@ -576,8 +564,7 @@ const WalletAdmin = () => {
 
   // Only what is waiting shows up as a "to do" chip; each one opens its tab.
   const todo = summary ? [
-    { label: 'Rút tiền chờ duyệt', value: summary.pendingWithdrawals, tab: 'withdrawals' },
-    { label: 'Đã duyệt, chờ chuyển', value: summary.approvedWithdrawals, hint: formatCurrency(summary.waitingWithdrawalAmount), tab: 'withdrawals' },
+    { label: 'Rút tiền chờ xử lý', value: summary.pendingWithdrawals + summary.approvedWithdrawals, hint: formatCurrency(summary.waitingWithdrawalAmount), tab: 'withdrawals' },
     { label: 'Nạp sai số tiền', value: summary.mismatchTopups, tab: 'topups' },
     { label: 'Hoàn tiền chờ chuyển', value: summary.pendingRefunds, hint: formatCurrency(summary.pendingRefundAmount), tab: 'refunds' },
     { label: 'Chuyển khoản lạc', value: summary.openTransfers, hint: `${summary.unmatchedTransfers30Days} không khớp trong 30 ngày`, tab: 'transfers' },

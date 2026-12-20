@@ -193,8 +193,9 @@ public class OnlineReturnService {
 
         InvoiceWalletPayments.GivenBack given = counter == null
                 ? walletPayments.refundReturn(invoice, value,
-                        new InvoiceWalletPayments.RefundInstruction(request.getRefundMethod(), request.getRefundBankAccountId(),
-                                request.getRefundTransferReference()), "Trả hàng: " + posReturn.getReason(), user.accountId())
+                        // an online return always pays back into the customer's wallet; they withdraw to a bank from there
+                        new InvoiceWalletPayments.RefundInstruction(InvoiceWalletPayments.WALLET, null, null),
+                        "Trả hàng: " + posReturn.getReason(), user.accountId())
                 : counterRefund(invoice, value, counter, "Trả hàng tại quầy: " + posReturn.getReason(), user.accountId());
         posReturn.setReturnedValue(value);
         posReturn.setRefundAmount(value);

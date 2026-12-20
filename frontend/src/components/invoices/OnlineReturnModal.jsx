@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Landmark, Wallet } from 'lucide-react';
+import { Wallet } from 'lucide-react';
 import Modal from '../ui/Modal';
 import { Button } from '../ui';
 import useConfirm from '../../hooks/useConfirm';
@@ -9,21 +9,18 @@ import { formatDate } from '../../utils/formatDate';
 
 /**
  * "Trả hàng" of a delivered online order (admin, when the goods are back): how many of each line, which are defective
- * (disposed, the others go back to stock), shipping fee when the shop was at fault, money to the wallet or the bank.
+ * (disposed, the others go back to stock), shipping fee when the shop was at fault. The money always goes to the
+ * customer's Ví LoveTee; the customer withdraws it to a bank from there.
  * Mounted per opening; onDone() after the return is recorded.
  */
 const OnlineReturnModal = ({ invoiceId, request = null, onClose, onDone }) => {
   const confirm = useConfirm();
   const [data, setData] = useState(null);
-  const [accounts, setAccounts] = useState([]);
   const [qty, setQty] = useState(() => Object.fromEntries((request?.lines || []).map((line) => [line.invoiceDetailId, line.quantity])));
   const [defective, setDefective] = useState({});
   const [reason, setReason] = useState(request ? `${request.reasonTypeLabel}: ${request.reason}`.slice(0, 255) : '');
   const [shopFault, setShopFault] = useState(Boolean(request) && request.reasonType !== 'change_mind');
   const [refundShipping, setRefundShipping] = useState(false);
-  const [method, setMethod] = useState(request?.refundMethod || 'wallet');
-  const [bankAccountId, setBankAccountId] = useState(request?.bankAccountId ? String(request.bankAccountId) : '');
-  const [reference, setReference] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -32,13 +29,11 @@ const OnlineReturnModal = ({ invoiceId, request = null, onClose, onDone }) => {
     adminWalletApi.returnable(invoiceId).then((result) => {
       if (!alive) return;
       setData(result);
-      if (result.customerId) adminWalletApi.bankAccounts(result.customerId).then((list) => { if (alive) setAccounts(list || []); }).catch(() => {});
     }).catch((err) => { if (alive) setError(err.message || 'Không tải được đơn'); });
     return () => { alive = false; };
   }, [invoiceId]);
 
   const lines = data?.lines || [];
-  const verified = accounts.filter((account) => account.status === 'verified');
   const picked = lines.filter((line) => Number(qty[line.invoiceDetailId]) > 0);
   const goods = picked.reduce((sum, line) => sum + Number(line.unitValue) * Number(qty[line.invoiceDetailId]), 0);
   const shipping = shopFault && refundShipping && !data?.shippingRefunded ? Number(data?.shippingFee || 0) : 0;
@@ -48,14 +43,11 @@ const OnlineReturnModal = ({ invoiceId, request = null, onClose, onDone }) => {
     if (!picked.length) return setError('Chọn ít nhất một món khách trả');
     if (!shopFault && picked.some((line) => line.custom)) return setError('Áo in riêng chỉ nhận trả khi lỗi do shop');
     if (!reason.trim()) return setError('Vui lòng ghi lý do trả hàng');
-    if (method === 'bank_transfer' && !bankAccountId) return setError('Chọn tài khoản đã xác minh của khách');
-    const account = verified.find((item) => String(item.bankAccountId) === String(bankAccountId));
     const ok = await confirm({
       title: `Nhận trả hàng đơn ${data.invoiceCode}?`,
-      message: `Hoàn khoảng ${formatCurrency(estimate)} ${method === 'wallet' ? 'vào Ví LoveTee' : `về ${account.bankName} ${account.accountNumber}`}.`,
+      message: `Hoàn khoảng ${formatCurrency(estimate)} vào Ví LoveTee của khách.`,
       details: [
         'Hàng lỗi bị huỷ khỏi kho, hàng còn lại được nhập lại kho.',
-        method === 'bank_transfer' && !reference.trim() && 'Chưa có mã giao dịch: tạo phiếu chờ, chuyển khoản xong vào Ví & giao dịch → Hoàn tiền đơn hàng.',
         'Không hoàn tác được.',
       ].filter(Boolean),
       confirmText: 'Nhận hàng & hoàn tiền',
@@ -66,9 +58,8 @@ const OnlineReturnModal = ({ invoiceId, request = null, onClose, onDone }) => {
     try {
       await adminWalletApi.createOnlineReturn(invoiceId, {
         lines: picked.map((line) => ({ invoiceDetailId: line.invoiceDetailId, quantity: Number(qty[line.invoiceDetailId]), defective: Boolean(defective[line.invoiceDetailId]) })),
-        reason: reason.trim(), refundMethod: method, shopFault, refundShipping: shopFault && refundShipping,
-        refundBankAccountId: method === 'bank_transfer' ? Number(bankAccountId) : null,
-        refundTransferReference: method === 'bank_transfer' && reference.trim() ? reference.trim() : null,
+        reason: reason.trim(), refundMethod: 'wallet', shopFault, refundShipping: shopFault && refundShipping,
+        refundBankAccountId: null, refundTransferReference: null,
       });
       onDone();
     } catch (err) {
@@ -77,14 +68,6 @@ const OnlineReturnModal = ({ invoiceId, request = null, onClose, onDone }) => {
       setSaving(false);
     }
   };
-
-  const destination = (value, Icon, title, disabled = false) => (
-    <label className={`flex items-center gap-2 rounded-xl border p-3 text-sm ${disabled ? 'opacity-50' : 'cursor-pointer'} ${method === value ? 'border-primary-400 bg-primary-50/60' : 'border-gray-200'}`}>
-      <input type="radio" name="returnRefund" className="accent-primary-600" checked={method === value} disabled={disabled}
-        onChange={() => { setMethod(value); setError(''); }} />
-      <Icon className="w-4 h-4 text-primary-600" /> <span className="font-semibold">{title}</span>
-    </label>
-  );
 
   return (
     <Modal open onClose={onClose} closeDisabled={saving} size="lg" title={`Trả hàng đơn ${data?.invoiceCode || ''}`}
@@ -140,22 +123,13 @@ const OnlineReturnModal = ({ invoiceId, request = null, onClose, onDone }) => {
           </div>
           <textarea value={reason} onChange={(event) => { setReason(event.target.value); setError(''); }} rows={2} maxLength={255}
             aria-label="Lý do trả hàng" placeholder="Lý do trả hàng *" className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm" />
-          <div className="grid sm:grid-cols-2 gap-2">
-            {destination('wallet', Wallet, 'Ví LoveTee')}
-            {destination('bank_transfer', Landmark, 'Tài khoản ngân hàng', verified.length === 0)}
-          </div>
-          {verified.length === 0 && <p className="text-xs text-gray-500">Khách chưa có tài khoản ngân hàng đã xác minh.</p>}
-          {method === 'bank_transfer' && (
-            <div className="grid sm:grid-cols-2 gap-2">
-              <select value={bankAccountId} onChange={(event) => { setBankAccountId(event.target.value); setError(''); }}
-                aria-label="Tài khoản nhận tiền" className="px-3 py-2 border border-gray-200 rounded-xl bg-white text-sm">
-                <option value="">Chọn tài khoản</option>
-                {verified.map((account) => <option key={account.bankAccountId} value={account.bankAccountId}>{account.bankName} · {account.accountNumber}</option>)}
-              </select>
-              <input value={reference} onChange={(event) => setReference(event.target.value)} maxLength={100} aria-label="Mã giao dịch"
-                placeholder="Mã GD (nếu đã chuyển)" className="px-3 py-2 border border-gray-200 rounded-xl text-sm" />
+          <div className="flex items-start gap-2 rounded-xl border border-primary-200 bg-primary-50/60 p-3 text-sm">
+            <Wallet className="w-4 h-4 mt-0.5 text-primary-600" />
+            <div>
+              <p className="font-semibold">Hoàn vào Ví LoveTee của khách</p>
+              <p className="text-xs text-gray-500">Khách nhận thông báo ngay; muốn nhận tiền về ngân hàng thì khách tạo yêu cầu rút từ ví.</p>
             </div>
-          )}
+          </div>
           {data.returns.length > 0 && (
             <div className="text-xs text-gray-500 space-y-0.5">
               <p className="font-semibold text-gray-700">Đã trả trước đó</p>

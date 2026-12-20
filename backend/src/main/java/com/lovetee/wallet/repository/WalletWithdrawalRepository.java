@@ -48,10 +48,14 @@ public interface WalletWithdrawalRepository extends JpaRepository<WalletWithdraw
 
     long countByStatusIn(Collection<String> statuses);
 
-    /** Admin list: every filter null = all; created in [fromTime, toTime) (open ends: DateRanges.OPEN_START / OPEN_END). */
+    /**
+     * Admin list: every filter null = all; status "waiting" = still to handle (pending, or approved by the former
+     * two-step flow); created in [fromTime, toTime) (open ends: DateRanges.OPEN_START / OPEN_END).
+     */
     @Query("""
             SELECT w FROM WalletWithdrawal w
-            WHERE (:status IS NULL OR w.status = :status)
+            WHERE (:status IS NULL OR w.status = :status
+                   OR (:status = 'waiting' AND w.status IN ('pending', 'approved')))
               AND (:code IS NULL OR w.withdrawalCode LIKE :code)
               AND (:customerId IS NULL OR w.customerId = :customerId)
               AND w.createdAt >= :fromTime AND w.createdAt < :toTime

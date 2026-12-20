@@ -15,7 +15,7 @@ public final class WalletLabels {
             "mismatch", "Sai số tiền – chờ shop kiểm tra");
 
     private static final Map<String, String> WITHDRAWAL = Map.of(
-            "pending", "Chờ duyệt",
+            "pending", "Chờ xử lý",
             "approved", "Đã duyệt – đang chuyển",
             "completed", "Đã chuyển khoản",
             "rejected", "Bị từ chối – đã hoàn ví",
