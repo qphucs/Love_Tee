@@ -239,7 +239,7 @@ public class WorkScheduleService {
             reason = "Hôm nay bạn không có ca làm đã duyệt. Đăng ký ca hoặc báo quản lý xếp lịch.";
         } else {
             Optional<WorkSchedule> next = today.stream().filter(schedule -> now.isBefore(schedule.startsAt())).findFirst();
-            reason = next.map(schedule -> "Ca " + schedule.getShiftName() + " bắt đầu lúc " + HOUR.format(schedule.getStartTime())
+            reason = next.map(schedule -> schedule.getShiftName() + " bắt đầu lúc " + HOUR.format(schedule.getStartTime())
                             + ". Bạn mở ca được từ " + HOUR.format(schedule.getStartTime().minusMinutes(EARLY_OPEN_MINUTES)) + ".")
                     .orElse("Ca làm hôm nay của bạn đã kết thúc.");
         }

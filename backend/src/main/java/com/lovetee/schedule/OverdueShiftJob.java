@@ -44,7 +44,7 @@ public class OverdueShiftJob {
                 String name = staffProfileRepository.findById(shift.getStaffId()).map(profile -> profile.getFullName())
                         .orElse("Nhân viên #" + shift.getStaffId());
                 notificationService.notifyStaff(NotificationType.SYSTEM, "Ca bán hàng chưa đóng: " + name,
-                        name + " chưa đóng ca " + schedule.getShiftName() + " (kết thúc "
+                        name + " chưa đóng " + schedule.getShiftName() + " (kết thúc "
                                 + schedule.getEndTime().format(DateTimeFormatter.ofPattern("HH:mm")) + " ngày "
                                 + schedule.getWorkDate().format(DateTimeFormatter.ofPattern("dd/MM")) + "). Vào Lịch sử ca để đóng hộ và đếm két.",
                         null, null);
