@@ -5,7 +5,7 @@ import { formatDateTime } from '../../utils/formatDate';
 import { TRANSACTION_TYPES } from './walletConstants';
 
 const TOPUP_VARIANTS = { pending: 'warning', completed: 'success', expired: 'neutral', cancelled: 'neutral', mismatch: 'danger' };
-const WITHDRAWAL_VARIANTS = { pending: 'warning', approved: 'info', completed: 'success', rejected: 'danger', cancelled: 'neutral' };
+const WITHDRAWAL_VARIANTS = { pending: 'warning', approved: 'warning', completed: 'success', rejected: 'danger', cancelled: 'neutral' };
 const BANK_VARIANTS = { pending_verification: 'warning', verified: 'success', rejected: 'danger' };
 
 export const TopupBadge = ({ topup }) => <Badge variant={TOPUP_VARIANTS[topup.status] || 'neutral'} dot>{topup.statusLabel}</Badge>;

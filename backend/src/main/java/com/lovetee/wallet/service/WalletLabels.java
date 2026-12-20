@@ -16,7 +16,7 @@ public final class WalletLabels {
 
     private static final Map<String, String> WITHDRAWAL = Map.of(
             "pending", "Chờ xử lý",
-            "approved", "Đã duyệt – đang chuyển",
+            "approved", "Chờ xử lý",
             "completed", "Đã chuyển khoản",
             "rejected", "Bị từ chối – đã hoàn ví",
             "cancelled", "Đã huỷ – đã hoàn ví");
