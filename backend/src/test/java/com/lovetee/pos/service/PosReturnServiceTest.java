@@ -160,6 +160,21 @@ class PosReturnServiceTest {
     // ---------------------------------------------------------------- what may come back
 
     @Test
+    void anInvoiceIsExchangedOnlyOnceAndTheExchangeInvoiceNeverComesBack() {
+        posInvoice(250_000, 250_000, line(100, 1, 2, 125_000));
+        when(returnRepository.existsByInvoiceId(10)).thenReturn(true);
+        ReturnableInvoice exchanged = service.returnable(POS1, "INV202610060001");
+        assertThat(exchanged.returnable()).isFalse();
+        assertThat(exchanged.reason()).contains("đã đổi hàng một lần");
+
+        when(returnRepository.existsByInvoiceId(10)).thenReturn(false);
+        when(returnRepository.existsByExchangeInvoiceId(10)).thenReturn(true);
+        ReturnableInvoice newGoods = service.returnable(POS1, "INV202610060001");
+        assertThat(newGoods.returnable()).isFalse();
+        assertThat(newGoods.reason()).contains("hàng đã đổi");
+    }
+
+    @Test
     void anOnlineInvoiceIsNotReturnableAtTheCounterAndSaysWhy() {
         Invoice invoice = posInvoice(250_000, 250_000, line(100, 1, 1, 250_000));
         invoice.setInvoiceChannel("online");

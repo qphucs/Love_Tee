@@ -13,6 +13,9 @@ public interface PosReturnRepository extends JpaRepository<PosReturn, Integer> {
 
     boolean existsByInvoiceId(Integer invoiceId);
 
+    /** The invoice was made by an exchange (the new goods handed over at the counter). */
+    boolean existsByExchangeInvoiceId(Integer exchangeInvoiceId);
+
     /** [invoice_detail_id, quantity already returned] of an invoice. */
     @Query("""
             SELECT l.invoiceDetailId, SUM(l.quantity) FROM PosReturnLine l

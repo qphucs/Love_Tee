@@ -213,12 +213,12 @@ public class ReturnRequestService {
                             .map(profile -> profile.getAccount() == null ? null : profile.getAccount().getAccountId()).orElse(null);
             notificationService.notify(staffAccountId, NotificationType.INVOICE_STATUS,
                     (approved ? "Đã duyệt đổi / trả " : "Không duyệt đổi / trả ") + request.getRequestCode() + " (" + invoice.getInvoiceCode() + ")",
-                    approved ? "Mở màn Đổi / trả ở quầy, bấm Hoàn tất để nhập lại hàng và hoàn tiền / lập hoá đơn đổi cho khách."
+                    approved ? "Đưa hàng đổi cho khách rồi mở màn Đổi hàng ở quầy, bấm \"Đã đưa hàng – xác nhận đổi\"."
                             : "Lý do: " + rejectReason,
                     NotificationRefType.INVOICE, invoice.getInvoiceId());
             notificationService.notify(accountId, NotificationType.INVOICE_STATUS,
                     (approved ? "Cửa hàng đồng ý đổi / trả hoá đơn " : "Cửa hàng không nhận đổi / trả hoá đơn ") + invoice.getInvoiceCode(),
-                    approved ? "Nhân viên quầy sẽ hoàn tất đổi / trả cho bạn." : rejectReason,
+                    approved ? "Nhân viên quầy sẽ đưa hàng đổi cho bạn." : rejectReason,
                     NotificationRefType.INVOICE, invoice.getInvoiceId());
             return view(saved, invoice);
         }

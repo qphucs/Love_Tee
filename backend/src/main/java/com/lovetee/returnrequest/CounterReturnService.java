@@ -44,7 +44,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.*;
 
 /**
- * Returns and exchanges at the counter, always approved by the admin first:
+ * Exchanges at the counter (no money back there: an online order is returned online, into the wallet), once per
+ * counter invoice, always approved by the admin first:
  * <ol>
  *   <li>the seller (with an open shift) looks the invoice up — sold at the counter or online and delivered, within
  *       7 days — and sends a request: units, defective ones, a free-text reason, cash or transfer, exchange goods;</li>
@@ -112,11 +113,11 @@ public class CounterReturnService {
                             giftLine(invoice, line.invoiceDetailId()), line.unitValue())).toList(),
                     banks, openView, pos.returns());
         }
+        // an online order is not handled at the counter: the customer returns it from "Đơn mua", refund into the wallet
         PosReturnDtos.OnlineReturnable online = onlineReturnService.returnable(invoice.getInvoiceId());
-        String reason = open != null ? "Đơn đang có yêu cầu " + open.getRequestCode() + " (" + openView.statusLabel() + ")"
-                : online.reason();
+        String reason = "Đơn online không đổi tại quầy: khách gửi yêu cầu trả hàng ở mục Đơn mua, tiền hoàn về Ví LoveTee";
         return new Lookup(invoice.getInvoiceId(), invoice.getInvoiceCode(), false, invoice.getCustomerId(), name, phone,
-                online.completedAt(), online.deadline(), open == null && online.returnable(), reason, online.grandTotal(),
+                online.completedAt(), online.deadline(), false, reason, online.grandTotal(),
                 online.alreadyReturned(), online.lines().stream().map(line -> new Line(line.invoiceDetailId(), line.variantId(),
                         line.productName(), line.sku(), line.option(), line.sold(), line.returned(), line.returnable(),
                         line.custom(), line.gift(), line.unitValue())).toList(),
@@ -173,10 +174,10 @@ public class CounterReturnService {
         Map<Long, Integer> returned = posReturnService.returnedQuantities(invoice);
         posReturnService.requireGiftsBack(invoice, returned, asked);
 
-        // exchange: counter invoices only (an online order comes back for its money)
+        // the counter only exchanges: the goods given instead are required (a refund goes through the online return)
         List<OrderItem> exchange = request.getExchangeItems() == null ? List.of() : request.getExchangeItems();
-        if (!exchange.isEmpty() && !invoice.isPos()) {
-            throw new BadRequestException("Đơn online trả tại quầy chỉ hoàn tiền, không đổi sang hàng khác");
+        if (exchange.isEmpty()) {
+            throw new BadRequestException("Tại quầy chỉ đổi hàng: chọn size / màu đổi sang cho khách");
         }
         Long customerId = invoice.getCustomerId();
         if (customerId == null) {
@@ -188,34 +189,12 @@ public class CounterReturnService {
                     .getCustomerId();
         }
 
-        // where money left over goes: cash from the drawer, or the customer's account (verified, or typed at the counter)
-        String method = request.getRefundMethod().trim().toLowerCase(Locale.ROOT);
-        if (!METHODS.contains(method)) {
-            throw new BadRequestException("Hoàn tại quầy bằng tiền mặt (cash) hoặc chuyển khoản (bank_transfer)");
-        }
+        // no money leaves the counter: the goods given instead are worth at least what comes back (checked below)
+        String method = "cash";
         String bankName = null;
         String accountNumber = null;
         String accountHolder = null;
         Integer bankAccountId = null;
-        if ("bank_transfer".equals(method)) {
-            if (request.getBankAccountId() != null) {
-                if (invoice.getCustomerId() == null) {
-                    throw new BadRequestException("Hoá đơn không có khách, nhập tài khoản nhận tiền");
-                }
-                CustomerBankAccount account = bankAccountService.verifiedAccount(invoice.getCustomerId(), request.getBankAccountId());
-                bankAccountId = account.getBankAccountId();
-                bankName = account.getBankName();
-                accountNumber = account.getAccountNumber();
-                accountHolder = account.getAccountHolder();
-            } else {
-                bankName = trimmed(request.getRefundBankName());
-                accountNumber = trimmed(request.getRefundAccountNumber()).replace(" ", "");
-                accountHolder = trimmed(request.getRefundAccountHolder()).toUpperCase(Locale.ROOT);
-                if (bankName.isEmpty() || accountHolder.isEmpty() || !accountNumber.matches("\\d{6,20}")) {
-                    throw new BadRequestException("Nhập tên ngân hàng, số tài khoản (6–20 chữ số) và tên chủ tài khoản nhận tiền hoàn");
-                }
-            }
-        }
 
         ReturnRequest saved = repository.saveAndFlush(ReturnRequest.builder()
                 .invoiceId(invoice.getInvoiceId().intValue())
@@ -234,6 +213,12 @@ public class CounterReturnService {
                 .createdAt(now())
                 .lines(wanted)
                 .build());
+        BigDecimal newGoods = requestService.exchangeItems(saved).stream()
+                .map(item -> (item.currentPrice() == null ? BigDecimal.ZERO : item.currentPrice()).multiply(BigDecimal.valueOf(item.quantity()))).reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (newGoods.compareTo(estimate.setScale(0, RoundingMode.HALF_UP)) < 0) {
+            throw new ConflictException("Tại quầy không hoàn tiền: hàng đổi (" + MoneyFormat.vnd(newGoods)
+                    + ") phải có giá bằng hoặc cao hơn hàng khách trả (" + MoneyFormat.vnd(estimate.setScale(0, RoundingMode.HALF_UP)) + ")");
+        }
         notificationService.notifyStaff(NotificationType.INVOICE_STATUS,
                 "Duyệt đổi / trả tại quầy " + saved.getRequestCode() + " (" + invoice.getInvoiceCode() + ")",
                 seller.staffName() + " gửi yêu cầu " + (exchange.isEmpty() ? "trả hàng" : "đổi hàng") + " khoảng "

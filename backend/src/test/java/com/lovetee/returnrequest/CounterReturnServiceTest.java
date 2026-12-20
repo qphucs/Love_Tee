@@ -45,7 +45,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-/** Đổi / trả tại quầy: the admin approves before anything moves; completed once, from the open shift. */
+/** Đổi hàng tại quầy: exchange only (no money back), approved by the admin first, completed once from the open shift. */
 class CounterReturnServiceTest {
 
     private static final AuthenticatedUser STAFF = new AuthenticatedUser(20, "pos1@lovetee.com", "staff", null);
@@ -58,6 +58,7 @@ class CounterReturnServiceTest {
     private final OnlineReturnService onlineReturns = mock(OnlineReturnService.class);
     private final PosShiftService shifts = mock(PosShiftService.class);
     private final StaffAccessService access = mock(StaffAccessService.class);
+    private final ProductVariantRepository variants = mock(ProductVariantRepository.class);
     private final List<ReturnRequest> rows = new ArrayList<>();
     private CounterReturnService service;
     private Invoice posInvoice;
@@ -70,18 +71,25 @@ class CounterReturnServiceTest {
         ReturnRequestService requests = new ReturnRequestService(repository, invoices, onlineReturns, mock(BankAccountService.class),
                 mock(CustomerProfileRepository.class), mock(InquiryImageStorage.class), mock(NotificationService.class),
                 mock(PosReturnRepository.class), mock(InvoiceRefundRepository.class), mock(StaffProfileRepository.class), accounts,
-                mock(ProductVariantRepository.class), new ObjectMapper(), Clock.fixed(NOW.atZone(ZONE).toInstant(), ZONE));
+                variants, new ObjectMapper(), Clock.fixed(NOW.atZone(ZONE).toInstant(), ZONE));
         service = new CounterReturnService(repository, requests, invoices, posReturns, onlineReturns, shifts, access,
                 mock(CustomerProfileRepository.class), mock(CustomerBankAccountRepository.class), mock(BankAccountService.class),
                 mock(NotificationService.class), new ObjectMapper(), Clock.fixed(NOW.atZone(ZONE).toInstant(), ZONE));
         when(access.sellerOf(STAFF)).thenReturn(new StaffMember(20, "staff", 5, "Lê Thu Ngân"));
         when(shifts.requireOpenShift(eq(5), anyString())).thenReturn(PosShift.builder().shiftId(7).staffId(5).build());
 
+        // size L of the same shirt, 250.000 ₫ (variant 4); a cheaper one, 150.000 ₫ (variant 5)
+        when(variants.findById(4L)).thenReturn(Optional.of(com.lovetee.product.entity.ProductVariant.builder().variantId(4L)
+                .sku("AD-L").size("L").color("Đen").priceOverride(BigDecimal.valueOf(250_000)).build()));
+        when(variants.findById(5L)).thenReturn(Optional.of(com.lovetee.product.entity.ProductVariant.builder().variantId(5L)
+                .sku("AT-S").size("S").color("Trắng").priceOverride(BigDecimal.valueOf(150_000)).build()));
+
         posInvoice = invoice(40L, "INV40", "pos");
         onlineInvoice = invoice(41L, "INV41", "online");
         for (Invoice invoice : List.of(posInvoice, onlineInvoice)) {
             when(invoices.findById(invoice.getInvoiceId())).thenReturn(Optional.of(invoice));
             when(invoices.findForUpdate(invoice.getInvoiceId())).thenReturn(Optional.of(invoice));
+            when(invoices.findByInvoiceCode(invoice.getInvoiceCode())).thenReturn(Optional.of(invoice));
         }
         when(posReturns.returnableOf(posInvoice)).thenReturn(new ReturnableInvoice(40L, "INV40", 1L, "Khách Quen", NOW.minusDays(1),
                 NOW.plusDays(6), true, null, BigDecimal.valueOf(500_000), BigDecimal.ZERO,
@@ -126,6 +134,10 @@ class CounterReturnServiceTest {
         request.setLines(List.of(line));
         request.setReason("Áo bị bung chỉ ở vai");
         request.setRefundMethod(method);
+        OrderItem item = new OrderItem();
+        item.setVariantId(4);
+        item.setQuantity(1);
+        request.setExchangeItems(List.of(item));
         return request;
     }
 
@@ -157,17 +169,27 @@ class CounterReturnServiceTest {
     }
 
     @Test
-    void aTransferNeedsAnAccountAndAnOnlineOrderIsNotExchanged() {
-        assertThatThrownBy(() -> service.create(STAFF, create(40L, 400L, "bank_transfer")))
-                .isInstanceOf(BadRequestException.class).hasMessageContaining("số tài khoản");
+    void theCounterOnlyExchangesAndNeverGivesMoneyBack() {
+        Create refundOnly = create(40L, 400L, "cash");
+        refundOnly.setExchangeItems(List.of());
+        assertThatThrownBy(() -> service.create(STAFF, refundOnly))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("chỉ đổi hàng");
 
-        Create exchange = create(41L, 410L, "cash");
-        OrderItem item = new OrderItem();
-        item.setVariantId(4);
-        item.setQuantity(1);
-        exchange.setExchangeItems(List.of(item));
-        assertThatThrownBy(() -> service.create(STAFF, exchange))
-                .isInstanceOf(BadRequestException.class).hasMessageContaining("không đổi");
+        Create cheaper = create(40L, 400L, "cash");
+        cheaper.getExchangeItems().get(0).setVariantId(5);
+        assertThatThrownBy(() -> service.create(STAFF, cheaper))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("không hoàn tiền");
+        rows.clear(); // the refused request is rolled back with the transaction
+
+        // a transfer asked by an old client is ignored: nothing is paid out at the counter
+        assertThat(service.create(STAFF, create(40L, 400L, "bank_transfer")).refundMethod()).isEqualTo("cash");
+    }
+
+    @Test
+    void anOnlineOrderIsNotHandledAtTheCounter() {
+        assertThat(service.lookup(STAFF, "INV41").returnable()).isFalse();
+        assertThatThrownBy(() -> service.create(STAFF, create(41L, 410L, "cash")))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("Đơn mua");
     }
 
     @Test
@@ -189,27 +211,5 @@ class CounterReturnServiceTest {
         assertThat(rows.get(0).getReturnId()).isEqualTo(9);
         assertThatThrownBy(() -> service.complete(STAFF, id, new Complete()))
                 .isInstanceOf(ConflictException.class).hasMessageContaining("Đã hoàn tất");
-    }
-
-    @Test
-    void anOnlineOrderBroughtToTheCounterIsPaidFromTheOpenShift() {
-        Integer id = service.create(STAFF, create(41L, 410L, "cash")).requestId();
-        rows.get(0).setStatus(ReturnRequest.APPROVED);
-        ReturnView back = new ReturnView(10, "TH000010", NOW, "Lê Thu Ngân", BigDecimal.valueOf(300_000),
-                BigDecimal.valueOf(300_000), "cash", null, "Áo bị bung chỉ ở vai", List.of());
-        PosReturn saved = PosReturn.builder().returnId(10).build();
-        when(onlineReturns.createCounterReturn(eq(STAFF), eq(5), eq(41L), any(), any())).thenReturn(new OnlineReturnService.CounterOutcome(
-                new OnlineReturnable(41L, "INV41", 1L, null, null, null, false, null, null, null, false, null, List.of(), List.of(back)),
-                saved));
-
-        service.complete(STAFF, id, null);
-
-        ArgumentCaptor<OnlineReturnService.CounterRefund> refund = ArgumentCaptor.forClass(OnlineReturnService.CounterRefund.class);
-        ArgumentCaptor<OnlineReturnRequest> order = ArgumentCaptor.forClass(OnlineReturnRequest.class);
-        verify(onlineReturns).createCounterReturn(eq(STAFF), eq(5), eq(41L), order.capture(), refund.capture());
-        assertThat(refund.getValue().shiftId()).isEqualTo(7);
-        assertThat(refund.getValue().method()).isEqualTo("cash");
-        assertThat(order.getValue().isShopFault()).isTrue(); // the defective unit makes it the shop's fault
-        assertThat(rows.get(0).getStatus()).isEqualTo("completed");
     }
 }

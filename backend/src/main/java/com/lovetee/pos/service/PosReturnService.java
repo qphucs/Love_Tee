@@ -333,6 +333,13 @@ public class PosReturnService {
         if (!InvoiceStatus.COMPLETED.getCode().equals(invoice.getInvoiceStatus())) {
             return "Hoá đơn " + invoice.getInvoiceCode() + " không ở trạng thái hoàn thành (đã huỷ hoặc đã hoàn tiền)";
         }
+        // one exchange per purchase: neither the invoice already exchanged nor the invoice of the new goods comes back
+        if (returnRepository.existsByInvoiceId(invoice.getInvoiceId().intValue())) {
+            return "Hoá đơn " + invoice.getInvoiceCode() + " đã đổi hàng một lần, không đổi / trả thêm";
+        }
+        if (returnRepository.existsByExchangeInvoiceId(invoice.getInvoiceId().intValue())) {
+            return "Đây là hoá đơn của hàng đã đổi, không đổi / trả thêm";
+        }
         // a request the admin approved was sent in time: it may be completed after the deadline
         if (now().isAfter(deadline(invoice))
                 && !returnRequests.existsByInvoiceIdAndStatus(invoice.getInvoiceId().intValue(), "approved")) {
