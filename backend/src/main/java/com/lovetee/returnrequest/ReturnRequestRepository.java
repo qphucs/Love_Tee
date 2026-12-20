@@ -20,7 +20,8 @@ public interface ReturnRequestRepository extends JpaRepository<ReturnRequest, In
 
     @Query("""
             SELECT r FROM ReturnRequest r
-            WHERE (:status IS NULL OR r.status = :status)
+            WHERE (:status IS NULL OR r.status = :status
+                   OR (:status = 'open' AND r.status IN ('pending', 'approved')))
               AND (:channel IS NULL OR r.channel = :channel)
               AND (:staffId IS NULL OR r.createdByStaffId = :staffId)
             """)

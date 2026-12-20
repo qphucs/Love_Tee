@@ -8,6 +8,8 @@ import { formatDateTime } from '../../utils/formatDate';
 import { DetailWindow } from '../ui';
 import RefundTransferPanel from '../wallet/RefundTransferPanel';
 import OnlineReturnModal from './OnlineReturnModal';
+import InvoiceDrawer from './InvoiceDrawer';
+import { adminInvoiceApi } from '../../services/adminApi';
 
 /** Photos are private: they are fetched with the token and shown through object URLs. */
 const Photos = ({ requestId, count }) => {
@@ -56,18 +58,76 @@ const RefundTransferWindow = ({ refundId, onClose, onDone }) => {
 };
 
 /**
+ * One request with its whole invoice (buyer, receiver, items with photos, payment, earlier returns, history) and the
+ * actions of the request on top: no need to go to "Quản lý hóa đơn" to finish it.
+ */
+const RequestWithInvoice = ({ request, onClose, onApprove, onReject, onReceive, onChanged }) => {
+  const button = 'px-3 py-2 rounded-xl text-sm font-semibold';
+  const [version, setVersion] = useState(0); // reloads the invoice after an action
+  return (
+    <div className="fixed inset-0 z-40 flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-gray-900/40" onClick={onClose} />
+      <div role="dialog" aria-modal="true" aria-label={`Yêu cầu ${request.requestCode}`}
+        className="relative w-full max-w-3xl max-h-[92vh] flex flex-col gap-3 overflow-y-auto">
+        <section className="bg-white rounded-2xl shadow-xl p-5 space-y-2 text-sm">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <p className="text-xs uppercase tracking-wide text-gray-500">{request.channel === 'counter' ? 'Đổi hàng tại quầy' : 'Yêu cầu trả hàng online'}</p>
+              <h2 className="text-lg font-bold font-mono text-gray-900">{request.requestCode} <span className="text-sm font-semibold font-sans text-primary-700">· {request.statusLabel}</span></h2>
+            </div>
+            <button type="button" onClick={onClose} className="text-sm text-gray-500 hover:text-gray-800">Đóng</button>
+          </div>
+          <p>{request.channel === 'counter' ? `Lý do: ${request.reason}` : `${request.reasonTypeLabel}: ${request.reason}`}</p>
+          <p className="text-gray-600">
+            Trả: {request.lines.map((line) => `${line.productName} ${line.option || ''} × ${line.quantity}${line.defective ? ' (hàng lỗi)' : ''}`).join(', ')}
+            {request.exchangeItems?.length > 0 && <> → đổi sang {request.exchangeItems.map((item) => `${item.productName} ${item.option || ''} × ${item.quantity}`).join(', ')}</>}
+          </p>
+          {request.channel !== 'counter' && <p className="text-gray-600">Tiền hoàn: về <strong>Ví LoveTee</strong> của khách khi bạn nhận hàng.</p>}
+          {request.imageCount > 0 && <Photos requestId={request.requestId} count={request.imageCount} />}
+          {request.rejectReason && <p className="text-red-600">Lý do từ chối: {request.rejectReason}</p>}
+          {request.refund && (
+            <p className="text-emerald-700 font-medium">Phiếu {request.refund.refundCode}: {formatCurrency(request.refund.amount)} · {request.refund.statusLabel}</p>
+          )}
+          <div className="flex flex-wrap gap-2 pt-1">
+            {request.status === 'pending' && (
+              <>
+                <button type="button" onClick={async () => { if (await onApprove(request)) { setVersion((v) => v + 1); onChanged(); } }}
+                  className={`${button} bg-primary-600 text-white`}>Duyệt</button>
+                <button type="button" onClick={async () => { if (await onReject(request)) { setVersion((v) => v + 1); onChanged(); } }}
+                  className={`${button} border border-red-200 text-red-600`}>Từ chối</button>
+              </>
+            )}
+            {request.status === 'approved' && request.channel !== 'counter' && (
+              <button type="button" onClick={() => onReceive(request)} className={`${button} bg-primary-600 text-white`}>Nhận hàng & hoàn tiền về ví</button>
+            )}
+            {request.status === 'approved' && request.channel === 'counter' && (
+              <span className="text-xs text-emerald-700 self-center">Chờ nhân viên quầy đưa hàng và xác nhận đổi</span>
+            )}
+          </div>
+        </section>
+        <div className="bg-white rounded-2xl shadow-xl">
+          <InvoiceDrawer key={`${request.invoiceId}-${version}-${request.status}`} api={adminInvoiceApi} invoiceId={request.invoiceId}
+            inline onClose={onClose} onChanged={onChanged} showCustomLinks />
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/**
  * Return requests: online ones sent by customers (approve, then receive the goods) and counter ones sent by sellers
  * (approve, then the seller completes them at the counter).
  */
 const ReturnRequestsTab = ({ onChanged }) => {
   const confirm = useConfirm();
   const toast = useToast();
-  const [status, setStatus] = useState('pending');
+  const [status, setStatus] = useState('open'); // to handle: waiting for approval, or approved and waiting for the goods
   const [channel, setChannel] = useState('');
   const [rows, setRows] = useState(null);
   const [version, setVersion] = useState(0);
   const [receiving, setReceiving] = useState(null);
   const [transferring, setTransferring] = useState(null);
+  const [viewing, setViewing] = useState(null); // request opened with its whole invoice
 
   useEffect(() => {
     let alive = true;
@@ -81,8 +141,8 @@ const ReturnRequestsTab = ({ onChanged }) => {
   const approve = (request) => confirm({
     title: `Duyệt yêu cầu ${request.requestCode}?`,
     message: request.channel === 'counter'
-      ? `${request.createdBy || 'Nhân viên quầy'} được báo bấm "Hoàn tất": lúc đó mới nhập kho và ${request.exchangeItems?.length ? 'lập hoá đơn đổi' : 'hoàn tiền'}.`
-      : 'Khách được báo gửi hàng về. Tiền chỉ hoàn khi bạn bấm "Nhận hàng".',
+      ? `${request.createdBy || 'Nhân viên quầy'} được báo đưa hàng đổi cho khách rồi bấm "Đã đưa hàng – xác nhận đổi".`
+      : 'Khách được báo gửi hàng về. Khi hàng về tới shop, bấm "Nhận hàng & hoàn tiền về ví" ngay tại yêu cầu này.',
     confirmText: 'Duyệt',
     onConfirm: async () => { await returnRequestApi.approve(request.requestId); toast.success('Đã duyệt'); reload(); },
   });
@@ -107,8 +167,9 @@ const ReturnRequestsTab = ({ onChanged }) => {
         </select>
         <select value={status} onChange={(event) => setStatus(event.target.value)} aria-label="Trạng thái"
           className="px-3 py-2 border border-gray-200 rounded-xl bg-white text-sm">
+          <option value="open">Cần xử lý</option>
           <option value="pending">Chờ duyệt</option>
-          <option value="approved">Đã duyệt, chờ nhận hàng / chờ quầy hoàn tất</option>
+          <option value="approved">Đã duyệt, chờ nhận hàng / chờ quầy đưa hàng</option>
           <option value="completed">Đã hoàn tất</option>
           <option value="rejected">Đã từ chối</option>
           <option value="">Tất cả</option>
@@ -133,8 +194,8 @@ const ReturnRequestsTab = ({ onChanged }) => {
             {request.exchangeItems?.length > 0 && (
               <> → đổi sang {request.exchangeItems.map((item) => `${item.productName} ${item.option || ''} × ${item.quantity}`).join(', ')}</>
             )}
-            {' · '}hoàn {request.refundMethod === 'wallet' ? 'về Ví LoveTee' : request.refundMethod === 'cash' ? 'tiền mặt tại quầy'
-              : `chuyển khoản${request.refundBankName ? ` ${request.refundBankName} ${request.refundAccountNumber} (${request.refundAccountHolder})` : ''}`}
+            {request.channel !== 'counter' && <>{' · '}hoàn {request.refundMethod === 'wallet' ? 'về Ví LoveTee'
+              : `chuyển khoản${request.refundBankName ? ` ${request.refundBankName} ${request.refundAccountNumber} (${request.refundAccountHolder})` : ''}`}</>}
           </p>
           {request.channel === 'counter' && (
             <p className="text-xs text-gray-500">
@@ -150,7 +211,8 @@ const ReturnRequestsTab = ({ onChanged }) => {
               {request.refund.method === 'wallet' ? ' · đã cộng vào Ví LoveTee' : ` · ${request.refund.statusLabel}`}
             </p>
           )}
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setViewing(request)} className={`${button} border border-gray-200 text-gray-700`}>Xem chi tiết đơn</button>
             {request.status === 'pending' && (
               <>
                 <button type="button" onClick={() => approve(request)} className={`${button} bg-primary-600 text-white`}>Duyệt</button>
@@ -158,10 +220,10 @@ const ReturnRequestsTab = ({ onChanged }) => {
               </>
             )}
             {request.status === 'approved' && request.channel === 'counter' && (
-              <span className="text-xs text-emerald-700 self-center">Chờ nhân viên quầy bấm "Hoàn tất"</span>
+              <span className="text-xs text-emerald-700 self-center">Chờ nhân viên quầy đưa hàng và xác nhận đổi</span>
             )}
             {request.status === 'approved' && request.channel !== 'counter' && (
-              <button type="button" onClick={() => setReceiving(request)} className={`${button} bg-primary-600 text-white`}>Nhận hàng & hoàn tiền</button>
+              <button type="button" onClick={() => setReceiving(request)} className={`${button} bg-primary-600 text-white`}>Nhận hàng & hoàn tiền về ví</button>
             )}
             {request.refund?.method === 'bank_transfer' && (
               <button type="button" onClick={() => setTransferring(request.refund.refundId)}
@@ -176,9 +238,24 @@ const ReturnRequestsTab = ({ onChanged }) => {
         <RefundTransferWindow refundId={transferring} onClose={() => setTransferring(null)}
           onDone={() => { setTransferring(null); toast.success('Đã xác nhận chuyển khoản, khách đã được báo'); reload(); onChanged?.(); }} />
       )}
+      {viewing && (
+        <RequestWithInvoice request={rows?.find((row) => row.requestId === viewing.requestId) || viewing}
+          onClose={() => setViewing(null)}
+          onApprove={async (request) => {
+            const ok = await approve(request);
+            if (ok) setViewing({ ...request, status: 'approved', statusLabel: 'Đã duyệt, chờ nhận hàng' });
+            return ok;
+          }}
+          onReject={async (request) => {
+            const ok = await reject(request);
+            if (ok) setViewing({ ...request, status: 'rejected', statusLabel: 'Đã từ chối', rejectReason: ok === true ? request.rejectReason : ok });
+            return ok;
+          }}
+          onReceive={(request) => setReceiving(request)} onChanged={() => { reload(); onChanged?.(); }} />
+      )}
       {receiving && (
         <OnlineReturnModal invoiceId={receiving.invoiceId} request={receiving} onClose={() => setReceiving(null)}
-          onDone={() => { setReceiving(null); toast.success('Đã nhận hàng trả và hoàn tiền'); reload(); onChanged?.(); }} />
+          onDone={() => { setReceiving(null); setViewing(null); toast.success('Đã nhận hàng trả, tiền đã vào Ví LoveTee của khách'); reload(); onChanged?.(); }} />
       )}
     </div>
   );
