@@ -14,7 +14,7 @@ import { formatDateTime } from '../utils/formatDate';
 
 /** /me/notifications and /admin/notifications: every notification of the signed-in account, paged. */
 const Notifications = () => {
-  const { isAdmin } = useAuth();
+  const { isAdmin, isStaff } = useAuth();
   const { unreadCount } = useNotifications();
   const navigate = useNavigate();
   // page and size in the URL: F5 keeps the page
@@ -48,7 +48,7 @@ const Notifications = () => {
         items: current.items.map((item) => (item.notificationId === notification.notificationId ? { ...item, isRead: true } : item)),
       }));
     }
-    const link = notificationLink(notification, isAdmin);
+    const link = notificationLink(notification, isAdmin, isStaff);
     if (link) navigate(link);
     else load();
   };

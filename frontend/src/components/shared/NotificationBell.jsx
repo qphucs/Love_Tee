@@ -9,7 +9,7 @@ import { formatRelativeTime } from '../../utils/formatDate';
 
 /** Bell with unread badge and the 10 latest notifications; used in the shop header and the admin header. */
 const NotificationBell = () => {
-  const { isAuthenticated, isAdmin } = useAuth();
+  const { isAuthenticated, isAdmin, isStaff } = useAuth();
   const { unreadCount, latest, loadingLatest, error, loadLatest, markAsRead, markAllAsRead } = useNotifications();
   const [open, setOpen] = useState(false);
   const [unreadOnly, setUnreadOnly] = useState(false);
@@ -52,7 +52,7 @@ const NotificationBell = () => {
       // navigation still happens even if marking as read failed
     }
     setOpen(false);
-    const link = notificationLink(notification, isAdmin);
+    const link = notificationLink(notification, isAdmin, isStaff);
     if (link) navigate(link);
   };
 
