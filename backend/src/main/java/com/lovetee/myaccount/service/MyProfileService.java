@@ -119,6 +119,28 @@ public class MyProfileService {
         return toView(profile);
     }
 
+    /**
+     * An order was placed with this receiver phone: an account without a phone yet (signed up with Google) keeps it,
+     * so the "add your phone" notice goes away. Skipped when the account has a phone already or another customer
+     * uses that number (the profile's phone stays unique). No password asked: nothing is replaced, the customer
+     * just typed the number. Returns whether the phone was filled.
+     */
+    public boolean fillPhoneIfMissing(Long customerId, String phone) {
+        if (customerId == null || phone == null || !phone.trim().matches("^0\\d{9}$")) {
+            return false;
+        }
+        CustomerProfile profile = customerProfileRepository.findById(customerId).orElse(null);
+        String number = phone.trim();
+        if (profile == null || (profile.getPhone() != null && !profile.getPhone().isBlank())
+                || customerProfileRepository.existsByPhoneAndCustomerIdNot(number, customerId)) {
+            return false;
+        }
+        profile.setPhone(number);
+        customerProfileRepository.save(profile);
+        log.info("Customer {} had no phone: filled from the order receiver phone", customerId);
+        return true;
+    }
+
     private MyProfileView toView(CustomerProfile profile) {
         return new MyProfileView(profile.getCustomerId(), profile.getCustomerCode(), profile.getFullName(),
                 Masking.email(profile.getEmail()), Masking.phone(profile.getPhone()), profile.getPhone() != null,

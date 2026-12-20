@@ -173,4 +173,35 @@ class MyProfileServiceTest {
         assertThat(me.getLoveId()).isEqualTo(before);
         assertThat(loveIdService.changesLeftToday(1L)).isZero();
     }
+
+    // ------------------------------------------------ phone filled from the first order
+
+    @Test
+    void googleAccountWithoutPhoneGetsTheOrderReceiverPhone() {
+        me.setPhone(null);
+        assertThat(service.fillPhoneIfMissing(1L, " 0399182294 ")).isTrue();
+        assertThat(me.getPhone()).isEqualTo("0399182294");
+    }
+
+    @Test
+    void existingPhoneIsNeverReplacedByAnOrder() {
+        me.setPhone("0911111111");
+        assertThat(service.fillPhoneIfMissing(1L, "0399182294")).isFalse();
+        assertThat(me.getPhone()).isEqualTo("0911111111");
+    }
+
+    @Test
+    void phoneOfAnotherCustomerIsNotTaken() {
+        me.setPhone(null);
+        when(profiles.existsByPhoneAndCustomerIdNot("0399182294", 1L)).thenReturn(true);
+        assertThat(service.fillPhoneIfMissing(1L, "0399182294")).isFalse();
+        assertThat(me.getPhone()).isNull();
+    }
+
+    @Test
+    void invalidNumberIsIgnored() {
+        me.setPhone(null);
+        assertThat(service.fillPhoneIfMissing(1L, "12345")).isFalse();
+        assertThat(me.getPhone()).isNull();
+    }
 }

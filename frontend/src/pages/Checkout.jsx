@@ -21,6 +21,7 @@ import VoucherCodeBox from '../components/shared/VoucherCodeBox';
 import VoucherPickerModal from '../components/shared/VoucherPickerModal';
 import { genderTag } from '../utils/genderLabels';
 import { isDiscounted } from '../utils/priceDisplay';
+import useAuth from '../hooks/useAuth';
 
 
 const Checkout = () => {
@@ -28,6 +29,7 @@ const Checkout = () => {
   const navigate = useNavigate();
   const { refreshCart, isSelected } = useCart();
   const toast = useToast();
+  const { user, refreshUser } = useAuth();
   const confirm = useConfirm();
   // Vouchers the customer applied on the cart page (first pricing); the codes applied here are kept in codesRef.
   const [initialCodes] = useState(() => location.state?.voucherCodes || []);
@@ -227,6 +229,8 @@ const Checkout = () => {
         voucherCodes: appliedVouchers.map((voucher) => voucher.code),
       });
       refreshCart(); // the ordered lines leave the cart, the others stay in it
+      // an account without a phone gets the receiver phone: reload it so the "add your phone" notice goes away
+      if (!user?.phone) refreshUser().catch(() => {});
       if (restToPay > 0 && paymentMethod === 'bank_transfer') {
         // straight to the order page: SePay QR, account, amount, transfer text; it confirms itself when the money arrives
         toast.success(`Đặt hàng thành công ${invoice.invoiceCode}. Quét mã QR để thanh toán.`);

@@ -1,5 +1,6 @@
 package com.lovetee.checkout.service;
 
+import com.lovetee.myaccount.service.MyProfileService;
 import com.lovetee.product.service.VariantImages;
 import com.lovetee.account.service.AccountDirectory;
 import com.lovetee.cart.entity.CartItem;
@@ -58,6 +59,7 @@ public class InvoiceService {
     private final InvoiceTransferService invoiceTransferService;
     private final InvoiceRefundService invoiceRefundService;
     private final OrderThankYouMail thankYouMail;
+    private final MyProfileService myProfileService;
 
     /**
      * Online orders accept cash on delivery or bank transfer, with or without a part from Ví LoveTee, or the wallet
@@ -163,6 +165,8 @@ public class InvoiceService {
 
         // The ordered lines leave the cart; the lines that were not ticked stay in it
         cartItemRepository.deleteAll(cartItems);
+        // an account signed up with Google has no phone yet: the receiver phone just typed becomes its phone
+        myProfileService.fillPhoneIfMissing(customerId, saved.getReceiverPhone());
 
         return toCreateResponse(saved);
     }
