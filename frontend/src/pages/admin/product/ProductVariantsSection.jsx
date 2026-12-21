@@ -20,7 +20,7 @@ import colorSwatch from '../../../utils/colorSwatch';
 import useColorCatalog from '../../../hooks/useColorCatalog';
 import ProductImportModal from './ProductImportModal';
 import { ColorImagesWindow, ColorThumb } from './ColorImages';
-import { DEFAULT_GENDER, GENDER_LABELS, genderSuffix, inputClass, marginOf } from './productFormOptions';
+import { DEFAULT_GENDER, GENDER_LABELS, genderSuffix, marginOf } from './productFormOptions';
 
 // priceOverride is a number (null = empty)
 const EMPTY_VARIANT = { colors: [], sizes: [], priceOverride: null };
