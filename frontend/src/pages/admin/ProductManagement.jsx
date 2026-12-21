@@ -42,8 +42,8 @@ const FilterSelect = ({ label, children, ...props }) => (
 
 // A stable pastel pill per category, like the colored category tags of the design
 const PILLS = [
-  'bg-primary-100 text-primary-700', 'bg-violet-100 text-violet-700', 'bg-pink-100 text-pink-700',
-  'bg-emerald-100 text-emerald-700', 'bg-sky-100 text-sky-700', 'bg-amber-100 text-amber-700', 'bg-teal-100 text-teal-700',
+  'text-primary-700', 'text-violet-700', 'text-pink-700',
+  'text-emerald-700', 'text-sky-700', 'text-amber-700', 'text-teal-700',
 ];
 const pillClass = (categoryId) => PILLS[Math.abs(Number(categoryId) || 0) % PILLS.length];
 
@@ -170,12 +170,12 @@ const ProductManagement = () => {
                       </td>
                       <td className="px-4 py-3">
                         <span className="font-semibold text-gray-900 max-w-[260px] truncate block"><Highlight text={product.productName} keyword={keyword} /></span>
-                        <span className="font-mono text-[11px] text-warm-500"><Highlight text={product.productCode} keyword={keyword} /></span>
-                        {product.allowCustomization && <span className="text-[11px] text-violet-600">Cho phép custom</span>}
+                        <span className="block font-mono text-[11px] text-warm-500"><Highlight text={product.productCode} keyword={keyword} /></span>
+                        {product.allowCustomization && <span className="block text-[11px] text-violet-600">Cho phép custom</span>}
                       </td>
                       <td className="px-4 py-3">
                         {product.categoryName
-                          ? <span className={`px-3 py-1 rounded-full text-xs font-medium ${pillClass(product.categoryId)}`}>{product.categoryName}</span>
+                          ? <span className={`text-xs font-medium ${pillClass(product.categoryId)}`}>{product.categoryName}</span>
                           : <span className="text-warm-400">—</span>}
                       </td>
                       <td className="px-4 py-3 text-right tabular-nums text-gray-900">
