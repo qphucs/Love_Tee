@@ -6,6 +6,7 @@ import com.lovetee.couple.dto.response.AdminCoupleDetailResponse;
 import com.lovetee.couple.dto.response.AdminCoupleSummaryResponse;
 import com.lovetee.couple.service.AdminCoupleService;
 import com.lovetee.couple.service.CoupleCareService;
+import com.lovetee.couple.dto.request.AdminLoveStartRequest;
 import com.lovetee.couple.dto.request.CoupleGreetingRequest;
 import com.lovetee.couple.dto.response.CoupleMomentResponse;
 import com.lovetee.common.util.SecurityUtils;
@@ -52,6 +53,17 @@ public class AdminCoupleController {
     }
 
     /** "Lịch kỷ niệm": active couples whose next moment comes within days (0 to 90), soonest first. */
+    /** Moves the start of an active couple's love-day counter (also more than a year back). */
+    @Operation(summary = "Sửa ngày bắt đầu yêu",
+            description = "{ loveStartDate (yyyy-MM-dd, không ở tương lai) }: số ngày yêu đếm lại từ 00:00 ngày đó, mốc đủ ngày được trao ngay. "
+                    + "Chỉ cặp đang yêu; không được lùi số ngày yêu xuống dưới mốc đã đạt.")
+    @PutMapping("/{coupleId}/love-start")
+    public ApiResponse<AdminCoupleDetailResponse> changeLoveStart(@PathVariable Integer coupleId,
+                                                                 @Valid @RequestBody AdminLoveStartRequest request) {
+        return new ApiResponse<>(true, "Đã cập nhật ngày bắt đầu yêu",
+                adminCoupleService.changeLoveStart(coupleId, request.loveStartDate()));
+    }
+
     @Operation(summary = "Lịch kỷ niệm",
             description = "Cặp đôi sắp tới cột mốc Love Milestone hoặc tròn năm yêu trong days ngày (0-90), kèm đã gửi lời chúc chưa.")
     @GetMapping("/upcoming")

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Heart, PartyPopper, ShoppingBag, X } from 'lucide-react';
+import { Edit3, Heart, Loader2, PartyPopper, ShoppingBag, X } from 'lucide-react';
 import { adminCoupleApi } from '../../../services/adminApi';
 import Loading from '../../../components/shared/Loading';
 import ErrorState from '../../../components/shared/ErrorState';
@@ -8,6 +8,8 @@ import { formatCurrency } from '../../../utils/formatCurrency';
 import { CHANNEL_LABELS } from '../../../components/invoices/invoiceLabels';
 import { COUPLE_STATUS, REWARD_STATUS } from './coupleStatus';
 import LoveCounterText from './LoveCounterText';
+import useToast from '../../../hooks/useToast';
+import { todayIso } from '../../../utils/dateRange';
 const VOUCHER_STATUS = { available: 'Còn dùng', used: 'Đã dùng', expired: 'Hết hạn', cancelled: 'Đã hủy' };
 
 const Member = ({ title, member }) => (
@@ -83,11 +85,57 @@ const CoupleInsightSection = ({ couple, detail }) => {
   );
 };
 
-/** Read-only couple detail: members, love-day counter (real time), insight, rewards, vouchers received and point history. */
-const CoupleDrawer = ({ coupleId, onClose }) => {
+/**
+ * Admin moves the start of an active couple's love-day counter (any past day, also years back). Love days and the
+ * milestones reached are counted again by the server.
+ */
+const LoveStartEditor = ({ couple, onSaved, onCancel }) => {
+  const toast = useToast();
+  const [value, setValue] = useState(couple.anniversaryDate || couple.pairedAt?.slice(0, 10) || '');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const today = todayIso();
+
+  const save = async () => {
+    if (!value) { setError('Vui lòng chọn ngày bắt đầu yêu'); return; }
+    if (value > today) { setError('Ngày bắt đầu yêu không được ở tương lai'); return; }
+    setSaving(true);
+    setError('');
+    try {
+      const detail = await adminCoupleApi.changeLoveStart(couple.coupleId, value);
+      toast.success('Đã cập nhật ngày bắt đầu yêu');
+      onSaved(detail);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="mt-1 space-y-1.5">
+      <input type="date" value={value} max={today} onChange={(event) => setValue(event.target.value)} aria-label="Ngày bắt đầu yêu"
+        className="w-full rounded-lg border border-gray-200 px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-200" />
+      {error && <p className="text-xs text-red-600">{error}</p>}
+      <div className="flex gap-2">
+        <button type="button" onClick={save} disabled={saving}
+          className="inline-flex items-center gap-1 rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-700 disabled:opacity-60">
+          {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />} Lưu
+        </button>
+        <button type="button" onClick={onCancel} disabled={saving}
+          className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-50">Hủy</button>
+      </div>
+      <p className="text-xs text-gray-500">Số ngày yêu đếm lại từ 00:00 ngày này; mốc đủ ngày được trao ngay.</p>
+    </div>
+  );
+};
+
+/** Couple detail: members, love-day counter (real time, start editable while active), insight, rewards, vouchers and points. */
+const CoupleDrawer = ({ coupleId, onClose, onChanged }) => {
   const [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [editingStart, setEditingStart] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -138,9 +186,24 @@ const CoupleDrawer = ({ coupleId, onClose }) => {
                 <Member title="Người tạo" member={couple.owner} />
                 <Member title="Người ấy" member={couple.partner} />
                 <div>
-                  <p className="text-gray-500">Bên nhau từ</p>
-                  <p className="font-medium text-gray-900">{couple.pairedAt ? formatDateTime(couple.pairedAt) : 'Chưa bắt đầu'}</p>
-                  {couple.anniversaryDate && <p className="text-xs text-gray-500 mt-0.5">Ngày bắt đầu yêu: {formatDate(couple.anniversaryDate)}</p>}
+                  <p className="text-gray-500 flex items-center gap-1.5">
+                    Bên nhau từ
+                    {couple.status === 'active' && couple.pairedAt && !editingStart && (
+                      <button type="button" onClick={() => setEditingStart(true)} title="Sửa ngày bắt đầu yêu" aria-label="Sửa ngày bắt đầu yêu"
+                        className="p-1 rounded-md text-primary-600 hover:bg-primary-50">
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </p>
+                  {editingStart ? (
+                    <LoveStartEditor couple={couple} onCancel={() => setEditingStart(false)}
+                      onSaved={(next) => { setDetail(next); setEditingStart(false); onChanged?.(); }} />
+                  ) : (
+                    <>
+                      <p className="font-medium text-gray-900">{couple.pairedAt ? formatDateTime(couple.pairedAt) : 'Chưa bắt đầu'}</p>
+                      {couple.anniversaryDate && <p className="text-xs text-gray-500 mt-0.5">Ngày bắt đầu yêu: {formatDate(couple.anniversaryDate)}</p>}
+                    </>
+                  )}
                 </div>
                 <div>
                   <p className="text-gray-500">Đã yêu{couple.endedAt ? ' (đã dừng)' : ''}</p>
@@ -154,7 +217,7 @@ const CoupleDrawer = ({ coupleId, onClose }) => {
                 </div>
                 <div className="sm:col-span-2 text-xs text-gray-500 space-y-0.5">
                   <p>Tạo lúc {formatDateTime(couple.createdAt)}</p>
-                  {couple.pairedAt && <p>Chấp nhận lúc {formatDateTime(couple.pairedAt)}</p>}
+                  {couple.pairedAt && <p>Bắt đầu đếm ngày yêu lúc {formatDateTime(couple.pairedAt)}</p>}
                   {couple.inviteExpiresAt && <p>Lời mời hết hạn lúc {formatDateTime(couple.inviteExpiresAt)}</p>}
                   {couple.endedAt && <p>Kết thúc lúc {formatDateTime(couple.endedAt)}</p>}
                 </div>

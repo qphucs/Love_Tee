@@ -4,6 +4,7 @@ import com.lovetee.common.search.DateRanges;
 import com.lovetee.common.search.KeywordSearch;
 import java.time.LocalDate;
 import com.lovetee.common.exception.BadRequestException;
+import com.lovetee.common.exception.ConflictException;
 import com.lovetee.common.exception.ResourceNotFoundException;
 import com.lovetee.common.response.PageResponse;
 import com.lovetee.couple.dto.response.*;
@@ -29,10 +30,14 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/** Couples seen by the shop (read only: paired_at is never edited by anyone). Times come with serverNow. */
+/**
+ * Couples seen by the shop. The admin may move the start of an active couple's love-day counter (paired_at), also
+ * more than a year back; everything else is read only. Times come with serverNow.
+ */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -52,6 +57,9 @@ public class AdminCoupleService {
     private final CoupleInsightQuery insightQuery;
     private final MilestoneRepository milestoneRepository;
     private final CustomerQuery customerQuery;
+    private final MilestoneService milestoneService;
+
+    private static final LocalDate EARLIEST_LOVE_START = LocalDate.of(1950, 1, 1);
 
     /** keyword: couple name, member name, phone or customer code; fromDate / toDate: created in that date range. */
     public PageResponse<AdminCoupleSummaryResponse> search(String keyword, String status, LocalDate fromDate,
@@ -126,6 +134,38 @@ public class AdminCoupleService {
         LocalDateTime now = loveDayCalculator.now();
         return new AdminCoupleDetailResponse(summary(couple, profiles, new long[]{rewards.size(), claimed}, now),
                 rewards, vouchers, logs, now, insight(couple, now));
+    }
+
+    /**
+     * Moves the love-day counter of an active couple to start at loveStartDate 00:00 (today: not after now) and the
+     * shown "ngày bắt đầu yêu" with it. Milestones the new love days reach are granted at once (both members are told);
+     * a date that would bring the counter below a milestone already received is refused.
+     */
+    @Transactional
+    public AdminCoupleDetailResponse changeLoveStart(Integer coupleId, LocalDate loveStartDate) {
+        Couple couple = coupleRepository.findForUpdate(coupleId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy cặp đôi #" + coupleId));
+        if (!CoupleStatus.ACTIVE.is(couple.getStatus()) || couple.getPairedAt() == null) {
+            throw new ConflictException("Chỉ sửa được ngày bắt đầu yêu của cặp đôi đang yêu");
+        }
+        LocalDateTime now = loveDayCalculator.now();
+        if (loveStartDate.isBefore(EARLIEST_LOVE_START) || loveStartDate.isAfter(now.toLocalDate())) {
+            throw new BadRequestException("Ngày bắt đầu yêu không hợp lệ");
+        }
+        LocalDateTime pairedAt = loveStartDate.atStartOfDay();
+        long loveDays = LoveDayCalculator.loveDays(pairedAt, now);
+        int reached = rewardRepository.findByCoupleIdWithMilestone(coupleId).stream()
+                .mapToInt(reward -> reward.getMilestone().getRequiredDays()).max().orElse(0);
+        if (loveDays < reached) {
+            throw new BadRequestException("Cặp đôi đã đạt mốc " + reached + " ngày, ngày bắt đầu yêu phải từ "
+                    + DateTimeFormatter.ofPattern("dd/MM/yyyy").format(now.toLocalDate().minusDays(reached))
+                    + " trở về trước");
+        }
+        couple.setPairedAt(pairedAt);
+        couple.setAnniversaryDate(loveStartDate);
+        coupleRepository.saveAndFlush(couple);
+        milestoneService.checkAndGrant(couple);
+        return detail(coupleId);
     }
 
     /** Orders of both since pairing, sizes of each, next moment (active couples only). */

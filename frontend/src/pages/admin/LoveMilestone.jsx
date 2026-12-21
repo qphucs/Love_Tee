@@ -258,7 +258,7 @@ const CouplesTab = () => {
         )}
         {list && !error && <Pagination page={list.page} size={list.size} totalItems={list.totalItems} totalPages={list.totalPages} onPageChange={setPage} onSizeChange={setSize} />}
       </div>
-      {selected && <CoupleDrawer key={selected} coupleId={selected} onClose={() => setSelected(null)} />}
+      {selected && <CoupleDrawer key={selected} coupleId={selected} onClose={() => setSelected(null)} onChanged={load} />}
     </div>
   );
 };

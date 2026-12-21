@@ -171,6 +171,8 @@ export const adminCoupleApi = {
   search: (params, options) => data(apiClient.get('/admin/couples', { params, ...options })),
   /** { couple, rewards, vouchers, pointLogs, serverNow, insight: { spentTogether, ordersTogether, latestOrders, ownerSizes, partnerSizes, nextMoment... } } */
   get: (coupleId) => data(apiClient.get(`/admin/couples/${coupleId}`)),
+  /** Active couple: love-day counter starts at 00:00 of loveStartDate (yyyy-MM-dd). Returns the new detail. */
+  changeLoveStart: (coupleId, loveStartDate) => data(apiClient.put(`/admin/couples/${coupleId}/love-start`, { loveStartDate })),
   /** "Lịch kỷ niệm": [{ coupleId, coupleName, owner, partner, loveDays, momentName, momentDays, daysLeft, momentDate, greetedAt }] */
   getUpcoming: (days) => data(apiClient.get('/admin/couples/upcoming', { params: { days } })),
   /** Greets both members for their next moment: { message, voucherId? } (once per moment). */
