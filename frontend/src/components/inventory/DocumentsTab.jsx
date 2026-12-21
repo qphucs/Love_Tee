@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronRight, FileSearch, PackageMinus, PackagePlus, Trash2 } from 'lucide-react';
+import { FileSearch, PackageMinus, PackagePlus, Trash2 } from 'lucide-react';
 import { CellStack, MobileCard } from '../ui';
 import Loading from '../shared/Loading';
 import ErrorState from '../shared/ErrorState';
@@ -9,6 +9,7 @@ import { inventoryApi } from '../../services/storeApi';
 import useListQuery from '../../hooks/useListQuery';
 import SearchBox from '../shared/SearchBox';
 import Highlight from '../shared/Highlight';
+import RowActions from '../shared/RowActions';
 import NoResults from '../shared/NoResults';
 import { formatDate, formatDateTime } from '../../utils/formatDate';
 import { DOCUMENT_TYPES } from './DocumentFormModal';
@@ -217,7 +218,7 @@ const DocumentsTab = ({ kind = 'import', isAdmin, reloadKey, onNewDocument }) =>
                   <th className="px-4 py-3 font-medium text-right">Số lượng</th>
                   <th className="px-4 py-3 font-medium">Người lập</th>
                   <th className="px-4 py-3 font-medium">Thời gian</th>
-                  <th className="px-2 py-3"><span className="sr-only">Mở chi tiết</span></th>
+                  <th className="px-4 py-3 font-medium text-right">Chức năng</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
@@ -242,12 +243,8 @@ const DocumentsTab = ({ kind = 'import', isAdmin, reloadKey, onNewDocument }) =>
                       <td className="px-4 py-3">
                         <CellStack primary={formatDate(document.createdAt)} secondary={formatDateTime(document.createdAt, { seconds: false }).split(' ')[1]} />
                       </td>
-                      <td className="px-2 py-3 text-right">
-                        <button type="button" aria-label={`Mở chi tiết ${document.documentCode}`}
-                          onClick={(event) => { event.stopPropagation(); setOpenId(document.documentId); }}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-warm-400 hover:bg-warm-100 hover:text-warm-900">
-                          <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                        </button>
+                      <td className="px-4 py-3">
+                        <RowActions onDetail={() => setOpenId(document.documentId)} label={document.documentCode} />
                       </td>
                     </tr>
                   );

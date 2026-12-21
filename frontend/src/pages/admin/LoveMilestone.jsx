@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
-import { CalendarHeart, ChevronRight, Coins, Eye, Gift, HeartCrack, PartyPopper, Pencil, Plus, Power, Ticket } from 'lucide-react';
+import { CalendarHeart, Coins, Eye, Gift, HeartCrack, PartyPopper, Pencil, Plus, Power, Ticket } from 'lucide-react';
 import { adminCoupleApi, adminMilestoneApi } from '../../services/adminApi';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
@@ -12,6 +12,7 @@ import SearchBox from '../../components/shared/SearchBox';
 import DateRangeFilter from '../../components/shared/DateRangeFilter';
 import { dateRangeParams } from '../../utils/dateRange';
 import Highlight from '../../components/shared/Highlight';
+import RowActions from '../../components/shared/RowActions';
 import NoResults from '../../components/shared/NoResults';
 import { formatDate } from '../../utils/formatDate';
 import { CellStack, MobileCard } from '../../components/ui';
@@ -214,20 +215,22 @@ const CouplesTab = () => {
               <colgroup><col className="w-[38%]" /><col className="w-[20%]" /><col className="w-[18%]" /><col className="w-[18%]" /><col className="w-12" /></colgroup>
               <thead className="bg-gray-50 text-gray-500 text-left">
                 <tr>
+                  <th className="px-4 py-3 font-medium w-14">STT</th>
                   <th className="px-4 py-3 font-medium">Cặp đôi</th>
                   <th className="px-4 py-3 font-medium">Đã yêu</th>
                   <th className="px-4 py-3 font-medium text-right">Cột mốc</th>
                   <th className="px-4 py-3 font-medium">Trạng thái</th>
-                  <th className="px-2 py-3"><span className="sr-only">Mở chi tiết</span></th>
+                  <th className="px-4 py-3 font-medium text-right">Chức năng</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
-                {items.map((couple) => {
+                {items.map((couple, index) => {
                   const open = couple.coupleId === selected;
                   const member = (person) => (person ? <><Highlight text={person.fullName} keyword={keyword} /> · <Highlight text={person.phone} keyword={keyword} /></> : '—');
                   return (
                     <tr key={couple.coupleId} onClick={() => setSelected(couple.coupleId)}
                       className={`cursor-pointer ${open ? 'bg-primary-50' : 'hover:bg-gray-50'}`}>
+                      <td className="px-4 py-3 text-gray-500 tabular-nums">{(list.page ?? 0) * (list.size ?? 10) + index + 1}</td>
                       <td className="px-4 py-3">
                         <CellStack
                           primary={<span className="font-semibold">{couple.coupleName ? <Highlight text={couple.coupleName} keyword={keyword} /> : `Cặp đôi #${couple.coupleId}`}</span>}
@@ -242,12 +245,8 @@ const CouplesTab = () => {
                         <CellStack align="right" primary={`${couple.achievedCount} đã đạt`} secondary={`${couple.claimedCount} đã nhận quà`} />
                       </td>
                       <td className="px-4 py-3"><CouplePill status={couple.status} /></td>
-                      <td className="px-2 py-3 text-right">
-                        <button type="button" aria-label={`Mở chi tiết cặp đôi ${couple.coupleName || couple.coupleId}`}
-                          onClick={(event) => { event.stopPropagation(); setSelected(couple.coupleId); }}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-warm-400 hover:bg-warm-100 hover:text-warm-900">
-                          <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                        </button>
+                      <td className="px-4 py-3">
+                        <RowActions onDetail={() => setSelected(couple.coupleId)} label={`cặp đôi ${couple.coupleName || couple.coupleId}`} />
                       </td>
                     </tr>
                   );

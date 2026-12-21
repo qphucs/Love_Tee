@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Info, Loader2, Lock, Pencil, Percent, Plus, Power, RotateCcw, Search, Trash2 } from 'lucide-react';
+import { Info, Loader2, Lock, Percent, Plus, Power, RotateCcw, Search, Trash2 } from 'lucide-react';
 import Modal from '../../components/ui/Modal';
 import NumberInput from '../../components/ui/NumberInput';
 import { MobileCard } from '../../components/ui';
@@ -8,6 +8,7 @@ import ErrorState from '../../components/shared/ErrorState';
 import Pagination from '../../components/shared/Pagination';
 import SearchBox from '../../components/shared/SearchBox';
 import Highlight from '../../components/shared/Highlight';
+import RowActions from '../../components/shared/RowActions';
 import NoResults from '../../components/shared/NoResults';
 import useListQuery from '../../hooks/useListQuery';
 import useConfirm from '../../hooks/useConfirm';
@@ -285,8 +286,7 @@ const Promotions = () => {
   const hasFilters = Boolean(params.state);
   const actions = (promotion) => (
     <div className="flex justify-end gap-1" onClick={(event) => event.stopPropagation()} role="presentation">
-      <button type="button" title={promotion.readOnly ? 'Xem' : 'Sửa'} aria-label={`Sửa ${promotion.code}`} onClick={() => setEditing({ promotion })}
-        className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-warm-500 hover:bg-warm-100 hover:text-warm-900"><Pencil className="h-4 w-4" /></button>
+      <RowActions onDetail={() => setEditing({ promotion })} onEdit={() => setEditing({ promotion })} label={promotion.code} />
       {!promotion.readOnly && (
         <button type="button" title={promotion.isActive ? 'Tắt' : 'Bật'} aria-label={`${promotion.isActive ? 'Tắt' : 'Bật'} ${promotion.code}`} onClick={() => toggle(promotion)}
           className={`inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-warm-100 ${promotion.isActive ? 'text-red-600' : 'text-warm-500'}`}><Power className="h-4 w-4" /></button>
@@ -348,17 +348,19 @@ const Promotions = () => {
               <table className="w-full min-w-[820px] text-sm">
                 <thead className="bg-gray-50 text-left text-gray-500">
                   <tr>
+                    <th className="px-4 py-3 font-medium w-14">STT</th>
                     <th className="px-4 py-3 font-medium">Chương trình</th>
                     <th className="px-4 py-3 font-medium">Giảm</th>
                     <th className="px-4 py-3 font-medium">Thời gian</th>
                     <th className="px-4 py-3 font-medium">Sản phẩm</th>
                     <th className="px-4 py-3 font-medium">Trạng thái</th>
-                    <th className="px-4 py-3"><span className="sr-only">Thao tác</span></th>
+                    <th className="px-4 py-3 font-medium text-right">Chức năng</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-50">
-                  {items.map((promotion) => (
+                  {items.map((promotion, index) => (
                     <tr key={promotion.promotionId} onClick={() => setEditing({ promotion })} className="cursor-pointer hover:bg-gray-50">
+                      <td className="px-4 py-3 text-gray-500 tabular-nums">{(list.page ?? 0) * (list.size ?? 10) + index + 1}</td>
                       <td className="px-4 py-3">
                         <p className="font-mono font-semibold"><Highlight text={promotion.code} keyword={keyword} /></p>
                         <p className="text-gray-600"><Highlight text={promotion.name} keyword={keyword} /></p>

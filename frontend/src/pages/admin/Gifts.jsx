@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Gift, Loader2, PackagePlus, Pencil, Plus, Power, RotateCcw } from 'lucide-react';
+import { Gift, Loader2, PackagePlus, Plus, Power, RotateCcw } from 'lucide-react';
 import Modal from '../../components/ui/Modal';
 import NumberInput from '../../components/ui/NumberInput';
 import { MobileCard } from '../../components/ui';
@@ -11,6 +11,7 @@ import MoneyText from '../../components/shared/MoneyText';
 import Pagination from '../../components/shared/Pagination';
 import SearchBox from '../../components/shared/SearchBox';
 import Highlight from '../../components/shared/Highlight';
+import RowActions from '../../components/shared/RowActions';
 import NoResults from '../../components/shared/NoResults';
 import useListQuery from '../../hooks/useListQuery';
 import useConfirm from '../../hooks/useConfirm';
@@ -140,10 +141,9 @@ const Gifts = () => {
 
   const actions = (gift) => (
     <div className="flex items-center justify-end gap-1">
+      <RowActions onDetail={() => setEditing({ gift })} onEdit={() => setEditing({ gift })} label={gift.name} />
       <Link to={receiptLink(gift)} title="Nhập kho" aria-label={`Nhập kho ${gift.name}`}
         className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-warm-500 hover:bg-warm-100 hover:text-warm-900"><PackagePlus className="h-4 w-4" /></Link>
-      <button type="button" title="Sửa" aria-label={`Sửa ${gift.name}`} onClick={() => setEditing({ gift })}
-        className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-warm-500 hover:bg-warm-100 hover:text-warm-900"><Pencil className="h-4 w-4" /></button>
       <button type="button" title={gift.active ? 'Tắt' : 'Bật'} aria-label={`${gift.active ? 'Tắt' : 'Bật'} ${gift.name}`} onClick={() => toggle(gift)}
         className={`inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-warm-100 ${gift.active ? 'text-red-500' : 'text-green-600'}`}><Power className="h-4 w-4" /></button>
     </div>
@@ -196,6 +196,7 @@ const Gifts = () => {
               <table className="w-full min-w-[860px] text-sm">
                 <thead className="bg-gray-50 text-gray-500 text-left">
                   <tr>
+                    <th className="px-4 py-3 font-medium w-14">STT</th>
                     <th className="px-4 py-3 font-medium">Quà tặng</th>
                     <th className="px-4 py-3 font-medium text-right">Tồn kho</th>
                     <th className="px-4 py-3 font-medium text-right">Đang giữ</th>
@@ -204,12 +205,13 @@ const Gifts = () => {
                     <th className="px-4 py-3 font-medium text-right">Tổng giá nhập</th>
                     <th className="px-4 py-3 font-medium">Voucher đang tặng</th>
                     <th className="px-4 py-3 font-medium">Trạng thái</th>
-                    <th className="px-2 py-3"><span className="sr-only">Thao tác</span></th>
+                    <th className="px-2 py-3 font-medium text-right">Chức năng</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-50">
-                  {items.map((gift) => (
+                  {items.map((gift, index) => (
                     <tr key={gift.productId} className={gift.active ? '' : 'opacity-70'}>
+                      <td className="px-4 py-3 text-gray-500 tabular-nums">{(list.page ?? 0) * (list.size ?? 10) + index + 1}</td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3 min-w-0">
                           <GiftThumb gift={gift} />
@@ -232,7 +234,7 @@ const Gifts = () => {
                 </tbody>
                 <tfoot className="bg-gray-50 text-sm">
                   <tr>
-                    <td className="px-4 py-2.5 text-gray-500" colSpan={5}>Tổng giá nhập của các quà trên trang</td>
+                    <td className="px-4 py-2.5 text-gray-500" colSpan={6}>Tổng giá nhập của các quà trên trang</td>
                     <td className="px-4 py-2.5 text-right font-bold"><MoneyText value={totalValue} /></td>
                     <td colSpan={3} />
                   </tr>

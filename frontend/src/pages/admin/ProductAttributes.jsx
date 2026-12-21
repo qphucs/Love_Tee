@@ -10,6 +10,7 @@ import ErrorState from '../../components/shared/ErrorState';
 import Pagination from '../../components/shared/Pagination';
 import NoResults from '../../components/shared/NoResults';
 import SearchBox from '../../components/shared/SearchBox';
+import RowActions from '../../components/shared/RowActions';
 import useAttributeOptions from '../../hooks/useAttributeOptions';
 import useClientPaging from '../../hooks/useClientPaging';
 import useLocalSearch from '../../hooks/useLocalSearch';
@@ -187,17 +188,20 @@ const ProductAttributes = () => {
             <table className="w-full text-left text-sm whitespace-nowrap">
               <thead className="bg-gray-50 text-gray-500">
                 <tr>
+                  <th className="px-4 py-3 font-medium w-14">STT</th>
                   <th className="px-4 py-3 font-medium">{isColors ? 'Màu' : 'Size'}</th>
                   {isColors && <th className="px-4 py-3 font-medium">Mã màu</th>}
                   <th className="px-4 py-3 font-medium text-right">Thứ tự</th>
                   <th className="px-4 py-3 font-medium text-right">Biến thể đang bán</th>
                   <th className="px-4 py-3 font-medium">Trạng thái</th>
+                  <th className="px-4 py-3 font-medium text-right">Chức năng</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {pageItems.map((entry) => (
+                {pageItems.map((entry, index) => (
                   <tr key={idOf(entry)} onClick={() => setSelectedId(idOf(entry))}
                     className={`cursor-pointer hover:bg-gray-50 ${entry.isActive ? '' : 'bg-gray-50/60 text-gray-500'}`}>
+                    <td className="px-4 py-3 text-gray-500 tabular-nums">{pagination.page * pagination.size + index + 1}</td>
                     <td className="px-4 py-3 font-medium text-gray-900">
                       <span className="inline-flex items-center gap-3">
                         {isColors && (
@@ -210,6 +214,7 @@ const ProductAttributes = () => {
                     <td className="px-4 py-3 text-right text-gray-600">{entry.displayOrder}</td>
                     <td className="px-4 py-3 text-right text-gray-900">{entry.variantCount > 0 ? entry.variantCount : <span className="text-gray-400">—</span>}</td>
                     <td className="px-4 py-3"><StatusBadge active={entry.isActive} activeText="Đang dùng" inactiveText="Đã tắt" /></td>
+                    <td className="px-4 py-3"><RowActions onDetail={() => setSelectedId(idOf(entry))} onEdit={() => openForm(entry)} label={entry.name} /></td>
                   </tr>
                 ))}
               </tbody>

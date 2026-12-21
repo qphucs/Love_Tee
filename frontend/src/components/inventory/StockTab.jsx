@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { History, Info, PackageMinus, PackagePlus, PackageSearch } from 'lucide-react';
 import { DetailGrid } from '../admin/Drawer';
 import Loading from '../shared/Loading';
 import ErrorState from '../shared/ErrorState';
 import Pagination from '../shared/Pagination';
 import SortHeader from '../shared/SortHeader';
+import RowActions from '../shared/RowActions';
 import { inventoryApi } from '../../services/storeApi';
 import { getCategories } from '../../services/productApi';
 import useListQuery from '../../hooks/useListQuery';
@@ -13,7 +15,7 @@ import Highlight from '../shared/Highlight';
 import NoResults from '../shared/NoResults';
 import { toCategoryTree, categoryOptionLabel } from '../../utils/categoryTree';
 import { formatCurrency } from '../../utils/formatCurrency';
-import { DetailWindow, ViewDetailCell } from '../ui';
+import { DetailWindow } from '../ui';
 
 const FILTERS = [
   { key: 'all', label: 'Tất cả', count: 'total' },
@@ -39,6 +41,7 @@ const HelpHeader = ({ label, help }) => (
  * disposal for the admin, history). Filters "Sắp hết" / "Hết hàng" (on hand) and category.
  */
 const StockTab = ({ isAdmin, reloadKey, onNewDocument, onHistory }) => {
+  const navigate = useNavigate();
   const stockList = useListQuery({
     defaults: { filter: 'all', categoryId: '', sort: '' },
     deps: [reloadKey],
@@ -96,7 +99,7 @@ const StockTab = ({ isAdmin, reloadKey, onNewDocument, onHistory }) => {
                   <th className="px-4 py-3 font-medium">Màu</th>
                   <SortHeader field="stock" label="Số tồn" sort={params.sort} onSort={onSort} align="right" />
                   <HelpHeader label="Có thể bán" help={AVAILABLE_HELP} />
-                  <th className="w-12 px-2 py-3"><span className="sr-only">Chi tiết</span></th>
+                  <th className="px-4 py-3 font-medium text-right">Chức năng</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
@@ -116,7 +119,10 @@ const StockTab = ({ isAdmin, reloadKey, onNewDocument, onHistory }) => {
                       <p className="font-semibold text-gray-900">{row.available}</p>
                       {row.reserved > 0 && <p className="text-[11px] text-gray-500">Giữ {row.reserved}</p>}
                     </td>
-                    <ViewDetailCell label={row.sku} onClick={() => setSelected(row)} />
+                    <td className="px-4 py-3">
+                      <RowActions onDetail={() => setSelected(row)}
+                        onEdit={isAdmin ? () => navigate(`/admin/products/${row.productId}/edit`) : undefined} label={row.sku} />
+                    </td>
                   </tr>
                 ))}
               </tbody>

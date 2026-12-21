@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ChevronRight, Heart, Loader2, Lock, MapPin, Pencil, Ticket, Unlock, UserPlus, UserSearch } from 'lucide-react';
+import { Heart, Loader2, Lock, MapPin, Pencil, Ticket, Unlock, UserPlus, UserSearch } from 'lucide-react';
 import { CellStack, MobileCard } from '../ui';
 import formatCurrency from '../../utils/formatCurrency';
 import Modal from '../ui/Modal';
@@ -9,6 +9,7 @@ import ErrorState from '../shared/ErrorState';
 import MoneyText from '../shared/MoneyText';
 import Pagination from '../shared/Pagination';
 import SortHeader from '../shared/SortHeader';
+import RowActions from '../shared/RowActions';
 import useListQuery from '../../hooks/useListQuery';
 import useConfirm from '../../hooks/useConfirm';
 import useToast from '../../hooks/useToast';
@@ -200,7 +201,7 @@ const CustomerInvoices = ({ api, customerId, reloadKey }) => {
 };
 
 /** Detail: information, totals, addresses, usable vouchers, couple and the invoices the viewer may see. */
-const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged, onOpenCustomer, inline = false }) => {
+const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged, onOpenCustomer, inline = false, startEditing = false, onEditStarted }) => {
   const [detail, setDetail] = useState(null);
   const [error, setError] = useState(null);
   const [editing, setEditing] = useState(false);
@@ -244,6 +245,13 @@ const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged, onOpenCu
 
   const customer = detail?.customer;
   const blocked = customer?.status === 'blocked';
+  // "Sửa" ở dòng bảng: mở form sửa ngay khi thông tin khách đã tải xong
+  useEffect(() => {
+    if (startEditing && customer) {
+      setEditing(true);
+      onEditStarted?.();
+    }
+  }, [startEditing, customer, onEditStarted]);
   return (
     <Drawer open inline={inline} onClose={onClose} title={customer ? `${customer.customerCode} · ${customer.fullName}` : 'Khách hàng'}
       badge={customer && <CustomerStatus status={customer.status} />}
@@ -381,6 +389,7 @@ const CustomerBoard = ({ api, isAdmin = false }) => {
   const toast = useToast();
   const [creating, setCreating] = useState(false);
   const [selected, setSelected] = useState(null);
+  const [editRequest, setEditRequest] = useState(null); // id khách vừa bấm Sửa ở dòng bảng
 
   const items = list?.items || [];
   const onSort = (sort) => setParams({ sort });
@@ -444,7 +453,7 @@ const CustomerBoard = ({ api, isAdmin = false }) => {
                   <SortHeader field="spent" label="Chi tiêu" sort={params.sort} onSort={onSort} first="desc" align="right" />
                   <th className="px-4 py-3 font-medium">Trạng thái</th>
                   <SortHeader field="createdAt" label="Ngày đăng ký" sort={params.sort} onSort={onSort} first="desc" />
-                  <th className="px-2 py-3"><span className="sr-only">Mở chi tiết</span></th>
+                  <th className="px-4 py-3 font-medium text-right">Chức năng</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
@@ -482,12 +491,9 @@ const CustomerBoard = ({ api, isAdmin = false }) => {
                       <td className="px-4 py-3 text-right"><MoneyText value={customer.totalSpent} className="font-semibold" /></td>
                       <td className="px-4 py-3"><CustomerStatus status={customer.status} /></td>
                       <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{formatDateTime(customer.createdAt, { seconds: false })}</td>
-                      <td className="px-2 py-3 text-right">
-                        <button type="button" aria-label={`Mở chi tiết ${customer.customerCode}`}
-                          onClick={(event) => { event.stopPropagation(); setSelected(customer.customerId); }}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-warm-400 hover:bg-warm-100 hover:text-warm-900">
-                          <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                        </button>
+                      <td className="px-4 py-3">
+                        <RowActions onDetail={() => setSelected(customer.customerId)}
+                          onEdit={() => { setEditRequest(customer.customerId); setSelected(customer.customerId); }} label={customer.customerCode} />
                       </td>
                     </tr>
                   );
@@ -501,7 +507,8 @@ const CustomerBoard = ({ api, isAdmin = false }) => {
           <Pagination page={list.page} size={list.size} totalItems={list.totalItems} totalPages={list.totalPages} onPageChange={setPage} onSizeChange={setSize} />
         )}
       </div>
-      {selected && <CustomerDrawer key={selected} api={api} customerId={selected} isAdmin={isAdmin} inline={wide} onClose={() => setSelected(null)} onChanged={load} onOpenCustomer={(id) => setSelected(id)} />}
+      {selected && <CustomerDrawer key={selected} api={api} customerId={selected} isAdmin={isAdmin} inline={wide} onClose={() => setSelected(null)} onChanged={load} onOpenCustomer={(id) => setSelected(id)}
+          startEditing={editRequest === selected} onEditStarted={() => setEditRequest(null)} />}
       </div>
       <CustomerFormModal open={creating} api={api} isAdmin={isAdmin} onClose={() => setCreating(false)}
         onSaved={(saved) => { setCreating(false); toast.success(`Đã thêm khách hàng ${saved.customerCode} · ${saved.fullName}`); load(); }} />

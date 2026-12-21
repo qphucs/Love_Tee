@@ -10,6 +10,7 @@ import Modal from '../../components/ui/Modal';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
 import Pagination from '../../components/shared/Pagination';
+import RowActions from '../../components/shared/RowActions';
 import SortHeader from '../../components/shared/SortHeader';
 import useListQuery from '../../hooks/useListQuery';
 import useConfirm from '../../hooks/useConfirm';
@@ -250,20 +251,23 @@ const Categories = () => {
           <NoResults keyword={keyword} emptyText="Không có danh mục phù hợp" icon={FolderTree} onClear={list.search.onClear} />
         ) : (
           <div className={`list-scroll overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
-            <table className="w-full table-fixed text-left text-base">
+            <table className="w-full text-left text-base">
               {/* four columns of the same width, every cell starts at the same left edge as its header */}
-              <colgroup><col className="w-1/4" /><col className="w-1/4" /><col className="w-1/4" /><col className="w-1/4" /></colgroup>
+              <colgroup><col className="w-16" /><col className="w-28" /><col className="w-[36%]" /><col className="w-40" /><col className="w-48" /><col className="w-52" /></colgroup>
               <thead className="bg-gray-50 text-gray-600 text-sm">
                 <tr>
+                  <th className="px-6 py-3 font-medium">STT</th>
                   <th className="px-6 py-3 font-medium">Ảnh</th>
                   <SortHeader field="name" label="Tên danh mục" sort={params.sort} onSort={(sort) => setParams({ sort })} className="!px-6" />
                   <th className="px-6 py-3 font-medium">SP đang bán</th>
                   <th className="px-6 py-3 font-medium">Trạng thái</th>
+                  <th className="px-6 py-3 font-medium text-right">Chức năng</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {items.map((category) => (
+                {items.map((category, index) => (
                   <tr key={category.categoryId} onClick={() => openDetail(category.categoryId)} className="cursor-pointer hover:bg-gray-50">
+                    <td className="px-6 py-4 text-gray-500 tabular-nums">{(result.page ?? 0) * (result.size ?? 10) + index + 1}</td>
                     <td className="px-6 py-4"><Thumb url={category.imageUrl} name={category.categoryName} size="w-16 h-16" /></td>
                     <td className="px-6 py-4">
                       <div className="flex items-start gap-1.5">
@@ -275,6 +279,7 @@ const Categories = () => {
                     </td>
                     <td className="px-6 py-4 text-lg font-semibold text-gray-900">{category.activeProductCount ?? 0}<span className="text-sm font-normal text-gray-400"> / {category.productCount ?? 0}</span></td>
                     <td className="px-6 py-4"><StatusBadge active={category.isActive} activeText="Đang hoạt động" inactiveText="Ngừng" /></td>
+                    <td className="px-6 py-4"><RowActions onDetail={() => openDetail(category.categoryId)} onEdit={() => openForm(category)} label={category.categoryName} /></td>
                   </tr>
                 ))}
               </tbody>
