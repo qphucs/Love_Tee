@@ -120,7 +120,7 @@ const ProductPricingFields = ({ info, errors, onChange, productId }) => {
 
   return (
     <div className="space-y-3">
-      <ProductCampaigns productId={productId} base={base} />
+      {productId && <ProductCampaigns productId={productId} base={base} />}
 
       <div className="rounded-xl border border-gray-100 p-3 space-y-2">
         <label className="flex items-center gap-3 text-sm font-medium text-gray-700">
