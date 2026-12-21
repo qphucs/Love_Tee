@@ -137,7 +137,7 @@ const ProductManagement = () => {
         ) : (
           <div className={`list-scroll overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
             <table className="w-full text-left text-sm whitespace-nowrap">
-              <thead className="bg-primary-50 text-gray-800">
+              <thead className="bg-gray-100 text-gray-900">
                 <tr>
                   <th className="px-4 py-3.5 font-semibold w-14">STT</th>
                   <th className="px-4 py-3.5 font-semibold">Hình ảnh</th>
@@ -153,7 +153,7 @@ const ProductManagement = () => {
                 {items.map((product, index) => {
                   const [pill, dot, label] = STATUS_PILL[stockState(product)];
                   return (
-                    <tr key={product.productId} className={`hover:bg-primary-50/30 ${product.isActive ? '' : 'bg-gray-50/60'}`}>
+                    <tr key={product.productId} className={`hover:bg-gray-50 ${product.isActive ? '' : 'bg-gray-50/60'}`}>
                       <td className="px-4 py-3 text-warm-500 tabular-nums">{result.page * result.size + index + 1}</td>
                       <td className="px-4 py-3">
                         {product.thumbnailUrl ? (
@@ -171,7 +171,7 @@ const ProductManagement = () => {
                       <td className="px-4 py-3">
                         <span className="font-semibold text-gray-900 max-w-[260px] truncate block"><Highlight text={product.productName} keyword={keyword} /></span>
                         <span className="block font-mono text-[11px] text-warm-500"><Highlight text={product.productCode} keyword={keyword} /></span>
-                        {product.allowCustomization && <span className="block text-[11px] text-violet-600">Cho phép custom</span>}
+                        {product.allowCustomization && <span className="block text-[11px] text-sky-700">Cho phép custom</span>}
                       </td>
                       <td className="px-4 py-3">
                         {product.categoryName
@@ -183,7 +183,7 @@ const ProductManagement = () => {
                         {(product.pricing?.saleActive || product.pricing?.allowPair) && (
                           <span className="mt-1 flex flex-wrap items-center justify-end gap-1 text-[11px] font-medium">
                             {product.pricing?.saleActive && <span className="rounded-full bg-red-50 px-2 py-0.5 text-red-600">Đang giảm {product.pricing.discountPercent}%</span>}
-                            {product.pricing?.allowPair && <span className="rounded-full bg-primary-50 px-2 py-0.5 text-primary-700">Có áo cặp</span>}
+                            {product.pricing?.allowPair && <span className="rounded-full bg-sky-50 px-2 py-0.5 text-sky-700">Có áo cặp</span>}
                           </span>
                         )}
                       </td>
