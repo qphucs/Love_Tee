@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Trash2, Loader2, ImagePlus, RotateCcw, PackagePlus, Eye, Plus } from 'lucide-react';
+import { ArrowLeft, Trash2, Loader2, RotateCcw, PackagePlus, Eye, Plus } from 'lucide-react';
 import { adminCategoryApi, adminProductApi, adminUploadApi } from '../../services/adminApi';
-import { assetUrl } from '../../services/apiClient';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
 import StatusBadge from '../../components/admin/StatusBadge';
@@ -26,7 +25,7 @@ import { toInputDateTime } from '../../utils/priceDisplay';
 import { ProductSalesSection, ProductStockHistorySection } from './product/ProductHistorySections';
 import { toCategoryTree, categoryOptionLabel } from '../../utils/categoryTree';
 import formatCurrency from '../../utils/formatCurrency';
-import { DEFAULT_GENDER, inputClass, marginOf, toNumberOrNull } from './product/productFormOptions';
+import { DEFAULT_GENDER, marginOf, toNumberOrNull } from './product/productFormOptions';
 import { importCostError } from '../../utils/productImport';
 
 // priceBase is a number (null while empty)
@@ -122,9 +121,8 @@ const ProductFormContent = () => {
   const [colorImageUrls, setColorImageUrls] = useState({}); // colour → urls
   const uploadColor = useRef(null); // the colour the next chosen file is for; null = main image
   const [imageUrls, setImageUrls] = useState([]);
-  const [imageUrlInput, setImageUrlInput] = useState('');
-  const [uploading, setUploading] = useState(false);
   const fileRef = useRef(null);
+  const [, setUploading] = useState(false); // busy flag of the image upload
 
   const setTab = (key, extra = {}) => setSearchParams((current) => {
     const next = new URLSearchParams(current);
@@ -257,16 +255,6 @@ const ProductFormContent = () => {
     setSelectedSizes(sizes);
     setRemovedVariants([]);
     setPicking(false);
-  };
-
-  const addImageUrl = () => {
-    const url = imageUrlInput.trim();
-    if (!/^https?:\/\/.+/.test(url)) {
-      toast.error('Đường dẫn ảnh phải bắt đầu bằng http:// hoặc https://');
-      return;
-    }
-    if (!imageUrls.includes(url)) setImageUrls([...imageUrls, url]);
-    setImageUrlInput('');
   };
 
   const chooseFile = (color) => {
@@ -498,6 +486,8 @@ const ProductFormContent = () => {
             {!isEdit && <p className="text-xs text-gray-500">Lưu sản phẩm, biến thể và phiếu nhập kho trong cùng một lần. Chưa nhập kho thì sản phẩm có số lượng 0.</p>}
           </form>
 
+          <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(event) => uploadImage(event.target.files?.[0])} />
+
           {isEdit && <MainImagesWindow open={imagesOpen} onClose={() => setImagesOpen(false)} product={product} onChanged={reloadProduct} onNotice={notify} />}
 
           {isEdit ? (
@@ -631,88 +621,6 @@ const ProductFormContent = () => {
                   }} />
               )}
 
-              <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-4">
-                <h3 className="text-lg font-semibold text-gray-900">Hình ảnh</h3>
-                <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(event) => uploadImage(event.target.files?.[0])} />
-                <h4 className="font-semibold text-sm text-gray-900">Ảnh chính</h4>
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <button type="button" disabled={uploading} onClick={() => chooseFile(null)}
-                    className="shrink-0 px-4 py-2 rounded-xl border border-gray-200 text-gray-700 text-sm font-medium inline-flex items-center gap-2 hover:bg-gray-50 disabled:opacity-50">
-                    {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImagePlus className="w-4 h-4" />} Tải ảnh lên
-                  </button>
-                  <input type="url" value={imageUrlInput} onChange={(event) => setImageUrlInput(event.target.value)}
-                    onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addImageUrl(); } }}
-                    className={inputClass} placeholder="hoặc dán đường dẫn https://..." />
-                  <button type="button" onClick={addImageUrl} className="shrink-0 px-4 rounded-xl bg-gray-900 text-white text-sm">Thêm</button>
-                </div>
-                {imageUrls.length > 0 && (
-                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
-                    {imageUrls.map((url, index) => (
-                      <div key={url} className="relative rounded-xl overflow-hidden border border-gray-100">
-                        <img src={assetUrl(url)} alt={`Ảnh ${index + 1}`} className="w-full aspect-square object-cover bg-gray-100" />
-                        {index === 0 && <span className="absolute top-1 left-1 bg-primary-600 text-white text-[10px] px-2 py-0.5 rounded-full">Ảnh đại diện</span>}
-                        <button type="button" onClick={() => setImageUrls(imageUrls.filter((item) => item !== url))}
-                          className="absolute top-1 right-1 p-1 rounded-lg bg-white/90 text-gray-600 hover:text-red-600" aria-label="Bỏ ảnh khỏi danh sách">
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                <h4 className="font-semibold text-sm text-gray-900 pt-2">Ảnh theo màu <span className="font-normal text-gray-500">(theo các màu đã chọn ở trên)</span></h4>
-                {newColors.length === 0 ? (
-                  <p className="text-sm text-gray-500 border border-dashed border-gray-200 rounded-xl py-6 text-center">Chọn size và màu để thêm ảnh theo màu.</p>
-                ) : (
-                  <div className="overflow-x-auto rounded-xl border border-gray-100">
-                    <table className="w-full min-w-[560px] table-fixed text-sm text-left">
-                      <colgroup><col className="w-12" /><col className="w-[30%]" /><col /></colgroup>
-                      <thead className="bg-gray-50 text-gray-500 whitespace-nowrap">
-                        <tr>
-                          <th className="px-3 py-3 font-medium">STT</th>
-                          <th className="px-3 py-3 font-medium">Màu</th>
-                          <th className="px-3 py-3 font-medium">Ảnh</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-100">
-                        {newColors.map((color, index) => {
-                          const urls = colorImageUrls[color] || [];
-                          return (
-                            <tr key={color} className="align-middle">
-                              <td className="px-3 py-3 text-warm-500 tabular-nums">{index + 1}</td>
-                              <td className="px-3 py-3">
-                                <div className="flex items-center gap-2.5">
-                                  <span className="h-4 w-4 shrink-0 rounded-full border border-gray-300" style={{ backgroundColor: colorSwatch(color) }} aria-hidden="true" />
-                                  <div className="min-w-0">
-                                    <p className="font-medium text-gray-900">{color}</p>
-                                    <p className="text-xs text-gray-500">{urls.length ? `${urls.length} ảnh` : 'Chưa có ảnh, khách sẽ thấy ảnh chính'}</p>
-                                  </div>
-                                </div>
-                              </td>
-                              <td className="px-3 py-3">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  {urls.map((url) => (
-                                    <div key={url} className="relative w-28 h-28 rounded-xl overflow-hidden border border-gray-100">
-                                      <img src={assetUrl(url)} alt={`Ảnh màu ${color}`} className="w-full h-full object-cover bg-gray-100" />
-                                      <button type="button" onClick={() => setColorImageUrls((current) => ({ ...current, [color]: current[color].filter((item) => item !== url) }))}
-                                        className="absolute top-1 right-1 p-1 rounded-lg bg-white/90 text-gray-600 hover:text-red-600" aria-label={`Bỏ ảnh màu ${color}`}>
-                                        <Trash2 className="w-3 h-3" />
-                                      </button>
-                                    </div>
-                                  ))}
-                                  <button type="button" disabled={uploading} onClick={() => chooseFile(color)} title={`Thêm ảnh màu ${color}`}
-                                    className="w-28 h-28 rounded-xl border border-dashed border-gray-300 text-gray-600 text-xs flex flex-col items-center justify-center gap-1 hover:border-primary-300 disabled:opacity-50">
-                                    <ImagePlus className="w-4 h-4" /> Thêm ảnh
-                                  </button>
-                                </div>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
             </>
           )}
       </div>
