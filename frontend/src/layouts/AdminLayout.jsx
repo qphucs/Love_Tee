@@ -34,6 +34,12 @@ const AdminLayout = () => {
   };
 
   // Close mobile sidebar on route change
+  // bảng màu admin (index.css: html.theme-admin); trang khách không có class này
+  useEffect(() => {
+    document.documentElement.classList.add("theme-admin");
+    return () => document.documentElement.classList.remove("theme-admin");
+  }, []);
+
   useEffect(() => {
     setIsMobileOpen(false);
   }, [location.pathname]);
