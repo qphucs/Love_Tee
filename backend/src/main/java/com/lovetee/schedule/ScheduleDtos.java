@@ -50,17 +50,6 @@ public final class ScheduleDtos {
         private String note;
     }
 
-    /** A staff member asks for a shift (pending until the admin decides). */
-    @Data
-    public static class RegisterRequest {
-        @NotNull(message = "Chọn ngày")
-        private LocalDate workDate;
-        @NotNull(message = "Chọn ca")
-        private Integer templateId;
-        @Size(max = 255, message = "Ghi chú tối đa 255 ký tự")
-        private String note;
-    }
-
     @Data
     public static class CopyWeekRequest {
         /** Monday of the week copied. */
@@ -72,12 +61,6 @@ public final class ScheduleDtos {
     }
 
     public record CopyWeekResult(int created, int skipped, List<String> skippedReasons) {
-    }
-
-    @Data
-    public static class DecideRequest {
-        @Size(max = 255, message = "Lý do tối đa 255 ký tự")
-        private String note;
     }
 
     /** What the "Mở ca" window shows: the approved schedule that can be opened now, or why none can. */

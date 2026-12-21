@@ -24,8 +24,8 @@ import java.util.stream.Collectors;
 
 /**
  * Work schedules ("lịch làm"). Shifts of the day come from templates (Ca sáng 08:00–16:00, Ca chiều 14:00–22:00 by
- * default). The admin places staff on shifts (approved at once) and copies a week; a staff member asks for a shift
- * (pending) and the admin approves or rejects it. A staff member never has two shifts whose hours overlap on one day.
+ * default). Only the admin plans: they place staff on shifts (approved at once) and copy a week; staff members do not
+ * register shifts themselves. A staff member never has two shifts whose hours overlap on one day.
  * A sales shift ("mở ca") can be opened only for an approved schedule of today, from 15 minutes before it starts
  * until it ends ({@link #openable}).
  */
@@ -82,12 +82,6 @@ public class WorkScheduleService {
         return views(scheduleRepository.search(from, to, staffId, blankToNull(status)));
     }
 
-    /** Every request waiting for the admin, nearest day first. */
-    @Transactional(readOnly = true)
-    public List<ScheduleView> pending() {
-        return views(scheduleRepository.findByStatusOrderByWorkDateAscStartTimeAsc(WorkSchedule.PENDING));
-    }
-
     /** The admin places a staff member on a shift: approved at once. */
     public ScheduleView assign(Integer adminAccountId, AssignRequest request) {
         StaffProfile staff = activeStaff(request.getStaffId());
@@ -101,33 +95,6 @@ public class WorkScheduleService {
         WorkSchedule saved = scheduleRepository.saveAndFlush(schedule);
         notifyStaffMember(staff, "Bạn được xếp " + describe(saved), "Xem lịch làm của bạn để biết chi tiết.");
         return views(List.of(saved)).get(0);
-    }
-
-    /** A staff member asks for a shift: pending until the admin decides. */
-    public ScheduleView register(Integer staffId, RegisterRequest request) {
-        StaffProfile staff = activeStaff(staffId);
-        WorkShiftTemplate template = activeTemplate(request.getTemplateId());
-        requireNotPast(request.getWorkDate(), template.getEndTime());
-        WorkSchedule schedule = newSchedule(staffId, request.getWorkDate(), template, request.getNote(),
-                WorkSchedule.PENDING, WorkSchedule.BY_STAFF);
-        requireNoOverlap(schedule);
-        WorkSchedule saved = scheduleRepository.saveAndFlush(schedule);
-        notificationService.notifyStaff(NotificationType.SYSTEM, "Đăng ký ca: " + staff.getFullName(),
-                staff.getFullName() + " đăng ký " + describe(saved) + ". Vào Lịch làm để duyệt.", null, null);
-        return views(List.of(saved)).get(0);
-    }
-
-    /** A staff member withdraws a shift request the admin has not decided yet. */
-    public ScheduleView cancelOwn(Integer staffId, Integer scheduleId) {
-        WorkSchedule schedule = locked(scheduleId);
-        if (!schedule.getStaffId().equals(staffId)) {
-            throw new ResourceNotFoundException("Không tìm thấy lịch #" + scheduleId);
-        }
-        if (!WorkSchedule.PENDING.equals(schedule.getStatus())) {
-            throw new ConflictException("Chỉ huỷ được ca đang chờ duyệt. Ca đã duyệt muốn nghỉ hãy báo quản lý.");
-        }
-        schedule.setStatus(WorkSchedule.CANCELLED);
-        return views(List.of(scheduleRepository.save(schedule))).get(0);
     }
 
     /** The admin takes a staff member off a shift (one already worked cannot be removed). */
@@ -148,33 +115,6 @@ public class WorkScheduleService {
             staffProfileRepository.findById(saved.getStaffId())
                     .ifPresent(staff -> notifyStaffMember(staff, "Lịch làm đã huỷ: " + describe(saved), "Quản lý đã bỏ ca này khỏi lịch của bạn."));
         }
-        return views(List.of(saved)).get(0);
-    }
-
-    /** The admin approves or rejects a staff member's request. */
-    public ScheduleView decide(Integer adminAccountId, Integer scheduleId, boolean approve, String note) {
-        WorkSchedule schedule = locked(scheduleId);
-        if (!WorkSchedule.PENDING.equals(schedule.getStatus())) {
-            throw new ConflictException("Yêu cầu này đã được xử lý (" + STATUSES.get(schedule.getStatus()) + ")");
-        }
-        String reason = blankToNull(note);
-        if (!approve && reason == null) {
-            throw new BadRequestException("Vui lòng ghi lý do từ chối");
-        }
-        if (approve) {
-            requireNotPast(schedule.getWorkDate(), schedule.getEndTime());
-            requireNoOverlap(schedule);
-        }
-        schedule.setStatus(approve ? WorkSchedule.APPROVED : WorkSchedule.REJECTED);
-        if (reason != null) {
-            schedule.setNote(reason);
-        }
-        schedule.setDecidedByAccountId(adminAccountId);
-        schedule.setDecidedAt(now());
-        WorkSchedule saved = scheduleRepository.save(schedule);
-        staffProfileRepository.findById(saved.getStaffId()).ifPresent(staff -> notifyStaffMember(staff,
-                (approve ? "Đã duyệt " : "Không duyệt ") + describe(saved),
-                approve ? "Ca đã vào lịch làm của bạn." : "Lý do: " + reason));
         return views(List.of(saved)).get(0);
     }
 
@@ -270,7 +210,7 @@ public class WorkScheduleService {
         overlap(schedule).ifPresent(other -> {
             throw new ConflictException(String.format("Trùng giờ với %s (%s–%s) ngày %s đã %s", other.getShiftName(),
                     HOUR.format(other.getStartTime()), HOUR.format(other.getEndTime()), DAY.format(other.getWorkDate()),
-                    WorkSchedule.APPROVED.equals(other.getStatus()) ? "được xếp" : "đăng ký chờ duyệt"));
+                    WorkSchedule.APPROVED.equals(other.getStatus()) ? "được xếp" : "có đăng ký cũ chưa xếp (bỏ ở Lịch làm)"));
         });
     }
 
@@ -284,7 +224,7 @@ public class WorkScheduleService {
 
     private void requireNotPast(LocalDate day, LocalTime end) {
         if (!day.atTime(end).isAfter(now())) {
-            throw new BadRequestException("Không xếp / đăng ký ca cho ngày giờ đã qua");
+            throw new BadRequestException("Không xếp ca cho ngày giờ đã qua");
         }
     }
 

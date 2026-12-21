@@ -119,29 +119,23 @@ export const adminCustomerApi = {
   setStatus: (customerId, status) => apiV2.patch(`/staff/customers/${customerId}`, { status }),
 };
 
-/** Lịch làm: the signed-in seller's schedule, shift requests and what "Mở ca" may open now. */
+/** Lịch làm: the signed-in seller's schedule (placed by the admin) and what "Mở ca" may open now. */
 export const myScheduleApi = {
-  templates: async () => (await apiClient.get('/staff/schedules/templates')).data || [],
   /** from, to: yyyy-MM-dd */
   mine: async (from, to, options) => (await apiClient.get('/staff/schedules/mine', { params: { from, to }, ...options })).data || [],
-  register: async (payload) => (await apiClient.post('/staff/schedules', payload, { silent: true })).data,
-  cancel: async (scheduleId) => (await apiClient.delete(`/staff/schedules/${scheduleId}`)).data,
   /** { canOpen, reason, schedule, today } */
   openable: async () => (await apiClient.get('/staff/schedules/openable', { silent: true })).data,
 };
 
-/** Admin: shift templates, the week schedule, requests and the timesheet. */
+/** Admin: shift templates, the schedule and the timesheet. */
 export const scheduleAdminApi = {
   templates: async () => (await apiClient.get('/admin/shift-templates')).data || [],
   saveTemplate: async (templateId, payload) => (templateId
     ? await apiClient.put(`/admin/shift-templates/${templateId}`, payload, { silent: true })
     : await apiClient.post('/admin/shift-templates', payload, { silent: true })).data,
   schedules: async (params, options) => (await apiClient.get('/admin/schedules', { params, ...options })).data || [],
-  requests: async (options) => (await apiClient.get('/admin/schedules/requests', options)).data || [],
   assign: async (payload) => (await apiClient.post('/admin/schedules', payload, { silent: true })).data,
   remove: async (scheduleId) => (await apiClient.delete(`/admin/schedules/${scheduleId}`, { silent: true })).data,
-  approve: async (scheduleId) => (await apiClient.put(`/admin/schedules/${scheduleId}/approve`, {}, { silent: true })).data,
-  reject: async (scheduleId, note) => (await apiClient.put(`/admin/schedules/${scheduleId}/reject`, { note }, { silent: true })).data,
   copyWeek: async (fromMonday, toMonday) => (await apiClient.post('/admin/schedules/copy-week', { fromMonday, toMonday }, { silent: true })).data,
   timesheet: async (params, options) => (await apiClient.get('/admin/timesheets', { params, ...options })).data,
   /** Downloads the .xlsx timesheet (summary + every shift). */

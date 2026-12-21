@@ -56,12 +56,6 @@ public class AdminScheduleController {
         return ApiResponse.success(scheduleService.search(from, to, staffId, status));
     }
 
-    @Operation(summary = "Ca nhân viên đăng ký chờ duyệt", description = "Mọi yêu cầu đang chờ, ngày gần nhất trước.")
-    @GetMapping("/schedules/requests")
-    public ApiResponse<List<ScheduleView>> requests() {
-        return ApiResponse.success(scheduleService.pending());
-    }
-
     @Operation(summary = "Xếp ca cho nhân viên", description = "Duyệt ngay. Không trùng giờ với ca khác của người đó trong ngày, không xếp ngày đã qua.")
     @PostMapping("/schedules")
     public ApiResponse<ScheduleView> assign(@Valid @RequestBody AssignRequest request) {
@@ -72,19 +66,6 @@ public class AdminScheduleController {
     @DeleteMapping("/schedules/{scheduleId}")
     public ApiResponse<ScheduleView> remove(@PathVariable Integer scheduleId) {
         return ApiResponse.success(scheduleService.remove(securityUtils.getCurrentAccountId(), scheduleId));
-    }
-
-    @Operation(summary = "Duyệt ca nhân viên đăng ký")
-    @PutMapping("/schedules/{scheduleId}/approve")
-    public ApiResponse<ScheduleView> approve(@PathVariable Integer scheduleId, @Valid @RequestBody(required = false) DecideRequest request) {
-        return ApiResponse.success(scheduleService.decide(securityUtils.getCurrentAccountId(), scheduleId, true,
-                request == null ? null : request.getNote()));
-    }
-
-    @Operation(summary = "Từ chối ca nhân viên đăng ký", description = "Bắt buộc ghi lý do, nhân viên nhận thông báo.")
-    @PutMapping("/schedules/{scheduleId}/reject")
-    public ApiResponse<ScheduleView> reject(@PathVariable Integer scheduleId, @Valid @RequestBody DecideRequest request) {
-        return ApiResponse.success(scheduleService.decide(securityUtils.getCurrentAccountId(), scheduleId, false, request.getNote()));
     }
 
     @Operation(summary = "Sao chép lịch tuần", description = "Các ca đã duyệt của tuần gốc sang tuần mới (thứ Hai → thứ Hai); bỏ qua ca trùng, ngày đã qua, nhân viên đã nghỉ.")

@@ -31,5 +31,4 @@ public interface WorkScheduleRepository extends JpaRepository<WorkSchedule, Inte
     @Query("SELECT s FROM WorkSchedule s WHERE s.scheduleId = :id")
     Optional<WorkSchedule> findForUpdate(@Param("id") Integer id);
 
-    List<WorkSchedule> findByStatusOrderByWorkDateAscStartTimeAsc(String status);
 }

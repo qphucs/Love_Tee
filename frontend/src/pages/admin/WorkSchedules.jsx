@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CalendarDays, Check, Copy, Plus, Save, UserPlus, X } from 'lucide-react';
+import { CalendarDays, Copy, Plus, Save, UserPlus, X } from 'lucide-react';
 import { scheduleAdminApi } from '../../services/storeApi';
 import { staffApi } from '../../services/staffApi';
 import useConfirm from '../../hooks/useConfirm';
@@ -14,7 +14,7 @@ const firstName = (name) => String(name || '').trim().split(/\s+/).pop();
 /**
  * /admin/schedules — "Lịch làm" as a wall calendar of the month. Each day shows how many people work each shift
  * (and who, when one person is picked); clicking a day opens it beside the calendar to place shifts (approved at
- * once), remove them and decide what staff asked for. Also: copy last week, and the shift templates
+ * once) and remove them; staff members do not register shifts. Also: copy last week, and the shift templates
  * (default Ca sáng 08:00–16:00, Ca chiều 14:00–22:00). A person never has two overlapping shifts.
  */
 const WorkSchedules = () => {
@@ -26,7 +26,6 @@ const WorkSchedules = () => {
   const [staffFilter, setStaffFilter] = useState('');
   const [staff, setStaff] = useState([]);
   const [rows, setRows] = useState([]);
-  const [requests, setRequests] = useState([]);
   const [templates, setTemplates] = useState([]);
   const [error, setError] = useState('');
   const [version, setVersion] = useState(0);
@@ -35,11 +34,9 @@ const WorkSchedules = () => {
   useEffect(() => {
     let alive = true;
     const days = monthGridDays(month);
-    Promise.all([scheduleAdminApi.schedules({ from: days[0], to: days[days.length - 1] }), scheduleAdminApi.requests()])
-      .then(([loaded, pending]) => {
-        if (!alive) return;
-        setRows(loaded.filter((row) => row.status === 'approved' || row.status === 'pending'));
-        setRequests(pending);
+    scheduleAdminApi.schedules({ from: days[0], to: days[days.length - 1] })
+      .then((loaded) => {
+        if (alive) setRows(loaded.filter((row) => row.status === 'approved' || row.status === 'pending'));
       })
       .catch((err) => { if (alive) setError(err.message); });
     return () => { alive = false; };
@@ -72,18 +69,10 @@ const WorkSchedules = () => {
     onConfirm: async () => { await scheduleAdminApi.remove(row.scheduleId); toast.success('Đã bỏ ca'); load(); },
   });
 
-  const reject = (row) => confirm({
-    title: `Từ chối ${row.staffName} đăng ký ${row.shiftName} ${dayLabel(row.workDate)}?`,
-    input: { label: 'Lý do (nhân viên sẽ đọc)', required: true, requiredMessage: 'Vui lòng ghi lý do' },
-    confirmText: 'Từ chối',
-    tone: 'danger',
-    onConfirm: async (note) => { await scheduleAdminApi.reject(row.scheduleId, note.trim()); toast.success('Đã từ chối'); load(); },
-  });
-
   const week = mondayOf(selected);
   const copyWeek = () => confirm({
     title: `Chép lịch tuần ${dayLabel(addDays(week, -7))} sang tuần ${dayLabel(week)} – ${dayLabel(addDays(week, 6))}?`,
-    message: 'Chỉ chép các ca đã duyệt. Bỏ qua ca trùng giờ, ngày đã qua và nhân viên đã nghỉ.',
+    message: 'Chỉ chép các ca đã xếp. Bỏ qua ca trùng giờ, ngày đã qua và nhân viên đã nghỉ.',
     confirmText: 'Sao chép',
     onConfirm: async () => {
       const result = await scheduleAdminApi.copyWeek(addDays(week, -7), week);
@@ -105,7 +94,6 @@ const WorkSchedules = () => {
     const dayRows = ofDay(day);
     const groups = {};
     dayRows.filter((row) => row.status === 'approved').forEach((row) => { (groups[row.shiftName] ||= []).push(row); });
-    const pending = dayRows.filter((row) => row.status === 'pending').length;
     return (
       <>
         {Object.keys(groups).sort((a, b) => order(a) - order(b)).map((name) => (
@@ -114,7 +102,6 @@ const WorkSchedules = () => {
             <span className="hidden lg:inline font-normal"> {groups[name].map((row) => firstName(row.staffName)).join(', ')}</span>
           </span>
         ))}
-        {pending > 0 && <span className="block truncate rounded px-1 py-0.5 text-[10px] sm:text-[11px] font-semibold bg-amber-100 text-amber-800">{pending} chờ duyệt</span>}
       </>
     );
   };
@@ -126,26 +113,9 @@ const WorkSchedules = () => {
     <div className="list-page space-y-4">
       <div>
         <h2 className="text-xl font-bold text-gray-900 inline-flex items-center gap-2"><CalendarDays className="w-5 h-5 text-primary-500" /> Lịch làm</h2>
-        <p className="text-sm text-gray-500 mt-1">Bấm vào một ngày để xếp ca, bỏ ca hoặc duyệt ca nhân viên đăng ký. Nhân viên chỉ mở ca bán hàng trong ca đã duyệt (từ 15 phút trước giờ bắt đầu).</p>
+        <p className="text-sm text-gray-500 mt-1">Quản lý xếp ca cho nhân viên. Bấm vào một ngày để xếp ca hoặc bỏ ca. Nhân viên chỉ mở ca bán hàng trong ca đã xếp (từ 15 phút trước giờ bắt đầu).</p>
       </div>
 
-      {requests.length > 0 && (
-        <section className="bg-white rounded-2xl border border-amber-200 p-4 space-y-2 text-sm">
-          <h3 className="font-semibold text-amber-800">Nhân viên đăng ký chờ duyệt ({requests.length})</h3>
-          {requests.map((row) => (
-            <div key={row.scheduleId} className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-50 pt-2">
-              <button type="button" onClick={() => pick(row.workDate)} className="text-left hover:underline">
-                <strong>{row.staffName}</strong> · {row.shiftName} {dayLabel(row.workDate)} ({hhmm(row.startTime)}–{hhmm(row.endTime)}){row.note ? ` · "${row.note}"` : ''}
-              </button>
-              <span className="flex gap-2">
-                <button type="button" onClick={() => run(() => scheduleAdminApi.approve(row.scheduleId), 'Đã duyệt')}
-                  className="px-3 py-1.5 rounded-lg bg-primary-600 text-white text-xs font-semibold inline-flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Duyệt</button>
-                <button type="button" onClick={() => reject(row)} className="px-3 py-1.5 rounded-lg border border-red-200 text-red-600 text-xs font-semibold">Từ chối</button>
-              </span>
-            </div>
-          ))}
-        </section>
-      )}
       {error && <p className="text-sm text-red-600">{error}</p>}
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_24rem] items-start">
@@ -160,14 +130,12 @@ const WorkSchedules = () => {
           legend={<>
             <LegendDot className="bg-emerald-300">{templates[0]?.name || 'Ca 1'}</LegendDot>
             {templates[1] && <LegendDot className="bg-sky-300">{templates[1].name}</LegendDot>}
-            <LegendDot className="bg-amber-300">Chờ duyệt</LegendDot>
             <span className="text-gray-400">Số sau tên ca = số người làm</span>
           </>} />
 
         <DayPanel day={selected} today={today} rows={dayRows} templates={activeTemplates} staff={staff}
           onAssign={(staffId, templateId) => run(() => scheduleAdminApi.assign({ staffId, workDate: selected, templateId }), 'Đã xếp ca')}
-          onApprove={(row) => run(() => scheduleAdminApi.approve(row.scheduleId), 'Đã duyệt')}
-          onReject={reject} onRemove={remove} onCopyWeek={copyWeek} week={week} />
+          onRemove={remove} onCopyWeek={copyWeek} week={week} />
       </div>
 
       <TemplateEditor templates={templates} onSaved={loadTemplates} />
@@ -176,7 +144,7 @@ const WorkSchedules = () => {
 };
 
 /** One day: who works each shift, with the actions of that day. */
-const DayPanel = ({ day, today, rows, templates, staff, onAssign, onApprove, onReject, onRemove, onCopyWeek, week }) => {
+const DayPanel = ({ day, today, rows, templates, staff, onAssign, onRemove, onCopyWeek, week }) => {
   const [adding, setAdding] = useState({}); // templateId → staffId picked
   const editable = day >= today;
   const byStart = (a, b) => timeMinutes(a.startTime) - timeMinutes(b.startTime);
@@ -208,14 +176,9 @@ const DayPanel = ({ day, today, rows, templates, staff, onAssign, onApprove, onR
               <div key={row.scheduleId} className={`flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 ${row.status === 'pending' ? 'bg-amber-50' : 'bg-gray-50'}`}>
                 <span className="min-w-0 truncate">
                   {row.staffName}
-                  {row.status === 'pending' && <span className="ml-1 text-[11px] font-semibold text-amber-700">chờ duyệt</span>}
+                  {row.status === 'pending' && <span className="ml-1 text-[11px] font-semibold text-amber-700">đăng ký cũ, chưa xếp</span>}
                 </span>
-                {row.status === 'pending' ? (
-                  <span className="flex gap-1 shrink-0">
-                    <button type="button" onClick={() => onApprove(row)} className="px-2 py-1 rounded-md bg-primary-600 text-white text-[11px] font-semibold">Duyệt</button>
-                    <button type="button" onClick={() => onReject(row)} className="px-2 py-1 rounded-md border border-red-200 text-red-600 text-[11px] font-semibold">Từ chối</button>
-                  </span>
-                ) : editable && (
+                {(editable || row.status === 'pending') && (
                   <button type="button" aria-label={`Bỏ ca của ${row.staffName}`} onClick={() => onRemove(row)}
                     className="p-1 rounded-md text-gray-400 hover:text-red-600 hover:bg-red-50"><X className="w-3.5 h-3.5" /></button>
                 )}

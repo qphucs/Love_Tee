@@ -30,30 +30,12 @@ public class StaffScheduleController {
         return staffAccessService.sellerOf(securityUtils.getCurrentUser()).staffId();
     }
 
-    @Operation(summary = "Ca mẫu đang dùng", description = "Để chọn khi đăng ký ca.")
-    @GetMapping("/templates")
-    public ApiResponse<List<TemplateView>> templates() {
-        return ApiResponse.success(scheduleService.templates(true));
-    }
-
     @Operation(summary = "Lịch làm của tôi", description = "from / to (tối đa 62 ngày), mọi trạng thái.")
     @GetMapping("/mine")
     public ApiResponse<List<ScheduleView>> mine(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         return ApiResponse.success(scheduleService.search(from, to, staffId(), null));
-    }
-
-    @Operation(summary = "Đăng ký ca làm", description = "Chờ admin duyệt. Không trùng giờ với ca khác trong ngày, không đăng ký ngày đã qua.")
-    @PostMapping
-    public ApiResponse<ScheduleView> register(@Valid @RequestBody RegisterRequest request) {
-        return ApiResponse.success(scheduleService.register(staffId(), request));
-    }
-
-    @Operation(summary = "Huỷ ca đăng ký đang chờ duyệt")
-    @DeleteMapping("/{scheduleId}")
-    public ApiResponse<ScheduleView> cancel(@PathVariable Integer scheduleId) {
-        return ApiResponse.success(scheduleService.cancelOwn(staffId(), scheduleId));
     }
 
     @Operation(summary = "Ca có thể mở bây giờ",

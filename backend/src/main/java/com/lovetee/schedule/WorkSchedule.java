@@ -8,8 +8,8 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 
 /**
- * work_schedules (migration 037): one staff member working one shift on one day. The admin places it (approved at
- * once) or the staff member asks for it (pending until the admin decides). Times are copied from the template, so
+ * work_schedules (migration 037): one staff member working one shift on one day. Only the admin places it (approved
+ * at once); "pending" rows are left from the old self-registration and can only be removed. Times are copied from the template, so
  * editing a template never moves shifts already planned.
  */
 @Entity

@@ -7,7 +7,6 @@ import com.lovetee.notification.service.NotificationService;
 import com.lovetee.pos.repository.PosShiftRepository;
 import com.lovetee.schedule.ScheduleDtos.AssignRequest;
 import com.lovetee.schedule.ScheduleDtos.CopyWeekRequest;
-import com.lovetee.schedule.ScheduleDtos.RegisterRequest;
 import com.lovetee.staff.StaffProfile;
 import com.lovetee.staff.StaffProfileRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -86,13 +85,6 @@ class WorkScheduleServiceTest {
         return request;
     }
 
-    private RegisterRequest register(LocalDate day, int templateId) {
-        RegisterRequest request = new RegisterRequest();
-        request.setWorkDate(day);
-        request.setTemplateId(templateId);
-        return request;
-    }
-
     @Test
     void theAdminPlacesAShiftApprovedAtOnceWithTheTemplateHours() {
         var view = service.assign(1, assign(TODAY, 1));
@@ -107,27 +99,16 @@ class WorkScheduleServiceTest {
         service.assign(1, assign(TODAY, 1));
 
         // Ca chiều 14:00–22:00 overlaps Ca sáng 08:00–16:00 for the same person
-        assertThatThrownBy(() -> service.register(5, register(TODAY, 2)))
+        assertThatThrownBy(() -> service.assign(1, assign(TODAY, 2)))
                 .isInstanceOf(ConflictException.class).hasMessageContaining("Trùng giờ");
         // the next day is free
-        assertThat(service.register(5, register(TODAY.plusDays(1), 2)).status()).isEqualTo("pending");
+        assertThat(service.assign(1, assign(TODAY.plusDays(1), 2)).status()).isEqualTo("approved");
     }
 
     @Test
     void noShiftForAPastDay() {
         assertThatThrownBy(() -> service.assign(1, assign(TODAY.minusDays(1), 1)))
                 .isInstanceOf(BadRequestException.class).hasMessageContaining("đã qua");
-    }
-
-    @Test
-    void aRequestIsDecidedOnceAndARejectionNeedsAReason() {
-        Integer id = service.register(5, register(TODAY.plusDays(1), 1)).scheduleId();
-
-        assertThatThrownBy(() -> service.decide(1, id, false, " "))
-                .isInstanceOf(BadRequestException.class).hasMessageContaining("lý do");
-        assertThat(service.decide(1, id, true, null).status()).isEqualTo("approved");
-        assertThatThrownBy(() -> service.decide(1, id, true, null))
-                .isInstanceOf(ConflictException.class).hasMessageContaining("đã được xử lý");
     }
 
     @Test
@@ -158,8 +139,9 @@ class WorkScheduleServiceTest {
     }
 
     @Test
-    void aPendingRequestDoesNotOpenAShift() {
-        service.register(5, register(TODAY, 1));
+    void aPendingRowLeftFromTheOldRegistrationDoesNotOpenAShift() {
+        rows.add(WorkSchedule.builder().scheduleId(30).staffId(5).workDate(TODAY).templateId(1).shiftName("Ca sáng")
+                .startTime(LocalTime.of(8, 0)).endTime(LocalTime.of(16, 0)).status("pending").source("staff").build());
         assertThat(service.openable(5).canOpen()).isFalse();
     }
 
