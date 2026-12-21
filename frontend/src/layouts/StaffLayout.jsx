@@ -56,6 +56,12 @@ const StaffLayout = () => {
     }
   }, []);
 
+  // bảng màu quầy (index.css: html.theme-staff)
+  useEffect(() => {
+    document.documentElement.classList.add("theme-staff");
+    return () => document.documentElement.classList.remove("theme-staff");
+  }, []);
+
   useEffect(() => {
     refreshShift();
   }, [refreshShift]);

@@ -451,9 +451,10 @@
 }
 
 /* === BẢNG MÀU ADMIN: đỏ × đen × xám × xanh dương × xanh lá × trắng ===
-   Chỉ áp dụng khi AdminLayout gắn class theme-admin lên <html>. Trang khách không đổi.
+   Chỉ áp dụng khi AdminLayout gắn class theme-admin, hoặc StaffLayout gắn theme-staff, lên <html>. Trang khách không đổi.
    Màu cảnh báo (vàng/cam) gộp vào nhóm đỏ để giữ đúng bảng màu. */
-html.theme-admin {
+html.theme-admin,
+html.theme-staff {
   --color-ink: #1c1b1f;
   --color-cream: #ffffff;
   --color-page: #f7f7f8;
