@@ -38,7 +38,7 @@ const EMPTY_INFO = {
 const pricingInfo = (pricing) => ({
   allowPair: Boolean(pricing?.allowPair),
   pairPrice: pricing?.pairSalePrice == null ? null : Number(pricing.pairSalePrice),
-  pairWindow: Boolean(pricing?.pairSaleStartsAt || pricing?.pairSaleEndsAt),
+  pairWindow: false, // the pair price has no time window any more: saving clears an old one
   pairStartsAt: toInputDateTime(pricing?.pairSaleStartsAt),
   pairEndsAt: toInputDateTime(pricing?.pairSaleEndsAt),
 });

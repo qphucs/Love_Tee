@@ -13,29 +13,6 @@ import { inputClass } from './productFormOptions';
  * giảm giá") and the pair ("Mở bán áo cặp", "Giá giảm áo cặp") with an optional window. Original prices come from the shared price: the original pair
  * is 2 x that price. Values live in `info` of the form; onChange(patch) merges them.
  */
-const WindowFields = ({ prefix, enabled, startsAt, endsAt, errors, onChange, disabled }) => (
-  <div className="space-y-2">
-    <label className="flex items-center gap-2 text-xs text-gray-700">
-      <input type="checkbox" checked={enabled} disabled={disabled} className="rounded text-primary-500"
-        onChange={(event) => onChange({ [`${prefix}Window`]: event.target.checked })} />
-      Có thời hạn (hết hạn tự về giá gốc)
-    </label>
-    {enabled && (
-      <div className="grid grid-cols-1 gap-2">
-        <label className="text-xs text-gray-600">Bắt đầu
-          <input type="datetime-local" value={startsAt} disabled={disabled} className={`${inputClass} mt-1`}
-            onChange={(event) => onChange({ [`${prefix}StartsAt`]: event.target.value })} />
-        </label>
-        <label className="text-xs text-gray-600">Kết thúc
-          <input type="datetime-local" value={endsAt} min={startsAt || undefined} disabled={disabled} className={`${inputClass} mt-1`}
-            onChange={(event) => onChange({ [`${prefix}EndsAt`]: event.target.value })} />
-        </label>
-        {errors?.[`${prefix}Window`] && <p className="text-xs text-red-600" role="alert">{errors[`${prefix}Window`]}</p>}
-      </div>
-    )}
-  </div>
-);
-
 /** Campaigns of the product not ended yet (none for a new product). */
 const ProductCampaigns = ({ productId, base }) => {
   const [campaigns, setCampaigns] = useState(null);
@@ -111,10 +88,6 @@ const ProductPricingFields = ({ info, errors, onChange, productId }) => {
               <p className="text-xs font-medium text-emerald-700">
                 Rẻ hơn 2 áo giá gốc {formatCurrency(amountOff(pairOriginal, info.pairPrice))} (−{percentOff(pairOriginal, info.pairPrice)}%)
               </p>
-            )}
-            {info.pairPrice != null && (
-              <WindowFields prefix="pair" enabled={info.pairWindow} startsAt={info.pairStartsAt} endsAt={info.pairEndsAt}
-                errors={errors} onChange={onChange} />
             )}
           </>
         )}
