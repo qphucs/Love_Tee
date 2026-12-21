@@ -92,10 +92,6 @@ const ProductPricingFields = ({ info, errors, onChange, productId }) => {
         </label>
         {info.allowPair && (
           <>
-            <p className="flex justify-between gap-3 rounded-lg bg-gray-50 px-3 py-2 text-sm">
-              <span className="text-gray-600">Giá gốc cặp (2 × giá bán đơn)</span>
-              <strong>{pairOriginal != null ? formatCurrency(pairOriginal) : '—'}</strong>
-            </p>
             <div className="flex items-center justify-between gap-2">
               <label htmlFor="pairPrice" className="text-sm font-medium text-gray-700">Giá giảm áo cặp (₫ / cặp)</label>
               {info.pairPrice != null && (
