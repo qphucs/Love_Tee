@@ -269,10 +269,6 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
                     </td>
                     <td className="px-2 py-3">
                       <div className="flex items-center justify-end gap-1">
-                        <button type="button" disabled={!canImport || !variant.isActive} onClick={() => setImporting(true)} title="Nhập thêm hàng" aria-label={`Nhập thêm hàng ${variant.sku}`}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-warm-500 hover:bg-warm-100 hover:text-primary-600 disabled:opacity-30">
-                          <PackagePlus className="h-4 w-4" aria-hidden="true" />
-                        </button>
                         <button type="button" onClick={() => onShowHistory(variant.variantId)} title="Xem lịch sử kho" aria-label={`Lịch sử kho ${variant.sku}`}
                           className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-warm-500 hover:bg-warm-100 hover:text-primary-600">
                           <History className="h-4 w-4" aria-hidden="true" />
