@@ -100,4 +100,18 @@ public class AdminScheduleController {
     public ApiResponse<AdjustmentView> adjust(@Valid @RequestBody AdjustmentRequest request) {
         return ApiResponse.success(timesheetService.adjust(securityUtils.getCurrentAccountId(), request));
     }
+
+    @Operation(summary = "Xóa lần chỉnh công", description = "Bỏ một lần cộng / trừ phút nhập nhầm.")
+    @DeleteMapping("/timesheets/adjustments/{adjustmentId}")
+    public ApiResponse<Void> deleteAdjustment(@PathVariable Integer adjustmentId) {
+        timesheetService.deleteAdjustment(adjustmentId);
+        return new ApiResponse<>(true, "Đã xóa lần chỉnh công", null);
+    }
+
+    @Operation(summary = "Đặt lương / giờ", description = "{ hourlyWage } (0–10.000.000 ₫, trống = chưa đặt): lưu vào hồ sơ nhân viên, bảng công tính lại ngay.")
+    @PutMapping("/timesheets/staff/{staffId}/hourly-wage")
+    public ApiResponse<java.math.BigDecimal> setHourlyWage(@PathVariable Integer staffId,
+                                                          @Valid @RequestBody HourlyWageRequest request) {
+        return new ApiResponse<>(true, "Đã cập nhật lương / giờ", timesheetService.setHourlyWage(staffId, request.hourlyWage()));
+    }
 }

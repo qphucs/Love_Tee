@@ -151,4 +151,8 @@ export const scheduleAdminApi = {
     window.URL.revokeObjectURL(url);
   },
   adjust: async (payload) => (await apiClient.post('/admin/timesheets/adjustments', payload, { silent: true })).data,
+  /** Removes an adjustment typed by mistake. */
+  deleteAdjustment: async (adjustmentId) => (await apiClient.delete(`/admin/timesheets/adjustments/${adjustmentId}`, { silent: true })).data,
+  /** Hourly wage of a staff member (null = chưa đặt). */
+  setHourlyWage: async (staffId, hourlyWage) => (await apiClient.put(`/admin/timesheets/staff/${staffId}/hourly-wage`, { hourlyWage }, { silent: true })).data,
 };

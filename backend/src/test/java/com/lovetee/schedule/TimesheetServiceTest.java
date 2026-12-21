@@ -78,6 +78,19 @@ class TimesheetServiceTest {
     }
 
     @Test
+    void aFullShiftIsOneDayAndAShiftClosedHoursLaterIsFlagged() {
+        TimesheetDay full = TimesheetService.day(morning(1, DAY), List.of(shift(1, DAY.atTime(7, 50), DAY.atTime(16, 5))), NOW);
+        TimesheetDay forgot = TimesheetService.day(morning(2, DAY), List.of(shift(2, DAY.atTime(8, 0), DAY.plusDays(1).atTime(1, 30))), NOW);
+        TimesheetDay open = TimesheetService.day(morning(3, DAY), List.of(shift(3, DAY.atTime(8, 0), null)), NOW);
+
+        assertThat(full.workUnits()).isEqualByComparingTo("1.00");
+        assertThat(full.forgotClose()).isFalse();
+        assertThat(forgot.forgotClose()).isTrue();
+        assertThat(forgot.workedMinutes()).isEqualTo(480);
+        assertThat(open.forgotClose()).isTrue();
+    }
+
+    @Test
     void payIsTheHourlyWageTimesTheHoursRoundedToTheDong() {
         assertThat(TimesheetService.pay(450, BigDecimal.valueOf(25_000))).isEqualByComparingTo("187500");
         assertThat(TimesheetService.pay(7, BigDecimal.valueOf(25_000))).isEqualByComparingTo("2917");
@@ -113,6 +126,11 @@ class TimesheetServiceTest {
         assertThat(row.absentCount()).isEqualTo(1);
         assertThat(row.pay()).isEqualByComparingTo("255000");
         assertThat(sheet.totalPay()).isEqualByComparingTo("255000");
+        // ngày công: 450 / 480 = 0.94, absent = 0, +60 minutes = 0.13
+        assertThat(row.workUnits()).isEqualByComparingTo("1.07");
+        assertThat(row.dueShifts()).isEqualTo(2);
+        assertThat(row.workedShifts()).isEqualTo(1);
+        assertThat(row.lateMinutes()).isEqualTo(30);
         assertThat(service.export(DAY, DAY.plusDays(1), null)).isNotEmpty();
     }
 

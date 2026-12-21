@@ -75,20 +75,36 @@ public final class ScheduleDtos {
      */
     public record TimesheetDay(Integer scheduleId, LocalDate workDate, String shiftName, LocalTime startTime,
                                LocalTime endTime, LocalDateTime openedAt, LocalDateTime closedAt, int plannedMinutes,
-                               int workedMinutes, int lateMinutes, int earlyMinutes, String state, String stateLabel) {
+                               int workedMinutes, int lateMinutes, int earlyMinutes, String state, String stateLabel,
+                               BigDecimal workUnits, boolean forgotClose) {
     }
 
     public record AdjustmentView(Integer adjustmentId, LocalDate workDate, int minutes, String reason, String createdBy,
                                  LocalDateTime createdAt) {
     }
 
+    /**
+     * One staff member over the range. dueShifts / plannedToDateMinutes: shifts already started (not "Chưa tới");
+     * workUnits ("ngày công"): each shift counts worked / planned, adjustments count minutes / 480.
+     */
     public record TimesheetRow(Integer staffId, String staffCode, String staffName, BigDecimal hourlyWage,
                                int plannedMinutes, int workedMinutes, int adjustmentMinutes, int payableMinutes,
                                int lateCount, int earlyCount, int absentCount, BigDecimal pay,
-                               List<TimesheetDay> days, List<AdjustmentView> adjustments) {
+                               List<TimesheetDay> days, List<AdjustmentView> adjustments,
+                               int scheduledShifts, int dueShifts, int workedShifts, int upcomingShifts,
+                               int plannedToDateMinutes, int lateMinutes, int earlyMinutes, int forgotCloseCount,
+                               BigDecimal workUnits) {
     }
 
-    public record Timesheet(LocalDate from, LocalDate to, List<TimesheetRow> rows, int payableMinutes, BigDecimal totalPay) {
+    public record Timesheet(LocalDate from, LocalDate to, List<TimesheetRow> rows, int payableMinutes, BigDecimal totalPay,
+                            BigDecimal workUnits) {
+    }
+
+    /** Hourly wage set from the timesheet; null clears it ("Chưa đặt"). */
+    public record HourlyWageRequest(
+            @jakarta.validation.constraints.PositiveOrZero(message = "Lương / giờ không được âm")
+            @Max(value = 10_000_000, message = "Lương / giờ tối đa 10.000.000 ₫")
+            BigDecimal hourlyWage) {
     }
 
     @Data

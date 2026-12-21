@@ -31,7 +31,9 @@ import java.util.stream.Collectors;
  *       late loses the late part, staying longer is not paid (the admin adds it by an adjustment, with a reason);</li>
  *   <li>late = first opening after the planned start; early = last closing before the planned end;</li>
  *   <li>absent = no sales shift opened for a schedule that has ended;</li>
- *   <li>pay = (worked + adjustments) / 60 × hourly wage, rounded to the đồng.</li>
+ *   <li>pay = (worked + adjustments) / 60 × hourly wage, rounded to the đồng;</li>
+ *   <li>ngày công = worked / planned of each shift (a full shift = 1) + adjustments / 480 minutes;</li>
+ *   <li>forgot to close = the sales shift was closed (or is still open) more than 2 hours after the planned end.</li>
  * </ul>
  */
 @Service
@@ -50,6 +52,10 @@ public class TimesheetService {
     private final StaffProfileRepository staffProfileRepository;
     private final AccountDirectory accountDirectory;
     private final Clock clock;
+
+    /** A standard day (8 hours): turns adjustment minutes into ngày công. */
+    static final int STANDARD_DAY_MINUTES = 480;
+    static final int FORGOT_CLOSE_AFTER_MINUTES = 120;
 
     public Timesheet timesheet(LocalDate from, LocalDate to, Integer staffId) {
         if (from == null || to == null || to.isBefore(from) || ChronoUnit.DAYS.between(from, to) > 62) {
@@ -85,16 +91,26 @@ public class TimesheetService {
             int adjustment = adjusted.stream().mapToInt(AdjustmentView::minutes).sum();
             int payable = Math.max(0, worked + adjustment);
             BigDecimal wage = profile == null ? null : profile.getHourlyWage();
+            List<TimesheetDay> due = days.stream().filter(d -> !"upcoming".equals(d.state())).toList();
+            BigDecimal units = due.stream().map(TimesheetDay::workUnits).reduce(BigDecimal.ZERO, BigDecimal::add)
+                    .add(BigDecimal.valueOf(adjustment).divide(BigDecimal.valueOf(STANDARD_DAY_MINUTES), 2, RoundingMode.HALF_UP))
+                    .max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
             rows.add(new TimesheetRow(id, profile == null ? null : profile.getStaffCode(),
                     profile == null ? "Nhân viên #" + id : profile.getFullName(), wage, planned, worked, adjustment, payable,
                     (int) days.stream().filter(d -> d.lateMinutes() > 0).count(),
                     (int) days.stream().filter(d -> d.earlyMinutes() > 0).count(),
                     (int) days.stream().filter(d -> "absent".equals(d.state())).count(),
-                    pay(payable, wage), days, adjusted));
+                    pay(payable, wage), days, adjusted,
+                    days.size(), due.size(), (int) due.stream().filter(d -> d.openedAt() != null).count(),
+                    days.size() - due.size(), due.stream().mapToInt(TimesheetDay::plannedMinutes).sum(),
+                    days.stream().mapToInt(TimesheetDay::lateMinutes).sum(),
+                    days.stream().mapToInt(TimesheetDay::earlyMinutes).sum(),
+                    (int) days.stream().filter(TimesheetDay::forgotClose).count(), units));
         }
         rows.sort(Comparator.comparing(TimesheetRow::staffName));
         return new Timesheet(from, to, rows, rows.stream().mapToInt(TimesheetRow::payableMinutes).sum(),
-                rows.stream().map(TimesheetRow::pay).reduce(BigDecimal.ZERO, BigDecimal::add));
+                rows.stream().map(TimesheetRow::pay).reduce(BigDecimal.ZERO, BigDecimal::add),
+                rows.stream().map(TimesheetRow::workUnits).reduce(BigDecimal.ZERO, BigDecimal::add));
     }
 
     /** One planned shift against the sales shifts opened for it. */
@@ -105,13 +121,17 @@ public class TimesheetService {
         if (shifts.isEmpty()) {
             String state = now.isBefore(end) ? "upcoming" : "absent";
             return new TimesheetDay(schedule.getScheduleId(), schedule.getWorkDate(), schedule.getShiftName(),
-                    schedule.getStartTime(), schedule.getEndTime(), null, null, planned, 0, 0, 0, state, STATES.get(state));
+                    schedule.getStartTime(), schedule.getEndTime(), null, null, planned, 0, 0, 0, state, STATES.get(state),
+                    BigDecimal.ZERO, false);
         }
         long worked = 0;
         LocalDateTime firstOpen = null;
         LocalDateTime lastClose = null;
         boolean stillOpen = false;
+        boolean forgotClose = false;
+        LocalDateTime closeDeadline = end.plusMinutes(FORGOT_CLOSE_AFTER_MINUTES);
         for (PosShift shift : shifts) {
+            forgotClose |= shift.getClosedAt() == null ? now.isAfter(closeDeadline) : shift.getClosedAt().isAfter(closeDeadline);
             LocalDateTime opened = shift.getOpenedAt();
             LocalDateTime closed = shift.getClosedAt() == null ? now : shift.getClosedAt();
             stillOpen |= shift.getClosedAt() == null;
@@ -129,9 +149,12 @@ public class TimesheetService {
         int early = !stillOpen && lastClose != null && lastClose.isBefore(end) ? (int) Duration.between(lastClose, end).toMinutes() : 0;
         String state = stillOpen && now.isBefore(end) ? "working"
                 : late > 0 && early > 0 ? "late_early" : late > 0 ? "late" : early > 0 ? "early" : "ok";
+        int counted = (int) Math.min(worked, planned);
+        BigDecimal units = planned <= 0 ? BigDecimal.ZERO
+                : BigDecimal.valueOf(counted).divide(BigDecimal.valueOf(planned), 2, RoundingMode.HALF_UP);
         return new TimesheetDay(schedule.getScheduleId(), schedule.getWorkDate(), schedule.getShiftName(),
                 schedule.getStartTime(), schedule.getEndTime(), firstOpen, stillOpen ? null : lastClose, planned,
-                (int) Math.min(worked, planned), late, early, state, STATES.get(state));
+                counted, late, early, state, STATES.get(state), units, forgotClose);
     }
 
     static BigDecimal pay(int minutes, BigDecimal hourlyWage) {
@@ -155,19 +178,21 @@ public class TimesheetService {
 
             Sheet summary = workbook.createSheet("Tổng hợp");
             row(summary, 0, bold, "Bảng công " + day.format(from) + " – " + day.format(to));
-            row(summary, 2, bold, "Mã NV", "Nhân viên", "Giờ theo lịch", "Giờ làm", "Cộng/trừ (phút)", "Giờ tính lương",
-                    "Đi muộn", "Về sớm", "Vắng", "Lương/giờ", "Thành tiền");
+            row(summary, 2, bold, "Mã NV", "Nhân viên", "Ca đã làm", "Ca đã xếp (đến nay)", "Ngày công", "Giờ xếp (đến nay)",
+                    "Giờ làm", "Cộng/trừ (phút)", "Giờ tính lương", "Đi muộn (lần)", "Về sớm (lần)", "Vắng", "Lương/giờ", "Thành tiền");
             int r = 3;
             for (TimesheetRow item : sheet.rows()) {
-                row(summary, r++, null, item.staffCode(), item.staffName(), hours(item.plannedMinutes()), hours(item.workedMinutes()),
-                        item.adjustmentMinutes(), hours(item.payableMinutes()), item.lateCount(), item.earlyCount(), item.absentCount(),
+                row(summary, r++, null, item.staffCode(), item.staffName(), item.workedShifts(), item.dueShifts(), item.workUnits(),
+                        hours(item.plannedToDateMinutes()), hours(item.workedMinutes()), item.adjustmentMinutes(),
+                        hours(item.payableMinutes()), item.lateCount(), item.earlyCount(), item.absentCount(),
                         item.hourlyWage() == null ? "Chưa đặt" : item.hourlyWage(), item.pay());
             }
-            row(summary, r + 1, bold, "", "Tổng", "", "", "", hours(sheet.payableMinutes()), "", "", "", "", sheet.totalPay());
+            row(summary, r + 1, bold, "", "Tổng", "", "", sheet.workUnits(), "", "", "", hours(sheet.payableMinutes()),
+                    "", "", "", "", sheet.totalPay());
 
             Sheet detail = workbook.createSheet("Chi tiết");
-            row(detail, 0, bold, "Nhân viên", "Ngày", "Ca", "Giờ ca", "Mở ca", "Đóng ca", "Phút làm", "Đi muộn (phút)",
-                    "Về sớm (phút)", "Tình trạng");
+            row(detail, 0, bold, "Nhân viên", "Ngày", "Ca", "Giờ ca", "Mở ca", "Đóng ca", "Giờ công", "Đi muộn (phút)",
+                    "Về sớm (phút)", "Công", "Tình trạng");
             r = 1;
             for (TimesheetRow item : sheet.rows()) {
                 for (TimesheetDay d : item.days()) {
@@ -175,15 +200,16 @@ public class TimesheetService {
                             time.format(d.startTime()) + "–" + time.format(d.endTime()),
                             d.openedAt() == null ? "" : d.openedAt().format(DateTimeFormatter.ofPattern("dd/MM HH:mm")),
                             d.closedAt() == null ? "" : d.closedAt().format(DateTimeFormatter.ofPattern("dd/MM HH:mm")),
-                            d.workedMinutes(), d.lateMinutes(), d.earlyMinutes(), d.stateLabel());
+                            hours(d.workedMinutes()), d.lateMinutes(), d.earlyMinutes(), d.workUnits(),
+                            d.stateLabel() + (d.forgotClose() ? " · Quên chốt ca" : ""));
                 }
                 for (AdjustmentView a : item.adjustments()) {
-                    row(detail, r++, null, item.staffName(), day.format(a.workDate()), "Chỉnh công", "", "", "", a.minutes(), "", "",
-                            a.reason());
+                    row(detail, r++, null, item.staffName(), day.format(a.workDate()), "Chỉnh công", "", "", "",
+                            (a.minutes() > 0 ? "+" : "-") + hours(Math.abs(a.minutes())), "", "", "", a.reason());
                 }
             }
             for (Sheet sheetOf : List.of(summary, detail)) {
-                for (int c = 0; c < 11; c++) {
+                for (int c = 0; c < 14; c++) {
                     sheetOf.autoSizeColumn(c);
                 }
             }
@@ -214,7 +240,25 @@ public class TimesheetService {
         }
     }
 
-    // ---------------------------------------------------------------- adjustments
+    // ---------------------------------------------------------------- adjustments and wage
+
+    /** Hourly wage from the timesheet (null = "Chưa đặt"); the pay of the timesheet uses it right away. */
+    @Transactional
+    public BigDecimal setHourlyWage(Integer staffId, BigDecimal hourlyWage) {
+        StaffProfile staff = staffProfileRepository.findById(staffId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy nhân viên #" + staffId));
+        staff.setHourlyWage(hourlyWage);
+        staffProfileRepository.save(staff);
+        return staff.getHourlyWage();
+    }
+
+    /** Removes an adjustment typed by mistake. */
+    @Transactional
+    public void deleteAdjustment(Integer adjustmentId) {
+        TimesheetAdjustment adjustment = adjustmentRepository.findById(adjustmentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy lần chỉnh công #" + adjustmentId));
+        adjustmentRepository.delete(adjustment);
+    }
 
     @Transactional
     public AdjustmentView adjust(Integer adminAccountId, AdjustmentRequest request) {
