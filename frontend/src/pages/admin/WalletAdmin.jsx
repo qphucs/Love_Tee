@@ -16,7 +16,8 @@ import useToast from '../../hooks/useToast';
 import adminWalletApi from '../../services/adminWalletApi';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDate, formatDateTime } from '../../utils/formatDate';
-import { Button, CellStack, DetailFigures, DetailWindow, Input, Modal, Textarea, ViewDetailCell } from '../../components/ui';
+import { Button, CellStack, DetailFigures, DetailWindow, Input, Modal, Textarea } from '../../components/ui';
+import RowActions from '../../components/shared/RowActions';
 import { copyText } from '../../utils/shareText';
 import ReturnRequestsTab from '../../components/invoices/ReturnRequestsTab';
 import RefundTransferPanel from '../../components/wallet/RefundTransferPanel';
@@ -64,8 +65,8 @@ const ListFrame = ({ list, emptyText, head, children }) => (
       <div className={`list-fill ${list.loading ? 'opacity-60' : ''}`}>
         <div className="list-scroll overflow-x-auto [contain:paint]">
           <table className="w-full table-fixed text-sm min-w-[600px]">
-            <colgroup><col className="w-[36%]" /><col className="w-[20%]" /><col className="w-[22%]" /><col className="w-[16%]" /><col className="w-12" /></colgroup>
-            <thead className="bg-gray-50 text-gray-500 text-left"><tr>{head}<th className="px-2 py-3"><span className="sr-only">Mở rộng</span></th></tr></thead>
+            <colgroup><col className="w-12" /><col className="w-[30%]" /><col className="w-[18%]" /><col className="w-[20%]" /><col className="w-[14%]" /><col className="w-28" /></colgroup>
+            <thead className="bg-gray-50 text-gray-500 text-left"><tr><th className={th}>STT</th>{head}<th className={`${th} text-right`}>Chức năng</th></tr></thead>
             <tbody className="divide-y divide-gray-50">{children}</tbody>
           </table>
         </div>
@@ -177,13 +178,14 @@ const WithdrawalsTab = ({ onChanged }) => {
           <th className={th}>Khách</th><th className={`${th} text-right`}>Số tiền</th><th className={th}>Trạng thái</th><th className={th}>Thời gian</th>
         </>
       )}>
-        {list.result?.items.map((w) => (
+        {list.result?.items.map((w, index) => (
           <tr key={w.withdrawalId} className="transition-colors hover:bg-warm-50/70">
+            <td className="px-4 py-3 text-gray-500 tabular-nums">{list.result.page * list.result.size + index + 1}</td>
             <td className="px-4 py-3"><CellStack primary={<span className="font-medium">{w.customerName}</span>} secondary={[w.customerCode, w.customerPhone].filter(Boolean).join(' · ')} /></td>
             <td className="px-4 py-3"><CellStack align="right" primary={<MoneyText value={w.amount} className="font-semibold" />} secondary={w.bankName} /></td>
             <td className="px-4 py-3"><WithdrawalBadge withdrawal={w} /></td>
             <td className="px-4 py-3"><DateCell value={w.createdAt} /></td>
-            <ViewDetailCell label={w.withdrawalCode} onClick={() => setViewingId(w.withdrawalId)} />
+            <td className="px-4 py-3"><RowActions onDetail={() => setViewingId(w.withdrawalId)} label={w.withdrawalCode} /></td>
           </tr>
         ))}
       </ListFrame>
@@ -271,8 +273,9 @@ const TopupsTab = ({ onChanged }) => {
           <th className={th}>Khách</th><th className={`${th} text-right`}>Số tiền</th><th className={th}>Trạng thái</th><th className={th}>Thời gian</th>
         </>
       )}>
-        {list.result?.items.map((topup) => (
+        {list.result?.items.map((topup, index) => (
           <tr key={topup.topupId} className="transition-colors hover:bg-warm-50/70">
+            <td className="px-4 py-3 text-gray-500 tabular-nums">{list.result.page * list.result.size + index + 1}</td>
             <td className="px-4 py-3"><CellStack primary={<span className="font-medium">{topup.customerName}</span>} secondary={topup.customerCode} /></td>
             <td className="px-4 py-3">
               <CellStack align="right" primary={<MoneyText value={topup.amount} className="font-semibold" />}
@@ -285,7 +288,7 @@ const TopupsTab = ({ onChanged }) => {
               {topup.latePayment && <p className="mt-1 text-xs text-amber-700 inline-flex items-center gap-1"><Clock className="w-3 h-3" /> về sau hạn</p>}
             </td>
             <td className="px-4 py-3"><DateCell value={topup.createdAt} /></td>
-            <ViewDetailCell label={topup.topupCode} onClick={() => setViewingId(topup.topupId)} />
+            <td className="px-4 py-3"><RowActions onDetail={() => setViewingId(topup.topupId)} label={topup.topupCode} /></td>
           </tr>
         ))}
       </ListFrame>
@@ -340,8 +343,9 @@ const RefundsTab = ({ onChanged }) => {
           <th className={th}>Khách / đơn</th><th className={`${th} text-right`}>Số tiền</th><th className={th}>Nhận qua</th><th className={th}>Tạo lúc</th>
         </>
       )}>
-        {list.result?.items.map((refund) => (
+        {list.result?.items.map((refund, index) => (
           <tr key={refund.refundId} className="transition-colors hover:bg-warm-50/70">
+            <td className="px-4 py-3 text-gray-500 tabular-nums">{list.result.page * list.result.size + index + 1}</td>
             <td className="px-4 py-3"><CellStack primary={<span className="font-medium">{refund.customerName || '—'}</span>} secondary={`${refund.invoiceCode} · ${refund.refundCode}`} /></td>
             <td className="px-4 py-3 text-right tabular-nums font-semibold"><MoneyText value={refund.amount} /></td>
             <td className="px-4 py-3">
@@ -349,7 +353,7 @@ const RefundsTab = ({ onChanged }) => {
                 secondary={<span className={refund.status === 'pending' ? 'text-amber-700 font-semibold' : 'text-emerald-700'}>{refund.statusLabel}</span>} />
             </td>
             <td className="px-4 py-3"><DateCell value={refund.createdAt} /></td>
-            <ViewDetailCell label={refund.refundCode} onClick={() => setViewingId(refund.refundId)} />
+            <td className="px-4 py-3"><RowActions onDetail={() => setViewingId(refund.refundId)} label={refund.refundCode} /></td>
           </tr>
         ))}
       </ListFrame>
@@ -511,10 +515,11 @@ const TransfersTab = ({ onChanged }) => {
           <th className={th}>Lệnh nạp / đơn</th><th className={`${th} text-right`}>Số tiền</th><th className={th}>Kết quả</th><th className={th}>Nhận lúc</th>
         </>
       )}>
-        {list.result?.items.map((event) => {
+        {list.result?.items.map((event, index) => {
           const result = TRANSFER_RESULT[event.result] || { label: event.result, className: 'bg-gray-100 text-gray-700' };
           return (
             <tr key={event.eventId} className="transition-colors hover:bg-warm-50/70">
+              <td className="px-4 py-3 text-gray-500 tabular-nums">{list.result.page * list.result.size + index + 1}</td>
               <td className="px-4 py-3">
                 <CellStack primary={<span className="font-mono">{event.topupCode || event.invoiceCode || '—'}</span>}
                   secondary={event.suggestedCustomerName || event.content || null} />
@@ -528,7 +533,7 @@ const TransfersTab = ({ onChanged }) => {
                 {event.resolution && <p className="text-xs text-emerald-700 inline-flex items-center gap-1"><CheckCircle2 className="w-3 h-3" />{event.resolutionLabel}</p>}
               </td>
               <td className="px-4 py-3"><DateCell value={event.receivedAt} /></td>
-              <ViewDetailCell label={event.providerTransactionId} onClick={() => setViewingId(event.eventId)} />
+              <td className="px-4 py-3"><RowActions onDetail={() => setViewingId(event.eventId)} label={event.providerTransactionId} /></td>
             </tr>
           );
         })}

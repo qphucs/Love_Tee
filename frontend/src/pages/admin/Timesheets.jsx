@@ -1,8 +1,9 @@
 import { Fragment, useEffect, useState } from 'react';
-import { ClipboardList, Download, PlusCircle } from 'lucide-react';
+import { ClipboardList, Download } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { scheduleAdminApi } from '../../services/storeApi';
 import useToast from '../../hooks/useToast';
+import RowActions from '../../components/shared/RowActions';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDateTime } from '../../utils/formatDate';
 import { addDays, dayLabel, hhmm, isoDate, minutesLabel, mondayOf } from '../../utils/week';
@@ -102,6 +103,7 @@ const Timesheets = () => {
           <table className="min-w-full text-sm">
             <thead className="bg-gray-50 text-gray-600 text-xs">
               <tr>
+                <th className="px-3 py-2 text-left">STT</th>
                 <th className="px-3 py-2 text-left">Nhân viên</th>
                 <th className="px-3 py-2 text-right">Giờ theo lịch</th>
                 <th className="px-3 py-2 text-right">Giờ làm</th>
@@ -110,13 +112,14 @@ const Timesheets = () => {
                 <th className="px-3 py-2 text-center" title="Số ca đi muộn, về sớm và vắng mặt trong khoảng đã chọn">Muộn · sớm · vắng</th>
                 <th className="px-3 py-2 text-right">Lương / giờ</th>
                 <th className="px-3 py-2 text-right">Thành tiền</th>
-                <th className="px-3 py-2" />
+                <th className="px-3 py-2 text-right">Chức năng</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {sheet.rows.map((row) => (
+              {sheet.rows.map((row, index) => (
                 <Fragment key={row.staffId}>
                   <tr className="hover:bg-gray-50 cursor-pointer" onClick={() => setExpanded(expanded === row.staffId ? null : row.staffId)}>
+                    <td className="px-3 py-2 text-gray-500 tabular-nums">{index + 1}</td>
                     <td className="px-3 py-2"><p className="font-semibold">{row.staffName}</p><p className="text-xs text-gray-400">{row.staffCode}</p></td>
                     <td className="px-3 py-2 text-right">{minutesLabel(row.plannedMinutes)}</td>
                     <td className="px-3 py-2 text-right">{minutesLabel(row.workedMinutes)}</td>
@@ -131,14 +134,14 @@ const Timesheets = () => {
                         : formatCurrency(row.hourlyWage)}
                     </td>
                     <td className="px-3 py-2 text-right font-semibold">{formatCurrency(row.pay)}</td>
-                    <td className="px-3 py-2 text-right">
-                      <button type="button" onClick={(event) => { event.stopPropagation(); setAdjusting({ staffId: row.staffId, staffName: row.staffName }); }}
-                        className="text-xs text-primary-700 inline-flex items-center gap-1"><PlusCircle className="w-3.5 h-3.5" /> Chỉnh công</button>
+                    <td className="px-3 py-2">
+                      <RowActions onDetail={() => setExpanded(expanded === row.staffId ? null : row.staffId)}
+                        onEdit={() => setAdjusting({ staffId: row.staffId, staffName: row.staffName })} label={row.staffName} />
                     </td>
                   </tr>
                   {expanded === row.staffId && (
                     <tr className="bg-gray-50/60">
-                      <td colSpan={9} className="px-3 py-3">
+                      <td colSpan={10} className="px-3 py-3">
                         <table className="w-full text-xs">
                           <thead className="text-gray-500">
                             <tr><th className="text-left py-1">Ngày</th><th className="text-left">Ca</th><th className="text-left">Mở ca</th><th className="text-left">Đóng ca</th>
@@ -172,12 +175,12 @@ const Timesheets = () => {
                   )}
                 </Fragment>
               ))}
-              {sheet.rows.length === 0 && <tr><td colSpan={9} className="px-3 py-6 text-center text-gray-400">Không có ca nào trong khoảng này.</td></tr>}
+              {sheet.rows.length === 0 && <tr><td colSpan={10} className="px-3 py-6 text-center text-gray-400">Không có ca nào trong khoảng này.</td></tr>}
             </tbody>
             {sheet.rows.length > 0 && (
               <tfoot className="bg-gray-50 font-semibold">
                 <tr>
-                  <td className="px-3 py-2">Tổng</td>
+                  <td className="px-3 py-2" colSpan={2}>Tổng</td>
                   <td colSpan={3} />
                   <td className="px-3 py-2 text-right">{minutesLabel(sheet.payableMinutes)}</td>
                   <td colSpan={2} />

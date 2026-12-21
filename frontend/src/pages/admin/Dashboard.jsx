@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { DollarSign, Download, ShoppingBag, TrendingDown, TrendingUp, Users } from 'lucide-react';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
@@ -9,6 +9,7 @@ import adminWalletApi from '../../services/adminWalletApi';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDateTime } from '../../utils/formatDate';
 import useToast from '../../hooks/useToast';
+import RowActions from '../../components/shared/RowActions';
 
 const RANGES = [
   { key: '7d', label: '7 ngày qua', previous: 'so với 7 ngày trước' },
@@ -183,30 +184,38 @@ const TopProductsChart = ({ items = [] }) => {
 };
 
 /** The last invoices of the shop. */
-const RecentInvoicesTable = ({ items = [] }) => (
+const RecentInvoicesTable = ({ items = [] }) => {
+  const navigate = useNavigate();
+  return (
   <Panel title="Đơn hàng mới nhất" subtitle="5 đơn gần nhất" action={<Link to="/admin/invoices" className="text-xs font-semibold text-primary-600 hover:underline">Xem tất cả</Link>}>
     {items.length === 0 ? <EmptyChart text="Chưa có đơn hàng" /> : (
       <div className="overflow-x-auto">
         <table className="w-full whitespace-nowrap text-left text-sm">
           <thead className="bg-gray-50 text-xs text-gray-500">
             <tr>
+              <th className="px-3 py-2 font-medium">STT</th>
               <th className="px-3 py-2 font-medium">Mã đơn</th>
               <th className="px-3 py-2 font-medium">Khách hàng</th>
               <th className="px-3 py-2 font-medium">Kênh</th>
               <th className="px-3 py-2 font-medium">Trạng thái</th>
               <th className="px-3 py-2 font-medium text-right">Tổng tiền</th>
               <th className="px-3 py-2 font-medium text-right">Thời gian</th>
+              <th className="px-3 py-2 font-medium text-right">Chức năng</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
-            {items.map((invoice) => (
+            {items.map((invoice, index) => (
               <tr key={invoice.invoiceId} className="hover:bg-gray-50">
+                <td className="px-3 py-2.5 text-gray-500 tabular-nums">{index + 1}</td>
                 <td className="px-3 py-2.5 font-medium text-gray-800">{invoice.invoiceCode}</td>
                 <td className="px-3 py-2.5 text-gray-600">{invoice.customerName || 'Khách lẻ'}</td>
                 <td className="px-3 py-2.5 text-gray-600">{invoice.channel === 'online' ? 'Online' : 'Tại quầy'}</td>
                 <td className="px-3 py-2.5"><span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-600">{invoice.invoiceStatusLabel}</span></td>
                 <td className="px-3 py-2.5 text-right font-semibold tabular-nums text-gray-900">{formatCurrency(invoice.grandTotal)}</td>
                 <td className="px-3 py-2.5 text-right text-xs text-gray-500">{formatDateTime(invoice.createdAt, { seconds: false })}</td>
+                <td className="px-3 py-2.5">
+                  <RowActions onDetail={() => navigate(`/admin/invoices?keyword=${encodeURIComponent(invoice.invoiceCode)}`)} label={invoice.invoiceCode} />
+                </td>
               </tr>
             ))}
           </tbody>
@@ -214,7 +223,8 @@ const RecentInvoicesTable = ({ items = [] }) => (
       </div>
     )}
   </Panel>
-);
+  );
+};
 
 /** /admin — real figures of the one shop: online orders and counter sales together. */
 const Dashboard = () => {

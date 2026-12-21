@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CellStack, DetailFigures, DetailWindow, ViewDetailCell } from '../../../components/ui';
+import { CellStack, DetailFigures, DetailWindow } from '../../../components/ui';
+import RowActions from '../../../components/shared/RowActions';
 import usePaged from '../../../hooks/usePaged';
 import useLocalSearch from '../../../hooks/useLocalSearch';
 import { inventoryApi } from '../../../services/storeApi';
@@ -29,21 +30,23 @@ const SalesTable = ({ result, setPage, setSize }) => {
       <div className="border border-gray-100 rounded-xl overflow-hidden">
         <div className="overflow-x-auto [contain:paint]">
           <table className="w-full table-fixed text-sm min-w-[520px]">
-            <colgroup><col className="w-[24%]" /><col className="w-[36%]" /><col className="w-[12%]" /><col className="w-[22%]" /><col className="w-12" /></colgroup>
+            <colgroup><col className="w-12" /><col className="w-[22%]" /><col className="w-[32%]" /><col className="w-[10%]" /><col className="w-[18%]" /><col className="w-28" /></colgroup>
             <thead className="bg-gray-50 text-gray-500 text-left">
               <tr>
+                <th className="px-3 py-2 font-medium">STT</th>
                 <th className="px-3 py-2 font-medium">Thời gian</th>
                 <th className="px-3 py-2 font-medium">Hoá đơn</th>
                 <th className="px-3 py-2 font-medium text-right">SL</th>
                 <th className="px-3 py-2 font-medium text-right">Thành tiền</th>
-                <th className="px-2 py-2"><span className="sr-only">Chi tiết</span></th>
+                <th className="px-3 py-2 font-medium text-right">Chức năng</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
-              {result.items.map((row) => {
+              {result.items.map((row, index) => {
                 const key = keyOf(row);
                 return (
                   <tr key={key} className="transition-colors hover:bg-warm-50/70">
+                    <td className="px-3 py-2.5 text-warm-500 tabular-nums">{(result.page ?? 0) * (result.size ?? 10) + index + 1}</td>
                     <td className="px-3 py-2.5">
                       <CellStack primary={formatDate(row.createdAt)} secondary={formatDateTime(row.createdAt, { seconds: false }).split(' ')[1]} />
                     </td>
@@ -54,7 +57,9 @@ const SalesTable = ({ result, setPage, setSize }) => {
                     </td>
                     <td className="px-3 py-2.5 text-right tabular-nums">{row.quantity}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums font-medium"><MoneyText value={row.lineTotal} /></td>
-                    <ViewDetailCell label={`${row.invoiceCode} ${row.sku}`} onClick={() => setViewingKey(key)} />
+                    <td className="px-3 py-2.5">
+                      <RowActions onDetail={() => setViewingKey(key)} label={`${row.invoiceCode} ${row.sku}`} />
+                    </td>
                   </tr>
                 );
               })}

@@ -197,7 +197,7 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
                   <th className="px-4 py-3 font-medium text-right">Tổng tiền</th>
                   <th className="px-4 py-3 font-medium">Trạng thái</th>
                   <th className="px-4 py-3 font-medium">Ngày tạo</th>
-                  <th className="px-4 py-3 font-medium text-right">Chi tiết</th>
+                  <th className="px-4 py-3 font-medium text-right">Chức năng</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">

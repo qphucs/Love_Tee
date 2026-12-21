@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import Highlight from '../shared/Highlight';
 import ProductThumb from '../pos/ProductThumb';
-import { CellStack, DetailFigures, DetailWindow, ViewDetailCell } from '../ui';
+import { CellStack, DetailFigures, DetailWindow } from '../ui';
+import RowActions from '../shared/RowActions';
 import { formatDate, formatDateTime } from '../../utils/formatDate';
 
 /** Labels of stock_movements.type. */
@@ -64,26 +65,29 @@ const MovementTable = ({ rows, showProduct = false, onOpenDocument, keyword = ''
         <div className="list-scroll overflow-x-auto [contain:paint]">
           <table className={`w-full table-fixed text-sm ${showProduct ? 'min-w-[640px]' : 'min-w-[420px]'}`}>
             <colgroup>
-              <col className={showProduct ? 'w-[20%]' : 'w-[36%]'} />
-              {showProduct && <col className="w-[44%]" />}
-              <col className={showProduct ? 'w-[18%]' : 'w-[32%]'} />
-              <col className={showProduct ? 'w-[12%]' : 'w-[22%]'} />
               <col className="w-12" />
+              <col className={showProduct ? 'w-[18%]' : 'w-[34%]'} />
+              {showProduct && <col className="w-[38%]" />}
+              <col className={showProduct ? 'w-[16%]' : 'w-[24%]'} />
+              <col className={showProduct ? 'w-[12%]' : 'w-[18%]'} />
+              <col className="w-28" />
             </colgroup>
             <thead className="bg-gray-50 text-gray-500 text-left">
               <tr>
+                <th className="px-3 py-2 font-medium">STT</th>
                 <th className="px-3 py-2 font-medium">Thời gian</th>
                 {showProduct && <th className="px-3 py-2 font-medium">Sản phẩm</th>}
                 <th className="px-3 py-2 font-medium text-right">Thay đổi</th>
                 <th className="px-3 py-2 font-medium text-right">Còn lại</th>
-                <th className="px-2 py-2"><span className="sr-only">Chi tiết</span></th>
+                <th className="px-3 py-2 font-medium text-right">Chức năng</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
-              {rows.map((row) => {
+              {rows.map((row, index) => {
                 const [day, time] = [formatDate(row.createdAt), formatDateTime(row.createdAt).split(' ')[1]];
                 return (
                   <tr key={row.movementId} className="transition-colors hover:bg-warm-50/70">
+                    <td className="px-3 py-2.5 text-warm-500 tabular-nums">{index + 1}</td>
                     <td className="px-3 py-2.5"><CellStack primary={day} secondary={time} /></td>
                     {showProduct && (
                       <td className="px-3 py-2.5">
@@ -101,7 +105,9 @@ const MovementTable = ({ rows, showProduct = false, onOpenDocument, keyword = ''
                         secondary={row.typeLabel} />
                     </td>
                     <td className="px-3 py-2.5 text-right tabular-nums font-medium text-warm-900">{row.qtyAfter}</td>
-                    <ViewDetailCell label={`${row.sku || ''} ${day}`.trim()} onClick={() => setViewingId(row.movementId)} />
+                    <td className="px-3 py-2.5">
+                      <RowActions onDetail={() => setViewingId(row.movementId)} label={`${row.sku || ''} ${day}`.trim()} />
+                    </td>
                   </tr>
                 );
               })}
