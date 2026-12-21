@@ -4,16 +4,16 @@
   /* === LOVETEE · STYLE LOCK "ĐỎ RƯỢU × KEM" (xem /DESIGN.md) ===
      Đỏ rượu là màu chính (nút, nhấn, banner, footer), kem là nền, nâu đỏ đậm cho chữ, đỏ tươi chỉ dùng cho giá.
      Đổi màu ở ĐÂY; không viết mã màu cứng trong component. */
-  --color-ink: #2a1416;
+  --color-ink: #1f0b0d;
   --color-cream: #fff0dc;
   --color-page: #fff8ee;
   --color-fill: #f7ecdd;
-  --color-price: #b3121d;
-  --color-ok: #2f7a45;
+  --color-price: #9e0d18;
+  --color-ok: #1f6236;
   --color-ok-bg: #e7f3ea;
 
-  --color-btn: #790b13;
-  --color-btn-hover: #5e0910;
+  --color-btn: #5e0910;
+  --color-btn-hover: #47070c;
   --color-btn-fg: #ffffff;
   --color-edge: transparent;
 
@@ -80,19 +80,19 @@
   --color-warm-200: #f0dec6;
   --color-warm-300: #dfc8ac;
   --color-warm-400: #b09a87;
-  --color-warm-500: #7f6a63;
+  --color-warm-500: #5c4640;
   --color-warm-600: #614e48;
   --color-warm-700: #4a3935;
   --color-warm-800: #372624;
-  --color-warm-900: #2a1416;
+  --color-warm-900: #1f0b0d;
 
   /* Xám trung tính ngả kem: gray / neutral / slate / stone cũ đều dùng thang này, hết "xám xanh" lạc tông */
   --color-gray-50: #fbf6ef;
-  --color-gray-100: #f5ece0;
-  --color-gray-200: #ebdecd;
+  --color-gray-100: #d6bfae;
+  --color-gray-200: #a98e80;
   --color-gray-300: #dac9b5;
-  --color-gray-400: #a8968b;
-  --color-gray-500: #7a6761;
+  --color-gray-400: #7a6761;
+  --color-gray-500: #5c4640;
   --color-gray-600: #5e4d48;
   --color-gray-700: #4a3a36;
   --color-gray-800: #36282a;
