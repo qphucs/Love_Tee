@@ -7,7 +7,10 @@ import Modal from '../../../components/ui/Modal';
 /** SVG markup of a QR code holding `text` (the SKU: the counter's "Quét mã" reads it back as that variant). */
 const qrSvg = (text) => {
   try {
-    return new BrowserQRCodeSvgWriter().write(text, 160, 160).outerHTML;
+    // createElementNS leaves out xmlns; an SVG loaded as an image (for the PNG) needs it
+    const svg = new BrowserQRCodeSvgWriter().write(text, 160, 160);
+    svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    return svg.outerHTML;
   } catch {
     return '';
   }
@@ -40,7 +43,9 @@ const saveBlob = (blob, name) => {
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
   link.download = name;
+  document.body.appendChild(link); // Firefox ignores a link that is not in the page
   link.click();
+  link.remove();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 };
 
