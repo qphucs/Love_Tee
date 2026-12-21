@@ -142,6 +142,7 @@ const ProductManagement = () => {
                   <th className="px-4 py-3.5 font-semibold w-14">STT</th>
                   <th className="px-4 py-3.5 font-semibold">Hình ảnh</th>
                   <SortHeader field="name" label="Tên sản phẩm" sort={params.sort} onSort={onSort} />
+                  <th className="px-4 py-3.5 font-semibold">Mã sản phẩm</th>
                   <th className="px-4 py-3.5 font-semibold">Danh mục</th>
                   <th className="w-44 px-4 py-3.5 font-semibold text-right whitespace-nowrap">Giá</th>
                   <SortHeader field="stock" label="Số lượng tồn" sort={params.sort} onSort={onSort} />
@@ -170,8 +171,9 @@ const ProductManagement = () => {
                       </td>
                       <td className="px-4 py-3">
                         <span className="font-semibold text-gray-900 max-w-[260px] truncate block"><Highlight text={product.productName} keyword={keyword} /></span>
-                        <span className="block font-mono text-[11px] text-warm-500"><Highlight text={product.productCode} keyword={keyword} /></span>
-                        {product.allowCustomization && <span className="block text-[11px] text-sky-700">Cho phép custom</span>}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-[11px] text-warm-500">
+                        <Highlight text={product.productCode} keyword={keyword} />
                       </td>
                       <td className="px-4 py-3">
                         {product.categoryName
@@ -180,12 +182,6 @@ const ProductManagement = () => {
                       </td>
                       <td className="px-4 py-3 text-right tabular-nums text-gray-900">
                         <span className="block whitespace-nowrap font-semibold">{priceRange(product) || <span className="font-normal text-warm-400">—</span>}</span>
-                        {(product.pricing?.saleActive || product.pricing?.allowPair) && (
-                          <span className="mt-1 flex flex-wrap items-center justify-end gap-1 text-[11px] font-medium">
-                            {product.pricing?.saleActive && <span className="rounded-full bg-red-50 px-2 py-0.5 text-red-600">Đang giảm {product.pricing.discountPercent}%</span>}
-                            {product.pricing?.allowPair && <span className="rounded-full bg-sky-50 px-2 py-0.5 text-sky-700">Có áo cặp</span>}
-                          </span>
-                        )}
                       </td>
                       <td className="px-4 py-3 text-gray-800 tabular-nums">{product.totalStock}</td>
                       <td className="px-4 py-3">
