@@ -412,11 +412,6 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
               className="inline-flex items-center gap-1.5 rounded-lg border border-primary-200 bg-primary-50 px-3 py-1.5 text-xs font-semibold text-primary-700 hover:bg-primary-100">
               <Plus className="w-3.5 h-3.5" /> Thêm size / màu mới
             </Link>
-            <label className="block">
-              <span className="text-gray-700 font-medium">Giá bán riêng (₫)</span>
-              <MoneyInput value={adding.form.priceOverride} onValueChange={(value) => updateForm({ priceOverride: value })} min={0}
-                label="Giá riêng" className={`${inputClass} mt-1`} placeholder={`Để trống = giá chung ${formatCurrency(priceBase)}`} />
-            </label>
           </div>
         )}
       </Modal>
