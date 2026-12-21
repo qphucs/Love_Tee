@@ -107,11 +107,12 @@ const overrideOf = (variant) => (variant.priceOverride == null ? null : Number(v
  */
 const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
   useColorCatalog(); // swatches use the colour codes of "Size & màu sắc"
-  const { productId, productCode, productName, priceBase, isActive: productActive } = product;
+  const { productId, productName, priceBase, isActive: productActive } = product;
   const variants = product.variants || [];
   const [adding, setAdding] = useState(null); // { form, initial }
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
+  const [missing, setMissing] = useState({}); // colour / size not picked when saving
   const [importing, setImporting] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
@@ -146,6 +147,10 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
   const updateForm = (changes) => {
     setAdding((previous) => ({ ...previous, form: { ...previous.form, ...changes } }));
     setFormError('');
+    setMissing((current) => ({
+      colors: current.colors && !(changes.colors?.length),
+      sizes: current.sizes && !(changes.sizes?.length),
+    }));
   };
 
   const toggleSize = (size) => updateForm({ sizes: adding.form.sizes.includes(size)
@@ -158,7 +163,11 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
       setFormError(message);
       toast.error(CHECK_FIELDS_MESSAGE);
     };
-    if (form.colors.length === 0 || form.sizes.length === 0) return invalid('Vui lòng chọn ít nhất một màu và một size.');
+    if (form.colors.length === 0 || form.sizes.length === 0) {
+      setMissing({ colors: form.colors.length === 0, sizes: form.sizes.length === 0 });
+      toast.error(CHECK_FIELDS_MESSAGE);
+      return;
+    }
     if (form.priceOverride != null && form.priceOverride < 0) return invalid('Giá riêng không được âm.');
     setSaving(true);
     try {
@@ -386,6 +395,7 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
                   updateForm({ colors, sizes: colors.length ? adding.form.sizes.filter((size) => offered.includes(size)) : adding.form.sizes });
                 }}
                 onClear={() => updateForm({ colors: [] })} />
+              {missing.colors && <p className="mt-1 text-xs text-red-600" role="alert">Vui lòng chọn ít nhất một màu.</p>}
             </div>
             {(
               <div>
@@ -401,22 +411,18 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
                     );
                   })}
                 </div>
-                <p className="mt-2 text-xs text-gray-500">Chọn được nhiều màu và nhiều size. Sẽ tạo: <strong className="text-gray-900">{adding.form.sizes.length && adding.form.colors.length ? `${adding.form.colors.length * adding.form.sizes.length} biến thể (${adding.form.colors.join(', ')} × ${adding.form.sizes.join(', ')})` : adding.form.colors.length ? 'chưa chọn size' : 'chưa chọn màu'}</strong></p>
+                {missing.sizes && <p className="mt-1 text-xs text-red-600" role="alert">Vui lòng chọn ít nhất một size.</p>}
               </div>
             )}
-            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
-              Chưa có size hoặc màu cần dùng?
-              <Link to="/admin/product-attributes" target="_blank" rel="noopener" className="font-medium text-primary-600 hover:underline">Thêm trong "Size & màu sắc"</Link>
-              <button type="button" onClick={attributes.reload} disabled={attributes.loading}
-                className="font-medium text-gray-600 hover:text-primary-600 disabled:opacity-50">Tải lại danh sách</button>
-            </p>
+            <Link to="/admin/product-attributes" target="_blank" rel="noopener"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-primary-200 bg-primary-50 px-3 py-1.5 text-xs font-semibold text-primary-700 hover:bg-primary-100">
+              <Plus className="w-3.5 h-3.5" /> Thêm size / màu mới
+            </Link>
             <label className="block">
               <span className="text-gray-700 font-medium">Giá bán riêng (₫)</span>
               <MoneyInput value={adding.form.priceOverride} onValueChange={(value) => updateForm({ priceOverride: value })} min={0}
                 label="Giá riêng" className={`${inputClass} mt-1`} placeholder={`Để trống = giá chung ${formatCurrency(priceBase)}`} />
-              <span className="text-xs text-gray-500">Giá gốc nhập khi nhập kho. Đổi giá không ảnh hưởng hoá đơn cũ.</span>
             </label>
-            <p className="text-xs text-gray-500">SKU tự sinh: {productCode}-{'{MÀU}'}-{'{SIZE}'}. Biến thể mới có số lượng 0.</p>
           </div>
         )}
       </Modal>
