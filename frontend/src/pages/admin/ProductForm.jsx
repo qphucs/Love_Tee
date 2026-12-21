@@ -26,7 +26,6 @@ import { ProductSalesSection, ProductStockHistorySection } from './product/Produ
 import { toCategoryTree, categoryOptionLabel } from '../../utils/categoryTree';
 import formatCurrency from '../../utils/formatCurrency';
 import { DEFAULT_GENDER, marginOf, toNumberOrNull } from './product/productFormOptions';
-import { importCostError } from '../../utils/productImport';
 
 // priceBase is a number (null while empty)
 const EMPTY_INFO = {
@@ -114,8 +113,8 @@ const ProductFormContent = () => {
   const attributes = useAttributeOptions(); // sizes and colours to choose from ("Size & màu sắc")
   const [removedVariants, setRemovedVariants] = useState([]); // keys taken out of size × colour
   const [newPrices, setNewPrices] = useState({}); // key → own sale price
-  const [purchasePrice, setPurchasePrice] = useState(null); // giá gốc: starts the first receipt, works out the margin
   const [draftImport, setDraftImport] = useState(null); // answers of the import modal, sent with the product
+  const purchasePrice = draftImport?.unitCost ?? null; // giá nhập typed in the import modal: works out the margin
   const [importOpen, setImportOpen] = useState(false);
   const [picking, setPicking] = useState(false); // "Thêm biến thể" window
   const [colorImageUrls, setColorImageUrls] = useState({}); // colour → urls
@@ -228,7 +227,6 @@ const ProductFormContent = () => {
     Object.keys(errors).forEach((key) => errors[key] === undefined && delete errors[key]);
     if (info.slug.trim() && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(info.slug.trim())) errors.slug = 'Slug chỉ gồm chữ thường không dấu, số và dấu gạch ngang';
     // the stock-in slip of a new product is costed at "Giá gốc": the backend refuses lines without a purchase price
-    if (!isEdit) errors.purchasePrice = importCostError(importLines, purchasePrice);
     Object.keys(errors).forEach((key) => errors[key] === undefined && delete errors[key]);
     setFieldErrors(errors);
     if (Object.keys(errors).length) toast.error(CHECK_FIELDS_MESSAGE);
@@ -446,16 +444,6 @@ const ProductFormContent = () => {
             {/* Cột phải: giá & tuỳ chọn */}
             <div className="lg:col-span-2 lg:border-l lg:border-gray-100 lg:pl-6 space-y-3">
               <h4 className="text-sm font-semibold text-gray-900">Giá & tuỳ chọn</h4>
-              {!isEdit && (
-                <div>
-                  <label htmlFor="purchasePrice" className="block text-sm font-medium text-gray-700 mb-1">
-                    Giá gốc (₫) {importLines.length > 0 && <span className="text-red-500">*</span>}
-                  </label>
-                  <MoneyInput id="purchasePrice" value={purchasePrice} min={0} label="Giá gốc" className={compactInput} placeholder="200.000"
-                    onValueChange={(value) => { setPurchasePrice(value); setFieldErrors((previous) => ({ ...previous, purchasePrice: undefined })); }} />
-                  {fieldErrors.purchasePrice && <p role="alert" className="text-xs text-red-500 mt-1">{fieldErrors.purchasePrice}</p>}
-                </div>
-              )}
               <div>
                 <div className="flex items-baseline justify-between gap-2 mb-1">
                   <label htmlFor="priceBase" className="text-sm font-medium text-gray-700">Giá bán chung (₫) <span className="text-red-500">*</span></label>
@@ -612,7 +600,7 @@ const ProductFormContent = () => {
                 onSave={applyPick} reload={attributes.reload} loading={attributes.loading} />
 
               {importOpen && (
-                <ProductImportModal productName={info.productName.trim()} initial={draftImport}
+                <ProductImportModal productName={info.productName.trim()} initial={draftImport} askCost
                   rows={newVariants.map((variant) => ({ key: variant.key, label: `${variant.size} / ${variant.color}`, stock: 0 }))}
                   onClose={() => setImportOpen(false)}
                   onSave={(answers) => {
