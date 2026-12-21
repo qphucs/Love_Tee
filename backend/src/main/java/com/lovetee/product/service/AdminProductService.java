@@ -99,7 +99,7 @@ public class AdminProductService {
                 .collect(Collectors.toMap(Product::getProductId, Function.identity()));
         List<Product> ordered = ids.stream().map(products::get).filter(Objects::nonNull).toList();
         List<ProductVariant> variants = ordered.stream()
-                .flatMap(product -> productMapper.variantsOf(product, true).stream()).toList();
+                .flatMap(product -> productMapper.stockedVariantsOf(product).stream()).toList();
         Map<Long, Integer> stockByVariant = productMapper.stockOnHandByVariantId(variants);
         return PageResponse.of(ordered.stream().map(product -> productMapper.toSummary(product, false, stockByVariant)).toList(),
                 pageIndex, pageSize, productQuery.count(criteria));

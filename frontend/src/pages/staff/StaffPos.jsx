@@ -504,10 +504,9 @@ const StaffPos = () => {
   const removeVoucher = (code) => setVoucherCodes((current) => current.filter((item) => item !== code));
   const usableVouchers = voucherOptions.filter((option) => option.eligible && !voucherCodes.includes(option.code)).length;
 
-  /** After a payment: the paid tab is closed, the next waiting one (or a new empty one) is shown. */
+  /** Closing the receipt: the paid tab is already gone (removed right after the payment), only the screen is reset. */
   const resetSale = () => {
     resetPrint();
-    removeTab(activeId);
     setReceipt(null);
     loadProducts();
   };
@@ -529,6 +528,7 @@ const StaffPos = () => {
   const unpaidTabs = liveTabs.filter((tab) => tab.cart.length > 0).length;
 
   const pay = async (payments) => {
+    const paidId = activeId;
     setPayBusy(true);
     setPayError('');
     try {
@@ -541,6 +541,8 @@ const StaffPos = () => {
       });
       setPaying(false);
       setReceipt(detail);
+      // the paid tab goes away at once: leaving the page with the receipt still open must not keep it as "chưa thanh toán"
+      removeTab(paidId);
       toast.success(`Thanh toán thành công ${detail?.invoice?.invoiceCode || ''}`.trim());
       if (tabs.length > 1) toast.info(`Còn ${tabs.length - 1} đơn đang chờ ở các tab phía trên`);
       refreshShift(); // the cash of the sale is in the drawer now
@@ -1019,7 +1021,7 @@ const StaffPos = () => {
             <button type="button" onClick={() => { const id = receipt?.invoice?.invoiceId; resetSale(); navigate(`/staff/invoices?channel=pos&id=${id}`); }}
               className="px-4 py-2 rounded-xl border border-gray-200 text-sm">Xem hoá đơn</button>
             <button type="button" onClick={resetSale} className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-semibold">
-              {tabs.length > 1 ? 'Sang đơn đang chờ' : 'Đơn mới'}
+              {tabs.some((tab) => tab.cart.length > 0) ? 'Sang đơn đang chờ' : 'Đơn mới'}
             </button>
           </>
         )}>

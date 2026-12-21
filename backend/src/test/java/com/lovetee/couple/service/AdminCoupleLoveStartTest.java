@@ -72,6 +72,18 @@ class AdminCoupleLoveStartTest {
     }
 
     @Test
+    void milestonesAlreadyReceivedAreDatedFromTheNewStart() {
+        Milestone day100 = Milestone.builder().milestoneId(1).requiredDays(100).build();
+        CoupleMilestoneReward reward = CoupleMilestoneReward.builder().coupleId(5).milestone(day100)
+                .achievedAt(LocalDateTime.of(2026, 12, 19, 19, 45, 30)).build();
+        when(rewardRepository.findByCoupleIdWithMilestone(5)).thenReturn(List.of(reward));
+
+        service.changeLoveStart(5, LocalDate.of(2025, 6, 1));
+
+        assertThat(reward.getAchievedAt()).isEqualTo(LocalDateTime.of(2025, 9, 9, 0, 0));
+    }
+
+    @Test
     void theCounterCannotGoBelowAMilestoneAlreadyReached() {
         Milestone day365 = Milestone.builder().milestoneId(3).requiredDays(365).build();
         when(rewardRepository.findByCoupleIdWithMilestone(5))

@@ -9,6 +9,7 @@ import com.lovetee.common.exception.ResourceNotFoundException;
 import com.lovetee.common.response.PageResponse;
 import com.lovetee.couple.dto.response.*;
 import com.lovetee.couple.entity.Couple;
+import com.lovetee.couple.entity.CoupleMilestoneReward;
 import com.lovetee.couple.entity.CoupleStatus;
 import com.lovetee.couple.repository.CoupleMilestoneRewardRepository;
 import com.lovetee.couple.repository.CouplePointLogRepository;
@@ -138,8 +139,9 @@ public class AdminCoupleService {
 
     /**
      * Moves the love-day counter of an active couple to start at loveStartDate 00:00 (today: not after now) and the
-     * shown "ngày bắt đầu yêu" with it. Milestones the new love days reach are granted at once (both members are told);
-     * a date that would bring the counter below a milestone already received is refused.
+     * shown "ngày bắt đầu yêu" with it. Milestones already received get achieved_at = new start + required days, so
+     * the timeline stays in order; milestones the new love days reach are granted at once (both members are told).
+     * A date that would bring the counter below a milestone already received is refused.
      */
     @Transactional
     public AdminCoupleDetailResponse changeLoveStart(Integer coupleId, LocalDate loveStartDate) {
@@ -154,7 +156,8 @@ public class AdminCoupleService {
         }
         LocalDateTime pairedAt = loveStartDate.atStartOfDay();
         long loveDays = LoveDayCalculator.loveDays(pairedAt, now);
-        int reached = rewardRepository.findByCoupleIdWithMilestone(coupleId).stream()
+        List<CoupleMilestoneReward> received = rewardRepository.findByCoupleIdWithMilestone(coupleId);
+        int reached = received.stream()
                 .mapToInt(reward -> reward.getMilestone().getRequiredDays()).max().orElse(0);
         if (loveDays < reached) {
             throw new BadRequestException("Cặp đôi đã đạt mốc " + reached + " ngày, ngày bắt đầu yêu phải từ "
@@ -163,6 +166,8 @@ public class AdminCoupleService {
         }
         couple.setPairedAt(pairedAt);
         couple.setAnniversaryDate(loveStartDate);
+        received.forEach(reward -> reward.setAchievedAt(
+                LoveDayCalculator.reachedAt(pairedAt, reward.getMilestone().getRequiredDays())));
         coupleRepository.saveAndFlush(couple);
         milestoneService.checkAndGrant(couple);
         return detail(coupleId);

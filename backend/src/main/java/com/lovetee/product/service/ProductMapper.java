@@ -67,6 +67,14 @@ public class ProductMapper {
                 .toList();
     }
 
+    /**
+     * Variants whose stock the admin sees: the active ones, or all of them for a discontinued product (its stock is
+     * kept, only hidden from the shop).
+     */
+    public List<ProductVariant> stockedVariantsOf(Product product) {
+        return variantsOf(product, Boolean.TRUE.equals(product.getIsActive()));
+    }
+
     /** stock: available per variant for the shop view, stock on hand for the admin view. */
     public ProductSummaryResponse toSummary(Product product, boolean shopView, Map<Long, Integer> stock) {
         List<ProductVariant> variants = variantsOf(product, shopView);
@@ -100,7 +108,8 @@ public class ProductMapper {
                 .colors(sellable.stream().map(ProductVariant::getColor).distinct().toList())
                 .sizes(sellable.stream().map(ProductVariant::getSize).distinct().toList())
                 .variantCount(variants.size())
-                .totalStock(sellable.stream().mapToInt(v -> stock.getOrDefault(v.getVariantId(), 0)).sum())
+                .totalStock((shopView ? sellable : stockedVariantsOf(product)).stream()
+                        .mapToInt(v -> stock.getOrDefault(v.getVariantId(), 0)).sum())
                 .createdAt(product.getCreatedAt())
                 .updatedAt(product.getUpdatedAt())
                 .build();
@@ -127,7 +136,7 @@ public class ProductMapper {
                 .thumbnailUrl(thumbnailUrl(product))
                 .allowCustomization(product.getAllowCustomization())
                 .isActive(product.getIsActive())
-                .totalStock(sellable.stream().mapToInt(v -> {
+                .totalStock((shopView ? sellable : stockedVariantsOf(product)).stream().mapToInt(v -> {
                     StockLevel level = levels.getOrDefault(v.getVariantId(), StockLevel.NONE);
                     return shopView ? level.available() : level.stock();
                 }).sum())

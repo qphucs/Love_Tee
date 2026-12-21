@@ -268,7 +268,7 @@ export const CouplesPage = () => (
   <div className="list-page space-y-5">
     <div>
       <h2 className="text-xl font-bold text-gray-900">Cặp đôi đang yêu</h2>
-      <p className="text-sm text-gray-500 mt-1">Ngày yêu tính từ lúc hai người ghép đôi (đến từng giây), không ai chỉnh sửa được.</p>
+      <p className="text-sm text-gray-500 mt-1">Ngày yêu tính từ lúc hai người ghép đôi (đến từng giây). Admin sửa được ngày bắt đầu yêu trong chi tiết cặp đang yêu.</p>
     </div>
     <CouplesTab />
   </div>

@@ -17,7 +17,8 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Admin product list (plain SQL: filters and sort on the total stock on hand of the active variants) and the
+ * Admin product list (plain SQL: filters and sort on the total stock on hand of the active variants; a discontinued
+ * product keeps its stock, so all its variants count) and the
  * sales of a product. The search returns the product ids of one page; the service loads the products.
  */
 @Repository
@@ -42,7 +43,7 @@ public class AdminProductQuery {
                 SELECT COALESCE(SUM(i.stock_quantity), 0) AS total_stock
                 FROM product_variants v
                 JOIN inventories i ON i.variant_id = v.variant_id
-                WHERE v.product_id = p.product_id AND v.is_active = 1
+                WHERE v.product_id = p.product_id AND (v.is_active = 1 OR p.is_active = 0)
             ) s
             WHERE p.deleted_at IS NULL AND p.is_gift = 0
             """;
