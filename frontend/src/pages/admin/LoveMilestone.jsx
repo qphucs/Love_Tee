@@ -211,8 +211,8 @@ const CouplesTab = () => {
               ))}
             </ul>
             <div className="list-scroll hidden md:block overflow-x-auto">
-            <table className="w-full table-fixed text-sm min-w-[680px]">
-              <colgroup><col className="w-[38%]" /><col className="w-[20%]" /><col className="w-[18%]" /><col className="w-[18%]" /><col className="w-12" /></colgroup>
+            <table className="w-full table-fixed text-sm min-w-[820px]">
+              <colgroup><col className="w-16" /><col className="w-[32%]" /><col className="w-[20%]" /><col className="w-[16%]" /><col className="w-36" /><col className="w-32" /></colgroup>
               <thead className="bg-gray-50 text-gray-500 text-left">
                 <tr>
                   <th className="px-4 py-3 font-medium w-14">STT</th>

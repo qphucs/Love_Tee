@@ -18,13 +18,14 @@ import useConfirm from '../../hooks/useConfirm';
 import useToast from '../../hooks/useToast';
 import useUnsavedChanges, { isDirty } from '../../hooks/useUnsavedChanges';
 import { adminGiftApi } from '../../services/adminApi';
+import { assetUrl } from '../../services/apiClient';
 
 const FILTER_DEFAULTS = { status: '' };
 
 const receiptLink = (gift) => `/admin/inventory?tab=import&new=import&variantId=${gift.variantId}`;
 
 const GiftThumb = ({ gift, size = 'h-12 w-12' }) => (gift.imageUrl
-  ? <img src={gift.imageUrl} alt="" className={`${size} shrink-0 rounded-lg object-cover bg-warm-50`} />
+  ? <img src={assetUrl(gift.imageUrl)} alt="" className={`${size} shrink-0 rounded-lg object-cover bg-warm-50`} />
   : <span className={`${size} shrink-0 rounded-lg bg-amber-50 flex items-center justify-center`}><Gift className="w-5 h-5 text-amber-700" aria-hidden="true" /></span>);
 
 const ActivePill = ({ active }) => (
