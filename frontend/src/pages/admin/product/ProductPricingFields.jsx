@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Percent, X } from 'lucide-react';
+import { Percent, Settings2, X } from 'lucide-react';
 import { MoneyInput } from '../../../components/ui/NumberInput';
 import { adminPromotionApi } from '../../../services/adminApi';
 import formatCurrency from '../../../utils/formatCurrency';
@@ -51,7 +51,10 @@ const ProductCampaigns = ({ productId, base }) => {
     <div className="rounded-xl border border-gray-100 p-3 space-y-2">
       <div className="flex items-center justify-between gap-2">
         <p className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-700"><Percent className="h-4 w-4" /> Chương trình giảm giá</p>
-        <Link to="/admin/promotions" className="text-xs font-medium text-primary-600 hover:underline">Quản lý chương trình</Link>
+        <Link to="/admin/promotions"
+          className="inline-flex items-center gap-1 rounded-lg border border-primary-200 bg-primary-50 px-3 py-1.5 text-xs font-semibold text-primary-700 hover:bg-primary-100">
+          <Settings2 className="h-3.5 w-3.5" /> Quản lý chương trình
+        </Link>
       </div>
       {!productId ? (
         <p className="text-xs text-gray-500">Lưu sản phẩm trước, rồi thêm vào một chương trình giảm giá để giảm % giá bán.</p>
