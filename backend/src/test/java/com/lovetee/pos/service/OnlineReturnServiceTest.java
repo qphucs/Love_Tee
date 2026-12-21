@@ -80,7 +80,7 @@ class OnlineReturnServiceTest {
                 com.lovetee.checkout.entity.InvoiceRefund.builder().refundId(1).method("wallet").build(), "hoàn tiền"));
         vouchers = mock(VoucherService.class);
         service = new OnlineReturnService(invoices, mock(InvoiceHistoryRepository.class), returns, counter, staff,
-                stock.service, stock.variantRepository, vouchers, payments, mock(CustomerProfileRepository.class),
+                stock.service, vouchers, payments, mock(CustomerProfileRepository.class),
                 mock(NotificationService.class),
                 mock(com.lovetee.returnrequest.ReturnRequestRepository.class), clock);
     }

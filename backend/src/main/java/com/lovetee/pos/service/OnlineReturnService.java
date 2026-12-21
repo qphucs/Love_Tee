@@ -63,7 +63,6 @@ public class OnlineReturnService {
     private final PosReturnService posReturnService;
     private final StaffAccessService staffAccessService;
     private final InventoryService inventoryService;
-    private final ProductVariantRepository variantRepository;
     private final VoucherService voucherService;
     private final InvoiceWalletPayments walletPayments;
     private final CustomerProfileRepository customerProfileRepository;
@@ -213,15 +212,6 @@ public class OnlineReturnService {
                         "Hàng lỗi khách trả " + saved.getReturnCode() + " (" + saved.getReason() + ")",
                         invoice.getInvoiceId().intValue(), user.accountId());
                 continue;
-            }
-            boolean sellable = variantRepository.findById(line.getVariantId().longValue())
-                    .map(variant -> Boolean.TRUE.equals(variant.getIsActive()) && variant.getProduct() != null
-                            && Boolean.TRUE.equals(variant.getProduct().getIsActive()))
-                    .orElse(false);
-            if (!sellable) {
-                inventoryService.change(line.getVariantId(), -line.getQuantity(), StockMovementType.DISCONTINUE,
-                        "Hàng trả " + saved.getReturnCode() + " thuộc sản phẩm đã ngừng kinh doanh",
-                        invoice.getInvoiceId().intValue(), user.accountId());
             }
         }
         // the customer's open request is answered by this return

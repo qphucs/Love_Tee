@@ -56,7 +56,7 @@ class PosReturnDefectiveTest {
     void setUp() {
         Clock clock = Clock.fixed(Instant.parse("2026-11-02T08:00:00Z"), ZONE);
         service = new PosReturnService(invoiceRepository, returnRepository, staffAccessService,
-                mock(StaffProfileRepository.class), inventoryService, variantRepository,
+                mock(StaffProfileRepository.class), inventoryService,
                 mock(com.lovetee.voucher.repository.InvoiceVoucherRepository.class), mock(com.lovetee.voucher.service.VoucherService.class), mock(PosService.class),
                 mock(ShopInvoiceService.class), openShift(),
                 mock(com.lovetee.checkout.service.InvoiceWalletPayments.class,

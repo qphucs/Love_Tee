@@ -96,7 +96,7 @@ class PosReturnServiceTest {
         walletPayments = mock(com.lovetee.checkout.service.InvoiceWalletPayments.class,
                 call -> com.lovetee.checkout.entity.InvoiceRefund.builder().refundId(1).build());
         service = new PosReturnService(invoiceRepository, returnRepository, access, mock(StaffProfileRepository.class),
-                stock.service, variantRepository, mock(com.lovetee.voucher.repository.InvoiceVoucherRepository.class), voucherService, posService, shopInvoiceService, PosShiftTestSupport.openShift(), walletPayments,
+                stock.service, mock(com.lovetee.voucher.repository.InvoiceVoucherRepository.class), voucherService, posService, shopInvoiceService, PosShiftTestSupport.openShift(), walletPayments,
                 mock(com.lovetee.returnrequest.ReturnRequestRepository.class),
                 Clock.fixed(NOW.atZone(InMemoryStock.VN).toInstant(), InMemoryStock.VN));
     }
@@ -417,15 +417,14 @@ class PosReturnServiceTest {
     }
 
     @Test
-    void goodsOfADiscontinuedProductComeBackAndLeaveAgainSoTheShelfStaysAtZero() {
+    void goodsOfADiscontinuedProductComeBackIntoItsKeptStock() {
         discontinuedVariants.add(1L);
         posInvoice(250_000, 250_000, line(100, 1, 2, 125_000));
 
         service.createReturn(POS1, returning("cash", 100L, 2));
 
-        assertThat(stock.movements).extracting(StockMovement::getType).containsExactly("pos_return", "discontinue");
-        assertThat(stock.movements).extracting(StockMovement::getChangeQty).containsExactly(2, -2);
-        assertThat(stock.quantity(1)).isZero();
-        assertThat(stock.ledgerTotal(1)).isZero();
+        assertThat(stock.movements).extracting(StockMovement::getType).containsExactly("pos_return");
+        assertThat(stock.movements).extracting(StockMovement::getChangeQty).containsExactly(2);
+        assertThat(stock.ledgerTotal(1)).isEqualTo(stock.quantity(1));
     }
 }

@@ -113,26 +113,25 @@ public class AdminProductController {
         return new ApiResponse<>(true, "Đã cập nhật sản phẩm", adminProductService.updateProduct(productId, request));
     }
 
-    /** What "Ngừng kinh doanh" would do: SKUs and units going to 0, pending orders that block it. */
+    /** What "Ngừng kinh doanh" would do: SKUs and units in stock (kept), pending orders that block it. */
     @Operation(summary = "Kiểm tra trước khi ngừng kinh doanh",
-            description = "Số SKU và số sản phẩm sẽ về 0, và các đơn online đang pending chặn thao tác này.")
+            description = "Số SKU và số sản phẩm đang tồn (giữ nguyên khi ngừng), và các đơn online đang pending chặn thao tác này.")
     @GetMapping("/products/{productId}/discontinue-check")
     public ApiResponse<DiscontinueCheck> checkDiscontinue(@PathVariable Long productId) {
         return ApiResponse.success(adminProductService.checkProductDiscontinue(productId));
     }
 
-    /** isActive false = "Ngừng kinh doanh" (stock of every SKU to 0), true = "Kinh doanh lại" (stock stays 0). */
+    /** isActive false = "Ngừng kinh doanh" (hidden from the shop, stock kept), true = "Kinh doanh lại". */
     @Operation(summary = "Ngừng / kinh doanh lại sản phẩm",
-            description = "isActive = false: ngừng kinh doanh, tồn của mọi SKU về 0 với biến động discontinue (cùng một transaction). isActive = true: kinh doanh lại, tồn vẫn 0.")
+            description = "isActive = false: ngừng kinh doanh, ẩn khỏi cửa hàng và máy bán tại quầy, số tồn giữ nguyên. isActive = true: kinh doanh lại với số tồn đang có.")
     @PutMapping("/products/{productId}/status")
     public ApiResponse<StatusChangeResult> updateProductStatus(
             @PathVariable Long productId,
             @Valid @RequestBody StatusUpdateRequest request) {
         StatusChangeResult result = adminProductService.setProductStatus(productId, request.getIsActive());
         String message = request.getIsActive()
-                ? "Đã kinh doanh lại " + result.code() + ". Số tồn vẫn là 0, hãy lập phiếu nhập hàng để bán"
-                : "Đã ngừng kinh doanh " + result.code() + ". Số tồn của " + result.skuWrittenOff() + " SKU (tổng "
-                        + result.unitsWrittenOff() + " sản phẩm) đã về 0";
+                ? "Đã kinh doanh lại " + result.code()
+                : "Đã ngừng kinh doanh " + result.code() + ". Sản phẩm không còn hiện trên cửa hàng, số tồn giữ nguyên";
         return new ApiResponse<>(true, message, result);
     }
 
@@ -179,8 +178,8 @@ public class AdminProductController {
             @Valid @RequestBody StatusUpdateRequest request) {
         StatusChangeResult result = adminProductService.setVariantStatus(variantId, request.getIsActive());
         String message = request.getIsActive()
-                ? "Đã mở bán lại " + result.code() + ". Số tồn vẫn là 0"
-                : "Đã ngừng kinh doanh " + result.code() + " (" + result.unitsWrittenOff() + " sản phẩm về 0)";
+                ? "Đã mở bán lại " + result.code()
+                : "Đã ngừng kinh doanh " + result.code() + ". Số tồn giữ nguyên";
         return new ApiResponse<>(true, message, result);
     }
 

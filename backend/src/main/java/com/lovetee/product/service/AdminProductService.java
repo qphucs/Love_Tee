@@ -52,9 +52,9 @@ import java.util.stream.Collectors;
 /**
  * Admin management of products, variants and images. Nothing is deleted:
  * - "Xoá" / "Ngừng kinh doanh" a product: refused while pending online orders contain it; otherwise, in one
- *   transaction, the product and all its variants are turned off and their whole stock goes to 0 ('discontinue'
- *   movements). "Kinh doanh lại" turns them on again with stock 0: stock comes back only
- *   through a stock receipt. A variant is discontinued the same way, for its SKU only.
+ *   transaction, the product and all its variants are turned off: they leave the shop and the counter, and their stock
+ *   stays as it is. "Kinh doanh lại" turns them on again with that same stock. A variant is discontinued the same way,
+ *   for its SKU only.
  * - Stock is never edited here: it changes only through stock documents, sales and cancellations (InventoryService).
  * - Codes are generated: product_code by the database (SP000001), SKU {product code}-{màu}-{size} by SkuGenerator;
  *   neither can be changed. Prices of old invoices are snapshots and do not follow a new price.
@@ -246,7 +246,7 @@ public class AdminProductService {
         return discontinueCheck(product.getProductCode(), product.getProductName(), product.getVariants());
     }
 
-    /** false = "Ngừng kinh doanh" (stock of every SKU to 0), true = "Kinh doanh lại" (stock stays 0). */
+    /** false = "Ngừng kinh doanh" (hidden from the shop, stock kept), true = "Kinh doanh lại". */
     public StatusChangeResult setProductStatus(Long productId, boolean active) {
         Product product = lockProduct(productId);
         Integer actor = securityUtils.getCurrentAccountId();
@@ -281,11 +281,8 @@ public class AdminProductService {
         }
         product.setIsActive(false);
         productRepository.save(product);
-        WriteOff writeOff = inventoryService.writeOffVariants(variantIds(product.getVariants()),
-                "Ngừng kinh doanh sản phẩm " + product.getProductCode(), actor);
-        log.info("Account {} discontinued product {}: {} SKU(s), {} unit(s) written off", actor, product.getProductCode(),
-                writeOff.skuCount(), writeOff.units());
-        return new StatusChangeResult(product.getProductCode(), false, writeOff.skuCount(), writeOff.units(), changed);
+        log.info("Account {} discontinued product {} ({} variant(s)), stock kept", actor, product.getProductCode(), changed);
+        return new StatusChangeResult(product.getProductCode(), false, 0, 0, changed);
     }
 
     /** Recent sales of the product (invoice snapshots), newest first. */
@@ -454,7 +451,7 @@ public class AdminProductService {
                 + variant.getColor(), List.of(variant));
     }
 
-    /** false = discontinue this SKU (its stock to 0 everywhere), true = sell it again (stock stays 0). */
+    /** false = discontinue this SKU (hidden, stock kept), true = sell it again. */
     public StatusChangeResult setVariantStatus(Long variantId, boolean active) {
         ProductVariant variant = findVariant(variantId);
         Product product = lockProduct(variant.getProduct().getProductId());
@@ -477,10 +474,8 @@ public class AdminProductService {
         }
         variant.setIsActive(false);
         variantRepository.save(variant);
-        WriteOff writeOff = inventoryService.writeOffVariants(List.of(variant.getVariantId().intValue()),
-                "Ngừng kinh doanh biến thể " + variant.getSku(), actor);
-        log.info("Account {} discontinued variant {}: {} unit(s) written off", actor, variant.getSku(), writeOff.units());
-        return new StatusChangeResult(variant.getSku(), false, writeOff.skuCount(), writeOff.units(), 1);
+        log.info("Account {} discontinued variant {}, stock kept", actor, variant.getSku());
+        return new StatusChangeResult(variant.getSku(), false, 0, 0, 1);
     }
 
     // ---------------------------------------------------------------- images

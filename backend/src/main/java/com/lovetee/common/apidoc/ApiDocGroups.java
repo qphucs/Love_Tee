@@ -50,7 +50,7 @@ public final class ApiDocGroups {
     public static final String ADMIN_CATEGORY = "Danh mục";
     public static final String ADMIN_CATEGORY_DESC = "Mã DM0001 tự sinh. Không tắt được khi còn sản phẩm đang bán hoặc danh mục con đang hoạt động.";
     public static final String ADMIN_PRODUCT = "Sản phẩm & biến thể";
-    public static final String ADMIN_PRODUCT_DESC = "Mã SP000001 và SKU tự sinh. \"Xoá\" là ngừng kinh doanh: tồn của mọi SKU về 0 và ghi sổ kho.";
+    public static final String ADMIN_PRODUCT_DESC = "Mã SP000001 và SKU tự sinh. \"Xoá\" là ngừng kinh doanh: ẩn khỏi cửa hàng, số tồn giữ nguyên.";
     public static final String ADMIN_STORE = "Thông tin cửa hàng";
     public static final String ADMIN_STORE_DESC = "Tên, SĐT, email, địa chỉ và lời cảm ơn in trên hoá đơn của cửa hàng duy nhất.";
     public static final String ADMIN_STAFF = "Nhân viên";

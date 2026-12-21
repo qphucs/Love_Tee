@@ -66,7 +66,6 @@ public class PosReturnService {
     private final StaffAccessService staffAccessService;
     private final StaffProfileRepository staffProfileRepository;
     private final InventoryService inventoryService;
-    private final ProductVariantRepository variantRepository;
     private final InvoiceVoucherRepository invoiceVoucherRepository;
     private final VoucherService voucherService;
     private final PosService posService;
@@ -217,15 +216,6 @@ public class PosReturnService {
                         "Hàng lỗi khách trả " + saved.getReturnCode() + " (" + saved.getReason() + ")",
                         invoice.getInvoiceId().intValue(), user.accountId());
                 continue;
-            }
-            boolean sellable = variantRepository.findById(line.getVariantId().longValue())
-                    .map(variant -> Boolean.TRUE.equals(variant.getIsActive()) && variant.getProduct() != null
-                            && Boolean.TRUE.equals(variant.getProduct().getIsActive()))
-                    .orElse(false);
-            if (!sellable) {
-                inventoryService.change(line.getVariantId(), -line.getQuantity(), StockMovementType.DISCONTINUE,
-                        "Hàng trả " + saved.getReturnCode() + " thuộc sản phẩm đã ngừng kinh doanh", invoice.getInvoiceId().intValue(),
-                        user.accountId());
             }
         }
         if (everything) {

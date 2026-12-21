@@ -6,7 +6,6 @@ import com.lovetee.category.CategoryTree;
 import com.lovetee.common.exception.BadRequestException;
 import com.lovetee.common.exception.ConflictException;
 import com.lovetee.common.util.SecurityUtils;
-import com.lovetee.inventory.entity.StockMovement;
 import com.lovetee.inventory.service.InMemoryStock;
 import com.lovetee.product.dto.admin.AdminProductDtos.DiscontinueCheck;
 import com.lovetee.product.dto.admin.AdminProductDtos.StatusChangeResult;
@@ -62,7 +61,7 @@ class ProductDiscontinueTest {
     }
 
     @Test
-    void theDialogTellsHowMuchStockGoesToZero() {
+    void theDialogTellsHowMuchStockThereIs() {
         DiscontinueCheck check = service.checkProductDiscontinue(5L);
 
         assertThat(check.skuWithStock()).isEqualTo(1);
@@ -83,31 +82,25 @@ class ProductDiscontinueTest {
     }
 
     @Test
-    void discontinuingTurnsEverythingOffAndWritesTheStockOff() {
+    void discontinuingTurnsEverythingOffAndKeepsTheStock() {
         StatusChangeResult result = service.setProductStatus(5L, false);
 
         assertThat(product.getIsActive()).isFalse();
         assertThat(product.getVariants()).allSatisfy(variant -> assertThat(variant.getIsActive()).isFalse());
-        assertThat(result.skuWrittenOff()).isEqualTo(1);
-        assertThat(result.unitsWrittenOff()).isEqualTo(7);
-        assertThat(stock.quantity(10)).isZero();
-        assertThat(stock.movements).extracting(StockMovement::getChangeQty).containsExactly(-7);
-        assertThat(stock.movements).allSatisfy(movement -> {
-            assertThat(movement.getType()).isEqualTo("discontinue");
-            assertThat(movement.getReason()).isEqualTo("Ngừng kinh doanh sản phẩm SP000005");
-            assertThat(movement.getCreatedByAccountId()).isEqualTo(7);
-        });
+        assertThat(result.unitsWrittenOff()).isZero();
+        assertThat(stock.quantity(10)).isEqualTo(7);
+        assertThat(stock.movements).isEmpty();
     }
 
     @Test
-    void reactivatingKeepsTheStockAtZero() {
+    void reactivatingSellsTheSameStockAgain() {
         service.setProductStatus(5L, false);
         StatusChangeResult result = service.setProductStatus(5L, true);
 
         assertThat(result.active()).isTrue();
         assertThat(product.getIsActive()).isTrue();
         assertThat(product.getVariants()).allSatisfy(variant -> assertThat(variant.getIsActive()).isTrue());
-        assertThat(stock.quantity(10)).isZero();
+        assertThat(stock.quantity(10)).isEqualTo(7);
     }
 
     @Test
@@ -123,12 +116,12 @@ class ProductDiscontinueTest {
     void aVariantIsDiscontinuedAloneForItsSku() {
         StatusChangeResult result = service.setVariantStatus(10L, false);
 
-        assertThat(result.unitsWrittenOff()).isEqualTo(7);
+        assertThat(result.unitsWrittenOff()).isZero();
         assertThat(product.getVariants().get(0).getIsActive()).isFalse();
         assertThat(product.getVariants().get(1).getIsActive()).isTrue();
         assertThat(product.getIsActive()).isTrue();
-        assertThat(stock.movements).allSatisfy(movement ->
-                assertThat(movement.getReason()).isEqualTo("Ngừng kinh doanh biến thể SP000005-TRANG-M"));
+        assertThat(stock.quantity(10)).isEqualTo(7);
+        assertThat(stock.movements).isEmpty();
     }
 
     @Test
