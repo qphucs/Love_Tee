@@ -472,7 +472,7 @@ const ProductFormContent = () => {
                   return <p className="mt-1 text-xs text-amber-700">Tất cả biến thể đều có giá riêng; sửa giá ở bảng biến thể bên dưới.</p>;
                 })()}
               </div>
-              <ProductPricingFields info={info} errors={fieldErrors} productId={product?.productId}
+              <ProductPricingFields info={info} errors={fieldErrors}
                 onChange={(patch) => {
                   setInfo((previous) => ({ ...previous, ...patch }));
                   setFieldErrors((previous) => ({ ...previous, pairPrice: undefined, pairWindow: undefined }));
