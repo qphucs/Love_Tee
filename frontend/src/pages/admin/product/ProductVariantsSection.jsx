@@ -291,7 +291,7 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
         images={colorWindow ? colorImagesOf(colorWindow) : []} onClose={() => setColorWindow(null)} onChanged={onChanged}
         onNotice={({ type, text }) => (type === 'error' ? toast.error(text) : toast.success(text))} />
 
-      <Modal open={Boolean(adding)} size="md" onClose={closeForm} closeDisabled={saving} title="Thêm biến thể"
+      <Modal open={Boolean(adding)} size="xl" onClose={closeForm} closeDisabled={saving} title="Thêm biến thể"
         footer={(
           <>
             <button type="button" onClick={closeForm} disabled={saving} className="px-4 py-2 rounded-xl border border-gray-200 text-sm text-gray-600">Hủy</button>
