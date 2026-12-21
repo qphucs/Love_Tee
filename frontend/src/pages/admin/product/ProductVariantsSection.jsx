@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Plus, History, PackagePlus, Loader2, QrCode } from 'lucide-react';
+import { Plus, History, PackagePlus, Loader2, QrCode, ChevronDown, Search, X } from 'lucide-react';
 import ProductQrModal from './ProductQrModal';
 import { adminProductApi } from '../../../services/adminApi';
 import { inventoryApi } from '../../../services/storeApi';
@@ -26,6 +26,73 @@ import { DEFAULT_GENDER, GENDER_LABELS, genderSuffix, inputClass, marginOf } fro
 const EMPTY_VARIANT = { colors: [], sizes: [], priceOverride: null };
 const sameText = (a, b) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase();
 const chipClass = (on) => `inline-flex items-center justify-center gap-2 min-w-12 h-10 px-3.5 rounded-lg border text-sm ${on ? 'border-primary-600 bg-primary-50 text-primary-700 font-semibold' : 'border-gray-200 bg-white text-gray-700 hover:border-primary-300'}`;
+
+/**
+ * Colour picker as a combobox: the chosen colours stay as chips, the list (searchable, with checkboxes) opens on
+ * demand, so a long colour catalogue never floods the form.
+ */
+const ColorCombobox = ({ colors, selected, onToggle, onClear }) => {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const box = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = (event) => { if (box.current && !box.current.contains(event.target)) setOpen(false); };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [open]);
+  const text = query.trim().toLowerCase();
+  const shown = colors.filter((color) => !text || color.name.toLowerCase().includes(text));
+  const hexOf = (name) => colors.find((color) => color.name === name)?.hexCode;
+  return (
+    <div ref={box} className="relative">
+      <div role="button" tabIndex={0} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((value) => !value)}
+        onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setOpen((value) => !value); } }}
+        className={`min-h-11 w-full flex flex-wrap items-center gap-1.5 rounded-xl border bg-white px-3 py-2 text-left cursor-pointer ${open ? 'border-primary-400 ring-2 ring-primary-100' : 'border-gray-200 hover:border-primary-300'}`}>
+        {selected.length === 0 && <span className="text-gray-400">Chọn màu…</span>}
+        {selected.map((name) => (
+          <span key={name} className="inline-flex items-center gap-1.5 rounded-full bg-primary-50 border border-primary-200 pl-2 pr-1 py-0.5 text-xs font-semibold text-primary-700">
+            <span className="w-3 h-3 rounded-full border border-gray-300" style={{ backgroundColor: hexOf(name) }} aria-hidden="true" />
+            {name}
+            <button type="button" aria-label={`Bỏ màu ${name}`} onClick={(event) => { event.stopPropagation(); onToggle(name); }}
+              className="rounded-full p-0.5 hover:bg-primary-100"><X className="w-3 h-3" /></button>
+          </span>
+        ))}
+        <span className="ml-auto flex items-center gap-1 text-gray-400">
+          {selected.length > 0 && (
+            <button type="button" onClick={(event) => { event.stopPropagation(); onClear(); }} className="text-xs hover:text-red-600">Bỏ hết</button>
+          )}
+          <ChevronDown className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} />
+        </span>
+      </div>
+      {open && (
+        <div className="absolute z-20 mt-1 w-full rounded-xl border border-gray-200 bg-white shadow-lg">
+          <div className="flex items-center gap-2 border-b border-gray-100 px-3 py-2">
+            <Search className="w-4 h-4 text-gray-400" />
+            <input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm màu…"
+              className="w-full bg-transparent text-sm outline-none" />
+          </div>
+          <ul role="listbox" aria-multiselectable="true" className="max-h-60 overflow-y-auto py-1">
+            {shown.length === 0 && <li className="px-3 py-2 text-xs text-gray-400">Không có màu phù hợp.</li>}
+            {shown.map((color) => {
+              const on = selected.includes(color.name);
+              return (
+                <li key={color.colorId} role="option" aria-selected={on}>
+                  <label className={`flex items-center gap-2.5 px-3 py-2 cursor-pointer hover:bg-gray-50 ${on ? 'bg-primary-50/60' : ''}`}>
+                    <input type="checkbox" checked={on} onChange={() => onToggle(color.name)} className="rounded text-primary-600" />
+                    <span className="w-4 h-4 rounded-full border border-gray-300" style={{ backgroundColor: color.hexCode }} aria-hidden="true" />
+                    <span className={on ? 'font-semibold text-primary-700' : 'text-gray-700'}>{color.name}</span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="border-t border-gray-100 px-3 py-1.5 text-[11px] text-gray-500">Đã chọn {selected.length} màu</p>
+        </div>
+      )}
+    </div>
+  );
+};
 
 const AVAILABLE_HELP = 'Có thể bán = Số lượng − Đang giữ: số khách còn đặt online được.';
 const LOW_STOCK = 3;
@@ -307,36 +374,34 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
           <div className="space-y-4 text-sm">
             {formError && <p className="text-red-600 bg-red-50 rounded-lg p-2">{formError}</p>}
             <p className="rounded-lg bg-gray-50 px-3 py-2.5 text-gray-600">
-              Chỉ hiện size và màu <strong>chưa có</strong>.{variants.length > 0 && <> Đã có: {variants.map((variant) => `${variant.size}/${variant.color}`).join(', ')}.</>}
+              Danh sách màu chỉ gồm màu còn thiếu size. Size đã có ở mọi màu đã chọn sẽ bị mờ.{variants.length > 0 && <> Đã có: {variants.map((variant) => `${variant.size}/${variant.color}`).join(', ')}.</>}
             </p>
             <div>
               <p className="font-semibold text-gray-800 mb-2">1. Chọn màu (được chọn nhiều) <span className="text-primary-600">*</span></p>
               {selectableColors.length === 0 && !attributes.loading && <p className="text-amber-700">Sản phẩm đã có đủ mọi tổ hợp size và màu đang dùng.</p>}
-              <div className="flex flex-wrap gap-2">
-                {selectableColors.map((color) => (
-                  <button key={color.colorId} type="button" aria-pressed={adding.form.colors.includes(color.name)}
-                    onClick={() => {
-                      const colors = adding.form.colors.includes(color.name) ? adding.form.colors.filter((item) => item !== color.name) : [...adding.form.colors, color.name];
-                      const offered = sizesToOffer(colors).map((size) => size.name);
-                      updateForm({ colors, sizes: adding.form.sizes.filter((size) => offered.includes(size)) });
-                    }}
-                    className={chipClass(adding.form.colors.includes(color.name))}>
-                    <span className="w-3.5 h-3.5 rounded-full border border-gray-300" style={{ backgroundColor: color.hexCode }} aria-hidden="true" />
-                    {color.name}
-                  </button>
-                ))}
-              </div>
+              <ColorCombobox colors={selectableColors} selected={adding.form.colors}
+                onToggle={(name) => {
+                  const colors = adding.form.colors.includes(name) ? adding.form.colors.filter((item) => item !== name) : [...adding.form.colors, name];
+                  const offered = sizesToOffer(colors).map((size) => size.name);
+                  updateForm({ colors, sizes: colors.length ? adding.form.sizes.filter((size) => offered.includes(size)) : adding.form.sizes });
+                }}
+                onClear={() => updateForm({ colors: [] })} />
             </div>
-            {adding.form.colors.length > 0 && (
+            {(
               <div>
-                <p className="font-semibold text-gray-800 mb-2">2. Chọn size <span className="text-primary-600">*</span></p>
+                <p className="font-semibold text-gray-800 mb-2">2. Chọn size (được chọn nhiều) <span className="text-primary-600">*</span></p>
                 <div className="flex flex-wrap gap-2">
-                  {sizesToOffer(adding.form.colors).map((size) => (
-                    <button key={size.sizeId} type="button" aria-pressed={adding.form.sizes.includes(size.name)} onClick={() => toggleSize(size.name)}
-                      className={chipClass(adding.form.sizes.includes(size.name))}>{size.name}</button>
-                  ))}
+                  {attributes.activeSizes.map((size) => {
+                    const offered = sizesToOffer(adding.form.colors.length ? adding.form.colors : selectableColors.map((color) => color.name))
+                      .some((item) => item.sizeId === size.sizeId);
+                    return (
+                      <button key={size.sizeId} type="button" disabled={!offered} aria-pressed={adding.form.sizes.includes(size.name)}
+                        onClick={() => toggleSize(size.name)} title={offered ? undefined : 'Màu đã chọn đã có size này'}
+                        className={`${chipClass(adding.form.sizes.includes(size.name))} disabled:opacity-40 disabled:cursor-not-allowed disabled:line-through`}>{size.name}</button>
+                    );
+                  })}
                 </div>
-                <p className="mt-2 text-xs text-gray-500">Chọn được nhiều màu và nhiều size. Sẽ tạo: <strong className="text-gray-900">{adding.form.sizes.length ? `${adding.form.colors.length * adding.form.sizes.length} biến thể (${adding.form.colors.join(', ')} × ${adding.form.sizes.join(', ')})` : 'chưa chọn size'}</strong></p>
+                <p className="mt-2 text-xs text-gray-500">Chọn được nhiều màu và nhiều size. Sẽ tạo: <strong className="text-gray-900">{adding.form.sizes.length && adding.form.colors.length ? `${adding.form.colors.length * adding.form.sizes.length} biến thể (${adding.form.colors.join(', ')} × ${adding.form.sizes.join(', ')})` : adding.form.colors.length ? 'chưa chọn size' : 'chưa chọn màu'}</strong></p>
               </div>
             )}
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
