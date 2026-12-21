@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  Plus, Edit3, Eye, Lock, Unlock, KeyRound,
+  Plus, Lock, Unlock, KeyRound,
   Loader2, UserSearch,
 } from 'lucide-react';
 import staffApi from '../../services/staffApi';
@@ -14,6 +14,7 @@ import ErrorState from '../../components/shared/ErrorState';
 import MoneyText from '../../components/shared/MoneyText';
 import Pagination from '../../components/shared/Pagination';
 import SortHeader from '../../components/shared/SortHeader';
+import RowActions from '../../components/shared/RowActions';
 import useListQuery from '../../hooks/useListQuery';
 import useConfirm from '../../hooks/useConfirm';
 import useToast from '../../hooks/useToast';
@@ -206,7 +207,7 @@ const formatDuration = (minutes) => {
 };
 
 /** Detail window: information, POS sales and work shifts. */
-const StaffDetailModal = ({ staffId, onClose, onEdit, onReset, onToggle }) => {
+const StaffDetailModal = ({ staffId, onClose }) => {
   const [detail, setDetail] = useState(null);
   const [error, setError] = useState(null);
   const [shifts, setShifts] = useState(null);
@@ -236,17 +237,7 @@ const StaffDetailModal = ({ staffId, onClose, onEdit, onReset, onToggle }) => {
   const staff = detail?.staff;
   return (
     <Modal open size="lg" onClose={onClose} title={staff ? `${staff.staffCode} · ${staff.fullName}` : 'Chi tiết nhân viên'}
-      footer={staff && (
-        <>
-          <button type="button" onClick={() => onEdit(staff)} className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-semibold hover:bg-primary-700 inline-flex items-center gap-1.5"><Edit3 className="w-4 h-4" /> Sửa</button>
-          <button type="button" onClick={() => onReset(staff)} className="px-4 py-2 rounded-xl border border-gray-200 text-sm font-semibold text-gray-700 hover:bg-gray-50 inline-flex items-center gap-1.5"><KeyRound className="w-4 h-4" /> Đặt lại mật khẩu</button>
-          <button type="button" onClick={() => onToggle(staff)}
-            className={`px-4 py-2 rounded-xl border text-sm font-semibold inline-flex items-center gap-1.5 ${staff.isActive
-              ? 'border-red-200 text-red-600 hover:bg-red-50' : 'border-green-200 text-green-700 hover:bg-green-50'}`}>
-            {staff.isActive ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />} {staff.isActive ? 'Chuyển nghỉ việc' : 'Làm việc lại'}
-          </button>
-        </>
-      )}>
+>
       <div className="space-y-6">
         {staff && <div><StatusBadge active={staff.isActive} activeText="Đang làm" inactiveText="Nghỉ việc" /></div>}
         {error ? <ErrorState title="Không tải được nhân viên" message={error.message} /> : !detail ? <Loading text="Đang tải..." /> : (
@@ -328,7 +319,6 @@ const StaffManagement = () => {
   const confirm = useConfirm();
   const [form, setForm] = useState(null); // { staff? }
   const [viewing, setViewing] = useState(null);
-  const [detailVersion, setDetailVersion] = useState(0); // bumped after a change made from the detail, so it loads again
   const [resetting, setResetting] = useState(null);
 
   const refresh = (message) => {
@@ -417,12 +407,13 @@ const StaffManagement = () => {
                     <td className="px-4 py-3"><StatusBadge active={staff.isActive} activeText="Đang làm" inactiveText="Nghỉ việc" /></td>
                     <td className="px-4 py-3 text-xs text-gray-500">{formatDateTime(staff.createdAt, { seconds: false })}</td>
                     <td className="px-4 py-3">
-                      <div className="flex items-center justify-end">
-                        <button type="button" onClick={() => setViewing(staff.staffId)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-700 hover:border-primary-300 hover:text-primary-600">
-                          <Eye className="w-3.5 h-3.5" /> Chi tiết
-                        </button>
-                      </div>
+                      <RowActions onDetail={() => setViewing(staff.staffId)} onEdit={() => setForm({ staff })} label={staff.fullName}
+                        extra={[
+                          { key: 'reset', label: 'Đặt lại mật khẩu', icon: KeyRound, onClick: () => setResetting(staff) },
+                          staff.isActive
+                            ? { key: 'toggle', label: 'Chuyển nghỉ việc', icon: Lock, tone: 'danger', onClick: () => toggleStaff(staff) }
+                            : { key: 'toggle', label: 'Làm việc lại', icon: Unlock, tone: 'ok', onClick: () => toggleStaff(staff) },
+                        ]} />
                     </td>
                   </tr>
                 ))}
@@ -439,10 +430,7 @@ const StaffManagement = () => {
       )}
       {resetting && <ResetPasswordModal staff={resetting} onClose={() => setResetting(null)} onDone={(message) => { setResetting(null); toast.success(message); }} />}
       {viewing && (
-        <StaffDetailModal key={`${viewing}-${detailVersion}`} staffId={viewing} onClose={() => setViewing(null)}
-          onEdit={(staff) => { setViewing(null); setForm({ staff }); }}
-          onReset={(staff) => { setViewing(null); setResetting(staff); }}
-          onToggle={async (staff) => { await toggleStaff(staff); setDetailVersion((version) => version + 1); }} />
+        <StaffDetailModal key={viewing} staffId={viewing} onClose={() => setViewing(null)} />
       )}
     </div>
   );

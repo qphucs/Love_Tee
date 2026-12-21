@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Heart, Loader2, Lock, MapPin, Pencil, Ticket, Unlock, UserPlus, UserSearch } from 'lucide-react';
+import { Heart, Loader2, Lock, MapPin, Ticket, Unlock, UserPlus, UserSearch } from 'lucide-react';
 import { CellStack, MobileCard } from '../ui';
 import formatCurrency from '../../utils/formatCurrency';
 import Modal from '../ui/Modal';
@@ -206,7 +206,6 @@ const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged, onOpenCu
   const [error, setError] = useState(null);
   const [editing, setEditing] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
-  const confirm = useConfirm();
   const toast = useToast();
 
   const load = useCallback(async () => {
@@ -222,29 +221,7 @@ const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged, onOpenCu
     load();
   }, [load]);
 
-  const toggleLock = async () => {
-    const current = detail.customer;
-    const next = current.status === 'blocked' ? 'active' : 'blocked';
-    const ok = await confirm(next === 'blocked' ? {
-      title: `Khoá khách hàng ${current.customerCode}?`,
-      message: `${current.fullName} sẽ không đăng nhập được. Dữ liệu, điểm và hoá đơn vẫn giữ nguyên.`,
-      confirmText: 'Khoá khách hàng',
-      tone: 'danger',
-      onConfirm: () => api.setStatus(customerId, next),
-    } : {
-      title: `Mở khoá khách hàng ${current.customerCode}?`,
-      message: `${current.fullName} sẽ đăng nhập và mua hàng lại được.`,
-      confirmText: 'Mở khoá',
-      onConfirm: () => api.setStatus(customerId, next),
-    });
-    if (!ok) return;
-    toast.success(next === 'blocked' ? `Đã khoá khách hàng ${current.customerCode}` : `Đã mở khoá khách hàng ${current.customerCode}`);
-    await load();
-    onChanged();
-  };
-
   const customer = detail?.customer;
-  const blocked = customer?.status === 'blocked';
   // "Sửa" ở dòng bảng: mở form sửa ngay khi thông tin khách đã tải xong
   useEffect(() => {
     if (startEditing && customer) {
@@ -257,19 +234,10 @@ const CustomerDrawer = ({ api, customerId, isAdmin, onClose, onChanged, onOpenCu
       badge={customer && <CustomerStatus status={customer.status} />}
       footer={customer && (
         <>
-          <button type="button" onClick={() => setEditing(true)} className="px-4 py-2 rounded-xl bg-warm-100 text-sm font-medium inline-flex items-center gap-1.5 hover:bg-warm-200">
-            <Pencil className="w-4 h-4" /> {isAdmin ? 'Sửa thông tin' : 'Sửa tên / SĐT'}
-          </button>
           {isAdmin && customer.adminAccount && (
             <span className="px-3 py-1.5 rounded-lg text-xs bg-indigo-50 text-indigo-700" title="Hồ sơ mua hàng của tài khoản quản trị: không khoá ở đây">
               Tài khoản quản trị · không khoá được
             </span>
-          )}
-          {isAdmin && !customer.adminAccount && (
-            <button type="button" onClick={toggleLock}
-              className={`px-4 py-2 rounded-xl text-sm font-medium inline-flex items-center gap-1.5 ${blocked ? 'bg-warm-900 text-white hover:bg-black' : 'bg-red-50 text-red-600 hover:bg-red-100'}`}>
-              {blocked ? <Unlock className="w-4 h-4" /> : <Lock className="w-4 h-4" />} {blocked ? 'Mở khóa' : 'Khóa'}
-            </button>
           )}
         </>
       )}>
@@ -390,6 +358,28 @@ const CustomerBoard = ({ api, isAdmin = false }) => {
   const [creating, setCreating] = useState(false);
   const [selected, setSelected] = useState(null);
   const [editRequest, setEditRequest] = useState(null); // id khách vừa bấm Sửa ở dòng bảng
+  const [drawerVersion, setDrawerVersion] = useState(0); // tăng sau khi khoá / mở khoá để chi tiết đang mở tải lại
+  const confirm = useConfirm();
+
+  const toggleLock = async (current) => {
+    const next = current.status === 'blocked' ? 'active' : 'blocked';
+    const ok = await confirm(next === 'blocked' ? {
+      title: `Khoá khách hàng ${current.customerCode}?`,
+      message: `${current.fullName} sẽ không đăng nhập được. Dữ liệu, điểm và hoá đơn vẫn giữ nguyên.`,
+      confirmText: 'Khoá khách hàng',
+      tone: 'danger',
+      onConfirm: () => api.setStatus(current.customerId, next),
+    } : {
+      title: `Mở khoá khách hàng ${current.customerCode}?`,
+      message: `${current.fullName} sẽ đăng nhập và mua hàng lại được.`,
+      confirmText: 'Mở khoá',
+      onConfirm: () => api.setStatus(current.customerId, next),
+    });
+    if (!ok) return;
+    toast.success(next === 'blocked' ? `Đã khoá khách hàng ${current.customerCode}` : `Đã mở khoá khách hàng ${current.customerCode}`);
+    load();
+    setDrawerVersion((version) => version + 1);
+  };
 
   const items = list?.items || [];
   const onSort = (sort) => setParams({ sort });
@@ -493,7 +483,10 @@ const CustomerBoard = ({ api, isAdmin = false }) => {
                       <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{formatDateTime(customer.createdAt, { seconds: false })}</td>
                       <td className="px-4 py-3">
                         <RowActions onDetail={() => setSelected(customer.customerId)}
-                          onEdit={() => { setEditRequest(customer.customerId); setSelected(customer.customerId); }} label={customer.customerCode} />
+                          onEdit={() => { setEditRequest(customer.customerId); setSelected(customer.customerId); }} label={customer.customerCode}
+                          extra={[isAdmin && !customer.adminAccount && (customer.status === 'blocked'
+                            ? { key: 'lock', label: 'Mở khóa', icon: Unlock, tone: 'ok', onClick: () => toggleLock(customer) }
+                            : { key: 'lock', label: 'Khóa', icon: Lock, tone: 'danger', onClick: () => toggleLock(customer) })]} />
                       </td>
                     </tr>
                   );
@@ -507,7 +500,7 @@ const CustomerBoard = ({ api, isAdmin = false }) => {
           <Pagination page={list.page} size={list.size} totalItems={list.totalItems} totalPages={list.totalPages} onPageChange={setPage} onSizeChange={setSize} />
         )}
       </div>
-      {selected && <CustomerDrawer key={selected} api={api} customerId={selected} isAdmin={isAdmin} inline={wide} onClose={() => setSelected(null)} onChanged={load} onOpenCustomer={(id) => setSelected(id)}
+      {selected && <CustomerDrawer key={`${selected}-${drawerVersion}`} api={api} customerId={selected} isAdmin={isAdmin} inline={wide} onClose={() => setSelected(null)} onChanged={load} onOpenCustomer={(id) => setSelected(id)}
           startEditing={editRequest === selected} onEditStarted={() => setEditRequest(null)} />}
       </div>
       <CustomerFormModal open={creating} api={api} isAdmin={isAdmin} onClose={() => setCreating(false)}

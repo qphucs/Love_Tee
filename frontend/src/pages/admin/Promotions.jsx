@@ -285,17 +285,11 @@ const Promotions = () => {
   const items = list?.items || [];
   const hasFilters = Boolean(params.state);
   const actions = (promotion) => (
-    <div className="flex justify-end gap-1" onClick={(event) => event.stopPropagation()} role="presentation">
-      <RowActions onDetail={() => setEditing({ promotion })} onEdit={() => setEditing({ promotion })} label={promotion.code} />
-      {!promotion.readOnly && (
-        <button type="button" title={promotion.isActive ? 'Tắt' : 'Bật'} aria-label={`${promotion.isActive ? 'Tắt' : 'Bật'} ${promotion.code}`} onClick={() => toggle(promotion)}
-          className={`inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-warm-100 ${promotion.isActive ? 'text-red-600' : 'text-warm-500'}`}><Power className="h-4 w-4" /></button>
-      )}
-      {promotion.deletable && (
-        <button type="button" title="Xoá" aria-label={`Xoá ${promotion.code}`} onClick={() => remove(promotion)}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-warm-500 hover:bg-red-50 hover:text-red-600"><Trash2 className="h-4 w-4" /></button>
-      )}
-    </div>
+    <RowActions onDetail={() => setEditing({ promotion })} onEdit={() => setEditing({ promotion })} label={promotion.code}
+      extra={[
+        !promotion.readOnly && { key: 'toggle', label: promotion.isActive ? 'Tắt chương trình' : 'Bật chương trình', icon: Power, tone: promotion.isActive ? 'danger' : 'ok', onClick: () => toggle(promotion) },
+        promotion.deletable && { key: 'delete', label: 'Xoá', icon: Trash2, tone: 'danger', onClick: () => remove(promotion) },
+      ]} />
   );
 
   return (

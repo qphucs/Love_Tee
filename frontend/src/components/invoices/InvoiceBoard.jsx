@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Eye, ReceiptText, RotateCcw } from 'lucide-react';
+import { ReceiptText, RotateCcw } from 'lucide-react';
 import Pagination from '../shared/Pagination';
+import RowActions from '../shared/RowActions';
 import SearchBox from '../shared/SearchBox';
 import Highlight from '../shared/Highlight';
 import NoResults from '../shared/NoResults';
@@ -241,12 +242,8 @@ const InvoiceBoard = ({ api, title, description, showCustomLinks = false, isDeta
                         )}
                       </td>
                       <td className="px-4 py-3"><CellStack primary={formatDate(row.createdAt)} secondary={time} /></td>
-                      <td className="px-4 py-3 text-right">
-                        <button type="button" aria-label={`Chi tiết ${row.invoiceCode}`}
-                          onClick={(event) => { event.stopPropagation(); selectInvoice(row.invoiceId); }}
-                          className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-700 hover:border-primary-300 hover:text-primary-600">
-                          <Eye className="w-3.5 h-3.5" aria-hidden="true" /> Chi tiết
-                        </button>
+                      <td className="px-4 py-3">
+                        <RowActions onDetail={() => selectInvoice(row.invoiceId)} label={row.invoiceCode} />
                       </td>
                     </tr>
                   );

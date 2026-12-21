@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { History } from 'lucide-react';
+import { History, Lock } from 'lucide-react';
 import { posApi } from '../../services/storeApi';
 import useListQuery from '../../hooks/useListQuery';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
 import Pagination from '../../components/shared/Pagination';
+import RowActions from '../../components/shared/RowActions';
 import { CloseShiftModal, ShiftReportModal } from '../../components/pos/ShiftDialogs';
 import useAuth from '../../hooks/useAuth';
 import useToast from '../../hooks/useToast';
@@ -21,7 +22,8 @@ const ShiftHistory = ({ embedded = false }) => {
     fetcher: ({ from, to, page, size }, options) => posApi.getShifts({ from: from || undefined, to: to || undefined, page, size }, options),
   });
   const { params, setParams, setPage, setSize, result: list, loading, error, reload } = shiftList;
-  const [selected, setSelected] = useState(null);
+  const [selected, setSelected] = useState(null); // báo cáo ca đang xem
+  const [closing, setClosing] = useState(null); // ca admin đóng hộ
   const { isAdmin } = useAuth();
   const toast = useToast();
   const items = list?.items || [];
@@ -49,6 +51,7 @@ const ShiftHistory = ({ embedded = false }) => {
             <table className="w-full text-sm min-w-[900px]">
               <thead className="bg-gray-50 text-gray-500 text-left">
                 <tr>
+                  <th className="px-4 py-3 font-medium w-14">STT</th>
                   <th className="px-4 py-3 font-medium">ID</th>
                   <th className="px-4 py-3 font-medium">Thu ngân</th>
                   <th className="px-4 py-3 font-medium">Thời gian</th>
@@ -57,13 +60,15 @@ const ShiftHistory = ({ embedded = false }) => {
                   <th className="px-4 py-3 font-medium text-right">Tiền mặt phải có</th>
                   <th className="px-4 py-3 font-medium text-right">Đếm được</th>
                   <th className="px-4 py-3 font-medium text-right">Chênh lệch</th>
+                  <th className="px-4 py-3 font-medium text-right">Chức năng</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
-                {items.map((shift) => {
+                {items.map((shift, index) => {
                   const off = shift.difference != null && Number(shift.difference) !== 0;
                   return (
                     <tr key={shift.shiftId} onClick={() => setSelected(shift)} className={`cursor-pointer hover:bg-gray-50 ${off ? 'bg-red-50/40' : ''}`}>
+                      <td className="px-4 py-3 text-gray-500 tabular-nums">{list.page * list.size + index + 1}</td>
                       <td className="px-4 py-3 font-mono text-xs">{shift.shiftId}</td>
                       <td className="px-4 py-3">{shift.staffName}</td>
                       <td className="px-4 py-3 text-xs text-gray-600">
@@ -79,6 +84,10 @@ const ShiftHistory = ({ embedded = false }) => {
                           : `${Number(shift.difference) > 0 ? '+' : ''}${formatCurrency(shift.difference)}`}
                         {off && shift.note && <span className="block text-xs font-normal text-gray-500 max-w-[220px] truncate ml-auto">{shift.note}</span>}
                       </td>
+                      <td className="px-4 py-3">
+                        <RowActions onDetail={() => setSelected(shift)} label={`ca #${shift.shiftId}`}
+                          extra={[isAdmin && shift.open && { key: 'close', label: 'Đóng ca hộ', icon: Lock, tone: 'danger', onClick: () => setClosing(shift) }]} />
+                      </td>
                     </tr>
                   );
                 })}
@@ -89,10 +98,11 @@ const ShiftHistory = ({ embedded = false }) => {
         {list && !error && <Pagination page={list.page} size={list.size} totalItems={list.totalItems} totalPages={list.totalPages} onPageChange={setPage} onSizeChange={setSize} />}
       </div>
       {/* the admin closes a shift a seller forgot (counting the drawer for them); others see the report */}
-      {selected && selected.open && isAdmin ? (
-        <CloseShiftModal shift={selected} unpaidTabs={0} onClose={() => setSelected(null)}
-          onClosed={(closed) => { toast.success(`Đã đóng ca #${closed.shiftId} của ${closed.staffName}`); setSelected(closed); reload(); }} />
-      ) : selected && <ShiftReportModal shift={selected} onClose={() => setSelected(null)} />}
+      {closing && (
+        <CloseShiftModal shift={closing} unpaidTabs={0} onClose={() => setClosing(null)}
+          onClosed={(closed) => { toast.success(`Đã đóng ca #${closed.shiftId} của ${closed.staffName}`); setClosing(null); setSelected(closed); reload(); }} />
+      )}
+      {selected && <ShiftReportModal shift={selected} onClose={() => setSelected(null)} />}
     </div>
   );
 };

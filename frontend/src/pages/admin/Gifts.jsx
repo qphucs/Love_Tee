@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Gift, Loader2, PackagePlus, Plus, Power, RotateCcw } from 'lucide-react';
 import Modal from '../../components/ui/Modal';
 import NumberInput from '../../components/ui/NumberInput';
@@ -139,15 +139,15 @@ const Gifts = () => {
     reload();
   };
 
+  const navigate = useNavigate();
   const actions = (gift) => (
-    <div className="flex items-center justify-end gap-1">
-      <RowActions onDetail={() => setEditing({ gift })} onEdit={() => setEditing({ gift })} label={gift.name} />
-      <Link to={receiptLink(gift)} title="Nhập kho" aria-label={`Nhập kho ${gift.name}`}
-        className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-warm-500 hover:bg-warm-100 hover:text-warm-900"><PackagePlus className="h-4 w-4" /></Link>
-      <button type="button" title={gift.active ? 'Tắt' : 'Bật'} aria-label={`${gift.active ? 'Tắt' : 'Bật'} ${gift.name}`} onClick={() => toggle(gift)}
-        className={`inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-warm-100 ${gift.active ? 'text-red-500' : 'text-green-600'}`}><Power className="h-4 w-4" /></button>
-    </div>
+    <RowActions onDetail={() => setEditing({ gift })} onEdit={() => setEditing({ gift })} label={gift.name}
+      extra={[
+        { key: 'import', label: 'Nhập kho', icon: PackagePlus, onClick: () => navigate(receiptLink(gift)) },
+        { key: 'toggle', label: gift.active ? 'Tắt quà tặng' : 'Bật quà tặng', icon: Power, tone: gift.active ? 'danger' : 'ok', onClick: () => toggle(gift) },
+      ]} />
   );
+
 
   return (
     <div className="list-page space-y-5">

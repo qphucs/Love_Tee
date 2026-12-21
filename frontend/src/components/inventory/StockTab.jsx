@@ -60,8 +60,6 @@ const StockTab = ({ isAdmin, reloadKey, onNewDocument, onHistory }) => {
   // the row as the last list answered (after a receipt the stock changed), else the one that was opened
   const current = selected ? rows.find((row) => row.variantId === selected.variantId) || selected : null;
 
-  // close the window, then open the form / history
-  const closeAnd = (action) => () => { setSelected(null); action(); };
   const onSort = (sort) => setParams({ sort });
 
   return (
@@ -121,7 +119,12 @@ const StockTab = ({ isAdmin, reloadKey, onNewDocument, onHistory }) => {
                     </td>
                     <td className="px-4 py-3">
                       <RowActions onDetail={() => setSelected(row)}
-                        onEdit={isAdmin ? () => navigate(`/admin/products/${row.productId}/edit`) : undefined} label={row.sku} />
+                        onEdit={isAdmin ? () => navigate(`/admin/products/${row.productId}/edit`) : undefined} label={row.sku}
+                        extra={[
+                          { key: 'import', label: row.active ? 'Nhập hàng' : 'Ngừng kinh doanh: không nhập được', icon: PackagePlus, tone: 'ok', disabled: !row.active, onClick: () => onNewDocument('import', [row]) },
+                          isAdmin && { key: 'dispose', label: 'Xuất huỷ', icon: PackageMinus, tone: 'danger', disabled: row.stock === 0, onClick: () => onNewDocument('dispose', [row]) },
+                          { key: 'history', label: 'Lịch sử', icon: History, onClick: () => onHistory(row) },
+                        ]} />
                     </td>
                   </tr>
                 ))}
@@ -139,22 +142,6 @@ const StockTab = ({ isAdmin, reloadKey, onNewDocument, onHistory }) => {
         title={current ? `${current.productName} · ${current.size} / ${current.color}` : ''} description={current?.sku}>
         {current && (
           <div className="space-y-5">
-            <div className="flex flex-wrap gap-2">
-              <button type="button" disabled={!current.active} onClick={closeAnd(() => onNewDocument('import', [current]))} title={current.active ? 'Nhập hàng' : 'Ngừng kinh doanh: không nhập được'}
-                className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 inline-flex items-center gap-1.5 disabled:opacity-40">
-                <PackagePlus className="w-4 h-4" /> Nhập hàng
-              </button>
-              {isAdmin && (
-                <button type="button" disabled={current.stock === 0} onClick={closeAnd(() => onNewDocument('dispose', [current]))}
-                  className="px-4 py-2 rounded-xl border border-red-200 text-red-600 text-sm font-semibold hover:bg-red-50 inline-flex items-center gap-1.5 disabled:opacity-40">
-                  <PackageMinus className="w-4 h-4" /> Xuất huỷ
-                </button>
-              )}
-              <button type="button" onClick={closeAnd(() => onHistory(current))}
-                className="px-4 py-2 rounded-xl border border-gray-200 text-gray-700 text-sm font-semibold hover:bg-gray-50 inline-flex items-center gap-1.5">
-                <History className="w-4 h-4" /> Lịch sử
-              </button>
-            </div>
             <DetailGrid rows={[
               ['ID (SKU)', <span key="sku" className="font-mono">{current.sku}</span>],
               ['ID sản phẩm', <span key="code" className="font-mono">{current.productCode}</span>],

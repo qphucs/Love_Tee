@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Plus, ImageOff, PackageSearch, Tag, ChevronDown, Edit3, Eye, FolderTree, Palette } from 'lucide-react';
+import { Plus, ImageOff, PackageSearch, Tag, ChevronDown, FolderTree, Palette } from 'lucide-react';
 import { adminCategoryApi, adminProductApi } from '../../services/adminApi';
 import { assetUrl } from '../../services/apiClient';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
 import Pagination from '../../components/shared/Pagination';
 import SortHeader from '../../components/shared/SortHeader';
+import RowActions from '../../components/shared/RowActions';
 import useListQuery from '../../hooks/useListQuery';
 import SearchBox from '../../components/shared/SearchBox';
 import { dateRangeParams } from '../../utils/dateRange';
@@ -190,16 +191,7 @@ const ProductManagement = () => {
                         </span>
                       </td>
                       <td className="px-4 py-3">
-                        <div className="flex items-center justify-end gap-2">
-                          <button type="button" onClick={() => setViewing(product)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-700 hover:border-primary-300 hover:text-primary-600 whitespace-nowrap">
-                            <Eye className="w-3.5 h-3.5" /> Chi tiết
-                          </button>
-                          <button type="button" onClick={() => navigate(`/admin/products/${product.productId}/edit`)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-primary-600 text-xs font-semibold text-white hover:bg-primary-700 whitespace-nowrap">
-                            <Edit3 className="w-3.5 h-3.5" /> Sửa
-                          </button>
-                        </div>
+                        <RowActions onDetail={() => setViewing(product)} onEdit={() => navigate(`/admin/products/${product.productId}/edit`)} label={product.productName} />
                       </td>
                     </tr>
                   );

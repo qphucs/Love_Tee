@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Edit, Power, FolderTree, ImageOff, Loader2, ArrowLeft, X } from 'lucide-react';
+import { Plus, Power, FolderTree, ImageOff, Loader2, ArrowLeft, X } from 'lucide-react';
 import { adminCategoryApi, adminProductApi } from '../../services/adminApi';
 import { assetUrl } from '../../services/apiClient';
 import StatusBadge from '../../components/admin/StatusBadge';
@@ -279,7 +279,9 @@ const Categories = () => {
                     </td>
                     <td className="px-6 py-4 text-lg font-semibold text-gray-900">{category.activeProductCount ?? 0}<span className="text-sm font-normal text-gray-400"> / {category.productCount ?? 0}</span></td>
                     <td className="px-6 py-4"><StatusBadge active={category.isActive} activeText="Đang hoạt động" inactiveText="Ngừng" /></td>
-                    <td className="px-6 py-4"><RowActions onDetail={() => openDetail(category.categoryId)} onEdit={() => openForm(category)} label={category.categoryName} /></td>
+                    <td className="px-6 py-4"><RowActions onDetail={() => openDetail(category.categoryId)} onEdit={() => openForm(category)} label={category.categoryName}
+                      extra={[{ key: 'toggle', label: category.isActive ? 'Tắt danh mục' : 'Bật danh mục', icon: Power,
+                        tone: category.isActive ? 'danger' : 'ok', onClick: () => toggleCategory(category) }]} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -310,18 +312,6 @@ const Categories = () => {
             </button>
           </div>
           <div className="p-6 space-y-6">
-            {detail.category && (
-              <div className="flex gap-2">
-                <button type="button" onClick={() => openForm(detail.category)} className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-semibold hover:bg-primary-700 inline-flex items-center gap-1.5">
-                  <Edit className="w-4 h-4" /> Sửa
-                </button>
-                <button type="button" onClick={() => toggleCategory(detail.category)}
-                  className={`px-4 py-2 rounded-xl border text-sm font-semibold inline-flex items-center gap-1.5 ${detail.category.isActive
-                    ? 'border-red-200 text-red-600 hover:bg-red-50' : 'border-green-200 text-green-700 hover:bg-green-50'}`}>
-                  <Power className="w-4 h-4" /> {detail.category.isActive ? 'Tắt danh mục' : 'Bật danh mục'}
-                </button>
-              </div>
-            )}
             {detail?.loading ? <Loading text="Đang tải danh mục..." /> : detail?.category && (
           <>
             <div className="flex gap-4">

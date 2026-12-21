@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Check, Copy, Eye, Pencil, Plus, Power, RotateCcw, Ticket } from 'lucide-react';
+import { Check, Copy, Plus, Power, RotateCcw, Ticket } from 'lucide-react';
 import { CellStack, MobileCard } from '../../components/ui';
 import { adminVoucherApi } from '../../services/adminApi';
 import { DetailGrid } from '../../components/admin/Drawer';
@@ -9,6 +9,7 @@ import ErrorState from '../../components/shared/ErrorState';
 import MoneyText from '../../components/shared/MoneyText';
 import Pagination from '../../components/shared/Pagination';
 import SortHeader from '../../components/shared/SortHeader';
+import RowActions from '../../components/shared/RowActions';
 import { StatusBadge as InvoiceStatusBadge } from '../../components/invoices/InvoiceDrawer';
 import { CHANNEL_LABELS } from '../../components/invoices/invoiceLabels';
 import useListQuery from '../../hooks/useListQuery';
@@ -138,30 +139,20 @@ const VoucherInvoices = ({ voucherId }) => {
 };
 
 /** Detail: the voucher, its usage numbers and the invoices that used it. */
-const VoucherWindow = ({ voucherId, onClose, onEdit, onToggle }) => {
+const VoucherWindow = ({ voucherId, onClose }) => {
   const [detail, setDetail] = useState(null);
   const [error, setError] = useState(null);
-  const [reloadKey, setReloadKey] = useState(0);
   useEffect(() => {
     let cancelled = false;
     adminVoucherApi.get(voucherId).then((data) => { if (!cancelled) setDetail(data); }).catch((err) => { if (!cancelled) setError(err); });
     return () => { cancelled = true; };
-  }, [voucherId, reloadKey]);
+  }, [voucherId]);
   const voucher = detail?.voucher;
   return (
     <Modal open size="xl" onClose={onClose} title={voucher ? voucher.title : 'Voucher'}
       description={voucher ? runState(voucher).label : undefined}
       footer={(
         <>
-          {voucher && (<>
-          <button type="button" onClick={() => onEdit(voucher)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-warm-100 px-4 py-2 text-sm font-medium hover:bg-warm-200">
-            <Pencil className="w-4 h-4" /> Sửa voucher
-          </button>
-          <button type="button" onClick={async () => { if (await onToggle(voucher)) setReloadKey((key) => key + 1); }}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-medium ${voucher.isActive ? 'bg-red-50 text-red-600 hover:bg-red-100' : 'bg-warm-900 text-white hover:bg-black'}`}>
-            <Power className="w-4 h-4" /> {voucher.isActive ? 'Tắt voucher' : 'Bật voucher'}
-          </button></>)}
           <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl border border-gray-200 text-sm text-gray-600">Đóng</button>
         </>
       )}>
@@ -382,11 +373,10 @@ const Vouchers = () => {
                         <CellStack primary={formatDate(voucher.endDate)} secondary={<span className={due.tone}>{due.text}</span>} />
                       </td>
                       <td className="px-4 py-3"><StatePill voucher={voucher} /></td>
-                      <td className="px-4 py-3 text-right">
-                        <button type="button" onClick={() => setViewing(voucher.voucherId)} aria-label={`Chi tiết ${voucher.code}`}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-700 hover:border-primary-300 hover:text-primary-600">
-                          <Eye className="w-3.5 h-3.5" /> Chi tiết
-                        </button>
+                      <td className="px-4 py-3">
+                        <RowActions onDetail={() => setViewing(voucher.voucherId)} onEdit={() => setEditing({ voucher })} label={voucher.code}
+                          extra={[{ key: 'toggle', label: voucher.isActive ? 'Tắt voucher' : 'Bật voucher', icon: Power,
+                            tone: voucher.isActive ? 'danger' : 'ok', onClick: () => toggleVoucher(voucher) }]} />
                       </td>
                     </tr>
                   );
@@ -401,8 +391,7 @@ const Vouchers = () => {
         )}
       </div>
       {viewing && (
-        <VoucherWindow key={viewing} voucherId={viewing} onClose={() => setViewing(null)}
-          onEdit={(voucher) => { setViewing(null); setEditing({ voucher }); }} onToggle={toggleVoucher} />
+        <VoucherWindow key={viewing} voucherId={viewing} onClose={() => setViewing(null)} />
       )}
       </div>
 

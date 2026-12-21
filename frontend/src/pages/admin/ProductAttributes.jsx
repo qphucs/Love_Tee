@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Plus, Edit, Power, Palette, Ruler, Loader2, AlertCircle, ArrowLeft, X } from 'lucide-react';
+import { Plus, Power, Palette, Ruler, Loader2, AlertCircle, ArrowLeft, X } from 'lucide-react';
 import { adminAttributeApi } from '../../services/adminApi';
 import StatusBadge from '../../components/admin/StatusBadge';
 import { DetailGrid } from '../../components/admin/Drawer';
@@ -214,7 +214,9 @@ const ProductAttributes = () => {
                     <td className="px-4 py-3 text-right text-gray-600">{entry.displayOrder}</td>
                     <td className="px-4 py-3 text-right text-gray-900">{entry.variantCount > 0 ? entry.variantCount : <span className="text-gray-400">—</span>}</td>
                     <td className="px-4 py-3"><StatusBadge active={entry.isActive} activeText="Đang dùng" inactiveText="Đã tắt" /></td>
-                    <td className="px-4 py-3"><RowActions onDetail={() => setSelectedId(idOf(entry))} onEdit={() => openForm(entry)} label={entry.name} /></td>
+                    <td className="px-4 py-3"><RowActions onDetail={() => setSelectedId(idOf(entry))} onEdit={() => openForm(entry)} label={entry.name}
+                      extra={[{ key: 'toggle', label: entry.isActive ? `Tắt ${noun}` : `Bật ${noun}`, icon: Power,
+                        tone: entry.isActive ? 'danger' : 'ok', onClick: () => toggle(entry) }]} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -242,17 +244,6 @@ const ProductAttributes = () => {
             </button>
           </div>
           <div className="p-6 space-y-6">
-            <div className="flex gap-2">
-              <button type="button" onClick={() => openForm(selected)} title={isColors ? 'Sửa tên, mã màu và thứ tự' : 'Sửa thứ tự'}
-                className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-semibold hover:bg-primary-700 inline-flex items-center gap-1.5">
-                <Edit className="w-4 h-4" /> Sửa
-              </button>
-              <button type="button" onClick={() => toggle(selected)}
-                className={`px-4 py-2 rounded-xl border text-sm font-semibold inline-flex items-center gap-1.5 ${selected.isActive
-                  ? 'border-red-200 text-red-600 hover:bg-red-50' : 'border-green-200 text-green-700 hover:bg-green-50'}`}>
-                <Power className="w-4 h-4" /> {selected.isActive ? `Tắt ${noun}` : `Bật ${noun}`}
-              </button>
-            </div>
             <DetailGrid rows={[
               ['ID', <span key="id" className="font-mono">{idOf(selected)}</span>],
               [isColors ? 'Tên màu' : 'Tên size', selected.name],
