@@ -18,6 +18,7 @@ import { slugify } from '../../utils/searchText';
 import ProductVariantsSection from './product/ProductVariantsSection';
 import { VariantPickerModal } from './product/VariantPicker';
 import { MainImagesPanel, MainImagesWindow } from './product/ProductImagesSection';
+import { ColorThumb } from './product/ColorImages';
 import colorSwatch from '../../utils/colorSwatch';
 import ProductImportModal from './product/ProductImportModal';
 import ProductPricingFields from './product/ProductPricingFields';
@@ -376,8 +377,9 @@ const ProductFormContent = () => {
         </button>
         <div className="flex-1 min-w-0">
           <h2 className="text-xl font-bold text-gray-900 flex flex-wrap items-center gap-3">
-            <span className="truncate">{isEdit ? product?.productName : 'Thêm sản phẩm mới'}</span>
-            {isEdit && <StatusBadge active={product?.isActive} activeText="Đang kinh doanh" inactiveText="Ngừng kinh doanh" />}
+            <span className="truncate">{isEdit ? product?.productName : (info.productName.trim() || 'Sản phẩm mới')}</span>
+            {isEdit ? <StatusBadge active={product?.isActive} activeText="Đang kinh doanh" inactiveText="Ngừng kinh doanh" />
+              : <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-600"><span className="w-1.5 h-1.5 rounded-full bg-gray-400" />Chưa lưu</span>}
           </h2>
         </div>
         {isEdit && (
@@ -444,7 +446,8 @@ const ProductFormContent = () => {
                 </div>
               </div>
               </div>
-              {isEdit && <MainImagesPanel images={product?.images} onOpen={() => setImagesOpen(true)} />}
+              <MainImagesPanel images={isEdit ? product?.images : imageUrls.map((url, index) => ({ imageUrl: url, isActive: true, isThumbnail: index === 0 }))}
+                onOpen={isEdit ? () => setImagesOpen(true) : () => chooseFile(null)} />
               </div>
               <div>
                 <label htmlFor="description" className="block text-sm font-medium text-gray-700 mb-1">Mô tả</label>
@@ -549,26 +552,43 @@ const ProductFormContent = () => {
                     Chưa có biến thể nên chưa thể bán. Bấm "Thêm biến thể" để chọn màu và size.
                   </p>
                 ) : (
-                  <div className="overflow-x-auto rounded-xl border border-gray-100">
-                    <table className="w-full min-w-[640px] text-sm text-left">
+                  <div className="overflow-x-auto [contain:paint] rounded-xl border border-gray-100">
+                    <table className="w-full min-w-[960px] table-fixed text-sm text-left">
+                      <colgroup>
+                        <col className="w-12" /><col className="w-[28%]" /><col className="w-[18%]" /><col className="w-[12%]" /><col className="w-[12%]" /><col className="w-[8%]" /><col className="w-24" />
+                      </colgroup>
                       <thead className="bg-gray-50 text-gray-500 whitespace-nowrap">
                         <tr>
                           <th className="px-3 py-3 font-medium">STT</th>
                           <th className="px-3 py-3 font-medium">Biến thể</th>
-                          <th className="px-3 py-3 font-medium">Giá bán riêng (trống = giá chung)</th>
+                          <th className="px-3 py-3 font-medium">Giá bán (trống = giá chung)</th>
+                          <th className="px-3 py-3 font-medium text-right">Giá vốn</th>
                           <th className="px-3 py-3 font-medium text-right">Lãi / cái</th>
+                          <th className="px-3 py-3 font-medium text-right">Tồn</th>
                           <th className="px-2 py-3"><span className="sr-only">Thao tác</span></th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-100">
                         {newVariants.map((variant, index) => (
-                          <tr key={variant.key} className="hover:bg-warm-50/70">
+                          <tr key={variant.key} className="transition-colors hover:bg-warm-50/70">
                             <td className="px-3 py-3 text-warm-500 tabular-nums">{index + 1}</td>
-                            <td className="px-3 py-3 font-medium text-gray-900">{variant.color} · {variant.size}</td>
+                            <td className="px-3 py-3">
+                              <div className="flex min-w-0 items-center gap-2.5">
+                                <ColorThumb color={variant.color} swatch={colorSwatch(variant.color)}
+                                  images={(colorImageUrls[variant.color] || []).map((url) => ({ imageUrl: url, isActive: true }))}
+                                  onClick={() => chooseFile(variant.color)} />
+                                <div className="min-w-0">
+                                  <p className="truncate font-medium text-gray-900">{variant.color} · {variant.size}</p>
+                                  <p className="truncate font-mono text-xs text-gray-400">{variant.key.toUpperCase()}</p>
+                                </div>
+                              </div>
+                            </td>
                             <td className="px-3 py-3">
                               <MoneyInput value={newPrices[variant.key] ?? null} onValueChange={(value) => setNewPrices((current) => ({ ...current, [variant.key]: value }))} min={0} label="Giá riêng" aria-label={`Giá riêng ${variant.size} / ${variant.color}`} className="w-36 px-2 py-1.5 border border-gray-200 rounded-lg" placeholder="Theo giá chung" />
                             </td>
+                            <td className="px-3 py-3 text-right tabular-nums text-gray-700">{purchasePrice != null ? formatCurrency(purchasePrice) : <span className="text-gray-400">Chưa nhập</span>}</td>
                             <MarginCell price={newPrices[variant.key] ?? info.priceBase} cost={purchasePrice} />
+                            <td className="px-3 py-3 text-right tabular-nums text-gray-500">0</td>
                             <td className="px-2 py-3 text-right">
                               <button type="button" onClick={() => setRemovedVariants((list) => [...list, variant.key])}
                                 className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1 text-xs font-semibold text-red-600 hover:bg-red-50"
