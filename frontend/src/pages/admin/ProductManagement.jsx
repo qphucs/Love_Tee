@@ -136,7 +136,7 @@ const ProductManagement = () => {
           </NoResults>
         ) : (
           <div className={`list-scroll overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
-            <table className="w-full text-left text-sm whitespace-nowrap">
+            <table className="w-full text-left text-base whitespace-nowrap">
               <thead className="bg-gray-100 text-gray-900">
                 <tr>
                   <th className="px-4 py-3.5 font-semibold w-14">STT</th>
@@ -172,7 +172,7 @@ const ProductManagement = () => {
                       <td className="px-4 py-3">
                         <span className="font-semibold text-gray-900 max-w-[260px] truncate block"><Highlight text={product.productName} keyword={keyword} /></span>
                       </td>
-                      <td className="px-4 py-3 font-mono text-[11px] text-warm-500">
+                      <td className="px-4 py-3 font-mono text-xs text-warm-500">
                         <Highlight text={product.productCode} keyword={keyword} />
                       </td>
                       <td className="px-4 py-3">

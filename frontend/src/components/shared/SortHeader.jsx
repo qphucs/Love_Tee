@@ -10,7 +10,7 @@ const SortHeader = ({ field, label, sort, onSort, first = 'asc', align = 'left',
   const next = active ? (direction === 'asc' ? 'desc' : 'asc') : first;
   const Icon = !active ? ArrowUpDown : direction === 'asc' ? ArrowUp : ArrowDown;
   return (
-    <th className={`px-4 py-3 font-medium ${align === 'right' ? 'text-right' : ''} ${className}`}
+    <th className={`px-4 py-3.5 font-semibold ${align === 'right' ? 'text-right' : ''} ${className}`}
       aria-sort={active ? (direction === 'asc' ? 'ascending' : 'descending') : 'none'}>
       <button type="button" onClick={() => onSort(`${field},${next}`)}
         className={`inline-flex items-center gap-1 hover:text-gray-900 ${active ? 'text-gray-900' : ''}`}>
