@@ -379,9 +379,6 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
         {adding && (
           <div className="space-y-4 text-sm">
             {formError && <p className="text-red-600 bg-red-50 rounded-lg p-2">{formError}</p>}
-            <p className="rounded-lg bg-gray-50 px-3 py-2.5 text-gray-600">
-              Danh sách màu chỉ gồm màu còn thiếu size. Size đã có ở mọi màu đã chọn sẽ bị mờ.{variants.length > 0 && <> Đã có: {variants.map((variant) => `${variant.size}/${variant.color}`).join(', ')}.</>}
-            </p>
             <div>
               <p className="font-semibold text-gray-800 mb-2">1. Chọn màu (được chọn nhiều) <span className="text-primary-600">*</span></p>
               {selectableColors.length === 0 && !attributes.loading && <p className="text-amber-700">Sản phẩm đã có đủ mọi tổ hợp size và màu đang dùng.</p>}
