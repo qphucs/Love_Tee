@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Trash2, Loader2, ImagePlus, RotateCcw, RefreshCw, ExternalLink, PackagePlus, Eye } from 'lucide-react';
+import { ArrowLeft, Trash2, Loader2, ImagePlus, RotateCcw, PackagePlus, Eye, Plus } from 'lucide-react';
 import { adminCategoryApi, adminProductApi, adminUploadApi } from '../../services/adminApi';
 import { assetUrl } from '../../services/apiClient';
 import Loading from '../../components/shared/Loading';
@@ -16,6 +16,7 @@ import useUnsavedChanges, { isDirty } from '../../hooks/useUnsavedChanges';
 import { CHECK_FIELDS_MESSAGE } from '../../services/apiClient';
 import { slugify } from '../../utils/searchText';
 import ProductVariantsSection from './product/ProductVariantsSection';
+import { VariantPickerModal } from './product/VariantPicker';
 import { MainImagesPanel, MainImagesWindow } from './product/ProductImagesSection';
 import colorSwatch from '../../utils/colorSwatch';
 import ProductImportModal from './product/ProductImportModal';
@@ -116,6 +117,7 @@ const ProductFormContent = () => {
   const [purchasePrice, setPurchasePrice] = useState(null); // giá gốc: starts the first receipt, works out the margin
   const [draftImport, setDraftImport] = useState(null); // answers of the import modal, sent with the product
   const [importOpen, setImportOpen] = useState(false);
+  const [picking, setPicking] = useState(false); // "Thêm biến thể" window
   const [colorImageUrls, setColorImageUrls] = useState({}); // colour → urls
   const uploadColor = useRef(null); // the colour the next chosen file is for; null = main image
   const [imageUrls, setImageUrls] = useState([]);
@@ -249,13 +251,11 @@ const ProductFormContent = () => {
 
   // ------------------------------------------------------------ create-mode helpers
   // the variant table follows size × colour; a chip chosen again brings back the lines taken out of it
-  const toggleSize = (size) => {
-    setSelectedSizes((list) => (list.includes(size) ? list.filter((item) => item !== size) : [...list, size]));
-    setRemovedVariants((list) => list.filter((key) => !key.startsWith(`${size}|`.toLowerCase())));
-  };
-  const toggleColor = (color) => {
-    setSelectedColors((list) => (list.includes(color) ? list.filter((item) => item !== color) : [...list, color]));
-    setRemovedVariants((list) => list.filter((key) => !key.endsWith(`|${color}`.toLowerCase())));
+  const applyPick = (colors, sizes) => {
+    setSelectedColors(colors);
+    setSelectedSizes(sizes);
+    setRemovedVariants([]);
+    setPicking(false);
   };
 
   const addImageUrl = () => {
@@ -527,76 +527,53 @@ const ProductFormContent = () => {
             </>
           ) : (
             <>
-              <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-5">
-                <div>
-                  <h3 className="text-lg font-semibold text-gray-900">Biến thể (size × màu)</h3>
-                  <p className="text-xs text-gray-500">Chọn size và màu, bảng biến thể tự cập nhật. SKU tự sinh dạng MÃ-MÀU-SIZE khi lưu.</p>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-gray-700 mb-2">Size</p>
-                  <div className="flex flex-wrap gap-2">
-                    {attributes.activeSizes.map(({ name: size }) => (
-                      <button key={size} type="button" onClick={() => toggleSize(size)}
-                        aria-pressed={selectedSizes.includes(size)}
-                        className={`min-w-10 h-10 px-3 rounded-xl border text-sm font-medium ${selectedSizes.includes(size) ? 'border-primary-500 bg-primary-50 text-primary-600' : 'border-gray-200 text-gray-600'}`}>
-                        {size}
-                      </button>
-                    ))}
-                    {!attributes.loading && attributes.activeSizes.length === 0 && (
-                      <p className="text-sm text-amber-600">Chưa có size nào đang dùng. Hãy thêm hoặc bật size trong "Size & màu sắc".</p>
-                    )}
+              <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex-1 min-w-[16rem]">
+                    <h3 className="text-lg font-semibold text-gray-900">Biến thể & số lượng</h3>
+                    <p className="text-xs text-gray-500">Biến thể lưu cùng sản phẩm. SKU tự sinh dạng MÃ-MÀU-SIZE.</p>
                   </div>
+                  <button type="button" disabled={newVariants.length === 0} onClick={() => setImportOpen(true)}
+                    title={newVariants.length ? 'Nhập tổng số lượng, giá gốc và chia cho từng biến thể' : 'Thêm biến thể trước'}
+                    className="px-3 py-2 rounded-xl border border-primary-600 text-primary-600 text-sm font-medium flex items-center gap-1 hover:bg-primary-50 disabled:opacity-40">
+                    <PackagePlus className="w-4 h-4" /> Nhập kho
+                  </button>
+                  <button type="button" onClick={() => setPicking(true)} disabled={saving}
+                    className="px-3 py-2 rounded-xl bg-primary-600 text-white text-sm font-medium flex items-center gap-1 hover:bg-primary-700 disabled:opacity-40">
+                    <Plus className="w-4 h-4" /> Thêm biến thể
+                  </button>
                 </div>
-                <div>
-                  <p className="text-sm font-medium text-gray-700 mb-2">Màu</p>
-                  <div className="flex flex-wrap gap-2 mb-2">
-                    {attributes.activeColors.map(({ name: color, hexCode }) => (
-                      <button key={color} type="button" onClick={() => toggleColor(color)}
-                        aria-pressed={selectedColors.includes(color)}
-                        className={`h-10 px-3 rounded-xl border text-sm inline-flex items-center gap-2 ${selectedColors.includes(color) ? 'border-primary-500 bg-primary-50 text-primary-600' : 'border-gray-200 text-gray-600'}`}>
-                        <span className="w-4 h-4 rounded-full border border-gray-300" style={{ backgroundColor: hexCode }} aria-hidden="true" />
-                        {color}
-                      </button>
-                    ))}
-                    {!attributes.loading && attributes.activeColors.length === 0 && (
-                      <p className="text-sm text-amber-600">Chưa có màu nào đang dùng. Hãy thêm hoặc bật màu trong "Size & màu sắc".</p>
-                    )}
-                  </div>
-                  <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
-                    Cần size hoặc màu mới?
-                    <Link to="/admin/product-attributes" target="_blank" rel="noopener"
-                      className="inline-flex items-center gap-1 font-medium text-primary-600 hover:underline">
-                      Quản lý size & màu sắc <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                    </Link>
-                    <button type="button" onClick={attributes.reload} disabled={attributes.loading}
-                      className="inline-flex items-center gap-1 font-medium text-gray-600 hover:text-primary-600 disabled:opacity-50">
-                      <RefreshCw className={`w-3 h-3 ${attributes.loading ? 'animate-spin' : ''}`} aria-hidden="true" /> Tải lại danh sách
-                    </button>
+
+                {newVariants.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-gray-500 border border-dashed border-gray-200 rounded-xl">
+                    Chưa có biến thể nên chưa thể bán. Bấm "Thêm biến thể" để chọn màu và size.
                   </p>
-                </div>
-                {newVariants.length > 0 && (
-                  <div className="overflow-x-auto border border-gray-100 rounded-xl">
-                    <table className="w-full text-sm whitespace-nowrap">
-                      <thead className="bg-gray-50 text-gray-500 text-left">
+                ) : (
+                  <div className="overflow-x-auto rounded-xl border border-gray-100">
+                    <table className="w-full min-w-[640px] text-sm text-left">
+                      <thead className="bg-gray-50 text-gray-500 whitespace-nowrap">
                         <tr>
-                          <th className="px-3 py-2 font-medium">Biến thể</th>
-                          <th className="px-3 py-2 font-medium">Giá bán riêng (trống = giá chung)</th>
-                          <th className="px-3 py-2 font-medium">Lãi</th>
-                          <th className="px-3 py-2" />
+                          <th className="px-3 py-3 font-medium">STT</th>
+                          <th className="px-3 py-3 font-medium">Biến thể</th>
+                          <th className="px-3 py-3 font-medium">Giá bán riêng (trống = giá chung)</th>
+                          <th className="px-3 py-3 font-medium text-right">Lãi / cái</th>
+                          <th className="px-2 py-3"><span className="sr-only">Thao tác</span></th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-100">
-                        {newVariants.map((variant) => (
-                          <tr key={variant.key}>
-                            <td className="px-3 py-2">{variant.size} / {variant.color}</td>
-                            <td className="px-3 py-2">
-                              <MoneyInput value={newPrices[variant.key] ?? null} onValueChange={(value) => setNewPrices((current) => ({ ...current, [variant.key]: value }))} min={0} label="Giá riêng" aria-label={`Giá riêng ${variant.size} / ${variant.color}`} className="w-32 px-2 py-1.5 border border-gray-200 rounded-lg" placeholder="Theo giá chung" />
+                        {newVariants.map((variant, index) => (
+                          <tr key={variant.key} className="hover:bg-warm-50/70">
+                            <td className="px-3 py-3 text-warm-500 tabular-nums">{index + 1}</td>
+                            <td className="px-3 py-3 font-medium text-gray-900">{variant.color} · {variant.size}</td>
+                            <td className="px-3 py-3">
+                              <MoneyInput value={newPrices[variant.key] ?? null} onValueChange={(value) => setNewPrices((current) => ({ ...current, [variant.key]: value }))} min={0} label="Giá riêng" aria-label={`Giá riêng ${variant.size} / ${variant.color}`} className="w-36 px-2 py-1.5 border border-gray-200 rounded-lg" placeholder="Theo giá chung" />
                             </td>
                             <MarginCell price={newPrices[variant.key] ?? info.priceBase} cost={purchasePrice} />
-                            <td className="px-3 py-2 text-right">
+                            <td className="px-2 py-3 text-right">
                               <button type="button" onClick={() => setRemovedVariants((list) => [...list, variant.key])}
-                                className="p-1 text-gray-400 hover:text-red-600" aria-label="Bỏ biến thể khỏi danh sách" title="Bỏ khỏi danh sách (chưa lưu)">
-                                <Trash2 className="w-4 h-4" />
+                                className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1 text-xs font-semibold text-red-600 hover:bg-red-50"
+                                aria-label="Bỏ biến thể khỏi danh sách" title="Bỏ khỏi danh sách (chưa lưu)">
+                                <Trash2 className="w-3.5 h-3.5" /> Bỏ
                               </button>
                             </td>
                           </tr>
@@ -606,24 +583,23 @@ const ProductFormContent = () => {
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary-100 bg-primary-50/50 p-4">
-                  <PackagePlus className="w-5 h-5 text-primary-600 shrink-0" aria-hidden="true" />
-                  <div className="flex-1 min-w-[14rem] text-sm">
-                    <p className="font-semibold text-gray-900">
-                      Số lượng nhập kho: {importLines.length ? `${importTotal} / ${draftImport.declaredQuantity} cái` : 'chưa nhập'}
-                    </p>
-                    {importUneven && <p role="alert" className="text-xs font-medium text-red-600">Số lượng các biến thể ({importTotal}) không bằng tổng số lượng nhập ({draftImport.declaredQuantity}). Hãy mở Nhập kho và chia đủ.</p>}
-                    <p className="text-xs text-gray-600">{newVariants.length} biến thể. Bấm Nhập kho để nhập tổng số lượng, giá gốc và chia cho từng biến thể. Phiếu nhập được lưu cùng lúc với sản phẩm.</p>
+                {newVariants.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2 rounded-lg bg-gray-50 px-3 py-2.5 text-sm">
+                    <span className="font-semibold text-gray-900">
+                      Nhập kho: {importLines.length ? `${importTotal} / ${draftImport.declaredQuantity} cái` : 'chưa nhập'}
+                    </span>
+                    {importUneven && <span role="alert" className="text-xs font-medium text-red-600">Số lượng các biến thể ({importTotal}) không bằng tổng số lượng nhập ({draftImport.declaredQuantity}). Hãy mở Nhập kho và chia đủ.</span>}
+                    {importLines.length > 0 && (
+                      <button type="button" onClick={() => setDraftImport(null)} className="ml-auto text-xs font-medium text-gray-600 hover:text-red-600">Bỏ phiếu nhập</button>
+                    )}
                   </div>
-                  {importLines.length > 0 && (
-                    <button type="button" onClick={() => setDraftImport(null)} className="text-xs font-medium text-gray-600 hover:text-red-600">Bỏ phiếu</button>
-                  )}
-                  <button type="button" disabled={newVariants.length === 0} onClick={() => setImportOpen(true)}
-                    className="px-3 py-2 rounded-xl border border-primary-600 bg-white text-primary-600 text-sm font-medium hover:bg-primary-50 disabled:opacity-40">
-                    Nhập kho
-                  </button>
-                </div>
+                )}
               </div>
+
+              <VariantPickerModal open={picking} onClose={() => setPicking(false)}
+                colors={attributes.activeColors} sizes={attributes.activeSizes}
+                initialColors={selectedColors} initialSizes={selectedSizes}
+                onSave={applyPick} reload={attributes.reload} loading={attributes.loading} />
 
               {importOpen && (
                 <ProductImportModal productName={info.productName.trim()} initial={draftImport}
