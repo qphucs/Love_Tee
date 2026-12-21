@@ -374,9 +374,6 @@ const ProductVariantsSection = ({ product, onChanged, onShowHistory }) => {
             <button type="button" onClick={() => saveVariants(false)} disabled={saving} className="px-4 py-2 rounded-xl border border-primary-600 text-primary-600 text-sm font-medium flex items-center gap-2 disabled:opacity-60">
               {saving && <Loader2 className="w-4 h-4 animate-spin" />} Lưu biến thể
             </button>
-            <button type="button" onClick={() => saveVariants(true)} disabled={saving} className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-medium flex items-center gap-2 disabled:opacity-60">
-              Lưu & nhập kho
-            </button>
           </>
         )}>
         {adding && (
