@@ -85,7 +85,7 @@ const ProductCampaigns = ({ productId, base }) => {
                 <span className="ml-1 text-xs text-gray-500">({campaign.stateLabel.toLowerCase()}, {when(campaign.startsAt)} → {when(campaign.endsAt)})</span></span>
               {!campaign.readOnly && (
                 <button type="button" disabled={busy} onClick={() => takeOut(campaign)}
-                  className="text-xs text-gray-500 hover:text-red-600 inline-flex items-center gap-0.5 disabled:opacity-50"><X className="h-3 w-3" /> Gỡ</button>
+                  className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"><X className="h-3 w-3" /> Gỡ</button>
               )}
               {base != null && campaign.state === 'running' && (
                 <span className="text-xs tabular-nums text-gray-600">{formatCurrency(base)} → <strong>{formatCurrency(Math.round(base * (100 - campaign.discountPercent) / 100 / 1000) * 1000)}</strong></span>
@@ -134,7 +134,7 @@ const ProductPricingFields = ({ info, errors, onChange, productId }) => {
               <label htmlFor="pairPrice" className="text-sm font-medium text-gray-700">Giá giảm áo cặp (₫ / cặp)</label>
               {info.pairPrice != null && (
                 <button type="button" onClick={() => onChange({ pairPrice: null, pairWindow: false, pairStartsAt: '', pairEndsAt: '' })}
-                  className="inline-flex items-center gap-1 text-xs text-gray-500 hover:text-red-600">
+                  className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1 text-xs font-semibold text-red-600 hover:bg-red-50">
                   <X className="w-3.5 h-3.5" /> Xoá giá giảm
                 </button>
               )}
