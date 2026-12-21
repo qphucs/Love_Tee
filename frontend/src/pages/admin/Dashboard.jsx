@@ -119,8 +119,8 @@ const RevenueChart = ({ points = [], range }) => {
     <Panel title="Doanh thu theo thời gian" subtitle={range === '12m' ? 'Theo tháng' : 'Theo ngày'}
       action={<span className="text-sm font-semibold text-gray-900">{formatCurrency(total)}</span>}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500 mb-3">
-        <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-primary-600" /> Online {formatCurrency(totalOnline)}</span>
-        <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-sky-400" /> Tại quầy {formatCurrency(totalPos)}</span>
+        <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-gray-800" /> Online {formatCurrency(totalOnline)}</span>
+        <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-blue-600" /> Tại quầy {formatCurrency(totalPos)}</span>
       </div>
       {points.length === 0 ? <EmptyChart text="Chưa có số liệu doanh thu" /> : (
         <>
@@ -134,8 +134,8 @@ const RevenueChart = ({ points = [], range }) => {
                 <div key={point.date} className="flex h-full flex-1 flex-col justify-end"
                   title={`${point.label}: ${formatCurrency(value)} (online ${formatCurrency(online)}, tại quầy ${formatCurrency(pos)})`}>
                   <div className="flex w-full flex-col overflow-hidden rounded-md" style={{ height: `${height}%` }}>
-                    {pos > 0 && <div className="w-full bg-sky-400" style={{ height: `${(pos / value) * 100}%` }} />}
-                    {online > 0 && <div className="w-full bg-primary-600" style={{ height: `${(online / value) * 100}%` }} />}
+                    {pos > 0 && <div className="w-full bg-blue-600" style={{ height: `${(pos / value) * 100}%` }} />}
+                    {online > 0 && <div className="w-full bg-gray-800" style={{ height: `${(online / value) * 100}%` }} />}
                   </div>
                 </div>
               );
