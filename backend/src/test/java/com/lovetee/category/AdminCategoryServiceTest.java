@@ -110,11 +110,15 @@ class AdminCategoryServiceTest {
     }
 
     @Test
-    void aNewCategoryNeedsAnImage() {
+    void aNewCategoryNeedsNoImage() {
         CategoryUpsertRequest request = new CategoryUpsertRequest();
         request.setCategoryName("Quà tặng");
+        when(repository.saveAndFlush(any(Category.class))).thenAnswer(call -> {
+            Category saved = call.getArgument(0);
+            saved.setCategoryId(9);
+            return saved;
+        });
 
-        assertThatThrownBy(() -> service.createCategory(request))
-                .isInstanceOf(BadRequestException.class).hasMessageContaining("ảnh");
+        assertThat(service.createCategory(request).getCategoryName()).isEqualTo("Quà tặng");
     }
 }

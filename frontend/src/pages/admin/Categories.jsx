@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Power, FolderTree, ImageOff, Loader2, ArrowLeft, X } from 'lucide-react';
+import { Plus, Power, FolderTree, Loader2, ArrowLeft, X } from 'lucide-react';
 import { adminCategoryApi, adminProductApi } from '../../services/adminApi';
-import { assetUrl } from '../../services/apiClient';
 import StatusBadge from '../../components/admin/StatusBadge';
 import { DetailGrid } from '../../components/admin/Drawer';
-import ImageUploadField from '../../components/admin/ImageUploadField';
 import Modal from '../../components/ui/Modal';
 import Loading from '../../components/shared/Loading';
 import ErrorState from '../../components/shared/ErrorState';
@@ -25,15 +23,9 @@ import { slugify } from '../../utils/searchText';
 import formatCurrency from '../../utils/formatCurrency';
 import { formatDateTime } from '../../utils/formatDate';
 
-const EMPTY_FORM = { categoryName: '', slug: '', imageUrl: '' };
+const EMPTY_FORM = { categoryName: '', slug: '' };
 const inputClass = 'w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-200';
 const selectClass = 'bg-white border border-gray-200 rounded-xl px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-200';
-
-const Thumb = ({ url, name, size = 'w-10 h-10' }) => (
-  <div className={`${size} rounded-lg overflow-hidden bg-gray-100 shrink-0 flex items-center justify-center`}>
-    {url ? <img src={assetUrl(url)} alt={name} className="w-full h-full object-cover" /> : <ImageOff className="w-4 h-4 text-gray-300" />}
-  </div>
-);
 
 /** Products of a category (and its sub-categories), paged on the server. */
 const CategoryProducts = ({ categoryId }) => {
@@ -132,7 +124,7 @@ const Categories = () => {
   const openForm = (category) => {
     setFormErrors({});
     const form = category
-      ? { categoryName: category.categoryName, slug: category.slug, imageUrl: category.imageUrl || '' }
+      ? { categoryName: category.categoryName, slug: category.slug }
       : { ...EMPTY_FORM };
     setEditing({ category, form, initial: form });
   };
@@ -149,7 +141,6 @@ const Categories = () => {
     if (!form.categoryName.trim()) errors.categoryName = 'Vui lòng nhập tên danh mục';
     else if (form.categoryName.trim().length > 100) errors.categoryName = 'Tên danh mục tối đa 100 ký tự';
     if (form.slug.trim() && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(form.slug.trim())) errors.slug = 'Slug chỉ gồm chữ thường không dấu, số và dấu gạch ngang';
-    if (!category && !form.imageUrl) errors.imageUrl = 'Vui lòng chọn ảnh cho danh mục';
     const duplicate = options.find((option) => option.categoryName.trim().toLowerCase() === form.categoryName.trim().toLowerCase()
       && option.categoryId !== category?.categoryId);
     if (duplicate) errors.categoryName = `Danh mục "${duplicate.categoryName}" đã tồn tại`;
@@ -164,7 +155,6 @@ const Categories = () => {
       slug: form.slug.trim() || null,
       // categories have no parent in the UI any more; an old sub-category keeps the one it already had
       parentId: category?.parentId ?? null,
-      imageUrl: form.imageUrl || null,
     };
     setSaving(true);
     try {
@@ -253,11 +243,10 @@ const Categories = () => {
           <div className={`list-scroll overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
             <table className="w-full text-left text-base">
               {/* four columns of the same width, every cell starts at the same left edge as its header */}
-              <colgroup><col className="w-16" /><col className="w-28" /><col className="w-[36%]" /><col className="w-40" /><col className="w-48" /><col className="w-52" /></colgroup>
+              <colgroup><col className="w-20" /><col /><col className="w-40" /><col className="w-48" /><col className="w-44" /></colgroup>
               <thead className="bg-gray-50 text-gray-600 text-sm">
                 <tr>
                   <th className="px-6 py-3 font-medium">STT</th>
-                  <th className="px-6 py-3 font-medium">Ảnh</th>
                   <SortHeader field="name" label="Tên danh mục" sort={params.sort} onSort={(sort) => setParams({ sort })} className="!px-6" />
                   <th className="px-6 py-3 font-medium">SP đang bán</th>
                   <th className="px-6 py-3 font-medium">Trạng thái</th>
@@ -268,7 +257,6 @@ const Categories = () => {
                 {items.map((category, index) => (
                   <tr key={category.categoryId} onClick={() => openDetail(category.categoryId)} className="cursor-pointer hover:bg-gray-50">
                     <td className="px-6 py-4 text-gray-500 tabular-nums">{(result.page ?? 0) * (result.size ?? 10) + index + 1}</td>
-                    <td className="px-6 py-4"><Thumb url={category.imageUrl} name={category.categoryName} size="w-16 h-16" /></td>
                     <td className="px-6 py-4">
                       <div className="flex items-start gap-1.5">
                         <div>
@@ -315,7 +303,6 @@ const Categories = () => {
             {detail?.loading ? <Loading text="Đang tải danh mục..." /> : detail?.category && (
           <>
             <div className="flex gap-4">
-              <Thumb url={detail.category.imageUrl} name={detail.category.categoryName} size="w-28 h-28" />
               <DetailGrid rows={[
                 ['Mã', <span key="code" className="font-mono">{detail.category.categoryCode}</span>],
                 ['Slug', detail.category.slug],
@@ -359,8 +346,6 @@ const Categories = () => {
               {!editing.form.slug && <span className="text-xs text-gray-400">Để trống: hệ thống tạo slug từ tên khi lưu.</span>}
               {formErrors.slug && <span className="text-xs text-red-600">{formErrors.slug}</span>}
             </label>
-            <ImageUploadField value={editing.form.imageUrl} onChange={(url) => updateForm('imageUrl', url)} folder="categories"
-              label="Ảnh danh mục" required={!editing.category} error={formErrors.imageUrl} />
           </form>
         )}
       </Modal>
