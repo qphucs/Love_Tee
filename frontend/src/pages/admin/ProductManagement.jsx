@@ -194,10 +194,14 @@ const ProductManagement = () => {
                         </span>
                       </td>
                       <td className="px-4 py-3">
-                        <div className="flex items-center justify-end">
+                        <div className="flex items-center justify-end gap-2">
                           <button type="button" onClick={() => setViewing(product)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-700 hover:border-primary-300 hover:text-primary-600">
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-700 hover:border-primary-300 hover:text-primary-600 whitespace-nowrap">
                             <Eye className="w-3.5 h-3.5" /> Chi tiết
+                          </button>
+                          <button type="button" onClick={() => navigate(`/admin/products/${product.productId}/edit`)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-primary-600 text-xs font-semibold text-white hover:bg-primary-700 whitespace-nowrap">
+                            <Edit3 className="w-3.5 h-3.5" /> Sửa
                           </button>
                         </div>
                       </td>
@@ -214,13 +218,7 @@ const ProductManagement = () => {
         )}
       </div>
 
-      <Modal open={Boolean(viewing)} size="lg" title={viewing?.productName} onClose={() => setViewing(null)}
-        footer={viewing && (
-          <button type="button" onClick={() => { const id = viewing.productId; setViewing(null); navigate(`/admin/products/${id}/edit`); }}
-            className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-semibold hover:bg-primary-700 inline-flex items-center gap-1.5">
-            <Edit3 className="w-4 h-4" /> Sửa sản phẩm
-          </button>
-        )}>
+      <Modal open={Boolean(viewing)} size="lg" title={viewing?.productName} onClose={() => setViewing(null)}>
         {viewing && (
           <div className="space-y-4 text-sm">
             <div className="flex items-center gap-4">
