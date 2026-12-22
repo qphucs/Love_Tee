@@ -13,13 +13,7 @@ import java.util.Optional;
  */
 public enum ShippingCarrier {
     GHN("GHN", "Giao Hàng Nhanh"),
-    GHTK("GHTK", "Giao Hàng Tiết Kiệm"),
-    VIETTEL_POST("VTP", "Viettel Post"),
-    JT_EXPRESS("JNT", "J&T Express"),
-    NINJA_VAN("NJV", "Ninja Van"),
-    VNPOST("VNP", "VNPost (Bưu điện Việt Nam)"),
-    SPX("SPX", "SPX Express"),
-    AHAMOVE("AHM", "Ahamove");
+    GHTK("GHTK", "Giao Hàng Tiết Kiệm");
 
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("yyMMdd");
 

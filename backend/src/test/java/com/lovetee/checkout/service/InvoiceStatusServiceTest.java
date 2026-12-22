@@ -197,9 +197,9 @@ class InvoiceStatusServiceTest {
     @Test
     void theCarrierCanBeGivenByNameToo() {
         Invoice invoice = online("confirmed");
-        service.changeStatusByShop(invoice, new InvoiceStatusService.ShopChange("shipping", null, "viettel post", null), 9, false);
-        assertThat(invoice.getCarrierName()).isEqualTo("Viettel Post");
-        assertThat(invoice.getTrackingCode()).startsWith("VTP");
+        service.changeStatusByShop(invoice, new InvoiceStatusService.ShopChange("shipping", null, "giao hàng tiết kiệm", null), 9, false);
+        assertThat(invoice.getCarrierName()).isEqualTo("Giao Hàng Tiết Kiệm");
+        assertThat(invoice.getTrackingCode()).startsWith("GHTK");
     }
 
     @Test
