@@ -14,7 +14,7 @@ node gen_erd.js ..\..\ERD_Love_Tee.html meta.json old_schema.json ..\..\ERD_Love
 # 3. dbdiagram
 node gen_dbml.js meta.json idx.json ..\..\LoveTee_ERD_dbdiagram_Format.dbml ..\..\LoveTee_ERD_dbdiagram_Format.dbml
 # 4. Bản in A3 một trang (schema.json = DB_SCHEMA trích từ ERD_Love_Tee.html)
-node gen_one.js schema.json ..\..\..\docs\ERD_A3_LoveTee.html
+node gen_zone.js schema.json ..\..\..\docs\ERD_A3_LoveTee.html
 ```
 
 In PDF: mở `docs/ERD_A3_LoveTee.html` bằng Edge/Chrome → In → khổ A3, ngang, lề Không, bật "Đồ họa nền"; hoặc dùng `msedge --headless --print-to-pdf`.
